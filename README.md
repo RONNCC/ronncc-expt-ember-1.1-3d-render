@@ -12,12 +12,12 @@ in the recreation.
 ## Final film
 
 The finished full film is **not in this repo** (kept code-only); it is a
-GitHub Release asset:
+GitHub Release asset on this repository:
 
-- Release: https://github.com/RONNCC/twelve-steps-3d-recreation/releases/tag/v1.0.0-full-film
-- Asset: `recreated_first60s_sandbox.mp4` — 53,649,028 bytes,
-  1280×640, 30 fps, 3683 frames, 122.77 s, H.264, silent
-- MD5: `f66fb246602023151a8891d7149199fb`
+- Release: https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/v2.0.0-rebuild
+- Asset: `recreated_first60s_sandbox.mp4` — 25,238,920 bytes,
+  1280×640, 30 fps, 3683 frames, 122.767 s, H.264, silent
+- MD5: `faaa1f6e44358e8dfba30ee9104f4a59`
 
 Verify a download with `md5 recreated_first60s_sandbox.mp4`.
 
@@ -30,6 +30,7 @@ Verify a download with `md5 recreated_first60s_sandbox.mp4`.
 | `SHOTLIST-60.md` | Shots covering 0–61.5 s |
 | `SHOTLIST-EXT.md` | Continuation 60.0–122.77 s (cuts, in-shot morph, title card) |
 | `render_first10s.py` | Original 2D (numpy/Pillow) renderer for the first 10 s |
+| `src/world3d/` | Full rebuilt three.js scene for the complete 122.77 s film: `scene.html`, zone modules (`harbour3d.js`, `street3d.js`, `tram3d.js`, `props3d.js`, `worldfill.js`), `camera3d.js`, extension modules `ext60-a.js`/`ext60-b.js`/`ext60-c.js`, render harness `harness.mjs`, `package.json`, plus `WORLD-CONTRACT.md`, `COLLISION-REPORT.md`, `CLIP-REPORT.md`, `camera0336-diagnosis.md` |
 | `src-3d-first10s-sandbox/` | Early three.js modules recovered locally: `shot1_harbour.js`, `shot2_crossing.js`, `camera_post.js` |
 | `docs/QUALITY.md`, `docs/VERIFY.md` | Independent grain/detail audit and verification of the first-10s sandbox render |
 | `docs/README-first10s-original.md` | README as written for the first-10s deliverable |
@@ -44,27 +45,38 @@ Two generations produced the work:
    rawvideo rgb24 into ffmpeg libx264. Deterministic seed 1723.
    Re-render: `python3 render_first10s.py --mp4 recreated_first10s.mp4`
    (needs python3 + numpy + Pillow + ffmpeg only).
-2. **3D (full 122.77 s)** — three.js scene rendered headlessly in a Railway
-   sandbox (`/work/world3d/`, master `recreated_full122s_3d.mp4`), extending
-   the world through harbour, street, tram and closing shots per
-   `SHOTLIST-60.md` / `SHOTLIST-EXT.md`, then encoded to the release MP4.
+2. **3D (full 122.77 s)** — three.js (WebGL) scene rendered headlessly in a
+   sandbox (master `recreated_full122s_3d.mp4`, captured on the Mac GPU for
+   the release encode), extending the world through harbour, street, tram
+   and closing shots per `SHOTLIST-60.md` / `SHOTLIST-EXT.md`, then encoded
+   to the release MP4. The complete rebuilt sources are in `src/world3d/`.
 
 ### Viewing the 3D scene free-fly
 
-The full three.js scene (`scene.html` + zone modules + harness) was viewed
-free-fly in the sandbox browser during production. **Those full-scene sources
-are lost**: they existed only in Railway sandbox `34f2a7d0-...`, destroyed
-2026-12-12 (`railway sandbox list` → 0 active, 41 destroyed; exec →
-"Sandbox is not running"). No other copy is known. The early three.js modules
-for the first 10 s survive under `src-3d-first10s-sandbox/` (copied to the Mac
-before the sandbox was destroyed); they are reference material for the
-harbour/crossing/camera-post approach, not a runnable full scene.
+The full three.js scene (`scene.html` + zone modules + harness) now ships in
+`src/world3d/`. To run it:
+
+```sh
+cd src/world3d
+npm install        # three 0.187.x + puppeteer-core (see package.json)
+python3 -m http.server 8931   # or any static server rooted at this directory
+```
+
+Then open `scene.html?free=1` for free-fly orbit control (omit `free=1` for
+the locked shot cameras; `?t=<seconds>` jumps to a time). CJK signs load
+`fonts/NotoSansCJK-*.ttc` when present; without that folder they fall back
+to the system CJK font. To capture stills at shot times headlessly:
+
+```sh
+node harness.mjs --out frames --times 3,9.9,33.6,59.9,90,122.5
+```
+
+The early three.js modules for the first 10 s under
+`src-3d-first10s-sandbox/` are reference material for the
+harbour/crossing/camera-post approach.
 
 ## Known gaps (honest)
 
-- Full 122 s three.js sources (`scene.html`, harbour/street/tram/props/camera
-  zone modules, `ext60-*`, harness) were lost with the sandbox — see above.
-  Only the first-10s 3D modules and the 2D renderer remain.
 - Texture is stylised vs the photoreal source: skyline density, water
   reflections, wet-ground microtexture and canopy detail are simplified
   (see `PLAN.md` §7 and `docs/QUALITY.md` for the ranked gap list).
