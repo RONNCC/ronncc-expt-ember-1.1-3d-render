@@ -1,0 +1,11 @@
+# Final films live in GitHub Releases, not the repo
+*.mp4
+*.mov
+# Render intermediates
+frames/
+stills/
+ref/
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
