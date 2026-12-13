@@ -1,0 +1,94 @@
+{
+ "gpu": "metal",
+ "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)",
+ "swiftShader": false,
+ "root": "/tmp/world3d-render/world3d",
+ "times": [
+  3,
+  38,
+  90
+ ],
+ "results": [
+  {
+   "t": 3,
+   "file": "t3.png",
+   "bytes": 492680,
+   "shot": 1,
+   "frame": 90,
+   "window": "main",
+   "pos": [
+    -45.042604116802295,
+    7.643609382479656,
+    -54.52130205840115
+   ],
+   "lookAt": [
+    -27.456022977501203,
+    27.730213499281952,
+    -255
+   ],
+   "stats": {
+    "meanLuma": 51.2,
+    "stdLuma": 47.4,
+    "pctBlack": 22.9,
+    "pctWhite": 0
+   },
+   "autoFlags": []
+  },
+  {
+   "t": 38,
+   "file": "t38.png",
+   "bytes": 137703,
+   "shot": 6,
+   "frame": 1140,
+   "window": "main",
+   "pos": [
+    16.647671376242805,
+    1.8,
+    60.618628990057566
+   ],
+   "lookAt": [
+    18.2,
+    2.2,
+    52
+   ],
+   "stats": {
+    "meanLuma": 88.5,
+    "stdLuma": 72.6,
+    "pctBlack": 3,
+    "pctWhite": 0
+   },
+   "autoFlags": []
+  },
+  {
+   "t": 90,
+   "file": "t90.png",
+   "bytes": 298590,
+   "shot": 17,
+   "frame": 2700,
+   "window": "extB",
+   "pos": [
+    20.39458003198382,
+    0.8729624918217733,
+    109.11625990404852
+   ],
+   "lookAt": [
+    20.45,
+    0.5700000000000001,
+    108.94999999999999
+   ],
+   "stats": {
+    "meanLuma": 41.4,
+    "stdLuma": 43.8,
+    "pctBlack": 39.1,
+    "pctWhite": 0
+   },
+   "autoFlags": []
+  }
+ ],
+ "sheets": [
+  "sheet-01.png"
+ ],
+ "errors": [
+  "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}

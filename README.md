@@ -34,6 +34,9 @@ Verify a download with `md5 recreated_first60s_sandbox.mp4`.
 | `src-3d-first10s-sandbox/` | Early three.js modules recovered locally: `shot1_harbour.js`, `shot2_crossing.js`, `camera_post.js` |
 | `docs/QUALITY.md`, `docs/VERIFY.md` | Independent grain/detail audit and verification of the first-10s sandbox render |
 | `docs/README-first10s-original.md` | README as written for the first-10s deliverable |
+| `MANIFEST.md` | Every local artifact → GitHub location mapping (paths, sizes, MD5/SHA-256), generation timeline, and what was deliberately not pushed |
+| `src/world3d/render.mjs` | Full-film 3683-frame capture harness used for the final encode |
+| `tools/` | Render critic (`critic.mjs` + smoke outputs), `w3src` debug scripts, and superseded intermediate scene iterations under `tools/archive-intermediates/` |
 
 ## Render method
 
