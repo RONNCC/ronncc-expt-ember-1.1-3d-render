@@ -1,0 +1,203 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Twelve Steps from the Sea — world3d</title>
+<style>
+  html,body{margin:0;background:#0b0e10;height:100%;overflow:hidden}
+  canvas{display:block}
+  #hud{position:fixed;top:6px;left:8px;color:#cfd8dc;font:12px monospace;z-index:2;pointer-events:none}
+  #shots{position:fixed;bottom:6px;left:8px;z-index:2;display:none;flex-wrap:wrap;gap:4px;max-width:1260px}
+  #shots button{background:#1c262b;color:#cfe0e6;border:1px solid #41555e;padding:3px 8px;font:12px monospace;cursor:pointer}
+</style>
+<div id="hud"></div>
+<div id="shots"></div>
+<script type="importmap">
+{"imports":{
+  "three":"./node_modules/three/build/three.module.js",
+  "three/addons/":"./node_modules/three/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { build as buildHarbour } from './harbour3d.js';
+import { build as buildStreet } from './street3d.js';
+import { build as buildTram } from './tram3d.js';
+import { build as buildProps } from './props3d.js';
+import { build as buildCamera } from './camera3d.js';
+import { build as buildExtA } from './ext60-a.js';
+import { build as buildExtB } from './ext60-b.js';
+import { build as buildExtC } from './ext60-c.js';
+
+const END = 122.767;
+const params = new URLSearchParams(location.search);
+const FREE = params.get('free') === '1';
+const PLAY = params.get('play') === '1';
+
+const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(1);
+renderer.setSize(1280, 640);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x182228);
+const camera = new THREE.PerspectiveCamera(40, 2, 0.05, 1500);
+camera.position.set(0, 2, 60);
+
+// tram3d owns dayHemi (its refs.dayHemi) — integrator adds NO second hemisphere.
+// One directional for day shots; modules carry their own local lights in hidden roots.
+const sun = new THREE.DirectionalLight(0xfff1d8, 1.35);
+sun.position.set(-30, 45, 95);
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9db4c4, 0.35);
+fill.position.set(40, 18, -60);
+scene.add(fill);
+
+// ONE registry R passed to every builder; anchors/refs swapped per t-window (camera re-resolves R live).
+const R = { seed:1723, anchors:{}, refs:{}, palette:{} };
+const mergeIntoR = (m) => { Object.assign(R.anchors, m.anchors||{}); Object.assign(R.refs, m.refs||{}); };
+
+const mods = {};
+mods.harbour = buildHarbour(THREE, scene, R); mergeIntoR(mods.harbour);
+mods.street  = buildStreet(THREE, scene, R);  mergeIntoR(mods.street);
+mods.tram    = buildTram(THREE, scene, R);    mergeIntoR(mods.tram);
+mods.props   = buildProps(THREE, scene, R);   mergeIntoR(mods.props);
+mods.extA    = buildExtA(THREE, scene, R);    mergeIntoR(mods.extA);
+mods.extB    = buildExtB(THREE, scene, R);    mergeIntoR(mods.extB);
+mods.extC    = buildExtC(THREE, scene, R);    mergeIntoR(mods.extC);
+mods.camera  = buildCamera(THREE, scene, R);
+
+// extA duplicate map sheet: props3d owns the sheet (gated 13.5-19.5 / 61.5-65 in props update).
+if (mods.extA.refs && mods.extA.refs.mapSheet) mods.extA.refs.mapSheet.visible = false;
+
+// per-window anchor/ref maps for cameraAt (never flat-merge all windows)
+const WIN = {
+  main: {
+    anchors: { ...mods.harbour.anchors, ...mods.street.anchors, ...mods.tram.anchors, ...mods.props.anchors },
+    refs:    { ...mods.harbour.refs, ...mods.street.refs, ...mods.tram.refs, ...mods.props.refs },
+  },
+  extA: {
+    anchors: { ...mods.extA.anchors, 'shop.mapProp': mods.props.anchors['shop.mapProp'] },
+    refs:    { ...mods.extA.refs, mapProp: mods.props.refs.mapProp },
+  },
+  extB: { anchors: { ...mods.extB.anchors }, refs: { ...mods.extB.refs } },
+  extC: { anchors: { ...mods.extC.anchors }, refs: { ...mods.extC.refs } },
+};
+// actual root group names (verified in modules): harbour, street3d, tram3d, props3d, extA, extB, extc, camera3d
+const ROOTS = {
+  harbour: mods.harbour.group, street3d: mods.street.group, tram3d: mods.tram.group,
+  props3d: mods.props.group, extA: mods.extA.group, extB: mods.extB.group,
+  extc: mods.extC.group, camera3d: mods.camera.group,
+};
+const VIS = { // §6: root visible only in its window; >=105 extC only
+  main: ['harbour','street3d','tram3d','props3d'],
+  extA: ['extA','props3d'],
+  extB: ['extB'],
+  extC: ['extc'],
+};
+const windowOf = (t) => t >= 105 ? 'extC' : t >= 84.5 ? 'extB' : t >= 61.5 ? 'extA' : 'main';
+
+// S7 focus-veil: translucent discs just in front of watches, opacity from props refs.focusBlend.
+const veilMat = () => new THREE.MeshBasicMaterial({ color:0x2a1a10, transparent:true, opacity:0, depthWrite:false });
+const veilL = new THREE.Mesh(new THREE.CircleGeometry(0.16, 24), veilMat());
+const veilR = new THREE.Mesh(new THREE.CircleGeometry(0.20, 24), veilMat());
+veilL.renderOrder = 9; veilR.renderOrder = 9;
+scene.add(veilL, veilR);
+const _v = new THREE.Vector3(), _c = new THREE.Vector3();
+function updateVeils(t) {
+  const on = t >= 41 && t < 44.267 && mods.props.refs.watchL && mods.props.refs.watchR;
+  veilL.visible = veilR.visible = !!on;
+  if (!on) return;
+  const fb = mods.props.refs.focusBlend ? mods.props.refs.focusBlend.value : 0;
+  veilL.material.opacity = fb * 0.5;        // left sharp at start, blurred as focus racks right
+  veilR.material.opacity = (1 - fb) * 0.5;  // right blurred at start, sharp at end
+  for (const [veil, watch] of [[veilL, mods.props.refs.watchL], [veilR, mods.props.refs.watchR]]) {
+    watch.getWorldPosition(_v);
+    _c.copy(camera.position).sub(_v).normalize();
+    veil.position.copy(_v).addScaledVector(_c, 0.06);
+    veil.lookAt(camera.position);
+  }
+}
+
+let controls = null;
+if (FREE) {
+  controls = new OrbitControls(camera, renderer.domElement);
+  const bar = document.getElementById('shots');
+  bar.style.display = 'flex';
+  const CUTS = mods.camera.cuts || [];
+  for (const c of CUTS) {
+    const b = document.createElement('button');
+    b.textContent = 'S' + c.shot;
+    b.onclick = () => window.__jumpTo(c.t0 + 0.5);
+    bar.appendChild(b);
+  }
+}
+
+let curT = parseFloat(params.get('t') || '0') || 0;
+let lastCam = null;
+
+function setTime(t) {
+  curT = Math.min(END, Math.max(0, +t || 0));
+  const w = windowOf(curT);
+  for (const name of new Set([...VIS.main, ...VIS.extA, ...VIS.extB, ...VIS.extC]))
+    ROOTS[name].visible = VIS[w].includes(name);
+  ROOTS.camera3d.visible = false;
+  R.anchors = WIN[w].anchors;
+  R.refs = WIN[w].refs;
+  for (const m of Object.values(mods)) if (m.update) m.update(curT);
+  if (mods.extA.refs.mapSheet) mods.extA.refs.mapSheet.visible = false; // re-assert after extA update
+  scene.updateMatrixWorld(true);
+  lastCam = mods.camera.cameraAt(curT);
+  if (!FREE || !controlsLock) {
+    camera.position.set(lastCam.pos[0], lastCam.pos[1], lastCam.pos[2]);
+    camera.lookAt(lastCam.lookAt[0], lastCam.lookAt[1], lastCam.lookAt[2]);
+    camera.fov = 40; camera.updateProjectionMatrix();
+    if (controls) controls.target.set(lastCam.lookAt[0], lastCam.lookAt[1], lastCam.lookAt[2]);
+  }
+  updateVeils(curT);
+  document.getElementById('hud').textContent = `t=${curT.toFixed(2)} S${lastCam.shot} f${lastCam.frame}`;
+  renderer.render(scene, camera);
+  return lastCam;
+}
+let controlsLock = false; // free-camera: user orbit wins until __jumpTo re-locks framing
+
+window.setTime = setTime;
+window.__jumpTo = (t) => { controlsLock = false; return setTime(t); };
+window.__camInfo = (t) => {
+  const c = setTime(t === undefined ? curT : t);
+  return { t: curT, shot: c.shot, frame: c.frame, pos: c.pos, lookAt: c.lookAt, focus: c.focus, window: windowOf(curT) };
+};
+window.__scene = scene; window.__camera = camera; window.__mods = mods; window.__R = R;
+if (FREE && controls) {
+  controls.addEventListener('start', () => { controlsLock = true; });
+  const loop = () => { requestAnimationFrame(loop); if (controlsLock) { controls.update(); renderer.render(scene, camera); } };
+  loop();
+}
+
+// fontsReady aggregate: street + tram FontFace loads AND document fonts, before first capture.
+const fontPromises = [];
+if (mods.street.refs.fontsReady) fontPromises.push(mods.street.refs.fontsReady);
+if (mods.tram.refs.fontsReady) fontPromises.push(mods.tram.refs.fontsReady);
+if (document.fonts && document.fonts.ready) fontPromises.push(document.fonts.ready);
+window.fontsReady = fontsReadyAggregate();
+function fontsReadyAggregate() { return Promise.allSettled(fontPromises).then(() => undefined); }
+
+window.__errors = [];
+window.addEventListener('error', (e) => window.__errors.push(String(e.message || e.error || e)));
+
+setTime(curT);
+window.__ready = Promise.allSettled(fontPromises).then(() => { setTime(curT); window.__sceneReady = true; });
+
+if (PLAY && !FREE) {
+  let last = performance.now();
+  const tick = (now) => {
+    const dt = (now - last) / 1000; last = now;
+    let nt = curT + dt; if (nt > END) nt = 0;
+    setTime(nt);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+</script>
