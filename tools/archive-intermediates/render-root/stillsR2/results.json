@@ -1,0 +1,102 @@
+{
+ "results": [
+  {
+   "t": 0,
+   "shot": 1,
+   "frame": 0,
+   "pos": [
+    -46,
+    5.5,
+    -135
+   ],
+   "lookAt": [
+    -48.2976,
+    15.604,
+    -255
+   ],
+   "focus": 120.44654325367748,
+   "window": "main",
+   "file": "/tmp/world3d-render/stillsR2/t0.png",
+   "size": 433326
+  },
+  {
+   "t": 3,
+   "shot": 1,
+   "frame": 90,
+   "pos": [
+    -45.042604116802295,
+    5.643609382479656,
+    -134.52130205840115
+   ],
+   "lookAt": [
+    -34.444822977501204,
+    13.156273815222596,
+    -255
+   ],
+   "focus": 121.1770182405003,
+   "window": "main",
+   "file": "/tmp/world3d-render/stillsR2/t3.png",
+   "size": 458764
+  },
+  {
+   "t": 33.6,
+   "shot": 5,
+   "frame": 1008,
+   "pos": [
+    58.19672626365521,
+    2.304942217850996,
+    60.30813867715761
+   ],
+   "lookAt": [
+    87.90169859053127,
+    3.079508492952656,
+    76
+   ],
+   "focus": 33.603866527980294,
+   "window": "main",
+   "file": "/tmp/world3d-render/stillsR2/t33.6.png",
+   "size": 79787
+  },
+  {
+   "t": 38,
+   "shot": 6,
+   "frame": 1140,
+   "pos": [
+    16.647671376242805,
+    1.8,
+    60.618628990057566
+   ],
+   "lookAt": [
+    18.2,
+    2.2,
+    52
+   ],
+   "focus": 8.766441115093205,
+   "window": "main",
+   "file": "/tmp/world3d-render/stillsR2/t38.png",
+   "size": 143274
+  },
+  {
+   "t": 81,
+   "shot": 15,
+   "frame": 2430,
+   "pos": [
+    29.521484375,
+    2.6,
+    88.521484375
+   ],
+   "lookAt": [
+    21.217187499999998,
+    2.7828125,
+    108
+   ],
+   "focus": 21.175630756878533,
+   "window": "extA",
+   "file": "/tmp/world3d-render/stillsR2/t81.png",
+   "size": 199917
+  }
+ ],
+ "errors": [
+  "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}

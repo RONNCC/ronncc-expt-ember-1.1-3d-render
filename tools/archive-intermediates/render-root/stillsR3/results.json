@@ -1,0 +1,45 @@
+{
+ "results": [
+  {
+   "t": 38,
+   "shot": 6,
+   "frame": 1140,
+   "pos": [
+    16.647671376242805,
+    1.8,
+    60.618628990057566
+   ],
+   "lookAt": [
+    18.2,
+    2.2,
+    52
+   ],
+   "focus": 8.766441115093205,
+   "window": "main",
+   "file": "/tmp/world3d-render/stillsR3/t38.png",
+   "size": 151319
+  },
+  {
+   "t": 56,
+   "shot": 10,
+   "frame": 1680,
+   "pos": [
+    10,
+    14,
+    62
+   ],
+   "lookAt": [
+    28,
+    0,
+    62
+   ],
+   "focus": 22.80350850198276,
+   "window": "main",
+   "file": "/tmp/world3d-render/stillsR3/t56.png",
+   "size": 242930
+  }
+ ],
+ "errors": [
+  "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}
