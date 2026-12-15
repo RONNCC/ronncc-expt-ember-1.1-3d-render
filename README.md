@@ -111,6 +111,12 @@ The early three.js modules for the first 10 s under
 `src-3d-first10s-sandbox/` are reference material for the
 harbour/crossing/camera-post approach.
 
+## Restored local sandbox
+
+The remote sandbox is gone. Every lane that survives (full film, first-10 s
+three.js, PIL 2D, v1 check, tools) is rebuilt locally in Docker; see
+[`sandbox/README.md`](sandbox/README.md) and run `sandbox/restore-all.sh`.
+
 ## Known gaps (honest)
 
 - Texture is stylised vs the photoreal source: skyline density, water

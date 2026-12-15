@@ -143,6 +143,24 @@ verbatim 2026-12-15; MD5s match the local sources.
 Not pushed from these trees (unchanged): `fonts/` (39 MB upstream TTC),
 PNG still bulk, and `node_modules/` (regenerable/not authored).
 
+## Restored sandbox (2026-12-15)
+
+Docker restores into volume `ember3d-restore:/restore/<lane>/`; details in
+`sandbox/README.md` and `sandbox/<lane>/REPORT.md`. Driver: `sandbox/restore-all.sh`.
+
+| Lane | Output | vs release |
+|---|---|---|
+| film | `/restore/film/recreated_full122s_3d.restored.mp4` (REF `19bcf5c`) | SSIM 0.9885 (SwiftShader vs Mac GPU) |
+| first10s | `/restore/first10s/restored_first10s_sandbox.mp4` | SSIM 0.649 (older modules, rebuilt runner/grade) |
+| pil | `/restore/pil/recreated_first10s.restored.mp4` | bit-exact decoded frames |
+| v1 | `/restore/v1/` comparison only | not reconstructable; release mp4 is sole v1 artifact |
+| tools | `/restore/tools/` stills, critic, dbg | all exit 0; camera fields match |
+
+Permanently lost: v1 scene sources, first10s final module edits/runner/grade,
+60 s PIL diag script, Mac GPU bit-exact frames, and the Railway project with its
+checkpoints (`railway list` empty, verified 2026-12-15). Noto CJK fonts are
+fetched at build time into `src/world3d/fonts/` (gitignored).
+
 ## Not pushed (deliberately)
 
 - **Frame/still PNG bulk**: `/tmp/w3pairs/` (45 MB), `/tmp/w3stills*`

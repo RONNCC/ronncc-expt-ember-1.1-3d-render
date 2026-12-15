@@ -13,3 +13,4 @@ stills*/
 !tools/archive-intermediates/**
 shots-*/
 out/
+src/world3d/fonts/
