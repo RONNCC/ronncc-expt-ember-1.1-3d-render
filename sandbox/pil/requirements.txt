@@ -1,0 +1,3 @@
+# Versions installed on the Mac where render_first10s.py first ran (Dec 2026).
+numpy==2.5.4
+Pillow==13.0.0
