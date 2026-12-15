@@ -31,7 +31,7 @@ Release: https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/
 | `recreated-first10s/recreated_first10s.mp4` | release `artifacts-2026-12-13` asset (same name) | 36054564 | `cdbdb8412034ccf4cc80fd247ecc2d89` | `2c3b25bb21e9ee50f4162c878e6a8fda92c609909b669f2f5217e3c204864bb9` | 2D renderer output, first 10 s, 1280×640, 30 fps, 300 frames, silent |
 | `recreated-first10s/recreated_first10s_sandbox.mp4` | release `artifacts-2026-12-13` asset (same name) | 24860490 | `1881d220a8cbe8dca5787467594c4972` | `8a7e842ee1a711430582bb2e62c88b49759a670bf19fd642cde8c9f8dd5da579` | three.js sandbox render, first 10 s, 1280×640, 30 fps, 300 frames |
 | `recreated-first10s/recreated_first60s_sandbox.mp4` | release `artifacts-2026-12-13` asset (same name); **also** release `v2.0.0-rebuild` asset (same name/bytes) | 25238920 | `faaa1f6e44358e8dfba30ee9104f4a59` | `cd2ac12530852e42d6b34d9d4874633330ec1b112eee824007eb019e4abb6a3b` | Final full film, 122.767 s, 1280×640, 30 fps, 3683 frames (misnamed `first60s`) |
-| `Downloads/recreated_first60s_sandbox.mp4` | — duplicate (copy absent/removed — verified 2026-12-13, no longer present at that path) | 25238920 | `faaa1f6e44358e8dfba30ee9104f4a59` | `cd2ac12530852e42d6b34d9d4874633330ec1b112eee824007eb019e4abb6a3b` | Was a byte-identical copy of the row above; no separate upload needed (asset already in release) |
+| `Downloads/recreated_first60s_sandbox.mp4` | — duplicate (copy absent/removed — verified 2026-12-15, no longer present at that path) | 25238920 | `faaa1f6e44358e8dfba30ee9104f4a59` | `cd2ac12530852e42d6b34d9d4874633330ec1b112eee824007eb019e4abb6a3b` | Was a byte-identical copy of the row above; no separate upload needed (asset already in release) |
 | `/tmp/world3d-render/recreated_full122s_3d.mp4` | — duplicate | 25238920 | `faaa1f6e44358e8dfba30ee9104f4a59` | `cd2ac12530852e42d6b34d9d4874633330ec1b112eee824007eb019e4abb6a3b` | Final-encode master; byte-identical to `recreated_first60s_sandbox.mp4` |
 
 Pre-existing release `v1.0.0-full-film` asset `recreated_first60s_sandbox.mp4`
@@ -94,7 +94,7 @@ adjustment-era hardcoded root `/tmp/world3d-render` — point `ROOT` at
 - `/tmp/world3d-render/*.js|*.mjs|scene.html` other than
   `render.mjs` are byte-identical to the `src/world3d/` copies already in
   the repo (verified by MD5) — not duplicated. **Exception (corrected
-  2026-12-13): the top-level `package.json` is NOT byte-identical to
+  2026-12-15): the top-level `package.json` is NOT byte-identical to
   `src/world3d/package.json`** — it is a 58 B `puppeteer-core` 26.1.0 pin
   (MD5 `a3c1ec8ce218849986acdc3def3c2863`) vs `src/world3d/package.json`
   (325 B, MD5 `45eed90045162ac9c144325c8927fa5e`, adds `three` +
@@ -109,20 +109,21 @@ adjustment-era hardcoded root `/tmp/world3d-render` — point `ROOT` at
   and `fonts/`) and all `node_modules/` trees are regenerable
   (`npm install`, see `src/world3d/package.json`) — its `node_modules/`
   and `fonts/` (39 MB upstream TTC) are not pushed. **Corrected
-  2026-12-13:** eight nested source files differ from `src/world3d/`
+  2026-12-15:** eight nested source files differ from `src/world3d/`
   (pre-integration iterations) and are archived under
   `tools/archive-intermediates/pre-integration/` (see stragglers table
   below); its `ext60-c.js` and `package.json` are byte-identical to
   `src/world3d/` and were not duplicated.
 
-## Local-only stragglers archived 2026-12-13 (pre-integration + render-root)
+## Local-only stragglers archived 2026-12-15 (pre-integration + render-root)
 
+Local sources wiped 2026-12-15; this repo + releases are the only copies.
 Found on re-verification after the original manifest commit: the nested
 `/tmp/world3d-render/world3d/` working copy held pre-integration
 iterations that differ from `src/world3d/`, and the render root held a
 distinct `package.json` pin, `bun.lock`, and stills results that the
 byte-identical claim above had wrongly assumed duplicated. All copied
-verbatim 2026-12-13; MD5s match the local sources.
+verbatim 2026-12-15; MD5s match the local sources.
 
 | Local source | Repo path | Bytes | MD5 |
 |---|---|---|---|
@@ -157,9 +158,10 @@ PNG still bulk, and `node_modules/` (regenerable/not authored).
 
 Safe to delete locally: `~/src/priv/recreated-first10s/`,
 `~/Downloads/recreated_first60s_sandbox.mp4` (already absent/removed —
-verified 2026-12-13), `/tmp/critic-render`,
+verified 2026-12-15), `/tmp/critic-render`,
 `/tmp/world3d-render`, `/tmp/w3mods`, `/tmp/w3r2`, `/tmp/w3src`,
-`/tmp/w3pairs`, `/tmp/w3stills*`, `/tmp/w3src-stills`.
+`/tmp/w3pairs`, `/tmp/w3stills*`, `/tmp/w3src-stills`, `/tmp/world3d-work`.
+Local sources wiped 2026-12-15; this repo + releases are the only copies.
 Everything unique in those paths is in this repo (git) or in Release
 assets, per the tables above. The only local-only material lost on wipe
 is the regenerable PNG still bulk and `node_modules/` listed under
