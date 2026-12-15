@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>first 10 s — three.js sandbox runner (restored)</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<!--
+  Restored runner (original lost with sandbox 34f2a7d0). Reconstructed from the module
+  contracts: buildShot1(THREE) -> {scene,camera,update}; buildShot2(THREE,{camera,scene}) ->
+  {group,update(t,cam)}; camera_post.js -> cut at frame 188, VFOV 30, POST grade table.
+  window.setTime(t) renders one deterministic frame (t = frame/30). ?t= sets the first frame.
+-->
+<script type="importmap">
+{"imports":{
+  "three":"./node_modules/three/build/three.module.js",
+  "three/addons/":"./node_modules/three/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { buildShot1 } from './shot1_harbour.js';
+import { buildShot2 } from './shot2_crossing.js';
+import { WIDTH, HEIGHT, VFOV_DEG, ASPECT, FRAME_COUNT, FPS, shotAt, postAt } from './camera_post.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(WIDTH, HEIGHT);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; // shot2 key light casts canopy shadows
+document.body.appendChild(renderer.domElement);
+
+const shot1 = buildShot1(THREE);
+const scene2 = new THREE.Scene();
+scene2.background = new THREE.Color(0x18222c);
+const cam2 = new THREE.PerspectiveCamera(VFOV_DEG, ASPECT, 0.05, 200);
+const shot2 = buildShot2(THREE, { camera: cam2, scene: scene2 });
+scene2.add(shot2.group);
+
+// Post = camera_post.js POST table: temp offset, shadow lift, contrast, saturation w/ red protect,
+// vignette (corner multiply), fake tilt DOF edge bands (shot 2), per-frame seeded luma grain.
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null }, res: { value: new THREE.Vector2(WIDTH, HEIGHT) },
+    temp: { value: 0 }, lift: { value: new THREE.Vector3() }, contrast: { value: 1 }, pivot: { value: 0.45 },
+    sat: { value: 1 }, redMult: { value: 1 }, vigCorner: { value: 1 }, vigRadius: { value: 0.8 },
+    grain: { value: 0 }, seed: { value: 0 }, tiltBand: { value: 0 }, tiltPx: { value: 0 },
+  },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform vec2 res; uniform float temp, contrast, pivot, sat, redMult,
+      vigCorner, vigRadius, grain, seed, tiltBand, tiltPx; uniform vec3 lift; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + seed * 0.618) * 43758.5453); }
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (tiltPx > 0.0) { // fake tilt-shift: blur grows outside the central band
+        float w = smoothstep(0.5 - tiltBand, 0.5, abs(vUv.y - 0.5)) * tiltPx;
+        if (w > 0.01) {
+          vec3 acc = vec3(0.0); vec2 px = w / res;
+          for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) acc += texture2D(tDiffuse, vUv + vec2(float(i), float(j)) * px * 0.5).rgb;
+          c = acc / 25.0;
+        }
+      }
+      c *= vec3(1.0 - temp, 1.0, 1.0 + temp);
+      c += lift * (1.0 - c);
+      c = (c - pivot) * contrast + pivot;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      float redness = clamp((c.r - max(c.g, c.b)) * 4.0, 0.0, 1.0);
+      c = mix(vec3(l), c, sat * mix(1.0, redMult, redness));
+      float d = length(vUv - 0.5) / 0.70711;
+      c *= mix(1.0, vigCorner, smoothstep(vigRadius * 0.5, 1.0, d));
+      float n = sqrt(-2.0 * log(max(hash(gl_FragCoord.xy), 1e-6))) * cos(6.28318 * hash(gl_FragCoord.yx + 17.0));
+      c += n * grain;
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`,
+};
+
+const rt = new THREE.WebGLRenderTarget(WIDTH, HEIGHT, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(1);
+composer.setSize(WIDTH, HEIGHT);
+const renderPass = new RenderPass(shot1.scene, shot1.camera);
+const grade = new ShaderPass(GradeShader);
+composer.addPass(renderPass);
+composer.addPass(new OutputPass());
+composer.addPass(grade);
+
+function setTime(t) {
+  const tt = Math.min((FRAME_COUNT - 1) / FPS, Math.max(0, +t || 0));
+  const p = postAt(tt), u = grade.uniforms;
+  if (shotAt(tt) === 1) {
+    shot1.update(tt);
+    renderPass.scene = shot1.scene; renderPass.camera = shot1.camera;
+  } else {
+    const { camera: cs } = shot2.update(tt, cam2);
+    // Inferred fix: the keyed slant distances (hero Ø 46%W -> 12.5%W, camera_post selfCheck
+    // Ø = 1.15 m / (1.072 * dist)) are measured from the canopy plane (look3.y), but
+    // cameraStateAt puts the camera dist*cos(tilt) above the ground -> hero ~70%W at t6.5.
+    cam2.position.y += cs.look3.y;
+    cam2.lookAt(cs.look3.x, cs.look3.y, cs.look3.z);
+    renderPass.scene = scene2; renderPass.camera = cam2;
+  }
+  renderer.toneMappingExposure = p.exposure;
+  u.temp.value = -p.tempKOffset / 10000; // shortcut: linear R/B tilt stands in for a Kelvin shift
+  u.lift.value.set(...p.shadowLift255.map((v) => v / 255));
+  u.contrast.value = p.contrast; u.pivot.value = p.contrastPivot;
+  u.sat.value = p.saturation; u.redMult.value = p.redSaturationMult;
+  u.vigCorner.value = p.vignetteCornerMultiply; u.vigRadius.value = p.vignetteRadius;
+  u.grain.value = p.grainSigma255 / 255; u.seed.value = p.grainSeedValue;
+  u.tiltBand.value = p.dof.tiltBlurBandPct ? p.dof.tiltBlurBandPct / 100 * 4 : 0;
+  u.tiltPx.value = p.dof.blurPx.edgeBands || 0;
+  composer.render();
+  return { t: tt, shot: p.shot, frame: p.frame };
+}
+
+window.__errors = [];
+window.addEventListener('error', (e) => window.__errors.push(String(e.message || e.error || e)));
+window.setTime = setTime;
+setTime(parseFloat(new URLSearchParams(location.search).get('t') || '0'));
+window.__ready = true;
+</script>
