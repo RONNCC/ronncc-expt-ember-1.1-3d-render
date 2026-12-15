@@ -21,6 +21,39 @@ GitHub Release asset on this repository:
 
 Verify a download with `md5 recreated_first60s_sandbox.mp4`.
 
+## View the 3D runthrough
+
+Watch-only: download `recreated_first60s_sandbox.mp4` from the
+[v2.0.0-rebuild release](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/v2.0.0-rebuild).
+
+Interactive scene in Docker (Mac, Docker Desktop or OrbStack), from the repo root:
+
+```sh
+docker build -t ember3d-viewer src/world3d
+docker run -d --name ember3d-viewer -p 8932:8932 \
+  -v /System/Library/Fonts/PingFang.ttc:/srv/fonts/NotoSansCJK-Regular.ttc:ro \
+  -v "/System/Library/Fonts/STHeiti Medium.ttc:/srv/fonts/NotoSansCJK-Bold.ttc:ro" \
+  ember3d-viewer
+```
+
+The image is `node:22-alpine` with only `three` and `http-server`; it serves
+`src/world3d` on port 8932. The repo has no `fonts/` folder, so the two `-v`
+lines mount macOS CJK fonts read-only under the names the scene loads. Without
+them the CJK signs fall back to the browser's system font (the 404s are harmless).
+
+Open:
+
+- http://localhost:8932/scene.html?free=1&t=16.5 — free-fly orbit camera at 16.5 s; the S1…S18 buttons jump between shots
+- http://localhost:8932/scene.html?t=33.6 — locked shot camera at any time (`?t=<seconds>`)
+- http://localhost:8932/scene.html — locked mode (no `free=1`) from 0 s
+
+Stop and clean up:
+
+```sh
+docker rm -f ember3d-viewer
+docker rmi ember3d-viewer
+```
+
 ## What's in this repo
 
 | Path | What |
