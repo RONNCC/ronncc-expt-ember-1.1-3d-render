@@ -37,6 +37,7 @@ export function build(THREE, scene, R) {
   // ---------- CJK canvas (TTC via FontFace; pseudo-glyph fallback) ----------
   const redraws = [];
   const loadedFaces = new Set(); // weights ('400'/'700') whose FontFace loaded
+  let sysCJK = false; // system CJK fallback usable (fonts/ absent)
   let fontsReady = Promise.resolve();
   function pseudoGlyph(ctx, ch, x, y, s, color) {
     let h = ch.charCodeAt(0) * 2654435761 >>> 0;
@@ -52,8 +53,8 @@ export function build(THREE, scene, R) {
   }
   function drawText(ctx, text, cx, cy, px, color, weight) {
     ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `${weight || 700} ${px}px NotoCJK,"Noto Sans CJK SC","Noto Sans CJK TC",sans-serif`;
-    const faceReady = loadedFaces.has(String(weight || 700));
+    ctx.font = `${weight || 700} ${px}px NotoCJK,"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Noto Sans CJK TC",sans-serif`;
+    const faceReady = sysCJK || loadedFaces.has(String(weight || 700));
     let x = cx - (text.length - 1) * px * 0.52;
     for (const ch of text) {
       if (ch.charCodeAt(0) >= 0x2e80 && !faceReady) pseudoGlyph(ctx, ch, x - px * 0.5, cy - px * 0.5, px, color);
@@ -69,13 +70,17 @@ export function build(THREE, scene, R) {
   }
   try {
     const faces = [
-      new FontFace('NotoCJK', 'url(fonts/NotoSansCJK-Regular.ttc)', { weight: '400' }),
-      new FontFace('NotoCJK', 'url(fonts/NotoSansCJK-Bold.ttc)', { weight: '700' }),
+      new FontFace('NotoCJK', "local('Noto Sans CJK SC'), local('PingFang SC'), local('Hiragino Sans GB'), url(fonts/NotoSansCJK-Regular.ttc)", { weight: '400' }),
+      new FontFace('NotoCJK', "local('Noto Sans CJK SC'), local('PingFang SC'), local('Hiragino Sans GB'), url(fonts/NotoSansCJK-Bold.ttc)", { weight: '700' }),
     ];
     const loads = faces.map(f => f.load().then(() => {
       document.fonts.add(f); loadedFaces.add(String(f.weight)); redraws.forEach(r => r());
     }).catch(() => {})); // per-face: one failure never blocks the other face
     fontsReady = Promise.allSettled(loads).then(() => undefined); // never rejects
+    // mirror street3d: once fonts settle, fall back to system CJK if a face is missing
+    if (document.fonts && document.fonts.ready) fontsReady = Promise.all([fontsReady, document.fonts.ready])
+      .then(() => { if (loadedFaces.size < 2 && (document.fonts.check('16px "Noto Sans CJK SC"') || document.fonts.check('16px NotoCJK'))) { sysCJK = true; redraws.forEach(r => r()); } })
+      .catch(() => {});
   } catch (e) { /* pseudo-glyphs stand; fontsReady stays resolved */ }
 
   const std = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0.08 }, o || {}));

@@ -52,8 +52,8 @@ export function build(THREE, scene, R) {
   let fontsReady;
   try {
     const loads = [
-      new FontFace('NotoCJK', 'url(fonts/NotoSansCJK-Regular.ttc)'),
-      new FontFace('NotoCJK', 'url(fonts/NotoSansCJK-Bold.ttc)', { weight: '700' }),
+      new FontFace('NotoCJK', "local('Noto Sans CJK SC'), local('PingFang SC'), local('Hiragino Sans GB'), url(fonts/NotoSansCJK-Regular.ttc)"),
+      new FontFace('NotoCJK', "local('Noto Sans CJK SC'), local('PingFang SC'), local('Hiragino Sans GB'), url(fonts/NotoSansCJK-Bold.ttc)", { weight: '700' }),
     ];
     fontsReady = Promise.all(loads.map(f => f.load().then(f => { document.fonts.add(f); return f; })))
       .then(() => { cjkReady = true; redraws.forEach(f => f()); })

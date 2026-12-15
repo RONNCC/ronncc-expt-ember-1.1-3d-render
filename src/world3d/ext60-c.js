@@ -314,7 +314,7 @@ export function build(THREE, scene, R) {
   // CJK webfont: .ttc in sandbox fonts/ (symlink); redraw once loaded. Fallback = system CJK serif.
   try {
     if (document.fonts && document.fonts.load) {
-      const ff = new FontFace('NotoSansCJK', 'url(fonts/NotoSansCJK-Regular.ttc)');
+      const ff = new FontFace('NotoSansCJK', "local('Noto Sans CJK SC'), local('PingFang SC'), local('Hiragino Sans GB'), url(fonts/NotoSansCJK-Regular.ttc)");
       ff.load().then((loaded) => { document.fonts.add(loaded); drawTitle(); }).catch(() => {});
       document.fonts.load('118px NotoSansCJK').then(() => drawTitle()).catch(() => {});
     }
