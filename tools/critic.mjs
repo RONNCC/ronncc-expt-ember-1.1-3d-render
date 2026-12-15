@@ -18,12 +18,14 @@
 //   node critic.mjs --times 3,38,90 --out /tmp/critic-render/smoke
 //   node critic.mjs --gpu swiftshader                 # software fallback (slow, stills only)
 //   node critic.mjs --root /tmp/world3d-render/world3d --out /tmp/critic-render/frames --port 8941
-// Env: WORLD_CHROME, WORLD_GPU=metal|swiftshader, WORLD_PORT, WORLD_ROOT, WORLD_OUT
+// Env: WORLD_CHROME (default: first installed Chrome/Chromium), WORLD_GPU=metal|swiftshader, WORLD_PORT,
+//      WORLD_ROOT (default: ../src/world3d next to this script), WORLD_OUT
 // Exit: 0 ok; 2 = ran but renderer was SwiftShader while metal requested (not GPU); 1 = hard fail.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const argv = process.argv.slice(2);
 const args = {};
@@ -34,12 +36,12 @@ for (let i = 0; i  < argv.length; i++) {
   args[k] = (i + 1 < argv.length && !argv[i + 1].startsWith('--')) ? argv[++i] : true;
 }
 const flag = (k) => args[k] === true || args[k] === 'true';
-const ROOT = path.resolve(String(args.root || process.env.WORLD_ROOT || '/tmp/world3d-render/world3d'));
+const ROOT = path.resolve(String(args.root || process.env.WORLD_ROOT || fileURLToPath(new URL('../src/world3d', import.meta.url))));
 const OUT = path.resolve(String(args.out || process.env.WORLD_OUT || '/tmp/critic-render/frames'));
 const PORT = Number(args.port || process.env.WORLD_PORT || 8941);
 const GPU = String(args.gpu || process.env.WORLD_GPU || (process.platform === 'darwin' ? 'metal' : 'swiftshader'));
 const CHROME = String(args.chrome || process.env.WORLD_CHROME ||
-  (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome'));
+  ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium-browser', '/usr/bin/chromium', '/usr/bin/google-chrome'].find((p) => fs.existsSync(p)) || 'google-chrome');
 const END = 122.767;
 let TIMES;
 if (flag('smoke')) TIMES = [3, 38, 90];
@@ -71,7 +73,8 @@ const shotOf = (t) => { let s = shots[0]; for (const sh of shots) if (t >= sh[0]
 if (!fs.existsSync(path.join(ROOT, 'scene.html'))) { console.error('FAIL no scene.html under', ROOT); process.exit(1); }
 const req = createRequire(path.join(ROOT, 'package.json'));
 let puppeteer;
-try { const m = req('puppeteer-core'); puppeteer = m.default || m; }
+// dynamic import: puppeteer-core >=24 is ESM-only and the path is ROOT-relative (runtime)
+try { const m = await import(pathToFileURL(req.resolve('puppeteer-core')).href); puppeteer = m.default || m; }
 catch (e) { console.error('FAIL puppeteer-core not under ROOT/node_modules:', e.message); process.exit(1); }
 fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.ttc': 'font/collection', '.png': 'image/png', '.jpg': 'image/jpeg' };
