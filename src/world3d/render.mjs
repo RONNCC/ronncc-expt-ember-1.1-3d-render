@@ -1,13 +1,26 @@
-// render.mjs — full 3683-frame in-page capture (Mac GPU metal pinned) for ffmpeg crf17.
+// render.mjs — full 3683-frame in-page capture for ffmpeg crf17. Resumes: skips frames already on disk.
+// Usage: node render.mjs [--out dir] [--frames N] [--root dir] [--chrome path] [--gpu metal|swiftshader] [--port n]
+// Env: WORLD_OUT (default ./out), WORLD_FRAMES (default 3683), WORLD_ROOT (default: this script's directory),
+//      WORLD_CHROME (default: first installed Chrome/Chromium), WORLD_GPU (default metal on macOS, else swiftshader), WORLD_PORT
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
-const ROOT = '/tmp/world3d-render';
-const OUT = path.join(ROOT, 'frames');
-const PORT = 8954;
-const N = 3683, FPS = 30;
+const CHROMES = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium-browser', '/usr/bin/chromium', '/usr/bin/google-chrome'];
+
+const args = {};
+for (let i = 2; i < process.argv.length; i++) {
+  const a = process.argv[i];
+  if (a.startsWith('--')) args[a.slice(2)] = process.argv[i + 1]?.startsWith('--') ? true : process.argv[++i];
+}
+const ROOT = path.resolve(args.root || process.env.WORLD_ROOT || fileURLToPath(new URL('.', import.meta.url))) + path.sep;
+const OUT = args.out || process.env.WORLD_OUT || 'out';
+const PORT = Number(args.port || process.env.WORLD_PORT || 8954);
+const N = Number(args.frames || process.env.WORLD_FRAMES || 3683), FPS = 30;
+const GPU = args.gpu || process.env.WORLD_GPU || (process.platform === 'darwin' ? 'metal' : 'swiftshader');
+const CHROME = args.chrome || process.env.WORLD_CHROME || CHROMES.find((p) => fs.existsSync(p)) || 'google-chrome';
 fs.mkdirSync(OUT, { recursive: true });
 
 const server = http.createServer((req, res) => {
@@ -20,9 +33,10 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
 
 const browser = await puppeteer.launch({
-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  executablePath: CHROME,
   headless: 'new',
-  args: ['--no-sandbox', '--window-size=1280,640', '--use-angle=metal', '--force-device-scale-factor=1'],
+  args: ['--no-sandbox', '--window-size=1280,640', '--force-device-scale-factor=1',
+    ...(GPU === 'metal' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 640 });
