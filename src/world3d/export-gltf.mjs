@@ -2,6 +2,7 @@
 // Each S<NN>.glb holds the scene as seen in that shot (everything visible at any of its frames, t0 pose),
 // a camera node Camera_S<NN> and an AnimationClip S<NN> baked at 30 fps (camera + every node whose
 // transform or visibility changes). The export itself runs in-page (export-gltf-page.js, three's GLTFExporter).
+// The glTF scene's extras.ember3d carries scene settings, hemisphere lights and per-frame light/material tracks.
 // Usage: node export-gltf.mjs [--out dir] [--shots 1,5,18] [--root dir] [--chrome path] [--gpu swiftshader|metal] [--port n]
 // Writes <out>/S<NN>.glb, <out>/index.json and <out>/export-details.json (per-shot lists for the report).
 import http from 'node:http';
@@ -48,7 +49,7 @@ await page.evaluate(() => window.__ready);
 await page.addScriptTag({ type: 'module', url: `http://127.0.0.1:${PORT}/export-gltf-page.js` });
 await page.waitForFunction(() => window.__exportPrep, { timeout: 60000 });
 const prep = await page.evaluate(() => window.__exportPrep);
-console.log(`prep: ${prep.objects} objects, ${prep.materials} materials, ${prep.converted.length} converted, ${prep.sprites.length} sprites, ${prep.shots} shots`);
+console.log(`prep: ${prep.objects} objects, ${prep.materials} materials, ${prep.converted.length} converted, ${prep.sprites.length} sprites, ${prep.points.length} points, ${prep.hemiLights.length} hemi lights, renamed ${prep.renamedMaterials} materials/${prep.renamedLights} lights, ${prep.shots} shots`);
 
 const want = args.shots ? new Set(String(args.shots).split(',').map(Number)) : null;
 const indexFile = path.join(OUT, 'index.json'), detailsFile = path.join(OUT, 'export-details.json');
@@ -75,17 +76,28 @@ for (let i = 0; i < prep.shots; i++) {
   fs.writeFileSync(path.join(OUT, file), glb);
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')); // GLB chunk 0 = JSON
   const v = await validator.validateBytes(new Uint8Array(glb), { maxIssues: 50 });
-  const ok = r.triangles > 0 && r.reload.camera && r.reload.clip && r.reload.cameraReplayMaxErr < 1e-3 && v.issues.numErrors === 0;
+  // extras present, every track keys a name that exists exactly once in the file, every proxy is a mesh node
+  const ex = json.scenes?.[json.scene ?? 0]?.extras?.ember3d;
+  const count = (list, nm) => (list || []).filter((x) => x.name === nm).length;
+  const lightsJ = json.extensions?.KHR_lights_punctual?.lights;
+  const hemi = new Set((ex?.hemiLights || []).map((h) => h.name));
+  const badKeys = !ex ? ['no extras.ember3d'] : [
+    ...Object.keys(ex.lightTracks).filter((nm) => !hemi.has(nm) && (count(json.nodes, nm) !== 1 || count(lightsJ, nm) !== 1)),
+    ...[...Object.keys(ex.opacityTracks), ...Object.keys(ex.emissiveTracks)].filter((nm) => count(json.materials, nm) !== 1),
+    ...r.proxies.filter((nm) => !json.nodes.some((n) => n.name === nm && n.mesh !== undefined)),
+    ...(ex.background?.length === 3 && ex.toneMapping ? [] : ['background/toneMapping']),
+  ];
+  const ok = r.triangles > 0 && r.reload.camera && r.reload.clip && r.reload.cameraReplayMaxErr < 1e-3 && v.issues.numErrors === 0 && badKeys.length === 0;
   const entry = { shot: r.shot, file, t0: r.t0, t1: r.t1, frame0: r.frame0, frame1: r.frame1, camera: r.camera, nodes: json.nodes.length, triangles: r.triangles, bytes: r.bytes };
   const at = index.findIndex((e) => e.shot === r.shot);
   if (at >= 0) index[at] = entry; else index.push(entry);
   index.sort((a, b) => a.shot.localeCompare(b.shot));
   details.shots[r.shot] = { ...r, nodes: json.nodes.length, meshesInJson: (json.meshes || []).length, images: (json.images || []).length, extensionsUsed: json.extensionsUsed || [],
     validator: { errors: v.issues.numErrors, warnings: v.issues.numWarnings, infos: v.issues.numInfos, messages: v.issues.messages.filter((m) => m.severity <= 1).map((m) => `${m.code} ${m.pointer || ''} ${m.message}`) },
-    pageWarnings: [...new Set(warnings)], ok, seconds: (Date.now() - t) / 1000 };
+    badKeys, pageWarnings: [...new Set(warnings)], ok, seconds: (Date.now() - t) / 1000 };
   fs.writeFileSync(indexFile, JSON.stringify(index, null, 1));
   fs.writeFileSync(detailsFile, JSON.stringify(details, null, 1));
-  console.log(`${r.shot} ${ok ? 'OK' : 'FAIL'} ${(r.bytes / 1e6).toFixed(1)}MB nodes=${json.nodes.length} tris=${r.triangles} tracks=${r.reload.clipTracks} animated=${r.animated.length} camErr=${r.reload.cameraReplayMaxErr?.toExponential(1)} validator=${v.issues.numErrors}E/${v.issues.numWarnings}W ${((Date.now() - t) / 1000).toFixed(1)}s`);
+  console.log(`${r.shot} ${ok ? 'OK' : 'FAIL'} ${(r.bytes / 1e6).toFixed(1)}MB nodes=${json.nodes.length} tris=${r.triangles} tracks=${r.reload.clipTracks} animated=${r.animated.length} proxies=${r.proxies.length} hemi=${r.extras.hemiLights.length} lightTr=${r.extras.lightTracks.length} opTr=${r.extras.opacityTracks.length} emTr=${r.extras.emissiveTracks.length}${badKeys.length ? ' BAD=' + badKeys.slice(0, 5).join(',') : ''} camErr=${r.reload.cameraReplayMaxErr?.toExponential(1)} validator=${v.issues.numErrors}E/${v.issues.numWarnings}W ${((Date.now() - t) / 1000).toFixed(1)}s`);
 }
 await browser.close();
 server.close();

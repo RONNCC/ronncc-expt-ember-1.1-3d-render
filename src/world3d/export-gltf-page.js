@@ -2,6 +2,8 @@
 // (addScriptTag type=module; the scene's importmap resolves 'three' to the same module instance).
 // window.__exportShot(i) bakes shot cuts[i] at 30 fps into an AnimationClip, exports a binary glTF with
 // three's GLTFExporter, re-parses it with GLTFLoader as a check, and leaves the bytes in window.__glb.
+// What glTF cannot hold rides in the glTF scene's extras.ember3d (scene settings, hemisphere lights, and
+// per-frame light-intensity / material opacity / emissive tracks keyed by the file's unique names).
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -10,9 +12,24 @@ const FPS = 30;
 const scene = window.__scene, camera = window.__camera, mods = window.__mods;
 const cuts = mods.camera.cuts;
 const EXPORTABLE_MAT = (m) => m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isLineBasicMaterial || m.isPointsMaterial;
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+// local TRS; objects driven by .matrix (matrixAutoUpdate off) are decomposed so TRS matches what renders
+function trs(o) {
+  if (o.matrixAutoUpdate) return [o.position, o.quaternion, o.scale];
+  o.matrix.decompose(_p, _q, _s);
+  return [_p, _q, _s];
+}
+// the renderer is module-private in scene.html; Scene.onBeforeRender hands it over on the next render
+let renderer = null;
+scene.onBeforeRender = (r) => { renderer = r; };
+window.__renderNow();
+scene.onBeforeRender = () => {};
+const TONE = { [THREE.NoToneMapping]: 'None', [THREE.ACESFilmicToneMapping]: 'ACESFilmic', [THREE.AgXToneMapping]: 'AgX', [THREE.NeutralToneMapping]: 'Neutral',
+  [THREE.LinearToneMapping]: 'Linear', [THREE.ReinhardToneMapping]: 'Reinhard', [THREE.CineonToneMapping]: 'Cineon' };
+const r5 = (x) => +x.toPrecision(5);
 
 // One-time scene prep (the page only exports; nothing renders a frame anyone sees).
-const prep = { converted: [], sprites: [], skippedLights: [] };
+const prep = { converted: [], sprites: [], points: [], hemiLights: [], renamedMaterials: 0, renamedLights: 0 };
 const objs = [];
 scene.traverse((o) => {
   if (o === scene) return;
@@ -20,7 +37,8 @@ scene.traverse((o) => {
   if (!o.name) o.name = `${p === scene ? '' : p.name + '/'}${o.type}_${p.children.indexOf(o)}`;
   objs.push(o);
   if (o.isSprite) prep.sprites.push(o.name);
-  if (o.isLight && !(o.isDirectionalLight || o.isPointLight || o.isSpotLight)) prep.skippedLights.push(`${o.name} (${o.type})`);
+  if (o.isPoints) prep.points.push(o.name);
+  if (o.isHemisphereLight) prep.hemiLights.push(o.name);
   if (!o.material) return;
   // GLTFExporter writes only Standard/Physical (PBR) and Basic (unlit); Lambert/Phong/etc. become Standard.
   const conv = (m) => {
@@ -35,11 +53,45 @@ scene.traverse((o) => {
   };
   o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
 });
+// Sprites and Points have no glTF form: each gets a sibling proxy mesh (`<name>_sprite`: a quad facing the
+// camera at the shot's middle frame; `<name>_points`: instanced quads at the shot's first frame) that copies the
+// original's transform, visibility and material opacity every frame; the originals are left out of the file.
+const proxies = new Map(); // original -> proxy
+const proxyMat = (src, name) => new THREE.MeshStandardMaterial({ name, color: 0x000000, emissive: src.color, emissiveMap: src.map || null,
+  map: src.map || null, transparent: true, opacity: src.opacity, depthWrite: false, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
+for (const o of objs.filter((x) => x.isSprite || x.isPoints)) {
+  let px;
+  if (o.isSprite) {
+    const g = new THREE.PlaneGeometry(1, 1).translate(0.5 - o.center.x, 0.5 - o.center.y, 0);
+    px = new THREE.Mesh(g, proxyMat(o.material, `${o.name}_sprite`)); px.name = `${o.name}_sprite`;
+  } else {
+    const n = o.geometry.attributes.position.count, m = o.material;
+    // sizeAttenuation points are `size` px at the canvas half-height per unit depth = size*tan(fov/2) metres at fov 40
+    const w = m.sizeAttenuation ? m.size * Math.tan(THREE.MathUtils.degToRad(20)) : m.size * 0.01;
+    px = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, w), proxyMat(m, `${o.name}_points`), n); px.name = `${o.name}_points`;
+  }
+  o.parent.add(px); objs.push(px); proxies.set(o, px);
+}
+const faceQ = new Map(); // sprite -> proxy local quaternion facing the camera at the shot's middle frame
+const syncProxies = () => {
+  for (const [o, px] of proxies) {
+    const [p, q, s] = trs(o);
+    px.position.copy(p); px.scale.copy(s); px.quaternion.copy(o.isPoints ? q : faceQ.get(o));
+    px.visible = o.visible;
+    px.material.opacity = o.material.visible === false ? 0 : o.material.opacity; px.material.emissive.copy(o.material.color);
+  }
+};
+// glTF names that extras tracks key on must be unique within a file
+const uniq = (list, nameOf, set) => { const used = new Set(); let renamed = 0;
+  for (const x of list) { const b = nameOf(x); let nm = b, c = 1; while (used.has(nm)) nm = `${b}_${++c}`; used.add(nm); set(x, nm); renamed += nm !== b; }
+  return renamed; };
+prep.renamedLights = uniq(objs.filter((o) => o.isLight), (o) => o.name, (o, nm) => { o.name = nm; });
 const idx = new Map(objs.map((o, i) => [o, i]));
 const parentIdx = objs.map((o) => (o.parent === scene ? -1 : idx.get(o.parent)));
 const matOwner = new Map();
 for (const o of objs) for (const m of [].concat(o.material || [])) if (!matOwner.has(m)) matOwner.set(m, o);
 const mats = [...matOwner.keys()];
+prep.renamedMaterials = uniq(mats, (m) => m.name || `${matOwner.get(m).name}_mat`, (m, nm) => { m.name = nm; });
 const matLabel = (m) => `${m.name || matOwner.get(m).name} (${m.type})`;
 const matUsers = mats.map(() => []);
 { const mi = new Map(mats.map((m, i) => [m, i])); objs.forEach((o, j) => { for (const m of [].concat(o.material || [])) matUsers[mi.get(m)].push(j); }); }
@@ -57,13 +109,6 @@ const applyMat = (m, s) => {
   if (s.map) { for (const k of TEX_KEYS) m.map[k].copy(s.map[k]); m.map.rotation = s.map.rotation; }
 };
 
-const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
-// local TRS; objects driven by .matrix (matrixAutoUpdate off) are decomposed so TRS matches what renders
-function trs(o) {
-  if (o.matrixAutoUpdate) return [o.position, o.quaternion, o.scale];
-  o.matrix.decompose(_p, _q, _s);
-  return [_p, _q, _s];
-}
 const matSig = (m) => `${m.opacity}|${m.color ? m.color.getHex() : ''}|${m.emissive ? m.emissive.getHex() : ''}|${m.emissiveIntensity ?? ''}|${m.visible}|${m.map ? m.map.uuid + ':' + m.map.version + ':' + m.map.offset.x.toFixed(4) + ',' + m.map.offset.y.toFixed(4) : ''}`;
 const geoSig = (o) => {
   const g = o.geometry; if (!g) return '';
@@ -89,8 +134,16 @@ window.__exportShot = async (i) => {
   const bestOp = new Float32Array(mats.length).fill(-1), snap = new Array(mats.length).fill(null), snapK = new Int32Array(mats.length);
   const cam = new Float32Array(N * 7); const fovs = new Set();
   const v = new Float32Array(10);
+  // per-frame scalars glTF cannot animate; they go to extras.ember3d tracks
+  const lights = []; objs.forEach((o, j) => { if (o.isLight) lights.push(j); });
+  const lightI = lights.map(() => new Float32Array(N)), matOp = mats.map(() => new Float32Array(N)), matEm = mats.map(() => new Float32Array(N));
+  window.setTime((f0 + (N >> 1)) / FPS);
+  const _z = new THREE.Vector3(0, 0, 1);
+  for (const o of proxies.keys()) if (o.isSprite) faceQ.set(o, o.parent.getWorldQuaternion(new THREE.Quaternion()).invert()
+    .multiply(camera.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(_z, o.material.rotation)));
   for (let k = 0; k < N; k++) {
     window.setTime((f0 + k) / FPS);
+    syncProxies();
     camera.updateMatrixWorld(true);
     camera.position.toArray(cam, k * 7); camera.quaternion.toArray(cam, k * 7 + 3); fovs.add(camera.fov);
     if (k > 0) { // keep quaternion hemisphere continuous so linear/slerp sampling never takes the long way
@@ -117,17 +170,27 @@ window.__exportShot = async (i) => {
       if (ownVis[j]) ownVis[j][k] = vis;
       if (geoSig(o) !== geo0[j]) geoChanged.add(j);
     }
+    lights.forEach((j, a) => { lightI[a][k] = eff[j] ? objs[j].intensity : 0; }); // a hidden light is off; scale 0 does not dim it
     for (let m = 0; m < mats.length; m++) {
       const mat = mats[m];
       if (!matChanged.has(m) && matSig(mat) !== mat0[m]) matChanged.add(m);
       const op = mat.visible === false ? 0 : mat.opacity ?? 1;
+      matOp[m][k] = op; matEm[m][k] = mat.emissiveIntensity ?? 0;
       if (op > bestOp[m] + 1e-6 && matUsers[m].some((j) => eff[j])) { bestOp[m] = op; snap[m] = snapMat(mat); snapK[m] = k; }
     }
   }
 
   // ---- reset to the shot's first frame and build the clip ---------------------------------------
   window.setTime(f0 / FPS);
+  syncProxies();
   scene.visible = true;
+  const _m = new THREE.Matrix4(), _one = new THREE.Vector3(1, 1, 1), _v3 = new THREE.Vector3();
+  for (const [o, px] of proxies) {
+    if (!o.isPoints) continue;
+    const pos = o.geometry.attributes.position, face = o.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(camera.quaternion);
+    for (let a = 0; a < pos.count; a++) px.setMatrixAt(a, _m.compose(_v3.fromBufferAttribute(pos, a), face, _one));
+    px.instanceMatrix.needsUpdate = true;
+  }
   const savedVis = objs.map((o) => o.visible);
   const savedMats = [];
   for (const m of matChanged) if (snap[m]) { savedMats.push([mats[m], snapMat(mats[m])]); applyMat(mats[m], snap[m]); }
@@ -135,8 +198,8 @@ window.__exportShot = async (i) => {
   const kt = [];
   for (let j = 0; j < n; j++) {
     const o = objs[j];
-    o.visible = !!ever[j]; // onlyVisible export = everything seen at any frame of the shot (and its ancestors)
-    if (!ever[j]) continue;
+    o.visible = !!ever[j] && !proxies.has(o); // onlyVisible export = everything seen at any frame of the shot (and its ancestors)
+    if (!o.visible) continue;
     if (!o.matrixAutoUpdate) { o.matrix.decompose(o.position, o.quaternion, o.scale); }
     const t = tracks[j], ov = ownVis[j];
     if (!t && !ov) continue;
@@ -175,7 +238,7 @@ window.__exportShot = async (i) => {
     const k = Math.max(m.color.r, m.color.g, m.color.b), c = m.color.clone().multiplyScalar(1 / k);
     const s = m.isMeshStandardMaterial ? m.clone() : new THREE.MeshStandardMaterial({ map: m.map || null, transparent: m.transparent,
       opacity: m.opacity, side: m.side, alphaTest: m.alphaTest, vertexColors: m.vertexColors, depthWrite: m.depthWrite, roughness: 1, metalness: 0 });
-    s.name = matLabel(m); s.color.copy(c); s.emissive.copy(c); s.emissiveMap = m.map || null; s.emissiveIntensity = k;
+    s.name = m.name; s.color.copy(c); s.emissive.copy(c); s.emissiveMap = m.map || null; s.emissiveIntensity = k;
     hdrFixed.set(m, s);
     return s;
   };
@@ -192,12 +255,36 @@ window.__exportShot = async (i) => {
     o.target.updateMatrixWorld(true);
     o.lookAt(o.target.getWorldPosition(new THREE.Vector3())); // Object3D.lookAt points a light's -Z at the target
   }
+  // ---- extras.ember3d (contract shared with the first10s exporter and the Blender importer) ---------------
+  const exported = (j) => ever[j] && !proxies.has(objs[j]);
+  const varies = (a) => a.some((x) => Math.abs(x - a[0]) > 1e-6);
+  const arr = (a) => Array.from(a, r5), rgb = (c) => c.toArray().map(r5);
+  const hemiLights = [], lightTracks = {}, opacityTracks = {}, emissiveTracks = {};
+  lights.forEach((j, a) => {
+    if (!ever[j]) return;
+    const o = objs[j];
+    if (o.isHemisphereLight) hemiLights.push({ name: o.name, sky: rgb(o.color), ground: rgb(o.groundColor), intensity: r5(lightI[a][0]) });
+    if (varies(lightI[a])) lightTracks[o.name] = arr(lightI[a]);
+  });
+  mats.forEach((mat, m) => {
+    if (!matUsers[m].some(exported)) return;
+    if (varies(matOp[m])) opacityTracks[mat.name] = arr(matOp[m]);
+    // HDR-split materials carry emissive = colour/k at strength k, so their own emissiveIntensity does not apply
+    if (mat.emissive && !hdrFixed.has(mat) && varies(matEm[m])) emissiveTracks[mat.name] = arr(matEm[m]);
+  });
+  const bg = scene.background, fog = scene.fog;
+  scene.userData.ember3d = {
+    fps: FPS, frame0: f0, frame1: cut.endFrame, background: bg && bg.isColor ? rgb(bg) : null,
+    toneMapping: TONE[renderer.toneMapping] ?? String(renderer.toneMapping), exposure: renderer.toneMappingExposure, outputColorSpace: renderer.outputColorSpace,
+    fog: !fog ? null : fog.isFogExp2 ? { type: 'exp2', color: rgb(fog.color), density: fog.density } : { type: 'linear', color: rgb(fog.color), near: fog.near, far: fog.far },
+    hemiLights, lightTracks, opacityTracks, emissiveTracks, post: null,
+  };
   const prevName = scene.name; scene.name = tag;
   let glb;
   try {
     glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations: [clip], onlyVisible: true, trs: true });
   } finally {
-    scene.remove(camNode); scene.name = prevName;
+    scene.remove(camNode); scene.name = prevName; delete scene.userData.ember3d;
     for (const [o, m] of hdrSwaps) o.material = m;
     for (const [o, q] of lightRots) o.quaternion.copy(q);
     for (const [m, s] of savedMats) applyMat(m, s);
@@ -239,6 +326,8 @@ window.__exportShot = async (i) => {
     triangles: Math.round(triangles), meshes, instancedCopies: instances, exportedObjects: ever.reduce((a, b) => a + b, 0),
     fov: [...fovs], reload: { camera: !!reCam, cameraFov: reCam ? reCam.fov : null, cameraAspect: reCam ? reCam.aspect : null, clip: !!reClip, clipTracks: reClip ? reClip.tracks.length : 0, clipDuration: reClip ? reClip.duration : 0, cameraReplayMaxErr: camErr },
     hdrMaterials: [...hdrFixed.keys()].map((m) => `${matLabel(m)} x${Math.max(m.color.r, m.color.g, m.color.b).toFixed(2)}`),
+    proxies: [...proxies].filter(([o]) => ever[idx.get(o)]).map(([, px]) => px.name),
+    extras: { hemiLights: hemiLights.map((h) => h.name), lightTracks: Object.keys(lightTracks), opacityTracks: Object.keys(opacityTracks), emissiveTracks: Object.keys(emissiveTracks) },
     animated, notBaked: { geometryAtT0: [...geoChanged].filter((j) => ever[j]).map((j) => objs[j].name), materialsAtPeakOpacity: [...matChanged].filter((m) => snap[m]).map((m) => `${matLabel(mats[m])} @frame ${f0 + snapK[m]}`) },
   };
 };
