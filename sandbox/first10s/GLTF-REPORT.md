@@ -36,6 +36,7 @@ docker run --rm --cpus 4 --memory 6g --shm-size 1g -v ember3d-restore:/restore e
 | `shot2_crossing.glb` | 188–299 | 6.267–10 | 652 | 581 | 21,742 | 124 | 162 | 2,744,036 |
 
 Khronos `gltf-validator`: 0 errors both files (shot1: 1 warning UNUSED_OBJECT texcoords; shot2: 0 warnings).
+v3 (uvTracks + lightProps) staged at `ember3d-restore:/restore/gltf-next/first10s/` (image `ember3d-first10s-gltf:next`), same validator result.
 Mirrored to `~/Downloads/ember3d-gltf/first10s/`.
 
 (Triangles count instances × instance triangles.)
@@ -56,8 +57,17 @@ Materials are renamed `<owner>_mat` (deduped) so tracks resolve.
   emissive intensity changes in either shot.
 - Sprites → `<orig>_sprite` quads (MeshStandard, emissive = sprite colour/map, alpha), facing the camera at the
   shot mid-frame; their position/scale tracks retargeted, rotation tracks dropped.
+- `uvTracks` `{material: {slot: {offset:[[u,v]/frame], repeat:[su,sv], rotation:[r/frame]|null}}}`, only textures
+  whose offset/rotation changes (slots map, emissiveMap, alphaMap, normalMap, roughness/metalness/bump/ao).
+  Shot 1: `Scene_Mesh73_mat.normalMap` water ripples (repeat 36×18), `Scene_Mesh4_mat.map` storm clouds (repeat 2×1),
+  `Scene_Mesh103_mat.map` ferry wake, `Scene_Mesh104_mat.map` ferry reflection. Mist bands do not scroll (opacity
+  only). Shot 2: none — puddles are static; the splash rings are instanced scale/colour, not UV.
+- `lightProps` `{light: {castShadow, shadowRadius, shadowMapSize, angleDeg}}` for every punctual light.
+  Shot 2 `shot2_DirectionalLight69` (key): castShadow, radius 4, map 1024, angleDeg 2.685. `angleDeg` (Blender
+  sun `angle`) = 2·atan(p/2), p = PCF penumbra in metres = radius × ortho shadow-frustum width / mapSize
+  (4 × 12 m / 1024 = 0.047 m), viewed across a 1 m occluder→receiver gap. null for non-shadowing lights.
 
 ## Not exported
 
-- Texture offsets (water/clouds scroll), per-instance rain/splash matrices and colours: frozen at first frame.
+- Per-instance rain/splash matrices and colours: frozen at first frame (texture scroll is in `uvTracks`).
 - Tilt/fake DOF (`dofAt`): not in `post`; use Blender camera DOF if wanted.

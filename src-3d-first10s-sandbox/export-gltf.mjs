@@ -60,6 +60,9 @@ function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
   const lights = []; scene.traverse((o) => { if (o.isLight && !o.isHemisphereLight) lights.push(o); });
   const lt = new Map(lights.map((l) => [l, []]));
   const op = new Map(mats.map((m) => [m, []])), em = new Map(mats.map((m) => [m, []]));
+  // UV scroll: glTF has no texture-transform animation (KHR_animation_pointer unsupported by the exporter) → extras.
+  const SLOTS = ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap'];
+  const uv = []; for (const m of mats) for (const k of SLOTS) if (m[k]?.isTexture) uv.push({ m, k, t: m[k], o: [], r: [] });
   // glTF directional/spot lights shine down local −Z; three aims them via .target instead, so bake the
   // aim into the node rotation every frame (Object3D.lookAt on a light points −Z at the target).
   const aimed = lights.filter((l) => l.target), tw = new THREE.Vector3();
@@ -77,6 +80,7 @@ function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
     if (f === fmid) srcCam.getWorldQuaternion(midQ);
     for (const l of lights) lt.get(l).push(l.intensity);
     for (const m of mats) { op.get(m).push(m.opacity); if (m.emissiveIntensity !== undefined) em.get(m).push(m.emissiveIntensity); }
+    for (const u of uv) { u.o.push([+u.t.offset.x.toFixed(6), +u.t.offset.y.toFixed(6)]); u.r.push(+u.t.rotation.toFixed(6)); }
     for (const o of nodes) {
       const r = rec.get(o);
       r.p.push(...o.position.toArray()); r.q.push(...o.quaternion.toArray());
@@ -126,10 +130,23 @@ function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
   const fog = scene.fog ? (scene.fog.isFogExp2 ? { type: 'exp2', color: lin(scene.fog.color), density: scene.fog.density }
     : { type: 'linear', color: lin(scene.fog.color), near: scene.fog.near, far: scene.fog.far }) : null;
   const post = POST[tag];
+  const uvTracks = {};
+  for (const u of uv) {
+    const oc = u.o.some((x) => x[0] !== u.o[0][0] || x[1] !== u.o[0][1]), rc = u.r.some((x) => x !== u.r[0]);
+    if (oc || rc) (uvTracks[u.m.name] ??= {})[u.k] = { offset: u.o, repeat: [u.t.repeat.x, u.t.repeat.y], rotation: rc ? u.r : null };
+  }
+  // angleDeg: PCF penumbra = shadow.radius texels × texel size (ortho frustum width / mapSize), seen across 1 m
+  // occluder→receiver gap → angle = 2·atan(penumbra/2). Blender sun.angle for an equivalent soft edge.
+  const lightProps = Object.fromEntries(lights.map((l) => {
+    const sc = l.shadow?.camera, w = sc?.isOrthographicCamera ? Math.max(sc.right - sc.left, sc.top - sc.bottom) : 0;
+    const pen = w ? l.shadow.radius * w / l.shadow.mapSize.x : 0;
+    return [l.name, { castShadow: !!l.castShadow, shadowRadius: l.shadow?.radius ?? 0, shadowMapSize: l.shadow?.mapSize.x ?? 0,
+      angleDeg: l.isDirectionalLight && l.castShadow ? +(2 * Math.atan(pen / 2) * 180 / Math.PI).toFixed(3) : null }];
+  }));
   scene.userData.ember3d = { fps: FPS, frame0: f0, frame1: f1,
     background: scene.background?.isColor ? lin(scene.background) : [0, 0, 0], // shot 1: sky is geometry, renderer clears black
     toneMapping: post.toneMapping, exposure: post.exposure, outputColorSpace: 'srgb', fog, hemiLights,
-    lightTracks: pick(lt), opacityTracks: pick(op), emissiveTracks: pick(em), post,
+    lightTracks: pick(lt), opacityTracks: pick(op), emissiveTracks: pick(em), uvTracks, lightProps, post,
     additive: mats.filter((m) => m.blending === THREE.AdditiveBlending).map((m) => m.name),
     fogExclude: mats.filter((m) => m.fog === false).map((m) => m.name) };
   let envPng = null; // equirect CanvasTexture → PNG written beside the glb (glTF has no environment)
@@ -160,6 +177,7 @@ async function exportShot(o) {
   return {
     b64: btoa(b64), envPng, env: extras.environment, additive: extras.additive, fogExclude: extras.fogExclude, bytes: u8.length, triangles: tris, meshes, nodes, animatedNodes: animated, skipped, converted,
     extrasOK: !!g.scene.userData.ember3d?.post, lightTracks: Object.keys(extras.lightTracks), opacityTracks: Object.keys(extras.opacityTracks), emissiveTracks: Object.keys(extras.emissiveTracks),
+    uvTracks: Object.fromEntries(Object.entries(extras.uvTracks).map(([k, v]) => [k, Object.keys(v)])), lightProps: extras.lightProps,
     cameras: g.cameras.map((c) => ({ name: c.name, fov: c.fov, aspect: c.aspect, near: c.near, far: c.far })),
     clips: g.animations.map((a) => ({ name: a.name, duration: a.duration, tracks: a.tracks.length })),
   };
@@ -212,7 +230,7 @@ for (const [k, r] of Object.entries(res)) {
   index.push({ shot: k, file, t0: frame0 / 30, t1: (frame1 + 1) / 30, frame0, frame1, camera: 'Camera_' + k,
     nodes: r.nodes, triangles: r.triangles, bytes: r.bytes, meshes: r.meshes, animatedNodes: r.animatedNodes,
     cameras: r.cameras, clips: r.clips, skipped: r.skipped, sprites: r.converted, environment: r.env, additive: r.additive, fogExclude: r.fogExclude,
-    lightTracks: r.lightTracks, opacityTracks: r.opacityTracks, emissiveTracks: r.emissiveTracks });
+    lightTracks: r.lightTracks, opacityTracks: r.opacityTracks, emissiveTracks: r.emissiveTracks, uvTracks: r.uvTracks, lightProps: r.lightProps });
 }
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));
 console.log(JSON.stringify(index, null, 2));
