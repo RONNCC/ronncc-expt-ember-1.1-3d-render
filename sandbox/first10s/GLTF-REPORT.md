@@ -48,6 +48,7 @@ shot 2 null), `hemiLights` (removed from the node tree), `lightTracks` / `opacit
 (per frame frame0..frame1, only entries that change, keyed by unique material/light name), and `post` =
 `camera_post.js` `POST.shot1` / `POST.shot2` verbatim (grade: exposure, temp, lift, contrast, saturation,
 red protect, vignette, grain). Also `additive` (material names with three AdditiveBlending: shot 1 8, shot 2 3)
+`fogExclude` (materials with three `fog:false`: shot 1 sky + cloud planes, shot 2 none),
 and `environment` `{image, intensity}` = `scene.environment` equirect canvas saved as `<shot>_env.png` beside the glb.
 Materials are renamed `<owner>_mat` (deduped) so tracks resolve.
 

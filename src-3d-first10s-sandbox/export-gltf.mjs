@@ -130,7 +130,8 @@ function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
     background: scene.background?.isColor ? lin(scene.background) : [0, 0, 0], // shot 1: sky is geometry, renderer clears black
     toneMapping: post.toneMapping, exposure: post.exposure, outputColorSpace: 'srgb', fog, hemiLights,
     lightTracks: pick(lt), opacityTracks: pick(op), emissiveTracks: pick(em), post,
-    additive: mats.filter((m) => m.blending === THREE.AdditiveBlending).map((m) => m.name) };
+    additive: mats.filter((m) => m.blending === THREE.AdditiveBlending).map((m) => m.name),
+    fogExclude: mats.filter((m) => m.fog === false).map((m) => m.name) };
   let envPng = null; // equirect CanvasTexture → PNG written beside the glb (glTF has no environment)
   if (scene.environment?.image?.toDataURL) {
     envPng = scene.environment.image.toDataURL('image/png').split(',')[1];
@@ -157,7 +158,7 @@ async function exportShot(o) {
   const u8 = new Uint8Array(glb); let b64 = '';
   for (let i = 0; i < u8.length; i += 0x8000) b64 += String.fromCharCode(...u8.subarray(i, i + 0x8000));
   return {
-    b64: btoa(b64), envPng, env: extras.environment, additive: extras.additive, bytes: u8.length, triangles: tris, meshes, nodes, animatedNodes: animated, skipped, converted,
+    b64: btoa(b64), envPng, env: extras.environment, additive: extras.additive, fogExclude: extras.fogExclude, bytes: u8.length, triangles: tris, meshes, nodes, animatedNodes: animated, skipped, converted,
     extrasOK: !!g.scene.userData.ember3d?.post, lightTracks: Object.keys(extras.lightTracks), opacityTracks: Object.keys(extras.opacityTracks), emissiveTracks: Object.keys(extras.emissiveTracks),
     cameras: g.cameras.map((c) => ({ name: c.name, fov: c.fov, aspect: c.aspect, near: c.near, far: c.far })),
     clips: g.animations.map((a) => ({ name: a.name, duration: a.duration, tracks: a.tracks.length })),
@@ -210,7 +211,7 @@ for (const [k, r] of Object.entries(res)) {
   if (!(r.triangles > 0 && r.cameras.some((c) => c.name === 'Camera_' + k) && r.clips.some((c) => c.name === k) && r.extrasOK)) throw new Error(k + ' verify failed');
   index.push({ shot: k, file, t0: frame0 / 30, t1: (frame1 + 1) / 30, frame0, frame1, camera: 'Camera_' + k,
     nodes: r.nodes, triangles: r.triangles, bytes: r.bytes, meshes: r.meshes, animatedNodes: r.animatedNodes,
-    cameras: r.cameras, clips: r.clips, skipped: r.skipped, sprites: r.converted, environment: r.env, additive: r.additive,
+    cameras: r.cameras, clips: r.clips, skipped: r.skipped, sprites: r.converted, environment: r.env, additive: r.additive, fogExclude: r.fogExclude,
     lightTracks: r.lightTracks, opacityTracks: r.opacityTracks, emissiveTracks: r.emissiveTracks });
 }
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));
