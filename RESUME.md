@@ -75,4 +75,9 @@ cd ronncc-expt-ember-1.1-3d-render
 sandbox/restore-checkpoint.sh checkpoint-2026-12-15 --downloads   # pending script
 ```
 
-Then build the Docker images per `sandbox/README.md`; the viewer is `src/world3d/Dockerfile`; the living world is under `src/living/`.
+Then build the Docker images per `sandbox/README.md`; the viewer is `src/world3d/Dockerfile`. Living world (context = repo root; default CMD runs `npm test`):
+
+```sh
+docker build -f sandbox/living/Dockerfile -t ember3d-living .
+docker run --rm --name <agent>-1 --cpus 2 --memory 4g ember3d-living
+```
