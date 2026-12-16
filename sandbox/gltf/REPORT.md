@@ -3,7 +3,7 @@
 The procedural three.js world (`src/world3d/scene.html`) was exported as one binary glTF per camera shot, S01–S18. The shots are the camera3d cuts. The files can be opened in Blender with File → Import → glTF 2.0.
 
 - Code: `src/world3d/export-gltf.mjs` (the puppeteer driver) and `src/world3d/export-gltf-page.js` (runs in the page and uses three 0.187's `GLTFExporter`).
-- Lane: `sandbox/gltf/Dockerfile` (image `ember3d-gltf`). The run used `--cpus 4 --memory 6g` and repo sha `5e026a748d407a43de8fe35f06591b36a6f04e47`.
+- Lane: `sandbox/gltf/Dockerfile` (image `ember3d-gltf`). The run used `--cpus 4 --memory 6g` and repo sha `4fb62cd6c1e1659dc16b66ac10e07ec5d175b8d0`.
 - Output in volume `ember3d-restore`: `/restore/gltf/world3d/S01.glb … S18.glb`, `index.json`, `export-details.json` (the per-shot lists below in full) and `REPO_SHA`.
 - Copy on the host: `~/Downloads/ember3d-gltf/world3d/` (same files).
 - Run time: about 30 s for all 18 shots under SwiftShader.
@@ -38,7 +38,7 @@ docker run --rm --name ember3d-gltf --cpus 4 --memory 6g -v ember3d-restore:/res
 - **Sprites → quads.** Each of the 8 three Sprites gets a sibling mesh `<sprite name>_sprite`: a 1×1 quad scaled like the sprite, turned to face the camera as it is at the shot's middle frame.
   - Its material is MeshStandard with black base colour, emissive = sprite colour, the sprite texture as base and emissive map (its alpha is the cut-out), `opacity` = sprite opacity, alpha blend, double-sided.
   - Its position, scale, visibility and opacity follow the sprite every frame (clip tracks and `opacityTracks`). The Sprite node itself is left out of the file.
-  - The harbour glows use additive blending in three; glTF has only alpha blend, so they come out somewhat darker over bright backgrounds.
+  - The harbour glows use additive blending in three; glTF has only alpha blend, so they are listed in `extras.ember3d.additive` for the importer to rebuild.
 - **Points → instanced quads.** `extB/Points_42` (ext-B rain, 260 points) becomes `extB/Points_42_points`: 260 camera-facing square quads at the point positions of the shot's first frame, same emissive-with-alpha material.
   - Quad size is the on-screen point size turned into metres: `size · tan(fov/2)` = 0.035 · tan 20° ≈ 1.3 cm.
   - The Points node is left out of the file.
@@ -47,6 +47,7 @@ docker run --rm --name ember3d-gltf --cpus 4 --memory 6g -v ember3d-restore:/res
   - `hemiLights`: name, sky and ground colour (linear) and intensity at the shot's first frame, for every HemisphereLight visible in the shot.
   - `lightTracks`: light name → intensity at every frame `frame0..frame1`, for lights (punctual or hemisphere) whose intensity changes. A light is 0 at frames where it or an ancestor is hidden, because baking hidden nodes as scale 0 does not switch a light off.
   - `opacityTracks` / `emissiveTracks`: material name → `opacity` / `emissiveIntensity` at every frame, for exported materials whose value changes. A material with `visible = false` counts as opacity 0.
+  - `additive`: names of the exported materials that three draws with `AdditiveBlending`, which glTF cannot express. These are `harbour/Mesh_10_mat` (ferry-track streak) in S01, S02 and S11, `ferris/Sprite_1_sprite` in S01, S02 and S11, `pole/Sprite_3_sprite` in S01 and `alleyGap/Sprite_9_sprite` in S11; the list is empty in the other shots.
   - Values are rounded to 5 significant digits.
 
 ## Checks (all 18 shots pass)
@@ -59,7 +60,7 @@ The driver fails the run unless every check below passes.
    - The largest error is 4.8e-4. This is float32 quaternion noise in `2·acos(dot)`, about 0.03°.
 4. The Khronos `gltf-validator` (2.0.0-dev.3.10) reports 0 errors.
    - Three shots (S01, S02, S11) have one warning each: `MESH_PRIMITIVE_GENERATED_TANGENT_SPACE` on a normal-mapped mesh with no tangents. Importers generate the tangents.
-5. `extras.ember3d` is present with a 3-value `background` and a `toneMapping`. Every `lightTracks` key names exactly one light node and one `KHR_lights_punctual` light (or a `hemiLights` entry), every material-track key names exactly one glTF material, and every sprite/points proxy expected in the shot is a mesh node.
+5. `extras.ember3d` is present with a 3-value `background` and a `toneMapping`. Every `lightTracks` key names exactly one light node and one `KHR_lights_punctual` light (or a `hemiLights` entry), every material-track key and `additive` entry names exactly one glTF material, and every sprite/points proxy expected in the shot is a mesh node.
 
 A spot check rendered the re-loaded glb with its own camera and clip at the middle frame of S01, S05, S08, S12, S16 and S18. Each render matched the live frame apart from lighting and tone-mapping detail; this was a visual comparison only.
 
@@ -133,7 +134,7 @@ Carried only in `extras.ember3d`, so an importer must apply them (the Blender la
 Exported, but not as rendered:
 - **Point-light decay.** The scene's PointLights use decay 1.8; glTF assumes 2.
 - **Directional lights.** sun and fill are aimed by turning each light node toward its three target, because glTF lights shine down −Z.
-- **Sprites and rain** are quads now (see above). The glows lose their additive blend, the sprite orientation is fixed at the shot's middle frame, and the rain quads are frozen at the first frame.
+- **Sprites and rain** are quads now (see above). In the glTF itself the glows lose their additive blend (the `additive` extras list restores it), the sprite orientation is fixed at the shot's middle frame, and the rain quads are frozen at the first frame.
 - **ext-B rain** (`extB/Points_42`) rewrites its positions every frame. glTF has no per-frame vertex channel without `KHR_animation_pointer`, which three's exporter does not write, so the quads sit at the first-frame positions.
   - The rain appears in every shot because `ext60-b.js` `update()` sets its root `visible = t < 105.6`. That overrides scene.html's window gating, and the film renders it the same way.
 
