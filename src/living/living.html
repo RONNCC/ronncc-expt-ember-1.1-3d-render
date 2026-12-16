@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Living world — player</title>
+<style>
+  html,body{margin:0;background:#0b0e10;height:100%;overflow:hidden}
+  canvas{display:block}
+  #hud{position:fixed;top:6px;left:8px;color:#cfd8dc;font:12px monospace;z-index:2;pointer-events:none}
+  #free{position:fixed;bottom:6px;left:8px;right:8px;z-index:2;display:none;gap:6px;align-items:center;font:12px monospace;color:#cfe0e6}
+  #free input[type=range]{flex:1}
+  #free button{background:#1c262b;color:#cfe0e6;border:1px solid #41555e;padding:3px 8px;font:12px monospace;cursor:pointer}
+  #key{position:fixed;top:24px;left:8px;z-index:2;color:#9fe0c8;font:11px monospace;white-space:pre;margin:0}
+</style>
+<div id="hud"></div>
+<pre id="key"></pre>
+<div id="free">
+  <button id="play">play</button>
+  <input id="scrub" type="range" min="0" max="60" step="0.0333" value="0">
+  <span id="tlabel">0.00</span>
+  <button id="copykey">Copy shot key</button>
+</div>
+<script type="importmap">
+{"imports":{
+  "three":"./node_modules/three/build/three.module.js",
+  "three/addons/":"./node_modules/three/examples/jsm/",
+  "yuka":"./node_modules/yuka/build/yuka.module.js",
+  "@dimforge/rapier3d-compat":"./node_modules/@dimforge/rapier3d-compat/rapier.mjs"
+}}
+</script>
+<script type="module" src="./player.js"></script>

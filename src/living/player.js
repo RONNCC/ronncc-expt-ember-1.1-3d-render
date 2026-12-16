@@ -1,0 +1,184 @@
+// player.js — renders the living world purely from a recorded tape (no sim at render time) through a camera shot.
+// URL: ?t=<sec>&shot=<name>&free=1&tape=<base>&res=WxH
+//   shot  -> ./shots/<name>.json evaluated by camera/shot.js (catmull keys, follow actor, DoF)
+//   tape  -> <base>.tape.json + <base>.tape.bin (default ./out/m1)
+//   free=1 -> OrbitControls + time scrubber + "Copy shot key" for scouting new shots
+// Window API: __ready (Promise), __setTime(t) (sync render), __shot (shot JSON or null), __cam(t).
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { evalShot } from './camera/shot.js';
+
+const params = new URLSearchParams(location.search);
+const FREE = params.get('free') === '1';
+const SEED = 1723;
+const VIEWS = ['signals', 'traffic', 'pedestrians', 'weather']; // actor modules, each optional
+// Legacy palette (src/world3d scene.html + WORLD-CONTRACT §2): teal-slate night, warm neon, red umbrella the only saturated red.
+const PAL = { bg: 0x182228, fog: 0x1b262c, sky: 0x4f6c7a, ground: 0x10161a, moon: 0x9db4c4, neonA: 0xff4a6e, neonB: 0x3fc6d8, sodium: 0xffc98a };
+
+window.__errors = [];
+window.addEventListener('error', (e) => window.__errors.push(String(e.message || e.error || e)));
+
+// Missing lane modules (not pushed yet) are skipped, not fatal: the player shows whatever exists.
+async function tryImport(path) {
+  try { return await import(path); } catch (e) { console.warn('skip', path, e.message); return null; }
+}
+async function fetchOk(url, kind) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return kind === 'json' ? r.json() : r.arrayBuffer();
+}
+
+const shotName = params.get('shot');
+const shot = shotName ? await fetchOk(`./shots/${shotName}.json`, 'json').catch((e) => (console.warn(e.message), null)) : null;
+const resParam = params.get('res')?.split('x').map(Number);
+const [W, H] = resParam?.length === 2 ? resParam : shot?.res || [1280, 640];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(PAL.bg);
+const FOG_BASE = 0.010;
+scene.fog = new THREE.FogExp2(PAL.fog, FOG_BASE);
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 1500);
+camera.position.set(14, 6, 10);
+
+// District (L2): static meshes.
+const districtMod = await tryImport('./district/crossing.js');
+const district = districtMod ? districtMod.buildDistrict(THREE, { seed: SEED }) : null;
+if (district) scene.add(district.group);
+
+// Night mood lights; neon spill only if the district carries no lights of its own.
+scene.add(new THREE.HemisphereLight(PAL.sky, PAL.ground, 0.55));
+const moon = new THREE.DirectionalLight(PAL.moon, 0.45);
+moon.position.set(-30, 40, -20);
+scene.add(moon);
+let districtLights = 0;
+district?.group.traverse((o) => { if (o.isLight) districtLights++; });
+if (!districtLights) {
+  // neon at shop front / plaza gap / tram street, one warm sodium over the hero zebra (14,32)
+  for (const [c, x, z] of [[PAL.neonA, 6, 43], [PAL.neonB, 30, 47], [PAL.neonA, 40, 62], [PAL.neonB, 8, 62], [PAL.sodium, 14, 32]]) {
+    const l = new THREE.PointLight(c, 18, 26, 1.6);
+    l.position.set(x, 4.5, z);
+    scene.add(l);
+  }
+}
+
+// Tape (L1) -> reader.at(t) -> Map(id -> {pos, quat, a}).
+const tapeMod = await tryImport('./sim/tape.js');
+const tapeBase = params.get('tape') || './out/m1';
+let tape = null, reader = null;
+if (tapeMod) {
+  try {
+    const [json, bin] = await Promise.all([fetchOk(`${tapeBase}.tape.json`, 'json'), fetchOk(`${tapeBase}.tape.bin`, 'bin')]);
+    tape = tapeMod.loadTape(json, bin);
+    reader = new tapeMod.TapeReader(tape);
+  } catch (e) { console.warn('no tape', e.message); }
+}
+
+// Actor views (L3/L4/L5/signals): render from tape state only.
+const views = [];
+for (const name of VIEWS) {
+  const m = await tryImport(`./actors/${name}.js`);
+  if (!m?.createView || !tape) continue;
+  try {
+    const v = m.createView(THREE, district, tape.meta);
+    if (v.ready) await v.ready;
+    scene.add(v.group);
+    views.push({ name, ...v });
+  } catch (e) { console.warn('view', name, e.message); }
+}
+
+// DoF preview: three's BokehPass (approximate thin-lens), only when the shot asks for it.
+let composer = null, bokeh = null;
+if (shot?.dof) {
+  composer = new EffectComposer(renderer);
+  composer.setPixelRatio(1);
+  composer.setSize(W, H);
+  composer.addPass(new RenderPass(scene, camera));
+  bokeh = new BokehPass(scene, camera, { focus: 10, aperture: 0.0002, maxblur: 0.008 });
+  composer.addPass(bokeh);
+  composer.addPass(new OutputPass());
+}
+const SENSOR_H = 0.024; // full-frame 36x24 mm, matches the Blender camera
+function applyDof(dof) {
+  if (!bokeh || !dof) return;
+  const f = SENSOR_H / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); // focal length (m) from vertical fov
+  bokeh.uniforms.focus.value = dof.focusDist;
+  // BokehShader blur ~ aperture*(depth-focus) in uv; thin-lens CoC/sensorH ~ f^2/(N*S^2*sensorH)*(d-S) near focus.
+  bokeh.uniforms.aperture.value = (f * f) / (dof.fstop * dof.focusDist * dof.focusDist * SENSOR_H);
+}
+
+const duration = tape?.meta.seconds ?? (shot ? shot.t1 : 60);
+let curT = parseFloat(params.get('t') ?? shot?.t0 ?? 0) || 0;
+const hud = document.getElementById('hud');
+
+function setTime(t) {
+  curT = Math.min(duration, Math.max(0, +t || 0));
+  const state = reader ? reader.at(curT) : new Map();
+  for (const v of views) v.apply(state, curT);
+  const w = state.get('weather');
+  if (w) scene.fog.density = FOG_BASE + 0.012 * w.a[0]; // heavier rain -> thicker air
+  let cam = null;
+  if (shot && !(FREE && userCam)) {
+    cam = evalShot(shot, curT, reader);
+    camera.position.set(...cam.pos);
+    camera.fov = cam.fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(...cam.target);
+    if (controls) controls.target.set(...cam.target);
+    applyDof(cam.dof);
+  }
+  hud.textContent = `t=${curT.toFixed(2)}${shot ? ' ' + shot.name : ''} views:${views.map((v) => v.name).join(',') || '-'}${reader ? '' : ' (no tape)'}`;
+  if (scrub) { scrub.value = curT; tlabel.textContent = curT.toFixed(2); }
+  render();
+  return cam;
+}
+const render = () => (composer ? composer.render() : renderer.render(scene, camera));
+
+// Free-cam scouting: user orbit wins once they drag; scrubber/play drive world time only.
+let controls = null, userCam = false, scrub = null, tlabel = null;
+if (FREE) {
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(14, 1, 32);
+  controls.addEventListener('start', () => { userCam = true; });
+  controls.addEventListener('change', render);
+  document.getElementById('free').style.display = 'flex';
+  scrub = document.getElementById('scrub');
+  tlabel = document.getElementById('tlabel');
+  scrub.max = duration;
+  scrub.oninput = () => setTime(+scrub.value);
+  let playing = false, last = 0;
+  const playBtn = document.getElementById('play');
+  playBtn.onclick = () => { playing = !playing; playBtn.textContent = playing ? 'pause' : 'play'; last = performance.now(); };
+  const tick = (now) => {
+    requestAnimationFrame(tick);
+    if (!playing) return;
+    const nt = curT + (now - last) / 1000; last = now;
+    setTime(nt > duration ? 0 : nt);
+  };
+  requestAnimationFrame(tick);
+  const r3 = (v) => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)];
+  document.getElementById('copykey').onclick = () => {
+    const key = JSON.stringify({ t: +curT.toFixed(3), pos: r3(camera.position), target: r3(controls.target), fov: +camera.fov.toFixed(1) });
+    console.log(key);
+    document.getElementById('key').textContent = key;
+    navigator.clipboard?.writeText(key).catch(() => {});
+  };
+}
+
+window.__shot = shot;
+window.__setTime = setTime;
+window.__cam = (t) => (shot ? evalShot(shot, t, reader) : null);
+window.__scene = scene; window.__camera = camera; window.__district = district; window.__reader = reader;
+setTime(curT);
+window.__ready = Promise.resolve(true);
