@@ -35,7 +35,8 @@ function cycleState(sig, t) {
   const cyc = sig?.cycle;
   if (!cyc?.length) return 'walk';
   const total = cyc.reduce((s, c) => s + c.dur, 0);
-  let u = ((t % total) + total) % total;
+  const tt = t + (sig.offset ?? 0);
+  let u = ((tt % total) + total) % total;
   for (const c of cyc) { if (u < c.dur) return c.state; u -= c.dur; }
   return cyc[cyc.length - 1].state;
 }
