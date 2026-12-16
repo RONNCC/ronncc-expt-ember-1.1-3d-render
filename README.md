@@ -2,6 +2,8 @@
 
 **Resuming work? Start at [RESUME.md](RESUME.md).**
 
+**View it in your browser: https://sghose.me/ronncc-expt-ember-1.1-3d-render/** (living world, original film set, films; see [site/README.md](site/README.md)).
+
 Based on https://www.linkedin.com/posts/peter-gostev_gpt-63-astra-made-this-video-with-c-yes-ugcPost-7537295044785963008-Mx7Q/?rcm=ACoAAArmeT0BEoHk5RVZ6tVyKBM98L21NDlTUZk
 
 Procedural recreation of the 122.77 s source film *Twelve Steps from the Sea*

@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Living world — in-browser sim benchmark</title>
+<style>body{background:#0b0e10;color:#cfd8dc;font:13px monospace;padding:12px}</style>
+<pre id="out">running…</pre>
+<!-- Option (a)/(c) measurement: run the deterministic sim in the browser and compare its tape hash with the prebaked one. -->
+<script type="importmap">
+{"imports":{
+  "three":"./node_modules/three/build/three.module.js",
+  "yuka":"./node_modules/yuka/build/yuka.module.js",
+  "@dimforge/rapier3d-compat":"./node_modules/@dimforge/rapier3d-compat/rapier.es.js",
+  "@recast-navigation/core":"./node_modules/@recast-navigation/core/dist/index.mjs",
+  "@recast-navigation/generators":"./node_modules/@recast-navigation/generators/dist/index.mjs",
+  "@recast-navigation/wasm":"./node_modules/@recast-navigation/wasm/dist/recast-navigation.wasm-compat.js"
+}}
+</script>
+<script type="module">
+const out = document.getElementById('out');
+const t0 = performance.now(), ms = () => Math.round(performance.now() - t0);
+const marks = {};
+try {
+  const THREE = await import('three');
+  const { createSim, initPhysics } = await import('./sim/core.js');
+  const { record, tapeHash } = await import('./sim/tape.js');
+  const { loadSystems } = await import('./systems.js');
+  const [crossing, harbour, { mergeDistricts }, { buildNavMesh }] = await Promise.all(
+    ['./district/crossing.js', './district/harbour.js', './district/merge.js', './district/navmesh.js'].map((p) => import(p)));
+  marks.modules = ms();
+  await initPhysics();
+  marks.physics = ms();
+  const seed = 1723;
+  const district = mergeDistricts(THREE, crossing.buildDistrict(THREE, { seed }), harbour.buildDistrict(THREE, { seed }));
+  marks.district = ms();
+  district.navmesh = await buildNavMesh(district.walkable);
+  marks.navmesh = ms();
+  const newSim = async () => { const s = createSim({ seed, district }); for (const sys of await loadSystems()) s.register(sys); return s; };
+  // Pass 1: sim time to reach 1 s / 10 s / 60 s of world time (what a play-while-simulating player would wait for).
+  const probe = await newSim();
+  marks.systems = ms(); // t=0 state exists from here
+  const t1 = performance.now();
+  for (let f = 1; f <= 1800; f++) {
+    probe.step(); probe.step(); // 30 fps frames, dt 1/60
+    if (f === 30 || f === 300 || f === 1800) marks[`sim${f / 30}s`] = Math.round(performance.now() - t1);
+  }
+  // Pass 2: the full tape on a fresh sim, hashed against the prebaked (node-recorded) tape.
+  const t2 = performance.now();
+  const tape = await record(await newSim(), { fps: 30, seconds: 60 });
+  marks.record60 = Math.round(performance.now() - t2);
+  const hash = await tapeHash(tape);
+  const want = await fetch('../build.json').then((r) => (r.ok ? r.json() : {})).then((j) => j.tapeSha256).catch(() => null);
+  window.__bench = { ...marks, frames: tape.meta.frames, actors: tape.meta.ids.length, hash, want, match: hash === want };
+} catch (e) {
+  window.__bench = { error: String(e?.stack || e) };
+}
+out.textContent = JSON.stringify(window.__bench, null, 1);
+</script>
