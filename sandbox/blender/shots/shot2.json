@@ -1,0 +1,4 @@
+{
+  "lights": {"shadows": {"default": false, "shot2_DirectionalLight69": true}},
+  "materials": {"shot2_Mesh75_mat": {"alpha": 0.08}}
+}
