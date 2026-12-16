@@ -51,6 +51,7 @@ function nameAll(root) {
 const lin = (c) => [c.r, c.g, c.b].map((x) => +x.toFixed(6));
 const changed = (a) => a.some((x) => Math.abs(x - a[0]) > 1e-6);
 
+const FILE = { shot1: 'shot1_harbour.glb', shot2: 'shot2_crossing.glb' };
 function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
   const cam = new THREE.PerspectiveCamera(VFOV_DEG, ASPECT, srcCam.near, srcCam.far);
   cam.name = 'Camera_' + tag;
@@ -124,16 +125,21 @@ function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
   scene.userData.ember3d = { fps: FPS, frame0: f0, frame1: f1,
     background: scene.background?.isColor ? lin(scene.background) : [0, 0, 0], // shot 1: sky is geometry, renderer clears black
     toneMapping: post.toneMapping, exposure: post.exposure, outputColorSpace: 'srgb', fog, hemiLights,
-    lightTracks: pick(lt), opacityTracks: pick(op), emissiveTracks: pick(em), post };
+    lightTracks: pick(lt), opacityTracks: pick(op), emissiveTracks: pick(em), post,
+    additive: mats.filter((m) => m.blending === THREE.AdditiveBlending).map((m) => m.name) };
+  let envPng = null; // equirect CanvasTexture → PNG written beside the glb (glTF has no environment)
+  if (scene.environment?.image?.toDataURL) {
+    envPng = scene.environment.image.toDataURL('image/png').split(',')[1];
+    scene.userData.ember3d.environment = { image: FILE[tag].replace('.glb', '_env.png'), intensity: scene.environmentIntensity ?? 1 };
+  }
   const clip = new THREE.AnimationClip(tag, (f1 - f0) / FPS, tracks);
   const skipped = [];
   scene.traverse((o) => { if (o.isPoints) skipped.push(o.name + ' (' + o.type + ')'); });
-  if (scene.environment) skipped.push('scene.environment (env map texture)');
-  return { clip, animated, skipped, converted, extras: scene.userData.ember3d };
+  return { clip, animated, skipped, converted, envPng, extras: scene.userData.ember3d };
 }
 
 async function exportShot(o) {
-  const { clip, animated, skipped, converted, extras } = bake(o);
+  const { clip, animated, skipped, converted, envPng, extras } = bake(o);
   const glb = await new GLTFExporter().parseAsync(o.scene, { binary: true, animations: [clip], onlyVisible: false, maxTextureSize: 4096 });
   // Verify: reload and count.
   const g = await new GLTFLoader().parseAsync(glb, '');
@@ -147,7 +153,7 @@ async function exportShot(o) {
   const u8 = new Uint8Array(glb); let b64 = '';
   for (let i = 0; i < u8.length; i += 0x8000) b64 += String.fromCharCode(...u8.subarray(i, i + 0x8000));
   return {
-    b64: btoa(b64), bytes: u8.length, triangles: tris, meshes, nodes, animatedNodes: animated, skipped, converted,
+    b64: btoa(b64), envPng, env: extras.environment, additive: extras.additive, bytes: u8.length, triangles: tris, meshes, nodes, animatedNodes: animated, skipped, converted,
     extrasOK: !!g.scene.userData.ember3d?.post, lightTracks: Object.keys(extras.lightTracks), opacityTracks: Object.keys(extras.opacityTracks), emissiveTracks: Object.keys(extras.emissiveTracks),
     cameras: g.cameras.map((c) => ({ name: c.name, fov: c.fov, aspect: c.aspect, near: c.near, far: c.far })),
     clips: g.animations.map((a) => ({ name: a.name, duration: a.duration, tracks: a.tracks.length })),
@@ -196,10 +202,11 @@ const index = [];
 for (const [k, r] of Object.entries(res)) {
   const [file, frame0, frame1] = FILES[k];
   fs.writeFileSync(path.join(OUT, file), Buffer.from(r.b64, 'base64'));
+  if (r.envPng) fs.writeFileSync(path.join(OUT, r.env.image), Buffer.from(r.envPng, 'base64'));
   if (!(r.triangles > 0 && r.cameras.some((c) => c.name === 'Camera_' + k) && r.clips.some((c) => c.name === k) && r.extrasOK)) throw new Error(k + ' verify failed');
   index.push({ shot: k, file, t0: frame0 / 30, t1: (frame1 + 1) / 30, frame0, frame1, camera: 'Camera_' + k,
     nodes: r.nodes, triangles: r.triangles, bytes: r.bytes, meshes: r.meshes, animatedNodes: r.animatedNodes,
-    cameras: r.cameras, clips: r.clips, skipped: r.skipped, sprites: r.converted,
+    cameras: r.cameras, clips: r.clips, skipped: r.skipped, sprites: r.converted, environment: r.env, additive: r.additive,
     lightTracks: r.lightTracks, opacityTracks: r.opacityTracks, emissiveTracks: r.emissiveTracks });
 }
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));

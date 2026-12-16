@@ -31,8 +31,8 @@ docker run --rm --cpus 4 --memory 6g --shm-size 1g -v ember3d-restore:/restore e
 
 | file | frames | t0–t1 s | nodes | meshes | triangles | animated nodes | tracks | bytes |
 |---|---|---|---|---|---|---|---|---|
-| `shot1_harbour.glb` | 0–187 | 0–6.267 | 196 | 183 | 2,679 | 6 | 10 | 727,188 |
-| `shot2_crossing.glb` | 188–299 | 6.267–10 | 652 | 581 | 21,742 | 124 | 162 | 2,743,904 |
+| `shot1_harbour.glb` | 0–187 | 0–6.267 | 196 | 183 | 2,679 | 6 | 10 | 727,452 |
+| `shot2_crossing.glb` | 188–299 | 6.267–10 | 652 | 581 | 21,742 | 124 | 162 | 2,744,036 |
 
 Khronos `gltf-validator`: 0 errors both files (shot1: 1 warning UNUSED_OBJECT texcoords; shot2: 0 warnings).
 Mirrored to `~/Downloads/ember3d-gltf/first10s/`.
@@ -46,7 +46,9 @@ Shared contract: `fps, frame0, frame1, background` (linear; shot 1 = black, sky 
 shot 2 null), `hemiLights` (removed from the node tree), `lightTracks` / `opacityTracks` / `emissiveTracks`
 (per frame frame0..frame1, only entries that change, keyed by unique material/light name), and `post` =
 `camera_post.js` `POST.shot1` / `POST.shot2` verbatim (grade: exposure, temp, lift, contrast, saturation,
-red protect, vignette, grain). Materials are renamed `<owner>_mat` (deduped) so tracks resolve.
+red protect, vignette, grain). Also `additive` (material names with three AdditiveBlending: shot 1 8, shot 2 3)
+and `environment` `{image, intensity}` = `scene.environment` equirect canvas saved as `<shot>_env.png` beside the glb.
+Materials are renamed `<owner>_mat` (deduped) so tracks resolve.
 
 - Shot 1 opacity tracks: mist bands, barge, wake/streak flicker (10 materials). Shot 2: rain ramp (1). No light or
   emissive intensity changes in either shot.
@@ -55,6 +57,5 @@ red protect, vignette, grain). Materials are renamed `<owner>_mat` (deduped) so 
 
 ## Not exported
 
-- Shot `scene.environment` env-map texture (both shots): not glTF scene data; use the hemi lights / a world HDR.
 - Texture offsets (water/clouds scroll), per-instance rain/splash matrices and colours: frozen at first frame.
 - Tilt/fake DOF (`dofAt`): not in `post`; use Blender camera DOF if wanted.
