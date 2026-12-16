@@ -1,0 +1,39 @@
+{
+  "name": "taxi_follow",
+  "t0": 28,
+  "t1": 38,
+  "fps": 30,
+  "res": [1280, 640],
+  "interp": "catmull",
+  "keys": [
+    {"t":28,"pos":[0,0,0],"target":[14,0.02,32],"fov":42},
+    {"t":38,"pos":[0,0,0],"target":[14,0.02,32],"fov":42}
+  ],
+  "follow": {
+    "actorId": "car3",
+    "offset": [-7, 3.6, -1.6],
+    "lookOffset": [3.6, 0.9, 0],
+    "window": 0.8
+  },
+  "dof": {
+    "focusDist": "follow",
+    "fstop": 4
+  },
+  "rig": {
+    "type": "follow",
+    "actor": "car3",
+    "pick": {
+      "kind": "car",
+      "variant": 0,
+      "near": [14, 0, 32],
+      "t": 33
+    },
+    "offsetLocal": [-7, 3.6, -1.6],
+    "lookAhead": 0.6,
+    "lookHeight": 0.9,
+    "smoothingFrames": 24,
+    "fov": 42,
+    "heading": [1, 0],
+    "speed": 6
+  }
+}
