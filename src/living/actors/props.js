@@ -1,0 +1,141 @@
+// Physics props: cones, bins, boxes, crates (dynamic, sleep), hanging shop signs
+// (revolute joints, wind drag), paper/leaf sheets (light, wind drag). Kind 'prop':
+// a0 type id, a1 asleep 0|1, a2 variant, a3 0. Cars/trams knock props through their
+// own kinematic colliders in sim.physics (L4); no proxies needed.
+import RAPIER from '@dimforge/rapier3d-compat';
+
+export const TYPES = ['cone', 'bin', 'box', 'crate', 'sign', 'sheet'];
+const T = Object.fromEntries(TYPES.map((n, i) => [n, i]));
+// half extents [x,y,z], mass kg, friction, restitution, variants
+const SPEC = {
+  cone: { h: [0.18, 0.35, 0.18], m: 2, f: 0.8, r: 0.1, v: 2 },
+  bin: { h: [0.3, 0.5, 0.3], m: 12, f: 0.7, r: 0.05, v: 3 },
+  box: { h: [0.25, 0.2, 0.2], m: 1.5, f: 0.6, r: 0.05, v: 3 },
+  crate: { h: [0.3, 0.15, 0.2], m: 2.5, f: 0.5, r: 0.1, v: 3 },
+  sign: { h: [0.02, 0.25, 0.4], m: 6, f: 0.5, r: 0, v: 3 },
+  sheet: { h: [0.12, 0.002, 0.09], m: 0.03, f: 0.5, r: 0, v: 2 },
+};
+const COUNTS = { cone: 8, bin: 6, box: 8, crate: 6, sign: 4, sheet: 8 }; // 40
+const RHO_CD = 0.5 * 1.2 * 1.2; // ½ ρ_air C_d
+
+const wind = (sim) => { const w = sim.byKind?.('weather')[0]?.a; return w ? [w[2], w[3]] : [0, 0]; };
+
+// Spawn layout: sidewalk strip in front of shop "wingkee" (facade z=52) and the crossing curb (z≈49).
+function layout(sim) {
+  const rng = sim.rng('props'), out = [];
+  const shopZ = 52;
+  for (const [type, n] of Object.entries(COUNTS)) for (let i = 0; i < n; i++) {
+    const s = SPEC[type], variant = Math.floor(rng() * s.v), yaw = rng() * Math.PI * 2;
+    let x = -6 + rng() * 40, z;
+    if (type === 'cone') z = 48.6 + rng() * 0.6; // curb line
+    else if (type === 'sign') { x = 12 + i * 4; z = shopZ - 0.7; }
+    else if (type === 'sheet') z = 48.5 + rng() * 3;
+    else z = shopZ - 0.6 - rng() * 1.2; // against shop front
+    out.push({ type, variant, x, z, yaw: type === 'sign' ? 0 : yaw });
+  }
+  return out;
+}
+
+export function createSystem() {
+  let props = [];
+  return {
+    name: 'props',
+    kinds: ['prop'],
+    init(sim) {
+      const world = sim.physics;
+      // Ground slab under the whole district (district colliders may add curbs/buildings).
+      world.createCollider(RAPIER.ColliderDesc.cuboid(200, 1, 200).setTranslation(20, -1, 45).setFriction(0.8));
+      props = layout(sim).map((p, i) => {
+        const s = SPEC[p.type], [hx, hy, hz] = s.h;
+        const y = p.type === 'sign' ? 2.8 : hy + 0.02;
+        const q = { x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) };
+        const desc = RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, y, p.z).setRotation(q)
+          .setLinearDamping(p.type === 'sheet' ? 2 : 0.1).setAngularDamping(p.type === 'sheet' ? 2 : 0.6)
+          .setCcdEnabled(p.type === 'sheet');
+        const body = world.createRigidBody(desc);
+        const shape = p.type === 'cone' ? RAPIER.ColliderDesc.cone(hy, hx)
+          : p.type === 'bin' ? RAPIER.ColliderDesc.cylinder(hy, hx) : RAPIER.ColliderDesc.cuboid(hx, hy, hz);
+        world.createCollider(shape.setMass(s.m).setFriction(s.f).setRestitution(s.r), body);
+        // Square rubber base: stops a toppled cone rolling in circles forever.
+        if (p.type === 'cone') world.createCollider(RAPIER.ColliderDesc.cuboid(0.2, 0.02, 0.2).setTranslation(0, -hy + 0.02, 0).setMass(0.8).setFriction(0.9), body);
+        if (p.type === 'sign') {
+          // Hinge along the bracket arm (z) at the panel's top edge; swings in x.
+          const anchor = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(p.x, y + hy + 0.1, p.z));
+          world.createImpulseJoint(RAPIER.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: hy + 0.1, z: 0 }, { x: 0, y: 0, z: 1 }), anchor, body, true);
+        }
+        return { id: `prop:${i}`, type: p.type, t: T[p.type], variant: p.variant, phase: i * 1.37, body };
+      });
+    },
+    step(sim) {
+      const [wx, wz] = wind(sim);
+      for (const p of props) {
+        if (p.type !== 'sign' && p.type !== 'sheet') continue;
+        const b = p.body; b.resetForces(false);
+        // Deterministic turbulence so steady wind still keeps signs/sheets moving.
+        const g = 1 + 0.35 * Math.sin(1.7 * sim.t + p.phase);
+        const v = b.linvel(), ux = wx * g - v.x, uz = wz * g - v.z;
+        if (p.type === 'sign') {
+          b.addForce({ x: RHO_CD * 0.4 * ux * Math.abs(ux), y: 0, z: 0 }, true); // panel normal is x
+        } else {
+          const k = RHO_CD * 0.02, sp = Math.hypot(ux, uz);
+          if (sp > 0.5) b.addForce({ x: k * ux * sp, y: 0.3 * k * sp * sp, z: k * uz * sp }, true);
+        }
+      }
+    },
+    snapshot() {
+      return props.map((p) => {
+        const t = p.body.translation(), r = p.body.rotation();
+        return { id: p.id, kind: 'prop', pos: [t.x, t.y, t.z], quat: [r.x, r.y, r.z, r.w], a: [p.t, p.body.isSleeping() ? 1 : 0, p.variant, 0] };
+      });
+    },
+  };
+}
+export default createSystem;
+
+// ---------- view ----------
+
+const COLORS = {
+  cone: [0xff6a13, 0xff4b1f], bin: [0x2f5d3a, 0x55595e, 0x1f3f66], box: [0xa77b4f, 0x8c6239, 0xc19a6b],
+  crate: [0x2a7fd4, 0xd43a2a, 0x3aa655], sign: [0xc8102e, 0x1d4e89, 0xe0b000], sheet: [0xf2f0e6, 0xc96a1b],
+};
+
+function makeMesh(THREE, type, variant) {
+  const [hx, hy, hz] = SPEC[type].h;
+  const geo = type === 'cone' ? new THREE.ConeGeometry(hx, hy * 2, 8)
+    : type === 'bin' ? new THREE.CylinderGeometry(hx, hx * 0.9, hy * 2, 10)
+    : new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2);
+  const color = COLORS[type][variant % COLORS[type].length];
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: type === 'crate' || type === 'bin' ? 0.5 : 0.8, side: type === 'sheet' ? THREE.DoubleSide : THREE.FrontSide, flatShading: true });
+  const mesh = new THREE.Mesh(geo, mat);
+  if (type === 'cone') { // white reflective band
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(hx * 0.55, hx * 0.7, 0.08, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }));
+    band.position.y = 0.02; mesh.add(band);
+  }
+  if (type === 'cone') {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.4), mat);
+    base.position.y = -hy + 0.02; mesh.add(base);
+  }
+  if (type === 'sign') { // hanging rod up to the hinge
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.1, 4), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+    rod.position.y = hy + 0.05; mesh.add(rod);
+  }
+  mesh.castShadow = true; mesh.name = `prop-${type}`;
+  return mesh;
+}
+
+export function createView(THREE) {
+  const group = new THREE.Group(); group.name = 'props';
+  const meshes = new Map();
+  return {
+    group, meshes,
+    apply(stateMap) {
+      for (const [id, e] of stateMap) {
+        if (e.kind !== 'prop' && !String(id).startsWith('prop:')) continue;
+        let m = meshes.get(id);
+        if (!m) { m = makeMesh(THREE, TYPES[e.a[0]], e.a[2]); meshes.set(id, m); group.add(m); }
+        m.position.set(e.pos[0], e.pos[1], e.pos[2]);
+        m.quaternion.set(e.quat[0], e.quat[1], e.quat[2], e.quat[3]);
+      }
+    },
+  };
+}
