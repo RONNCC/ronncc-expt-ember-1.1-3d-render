@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: living-tests-${{ github.ref }}
+  # Lanes push main often: one group per pushed sha so every push reports; PRs cancel superseded runs.
+  group: living-tests-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 defaults:
