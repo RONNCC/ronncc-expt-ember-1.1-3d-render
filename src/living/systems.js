@@ -1,5 +1,5 @@
 // System registry: fixed step order; missing lane modules are skipped.
-const ORDER = ['signals', 'traffic', 'pedestrians', 'weather'];
+const ORDER = ['signals', 'traffic', 'props', 'pedestrians', 'weather'];
 
 export async function loadSystems(dir = new URL('./actors/', import.meta.url)) {
   const out = [];

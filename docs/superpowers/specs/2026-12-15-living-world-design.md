@@ -33,15 +33,15 @@ Films become camera shots and pan-throughs through a **persistent simulated worl
 ## Shared contract
 Location `src/living/` (ES modules, browser + node). Units metres; x east, y up, +z south, ground y=0. Seed 1723. M1 bounds x −40..80, z 0..90. Anchors: crossing zebra centre (14,0.02,32) spanning x −2..36 z 14..48; shop "wingkee" front z=52, door (18.4,53.4); tram track z=60.6; day row z=80; alley gap (38,0,32).
 
-**Sim** (`sim/core.js`, L1): `createSim({seed=1723, dt=1/60, district})` → `{t, frame, dt, seed, rng(stream)→()=>[0,1), physics (RAPIER.World, g −9.81, after await initPhysics()), district, navmesh, signals, systems[], register(system), step(), get(actorId)}`. System: `{name, kinds, init(sim, district), step(sim, dt), snapshot(sim) → [{id, kind, pos, quat, a:[a0..a3]}]}`. Step order: signals → traffic → pedestrians → weather.
+**Sim** (`sim/core.js`, L1): `createSim({seed=1723, dt=1/60, district})` → `{t, frame, dt, seed, rng(stream)→()=>[0,1), physics (RAPIER.World, g −9.81, after await initPhysics()), district, navmesh, signals, systems[], register(system), step(), get(actorId)}`. System: `{name, kinds, init(sim, district), step(sim, dt), snapshot(sim) → [{id, kind, pos, quat, a:[a0..a3]}]}`. Step order: signals → traffic → props → pedestrians → weather.
 
 **Tape** (`sim/tape.js`, L1): `record(sim, {fps=30, seconds=60})` → `{meta:{version:1, seed, dt, fps, frames, seconds, ids, actors:{[id]:{kind, static?}}}, data: Float32Array frames×actors×11}`; `saveTape(tape, base)` → `<base>.tape.json` + `.tape.bin`; `loadTape(json, arrayBuffer)`; `new TapeReader(tape).at(t)` → Map(id → {pos, quat, a}) with lerp/slerp; `tapeHash(tape)` sha256 hex of bin.
 
-**Registry** (`systems.js`, L1): imports `actors/{signals,traffic,pedestrians,weather}.js` in that order, skips missing; a module exports `createSystem()` (preferred), `system`, or default.
+**Registry** (`systems.js`, L1): imports `actors/{signals,traffic,props,pedestrians,weather}.js` in that order, skips missing; a module exports `createSystem()` (preferred), `system`, or default.
 
 **District** (`district/crossing.js`, L2): `buildDistrict(THREE, {seed})` → `{group, walkable:{positions, indices}, lanes, tramTrack, crosswalks, signals, spawns, colliders, anchors}`. `district/navmesh.js`: `async buildNavMesh(walkable)` → `{findPath, randomPoint(rng), closestPoint}`; record.mjs stores it as `district.navmesh` and `sim.navmesh`.
 
-**Actor a-channels**: ped a0 walk phase, a1 speed, a2 umbrella, a3 variant; car a0 wheel rot, a1 brake, a2 variant; tram a0 wheel rot, a1 brake, a2 variant, a3 doors; signal a0 state index; weather (`id 'weather'`) a0 rain, a1 wetness, a2/a3 wind x/z.
+**Actor a-channels**: ped a0 walk phase, a1 speed, a2 umbrella, a3 variant; car a0 wheel rot, a1 brake, a2 variant; tram a0 wheel rot, a1 brake, a2 variant, a3 doors; signal a0 state index; prop a0 type id, a1 asleep 0|1, a2 variant, a3 0 (pos/quat from its rapier dynamic body); weather (`id 'weather'`) a0 rain, a1 wetness, a2/a3 wind x/z.
 
 **Views**: each actor module exports `createView(THREE, district, tapeMeta)` → `{group, apply(stateMap, t)}`; render from tape only. Weather drops are closed-form from seed+t.
 
@@ -56,6 +56,7 @@ Location `src/living/` (ES modules, browser + node). Units metres; x east, y up,
 - **L4 Traffic + signals**: signal cycles, cars on lanes, tram loop, kinematic rapier bodies, views.
 - **L5 Weather**: rain/wetness/wind state, closed-form drop view, wet materials.
 - **L6 Player**: browser player, shot camera, puppeteer preview capture.
+- **L8 Physics props**: `actors/props.js`, rapier dynamic bodies (kind `prop`), view.
 - **L7 Blender bridge**: tape + district → Blender scene, 4K Cycles render of the new shot.
 
 ## Open items (builders decide)
