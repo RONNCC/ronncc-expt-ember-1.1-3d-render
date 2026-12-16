@@ -20,17 +20,17 @@ const RHO_CD = 0.5 * 1.2 * 1.2; // ½ ρ_air C_d
 
 const wind = (sim) => { const w = sim.byKind?.('weather')[0]?.a; return w ? [w[2], w[3]] : [0, 0]; };
 
-// Spawn layout: sidewalk strip in front of shop "wingkee" (facade z=52) and the crossing curb (z≈49).
+// Spawn layout: shopfront pavement south of the wingkee facade (district anchor; pavement z facade..facade+4).
 function layout(sim) {
   const rng = sim.rng('props'), out = [];
-  const shopZ = 52;
+  const shopZ = sim.district?.anchors?.['shop.wingkee']?.[2] ?? 52, kerbZ = shopZ + 3.6;
   for (const [type, n] of Object.entries(COUNTS)) for (let i = 0; i < n; i++) {
     const s = SPEC[type], variant = Math.floor(rng() * s.v), yaw = rng() * Math.PI * 2;
     let x = -6 + rng() * 40, z;
-    if (type === 'cone') z = 48.6 + rng() * 0.6; // curb line
-    else if (type === 'sign') { x = 12 + i * 4; z = shopZ - 0.7; }
-    else if (type === 'sheet') z = 48.5 + rng() * 3;
-    else z = shopZ - 0.6 - rng() * 1.2; // against shop front
+    if (type === 'cone') z = kerbZ - rng() * 0.6; // pavement kerb line
+    else if (type === 'sign') { x = 12 + i * 4; z = shopZ + 0.7; } // hung off the facade
+    else if (type === 'sheet') z = shopZ + 0.5 + rng() * 3;
+    else z = shopZ + 0.6 + rng() * 1.2; // against shop front
     out.push({ type, variant, x, z, yaw: type === 'sign' ? 0 : yaw });
   }
   return out;

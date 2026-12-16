@@ -27,6 +27,17 @@ function overlap(A, B) {
   }
   return true;
 }
+const insideBox = (b, x, z) => { const c = Math.cos(b.rotY ?? 0), s = Math.sin(b.rotY ?? 0), dx = x - b.center[0], dz = z - b.center[2];
+  return Math.abs(c * dx - s * dz) < b.half[0] && Math.abs(s * dx + c * dz) < b.half[2]; };
+const propsInColliders = (sim) => sim.snapshot().filter(e => e.kind === 'prop' && sim.district.colliders.some(b => insideBox(b, e.pos[0], e.pos[2]))).map(e => e.id);
+
+test('props never inside district colliders at t=0 and t=60', async () => {
+  const sim = await makeSim();
+  assert.deepEqual(propsInColliders(sim), [], 't=0');
+  for (let f = 0; f < 60 * 60; f++) sim.step();
+  assert.deepEqual(propsInColliders(sim), [], 't=60');
+});
+
 const aabb = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, ax: [[1, 0], [0, 1]], h: [(x1 - x0) / 2, (z1 - z0) / 2] });
 
 test('merged district: all systems registered, tape deterministic', async () => {
