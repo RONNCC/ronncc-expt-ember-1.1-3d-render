@@ -143,7 +143,7 @@ export function compile(intent, reader = null) {
     shot.keys.push(k);
   }
   if (!baked) shot.follow = nativeFollow(rig);
-  // shot.js has one focus distance per shot; keys[].focus carries the rack for players that spline it.
+  // keys[].focus carries the rack (shot.js splines it); dof.focusDist is the end value for readers that ignore keys[].focus.
   if (dof || rack) shot.dof = { ...dof, focusDist: rack ? rack.to : dof.focusDist ?? 'follow', fstop: dof?.fstop ?? 2.8 };
   shot.rig = rig;
   if (rack) shot.rack = rack;
