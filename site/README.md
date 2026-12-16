@@ -14,13 +14,13 @@ All numbers are from headless Chromium (SwiftShader, `--cpus 2`) in Docker, load
 
 | Option | Time to first frame | Download | Deterministic | Changes needed |
 |---|---|---|---|---|
-| **(b) prebaked tape on gh-pages (chosen)** | **0.9–1.9 s** (`__ready`, render included) | tape 11.2 MB, **3.8 MB gzipped** by Pages, fetched in 0.6 s | yes: the same `record.mjs` output the films use, sha256 `8aa180b9…` | none |
-| (a) live sim in the browser | t=0 state at 0.93 s (modules 0.34 s, navmesh 0.42 s, systems 0.09 s), then render; all 60 s recorded in 1.47 s more | no tape; rapier 0.57 MB + recast wasm from jsDelivr | yes: the browser tape hash equals the node tape (`living/sim-bench.html` checks it) | player.js must accept an in-memory tape. A Web Worker also needs a bundle, because module workers don't support import maps |
+| **(b) prebaked tape on gh-pages (chosen)** | **0.6–1.9 s** (`__ready`, render included) | tape 11.2 MB, **3.8 MB gzipped** by Pages, fetched in 0.6 s | yes: the same `record.mjs` output the films use, sha256 `8aa180b9…` | none |
+| (a) live sim in the browser | t=0 sim state at 0.4–0.9 s (modules, then the navmesh build, 0.1–0.4 s), before any district/view build or render; all 60 s recorded in 1.2–1.5 s more | no tape; rapier 0.57 MB + recast wasm from jsDelivr | yes: the browser tape hash equals the node tape (`living/sim-bench.html` checks it) | player.js must accept an in-memory tape. A Web Worker also needs a bundle, because module workers don't support import maps |
 | (c) hybrid (play while simulating ahead) | about (a) | as (a) | yes | `record()` only returns at the end, so it needs a frame-streaming tape API plus a player hook |
 
 The choice is **(b)**. It reaches the first frame as fast as (a) or faster, it changes nothing in L6's player, and every visitor sees exactly the tape the films were rendered from. (a) runs the whole 60 s sim on the visitor's CPU, which takes about 36× real time here and is several times slower on phones, only to save a 3.8 MB download. (c) gives no speed win over (b) and needs new APIs in `sim/tape.js` and `player.js`. To re-measure (a), open `living/sim-bench.html` on the live site.
 
-The legacy film set builds its whole scene synchronously, so its first render is CPU-bound: about 9.5 s under SwiftShader and much faster with a real GPU. Its CJK fonts are not deployed (`src/world3d/fonts/` is gitignored). The scene asks for local system CJK fonts first (PingFang, Hiragino, Noto) and draws its own fallback when none are installed.
+The legacy film set builds its whole scene synchronously, so its first render is CPU-bound: 7.5–9.5 s under SwiftShader and much faster with a real GPU. Its CJK fonts are not deployed (`src/world3d/fonts/` is gitignored). The scene asks for local system CJK fonts first (PingFang, Hiragino, Noto) and draws its own fallback when none are installed.
 
 ## Build, deploy, check
 
