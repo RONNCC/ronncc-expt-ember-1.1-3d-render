@@ -4,7 +4,9 @@
 // changes is sampled every frame at the shot fps into one AnimationClip named after the output, the shot camera is
 // `Camera_<name>`, and the glTF scene's extras.ember3d carries what glTF cannot (see export-gltf-page.js).
 // Usage: node export-gltf.mjs [--shot umbrella_crane] [--name <name>] [--t0 s --t1 s | --full] [--tape ./out/m1]
-//        [--out out/gltf] [--chrome path] [--gpu swiftshader|metal] [--port n] [--snapshot-max 6000]
+//        [--out out/gltf] [--chrome path] [--gpu swiftshader|metal] [--port n] [--snapshot-max 6000] [--skinned]
+// --skinned swaps the procedural ped InstancedMesh views for skinned ped-rogue.glb clones (skinned-peds.js);
+// default off keeps the output byte-identical.
 // --full bakes the whole tape (0 .. tape seconds) with the shot camera evaluated over it (shot.js clamps its keys).
 // Writes <out>/<name>.glb and <out>/<name>.json (bake report + Khronos validator summary); exit 1 if validation fails.
 import http from 'node:http';
@@ -49,7 +51,7 @@ try {
   await page.setViewport({ width: 1280, height: 640 });
   page.on('pageerror', (e) => warnings.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (['warn', 'warning', 'error'].includes(m.type())) warnings.push(m.text()); });
-  const q = new URLSearchParams({ shot: SHOT, res: '1280x640', ...(args.tape ? { tape: args.tape } : {}) });
+  const q = new URLSearchParams({ shot: SHOT, res: '1280x640', ...(args.tape ? { tape: args.tape } : {}), ...(args.skinned ? { skinned: '1' } : {}) });
   await page.goto(`http://127.0.0.1:${PORT}/living.html?${q}`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.__ready', { timeout: 300000 });
   await page.evaluate(() => window.__ready);

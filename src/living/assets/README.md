@@ -45,20 +45,45 @@ cp -r /restore/living/skinned/ped-rogue.glb src/living/assets/ped-rogue.glb  # f
 committed here; a copy also lives in the `ember3d-restore` volume at
 `living/skinned/ped-rogue.glb`.
 
-## Integration hook (not wired yet)
+## Integration: wired for tape export, behind `--skinned`
 
-Tape export is not switched to this asset. Current flow: `player.js` builds
-views synchronously (`actors/pedestrians.js` `createView` returns an
-`InstancedMesh`-per-body-part group posed from tape state `a=[phase, speed,
-umbrella, variant]`), and `export-gltf-page.js` bakes per-node TRS/visibility
-per frame into one clip for three's `GLTFExporter`.
+`src/living/skinned-peds.js` swaps the procedural ped views for skinned
+clones of this asset in the glTF bake only. The browser player is unchanged
+(`actors/pedestrians.js` still draws the `InstancedMesh` peds).
 
-Clean hook when wanted: make `pedestrians.createView` load `ped-rogue.glb`
-(`GLTFLoader` + `MeshoptDecoder`, both already importable via the living
-importmap/`three/addons`), clone the skinned scene per ped, and drive one
-`AnimationMixer` per ped from the same tape state (speed→`idle`/`walk`/`run`,
-phase→clip time offset), keeping the umbrella InstancedMeshes. `player.js`
-would need `await` on `createView` (top-level await already used there).
-Cost to budget: 41 bones × ~80 peds, and the exporter bake samples every
-bone node per frame — consider hero/near peds only. No exporter changes
-should be needed: bones are ordinary nodes and `GLTFExporter` writes skins.
+```sh
+node export-gltf.mjs --shot umbrella_crane --skinned [--name <name>] [--tape ./out/m1]
+```
+
+- `export-gltf.mjs --skinned` passes `?skinned=1` to `living.html`.
+- `export-gltf-page.js` then removes the `pedestrians` group from the exported
+  scene, loads this glb (`GLTFLoader` + `MeshoptDecoder`), and wraps
+  `__setTime` so each frame also poses the clones.
+- Per ped: `SkeletonUtils.clone` (three/addons bundles it) of one 41-bone
+  skeleton, scale 1.13 (1.5 m head top → 1.7 m), position/quaternion from the
+  tape (`quat · 180° yaw`, the asset faces -Z), and one `AnimationMixer`.
+  Clip by speed: `< 0.15` idle, `< 1.6` walk, else run; clip time =
+  `(tape phase / 2π) · clip duration`, so feet do not sync (walk phase is
+  `speed·t·2π / 1.4 m` stride in the sim).
+- Umbrellas are dropped in this mode: the asset has no umbrella, and the
+  procedural umbrellas went with their group.
+
+**Default off is byte-identical**: same Docker image, same tape, same shot
+(`umbrella_crane`), `sha256 = c83b25e259879f0c613a25bdd01a0b84005f325159827550d4e6acd357c8e580`
+for `umbrella_crane.glb` before and after this change (`cmp` clean).
+
+**Cost (measured, Docker `l7-living`, `--cpus 6`, swiftshader, 360 baked
+frames)**: 41 bones × 80 peds = 3280 animated nodes. The bake samples every
+bone node per frame, so the clip grows to 6794 tracks (`12.8 MB` → `26.7 MB`
+glb, 87k → 421k triangles after the 6 skinned meshes × 80 clones). Bake time
+stayed flat at ~30 s here because the scene is small; the clip data and the
+GLB size scale with bones × peds × frames, and that memory is the real limit
+at 4K/full-tape. Use `--t0/--t1` or a near-ped subset for long bakes.
+
+**Verification**: Khronos validator `0 errors, 10 warnings` for both exports
+(all 10 are the pre-existing `KHR_MATERIALS_EMISSIVE_STRENGTH_ZERO_FACTOR`
+warnings on shared scene materials, none about skins). Skinned glb: 480 skins,
+480 skinned mesh nodes, 80 ped roots, all 41 joints each. The one new page
+warning is `GLTFExporter: Creating normalized normal attribute from the
+non-normalized one` (the asset's quantized normals). Blender 4.3.2 imports it:
+`armatures 80`, `skinned meshes 480` (6 per ped), `41` bones in each armature.

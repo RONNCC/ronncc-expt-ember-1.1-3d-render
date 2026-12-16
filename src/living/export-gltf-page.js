@@ -32,6 +32,18 @@ scene.onBeforeRender = (r) => { renderer = r; };
 window.__setTime(shot ? shot.t0 : 0);
 scene.onBeforeRender = () => {};
 
+// --skinned: swap the procedural ped InstancedMesh views for skinned ped-rogue.glb clones (skinned-peds.js).
+// Default off: nothing below runs, the bake is unchanged.
+if (new URLSearchParams(location.search).has('skinned') && reader) {
+  scene.getObjectByName('pedestrians')?.removeFromParent(); // the detached view still applies, it is just not exported
+  const { createSkinnedPeds } = await import('./skinned-peds.js');
+  const sp = await createSkinnedPeds(reader);
+  scene.add(sp.group);
+  const setTime0 = window.__setTime;
+  window.__setTime = (t) => { setTime0(t); sp.apply(t); };
+  window.__skinnedPeds = sp.count;
+}
+
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
 function trs(o) {
   if (o.matrixAutoUpdate) return [o.position, o.quaternion, o.scale];
@@ -388,6 +400,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     extras: { hemiLights: hemiLights.length, lightTracks: Object.keys(lightTracks), opacityTracks: Object.keys(opacityTracks), roughnessTracks: Object.keys(roughnessTracks),
       emissiveTracks: Object.keys(emissiveTracks), fogDensityTrack: !!scene.userData.ember3d.fogDensityTrack, weather: !!wx },
     ...report,
+    ...(window.__skinnedPeds ? { skinned: window.__skinnedPeds } : {}),
   };
 };
 window.__exportReady = true;
