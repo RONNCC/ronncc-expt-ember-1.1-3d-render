@@ -15,7 +15,7 @@ import { evalShot } from './camera/shot.js';
 const params = new URLSearchParams(location.search);
 const FREE = params.get('free') === '1';
 const SEED = 1723;
-const VIEWS = ['signals', 'traffic', 'pedestrians', 'weather']; // actor modules, each optional
+const VIEWS = ['signals', 'traffic', 'props', 'pedestrians', 'weather']; // actor modules, each optional
 // Legacy palette (src/world3d scene.html + WORLD-CONTRACT §2): teal-slate night, warm neon, red umbrella the only saturated red.
 const PAL = { bg: 0x182228, fog: 0x1b262c, sky: 0x4f6c7a, ground: 0x10161a, moon: 0x9db4c4, neonA: 0xff4a6e, neonB: 0x3fc6d8, sodium: 0xffc98a };
 
