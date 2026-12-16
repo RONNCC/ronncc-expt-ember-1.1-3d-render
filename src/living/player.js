@@ -94,7 +94,7 @@ for (const name of VIEWS) {
     const v = m.createView(THREE, district, tape.meta);
     if (v.ready) await v.ready;
     scene.add(v.group);
-    views.push({ name, ...v });
+    views.push({ name, view: v });
   } catch (e) { console.warn('view', name, e.message); }
 }
 
@@ -125,7 +125,7 @@ const hud = document.getElementById('hud');
 function setTime(t) {
   curT = Math.min(duration, Math.max(0, +t || 0));
   const state = reader ? reader.at(curT) : new Map();
-  for (const v of views) v.apply(state, curT);
+  for (const v of views) v.view.apply(state, curT);
   const w = state.get('weather');
   if (w) scene.fog.density = FOG_BASE + 0.012 * w.a[0]; // heavier rain -> thicker air
   let cam = null;
