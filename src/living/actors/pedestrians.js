@@ -1,0 +1,438 @@
+// Pedestrians: ~80 seeded walkers with goals (shop door, far side of a crosswalk, alley,
+// district edge → respawn), navmesh paths, yuka steering (FollowPath + Separation +
+// ObstacleAvoidance vs cars/tram), crosswalk signal obedience and idle/browse stops.
+// a-channel: a0 walk phase (rad), a1 speed m/s, a2 umbrella 0|1, a3 variant int.
+import { Vehicle, Path, FollowPathBehavior, SeparationBehavior, ObstacleAvoidanceBehavior, GameEntity, Vector3 } from 'yuka';
+
+export const HERO_ID = 'ped_hero';
+export const HERO_VARIANT = 6; // red umbrella; normal walkers use variants 0..5
+const VARIANTS = 6;
+const RADIUS = 0.3; // body radius used for colliders, separation and avoidance
+const NEIGHBOR_R = 1.2;
+const HURRY = 2.0; // speed while still on a crosswalk after the signal turned 'dont'
+const STRIDE = 1.4; // metres per full walk cycle (2π of a0)
+const ARRIVE = 0.5;
+const LOOKAHEAD = 0.8; // stop this far before a crosswalk on 'dont'
+const QUEUE_LOOK = 3; // a red crosswalk this close ahead makes peds queue behind waiting ones
+const QUEUE_GAP = 0.9;
+const STUCK_S = 4;
+const MIN_COLLIDER_H = 0.5; // shorter boxes (kerbs, steps) are walk-over
+const PHASE_WRAP = Math.PI * 2 * 256; // keeps a0 small for float32 without wrapping every cycle (tape lerp)
+const FALLBACK = { shopDoor: [18.4, 0, 53.4], alley: [38, 0, 32], zebra: [14, 0.02, 32] };
+const BOUNDS = { x0: -40, x1: 80, z0: 0, z1: 90 };
+
+function inPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// Signal state: live signals system if present, else the district cycle as a pure function of t.
+function cycleState(sig, t) {
+  const cyc = sig?.cycle;
+  if (!cyc?.length) return 'walk';
+  const total = cyc.reduce((s, c) => s + c.dur, 0);
+  let u = ((t % total) + total) % total;
+  for (const c of cyc) { if (u < c.dur) return c.state; u -= c.dur; }
+  return cyc[cyc.length - 1].state;
+}
+
+export function createSystem({ count = 80 } = {}) {
+  const peds = [];
+  let district, nav, rng, yrng, crosswalks, colliders, obstacles = [], heroCw = null;
+  let anchors;
+
+  const cwAt = (x, z) => {
+    for (let i = 0; i < crosswalks.length; i++) {
+      const c = crosswalks[i];
+      if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && inPoly(x, z, c.polygon)) return i;
+    }
+    return -1;
+  };
+  const cwOpen = (sim, i) => {
+    const c = crosswalks[i];
+    const s = sim.signals?.[c.signalId]?.state ?? cycleState(district.signals?.find((g) => g.id === c.signalId), sim.t);
+    return s === 'walk';
+  };
+  const blocked = (x, z) => {
+    for (const b of colliders) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return true; // AABB prefilter is enough here
+    return false;
+  };
+  const clamp = (p) => nav.closestPoint(p) ?? p;
+  const sample = (fn) => {
+    for (let k = 0; k < 20; k++) {
+      const p = fn();
+      if (p && cwAt(p[0], p[2]) < 0 && !blocked(p[0], p[2])) return p;
+    }
+    return fn();
+  };
+  const randomWalkable = () => sample(() => nav.randomPoint(rng));
+  const spawnPoint = () => {
+    const polys = district.spawns?.pedestrians;
+    if (!polys?.length) return randomWalkable();
+    return sample(() => {
+      const poly = polys[Math.floor(rng() * polys.length)];
+      const xs = poly.map((q) => q[0]), zs = poly.map((q) => q[1]);
+      const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      for (let k = 0; k < 10; k++) {
+        const x = x0 + rng() * (x1 - x0), z = z0 + rng() * (z1 - z0);
+        if (inPoly(x, z, poly)) return clamp([x, 0, z]);
+      }
+      return clamp([(x0 + x1) / 2, 0, (z0 + z1) / 2]);
+    });
+  };
+  const edgePoint = () => {
+    const s = Math.floor(rng() * 4), u = rng();
+    const x = s < 2 ? BOUNDS.x0 + u * (BOUNDS.x1 - BOUNDS.x0) : s === 2 ? BOUNDS.x0 : BOUNDS.x1;
+    const z = s < 2 ? (s === 0 ? BOUNDS.z0 : BOUNDS.z1) : BOUNDS.z0 + u * (BOUNDS.z1 - BOUNDS.z0);
+    return clamp([x, 0, z]);
+  };
+  const farEnd = (c, x, z) => {
+    const [a, b] = c.ends;
+    return (a[0] - x) ** 2 + (a[2] - z) ** 2 > (b[0] - x) ** 2 + (b[2] - z) ** 2 ? a : b;
+  };
+
+  function setGoal(p, kind, goal) {
+    p.goalKind = kind;
+    p.goal = goal;
+    const from = [p.v.position.x, p.y, p.v.position.z];
+    let pts = nav.findPath(from, goal);
+    if (!pts?.length) pts = [goal];
+    p.path.clear();
+    for (const q of pts) {
+      if ((q[0] - from[0]) ** 2 + (q[2] - from[2]) ** 2 < 0.04 && pts.length > 1) continue;
+      p.path.add(new Vector3(q[0], 0, q[2])); // steering is planar; ground y comes from clamp()
+    }
+    if (!p.path._waypoints.length) p.path.add(new Vector3(goal[0], 0, goal[2]));
+    p.mode = 'walk';
+    p.stuckT = 0;
+  }
+
+  function chooseGoal(p) {
+    const x = p.v.position.x, z = p.v.position.z;
+    if (p.hero && heroCw) {
+      p.heroEnd ^= 1;
+      return setGoal(p, 'hero', heroCw.ends[p.heroEnd]);
+    }
+    const r = rng();
+    if (r < 0.2) return setGoal(p, 'shop', anchors.shopDoor);
+    if (r < 0.55 && crosswalks.length) return setGoal(p, 'cross', farEnd(crosswalks[Math.floor(rng() * crosswalks.length)], x, z));
+    if (r < 0.65) return setGoal(p, 'alley', anchors.alley);
+    if (r < 0.85) return setGoal(p, 'edge', edgePoint());
+    return setGoal(p, 'wander', randomWalkable());
+  }
+
+  function idle(p, t, lo, hi) {
+    p.mode = 'idle';
+    p.idleUntil = t + lo + rng() * (hi - lo);
+    p.v.velocity.set(0, 0, 0);
+  }
+
+  function arrive(sim, p) {
+    const t = sim.t;
+    switch (p.goalKind) {
+      case 'hero': return idle(p, t, 3, 6);
+      case 'shop':
+        idle(p, t, 4, 12); // window shopping: face the door
+        p.v.lookAt(new Vector3(anchors.shopDoor[0], 0, anchors.shopDoor[2]));
+        return;
+      case 'alley': return idle(p, t, 2, 5);
+      case 'edge': return respawn(p);
+      default:
+        if (rng() < 0.3) return idle(p, t, 1, 4);
+        return chooseGoal(p);
+    }
+  }
+
+  function place(p, q) {
+    p.v.position.set(q[0], 0, q[2]);
+    p.y = q[1] ?? 0;
+    p.v.velocity.set(0, 0, 0);
+  }
+  function respawn(p) {
+    place(p, spawnPoint());
+    chooseGoal(p);
+  }
+
+  function pushOut(v) {
+    for (const b of colliders) {
+      const px = v.position.x, pz = v.position.z;
+      if (px < b.x0 || px > b.x1 || pz < b.z0 || pz > b.z1) continue;
+      const dx = px - b.cx, dz = pz - b.cz;
+      let lx = b.c * dx - b.s * dz, lz = b.s * dx + b.c * dz;
+      const ox = b.hx + RADIUS - Math.abs(lx), oz = b.hz + RADIUS - Math.abs(lz);
+      if (ox <= 0 || oz <= 0) continue;
+      if (ox < oz) lx = Math.sign(lx || 1) * (b.hx + RADIUS); else lz = Math.sign(lz || 1) * (b.hz + RADIUS);
+      v.position.x = b.cx + b.c * lx + b.s * lz;
+      v.position.z = b.cz - b.s * lx + b.c * lz;
+    }
+  }
+
+  // Cars/tram as yuka obstacles, refreshed each step from the traffic system's snapshot.
+  function refreshObstacles(sim) {
+    let n = 0;
+    const put = (x, z, r) => {
+      const o = obstacles[n] ?? (obstacles[n] = new GameEntity());
+      o.position.set(x, 0, z);
+      o.boundingRadius = r;
+      n++;
+    };
+    for (const sys of sim.systems ?? []) {
+      if (!sys.kinds?.some((k) => k === 'car' || k === 'tram')) continue;
+      for (const s of sys.snapshot(sim)) {
+        if (s.kind === 'car') put(s.pos[0], s.pos[2], 2.2);
+        else if (s.kind === 'tram') {
+          // tram is long: spheres along its heading (local +z rotated by quat)
+          const [qx, qy, qz, qw] = s.quat;
+          const fx = 2 * (qx * qz + qw * qy), fz = 1 - 2 * (qx * qx + qy * qy);
+          for (let k = -2; k <= 2; k++) put(s.pos[0] + fx * k * 3.2, s.pos[2] + fz * k * 3.2, 1.8);
+        }
+      }
+    }
+    obstacles.length = n;
+  }
+
+  function init(sim, dist) {
+    district = dist ?? sim.district;
+    nav = sim.navmesh ?? district.navmesh;
+    if (!nav) throw new Error('pedestrians: navmesh missing (expected sim.navmesh or district.navmesh)');
+    rng = sim.rng('pedestrians');
+    yrng = sim.rng('pedestrians.yuka');
+    anchors = {
+      shopDoor: district.anchors?.shopDoor ?? district.anchors?.wingkeeDoor ?? FALLBACK.shopDoor,
+      alley: district.anchors?.alley ?? district.anchors?.alleyGap ?? FALLBACK.alley,
+      zebra: district.anchors?.zebra ?? district.anchors?.crossing ?? FALLBACK.zebra,
+    };
+    anchors.shopDoor = clamp(anchors.shopDoor);
+    anchors.alley = clamp(anchors.alley);
+    colliders = (district.colliders ?? [])
+      .filter((b) => b.type === 'box' && b.half[1] * 2 >= MIN_COLLIDER_H && b.center[1] - b.half[1] < 1.8)
+      .map((b) => {
+        const r = Math.hypot(b.half[0], b.half[2]) + RADIUS, rot = b.rotY ?? 0;
+        return { cx: b.center[0], cz: b.center[2], hx: b.half[0], hz: b.half[2], c: Math.cos(rot), s: Math.sin(rot),
+          x0: b.center[0] - r, x1: b.center[0] + r, z0: b.center[2] - r, z1: b.center[2] + r };
+      });
+    crosswalks = (district.crosswalks ?? []).map((c) => {
+      const xs = c.polygon.map((q) => q[0]), zs = c.polygon.map((q) => q[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      // walking axis = longer bbox side; ends stand just off the polygon on the kerb
+      const alongX = x1 - x0 > z1 - z0, h = (alongX ? x1 - x0 : z1 - z0) / 2 + 1.2;
+      const ends = alongX ? [[cx - h, 0, cz], [cx + h, 0, cz]] : [[cx, 0, cz - h], [cx, 0, cz + h]];
+      return { ...c, x0, x1, z0, z1, cx, cz, ends: ends.map(clamp) };
+    });
+    heroCw = crosswalks.reduce((best, c) => {
+      const d = (c.cx - anchors.zebra[0]) ** 2 + (c.cz - anchors.zebra[2]) ** 2;
+      return !best || d < best.d ? { c, d } : best;
+    }, null)?.c ?? null;
+
+    peds.length = 0;
+    const origRandom = Math.random;
+    Math.random = yrng; // yuka's MathUtils/uuid use Math.random; keep them on a seeded stream
+    try {
+      for (let i = 0; i < count; i++) {
+        const hero = i === 0;
+        const v = new Vehicle();
+        v.boundingRadius = RADIUS;
+        v.maxForce = 8;
+        const path = new Path();
+        const follow = new FollowPathBehavior(path, 0.6);
+        follow._arrive.deceleration = 0.6; // default 3 crawls the last ~4 m; peds should walk up to the goal
+        const avoid = new ObstacleAvoidanceBehavior(obstacles);
+        avoid.dBoxMinLength = 2.5;
+        avoid.weight = 3;
+        const sep = new SeparationBehavior();
+        sep.weight = 0.6;
+        v.steering.add(avoid).add(sep).add(follow); // priority order (yuka truncates by maxForce)
+        const p = {
+          id: hero ? HERO_ID : `ped_${String(i).padStart(3, '0')}`, hero, v, path, sep, waitCw: -1,
+          speed: 1.1 + rng() * 0.4,
+          umbrella: hero || rng() < 0.3 ? 1 : 0,
+          variant: hero ? HERO_VARIANT : Math.floor(rng() * VARIANTS),
+          phase: rng() * Math.PI * 2, actual: 0, y: 0, mode: 'walk', idleUntil: 0, stuckT: 0, heroEnd: 0,
+          goalKind: 'wander', goal: null,
+        };
+        v.ped = p;
+        peds.push(p);
+        if (hero && heroCw) place(p, heroCw.ends[0]); else place(p, randomWalkable());
+        pushOut(v);
+        chooseGoal(p);
+        if (!hero && rng() < 0.15) idle(p, sim.t, 0, 4);
+      }
+    } finally {
+      Math.random = origRandom;
+    }
+  }
+
+  function step(sim, dt) {
+    const origRandom = Math.random;
+    Math.random = yrng;
+    try {
+      refreshObstacles(sim);
+      // neighbours for separation: O(n²) is ~6k checks/step at 80 peds, cheaper than a grid's bookkeeping
+      const r2 = NEIGHBOR_R * NEIGHBOR_R;
+      for (const p of peds) p.v.neighbors.length = 0;
+      for (let i = 0; i < peds.length; i++) {
+        const a = peds[i].v.position;
+        for (let j = i + 1; j < peds.length; j++) {
+          const b = peds[j].v.position;
+          if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r2) { peds[i].v.neighbors.push(peds[j].v); peds[j].v.neighbors.push(peds[i].v); }
+        }
+      }
+      for (const p of peds) stepPed(sim, p, dt);
+    } finally {
+      Math.random = origRandom;
+    }
+  }
+
+  function stepPed(sim, p, dt) {
+    const v = p.v, pos = v.position;
+    p.actual = 0;
+    if (p.mode === 'idle') {
+      if (sim.t >= p.idleUntil) chooseGoal(p);
+      return;
+    }
+    const tgt = p.path.current();
+    if (p.path.finished() && (tgt.x - pos.x) ** 2 + (tgt.z - pos.z) ** 2 < ARRIVE * ARRIVE) return arrive(sim, p);
+
+    const px = pos.x, pz = pos.z, py = p.y;
+    const onCw = cwAt(px, pz);
+    p.waitCw = -1;
+    if (onCw < 0) {
+      const dx = tgt.x - px, dz = tgt.z - pz, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+      const ahead = cwAt(px + ux * LOOKAHEAD, pz + uz * LOOKAHEAD);
+      let wait = ahead >= 0 && !cwOpen(sim, ahead) ? ahead : -1; // at the kerb
+      if (wait < 0) {
+        // queue behind someone already waiting for the same red crosswalk instead of shoving into them
+        const far = cwAt(px + ux * QUEUE_LOOK, pz + uz * QUEUE_LOOK);
+        if (far >= 0 && !cwOpen(sim, far)) {
+          for (const nv of v.neighbors) {
+            const ox = nv.position.x - px, oz = nv.position.z - pz;
+            if (nv.ped.waitCw === far && ox * ux + oz * uz > 0.2 && ox * ox + oz * oz < QUEUE_GAP * QUEUE_GAP) { wait = far; break; }
+          }
+        }
+      }
+      if (wait >= 0) { p.waitCw = wait; v.velocity.set(0, 0, 0); p.stuckT = 0; return; }
+    }
+    const hurry = onCw >= 0 && !cwOpen(sim, onCw);
+    v.maxSpeed = hurry ? HURRY : p.speed;
+    p.sep.active = !hurry; // clearing a red crosswalk: squeeze past the kerb crowd instead of being held back
+    v.update(dt);
+    pos.y = 0;
+    const q = clamp([pos.x, py, pos.z]);
+    pos.x = q[0]; pos.z = q[2]; p.y = q[1] ?? py;
+    pushOut(v);
+    if (onCw < 0) {
+      const now = cwAt(pos.x, pos.z);
+      if (now >= 0 && !cwOpen(sim, now)) { pos.set(px, 0, pz); p.y = py; v.velocity.set(0, 0, 0); return; } // pushed onto a red crosswalk: undo
+    }
+    p.actual = Math.hypot(pos.x - px, pos.z - pz) / dt;
+    p.phase = (p.phase + (p.actual * dt * Math.PI * 2) / STRIDE) % PHASE_WRAP;
+    p.stuckT = p.actual < 0.15 ? p.stuckT + dt : 0;
+    if (p.stuckT > STUCK_S) p.hero ? setGoal(p, 'hero', p.goal) : chooseGoal(p);
+  }
+
+  function snapshot() {
+    return peds.map((p) => {
+      const r = p.v.rotation;
+      return { id: p.id, kind: 'ped', pos: [p.v.position.x, p.y, p.v.position.z], quat: [r.x, r.y, r.z, r.w], a: [p.phase, p.actual, p.umbrella, p.variant] };
+    });
+  }
+
+  return { name: 'pedestrians', kinds: ['ped'], init, step, snapshot };
+}
+export default createSystem;
+
+// ---------- view ----------
+// Low-poly procedural humans as one InstancedMesh per body part; pose purely from tape state.
+
+const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x1f1f24, 0x7a2f3a, 0x23262e];
+const PANTS = [0x22252b, 0x34302a, 0x1b2430, 0x3d3f44, 0x2a2a2a, 0x2c2420, 0x1a1a1f];
+const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bfa3];
+const UMBRELLA = [0x15161a, 0x1d2b4a, 0x2a3d2c, 0x4a4d52, 0x15161a, 0x3a2a4a, 0xc41e2a];
+
+export function createView(THREE, district, tapeMeta) {
+  const ids = Object.entries(tapeMeta?.actors ?? {}).filter(([, m]) => m.kind === 'ped').map(([id]) => id).sort();
+  const n = Math.max(ids.length, 1);
+  const group = new THREE.Group();
+  group.name = 'pedestrians';
+  const hang = (g, h) => g.translate(0, -h / 2, 0); // pivot at the top (hip/shoulder)
+  const parts = {
+    torso: new THREE.BoxGeometry(0.38, 0.6, 0.22),
+    head: new THREE.IcosahedronGeometry(0.11, 0),
+    leg: hang(new THREE.BoxGeometry(0.14, 0.85, 0.14), 0.85),
+    arm: hang(new THREE.BoxGeometry(0.1, 0.62, 0.1), 0.62),
+    canopy: new THREE.ConeGeometry(0.55, 0.28, 8, 1, true),
+    shaft: new THREE.CylinderGeometry(0.012, 0.012, 1, 4).translate(0, 0.5, 0),
+  };
+  const mk = (geo, name, count, mat) => {
+    const m = new THREE.InstancedMesh(geo, mat ?? new THREE.MeshStandardMaterial({ roughness: 0.85 }), count);
+    m.name = `ped_${name}`;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false; // instances span the district
+    group.add(m);
+    return m;
+  };
+  const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.35, side: THREE.DoubleSide });
+  const meshes = {
+    torso: mk(parts.torso, 'torso', n), head: mk(parts.head, 'head', n),
+    leg: mk(parts.leg, 'leg', n * 2), arm: mk(parts.arm, 'arm', n * 2),
+    canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x222222 })),
+  };
+  const col = new THREE.Color();
+  const variantOf = new Int32Array(n).fill(-1);
+  const setColors = (i, v) => {
+    const k = ((v % COAT.length) + COAT.length) % COAT.length;
+    meshes.torso.setColorAt(i, col.setHex(COAT[k]));
+    meshes.arm.setColorAt(2 * i, col); meshes.arm.setColorAt(2 * i + 1, col);
+    meshes.head.setColorAt(i, col.setHex(SKIN[k]));
+    meshes.leg.setColorAt(2 * i, col.setHex(PANTS[k])); meshes.leg.setColorAt(2 * i + 1, col);
+    meshes.canopy.setColorAt(i, col.setHex(UMBRELLA[k]));
+  };
+
+  const root = new THREE.Matrix4(), local = new THREE.Matrix4(), out = new THREE.Matrix4();
+  const q = new THREE.Quaternion(), p = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const rq = new THREE.Quaternion(), e = new THREE.Euler(), off = new THREE.Vector3();
+  const part = (mesh, idx, x, y, z, rx = 0, rz = 0) => {
+    off.set(x, y, z);
+    rq.setFromEuler(e.set(rx, 0, rz));
+    local.compose(off, rq, s1);
+    mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
+  };
+
+  function apply(stateMap) {
+    for (let i = 0; i < ids.length; i++) {
+      const st = stateMap.get(ids[i]);
+      if (!st) { for (const m of Object.values(meshes)) for (let k = 0; k < (m.count / n); k++) m.setMatrixAt(i * (m.count / n) + k, zero); continue; }
+      const [phase, speed, umbrella, variantF] = st.a;
+      const variant = Math.round(variantF);
+      if (variantOf[i] !== variant) { variantOf[i] = variant; setColors(i, variant); }
+      root.compose(p.fromArray(st.pos), q.fromArray(st.quat), s1);
+      const amp = 0.55 * Math.min(1, speed / 1.3);
+      const swing = Math.sin(phase) * amp, bob = Math.abs(Math.cos(phase)) * 0.03 * Math.min(1, speed);
+      part(meshes.leg, 2 * i, -0.1, 0.85 + bob, 0, swing);
+      part(meshes.leg, 2 * i + 1, 0.1, 0.85 + bob, 0, -swing);
+      part(meshes.torso, i, 0, 1.15 + bob, 0);
+      part(meshes.head, i, 0, 1.58 + bob, 0);
+      part(meshes.arm, 2 * i, -0.25, 1.42 + bob, 0, -swing * 0.8, -0.06);
+      if (umbrella > 0.5) {
+        part(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, -1.1, 0.25); // raised, holding the shaft
+        part(meshes.shaft, i, 0.2, 1.18 + bob, 0.38);
+        part(meshes.canopy, i, 0.2, 2.1 + bob, 0.38);
+      } else {
+        part(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, swing * 0.8, 0.06);
+        meshes.shaft.setMatrixAt(i, zero);
+        meshes.canopy.setMatrixAt(i, zero);
+      }
+    }
+    for (const m of Object.values(meshes)) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  }
+
+  return { group, apply, ids, meshes };
+}
