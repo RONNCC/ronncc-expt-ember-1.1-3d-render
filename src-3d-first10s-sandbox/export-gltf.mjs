@@ -26,7 +26,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildShot1 } from './shot1_harbour.js';
 import { buildShot2 } from './shot2_crossing.js';
-import { VFOV_DEG, ASPECT, FPS, CUT_FRAME, FRAME_COUNT } from './camera_post.js';
+import { VFOV_DEG, ASPECT, FPS, CUT_FRAME, FRAME_COUNT, POST } from './camera_post.js';
 
 // Unique, meaningful names: keep three names, name unnamed nodes by parent path + type + index.
 function nameAll(root) {
@@ -38,13 +38,28 @@ function nameAll(root) {
     const c = seen.get(n) || 0; seen.set(n, c + 1);
     o.name = c ? n + '_' + c : n;
   });
+  // Materials too: tracks in extras.ember3d key by material name, so names must be unique per file.
+  const mats = new Set(), mseen = new Map();
+  root.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { if (!mats.has(m)) { mats.add(m); m.__owner = o.name; } }); });
+  for (const m of mats) {
+    const n = (m.name || m.__owner + '_mat').replace(/[^A-Za-z0-9_\-]/g, '_');
+    const c = mseen.get(n) || 0; mseen.set(n, c + 1);
+    m.name = c ? n + '_' + c : n;
+  }
+  return [...mats];
 }
+const lin = (c) => [c.r, c.g, c.b].map((x) => +x.toFixed(6));
+const changed = (a) => a.some((x) => Math.abs(x - a[0]) > 1e-6);
 
 function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
   const cam = new THREE.PerspectiveCamera(VFOV_DEG, ASPECT, srcCam.near, srcCam.far);
   cam.name = 'Camera_' + tag;
   scene.add(cam);
-  nameAll(scene);
+  const mats = nameAll(scene);
+  const lights = []; scene.traverse((o) => { if (o.isLight && !o.isHemisphereLight) lights.push(o); });
+  const lt = new Map(lights.map((l) => [l, []]));
+  const op = new Map(mats.map((m) => [m, []])), em = new Map(mats.map((m) => [m, []]));
+  const fmid = Math.round((f0 + f1) / 2), midQ = new THREE.Quaternion();
   const nodes = []; scene.traverse((o) => { if (o !== scene && o !== cam) nodes.push(o); });
   const rec = new Map(nodes.map((o) => [o, { p: [], q: [], s: [] }]));
   const cp = [], cq = [], times = [];
@@ -54,6 +69,9 @@ function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
     scene.updateMatrixWorld(true); srcCam.updateMatrixWorld(true);
     times.push((f - f0) / FPS);
     srcCam.matrixWorld.decompose(v, q, s); cp.push(...v.toArray()); cq.push(...q.toArray());
+    if (f === fmid) srcCam.getWorldQuaternion(midQ);
+    for (const l of lights) lt.get(l).push(l.intensity);
+    for (const m of mats) { op.get(m).push(m.opacity); if (m.emissiveIntensity !== undefined) em.get(m).push(m.emissiveIntensity); }
     for (const o of nodes) {
       const r = rec.get(o);
       r.p.push(...o.position.toArray()); r.q.push(...o.quaternion.toArray());
@@ -76,14 +94,46 @@ function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
   }
   stepTo(f0 / FPS); srcCam.updateMatrixWorld(true); // static state = first frame of the shot
   srcCam.matrixWorld.decompose(cam.position, cam.quaternion, s);
+  // Sprites: glTF has none → camera-facing quad (facing = camera at shot mid-frame), emissive + alpha.
+  const sprites = []; scene.traverse((o) => { if (o.isSprite) sprites.push(o); });
+  const converted = [];
+  for (const sp of sprites) {
+    const sm = sp.material;
+    const mat = new THREE.MeshStandardMaterial({ name: sm.name, color: 0x000000, emissive: sm.color, emissiveMap: sm.map,
+      map: sm.map, transparent: true, opacity: sm.opacity, depthWrite: false, side: THREE.DoubleSide });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    quad.name = sp.name + '_sprite';
+    quad.position.copy(sp.position); quad.scale.copy(sp.scale);
+    sp.parent.updateMatrixWorld(true);
+    quad.quaternion.copy(sp.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(midQ));
+    sp.parent.add(quad); sp.parent.remove(sp);
+    for (let i = tracks.length - 1; i >= 0; i--) {
+      if (!tracks[i].name.startsWith(sp.name + '.')) continue;
+      if (tracks[i].name.endsWith('.quaternion')) tracks.splice(i, 1);
+      else tracks[i].name = quad.name + tracks[i].name.slice(sp.name.length);
+    }
+    converted.push(quad.name);
+  }
+  // HemisphereLights: not in KHR_lights_punctual → removed, carried in extras for the Blender world.
+  const hemi = []; scene.traverse((o) => { if (o.isHemisphereLight) hemi.push(o); });
+  const hemiLights = hemi.map((h) => { h.parent.remove(h); return { name: h.name, sky: lin(h.color), ground: lin(h.groundColor), intensity: h.intensity }; });
+  const pick = (m, key) => Object.fromEntries([...m].filter(([, a]) => a.length && changed(a)).map(([k, a]) => [k.name, a.map((x) => +x.toFixed(6))]));
+  const fog = scene.fog ? (scene.fog.isFogExp2 ? { type: 'exp2', color: lin(scene.fog.color), density: scene.fog.density }
+    : { type: 'linear', color: lin(scene.fog.color), near: scene.fog.near, far: scene.fog.far }) : null;
+  const post = POST[tag];
+  scene.userData.ember3d = { fps: FPS, frame0: f0, frame1: f1,
+    background: scene.background?.isColor ? lin(scene.background) : [0, 0, 0], // shot 1: sky is geometry, renderer clears black
+    toneMapping: post.toneMapping, exposure: post.exposure, outputColorSpace: 'srgb', fog, hemiLights,
+    lightTracks: pick(lt), opacityTracks: pick(op), emissiveTracks: pick(em), post };
   const clip = new THREE.AnimationClip(tag, (f1 - f0) / FPS, tracks);
   const skipped = [];
-  scene.traverse((o) => { if (o.isSprite || o.isPoints) skipped.push(o.name + ' (' + o.type + ')'); });
-  return { clip, animated, skipped };
+  scene.traverse((o) => { if (o.isPoints) skipped.push(o.name + ' (' + o.type + ')'); });
+  if (scene.environment) skipped.push('scene.environment (env map texture)');
+  return { clip, animated, skipped, converted, extras: scene.userData.ember3d };
 }
 
 async function exportShot(o) {
-  const { clip, animated, skipped } = bake(o);
+  const { clip, animated, skipped, converted, extras } = bake(o);
   const glb = await new GLTFExporter().parseAsync(o.scene, { binary: true, animations: [clip], onlyVisible: false, maxTextureSize: 4096 });
   // Verify: reload and count.
   const g = await new GLTFLoader().parseAsync(glb, '');
@@ -97,7 +147,8 @@ async function exportShot(o) {
   const u8 = new Uint8Array(glb); let b64 = '';
   for (let i = 0; i < u8.length; i += 0x8000) b64 += String.fromCharCode(...u8.subarray(i, i + 0x8000));
   return {
-    b64: btoa(b64), bytes: u8.length, triangles: tris, meshes, nodes, animatedNodes: animated, skipped,
+    b64: btoa(b64), bytes: u8.length, triangles: tris, meshes, nodes, animatedNodes: animated, skipped, converted,
+    extrasOK: !!g.scene.userData.ember3d?.post, lightTracks: Object.keys(extras.lightTracks), opacityTracks: Object.keys(extras.opacityTracks), emissiveTracks: Object.keys(extras.emissiveTracks),
     cameras: g.cameras.map((c) => ({ name: c.name, fov: c.fov, aspect: c.aspect, near: c.near, far: c.far })),
     clips: g.animations.map((a) => ({ name: a.name, duration: a.duration, tracks: a.tracks.length })),
   };
@@ -145,10 +196,11 @@ const index = [];
 for (const [k, r] of Object.entries(res)) {
   const [file, frame0, frame1] = FILES[k];
   fs.writeFileSync(path.join(OUT, file), Buffer.from(r.b64, 'base64'));
-  if (!(r.triangles > 0 && r.cameras.some((c) => c.name === 'Camera_' + k) && r.clips.some((c) => c.name === k))) throw new Error(k + ' verify failed');
+  if (!(r.triangles > 0 && r.cameras.some((c) => c.name === 'Camera_' + k) && r.clips.some((c) => c.name === k) && r.extrasOK)) throw new Error(k + ' verify failed');
   index.push({ shot: k, file, t0: frame0 / 30, t1: (frame1 + 1) / 30, frame0, frame1, camera: 'Camera_' + k,
     nodes: r.nodes, triangles: r.triangles, bytes: r.bytes, meshes: r.meshes, animatedNodes: r.animatedNodes,
-    cameras: r.cameras, clips: r.clips, skipped: r.skipped });
+    cameras: r.cameras, clips: r.clips, skipped: r.skipped, sprites: r.converted,
+    lightTracks: r.lightTracks, opacityTracks: r.opacityTracks, emissiveTracks: r.emissiveTracks });
 }
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));
 console.log(JSON.stringify(index, null, 2));

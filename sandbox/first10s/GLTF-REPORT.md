@@ -31,16 +31,30 @@ docker run --rm --cpus 4 --memory 6g --shm-size 1g -v ember3d-restore:/restore e
 
 | file | frames | t0–t1 s | nodes | meshes | triangles | animated nodes | tracks | bytes |
 |---|---|---|---|---|---|---|---|---|
-| `shot1_harbour.glb` | 0–187 | 0–6.267 | 197 | 181 | 2,675 | 6 | 10 | 660,020 |
-| `shot2_crossing.glb` | 188–299 | 6.267–10 | 653 | 581 | 21,742 | 124 | 162 | 2,738,184 |
+| `shot1_harbour.glb` | 0–187 | 0–6.267 | 196 | 183 | 2,679 | 6 | 10 | 727,188 |
+| `shot2_crossing.glb` | 188–299 | 6.267–10 | 652 | 581 | 21,742 | 124 | 162 | 2,743,904 |
+
+Khronos `gltf-validator`: 0 errors both files (shot1: 1 warning UNUSED_OBJECT texcoords; shot2: 0 warnings).
+Mirrored to `~/Downloads/ember3d-gltf/first10s/`.
 
 (Triangles count instances × instance triangles.)
 
+## Scene extras (`scenes[0].extras.ember3d`)
+
+Shared contract: `fps, frame0, frame1, background` (linear; shot 1 = black, sky is geometry; shot 2 = #18222C),
+`toneMapping` ACESFilmic, `exposure` (1.05 / 1.0), `outputColorSpace` srgb, `fog` (shot 1 exp2 #566976 d 0.0018;
+shot 2 null), `hemiLights` (removed from the node tree), `lightTracks` / `opacityTracks` / `emissiveTracks`
+(per frame frame0..frame1, only entries that change, keyed by unique material/light name), and `post` =
+`camera_post.js` `POST.shot1` / `POST.shot2` verbatim (grade: exposure, temp, lift, contrast, saturation,
+red protect, vignette, grain). Materials are renamed `<owner>_mat` (deduped) so tracks resolve.
+
+- Shot 1 opacity tracks: mist bands, barge, wake/streak flicker (10 materials). Shot 2: rain ramp (1). No light or
+  emissive intensity changes in either shot.
+- Sprites → `<orig>_sprite` quads (MeshStandard, emissive = sprite colour/map, alpha), facing the camera at the
+  shot mid-frame; their position/scale tracks retargeted, rotation tracks dropped.
+
 ## Not exported
 
-- Post-process grade (ACES exposure, temp, lift, contrast, saturation, vignette, tilt blur, grain):
-  image-space, not geometry. Recreate in Blender's compositor from `camera_post.js` `POST`.
-- 2 Sprites in shot 1 (`Scene_Group72_Sprite10`, `Scene_Group106_Sprite5`): glTF has no sprites.
-- Non-transform animation is frozen at the shot's first frame: material opacity (mist, barge,
-  rain ramp), texture offsets (water/clouds scroll), per-instance rain/splash matrices and colours.
-- Scene background colour, fog and shot-2 `scene.environment` (env map): not glTF scene data.
+- Shot `scene.environment` env-map texture (both shots): not glTF scene data; use the hemi lights / a world HDR.
+- Texture offsets (water/clouds scroll), per-instance rain/splash matrices and colours: frozen at first frame.
+- Tilt/fake DOF (`dofAt`): not in `post`; use Blender camera DOF if wanted.
