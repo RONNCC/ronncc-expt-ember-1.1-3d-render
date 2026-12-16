@@ -1,0 +1,6 @@
+{
+  "materials": {
+    "extB/Mesh_3_mat": {"inputs": {"Roughness": 0.65, "Specular IOR Level": 3.0}},
+    "worldfillExtB/Mesh_0_mat": {"inputs": {"Roughness": 0.65, "Specular IOR Level": 3.0}}
+  }
+}
