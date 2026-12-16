@@ -8,6 +8,7 @@
     "yuka": "^0.7.8",
     "@dimforge/rapier3d-compat": "^0.14.0",
     "@recast-navigation/core": "^0.39.0",
+    "@recast-navigation/generators": "^0.39.0",
     "@recast-navigation/three": "^0.39.0",
     "puppeteer-core": "^24.0.0"
   }

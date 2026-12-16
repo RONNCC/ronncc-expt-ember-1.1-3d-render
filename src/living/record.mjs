@@ -9,8 +9,10 @@ import { loadSystems } from './systems.js';
 export async function buildDistrictSafe(seed) {
   try {
     const THREE = await import('three');
-    const { buildDistrict } = await import('./district/crossing.js');
-    const district = buildDistrict(THREE, { seed });
+    const crossing = await import('./district/crossing.js');
+    const harbour = await import('./district/harbour.js');
+    const { mergeDistricts } = await import('./district/merge.js');
+    const district = mergeDistricts(THREE, crossing.buildDistrict(THREE, { seed }), harbour.buildDistrict(THREE, { seed }));
     try { const { buildNavMesh } = await import('./district/navmesh.js'); district.navmesh = await buildNavMesh(district.walkable); }
     catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
     return district;

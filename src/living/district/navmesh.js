@@ -30,11 +30,16 @@ export async function buildNavMesh(walkable) {
     total += Math.abs((positions[b] - positions[a]) * (positions[c + 2] - positions[a + 2]) - (positions[c] - positions[a]) * (positions[b + 2] - positions[a + 2])) / 2;
     cum[t] = total;
   }
+  let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    bx0 = Math.min(bx0, positions[i]); bx1 = Math.max(bx1, positions[i]);
+    bz0 = Math.min(bz0, positions[i + 2]); bz1 = Math.max(bz1, positions[i + 2]);
+  }
 
   const closestPoint = (p) => {
     const r = query.findClosestPoint(vec(p));
     if (r.success && r.polyRef) return arr(r.point);
-    const c = [Math.min(80, Math.max(-40, p[0])), p[1], Math.min(90, Math.max(-20, p[2]))]; // district bounds (z -20 = harbour seam)
+    const c = [Math.min(bx1, Math.max(bx0, p[0])), p[1], Math.min(bz1, Math.max(bz0, p[2]))]; // walkable bounds
     return arr(query.findClosestPoint(vec(c), { halfExtents: FAR }).point);
   };
   return {
