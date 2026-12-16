@@ -1,5 +1,5 @@
 {
- "commit": "a1bf8318a04dda9c362bc9c7213f3ccef2ff4df3",
+ "commit": "483a0ec5cc1a2ff11347431c0499aada880e542b",
  "tapeSha256": "8aa180b9e841c33297c71ba6c0b187b78432c08cc2c49099a8e7e234c519481a",
  "pins": {
   "three": "0.187.0",
@@ -9,5 +9,5 @@
   "@recast-navigation/generators": "0.39.0",
   "@recast-navigation/wasm": "0.39.0"
  },
- "built": "2026-12-16T05:39:33.832Z"
+ "built": "2026-12-16T05:40:42.494Z"
 }
