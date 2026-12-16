@@ -1,0 +1,14 @@
+{
+  "name": "m2_low_reverse",
+  "t0": 21,
+  "t1": 30,
+  "fps": 30,
+  "res": [1280, 640],
+  "interp": "catmull",
+  "keys": [
+    {"t": 21, "pos": [16.8, 0.45, 41], "target": [14, 1.2, 30], "fov": 44},
+    {"t": 30, "pos": [16.8, 0.45, 41], "target": [14, 1.2, 30], "fov": 44}
+  ],
+  "follow": {"actorId": "ped_hero", "lookOffset": [0, 1.2, 0], "window": 0.6},
+  "dof": {"focusDist": "follow", "fstop": 2.8}
+}

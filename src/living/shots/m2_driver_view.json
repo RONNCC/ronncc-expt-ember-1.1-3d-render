@@ -1,0 +1,14 @@
+{
+  "name": "m2_driver_view",
+  "t0": 19,
+  "t1": 26,
+  "fps": 30,
+  "res": [1280, 640],
+  "interp": "catmull",
+  "keys": [
+    {"t":19,"pos":[0,0,0],"target":[14,0.02,32],"fov":60},
+    {"t":26,"pos":[0,0,0],"target":[14,0.02,32],"fov":60}
+  ],
+  "follow": {"actorId": "car3", "offset": [0.3, 1.25, -0.4], "lookOffset": [10.3, 1.25, -0.4], "window": 0.0667},
+  "rig": {"type": "pov", "actor": "car3", "eyeOffset": [0.3, 1.25, -0.4], "look": [10, 0, 0], "smoothingFrames": 3, "fov": 60, "heading": [1, 0]}
+}
