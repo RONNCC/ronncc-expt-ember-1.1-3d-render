@@ -1,5 +1,6 @@
-// node record.mjs [--seed N] [--seconds S] [--fps F] [--out base] [--actors dir]
-import { mkdir } from 'node:fs/promises';
+// node record.mjs [--seed N] [--seconds S] [--fps F] [--out base] [--actors dir] [--story beats.json]
+import { mkdir, readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createSim, initPhysics } from './sim/core.js';
@@ -19,12 +20,17 @@ export async function buildDistrictSafe(seed) {
   } catch (e) { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e; }
 }
 
-export async function run({ seed = 1723, seconds = 60, fps = 30, out = 'out/m1', actors } = {}) {
+export async function run({ seed = 1723, seconds = 60, fps = 30, out = 'out/m1', actors, story } = {}) {
   await initPhysics();
   const district = await buildDistrictSafe(seed);
   const sim = createSim({ seed, district });
-  for (const s of await loadSystems(actors)) sim.register(s);
+  const raw = story ? await readFile(story) : null;
+  const beats = raw ? JSON.parse(raw) : null;
+  const systems = await loadSystems(actors, beats);
+  for (const s of systems) sim.register(s);
   const tape = await record(sim, { fps, seconds });
+  // meta only when a story is given: default tape meta stays unchanged
+  if (beats) tape.meta.story = { name: beats.name, sha256: createHash('sha256').update(raw).digest('hex'), fired: systems.find((s) => s.name === 'director').fired };
   const base = resolve(out);
   await mkdir(dirname(base), { recursive: true });
   await saveTape(tape, base);
@@ -33,8 +39,8 @@ export async function run({ seed = 1723, seconds = 60, fps = 30, out = 'out/m1',
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-  const actorsDir = arg('actors');
-  const r = await run({ seed: +arg('seed', 1723), seconds: +arg('seconds', 60), fps: +arg('fps', 30), out: arg('out', 'out/m1'),
+  const actorsDir = arg('actors'), storyFile = arg('story');
+  const r = await run({ seed: +arg('seed', 1723), seconds: +arg('seconds', 60), fps: +arg('fps', 30), out: arg('out', 'out/m1'), story: storyFile && resolve(storyFile),
     actors: actorsDir ? pathToFileURL(resolve(actorsDir) + '/') : undefined });
   console.log(`tape ${r.base} frames=${r.tape.meta.frames} actors=${r.tape.meta.ids.length} sha256=${r.hash}`);
 }

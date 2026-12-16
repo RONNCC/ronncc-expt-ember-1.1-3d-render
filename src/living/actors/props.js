@@ -82,6 +82,21 @@ export function createSystem() {
         }
       }
     },
+    // Director hook: impulse (m/s of velocity change, scaled by mass) on props matching
+    // {types, near:[x,z], radius} (nearest only when radius is omitted). Returns count hit.
+    applyImpulse({ types = TYPES, near, radius }, v, spin = 0) {
+      let hit = props.filter((p) => types.includes(p.type));
+      if (near) {
+        const d = (p) => { const t = p.body.translation(); return (t.x - near[0]) ** 2 + (t.z - near[1]) ** 2; };
+        hit = radius ? hit.filter((p) => d(p) <= radius * radius) : (hit.length ? [hit.reduce((a, b) => (d(b) < d(a) ? b : a))] : []);
+      }
+      for (const p of hit) {
+        const m = p.body.mass();
+        p.body.applyImpulse({ x: v[0] * m, y: v[1] * m, z: v[2] * m }, true);
+        if (spin) p.body.applyTorqueImpulse({ x: 0, y: spin * m * Math.sin(p.phase), z: 0 }, true);
+      }
+      return hit.length;
+    },
     snapshot() {
       return props.map((p) => {
         const t = p.body.translation(), r = p.body.rotation();
