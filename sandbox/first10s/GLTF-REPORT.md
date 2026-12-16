@@ -60,7 +60,7 @@ Materials are renamed `<owner>_mat` (deduped) so tracks resolve.
 - `uvTracks` `{material: {slot: {offset:[[u,v]/frame], repeat:[su,sv], rotation:[r/frame]|null}}}`, only textures
   whose offset/rotation changes (slots map, emissiveMap, alphaMap, normalMap, roughness/metalness/bump/ao).
   Shot 1: `Scene_Mesh73_mat.normalMap` water ripples (repeat 36×18), `Scene_Mesh4_mat.map` storm clouds (repeat 2×1),
-  `Scene_Mesh103_mat.map` ferry wake, `Scene_Mesh104_mat.map` ferry reflection. Mist bands do not scroll (opacity
+  `Scene_Mesh103_mat.map` ferry reflection, `Scene_Mesh104_mat.map` ferry wake. Mist bands do not scroll (opacity
   only). Shot 2: none — puddles are static; the splash rings are instanced scale/colour, not UV.
 - `lightProps` `{light: {castShadow, shadowRadius, shadowMapSize, angleDeg}}` for every punctual light.
   Shot 2 `shot2_DirectionalLight69` (key): castShadow, radius 4, map 1024, angleDeg 2.685. `angleDeg` (Blender
