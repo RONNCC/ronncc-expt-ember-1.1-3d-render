@@ -81,3 +81,40 @@ Then build the Docker images per `sandbox/README.md`; the viewer is `src/world3d
 docker build -f sandbox/living/Dockerfile -t ember3d-living .
 docker run --rm --name <agent>-1 --cpus 2 --memory 4g ember3d-living
 ```
+
+## 7. Model routing — Ember 1.1 limits (added 2026-12-16)
+
+Ember 1.1 struggled to actually execute the later lanes in this repo. Do not
+default new subagents to Ember-only. Current routing:
+
+- **main/orchestrator: Opus 5.5** — `anthropic/claude-opus-5-5` enables
+  `task.perCallModel`; Muse is not approved as a per-call subagent model.
+- **implementation subagents: Muse Ember** — `openrouter/meta/muse-ember-1.1:free`,
+  via `cfg://task/agentModelOverrides` on `task`/`sonic`/`cavecrew-builder`.
+- **SubQ Savant** — `subq/subq-savant-latest` (4M context) for big-context reads
+  and long-file edits: `cfg://task/agentModelOverrides` (`scout`/`reviewer`) plus
+  per-call allowlist entry in `cfg://task/perCallModelAllow`.
+
+Ember 1.1 failure modes seen here: preflight rejection when Muse was absent
+from `perCallModelAllow`; silent fallback to `freeflow/muse-ember-1.1-free`
+when the session env predated the `SUBQ_API_KEY` addition (env must be
+(re)loaded or the session restarted after key rotation); mid-implementation
+deaths in the time-of-day and shot-authoring lanes, which completed only after
+respawn as fresh `omp -p --model subq/subq-savant-latest` processes with the
+.env sourced. Lines completed on Ember fallback were verified by Docker tests
+and SSIM reports, not trusted blind.
+
+State at this note: M2 PRs #1–#4 merged to `main` (`c16fd2c`); PRs #5–#9 open
+(shot-authoring, time-of-day, v3-regen-reports, film-master-v3, render-fast)
+with Docker/test evidence in each lane report — merge per repo merge policy,
+verify Blacksmith first. L7 EEVEE clip finish was still unverified at note
+time; do not trust frame counts from killed-agent transcripts.
+
+## 2026-12-16 session close (paused by user for session restart)
+- main @3580ea0: M2 merged (#1 director-beats, #2 skinned-crowd asset, #3 edit-coverage EDL+cut, #4 shot-qa), #5 shot-authoring panel, #6 time-of-day (opt-in --tod), #7 V3 SSIM reports A pass/B pass/C known-gaps, #8 film-master v3 blend (volume blender-next/film/, 22.2MB), #9 render-fast env profiles (EMBER_*; OIDN absent in living image — post oidnDenoise), #10 L7 finish (EEVEE mp4 360f verified + 4K stills in volume living/hires/).
+- Verified by orchestrator in Docker (ember3d-living:m2cov, 6 CPU): main 69/69 tests; determinism hash f08953e3 (pre-M2-merge record) — recheck on main after restart. Blacksmith checks stayed `pending` all session (never scheduled?) — watch runs 49736011492+.
+- Checkpoint refresh published: release checkpoint-2026-12-16 assets updated 06:36Z (blender/blender-next/living changed; rest unchanged per --changed-only).
+- Savant (subq/subq-savant-latest) works only via fresh `omp -p` processes with SUBQ_API_KEY sourced from ~/.omp/agent/.env — in-session task spawns fall back to Muse (env read at process start). Key validated direct 2026-12-16.
+- OPEN (only todo left): 4K render farm of EDL + Blender skinned export. Skinned wiring lane died on Muse fallback mid-file in /tmp/SkinnedWiring (uncommitted, may be wiped) — restart: clone origin/m2-skinned-crowd→main now contains ped-rogue.glb at src/living/assets/; wire into export-gltf behind flag. Use render-fast profiles + ≤6 CPU/pod; native macOS Blender (Metal) needs user OK (breaks Docker-only rule).
+- SSIM gaps carried: S18 f3677 title fade 0.5385, shot1 f182 0.4834 (ripple -0.004 unidentified), S14 f2180 0.8211 floor-patch.
+- Downloads: ~/Downloads/ember3d-gltf/blend refreshed 20/20 md5 vs volume.
