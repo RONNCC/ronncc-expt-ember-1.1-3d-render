@@ -139,6 +139,10 @@ test('views render from tape state only', async () => {
   const tramG = v.group.getObjectByName(`traffic.${TRAM_ID}`);
   assert.ok(tramG && Math.abs(tramG.position.x - tr.tram.pose.pos[0]) < 1e-6);
   assert.equal(v.group.children.length, tr.cars.length + 1);
+  for (const c of tr.cars) { // model +x (bonnet) points along the lane
+    const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(v.group.getObjectByName(`traffic.${c.id}`).quaternion);
+    assert.ok(fwd.x * c.pose.dir[0] + fwd.z * c.pose.dir[1] > 0.999, `${c.id} faces its lane`);
+  }
   st.get(TRAM_ID).a = [1, 1, 0, 1];
   v.apply(st, 2);
   assert.ok(tramG.children.some((m) => m.material && m.material.emissiveIntensity === 4), 'brake lights on');

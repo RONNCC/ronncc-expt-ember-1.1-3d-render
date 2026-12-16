@@ -51,7 +51,7 @@ export class Path {
     let dx = f[0] - r[0], dz = f[2] - r[2];
     const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
     // yaw with cos=dx, sin=-dz; half-angle via sqrt avoids trig
-    const qy = Math.sign(-dz) * Math.sqrt(Math.max(0, (1 - dx) / 2)), qw = Math.sqrt(Math.max(0, (1 + dx) / 2));
+    const qy = (dz > 0 ? -1 : 1) * Math.sqrt(Math.max(0, (1 - dx) / 2)), qw = Math.sqrt(Math.max(0, (1 + dx) / 2));
     return { pos, quat: [0, qy, 0, qw], dir: [dx, dz] };
   }
 }
@@ -444,30 +444,34 @@ export function createView(THREE, district, meta) {
     const tGlass = new THREE.MeshStandardMaterial({ color: 0xa8c8d0, transparent: true, opacity: 0.25, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
     const warm = new THREE.MeshStandardMaterial({ color: 0x302418, emissive: 0xffc880, emissiveIntensity: 0.6 }); // lit saloon behind glass
     const L = TRAM.len, W = TRAM.wid;
+    // legacy palette and parts, stretched to two decks: green skirt, lower glass, green
+    // mid band, upper glass, cream top rail, barrel roof
     box(g, L, 0.18, W, darkTrim, 0, 0.95, 0);
     for (const sd of [1, -1]) {
-      box(g, L, 0.95, 0.12, green, 0, 1.45, sd * W / 2);
-      box(g, L, 0.5, 0.12, cream, 0, 2.95, sd * W / 2);
-      box(g, L, 0.55, 0.12, cream, 0, 3.5, sd * W / 2);
-      for (const [y, h] of [[2.42, 0.85], [3.32, 0.5]]) {
+      box(g, L, 0.7, 0.12, green, 0, 1.3, sd * W / 2);
+      box(g, L, 0.5, 0.12, green, 0, 2.7, sd * W / 2);
+      box(g, L, 0.3, 0.12, cream, 0, 3.9, sd * W / 2);
+      for (const [y, h] of [[2.05, 0.8], [3.35, 0.8]]) {
         const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.2, h), tGlass); p.position.set(0, y, sd * W / 2); if (sd < 0) p.rotation.y = Math.PI; g.add(p);
+        for (let i = 0; i <= 10; i++) box(g, 0.09, h, 0.07, cream, -L / 2 + 0.2 + i * (L - 0.4) / 10, y, sd * W / 2);
       }
-      for (let i = 0; i <= 10; i++) box(g, 0.09, 0.85, 0.07, darkTrim, -L / 2 + 0.2 + i * (L - 0.4) / 10, 2.42, sd * W / 2);
     }
-    box(g, L - 0.4, 2.3, W - 0.3, warm, 0, 2.3, 0); // interior volume glow
-    for (const x of [-L / 2, L / 2]) box(g, 0.14, 2.5, W, cream, x, 2.1, 0);
-    box(g, L + 0.3, 0.22, W + 0.25, roofMat, 0, 3.85, 0);
-    for (const sd of [1, -1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, L, 10), roofMat); c.rotation.z = Math.PI / 2; c.position.set(0, 3.8, sd * (W / 2 - 0.05)); g.add(c); }
-    const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.8), tGlass); cab.position.set(L / 2 + 0.08, 2.45, 0); cab.rotation.y = Math.PI / 2; g.add(cab);
+    box(g, L - 0.4, 2.9, W - 0.3, warm, 0, 2.5, 0); // lit saloons behind glass
+    box(g, L - 0.3, 0.12, W - 0.2, darkTrim, 0, 2.6, 0); // upper deck floor
+    for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W, cream, x, 2.5, 0);
+    box(g, L + 0.3, 0.22, W + 0.25, roofMat, 0, 4.15, 0);
+    for (const sd of [1, -1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, L, 10), roofMat); c.rotation.z = Math.PI / 2; c.position.set(0, 4.1, sd * (W / 2 - 0.05)); g.add(c); }
+    for (const y of [2.05, 3.35]) { const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), tGlass); cab.position.set(L / 2 + 0.08, y, 0); cab.rotation.y = Math.PI / 2; g.add(cab); }
     for (const dz of [-0.75, 0.75]) {
-      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.14, 12), headMat); hl.position.set(L / 2 + 0.09, 1.55, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
+      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.14, 12), headMat); hl.position.set(L / 2 + 0.09, 1.3, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
     }
     const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0806, emissive: 0xff1a10, emissiveIntensity: 0.4 });
     for (const dz of [-0.9, 0.9]) {
-      const bl = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), brakeMat); bl.position.set(-L / 2 - 0.09, 1.55, dz); bl.rotation.y = -Math.PI / 2; g.add(bl);
+      const bl = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), brakeMat); bl.position.set(-L / 2 - 0.09, 1.3, dz); bl.rotation.y = -Math.PI / 2; g.add(bl);
     }
-    box(g, 0.1, 0.35, 1.6, darkTrim, L / 2 + 0.06, 3.15, 0);
-    box(g, 2.2, 0.1, 0.5, darkTrim, 0.5, 4.25, 0); // pantograph base
+    box(g, 0.1, 0.35, 1.6, darkTrim, L / 2 + 0.06, 2.7, 0); // destination box
+    box(g, 2.2, 0.1, 0.5, darkTrim, 0.5, 4.32, 0); // pantograph base
+    const bow = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), darkTrim); bow.position.set(-0.2, 5.0, 0); bow.rotation.z = 0.75; g.add(bow); // trolley pole to the wire
     for (const bx of [-3.6, 3.6]) {
       box(g, 2.4, 0.5, 1.8, darkTrim, bx, 0.33, 0);
       for (const wx of [-0.8, 0.8]) for (const wz of [-0.95, 0.95]) wheel(g, TRAM.wheelR, 0.12, bx + wx, TRAM.wheelR + 0.08, wz, wheels);
@@ -476,7 +480,7 @@ export function createView(THREE, district, meta) {
     const doorMat = std(0x2e5a44, { roughness: 0.5 });
     const doors = [];
     for (const sx of [-1, 1]) {
-      const d = box(g, 0.6, 1.9, 0.06, doorMat, 3.6 + sx * 0.3, 1.95, -W / 2 - 0.08);
+      const d = box(g, 0.6, 1.5, 0.06, doorMat, 3.6 + sx * 0.3, 1.7, -W / 2 - 0.08);
       d.userData.x0 = 3.6 + sx * 0.3; d.userData.sx = sx; doors.push(d);
     }
     return { g, wheels, brakeMat, doors };
