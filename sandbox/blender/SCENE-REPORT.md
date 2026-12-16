@@ -149,6 +149,18 @@ Generic fixes found while tuning, which now apply to every shot:
 - **S14/S15**: the export gives `extA/PointLight_2` decay 2 and distance 60, so its diffuse now comes from `Ember3dHemi` with the cutoff window (≤ 3 % at the floor). The floor-patch gap (ShardE) is not a decay effect and remains.
 - On the v1 exports (no new keys) no frame drops more than 0.002 against old, except S05 (f935 0.784, f1052 0.713): it needs the v3 export's sky tracks and double-sided dome now that `S05.json` is gone.
 
+### Known-gap verdicts (measured)
+
+Each gap was re-rendered in Docker with single-key variants; details, commands and the full numbers
+are in `GAPS-FIDELITY.md`. All four are model limits, not export gaps, so no code changed.
+
+| gap | frame | SSIM | key measurement | verdict |
+|---|---|---|---|---|
+| S18 title fade | f3677 | 0.5385 | film vs render is 0.998 in yuv444, mean diff 0.67/255, max 5/255; film shifted +1 level vs itself scores 0.352 | known model limit; SSIM is degenerate on a near-black frame |
+| shot1 ripple | f182 | 0.4834 | grain off 0.5356; every uvTracks offset variant moves at most 0.006; S01 control: scrolled 0.9007 beats frozen 0.8739 | known model limit; unexported mist/ring animation plus grain |
+| S14 floor | f2180 | 0.8211 | the film alternates 68/95 luma frame to frame with no track in the glb; neighbours f2179/f2183 score 0.895/0.904; light x2 0.8245 | known limit on the sampled frame (flicker phase); ~0.88 residual on stable frames |
+| S01 water phase | f182 | 0.9007 | normalMap frozen 0.8739, doubled 0.8742, negated 0.8681 | known model limit (water phase) |
+
 ## Fast render profiles (`EMBER_*` environment variables)
 
 `apply_render_profile(scene)` in `setup_scene.py` reads these variables; `blender_living.py` imports that module and calls the same helper. With no variable set, nothing is touched and the output is byte-identical to the defaults above.
