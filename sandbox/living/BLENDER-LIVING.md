@@ -120,6 +120,63 @@ blender -b --factory-startup --python-exit-code 1 -P /work/sandbox/living/blende
 blender ... umbrella_crane clip all /restore/living/hires/umbrella_crane_eevee.mp4                 # EEVEE_SAMPLES=8
 ```
 
+## Final artifacts (volume `ember3d-restore`, mounted `/restore`)
+
+Finished 2026-12-16. Probe every file with ffprobe before trusting it (`identify` is not in the image).
+
+Bake inputs:
+
+| path | notes |
+|---|---|
+| `living/tape/m1.tape.bin` + `m1.tape.json` | recorded tape (11 MB dir) |
+| `living/gltf/umbrella_crane.glb` + `.json` | shot bake, t 17.5–29.5 s, frames 525–884 @30 fps, 360 frames, 12,796,340 bytes; validator 0 errors |
+| `living/gltf/district_60s.glb` + `.json` | whole-tape bake, 38 MB |
+
+4K Cycles stills (`living/hires/`, all probed 3840x1920 PNG, OIDN-denoised):
+
+| file | bytes |
+|---|---|
+| `umbrella_crane_f0525.png` | 4,835,939 |
+| `umbrella_crane_f0704.png` | 5,866,241 |
+| `umbrella_crane_f0884.png` | 5,886,199 |
+
+The browser preview stills are separate, in `living/preview/`: `umbrella_crane_t17.5.png`,
+`umbrella_crane_t23.5.png`, `umbrella_crane_t28.5.png`, each 1280x640. The five preview clips
+(`umbrella_crane`, `tram_pov`, `drone_overhead`, `taxi_follow`, `shopfront_dolly`) are also there,
+1280x640 @30 fps h264.
+
+EEVEE clip (`living/hires/`):
+
+- `umbrella_crane_eevee_frames/f0525.png … f0884.png` — 360 frames, 1280x640, no gaps.
+  The first run was killed at f0747 (223 frames). The rest was finished without re-rendering them:
+  the clip spec is a range, so f0748–884 went to a segment file, its frames were copied into the
+  main frames dir, and the full sequence was encoded once:
+
+  ```sh
+  # segment render: frames land in umbrella_crane_eevee_part2_frames/, script encodes that range only
+  EEVEE_SAMPLES=8 blender -b --factory-startup --python-exit-code 1 -P /work/sandbox/living/blender_living.py -- \
+    /restore/living/gltf/umbrella_crane.glb umbrella_crane clip 748-884 \
+    /restore/living/hires/umbrella_crane_eevee_part2.mp4
+  cp /restore/living/hires/umbrella_crane_eevee_part2_frames/*.png \
+     /restore/living/hires/umbrella_crane_eevee_frames/
+  ffmpeg -y -loglevel error -framerate 30 -start_number 525 \
+    -i /restore/living/hires/umbrella_crane_eevee_frames/f%04d.png -frames:v 360 \
+    -c:v libx264 -crf 17 -pix_fmt yuv420p /restore/living/hires/umbrella_crane_eevee.mp4
+  ```
+
+  (Same encode params the script uses for `clip all`.) The segment mp4/frames dir are deleted
+  once their frames are merged.
+- `umbrella_crane_eevee.mp4` — h264, 1280x640, 30 fps, 360 frames, 12.0 s, 4,848,562 bytes, full decode OK.
+
+Verify:
+
+```sh
+ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,avg_frame_rate,nb_frames \
+  -show_entries format=duration,size -of default=noprint_wrappers=1 /restore/living/hires/umbrella_crane_eevee.mp4
+for p in /restore/living/hires/umbrella_crane_f*.png; do ffprobe -v error -select_streams v:0 \
+  -show_entries stream=width,height -of csv "$p"; done
+```
+
 ## Known parity gaps
 
 - **Point-light falloff.** three point lights use `decay` 1.6 and a `distance` cutoff; Blender lights are

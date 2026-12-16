@@ -49,3 +49,13 @@ The master was reopened headless, scenes and strips were listed (table above), a
 The VSE path gives the same pixels as the shot scene (8-bit rounding only), so the per-shot compositor and world survive in the master. Renders are in `/restore/blender-next/film/check/`.
 
 The grain in the `post` grade is a packed noise field shifted every frame by keyframes; those keyframes live in each shot scene's compositor, so grain also moves through the strips.
+
+## Check v3 (2026-12-16, `setup_scene.py` v3 fidelity at `d631d7c`, `/restore/gltf/world3d` at `5cfe601`)
+
+Rebuilt from `/restore/gltf/world3d` (REPO_SHA `5cfe601fac5735b668bcc62ebd86943de70f0e71`) to `/restore/blender-next/film/film_master.blend` (22,189,806 bytes; previous v2 kept as `film_master_v2.blend` in the same directory). Build exit 0 in ~396 s on 2 CPUs: `FILM {"scenes": ["Film", "S01", ..., "S18"], "strips": 18, "frames": [0, 3682], "images": 103, "dedupedImages": 332}`.
+
+Do not build from `/restore/gltf-v2/world3d` despite the name: it is the older `4fb62cd` export (uvTracks total 0 across S01–S18, vs 9 from `5cfe601`). A test build from it also exits 0 and is kept in the volume as `film_master_gltf-v2src.blend`.
+
+The master was reopened headless: 19 scenes (Film + S01–S18), 18 strips at the index frame ranges, frames 0..3682, 1280×640 at 30 fps, no missing libraries. One mid-shot frame per shot was rendered through `Film` at 25 % (320×160) and 8 EEVEE samples — all 18 rendered (47–74 KB PNGs in `/restore/blender-next/film/check-v3/`). The first10s lane (`gltf/first10s`: shot1 frames 0..187, shot2 frames 188..299) is separate from the master; both were spot-rendered via `render_shot.py` (shot1 f0093, shot2 f0250, in `check-v3/`).
+
+Prior attempt note: the earlier `build.log` ended with `WROTE /restore/blender/film/film_master.blend` and a clean `Blender quit` — the assemble step itself succeeded (to the wrong output path); the reported exit 1 came from the chained check renders, not from `assemble_film.py`.

@@ -89,6 +89,8 @@ film.sequencer_colorspace_settings.name = ref.sequencer_colorspace_settings.name
 
 os.makedirs(os.path.dirname(out), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)
+if os.path.exists(out + "1"):  # Blender's overwrite backup; keep only the master
+    os.remove(out + "1")
 print("FILM " + json.dumps({"scenes": [s.name for s in bpy.data.scenes], "strips": len(seq.sequences),
                             "frames": [film.frame_start, film.frame_end], "images": len(bpy.data.images),
                             "dedupedImages": dupes}), flush=True)
