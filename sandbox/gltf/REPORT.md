@@ -33,6 +33,9 @@ docker run --rm --name ember3d-gltf --cpus 4 --memory 6g -v ember3d-restore:/res
   - MeshStandard/Physical are exported as PBR and MeshBasic as `KHR_materials_unlit`.
   - CanvasTextures (signs, map, title) are embedded as PNG. Texture offset and repeat use `KHR_texture_transform`.
   - No Lambert, Phong, Shader or `onBeforeCompile` materials exist, so none needed converting.
+  - glTF has no back-face-only material. A `BackSide` material is therefore exported as `doubleSided`: a copy with the same name and `DoubleSide` replaces it during the export.
+    - Without this, importers cull the faces three draws. The only such material is the tram3d day-sky dome `tram3d/Mesh_194_mat`, seen from inside (S05, S06; `export-details.json` → `backSideToDouble`).
+    - Front faces would show too, but the camera never leaves the dome.
   - Over-bright (HDR) colours, which glTF cannot store in baseColor, become base = colour/k plus emissive = colour/k at strength k (`KHR_materials_emissive_strength`). This affected 7 `street.canyon` window materials in S10 (k = 1.8–2.2).
 - **Instancing.** `worldfill` bollards (39 copies), the ext-A canopy leaves (700 copies, S12–S15) and the rain quads (260 copies, every shot) use `EXT_mesh_gpu_instancing`.
   - Blender 4.3's importer (`io_scene_gltf2/blender/imp/vnode.py`, `manage_gpu_instancing`) reads `TRANSLATION`/`ROTATION`/`SCALE` into one linked-duplicate object per instance and ignores every other attribute.
@@ -95,8 +98,8 @@ A spot check rendered the re-loaded glb with its own camera and clip at the midd
 | S02 | 6.267–13.5 | 188–404 | 1866 | 83689 | 8639196 | 893 | 297 | 299 | 26 | 0/1 |
 | S03 | 13.5–19.5 | 405–584 | 1768 | 85278 | 8425124 | 740 | 246 | 299 | 13 | 0/0 |
 | S04 | 19.5–24 | 585–719 | 614 | 26268 | 3115636 | 11 | 3 | 299 | 26 | 0/0 |
-| S05 | 24–35.267 | 720–1057 | 646 | 17438 | 2733440 | 32 | 10 | 299 | 40 | 0/0 |
-| S06 | 35.267–41 | 1058–1229 | 593 | 17542 | 2600256 | 68 | 22 | 299 | 38 | 0/0 |
+| S05 | 24–35.267 | 720–1057 | 646 | 17438 | 2733460 | 32 | 10 | 299 | 40 | 0/0 |
+| S06 | 35.267–41 | 1058–1229 | 593 | 17542 | 2600272 | 68 | 22 | 299 | 38 | 0/0 |
 | S07 | 41–44.267 | 1230–1327 | 205 | 16968 | 1542944 | 2 | 0 | 260 | 15 | 0/0 |
 | S08 | 44.267–51.5 | 1328–1544 | 458 | 26468 | 2290712 | 35 | 11 | 299 | 28 | 0/0 |
 | S09 | 51.5–54 | 1545–1619 | 418 | 24406 | 1911592 | 14 | 4 | 299 | 13 | 0/0 |

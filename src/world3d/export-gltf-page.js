@@ -256,6 +256,19 @@ window.__exportShot = async (i) => {
     hdrSwaps.push([o, o.material]);
     o.material = Array.isArray(o.material) ? o.material.map(fixHdr) : fixHdr(o.material);
   }
+  // glTF has no back-side-only material: BackSide (the tram3d day-sky dome, seen from inside) becomes doubleSided,
+  // which shows the inside faces; a same-named copy is swapped in for the export and restored after
+  const sideSwaps = [], sideFixed = new Map();
+  const fixSide = (m) => {
+    if (m.side !== THREE.BackSide) return m;
+    if (!sideFixed.has(m)) { const s = m.clone(); s.name = m.name; s.side = THREE.DoubleSide; sideFixed.set(m, s); }
+    return sideFixed.get(m);
+  };
+  for (const o of objs) {
+    if (!o.visible || !o.material || ![].concat(o.material).some((m) => m.side === THREE.BackSide)) continue;
+    sideSwaps.push([o, o.material]);
+    o.material = Array.isArray(o.material) ? o.material.map(fixSide) : fixSide(o.material);
+  }
   // three instanceColor goes to EXT_mesh_gpu_instancing _COLOR_0, which Blender 4.3's importer ignores (leaves import
   // white): an instanced mesh is split per distinct instance colour, the colour multiplied into a material copy as three
   // multiplies base colour by it. Bin 0 stays in the original node (same name, its material copy keeps the name); bins
@@ -371,6 +384,8 @@ window.__exportShot = async (i) => {
     glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations: [clip], onlyVisible: true, trs: true });
   } finally {
     scene.remove(camNode); scene.name = prevName; delete scene.userData.ember3d;
+    for (const [o, m] of sideSwaps) o.material = m; // before hdrSwaps: a material can be HDR-split, then side-fixed
+    for (const s of sideFixed.values()) s.dispose();
     for (const [o, m] of hdrSwaps) o.material = m;
     for (const [o, q] of lightRots) o.quaternion.copy(q);
     for (const ch of icChildren) { ch.parent.remove(ch); ch.material.dispose(); ch.dispose(); }
@@ -414,6 +429,7 @@ window.__exportShot = async (i) => {
     triangles: Math.round(triangles), meshes, instancedCopies: instances, exportedObjects: ever.reduce((a, b) => a + b, 0),
     fov: [...fovs], reload: { camera: !!reCam, cameraFov: reCam ? reCam.fov : null, cameraAspect: reCam ? reCam.aspect : null, clip: !!reClip, clipTracks: reClip ? reClip.tracks.length : 0, clipDuration: reClip ? reClip.duration : 0, cameraReplayMaxErr: camErr },
     hdrMaterials: [...hdrFixed.keys()].map((m) => `${matLabel(m)} x${Math.max(m.color.r, m.color.g, m.color.b).toFixed(2)}`),
+    backSideToDouble: [...sideFixed.keys()].map((m) => m.name),
     proxies: [...proxies].filter(([o]) => ever[idx.get(o)]).map(([, px]) => px.name),
     extras: { backgroundTrack: !!backgroundTrack, hemiColorTracks: hemiLights.filter((h) => h.skyTrack || h.groundTrack).map((h) => `${h.name}:${h.skyTrack ? 'sky' : ''}${h.groundTrack ? '+ground' : ''}`),
       hemiLights: hemiLights.map((h) => h.name), lightTracks: Object.keys(lightTracks), lightProps: Object.keys(lightProps), opacityTracks: Object.keys(opacityTracks), emissiveTracks: Object.keys(emissiveTracks),
