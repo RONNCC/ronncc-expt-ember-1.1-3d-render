@@ -1,0 +1,7 @@
+{
+  "materials": {
+    "canopyLeaves_mat": {"inputs": {"Base Color": [0.042, 0.080, 0.034]}},
+    "redReflection_mat": {"hide": true},
+    "tealReflection_mat": {"hide": true}
+  }
+}
