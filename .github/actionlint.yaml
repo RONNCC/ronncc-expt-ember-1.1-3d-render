@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # Only runner allowed in this repo.
+  labels:
+    - blacksmith-2vcpu-ubuntu-2404

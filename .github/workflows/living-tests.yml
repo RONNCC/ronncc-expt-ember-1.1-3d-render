@@ -1,0 +1,52 @@
+name: living-tests
+
+on:
+  push:
+    paths: ['src/living/**', '.github/workflows/living-tests.yml']
+  pull_request:
+    paths: ['src/living/**', '.github/workflows/living-tests.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: living-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: src/living
+
+jobs:
+  test:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          # No package-lock.json in src/living: cache keyed on package.json.
+          cache-dependency-path: src/living/package.json
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+
+  determinism:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/living/package.json
+      - run: npm install --no-audit --no-fund
+      - name: Record twice and compare tapeHash
+        run: |
+          a=$(node record.mjs --seconds 10 --out out/det-a | sed -n 's/.*sha256=//p')
+          b=$(node record.mjs --seconds 10 --out out/det-b | sed -n 's/.*sha256=//p')
+          echo "run a: $a"
+          echo "run b: $b"
+          test -n "$a" && test "$a" = "$b"
