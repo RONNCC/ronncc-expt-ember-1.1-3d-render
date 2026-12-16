@@ -203,6 +203,7 @@ def main():
         r.engine = "BLENDER_EEVEE_NEXT"
         scene.eevee.taa_render_samples = int(os.environ.get("EEVEE_SAMPLES", 16))
         r.resolution_x, r.resolution_y = res("CLIP_RES", "1280x640")
+    setup_scene.apply_render_profile(scene)  # EMBER_* overrides win over the counts set above; defaults untouched
     rep.update(engine=r.engine, resolution=[r.resolution_x, r.resolution_y], setupSeconds=round(time.time() - t, 1))
     print("LIVING " + json.dumps(rep), flush=True)
 
