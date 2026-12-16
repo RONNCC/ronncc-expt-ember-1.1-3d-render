@@ -1,0 +1,511 @@
+// Traffic: cars on district.lanes + a double-decker tram on district.tramTrack.
+// Cars use the Intelligent Driver Model (Treiber 2000): the standard collision-free
+// car-following law, so queues, stop lines and pedestrian holds all reduce to "a leader".
+// Every vehicle owns a rapier kinematicPositionBased body so other systems (and cross-lane
+// conflict checks here) can run collision queries. Sim uses only sqrt (no trig) so node and
+// browser tapes hash the same.
+import RAPIER from '@dimforge/rapier3d-compat';
+import { carGreen } from './signals.js';
+
+export const CAR_COUNT = 12;
+export const TRAM_ID = 'tram0';
+// Body dims (m) and colours per variant; a2 indexes this table.
+export const VARIANTS = [
+  { name: 'taxiRed', len: 4.5, wid: 1.75, h: 1.5, body: 0xc4262b, roof: 0xeeeeea, aMax: 1.6, w: 0.4 },
+  { name: 'minibus', len: 6.2, wid: 2.05, h: 2.6, body: 0xece4c8, roof: 0xb8262a, aMax: 1.0, w: 0.15 },
+  { name: 'sedanGrey', len: 4.7, wid: 1.8, h: 1.45, body: 0x3a3f45, roof: 0x3a3f45, aMax: 1.8, w: 0.15 },
+  { name: 'sedanSilver', len: 4.6, wid: 1.78, h: 1.45, body: 0xb4b8bc, roof: 0xb4b8bc, aMax: 1.8, w: 0.15 },
+  { name: 'sedanNavy', len: 4.8, wid: 1.82, h: 1.47, body: 0x1d2944, roof: 0x1d2944, aMax: 1.7, w: 0.15 },
+];
+const WHEEL_R = 0.32;
+const IDM = { T: 1.2, s0: 2.0, b: 2.0 };
+const B_COMMIT = 5; // m/s^2: if stopping at the line would need more, a car runs the amber
+const LOOK = 80; // m ahead scanned for stop lines
+const TRAM = { len: 11, wid: 3.0, h: 4.4, v0: 9, aMax: 1.0, bComf: 1.2, dwell: 8, doorT: 1.5, wheelR: 0.3 };
+
+// Arc-length polyline. Beyond either end it extrapolates along the end segment, so cars
+// queued for respawn sit off-district before the lane start.
+export class Path {
+  constructor(points, closed = false) {
+    this.p = closed ? [...points, points[0]] : points.slice();
+    this.closed = closed;
+    this.cum = [0];
+    for (let i = 1; i < this.p.length; i++) {
+      const a = this.p[i - 1], b = this.p[i];
+      this.cum.push(this.cum[i - 1] + Math.hypot(b[0] - a[0], b[2] - a[2]));
+    }
+    this.len = this.cum[this.cum.length - 1];
+  }
+  at(s) {
+    const { p, cum } = this;
+    if (this.closed) s = ((s % this.len) + this.len) % this.len;
+    let i = 1;
+    if (s >= this.len) i = p.length - 1;
+    else if (s > 0) { let lo = 1, hi = p.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < s) lo = m + 1; else hi = m; } i = lo; }
+    const a = p[i - 1], b = p[i], u = (s - cum[i - 1]) / (cum[i] - cum[i - 1]);
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  }
+  // pose at s: position + yaw quaternion (model forward = +x), axle span 2*h
+  pose(s, h = 1.3) {
+    const f = this.at(s + h), r = this.at(s - h), pos = this.at(s);
+    let dx = f[0] - r[0], dz = f[2] - r[2];
+    const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
+    // yaw with cos=dx, sin=-dz; half-angle via sqrt avoids trig
+    const qy = Math.sign(-dz) * Math.sqrt(Math.max(0, (1 - dx) / 2)), qw = Math.sqrt(Math.max(0, (1 + dx) / 2));
+    return { pos, quat: [0, qy, 0, qw], dir: [dx, dz] };
+  }
+}
+
+export function pointInPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function distToPoly(x, z, poly) {
+  let d = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[j], [bx, bz] = poly[i];
+    const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1;
+    const u = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2));
+    d = Math.min(d, Math.hypot(x - ax - ex * u, z - az - ez * u));
+  }
+  return d;
+}
+// Ped counts as "on" a crosswalk inside it or within 0.4 m of its edge (stepping in).
+export const onCrosswalk = (x, z, poly) => pointInPoly(x, z, poly) || distToPoly(x, z, poly) < 0.4;
+
+// [sEntry, sExit] of a lane centreline inside a polygon, by 0.1 m sampling (lanes are short).
+export function laneSpanIn(path, poly) {
+  let s0 = null, s1 = null;
+  for (let s = 0; s <= path.len; s += 0.1) {
+    const q = path.at(s);
+    if (pointInPoly(q[0], q[2], poly)) { if (s0 === null) s0 = s; s1 = s; } else if (s0 !== null) break;
+  }
+  return s0 === null ? null : [s0, s1];
+}
+
+// All crossings of two polylines (x/z): [sP, sQ, sin of crossing angle].
+export function pathCrossings(P, Q) {
+  const out = [];
+  for (let i = 1; i < P.p.length; i++) for (let j = 1; j < Q.p.length; j++) {
+    const a = P.p[i - 1], b = P.p[i], c = Q.p[j - 1], d = Q.p[j];
+    const rx = b[0] - a[0], rz = b[2] - a[2], sx = d[0] - c[0], sz = d[2] - c[2];
+    const den = rx * sz - rz * sx;
+    if (Math.abs(den) < 1e-9) continue; // parallel / collinear: no point conflict
+    const qx = c[0] - a[0], qz = c[2] - a[2];
+    const u = (qx * sz - qz * sx) / den, v = (qx * rz - qz * rx) / den;
+    if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+    const lr = Math.hypot(rx, rz), ls = Math.hypot(sx, sz);
+    out.push([P.cum[i - 1] + u * lr, Q.cum[j - 1] + v * ls, den / (lr * ls)]);
+  }
+  return out;
+}
+
+function idmAccel(v, v0, aMax, gap, dv, s0 = IDM.s0) {
+  const free = 1 - (v / v0) ** 4;
+  if (gap === Infinity) return aMax * free;
+  const sStar = s0 + Math.max(0, v * IDM.T + (v * dv) / (2 * Math.sqrt(aMax * IDM.b)));
+  return aMax * (free - (sStar / Math.max(gap, 0.05)) ** 2);
+}
+
+// Variant mix by weight (so 12 cars always include taxis and a minibus), seeded shuffle.
+function variantBag(n, r) {
+  const bag = [];
+  VARIANTS.forEach((V, i) => { for (let k = 0; k < Math.round(V.w * n); k++) bag.push(i); });
+  while (bag.length < n) bag.push(0);
+  bag.length = n;
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+  return bag;
+}
+
+export function createSystem({ carCount = CAR_COUNT } = {}) {
+  let lanes = [], vehLanes = [], cars = [], tram = null, crosswalks = [], zones = [], rng = null, world = null;
+  const byId = new Map();
+  const peds = (sim) => (sim.byKind ? sim.byKind('ped')
+    : sim.systems.filter((s) => s.kinds.includes('ped')).flatMap((s) => s.snapshot(sim)));
+
+  function mkBody(sim, id, kind, half) {
+    if (!world) return null;
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    const col = world.createCollider(RAPIER.ColliderDesc.cuboid(half[0], half[1], half[2]), body);
+    body.userData = { id, kind }; // queries: collider.parent().userData
+    return { body, col, half };
+  }
+  function syncBody(phys, pose, h, teleport) {
+    if (!phys) return;
+    const t = { x: pose.pos[0], y: pose.pos[1] + h / 2, z: pose.pos[2] };
+    const q = { x: pose.quat[0], y: pose.quat[1], z: pose.quat[2], w: pose.quat[3] };
+    if (teleport) { phys.body.setTranslation(t, true); phys.body.setRotation(q, true); }
+    else { phys.body.setNextKinematicTranslation(t); phys.body.setNextKinematicRotation(q); }
+  }
+
+  function respawn(car) {
+    const ln = vehLanes[Math.floor(rng() * vehLanes.length)];
+    let back = -car.len / 2 - 2, vIn = car.v0 * 0.7;
+    for (const o of cars) {
+      if (o === car || o.lane !== ln) continue;
+      const lim = o.s - o.len / 2 - IDM.s0 - 3 - car.len / 2;
+      if (lim < back) { back = lim; vIn = Math.min(vIn, o.v); }
+    }
+    for (const z of zones) if (z.owner === car.id) z.owner = null;
+    car.lane = ln; car.s = back; car.v = vIn; car.waitT = 0; car.stopFor.clear();
+    car.v0 = lanes[ln].speedLimit * car.vFrac;
+    car.pose = lanes[ln].path.pose(car.s);
+    syncBody(car.phys, car.pose, car.h, true);
+  }
+
+  // Conflict zones where lanes (and the tram track) cross. A zone has one owner: a car claims
+  // it before its braking point only if nothing is in it or about to arrive; everyone else
+  // holds at the zone entry. Claims are processed in car order, so the result is deterministic.
+  const holder = (key) => (key === 'tram' ? tram : lanes[key]);
+  const onLeg = (key) => (key === 'tram' ? (tram ? [tram] : []) : cars.filter((c) => c.lane === key));
+  const halfLen = (o) => (o === tram ? TRAM.len / 2 : o.len / 2);
+  function buildZones() {
+    const ps = lanes.map((l, i) => ({ path: l.path, key: i, w: l.width || 3 }));
+    if (tram) ps.push({ path: tram.path, key: 'tram', w: TRAM.wid + 0.5 });
+    for (const p of ps) holder(p.key).zones = [];
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+      for (const [sa, sb, sin] of pathCrossings(ps[i].path, ps[j].path)) {
+        const z = { id: zones.length, owner: null, pos: ps[i].path.at(sa) }, k = Math.max(Math.abs(sin), 0.3);
+        const A = { zone: z, s: sa, hw: (ps[j].w / 2 + 1.2) / k, key: ps[i].key };
+        const B = { zone: z, s: sb, hw: (ps[i].w / 2 + 1.2) / k, key: ps[j].key };
+        A.other = B; B.other = A;
+        holder(A.key).zones.push(A); holder(B.key).zones.push(B); zones.push(z);
+      }
+    }
+    for (const p of ps) holder(p.key).zones.sort((a, b) => a.s - b.s);
+  }
+  // signed distance from o's front to the leg entry (wrapped on a closed track), and in-zone test
+  function legRel(leg, o) {
+    const path = leg.key === 'tram' ? tram.path : lanes[leg.key].path, h = halfLen(o);
+    let d = leg.s - leg.hw - (o.s + h);
+    if (path.closed) d = ((d + path.len / 2) % path.len + path.len) % path.len - path.len / 2;
+    return { d, inZone: d <= 0 && d + 2 * leg.hw + 2 * h >= 0 };
+  }
+  // Is anything on the crossing leg in the zone, due within tMe + 1.5 s, or queued at its
+  // entry longer than me (longest waiter goes first, ties by index: no starvation, no deadlock)?
+  function arriving(leg, tMe, me) {
+    for (const o of onLeg(leg.other.key)) {
+      const { d, inZone } = legRel(leg.other, o);
+      if (inZone || (d > 0 && o.v > 0.5 && d / o.v < tMe + 1.5)) return true;
+      if (o !== tram && d >= 0 && d < 3 && o.waitT > 2 && (o.waitT > me.waitT || (o.waitT === me.waitT && o.idx < me.idx))) return true;
+    }
+    return false;
+  }
+  // rapier query: any car/tram body from another lane touching the zone centre
+  function bodyIn(z, car) {
+    if (!world) return false;
+    let hit = false;
+    world.intersectionsWithShape({ x: z.pos[0], y: 1, z: z.pos[2] }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(1.2), (col) => {
+      const u = col.parent() && col.parent().userData;
+      if (u && (u.kind === 'tram' || (u.kind === 'car' && u.id !== car.id && byId.get(u.id).lane !== car.lane))) hit = true;
+      return !hit;
+    });
+    return hit;
+  }
+
+  return {
+    name: 'traffic',
+    kinds: ['car', 'tram'],
+    init(sim, district) {
+      district = district || {};
+      world = sim.physics || null;
+      rng = sim.rng('traffic');
+      lanes = (district.lanes || []).map((l) => ({ ...l, path: new Path(l.points) }));
+      const laneIdx = new Map(lanes.map((l, i) => [l.id, i]));
+      const spawnIds = (district.spawns && district.spawns.vehicles) || lanes.map((l) => l.id);
+      vehLanes = spawnIds.map((id) => laneIdx.get(id)).filter((i) => i !== undefined);
+      crosswalks = (district.crosswalks || []).map((c) => ({ ...c, occupied: false }));
+      for (const l of lanes) {
+        l.crossings = [];
+        for (const c of crosswalks) {
+          if (c.crossesLanes && !c.crossesLanes.includes(l.id)) continue;
+          const span = laneSpanIn(l.path, c.polygon);
+          if (span) l.crossings.push({ cw: c, sEntry: span[0], sExit: span[1] });
+        }
+        l.crossings.sort((a, b) => a.sEntry - b.sEntry);
+      }
+      // cars: round-robin over spawn lanes, spread along each lane with seeded jitter
+      cars = [];
+      const bag = variantBag(carCount, rng);
+      for (let i = 0; i < carCount && vehLanes.length; i++) {
+        const variant = bag[i], V = VARIANTS[variant];
+        cars.push({ id: `car${i}`, idx: i, variant, len: V.len, wid: V.wid, h: V.h, aMax: V.aMax, vFrac: 0.85 + rng() * 0.15,
+          lane: vehLanes[i % vehLanes.length], s: 0, v: 0, a: 0, dist: rng() * 6, waitT: 0, stopFor: new Set(), phys: null });
+      }
+      for (const li of new Set(cars.map((c) => c.lane))) {
+        const on = cars.filter((c) => c.lane === li), L = lanes[li].path.len, slot = L / on.length;
+        on.forEach((c, k) => { c.s = L - slot * (k + 0.5) + (rng() - 0.5) * Math.max(0, slot - c.len - 2 * IDM.s0 - 4) * 0.8; });
+      }
+      // tram: loop if the track closes on itself (or closing it is a short hop), else wrap
+      const tt = district.tramTrack;
+      if (tt && tt.points && tt.points.length > 1) {
+        const pts = tt.points, open = new Path(pts);
+        const gap = Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][2] - pts.at(-1)[2]);
+        const path = tt.loop && gap > 0.01 && gap < 0.5 * open.len ? new Path(pts, true) : open;
+        const anchor = (district.anchors && (district.anchors.tramStop || district.anchors['tram.stop'])) || [18.4, 0, 60.6];
+        let sStop = 0, best = Infinity;
+        for (let s = 0; s <= path.len; s += 0.25) { const q = path.at(s), d = Math.hypot(q[0] - anchor[0], q[2] - anchor[2]); if (d < best) { best = d; sStop = s; } }
+        tram = { id: TRAM_ID, path, sStop, s: ((sStop - 70 - rng() * 20) % path.len + path.len) % path.len, v: TRAM.v0 * 0.8, a: 0,
+          dist: 0, mode: 'run', dwellT: 0, served: false, doors: 0, laps: 0, phys: mkBody(sim, TRAM_ID, 'tram', [TRAM.len / 2, TRAM.h / 2, TRAM.wid / 2]) };
+        tram.pose = path.pose(tram.s, 3.6);
+        syncBody(tram.phys, tram.pose, TRAM.h, true);
+      }
+      buildZones();
+      // no car starts inside a crossing box; push back (and keep same-lane gaps) until clear
+      for (const li of new Set(cars.map((c) => c.lane))) {
+        const on = cars.filter((c) => c.lane === li).sort((p, q) => q.s - p.s);
+        on.forEach((c, k) => {
+          for (let it = 0; it < 8; it++) {
+            const prev = on[k - 1];
+            if (prev) c.s = Math.min(c.s, prev.s - prev.len / 2 - IDM.s0 - 1 - c.len / 2);
+            const hit = lanes[li].zones.find((lg) => c.s + c.len / 2 >= lg.s - lg.hw - 1 && c.s - c.len / 2 <= lg.s + lg.hw);
+            if (!hit) break;
+            c.s = hit.s - hit.hw - 1.5 - c.len / 2;
+          }
+        });
+      }
+      for (const c of cars) {
+        c.v0 = lanes[c.lane].speedLimit * c.vFrac; c.v = c.v0 * 0.6;
+        c.pose = lanes[c.lane].path.pose(c.s);
+        c.phys = mkBody(sim, c.id, 'car', [c.len / 2, c.h / 2, c.wid / 2]);
+        syncBody(c.phys, c.pose, c.h, true);
+        byId.set(c.id, c);
+      }
+    },
+
+    step(sim, dt) {
+      // crosswalk occupancy from last-step ped snapshot
+      const ps = peds(sim);
+      for (const c of crosswalks) c.occupied = ps.some((p) => onCrosswalk(p.pos[0], p.pos[2], c.polygon));
+
+      for (const c of cars) {
+        const lane = lanes[c.lane], front = c.s + c.len / 2;
+        let a = idmAccel(c.v, c.v0, c.aMax, Infinity, 0);
+        let lead = null;
+        for (const o of cars) if (o.lane === c.lane && o.s > c.s && (!lead || o.s < lead.s)) lead = o;
+        if (lead) a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, lead.s - lead.len / 2 - front, c.v - lead.v));
+        c.hold = Infinity; // hard limit for the front bumper this step
+        for (const x of lane.crossings) {
+          if (x.sEntry < front - 0.1 || x.sEntry - front > LOOK) { if (front > x.sExit) c.stopFor.delete(x.cw.id); continue; }
+          const stopS = x.sEntry - 1.0, dist = stopS - front;
+          const red = !carGreen(sim.signals && sim.signals[x.cw.signalId]);
+          if (!red) c.stopFor.delete(x.cw.id);
+          else if (c.stopFor.has(x.cw.id) || dist >= (c.v * c.v) / (2 * B_COMMIT)) c.stopFor.add(x.cw.id);
+          if (x.cw.occupied || c.stopFor.has(x.cw.id)) a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, dist, c.v, 1.0));
+          if (x.cw.occupied) c.hold = Math.min(c.hold, Math.max(front, x.sEntry - 0.3));
+        }
+        for (let zi = 0; zi < lane.zones.length; zi++) {
+          const lg = lane.zones[zi], z = lg.zone, entry = lg.s - lg.hw, exit = lg.s + lg.hw;
+          if (c.s - c.len / 2 > exit) { if (z.owner === c.id) z.owner = null; continue; }
+          const dist = entry - front;
+          if (z.owner === c.id || dist > LOOK) continue;
+          if (dist < 0) { if (z.owner === null) z.owner = c.id; continue; } // already inside: clear it
+          // claim this zone together with any following ones the car cannot stop between
+          const chain = [lg];
+          for (let k = zi + 1; k < lane.zones.length; k++) {
+            const nx = lane.zones[k], pv = chain[chain.length - 1];
+            if (nx.s - nx.hw < pv.s + pv.hw + c.len + 1) chain.push(nx); else break;
+          }
+          const exitAll = chain[chain.length - 1].s + chain[chain.length - 1].hw;
+          if (z.owner === null && dist <= (c.v * c.v) / (2 * IDM.b) + 4) {
+            const D = exitAll - front + c.len, tMe = Math.min(D / Math.max(c.v, 0.1), Math.sqrt((2 * D) / c.aMax));
+            const boxFree = !lead || lead.v > 2 || lead.s - lead.len / 2 > exitAll + c.len + 1; // don't block the box
+            const free = chain.every((g) => (g.zone.owner === null || g.zone.owner === c.id) && !arriving(g, tMe, c) && !bodyIn(g.zone, c));
+            if (boxFree && free) { for (const g of chain) g.zone.owner = c.id; continue; }
+          }
+          a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, dist - 0.5, c.v, 0.5));
+          c.hold = Math.min(c.hold, Math.max(front, entry - 0.2));
+          break; // zones past a hold don't matter this step
+        }
+        c.a = Math.max(-9, a);
+      }
+      // integrate front-to-back per lane so hard gaps use the leader's new position
+      const order = cars.slice().sort((p, q) => (p.lane - q.lane) || (q.s - p.s));
+      for (const c of order) {
+        const vNew = Math.max(0, c.v + c.a * dt);
+        let sNew = c.s + Math.max(0, (c.v + vNew) / 2 * dt), v = vNew;
+        let lead = null;
+        for (const o of cars) if (o !== c && o.lane === c.lane && o.s > c.s && (!lead || o.s < lead.s)) lead = o;
+        let lim = c.hold - c.len / 2;
+        if (lead) lim = Math.min(lim, lead.s - lead.len / 2 - 0.5 - c.len / 2);
+        if (sNew > lim) { sNew = Math.max(c.s, lim); v = Math.min(v, (sNew - c.s) / dt); }
+        c.dist += sNew - c.s; c.s = sNew; c.v = v;
+        c.waitT = v < 0.5 ? c.waitT + dt : 0;
+        if (c.s - c.len / 2 > lanes[c.lane].path.len + 2) respawn(c);
+        else { c.pose = lanes[c.lane].path.pose(c.s); syncBody(c.phys, c.pose, c.h, false); }
+      }
+
+      if (tram) {
+        const t = tram;
+        if (t.mode === 'dwell') {
+          t.dwellT += dt; t.v = 0; t.a = 0;
+          const u = t.dwellT, D = TRAM.dwell, T = TRAM.doorT;
+          t.doors = u < T ? u / T : u > D - T ? Math.max(0, (D - u) / T) : 1;
+          if (u >= D) { t.mode = 'run'; t.served = true; t.doors = 0; }
+        } else {
+          let gap = t.sStop - t.s;
+          if (t.path.closed) gap = ((gap % t.path.len) + t.path.len) % t.path.len;
+          let a = TRAM.aMax * (1 - (t.v / TRAM.v0) ** 4);
+          if (!t.served && gap >= 0) {
+            const need = (t.v * t.v) / (2 * Math.max(gap, 1e-3));
+            if (need >= TRAM.bComf || gap < 0.05) a = -need;
+          }
+          // trams have priority (cars only claim when it is far), but never run into a claimed box
+          for (const lg of t.zones) {
+            if (lg.zone.owner === null) continue;
+            const d = legRel(lg, t).d - 1;
+            if (d > -1 && d < 60) { const need = (t.v * t.v) / (2 * Math.max(d, 1e-3)); if (need >= TRAM.bComf * 0.5 || d < 0.5) a = Math.min(a, -need); }
+          }
+          const vNew = Math.max(0, t.v + a * dt);
+          let ds = Math.max(0, (t.v + vNew) / 2 * dt);
+          if (!t.served && gap >= 0 && ds >= gap - 0.02 && vNew < 0.6) { ds = Math.max(0, gap); t.v = 0; t.mode = 'dwell'; t.dwellT = 0; }
+          else t.v = vNew;
+          t.a = a; t.s += ds; t.dist += ds;
+          if (t.s >= t.path.len) { t.s -= t.path.len; t.laps++; t.served = false; }
+          // open track: the arc past sStop is "served" until we wrap
+          if (t.path.closed && t.served && ((t.s - t.sStop + t.path.len) % t.path.len) > t.path.len / 2) t.served = false;
+        }
+        t.pose = t.path.pose(t.s, 3.6);
+        syncBody(t.phys, t.pose, TRAM.h, false);
+      }
+    },
+
+    snapshot() {
+      const out = cars.map((c) => ({ id: c.id, kind: 'car', pos: c.pose.pos, quat: c.pose.quat,
+        a: [c.dist / WHEEL_R, c.a < -0.5 || c.v < 0.1 ? 1 : 0, c.variant, 0] }));
+      if (tram) out.push({ id: TRAM_ID, kind: 'tram', pos: tram.pose.pos, quat: tram.pose.quat,
+        a: [tram.dist / TRAM.wheelR, tram.a < -0.3 || tram.v < 0.05 ? 1 : 0, 0, tram.doors] });
+      return out;
+    },
+    // test/debug hooks
+    get cars() { return cars; },
+    get tram() { return tram; },
+    get crosswalks() { return crosswalks; },
+    lanes: () => lanes,
+  };
+}
+
+// ---------------------------------------------------------------- views
+// Pure tape playback: pose from tape, wheels from a0, brake lights from a1, doors from a3.
+export function createView(THREE, district, meta) {
+  const group = new THREE.Group(); group.name = 'living.traffic';
+  const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.15, ...o });
+  const glass = std(0x1a2228, { roughness: 0.08, metalness: 0.6 });
+  const tyre = std(0x161616, { roughness: 0.9, metalness: 0 });
+  const hub = std(0x9aa0a6, { roughness: 0.3, metalness: 0.8 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0c8, emissiveIntensity: 2.5 });
+  const box = (parent, w, h, d, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m;
+  };
+  const wheel = (parent, r, w, x, y, z, list) => {
+    const pivot = new THREE.Group(); pivot.position.set(x, y, z); parent.add(pivot);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14), tyre); t.rotation.x = Math.PI / 2; pivot.add(t);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(r * 1.1, r * 0.25, w * 1.02), hub); pivot.add(h); // spoke bar shows the spin
+    list.push(pivot);
+  };
+  const varMats = VARIANTS.map((V) => ({ body: std(V.body, { roughness: 0.35, metalness: 0.4 }), roof: std(V.roof, { roughness: 0.35, metalness: 0.4 }) }));
+
+  function buildCar(variant) {
+    const V = VARIANTS[variant], M = varMats[variant], L = V.len, W = V.wid, H = V.h;
+    const g = new THREE.Group(), wheels = [];
+    const bus = V.name === 'minibus';
+    const sill = 0.3, lowerH = bus ? H * 0.42 : H * 0.42;
+    box(g, L, lowerH, W, M.body, 0, sill + lowerH / 2, 0); // lower body
+    const cabL = bus ? L * 0.92 : L * 0.55, cabX = bus ? -L * 0.02 : -L * 0.06, cabH = H - sill - lowerH - 0.06;
+    box(g, cabL, cabH, W * 0.9, glass, cabX, sill + lowerH + cabH / 2, 0); // glass cabin
+    for (const px of [-cabL / 2 + 0.06, cabL / 2 - 0.06]) box(g, 0.1, cabH, W * 0.92, M.roof, cabX + px, sill + lowerH + cabH / 2, 0); // pillars
+    box(g, cabL + 0.04, 0.08, W * 0.92, M.roof, cabX, H - 0.04, 0); // roof
+    if (bus) box(g, L * 0.5, 0.12, W * 0.94, M.roof, cabX, sill + lowerH + 0.06, 0); // HK minibus waist stripe
+    if (V.name === 'taxiRed') box(g, 0.32, 0.14, 0.6, std(0xf2f0e0, { emissive: 0xffe0a0, emissiveIntensity: 1.2 }), cabX, H + 0.07, 0); // roof TAXI sign
+    for (const dz of [-W / 2 + 0.25, W / 2 - 0.25]) {
+      const hl = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.14), headMat);
+      hl.position.set(L / 2 + 0.005, sill + lowerH * 0.7, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
+    }
+    const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0806, emissive: 0xff1a10, emissiveIntensity: 0.4 });
+    for (const dz of [-W / 2 + 0.2, W / 2 - 0.2]) {
+      const bl = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.12), brakeMat);
+      bl.position.set(-L / 2 - 0.005, sill + lowerH * 0.75, dz); bl.rotation.y = -Math.PI / 2; g.add(bl);
+    }
+    const wx = L / 2 - (bus ? 0.9 : 0.8);
+    for (const x of [wx, -wx]) for (const z of [-W / 2 + 0.12, W / 2 - 0.12]) wheel(g, WHEEL_R, 0.22, x, WHEEL_R, z, wheels);
+    return { g, wheels, brakeMat, variant };
+  }
+
+  // Tram exterior copy-adapted from src/world3d/tram3d.js (hero tram body, legacy film set):
+  // cream/green double-decker, glazed upper/lower bands, cab, bogies; plus north-side doors.
+  function buildTram() {
+    const g = new THREE.Group(), wheels = [];
+    const cream = std(0xd8cdb2, { roughness: 0.55, metalness: 0.08 }), green = std(0x2e5a44, { roughness: 0.55, metalness: 0.08 });
+    const darkTrim = std(0x22332c, { roughness: 0.7, metalness: 0.08 }), roofMat = std(0x4a4a42, { roughness: 0.8 });
+    const tGlass = new THREE.MeshStandardMaterial({ color: 0xa8c8d0, transparent: true, opacity: 0.25, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+    const warm = new THREE.MeshStandardMaterial({ color: 0x302418, emissive: 0xffc880, emissiveIntensity: 0.6 }); // lit saloon behind glass
+    const L = TRAM.len, W = TRAM.wid;
+    box(g, L, 0.18, W, darkTrim, 0, 0.95, 0);
+    for (const sd of [1, -1]) {
+      box(g, L, 0.95, 0.12, green, 0, 1.45, sd * W / 2);
+      box(g, L, 0.5, 0.12, cream, 0, 2.95, sd * W / 2);
+      box(g, L, 0.55, 0.12, cream, 0, 3.5, sd * W / 2);
+      for (const [y, h] of [[2.42, 0.85], [3.32, 0.5]]) {
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.2, h), tGlass); p.position.set(0, y, sd * W / 2); if (sd < 0) p.rotation.y = Math.PI; g.add(p);
+      }
+      for (let i = 0; i <= 10; i++) box(g, 0.09, 0.85, 0.07, darkTrim, -L / 2 + 0.2 + i * (L - 0.4) / 10, 2.42, sd * W / 2);
+    }
+    box(g, L - 0.4, 2.3, W - 0.3, warm, 0, 2.3, 0); // interior volume glow
+    for (const x of [-L / 2, L / 2]) box(g, 0.14, 2.5, W, cream, x, 2.1, 0);
+    box(g, L + 0.3, 0.22, W + 0.25, roofMat, 0, 3.85, 0);
+    for (const sd of [1, -1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, L, 10), roofMat); c.rotation.z = Math.PI / 2; c.position.set(0, 3.8, sd * (W / 2 - 0.05)); g.add(c); }
+    const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.8), tGlass); cab.position.set(L / 2 + 0.08, 2.45, 0); cab.rotation.y = Math.PI / 2; g.add(cab);
+    for (const dz of [-0.75, 0.75]) {
+      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.14, 12), headMat); hl.position.set(L / 2 + 0.09, 1.55, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
+    }
+    const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0806, emissive: 0xff1a10, emissiveIntensity: 0.4 });
+    for (const dz of [-0.9, 0.9]) {
+      const bl = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), brakeMat); bl.position.set(-L / 2 - 0.09, 1.55, dz); bl.rotation.y = -Math.PI / 2; g.add(bl);
+    }
+    box(g, 0.1, 0.35, 1.6, darkTrim, L / 2 + 0.06, 3.15, 0);
+    box(g, 2.2, 0.1, 0.5, darkTrim, 0.5, 4.25, 0); // pantograph base
+    for (const bx of [-3.6, 3.6]) {
+      box(g, 2.4, 0.5, 1.8, darkTrim, bx, 0.33, 0);
+      for (const wx of [-0.8, 0.8]) for (const wz of [-0.95, 0.95]) wheel(g, TRAM.wheelR, 0.12, bx + wx, TRAM.wheelR + 0.08, wz, wheels);
+    }
+    // two-leaf doors on the north (-z, stop/shop) side near the front; leaves slide apart by a3
+    const doorMat = std(0x2e5a44, { roughness: 0.5 });
+    const doors = [];
+    for (const sx of [-1, 1]) {
+      const d = box(g, 0.6, 1.9, 0.06, doorMat, 3.6 + sx * 0.3, 1.95, -W / 2 - 0.08);
+      d.userData.x0 = 3.6 + sx * 0.3; d.userData.sx = sx; doors.push(d);
+    }
+    return { g, wheels, brakeMat, doors };
+  }
+
+  const items = new Map();
+  const ensure = (id, kind, variant) => {
+    let it = items.get(id);
+    if (it && (kind === 'tram' || it.variant === variant)) return it;
+    if (it) group.remove(it.g);
+    it = kind === 'tram' ? buildTram() : buildCar(variant);
+    it.g.name = `traffic.${id}`; group.add(it.g); items.set(id, it);
+    return it;
+  };
+  for (const [id, info] of Object.entries((meta && meta.actors) || {})) if (info.kind === 'tram') ensure(id, 'tram');
+
+  return {
+    group,
+    apply(stateMap) {
+      for (const [id, st] of stateMap) {
+        const kind = (meta && meta.actors && meta.actors[id] && meta.actors[id].kind) || st.kind;
+        if (kind !== 'car' && kind !== 'tram') continue;
+        const it = ensure(id, kind, Math.round(st.a[2]));
+        it.g.position.set(st.pos[0], st.pos[1], st.pos[2]);
+        it.g.quaternion.set(st.quat[0], st.quat[1], st.quat[2], st.quat[3]);
+        for (const w of it.wheels) w.rotation.z = -st.a[0];
+        it.brakeMat.emissiveIntensity = 0.4 + st.a[1] * 3.6;
+        if (it.doors) for (const d of it.doors) d.position.x = d.userData.x0 + d.userData.sx * 0.55 * st.a[3];
+      }
+    },
+  };
+}
