@@ -1,0 +1,10 @@
+{
+  "name": "m2_rush",
+  "beats": [
+    { "t": 14, "kind": "alight", "n": 6, "goals": ["shopDoor", "zebra", "alley", "plaza", "shopDoor", "zebra"], "goalKinds": ["shop", "cross", "alley", "wander", "shop", "cross"] },
+    { "t": 19, "kind": "goal", "actor": "ped_hero", "to": [14, 40] },
+    { "t": 26, "kind": "gust", "dir": [1, 0.3], "speed": 7, "duration": 2.5, "near": "shopDoor", "radius": 30 },
+    { "t": 36, "kind": "goal", "actor": "ped_hero", "to": "shopDoor" },
+    { "t": 46, "kind": "knock", "type": "bin", "near": "shopDoor", "dir": [1, 0.3, 0.4], "speed": 4, "spin": 1 }
+  ]
+}

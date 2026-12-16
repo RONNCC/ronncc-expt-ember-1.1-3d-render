@@ -344,7 +344,15 @@ export function createSystem({ count = 80 } = {}) {
     });
   }
 
-  return { name: 'pedestrians', kinds: ['ped'], init, step, snapshot };
+  // Director hooks: goals/placement are requests; steering and the crowd still resolve the outcome.
+  const byId = (id) => peds.find((q) => q.id === id);
+  const hooks = {
+    setGoal: (id, pt, kind = 'wander') => { const p = byId(id); if (p) setGoal(p, kind, clamp(pt)); return !!p; },
+    place: (id, pt) => { const p = byId(id); if (p) { place(p, clamp(pt)); pushOut(p.v); } return !!p; },
+    // last n non-hero ids: stable pool the director draws passengers from
+    pool: (n) => peds.filter((q) => !q.hero).slice(-n).map((q) => q.id),
+  };
+  return { name: 'pedestrians', kinds: ['ped'], init, step, snapshot, ...hooks };
 }
 export default createSystem;
 
