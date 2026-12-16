@@ -161,6 +161,19 @@ Permanently lost: v1 scene sources, first10s final module edits/runner/grade,
 checkpoints (`railway list` empty, verified 2026-12-15). Noto CJK fonts are
 fetched at build time into `src/world3d/fonts/` (gitignored).
 
+## 3D assets (2026-12-15)
+
+Release `v2.1.0-3d-assets` (pending publish), built from volume `ember3d-restore` by
+`sandbox/package-3d-release.sh --publish`. Guide: `sandbox/blender/BLENDER-GUIDE.md`.
+
+| Asset | Source | Holds |
+|---|---|---|
+| `ember3d-gltf-world3d.zip` | `/restore/gltf/world3d/` | `S01..S18.glb` (one per film shot), `index.json`, `export-details.json`, `REPO_SHA` |
+| `ember3d-gltf-first10s.zip` | `/restore/gltf/first10s/` | `shot1_harbour.glb`, `shot2_crossing.glb`, env PNGs, `index.json` |
+| `ember3d-blend-shots.zip` | `/restore/blender/blend/` | per-shot `.blend` (camera, film frame range, world, compositor grade; textures packed); `.blend1` backups excluded |
+| `ember3d-film-master.zip` | `/restore/blender-next/film/` or `/restore/blender/film/` | `film_master.blend`, all shots in one file (only if built) |
+| `SHA256SUMS` | | checksums of the zips |
+
 ## Not pushed (deliberately)
 
 - **Frame/still PNG bulk**: `/tmp/w3pairs/` (45 MB), `/tmp/w3stills*`

@@ -22,8 +22,13 @@ sandbox/restore-all.sh film pil      # only these lanes
 | [pil](pil/REPORT.md) | `ember3d-pil` | `docker build -f sandbox/pil/Dockerfile -t ember3d-pil .` | `docker run --rm --cpus 4 --memory 6g -v ember3d-restore:/restore ember3d-pil` | `/restore/pil/` | Bit-exact decoded frames (300/300 framemd5 match); file differs only in 18 muxer-tag bytes. |
 | [v1](v1/REPORT.md) | `ember3d-v1` | `docker build -t ember3d-v1 -f sandbox/v1/Dockerfile .` | `docker run --rm --cpus 4 --memory 6g -v ember3d-restore:/restore ember3d-v1 v1-compare` | `/restore/v1/` | **Not reconstructable.** The v1 release mp4 is the only v1 artifact. `restored/v1-scene/` is the closest early-v2 candidate (SSIM 0.432 vs v1), not v1. |
 | [tools](tools/REPORT.md) | `ember3d-tools` | `docker build -f sandbox/tools/Dockerfile -t ember3d-tools .` | chown step + harness/critic/dbg runs (see report) | `/restore/tools/` | All 7 runs exit 0; `results.json` camera fields (shot, frame, pos, lookAt, focus) match the archive. |
+| [gltf](gltf/REPORT.md) | `ember3d-gltf` | `docker build -t ember3d-gltf --build-arg REF=<sha> sandbox/gltf` | `docker run --rm --name ember3d-gltf --cpus 4 --memory 6g -v ember3d-restore:/restore ember3d-gltf` | `/restore/gltf/world3d/` (`S01..S18.glb`, `index.json`) | Export of the world3d scene per shot; 0 gltf-validator errors, camera replay error 4.8e-4. |
+| [first10s-gltf](first10s/GLTF-REPORT.md) | `ember3d-first10s-gltf` | `docker build -f sandbox/first10s/export.Dockerfile -t ember3d-first10s-gltf .` | see report | `/restore/gltf/first10s/` (`shot1_harbour.glb`, `shot2_crossing.glb`) | Export of the first-10 s scene; 0 validator errors. |
+| [blender](blender/README.md) | `ember3d-blender` | `docker build -t ember3d-blender sandbox/blender` | `setup_scene.py` / `render_shot.py` (see README) | `/restore/blender/blend/<shot>.blend`, `compare/` | Per-shot SSIM vs film 0.82-0.99 for most world3d shots; see [BLENDER-GUIDE](blender/BLENDER-GUIDE.md). |
 
-All builds use the repo root as context except film, which clones the repo at `REF`.
+All builds use the repo root as context except film and gltf, which clone the repo at `REF`.
+
+To open the 3D shots on a Mac, see [`blender/BLENDER-GUIDE.md`](blender/BLENDER-GUIDE.md). `sandbox/package-3d-release.sh` zips them for release (dry run by default).
 
 ## Permanently lost
 

@@ -116,6 +116,7 @@ harbour/crossing/camera-post approach.
 The remote sandbox is gone. Every lane that survives (full film, first-10 s
 three.js, PIL 2D, v1 check, tools) is rebuilt locally in Docker; see
 [`sandbox/README.md`](sandbox/README.md) and run `sandbox/restore-all.sh`.
+To open the 3D shots (glTF / .blend) in Blender, see [`sandbox/blender/BLENDER-GUIDE.md`](sandbox/blender/BLENDER-GUIDE.md).
 
 ## Known gaps (honest)
 
