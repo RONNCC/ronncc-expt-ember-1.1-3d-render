@@ -1,5 +1,7 @@
 # Twelve Steps from the Sea — 3D Recreation
 
+**Resuming work? Start at [RESUME.md](RESUME.md).**
+
 Based on https://www.linkedin.com/posts/peter-gostev_gpt-63-astra-made-this-video-with-c-yes-ugcPost-7537295044785963008-Mx7Q/?rcm=ACoAAArmeT0BEoHk5RVZ6tVyKBM98L21NDlTUZk
 
 Procedural recreation of the 122.77 s source film *Twelve Steps from the Sea*
