@@ -18,7 +18,9 @@ else
   git -C "$WT" checkout -q --orphan gh-pages
   git -C "$WT" rm -rq --cached . && git -C "$WT" clean -fdxq
 fi
-rsync -a --delete --exclude .git "$DIST/" "$WT/"
+# Replace the whole tree (no rsync quick-check: same-size files with fresh checkout mtimes were being skipped).
+find "$WT" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+cp -R "$DIST/." "$WT/"
 git -C "$WT" add -A -f
 SRC=$(jq -r .commit "$DIST/build.json")
 if git -C "$WT" diff --cached --quiet 2>/dev/null && git -C "$WT" rev-parse -q --verify HEAD >/dev/null; then
