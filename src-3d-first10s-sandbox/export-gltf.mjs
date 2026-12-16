@@ -1,0 +1,156 @@
+// export-gltf.mjs — export the two first-10s shots as binary glTF (.glb) for Blender.
+// Serves this dir, opens an in-memory export page in headless Chromium (GLTFExporter needs a DOM
+// canvas to encode CanvasTextures as PNG), builds each shot exactly as index.html does, samples
+// every frame of the shot to bake camera + moving-node transform tracks, exports, then reloads
+// each .glb with GLTFLoader to verify triangles/cameras/clips.
+// Usage: node export-gltf.mjs [--out /restore/gltf/first10s] [--port 8962] [--chrome path]
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer';
+
+const args = {};
+for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) args[process.argv[i].slice(2)] = process.argv[++i];
+const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url))) + path.sep;
+const OUT = args.out || '/restore/gltf/first10s';
+const PORT = Number(args.port || process.env.FIRST10S_PORT || 8962);
+const CHROME = args.chrome || process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/chromium-browser';
+fs.mkdirSync(OUT, { recursive: true });
+
+const PAGE = `<!doctype html><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildShot1 } from './shot1_harbour.js';
+import { buildShot2 } from './shot2_crossing.js';
+import { VFOV_DEG, ASPECT, FPS, CUT_FRAME, FRAME_COUNT } from './camera_post.js';
+
+// Unique, meaningful names: keep three names, name unnamed nodes by parent path + type + index.
+function nameAll(root) {
+  const seen = new Map();
+  root.traverse((o) => {
+    if (o === root) { o.name ||= 'Scene'; return; }
+    let n = o.name || (o.parent.name + '_' + o.type + (o.parent.children.indexOf(o)));
+    n = n.replace(/[^A-Za-z0-9_\\-]/g, '_');
+    const c = seen.get(n) || 0; seen.set(n, c + 1);
+    o.name = c ? n + '_' + c : n;
+  });
+}
+
+function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
+  const cam = new THREE.PerspectiveCamera(VFOV_DEG, ASPECT, srcCam.near, srcCam.far);
+  cam.name = 'Camera_' + tag;
+  scene.add(cam);
+  nameAll(scene);
+  const nodes = []; scene.traverse((o) => { if (o !== scene && o !== cam) nodes.push(o); });
+  const rec = new Map(nodes.map((o) => [o, { p: [], q: [], s: [] }]));
+  const cp = [], cq = [], times = [];
+  const v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  for (let f = f0; f <= f1; f++) {
+    stepTo(f / FPS);
+    scene.updateMatrixWorld(true); srcCam.updateMatrixWorld(true);
+    times.push((f - f0) / FPS);
+    srcCam.matrixWorld.decompose(v, q, s); cp.push(...v.toArray()); cq.push(...q.toArray());
+    for (const o of nodes) {
+      const r = rec.get(o);
+      r.p.push(...o.position.toArray()); r.q.push(...o.quaternion.toArray());
+      // glTF has no visibility track: fold three's .visible into scale (0 = hidden).
+      r.s.push(...(o.visible ? o.scale.toArray() : [0, 0, 0]));
+    }
+  }
+  const moved = (a, k) => a.some((x, i) => Math.abs(x - a[i % k]) > 1e-6);
+  const tracks = [
+    new THREE.VectorKeyframeTrack(cam.name + '.position', times, cp),
+    new THREE.QuaternionKeyframeTrack(cam.name + '.quaternion', times, cq),
+  ];
+  let animated = 0;
+  for (const o of nodes) {
+    const r = rec.get(o); let any = false;
+    if (moved(r.p, 3)) { tracks.push(new THREE.VectorKeyframeTrack(o.name + '.position', times, r.p)); any = true; }
+    if (moved(r.q, 4)) { tracks.push(new THREE.QuaternionKeyframeTrack(o.name + '.quaternion', times, r.q)); any = true; }
+    if (moved(r.s, 3)) { tracks.push(new THREE.VectorKeyframeTrack(o.name + '.scale', times, r.s)); any = true; }
+    animated += any;
+  }
+  stepTo(f0 / FPS); srcCam.updateMatrixWorld(true); // static state = first frame of the shot
+  srcCam.matrixWorld.decompose(cam.position, cam.quaternion, s);
+  const clip = new THREE.AnimationClip(tag, (f1 - f0) / FPS, tracks);
+  const skipped = [];
+  scene.traverse((o) => { if (o.isSprite || o.isPoints) skipped.push(o.name + ' (' + o.type + ')'); });
+  return { clip, animated, skipped };
+}
+
+async function exportShot(o) {
+  const { clip, animated, skipped } = bake(o);
+  const glb = await new GLTFExporter().parseAsync(o.scene, { binary: true, animations: [clip], onlyVisible: false, maxTextureSize: 4096 });
+  // Verify: reload and count.
+  const g = await new GLTFLoader().parseAsync(glb, '');
+  let tris = 0, meshes = 0, nodes = 0;
+  g.scene.traverse((m) => {
+    nodes++;
+    if (!m.isMesh) return; meshes++;
+    const t = (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+    tris += t * (m.isInstancedMesh ? m.count : 1);
+  });
+  const u8 = new Uint8Array(glb); let b64 = '';
+  for (let i = 0; i < u8.length; i += 0x8000) b64 += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return {
+    b64: btoa(b64), bytes: u8.length, triangles: tris, meshes, nodes, animatedNodes: animated, skipped,
+    cameras: g.cameras.map((c) => ({ name: c.name, fov: c.fov, aspect: c.aspect, near: c.near, far: c.far })),
+    clips: g.animations.map((a) => ({ name: a.name, duration: a.duration, tracks: a.tracks.length })),
+  };
+}
+
+window.runExport = async () => {
+  const s1 = buildShot1(THREE);
+  const shot1 = await exportShot({ scene: s1.scene, srcCam: s1.camera, tag: 'shot1', f0: 0, f1: CUT_FRAME - 1,
+    stepTo: (t) => s1.update(t) });
+  const scene2 = new THREE.Scene(); scene2.name = 'Shot2';
+  scene2.background = new THREE.Color(0x18222c);
+  const cam2 = new THREE.PerspectiveCamera(VFOV_DEG, ASPECT, 0.05, 200);
+  const s2 = buildShot2(THREE, { camera: cam2, scene: scene2 });
+  scene2.add(s2.group);
+  const shot2 = await exportShot({ scene: scene2, srcCam: cam2, tag: 'shot2', f0: CUT_FRAME, f1: FRAME_COUNT - 1,
+    stepTo: (t) => { // same camera fix as index.html (dist measured from canopy plane)
+      const { camera: cs } = s2.update(t, cam2);
+      cam2.position.y += cs.look3.y; cam2.lookAt(cs.look3.x, cs.look3.y, cs.look3.z); cam2.updateMatrixWorld(true);
+    } });
+  return { shot1, shot2 };
+};
+window.__ready = true;
+</script>`;
+
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript' };
+const server = http.createServer((req, res) => {
+  const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (u === '/__export.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(PAGE); }
+  const p = path.join(ROOT, u);
+  if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' });
+  fs.createReadStream(p).pipe(res);
+});
+await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new',
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage();
+page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('CONSOLE', m.text()); });
+await page.goto(`http://127.0.0.1:${PORT}/__export.html`, { waitUntil: 'load' });
+await page.waitForFunction(() => window.__ready === true, { timeout: 120000 });
+const res = await page.evaluate(() => window.runExport());
+const FILES = { shot1: ['shot1_harbour.glb', 0, 187], shot2: ['shot2_crossing.glb', 188, 299] };
+const index = [];
+for (const [k, r] of Object.entries(res)) {
+  const [file, frame0, frame1] = FILES[k];
+  fs.writeFileSync(path.join(OUT, file), Buffer.from(r.b64, 'base64'));
+  if (!(r.triangles > 0 && r.cameras.some((c) => c.name === 'Camera_' + k) && r.clips.some((c) => c.name === k))) throw new Error(k + ' verify failed');
+  index.push({ shot: k, file, t0: frame0 / 30, t1: (frame1 + 1) / 30, frame0, frame1, camera: 'Camera_' + k,
+    nodes: r.nodes, triangles: r.triangles, bytes: r.bytes, meshes: r.meshes, animatedNodes: r.animatedNodes,
+    cameras: r.cameras, clips: r.clips, skipped: r.skipped });
+}
+fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index, null, 2));
+console.log(JSON.stringify(index, null, 2));
+await browser.close();
+server.close();
