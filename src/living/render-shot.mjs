@@ -48,11 +48,12 @@ const browser = await puppeteer.launch({
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: W, height: H });
-  page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+  const pageError = new Promise((_, rej) => page.on('pageerror', (e) => { console.log('PAGEERROR', e.message); rej(e); }));
   page.on('console', (m) => { if (m.type() === 'warning' || m.type() === 'error') console.log('PAGE', m.text()); });
   const q = new URLSearchParams({ shot: NAME, t: String(shot.t0), res: `${W}x${H}`, ...(args.tape ? { tape: args.tape } : {}) });
   await page.goto(`http://127.0.0.1:${PORT}/living.html?${q}`, { waitUntil: 'load', timeout: 120000 });
-  await page.waitForFunction('window.__ready', { timeout: 300000 });
+  // a throw while the player module loads means __ready never appears: fail fast instead of timing out
+  await Promise.race([page.waitForFunction('window.__ready', { timeout: 300000 }), pageError]);
   await page.evaluate(() => window.__ready);
 
   const N = frameCount(shot), t0 = Date.now();

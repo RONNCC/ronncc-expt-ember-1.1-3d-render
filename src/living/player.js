@@ -57,7 +57,7 @@ camera.position.set(14, 6, 10);
 const [crossingMod, harbourMod, mergeMod] = await Promise.all(
   ['./district/crossing.js', './district/harbour.js', './district/merge.js'].map(tryImport));
 const parts = [crossingMod, harbourMod].filter(Boolean).map((m) => m.buildDistrict(THREE, { seed: SEED }));
-const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(...parts) : parts[0] ?? null;
+const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(THREE, ...parts) : parts[0] ?? null;
 if (district) scene.add(district.group);
 
 // Night mood lights; neon spill only if the district carries no lights of its own.
