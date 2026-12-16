@@ -149,6 +149,31 @@ Generic fixes found while tuning, which now apply to every shot:
 - **S14/S15**: the export gives `extA/PointLight_2` decay 2 and distance 60, so its diffuse now comes from `Ember3dHemi` with the cutoff window (≤ 3 % at the floor). The floor-patch gap (ShardE) is not a decay effect and remains.
 - On the v1 exports (no new keys) no frame drops more than 0.002 against old, except S05 (f935 0.784, f1052 0.713): it needs the v3 export's sky tracks and double-sided dome now that `S05.json` is gone.
 
+## Fast render profiles (`EMBER_*` environment variables)
+
+`apply_render_profile(scene)` in `setup_scene.py` reads these variables; `blender_living.py` imports that module and calls the same helper. With no variable set, nothing is touched and the output is byte-identical to the defaults above.
+
+| variable | Blender property | default (unset) |
+|---|---|---|
+| `EMBER_ENGINE=cycles\|eevee` | `render.engine` (`CYCLES` / `BLENDER_EEVEE_NEXT`) | EEVEE Next from the setup |
+| `EMBER_CYCLES_SAMPLES` | `cycles.samples` (EEVEE: `eevee.taa_render_samples`) | the path's own count (32 in setup, `SAMPLES`=64 for living stills) |
+| `EMBER_CYCLES_ADAPTIVE=on\|off` | `cycles.use_adaptive_sampling` | off unless set |
+| `EMBER_CYCLES_ADAPTIVE_THRESHOLD` | `cycles.adaptive_threshold` | 0.01 |
+| `EMBER_CYCLES_MAX_BOUNCES` / `EMBER_CYCLES_DIFFUSE_BOUNCES` / `EMBER_CYCLES_GLOSSY_BOUNCES` | `cycles.max_bounces` / `diffuse_bounces` / `glossy_bounces` | current values |
+| `EMBER_DENOISER=oidn\|optix\|off` | `cycles.use_denoising` + `cycles.denoiser` (`OPENIMAGEDENOISE` / `OPTIX`) | no change (living stills denoise afterwards with the `oidnDenoise` CLI) |
+
+The variables only apply to the Cycles properties when the engine is Cycles; `EMBER_CYCLES_SAMPLES` on EEVEE sets the TAA render samples instead.
+
+Presets (a guide, not enforced):
+
+| preset | environment | expected speedup basis |
+|---|---|---|
+| quality | (none) | reference output |
+| fast | `EMBER_ENGINE=cycles EMBER_CYCLES_SAMPLES=128 EMBER_CYCLES_ADAPTIVE=on EMBER_CYCLES_ADAPTIVE_THRESHOLD=0.01 EMBER_CYCLES_MAX_BOUNCES=4 EMBER_CYCLES_DIFFUSE_BOUNCES=2 EMBER_CYCLES_GLOSSY_BOUNCES=2 EMBER_DENOISER=oidn` | adaptive sampling stops flat areas early, capped bounces cut path cost, and the denoiser hides the remaining noise at 128 samples |
+| draft | `EMBER_ENGINE=eevee EMBER_CYCLES_SAMPLES=32` | EEVEE Next with 32 TAA samples: a fast layout, lighting and colour check, not a fidelity one (no path tracing) |
+
+Any profile change changes the image, so re-check fidelity before trusting it: render the same film frames with the profile and compare against the film frames with ffmpeg's `ssim` filter (the method of the Proof section), and keep a profile only if its SSIM stays close to the default's.
+
 ## Not reproduced
 
 - Canvas textures that are redrawn keep their t0 pixels. Texture animation other than offset/rotation (rain streak shimmer, ripple ring scale) is not exported.

@@ -1116,6 +1116,42 @@ def billboard_sprites(scene, cam, frame):
     return n
 
 
+def apply_render_profile(scene):
+    """Env-driven render profile, shared by setup() and sandbox/living/blender_living.py.
+
+    With no EMBER_* variable set nothing is touched, so the default output stays byte-identical.
+    blender_living.py imports this module, so it calls the same helper. See the profile table in
+    SCENE-REPORT.md.
+    """
+    env = os.environ
+    if "EMBER_ENGINE" in env:
+        engines = {"cycles": "CYCLES", "eevee": "BLENDER_EEVEE_NEXT"}
+        scene.render.engine = engines.get(env["EMBER_ENGINE"].lower()) or sys.exit(
+            "EMBER_ENGINE must be cycles or eevee, got %r" % env["EMBER_ENGINE"])
+    if scene.render.engine == "CYCLES":
+        cyc = scene.cycles
+        if "EMBER_CYCLES_SAMPLES" in env:
+            cyc.samples = int(env["EMBER_CYCLES_SAMPLES"])
+        if "EMBER_CYCLES_ADAPTIVE" in env or "EMBER_CYCLES_ADAPTIVE_THRESHOLD" in env:
+            on = env.get("EMBER_CYCLES_ADAPTIVE", "on").lower() in ("1", "on", "true", "yes")
+            cyc.use_adaptive_sampling = on
+            if on:
+                cyc.adaptive_threshold = float(env.get("EMBER_CYCLES_ADAPTIVE_THRESHOLD", "0.01"))
+        for var, prop in (("EMBER_CYCLES_MAX_BOUNCES", "max_bounces"),
+                          ("EMBER_CYCLES_DIFFUSE_BOUNCES", "diffuse_bounces"),
+                          ("EMBER_CYCLES_GLOSSY_BOUNCES", "glossy_bounces")):
+            if var in env:
+                setattr(cyc, prop, int(env[var]))
+        if "EMBER_DENOISER" in env:
+            d = env["EMBER_DENOISER"].lower()
+            cyc.use_denoising = d != "off"
+            if d != "off":
+                cyc.denoiser = {"oidn": "OPENIMAGEDENOISE", "optix": "OPTIX"}.get(d) or sys.exit(
+                    "EMBER_DENOISER must be oidn, optix or off, got %r" % env["EMBER_DENOISER"])
+    elif "EMBER_CYCLES_SAMPLES" in env:  # EEVEE has no samples, the count maps to TAA render samples
+        scene.eevee.taa_render_samples = int(env["EMBER_CYCLES_SAMPLES"])
+
+
 def setup(glb_path):
     gltf = read_glb_json(glb_path)
     cfg = load_config(glb_path, gltf)
@@ -1140,6 +1176,7 @@ def setup(glb_path):
     r.image_settings.color_mode = "RGB"
     scene.eevee.taa_render_samples = cfg["render"]["samples"]
     scene.eevee.use_raytracing = False  # three has no screen-space GI/reflections
+    apply_render_profile(scene)
 
     rep = {"shot": cfg["shot"], "extras": cfg["hasExtras"], "override": cfg["override"], "frames": [f0, f1],
            "camera": cam.name}
