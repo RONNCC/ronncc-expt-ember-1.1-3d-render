@@ -140,6 +140,8 @@ window.__exportShot = async (i) => {
   // per-frame scalars glTF cannot animate; they go to extras.ember3d tracks
   const lights = []; objs.forEach((o, j) => { if (o.isLight) lights.push(j); });
   const lightI = lights.map(() => new Float32Array(N)), matOp = mats.map(() => new Float32Array(N)), matEm = mats.map(() => new Float32Array(N));
+  // linear background colour and hemisphere sky/ground colours per frame (tram3d's day blend cross-fades them)
+  const bgCol = new Float32Array(N * 3).fill(NaN), hemiCol = lights.map((j) => (objs[j].isHemisphereLight ? new Float32Array(N * 6) : null));
   const uvS = texSlots.map((sl) => sl.map(() => new Float32Array(N * 3))); // per slot: offset.x, offset.y, rotation
   window.setTime((f0 + (N >> 1)) / FPS);
   const _z = new THREE.Vector3(0, 0, 1);
@@ -175,6 +177,8 @@ window.__exportShot = async (i) => {
       if (geoSig(o) !== geo0[j]) geoChanged.add(j);
     }
     lights.forEach((j, a) => { lightI[a][k] = eff[j] ? objs[j].intensity : 0; }); // a hidden light is off; scale 0 does not dim it
+    hemiCol.forEach((h, a) => { if (h) { objs[lights[a]].color.toArray(h, k * 6); objs[lights[a]].groundColor.toArray(h, k * 6 + 3); } });
+    if (scene.background && scene.background.isColor) scene.background.toArray(bgCol, k * 3);
     for (let m = 0; m < mats.length; m++) {
       const mat = mats[m];
       if (!matChanged.has(m) && matSig(mat) !== mat0[m]) matChanged.add(m);
@@ -293,12 +297,29 @@ window.__exportShot = async (i) => {
   const exported = (j) => ever[j] && !proxies.has(objs[j]);
   const varies = (a) => a.some((x) => Math.abs(x - a[0]) > 1e-6);
   const arr = (a) => Array.from(a, r5), rgb = (c) => c.toArray().map(r5);
+  // [[r,g,b] per frame] from a strided buffer, or null when the colour never changes (NaN = not a colour that frame)
+  const rgbTrack = (buf, stride, off) => {
+    const t = []; let changes = false;
+    for (let k = 0; k < N; k++) {
+      const c = [0, 1, 2].map((i) => buf[k * stride + off + i]);
+      if (c.some(Number.isNaN)) return null;
+      changes ||= c.some((x, i) => Math.abs(x - buf[off + i]) > 1e-6);
+      t.push(c.map(r5));
+    }
+    return changes ? t : null;
+  };
   const hemiLights = [], lightTracks = {}, lightProps = {}, opacityTracks = {}, emissiveTracks = {}, uvTracks = {}, additive = [];
   const sm = renderer.shadowMap;
   lights.forEach((j, a) => {
     if (!ever[j]) return;
     const o = objs[j];
-    if (o.isHemisphereLight) hemiLights.push({ name: o.name, sky: rgb(o.color), ground: rgb(o.groundColor), intensity: r5(lightI[a][0]) });
+    if (o.isHemisphereLight) {
+      const h = { name: o.name, sky: rgb(o.color), ground: rgb(o.groundColor), intensity: r5(lightI[a][0]) };
+      const sky = rgbTrack(hemiCol[a], 6, 0), ground = rgbTrack(hemiCol[a], 6, 3);
+      if (sky) h.skyTrack = sky;
+      if (ground) h.groundTrack = ground;
+      hemiLights.push(h);
+    }
     if (varies(lightI[a])) lightTracks[o.name] = arr(lightI[a]);
     if (!(o.isDirectionalLight || o.isPointLight || o.isSpotLight)) return;
     const sh = o.shadow, cast = !!(o.castShadow && sm.enabled), p = { castShadow: cast, shadowRadius: r5(sh.radius), shadowMapSize: sh.mapSize.x };
@@ -337,9 +358,9 @@ window.__exportShot = async (i) => {
   // instance-colour copies share every per-material track of their source material
   for (const [nm, copies] of icMats) for (const tr of [opacityTracks, emissiveTracks, uvTracks]) if (tr[nm]) for (const c of copies) tr[c] = tr[nm];
   for (const [nm, copies] of icMats) if (additive.includes(nm)) additive.push(...copies);
-  const bg = scene.background, fog = scene.fog;
+  const bg = scene.background, fog = scene.fog, backgroundTrack = rgbTrack(bgCol, 3, 0);
   scene.userData.ember3d = {
-    fps: FPS, frame0: f0, frame1: cut.endFrame, background: bg && bg.isColor ? rgb(bg) : null,
+    fps: FPS, frame0: f0, frame1: cut.endFrame, background: bg && bg.isColor ? rgb(bg) : null, ...(backgroundTrack ? { backgroundTrack } : {}),
     toneMapping: TONE[renderer.toneMapping] ?? String(renderer.toneMapping), exposure: renderer.toneMappingExposure, outputColorSpace: renderer.outputColorSpace,
     fog: !fog ? null : fog.isFogExp2 ? { type: 'exp2', color: rgb(fog.color), density: fog.density } : { type: 'linear', color: rgb(fog.color), near: fog.near, far: fog.far },
     hemiLights, lightTracks, lightProps, opacityTracks, emissiveTracks, uvTracks, additive, post: null,
@@ -394,7 +415,8 @@ window.__exportShot = async (i) => {
     fov: [...fovs], reload: { camera: !!reCam, cameraFov: reCam ? reCam.fov : null, cameraAspect: reCam ? reCam.aspect : null, clip: !!reClip, clipTracks: reClip ? reClip.tracks.length : 0, clipDuration: reClip ? reClip.duration : 0, cameraReplayMaxErr: camErr },
     hdrMaterials: [...hdrFixed.keys()].map((m) => `${matLabel(m)} x${Math.max(m.color.r, m.color.g, m.color.b).toFixed(2)}`),
     proxies: [...proxies].filter(([o]) => ever[idx.get(o)]).map(([, px]) => px.name),
-    extras: { hemiLights: hemiLights.map((h) => h.name), lightTracks: Object.keys(lightTracks), lightProps: Object.keys(lightProps), opacityTracks: Object.keys(opacityTracks), emissiveTracks: Object.keys(emissiveTracks),
+    extras: { backgroundTrack: !!backgroundTrack, hemiColorTracks: hemiLights.filter((h) => h.skyTrack || h.groundTrack).map((h) => `${h.name}:${h.skyTrack ? 'sky' : ''}${h.groundTrack ? '+ground' : ''}`),
+      hemiLights: hemiLights.map((h) => h.name), lightTracks: Object.keys(lightTracks), lightProps: Object.keys(lightProps), opacityTracks: Object.keys(opacityTracks), emissiveTracks: Object.keys(emissiveTracks),
       uvTracks: Object.fromEntries(Object.entries(uvTracks).map(([nm, u]) => [nm, Object.keys(u)])), additive },
     instanceColorSplits: icSplits,
     animated, notBaked: { geometryAtT0: [...geoChanged].filter((j) => ever[j]).map((j) => objs[j].name), materialsAtPeakOpacity: [...matChanged].filter((m) => snap[m]).map((m) => `${matLabel(mats[m])} @frame ${f0 + snapK[m]}`) },

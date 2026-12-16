@@ -7,7 +7,7 @@ The procedural three.js world (`src/world3d/scene.html`) was exported as one bin
 - Output in volume `ember3d-restore`: `/restore/gltf/world3d/S01.glb … S18.glb`, `index.json`, `export-details.json` (the per-shot lists below in full) and `REPO_SHA`.
 - Copy on the host: `~/Downloads/ember3d-gltf/world3d/` (same files).
 - Run time: about 30 s for all 18 shots under SwiftShader (about 40 s at `--cpus 2 --memory 4g`).
-- **v3 export** (this report's numbers): adds `uvTracks`, `lightProps` and the instance-colour split. It was written to `/restore/gltf-next/world3d/` (same file set) so that renders still reading `/restore/gltf/` were not disturbed; it replaces `/restore/gltf/world3d/` on the next full run. Blender test renders of the S16 glint are in `/restore/blender-next/glint/`.
+- **v3 export** (this report's numbers): adds `uvTracks`, `lightProps`, `backgroundTrack`, hemisphere `skyTrack`/`groundTrack` and the instance-colour split. It was written to `/restore/gltf-next/world3d/` (same file set) so that renders still reading `/restore/gltf/` were not disturbed; it replaces `/restore/gltf/world3d/` on the next full run. Blender test renders of the S16 glint are in `/restore/blender-next/glint/`.
 
 ```
 docker build -t ember3d-gltf --build-arg REF=<sha> sandbox/gltf
@@ -52,6 +52,13 @@ docker run --rm --name ember3d-gltf --cpus 4 --memory 6g -v ember3d-restore:/res
 - **Scene extras.** The glTF scene's `extras.ember3d` holds what glTF itself cannot, in the shared contract format:
   - `fps` 30, `frame0`, `frame1`; `background` (linear RGB of `#182228`); `toneMapping` `"ACESFilmic"`, `exposure` 1.25, `outputColorSpace` `"srgb"` (read from the page's renderer); `fog` `null` (the world has no fog); `post` `null` (no colour grade in this scene).
   - `hemiLights`: name, sky and ground colour (linear) and intensity at the shot's first frame, for every HemisphereLight visible in the shot.
+    - `skyTrack` / `groundTrack`: `[[r, g, b] per frame frame0..frame1]` (linear) are added to an entry only when that colour changes during the shot.
+    - Only `tram3d/HemisphereLight_196` (dayHemi) gets them, both sky and ground, in S05 and S06.
+    - In S05 its colours change over frames 876–927, from night sky (0.023, 0.050, 0.068) / ground (0.0070, 0.019, 0.024) to day sky (0.521, 0.694, 0.807) / ground (0.323, 0.254, 0.138).
+    - In S06 the colours are the day values at the first frame and the night values after it. The tram3d root is hidden from frame 1, so the light is 0 in `lightTracks` from then on.
+  - `backgroundTrack`: `[[r, g, b] per frame]` (linear), present only when `scene.background` changes during a shot. No world3d shot has one: `scene.background` stays `#182228` in every frame of every shot, S05 included.
+    - The S05 night → day sky is not the background. tram3d fades in a sky dome, `tram3d/Mesh_194_mat` (unlit sky-gradient texture, opacity 0 → 1), and a south sky plane, `tram3d/Mesh_195_mat` (unlit #8fc0e4, opacity 0 → 0.95), both drawn in front of the background.
+    - Both are in the S05 file, with their fades in `opacityTracks`.
   - `lightTracks`: light name → intensity at every frame `frame0..frame1`, for lights (punctual or hemisphere) whose intensity changes. A light is 0 at frames where it or an ancestor is hidden, because baking hidden nodes as scale 0 does not switch a light off.
   - `opacityTracks` / `emissiveTracks`: material name → `opacity` / `emissiveIntensity` at every frame, for exported materials whose value changes. A material with `visible = false` counts as opacity 0.
   - `uvTracks`: material name → texture slot (`map`, `normalMap`, `emissiveMap`, …; any texture property of the three material) → `{offset: [[u, v] per frame frame0..frame1], repeat: [su, sv], rotation: [r per frame] | null}`. A slot is listed only when its texture's offset or rotation changes during the shot.
@@ -88,14 +95,14 @@ A spot check rendered the re-loaded glb with its own camera and clip at the midd
 | S02 | 6.267–13.5 | 188–404 | 1866 | 83689 | 8639196 | 893 | 297 | 299 | 26 | 0/1 |
 | S03 | 13.5–19.5 | 405–584 | 1768 | 85278 | 8425124 | 740 | 246 | 299 | 13 | 0/0 |
 | S04 | 19.5–24 | 585–719 | 614 | 26268 | 3115636 | 11 | 3 | 299 | 26 | 0/0 |
-| S05 | 24–35.267 | 720–1057 | 646 | 17438 | 2714940 | 32 | 10 | 299 | 40 | 0/0 |
-| S06 | 35.267–41 | 1058–1229 | 593 | 17542 | 2590088 | 68 | 22 | 299 | 38 | 0/0 |
+| S05 | 24–35.267 | 720–1057 | 646 | 17438 | 2733440 | 32 | 10 | 299 | 40 | 0/0 |
+| S06 | 35.267–41 | 1058–1229 | 593 | 17542 | 2600256 | 68 | 22 | 299 | 38 | 0/0 |
 | S07 | 41–44.267 | 1230–1327 | 205 | 16968 | 1542944 | 2 | 0 | 260 | 15 | 0/0 |
 | S08 | 44.267–51.5 | 1328–1544 | 458 | 26468 | 2290712 | 35 | 11 | 299 | 28 | 0/0 |
 | S09 | 51.5–54 | 1545–1619 | 418 | 24406 | 1911592 | 14 | 4 | 299 | 13 | 0/0 |
 | S10 | 54–58 | 1620–1739 | 381 | 15262 | 1868060 | 8 | 2 | 299 | 21 | 0/0 |
 | S11 | 58–61.5 | 1740–1844 | 409 | 14051 | 1908520 | 20 | 6 | 299 | 28 | 0/1 |
-| S12 | 61.5–65 | 1845–1949 | 333 | 17678 | 2963792 | 2 | 0 | 960 | 25 | 0/0 |
+| S12 | 61.5–65 | 1845–1949 | 333 | 17678 | 2963796 | 2 | 0 | 960 | 25 | 0/0 |
 | S13 | 65–72.5 | 1950–2174 | 333 | 17678 | 2979380 | 11 | 3 | 960 | 25 | 0/0 |
 | S14 | 72.5–77.267 | 2175–2317 | 338 | 12798 | 2370876 | 11 | 3 | 960 | 24 | 0/0 |
 | S15 | 77.267–84.5 | 2318–2534 | 338 | 12798 | 2384236 | 20 | 6 | 960 | 24 | 0/0 |
@@ -151,7 +158,7 @@ Carried only in `extras.ember3d`, so an importer must apply them (the Blender la
 - **Scene-level settings.** Background, tone mapping and exposure are in the extras. Renderer state such as `renderOrder` and `depthTest:false` is not: the `depthTest:false` overlays (the ext-C title, backdrop and focus veils) sort as plain transparents.
 - **Light intensity over time** (lamp, shop, canopy and tram lights, the S18 world switch) is in `lightTracks`. The `KHR_lights_punctual` intensity itself is the value at the shot's first frame.
 - **Material opacity and emissive strength over time** are in `opacityTracks` and `emissiveTracks`. The material in the file still holds one static state (see below).
-  - dayHemi's sky and ground colours also follow the tram3d day/night blend in S05; only its intensity is tracked, its colours are those of the first frame.
+  - dayHemi's sky and ground colours also follow the tram3d day/night blend in S05 and S06; they are in `skyTrack` / `groundTrack`.
 
 Exported, but not as rendered:
 - **Point-light decay.** The scene's PointLights use decay 1.8; glTF assumes 2. The real `decay` and `distance` are in `lightProps`.
