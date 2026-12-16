@@ -183,6 +183,6 @@ if (FREE) {
 window.__shot = shot;
 window.__setTime = setTime;
 window.__cam = (t) => (shot ? evalShot(shot, t, reader) : null);
-window.__scene = scene; window.__camera = camera; window.__district = district; window.__reader = reader;
+window.__scene = scene; window.__camera = camera; window.__district = district; window.__reader = reader; window.__render = render;
 setTime(curT);
 window.__ready = Promise.resolve(true);

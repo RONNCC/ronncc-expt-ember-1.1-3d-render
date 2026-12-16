@@ -3,12 +3,14 @@
 // Shot JSON: {name, t0, t1, fps, res:[w,h], keys:[{t, pos:[x,y,z], target:[x,y,z], fov}], interp:'catmull'|'linear',
 //             follow?:{actorId, lookOffset?, offset?, track?, window?}, dof?:{focusDist?, fstop}}
 // follow (actor state comes from a TapeReader-like object: reader.at(t) -> Map(id -> {pos, quat, a})):
-//   target = smoothed actor pos + lookOffset (keys' target used only where the actor is absent)
+//   target = lerp(key target, smoothed actor pos + lookOffset, key.followWeight splined, default 1)
+//            (keys' target used alone where the actor is absent)
 //   offset given -> keys' pos are relative to the actor: pos = smoothed actor + offset + keyPos
 //   otherwise    -> keys' pos are absolute, plus track * (smoothed(t) - smoothed(t0)) of the actor's drift (track 0..1, default 0)
 //   smoothing = box average of reader samples at a fixed 1/30 s step over [t - window/2, t + window/2] (window default 1 s):
 //   centred (no lag) and a pure function of t (no filter state), so seeking is exact.
-// dof: focusDist number, or omitted / 'follow' -> distance camera->target each frame; fstop passed through.
+// dof: keys[].focus (splined over the keys that carry it, a focus rack) wins; else focusDist number;
+//      else (omitted / 'follow') distance camera->target each frame. fstop passed through. Unknown fields are ignored.
 
 const STEP = 1 / 30;
 
@@ -62,7 +64,8 @@ export function evalShot(shot, t, reader = null) {
     const actor = smoothedActorPos(reader, f.actorId, t, win);
     if (actor) {
       const lo = f.lookOffset || [0, 0, 0];
-      target = [actor[0] + lo[0], actor[1] + lo[1], actor[2] + lo[2]];
+      const w = spline(keys.map((k) => ({ t: k.t, w: k.followWeight ?? 1 })), t, 'w', interp)[0];
+      target = lerp3(target, [actor[0] + lo[0], actor[1] + lo[1], actor[2] + lo[2]], w);
       if (f.offset) {
         pos = [actor[0] + f.offset[0] + pos[0], actor[1] + f.offset[1] + pos[1], actor[2] + f.offset[2] + pos[2]];
       } else if (f.track) {
@@ -73,9 +76,10 @@ export function evalShot(shot, t, reader = null) {
   }
   let dof = null;
   if (shot.dof) {
-    const fd = shot.dof.focusDist;
+    const fd = shot.dof.focusDist, rack = keys.filter((k) => typeof k.focus === 'number');
     dof = {
-      focusDist: typeof fd === 'number' ? fd : Math.hypot(target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]),
+      focusDist: rack.length ? spline(rack, t, 'focus', interp)[0]
+        : typeof fd === 'number' ? fd : Math.hypot(target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]),
       fstop: shot.dof.fstop ?? 2.8,
     };
   }

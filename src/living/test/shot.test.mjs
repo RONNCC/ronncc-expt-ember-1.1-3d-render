@@ -50,6 +50,12 @@ test('follow smoothing cancels sway, has no lag, and is seekable', () => {
   assert.ok(close(fwd[2].target, [14, 1.3, 20 + SPEED * 3 + 0]));
 });
 
+test('followWeight blends key target and actor target', () => {
+  const shot = { ...base, follow: { actorId: 'ped_hero', window: 1 }, keys: base.keys.map((k) => ({ ...k, followWeight: 0.5 })) };
+  const a = smoothedActorPos(stubReader, 'ped_hero', 3, 1), k = evalShot(base, 3).target;
+  assert.ok(close(evalShot(shot, 3, stubReader).target, k.map((v, i) => (v + a[i]) / 2)));
+});
+
 test('follow falls back to key target when the actor is absent', () => {
   const shot = { ...base, follow: { actorId: 'ped_hero', window: 0.4 } };
   assert.deepEqual(evalShot(shot, 0, stubReader).target, evalShot(base, 0).target);
@@ -69,6 +75,10 @@ test('dof focus follows camera-target distance unless fixed', () => {
   assert.ok(Math.abs(c.dof.focusDist - Math.hypot(...c.target.map((v, i) => v - c.pos[i]))) < 1e-9);
   assert.equal(evalShot({ ...base, dof: { focusDist: 7, fstop: 4 } }, 1).dof.focusDist, 7);
   assert.equal(evalShot(base, 1).dof, null);
+  const rack = { ...base, dof: { focusDist: 9, fstop: 2 }, keys: base.keys.map((k, i) => (i === 1 ? k : { ...k, focus: 3 + i })) };
+  assert.equal(evalShot(rack, 0).dof.focusDist, 3);
+  assert.equal(evalShot(rack, 5).dof.focusDist, 5);
+  assert.ok(Math.abs(evalShot(rack, 2.5).dof.focusDist - 4) < 1e-9); // linear-in-time between the two rack keys (t 0 and 5)
 });
 
 test('umbrella_crane: ~12 s crane from tram-wire height to eye level, following ped_hero', () => {
