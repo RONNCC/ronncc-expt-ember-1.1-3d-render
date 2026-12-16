@@ -11,6 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { evalShot } from './camera/shot.js';
+import { addShotKey, shotFromCamera, shotKeyFromCamera } from './camera/shot-authoring.js';
 
 const params = new URLSearchParams(location.search);
 const FREE = params.get('free') === '1';
@@ -178,6 +179,34 @@ if (FREE) {
     document.getElementById('key').textContent = key;
     navigator.clipboard?.writeText(key).catch(() => {});
   };
+
+  // Shot authoring panel: scrub the tape, aim the free camera, collect keys, export shot JSON (camera/shot.js schema).
+  const author = document.getElementById('author');
+  const shotname = document.getElementById('shotname');
+  const camread = document.getElementById('camread');
+  const keycount = document.getElementById('keycount');
+  const shotjson = document.getElementById('shotjson');
+  const snapshot = () => ({ t: curT, pos: camera.position, target: controls.target, fov: camera.fov });
+  const readCam = () => {
+    const s = snapshot();
+    camread.textContent = `t=${s.t.toFixed(2)} pos:${r3(s.pos)} target:${r3(s.target)} fov:${s.fov.toFixed(1)}`;
+  };
+  // OrbitControls keeps the camera aimed at its target, so the target is what the camera looks at.
+  const refresh = () => { keycount.textContent = `${keys.length} keys`; readCam(); };
+  let keys = [];
+  author.style.display = 'flex';
+  document.getElementById('addkey').onclick = () => {
+    keys = addShotKey(keys, shotKeyFromCamera(snapshot()));
+    refresh();
+  };
+  document.getElementById('exportshot').onclick = () => {
+    try {
+      shotjson.value = JSON.stringify(shotFromCamera({ name: shotname.value, ...snapshot(), keys }), null, 2);
+      navigator.clipboard?.writeText(shotjson.value).catch(() => {});
+    } catch (e) { shotjson.value = String(e.message); }
+  };
+  controls.addEventListener('change', readCam);
+  refresh();
 }
 
 window.__shot = shot;
