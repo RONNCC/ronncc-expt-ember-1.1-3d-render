@@ -14,7 +14,7 @@ All numbers are from headless Chromium (SwiftShader, `--cpus 2`) in Docker, load
 
 | Option | Time to first frame | Download | Deterministic | Changes needed |
 |---|---|---|---|---|
-| **(b) prebaked tape on gh-pages (chosen)** | **0.6–1.9 s** (`__ready`, render included) | tape 11.2 MB, **3.8 MB gzipped** by Pages, fetched in 0.6 s | yes: the same `record.mjs` output the films use, sha256 `8aa180b9…` | none |
+| **(b) prebaked tape on gh-pages (chosen)** | **0.6–1.9 s** (`__ready`, render included) | tape 11.2 MB, **3.8 MB gzipped** by Pages, fetched in 0.6 s | yes: the same `record.mjs` tape the living-world shot renders use, sha256 `8aa180b9…` | none |
 | (a) live sim in the browser | t=0 sim state at 0.4–0.9 s (modules, then the navmesh build, 0.1–0.4 s), before any district/view build or render; all 60 s recorded in 1.2–1.5 s more | no tape; rapier 0.57 MB + recast wasm from jsDelivr | yes: the browser tape hash equals the node tape (`living/sim-bench.html` checks it) | player.js must accept an in-memory tape. A Web Worker also needs a bundle, because module workers don't support import maps |
 | (c) hybrid (play while simulating ahead) | about (a) | as (a) | yes | `record()` only returns at the end, so it needs a frame-streaming tape API plus a player hook |
 
