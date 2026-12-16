@@ -19,6 +19,8 @@ import struct
 import sys
 
 import bpy
+import numpy as np
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHOTS_DIR = os.environ.get("SHOTS_DIR", os.path.join(HERE, "shots"))
@@ -64,8 +66,9 @@ BASE = {
     "fog": None, "fogExclude": None, "fogInclude": [],
     "hemiLights": [], "world": {"hemiMult": 1.0, "ambient": [0, 0, 0]},
     "environment": None, "additive": [],
-    "lights": {"directional": 1.0, "point": 1.0, "spot": 1.0, "byName": {}, "shadows": {}},
-    "lightTracks": {}, "opacityTracks": {}, "emissiveTracks": {},
+    "backgroundTrack": None,
+    "lights": {"directional": 1.0, "point": 1.0, "spot": 1.0, "byName": {}, "shadows": {}, "angle": {}},
+    "lightTracks": {}, "opacityTracks": {}, "emissiveTracks": {}, "uvTracks": {}, "lightProps": {},
     "post": None, "materials": {},
     "render": {"samples": 32, "resolution": [1280, 640]},
     "lineWidthPx": 1.0,
@@ -187,11 +190,28 @@ def light_power(kind, intensity):
     return intensity if kind == "SUN" else 4 * math.pi * intensity
 
 
-def setup_lights(cfg, gltf, f0):
+def three_attenuation(d, decay, cutoff):
+    """three getDistanceAttenuation: 1/max(d^decay, 0.01), times (1-(d/cutoff)^4)^2 clamped when cutoff > 0."""
+    a = 1 / max(d ** decay, 0.01)
+    return a * min(max(1 - (d / cutoff) ** 4, 0.0), 1.0) ** 2 if cutoff > 0 else a
+
+
+def animated(ob):
+    while ob is not None:
+        if ob.animation_data and (ob.animation_data.action or ob.animation_data.nla_tracks):
+            return True
+        ob = ob.parent
+    return False
+
+
+def setup_lights(cfg, gltf, f0, cam):
+    """Returns (report, punctual): punctual lists the point/spot lights whose three falloff is not
+    Blender's d^-2 (decay != 2 or a distance cutoff). Their diffuse moves into the Ember3dHemi group."""
     defs = gltf.get("extensions", {}).get("KHR_lights_punctual", {}).get("lights", [])
     kinds = {"SUN": "directional", "POINT": "point", "SPOT": "spot"}
     lc = cfg["lights"]
-    report = {}
+    named_shadows = {k: v for k, v in lc["shadows"].items() if k != "default"}
+    report, punctual = {}, []
     for node in gltf.get("nodes", []):
         li = node.get("extensions", {}).get("KHR_lights_punctual", {}).get("light")
         if li is None:
@@ -201,20 +221,46 @@ def setup_lights(cfg, gltf, f0):
             continue
         L = ob.data
         kind = kinds[L.type]
+        props = cfg["lightProps"].get(ob.name) or {}
         mult = lc.get(kind, 1.0) * by_glob(lc["byName"], ob.name, 1.0)
         intensity = defs[li].get("intensity", 1.0)
         L.energy = light_power(L.type, intensity) * mult
-        if L.type != "SUN":
+        # shadows: a named override wins, then the export's castShadow, then lights.shadows.default
+        cast = by_glob(named_shadows, ob.name)
+        L.use_shadow = bool(props.get("castShadow", lc["shadows"].get("default", False)) if cast is None else cast)
+        angle = by_glob(lc["angle"], ob.name)
+        angle = props.get("angleDeg") if angle is None else angle
+        if L.type == "SUN":
+            if angle is not None:  # full angular diameter; the export derives it from the PCF penumbra
+                L.angle = math.radians(angle)
+        else:
             L.shadow_soft_size = 0.0  # three punctual lights are points
-        # world3d has no shadow map; first10s only shadows lights with castShadow (not in glTF)
-        L.use_shadow = bool(by_glob(lc["shadows"], ob.name, lc["shadows"].get("default", False)))
+            if L.use_shadow and props.get("shadowRadius"):
+                # PCF blur of shadowRadius texels on a mapSize map spanning the shadow camera fov (point 90 deg),
+                # as a sphere radius at the light-camera distance (stand-in for the occluder distance)
+                fov = L.spot_size if L.type == "SPOT" else math.pi / 2
+                d = (ob.matrix_world.translation - cam.matrix_world.translation).length
+                L.shadow_soft_size = props["shadowRadius"] * math.tan(fov / 2) / props.get("shadowMapSize", 512) * d
         track = cfg["lightTracks"].get(ob.name)
         if track:
             for i, v in enumerate(track):
                 L.energy = light_power(L.type, v) * mult
                 L.keyframe_insert("energy", frame=f0 + i)
+        decay, cutoff = props.get("decay", 2.0), props.get("distance", defs[li].get("range", 0.0))
+        if L.type != "SUN" and not L.use_shadow and (decay != 2 or cutoff > 0):
+            # EEVEE lights are always d^-2: three's diffuse is computed exactly in the materials (unshadowed,
+            # like world3d), the Blender light keeps the specular, scaled to three's falloff at the camera distance
+            d = max((ob.matrix_world.translation - cam.matrix_world.translation).length, 0.1)
+            L.diffuse_factor = 0.0
+            L.specular_factor = three_attenuation(d, decay, cutoff) * d * d
+            spot = None
+            if L.type == "SPOT":
+                g = defs[li].get("spot", {})
+                spot = (math.cos(g.get("outerConeAngle", math.pi / 4)), math.cos(g.get("innerConeAngle", 0.0)))
+            punctual.append({"ob": ob, "colour": list(L.color), "mult": mult / math.pi, "decay": decay,
+                             "cutoff": cutoff, "spot": spot, "intensity": intensity, "track": track})
         report[ob.name] = round(L.energy, 4)
-    return report
+    return report, punctual
 
 
 # ---------------------------------------------------------------------------------- world
@@ -271,6 +317,20 @@ def env_colour(nt, cfg, glb_dir):
     return sock["Result_Color"]
 
 
+def at(track, i, default):
+    """Value of a per-frame track at clip frame i (last value past the end), or default without a track."""
+    return track[min(i, len(track) - 1)] if track else default
+
+
+def keyframe_colour(sock, cfg, convert=lambda c: c):
+    """Set a colour socket to cfg background, keyframed every frame when backgroundTrack is given."""
+    tr = cfg["backgroundTrack"]
+    for i in range(cfg["frame1"] - cfg["frame0"] + 1) if tr else [None]:
+        sock.default_value = (*convert(at(tr, i or 0, cfg["background"])), 1)
+        if i is not None:
+            sock.keyframe_insert("default_value", frame=cfg["frame0"] + i)
+
+
 def setup_world(cfg, scene, glb_dir):
     """Camera rays see the background colour; other rays see three's scene.environment (or black).
     Hemisphere lights are diffuse-only in three, so they live in the materials (hemi_group), not here:
@@ -283,7 +343,7 @@ def setup_world(cfg, scene, glb_dir):
     N = nt.nodes.new
     out = N("ShaderNodeOutputWorld")
     bg_cam = N("ShaderNodeBackground")
-    bg_cam.inputs["Color"].default_value = (*cfg["background"], 1)
+    keyframe_colour(bg_cam.inputs["Color"], cfg)
     bg_env = N("ShaderNodeBackground")
     if cfg["environment"]:
         nt.links.new(env_colour(nt, cfg, glb_dir), bg_env.inputs["Color"])
@@ -297,9 +357,11 @@ def setup_world(cfg, scene, glb_dir):
     nt.links.new(pick.outputs[0], out.inputs["Surface"])
 
 
-def hemi_group(cfg):
+def hemi_group(cfg, punctual, scene):
     """three HemisphereLight on a lit material: diffuse += base*(1-metal) * mix(ground, sky, 0.5*n.z+0.5) * I/pi,
-    unshadowed. Added as an emission of exactly that, scaled by alpha (Blender is Z-up after import)."""
+    unshadowed. Added as an emission of exactly that, scaled by alpha (Blender is Z-up after import).
+    The diffuse of the `punctual` lights (see setup_lights) is added to the same irradiance:
+    colour * I/pi * max(n.l, 0) * three_attenuation(d) * smoothstep(cos outer, cos inner, cos angle) for spots."""
     g = bpy.data.node_groups.new("Ember3dHemi", "ShaderNodeTree")
     for name, kind in (("Base Color", "NodeSocketColor"), ("Metallic", "NodeSocketFloat"), ("Alpha", "NodeSocketFloat")):
         g.interface.new_socket(name, in_out="INPUT", socket_type=kind)
@@ -327,6 +389,63 @@ def hemi_group(cfg):
         return s["Result_Color"]
 
     irr = mix("MIX", w.outputs[0], ground.outputs[0], sky.outputs[0])
+
+    def op(kind, operation, *ins):
+        m = N(kind)
+        m.operation = operation
+        for i, v in enumerate(ins):
+            sock = m.inputs["Scale" if operation == "SCALE" and i else i]
+            if isinstance(v, (int, float)):
+                sock.default_value = v
+            else:
+                link(v, sock)
+        scalar = kind == "ShaderNodeMath" or operation in ("LENGTH", "DOT_PRODUCT")
+        return m.outputs["Value" if scalar else "Vector"]
+
+    vm = lambda o, *a: op("ShaderNodeVectorMath", o, *a)  # noqa: E731
+    fm = lambda o, *a: op("ShaderNodeMath", o, *a)  # noqa: E731
+    f0, f1 = cfg["frame0"], cfg["frame1"]
+    moving = []
+    for p in punctual:
+        name = p["ob"].name
+        pos, dirn, inten = N("ShaderNodeCombineXYZ"), N("ShaderNodeCombineXYZ"), N("ShaderNodeValue")
+        pos.name, dirn.name, inten.name = name + "|pos", name + "|dir", name + "|I"
+        L = vm("SUBTRACT", pos.outputs[0], geo.outputs["Position"])
+        d = vm("LENGTH", L)
+        ln = vm("NORMALIZE", L)
+        k = fm("MAXIMUM", vm("DOT_PRODUCT", geo.outputs["Normal"], ln), 0.0)
+        k = fm("MULTIPLY", k, fm("DIVIDE", 1.0, fm("MAXIMUM", fm("POWER", d, p["decay"]), 0.01)))
+        if p["cutoff"] > 0:
+            win = fm("MAXIMUM", fm("SUBTRACT", 1.0, fm("POWER", fm("DIVIDE", d, p["cutoff"]), 4.0)), 0.0)
+            k = fm("MULTIPLY", k, fm("MULTIPLY", win, win))
+        if p["spot"]:
+            mr = N("ShaderNodeMapRange")
+            mr.interpolation_type = "SMOOTHSTEP"
+            mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = p["spot"]
+            link(vm("DOT_PRODUCT", vm("SCALE", ln, -1.0), dirn.outputs[0]), mr.inputs["Value"])
+            k = fm("MULTIPLY", k, mr.outputs["Result"])
+        k = fm("MULTIPLY", k, inten.outputs[0])
+        sc = N("ShaderNodeVectorMath")
+        sc.operation = "SCALE"
+        sc.inputs[0].default_value = p["colour"]
+        link(k, sc.inputs["Scale"])
+        irr = vm("ADD", irr, sc.outputs[0])
+        inten.outputs[0].default_value = p["intensity"] * p["mult"]
+        for i, v in enumerate(p["track"] or []):
+            inten.outputs[0].default_value = v * p["mult"]
+            inten.outputs[0].keyframe_insert("default_value", frame=f0 + i)
+        moving.append((p["ob"], pos, dirn))
+    for f in (range(f0, f1 + 1) if any(animated(ob) for ob, _, _ in moving) else [None]):
+        if f is not None:
+            scene.frame_set(f)
+        for ob, pos, dirn in moving:
+            mw = ob.matrix_world
+            for node, v in ((pos, mw.translation), (dirn, (mw.to_3x3() @ Vector((0, 0, -1))).normalized())):
+                for i, c in enumerate("XYZ"):
+                    node.inputs[c].default_value = v[i]
+                    if f is not None and animated(ob):
+                        node.inputs[c].keyframe_insert("default_value", frame=f)
+    scene.frame_set(f0)
     col = mix("MULTIPLY", 1.0, irr, gin.outputs["Base Color"])
     k = N("ShaderNodeMath")
     k.operation = "MULTIPLY"
@@ -342,7 +461,6 @@ def hemi_group(cfg):
     link(em.outputs[0], gout.inputs["Emission"])
 
     wc, hemis = cfg["world"], cfg["hemiLights"]
-    f0, f1 = cfg["frame0"], cfg["frame1"]
 
     def colours(i):
         s, gr = [0.0] * 3, [0.0] * 3
@@ -350,11 +468,13 @@ def hemi_group(cfg):
             tr = cfg["lightTracks"].get(h["name"])
             I = tr[min(i, len(tr) - 1)] if tr else h["intensity"]
             kk = I * wc["hemiMult"] / math.pi
-            s = [a + b * kk for a, b in zip(s, h["sky"])]
-            gr = [a + b * kk for a, b in zip(gr, h["ground"])]
+            hs, hg = (at(h.get(k + "Track"), i, h[k]) for k in ("sky", "ground"))
+            s = [a + b * kk for a, b in zip(s, hs)]
+            gr = [a + b * kk for a, b in zip(gr, hg)]
         return s, gr
 
-    frames = range(f1 - f0 + 1) if any(h["name"] in cfg["lightTracks"] for h in hemis) else [None]
+    frames = range(f1 - f0 + 1) if any(h["name"] in cfg["lightTracks"] or h.get("skyTrack") or h.get("groundTrack")
+                                       for h in hemis) else [None]
     for i in frames:
         s, gr = colours(i or 0)
         sky.outputs[0].default_value = (*s, 1)
@@ -532,10 +652,139 @@ def add_fog(mat, group):
     return True
 
 
-def setup_materials(cfg, gltf, f0):
+def upstream_textures(socks):
+    """Image Texture nodes feeding the given input sockets (not following texture vector inputs)."""
+    seen, found, todo = set(), [], [lk.from_node for s in socks for lk in s.links]
+    while todo:
+        n = todo.pop()
+        if n.name in seen:
+            continue
+        seen.add(n.name)
+        if n.bl_idname == "ShaderNodeTexImage":
+            found.append(n)
+            continue
+        todo += [lk.from_node for s in n.inputs for lk in s.links]
+    return found
+
+
+# three texture slot -> Principled inputs whose textures it moves (map also carries the alpha)
+UV_SLOTS = {"map": ("Base Color", "Alpha"), "emissiveMap": ("Emission Color",), "alphaMap": ("Alpha",),
+            "normalMap": ("Normal",), "bumpMap": ("Normal",), "roughnessMap": ("Roughness",),
+            "metalnessMap": ("Metallic",)}
+
+
+def uv_mapping(offset, repeat, rot):
+    """three uv' = diag(repeat) R(-rot) uv + offset (Texture.setUvTransform, centre 0) in glTF UV space,
+    v_blender = 1 - v_gltf. Returns Mapping node (TEXTURE type: out = S^-1 R^-1 (in - L)) location, z rotation
+    and scale that give the same map in Blender UV: A = diag(sx, sy) R(rot), b = (sx sin + tx, 1 - sy cos - ty)."""
+    (tx, ty), (sx, sy), c, s = offset, repeat, math.cos(rot), math.sin(rot)
+    bx, by = sx * s + tx, 1 - sy * c - ty
+    ux, uy = bx / sx, by / sy  # L = -A^-1 b = -R(-rot) (bx/sx, by/sy)
+    return (-(c * ux + s * uy), -(-s * ux + c * uy), 0.0), (0.0, 0.0, -rot), (1 / sx, 1 / sy, 1.0)
+
+
+def setup_uv_tracks(cfg, f0):
+    """uvTracks: per-frame texture offset/rotation as a keyframed Mapping node before each Image Texture."""
+    n = 0
+    for name, slots in cfg["uvTracks"].items():
+        mat = bpy.data.materials.get(name)
+        if mat is None or not mat.use_nodes:
+            continue
+        nt, p = mat.node_tree, principled(mat)
+        for slot, tr in slots.items():
+            if p is not None:
+                texs = upstream_textures([p.inputs[i] for i in UV_SLOTS.get(slot, ())])
+            else:  # unlit: every texture of the material is its map
+                texs = [x for x in nt.nodes if x.bl_idname == "ShaderNodeTexImage"] if slot == "map" else []
+            for tex in texs:
+                vec = tex.inputs["Vector"]
+                src = vec.links[0].from_socket if vec.links else None
+                if src is not None and src.node.bl_idname == "ShaderNodeMapping":  # importer's static t0 transform
+                    v = src.node.inputs["Vector"]
+                    src = v.links[0].from_socket if v.links else None
+                if src is None:
+                    src = nt.nodes.new("ShaderNodeTexCoord").outputs["UV"]
+                mp = nt.nodes.new("ShaderNodeMapping")
+                mp.name = "Ember3dUV|" + slot
+                mp.vector_type = "TEXTURE"
+                nt.links.new(src, mp.inputs["Vector"])
+                nt.links.new(mp.outputs[0], vec)
+                rots = tr.get("rotation") or [0.0] * len(tr["offset"])
+                for i, (off, r) in enumerate(zip(tr["offset"], rots)):
+                    for sock, val in zip(("Location", "Rotation", "Scale"), uv_mapping(off, tr["repeat"], r)):
+                        mp.inputs[sock].default_value = val
+                        mp.inputs[sock].keyframe_insert("default_value", frame=f0 + i)
+                n += 1
+        ad = nt.animation_data
+        for fc in (ad.action.fcurves if ad and ad.action else []):
+            if fc.data_path.startswith('nodes["Ember3dUV|'):
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "LINEAR"
+    return n
+
+
+def three_display(c, exposure):
+    """Linear colour -> three's display value: ACESFilmic fit at exposure, clamp, sRGB OETF (as aces_group)."""
+    IN = ((0.59719, 0.35458, 0.04823), (0.07600, 0.90834, 0.01566), (0.02840, 0.13383, 0.83777))
+    OUT = ((1.60475, -0.53108, -0.07367), (-0.10208, 1.10813, -0.00605), (-0.00327, -0.07276, 1.07602))
+    x = [v * exposure / 0.6 for v in c]
+    v = [sum(r[i] * x[i] for i in range(3)) for r in IN]
+    v = [(a * (a + 0.0245786) - 0.000090537) / (a * (0.983729 * a + 0.432951) + 0.238081) for a in v]
+    return [srgb_from_linear(min(max(sum(r[i] * v[i] for i in range(3)), 0.0), 1.0)) for r in OUT]
+
+
+def display_luma(c, exposure):
+    return sum(k * v for k, v in zip(LUM, three_display(c, exposure)))
+
+
+def display_alpha(a, c, exposure):
+    """world3d blends in display space: three shows a*T(c) over black, Blender T(a'*c). Solve a' (luma) by bisection."""
+    Y = lambda col: display_luma(col, exposure)  # noqa: E731
+    goal = a * Y(c)
+    if goal <= 0 or a >= 1:
+        return a
+    lo, hi = 0.0, 1.0
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if Y([mid * v for v in c]) < goal else (lo, mid)
+    return (lo + hi) / 2
+
+
+def tex_mean(texs):
+    """Alpha-weighted mean linear colour of the first texture (1 when there is none)."""
+    if not texs or texs[0].image is None or not texs[0].image.size[0]:
+        return [1.0, 1.0, 1.0]
+    img = texs[0].image
+    px = np.empty(len(img.pixels), dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    rgb = px[:, :3]
+    if img.colorspace_settings.name == "sRGB":
+        rgb = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    w = px[:, 3] if px[:, 3].sum() > 0 else np.ones(len(px), dtype=np.float32)
+    return [float(v) for v in (rgb * w[:, None]).sum(0) / w.sum()]
+
+
+def flat_colour(mat, g, unlit):
+    """Linear colour a flat material shows (before emissive tracks): unlit base, else emissive; None if lit-only."""
+    p = principled(mat)
+    if unlit:
+        col = g.get("pbrMetallicRoughness", {}).get("baseColorFactor", [1, 1, 1, 1])[:3]
+        return [a * b for a, b in zip(col, tex_mean([x for x in mat.node_tree.nodes if x.bl_idname == "ShaderNodeTexImage"]))]
+    col = g.get("emissiveFactor", [0, 0, 0])
+    if p is None or not any(col):
+        return None
+    return [a * b for a, b in zip(col, tex_mean(upstream_textures([p.inputs["Emission Color"]])))]
+
+
+def setup_materials(cfg, gltf, f0, punctual, scene):
     gm = {m.get("name"): m for m in gltf.get("materials", [])}
     unlit = {n for n, m in gm.items() if "KHR_materials_unlit" in m.get("extensions", {})}
-    rep = {"opacityTracks": 0, "emissiveTracks": 0, "fogged": 0, "overrides": 0, "additive": 0}
+    rep = {"opacityTracks": 0, "displayAlpha": 0, "emissiveTracks": 0, "fogged": 0, "overrides": 0, "additive": 0}
+    rep["uvTracks"] = setup_uv_tracks(cfg, f0)
+    # world3d draws to the canvas with tone mapping in each shader, so blending happens in display space
+    display_space = not cfg["backgroundToneMapped"] and cfg["tonemap"] == "fit" and cfg["toneMapping"] == "ACESFilmic"
+    bg_luma = sum(k * srgb_from_linear(v) for k, v in zip(LUM, cfg["background"]))
 
     for name, track in cfg["opacityTracks"].items():
         mat = bpy.data.materials.get(name)
@@ -551,12 +800,39 @@ def setup_materials(cfg, gltf, f0):
             nt.links.new(sock.links[0].from_socket, m.inputs[0])
             nt.links.new(m.outputs[0], sock)
             target, scale = m.inputs[1], (1 / base if base > 0 else 1)
-        else:
-            target, scale = sock, 1.0
+        else:  # a Value node, so hemi/fog/additive, which link the alpha source, follow the track
+            v = nt.nodes.new("ShaderNodeValue")
+            nt.links.new(v.outputs[0], sock)
+            target, scale = v.outputs[0], 1.0
+        col = flat_colour(mat, g, name in unlit) if display_space else None
+        if col is not None:  # solve a' so that T(a' c) = a T(c) (ShardF); exact over black, flat colours only
+            rep["displayAlpha"] += 1
+            em = cfg["emissiveTracks"].get(name)
+            strength = 1.0 if name in unlit else g.get("extensions", {}).get(
+                "KHR_materials_emissive_strength", {}).get("emissiveStrength", 1.0)
+            cache, solved = {}, []
+            for i, v in enumerate(track):
+                s = em[min(i, len(em) - 1)] if em else strength
+                key = (round(v, 5), round(s, 5))
+                if key not in cache:
+                    c = [x * s for x in col]
+                    # over-black holds only for colours well above the dark frame they fade on
+                    bright = display_luma(c, cfg["exposure"]) >= 4 * bg_luma
+                    cache[key] = display_alpha(v, c, cfg["exposure"]) if bright else v
+                solved.append(cache[key])
+            track = solved
         for i, v in enumerate(track):
             target.default_value = v * scale
             target.keyframe_insert("default_value", frame=f0 + i)
         mat.surface_render_method = "BLENDED"
+        # a near-opaque mesh never shows its own back layers in three (depth write; ext60-c switches it off at
+        # opacity <= 0.6). Blender sorts blended surfaces per object, so overlap is off (per-object depth
+        # prepass) above that opacity; below it the prepass would hide what lies behind a faded mesh
+        prev = None
+        for i, v in enumerate(cfg["opacityTracks"][name]):
+            if (v <= 0.6) != prev:
+                prev = mat.use_transparency_overlap = v <= 0.6
+                mat.keyframe_insert("use_transparency_overlap", frame=f0 + i)
         rep["opacityTracks"] += 1
 
     for name, track in cfg["emissiveTracks"].items():
@@ -596,8 +872,10 @@ def setup_materials(cfg, gltf, f0):
                 if ob.type == "MESH" and any(s.material == mat for s in ob.material_slots):
                     ob.hide_render = ob.hide_viewport = bool(ov["hide"])
 
-    hemi, rep["hemi"] = hemi_group(cfg)
-    rep["hemiMaterials"] = sum(add_hemi(m, hemi) for m in bpy.data.materials if m.use_nodes) if cfg["hemiLights"] else 0
+    hemi, rep["hemi"] = hemi_group(cfg, punctual, scene)
+    rep["punctualDiffuse"] = [p["ob"].name for p in punctual]
+    rep["hemiMaterials"] = sum(add_hemi(m, hemi) for m in bpy.data.materials if m.use_nodes) if (
+        cfg["hemiLights"] or punctual) else 0
 
     additive = set()
     for mat in bpy.data.materials:  # after alpha/opacity so the additive mix reads the final alpha
@@ -764,18 +1042,17 @@ def setup_compositor(cfg, scene):
     view = C.node("CompositorNodeViewer")
     img = rl.outputs["Image"]
 
-    def bg_over(sock, colour):
+    def bg_over(sock, convert=lambda c: c):
         rgb = C.node("CompositorNodeRGB")
-        rgb.outputs[0].default_value = (*colour, 1)
+        keyframe_colour(rgb.outputs[0], cfg, convert)
         ao = C.node("CompositorNodeAlphaOver")
         tree.links.new(rgb.outputs[0], ao.inputs[1])
         tree.links.new(sock, ao.inputs[2])
         return ao.outputs[0]
 
-    bg = cfg["background"]
     fit = cfg["tonemap"] == "fit" and cfg["toneMapping"] == "ACESFilmic"
     if cfg["backgroundToneMapped"]:
-        img = bg_over(img, bg)
+        img = bg_over(img)
     if fit:
         gn = C.node("CompositorNodeGroup")
         gn.node_tree = aces_group()
@@ -788,7 +1065,7 @@ def setup_compositor(cfg, scene):
         tree.links.new(img, cs.inputs[0])
         img = cs.outputs[0]
         if not cfg["backgroundToneMapped"]:
-            img = bg_over(img, [srgb_from_linear(c) for c in bg])
+            img = bg_over(img, lambda col: [srgb_from_linear(c) for c in col])
         if cfg["post"]:
             img = grade(C, img, cfg["post"], cfg["render"]["resolution"], (cfg["frame0"], cfg["frame1"]))
         back = C.node("CompositorNodeConvertColorSpace", from_color_space="sRGB", to_color_space="Linear Rec.709")
@@ -816,6 +1093,28 @@ def srgb_from_linear(c):
 
 
 # ---------------------------------------------------------------------------------- entry
+
+def billboard_sprites(scene, cam, frame):
+    """three Sprites face the image plane at every frame; the export bakes `<name>_sprite` quads facing the
+    camera at the shot's middle frame. Copy Rotation (world, replace) from an empty parented to the camera
+    that holds the quad's rotation relative to the camera at that frame; location and scale stay baked."""
+    scene.frame_set(frame)
+    rc = cam.matrix_world.decompose()[1]
+    n = 0
+    for ob in list(scene.objects):
+        if ob.type != "MESH" or not ob.name.endswith("_sprite"):
+            continue
+        h = bpy.data.objects.new(ob.name + "|billboard", None)
+        scene.collection.objects.link(h)
+        h.parent = cam
+        h.rotation_mode = "QUATERNION"
+        h.rotation_quaternion = rc.inverted() @ ob.matrix_world.decompose()[1]
+        c = ob.constraints.new("COPY_ROTATION")
+        c.target = h
+        n += 1
+    scene.frame_set(scene.frame_start)
+    return n
+
 
 def setup(glb_path):
     gltf = read_glb_json(glb_path)
@@ -845,9 +1144,10 @@ def setup(glb_path):
     rep = {"shot": cfg["shot"], "extras": cfg["hasExtras"], "override": cfg["override"], "frames": [f0, f1],
            "camera": cam.name}
     rep["lines"] = lines_to_tubes(cfg, scene, cam)
-    rep["lights"] = setup_lights(cfg, gltf, f0)
+    rep["sprites"] = billboard_sprites(scene, cam, (f0 + f1) // 2)
+    rep["lights"], punctual = setup_lights(cfg, gltf, f0, cam)
     setup_world(cfg, scene, os.path.dirname(os.path.abspath(glb_path)))
-    rep["materials"] = setup_materials(cfg, gltf, f0)
+    rep["materials"] = setup_materials(cfg, gltf, f0, punctual, scene)
     setup_compositor(cfg, scene)
     rep["view"] = [scene.view_settings.view_transform, cfg["tonemap"], cfg["exposure"]]
     print("SCENE " + json.dumps(rep), flush=True)
