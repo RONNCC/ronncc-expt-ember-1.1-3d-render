@@ -1,0 +1,400 @@
+// District M1: crossing + shop street. Always-on, camera-agnostic static world (no visibility
+// gating, no camera-relative placement; every building is a closed box so any camera works).
+// Wing Kee shopfront, fruit stall and zebra look are copy-adapted from src/world3d/street3d.js
+// (legacy film set, untouched). Layout, units and axes per WORLD-CONTRACT §0: x east, y up,
+// +z south, ground y=0. Left-hand traffic (Hong Kong). Layout map: ./README.md.
+
+const SW = 0.15;              // sidewalk / plaza top
+const CW = 0.02;              // crosswalk paint top (on asphalt)
+const VX0 = -70, VX1 = 110;   // visual extent of street rows beyond bounds x -40..80, so ends are closed
+const BX0 = -40, BX1 = 80;    // district bounds (walkable + lanes)
+
+// mulberry32 seeded by FNV hash of (seed, stream) — same scheme as sim rng streams.
+function rngFor(seed, name) {
+  let h = 2166136261;
+  for (const c of `${seed}:${name}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Batches transformed copies of template geometries per material and merges them into one mesh
+// per material. Own merge because THREE is injected (no fixed 'three/addons' import path).
+function makeBatcher(THREE) {
+  const buckets = new Map();
+  const o = new THREE.Object3D();
+  const tpl = {
+    box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(),
+    plane: new THREE.PlaneGeometry(1, 1).toNonIndexed(),
+    cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 10).toNonIndexed(),
+    sphere: new THREE.SphereGeometry(0.5, 10, 8).toNonIndexed(),
+    cone: new THREE.ConeGeometry(0.5, 1, 10).toNonIndexed(),
+  };
+  function add(kind, mat, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
+    o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); o.updateMatrix();
+    const g = tpl[kind].clone().applyMatrix4(o.matrix);
+    if (!buckets.has(mat)) buckets.set(mat, []);
+    buckets.get(mat).push(g);
+  }
+  function flush(parent, prefix) {
+    for (const [mat, geos] of buckets) {
+      const out = new THREE.BufferGeometry();
+      for (const k of ['position', 'normal', 'uv']) {
+        const arr = new Float32Array(geos.reduce((n, g) => n + g.attributes[k].array.length, 0));
+        let off = 0;
+        for (const g of geos) { arr.set(g.attributes[k].array, off); off += g.attributes[k].array.length; }
+        out.setAttribute(k, new THREE.BufferAttribute(arr, geos[0].attributes[k].itemSize));
+      }
+      out.computeBoundingSphere(); out.computeBoundingBox();
+      const m = new THREE.Mesh(out, mat); m.name = `${prefix}.${mat.name}`;
+      m.matrixAutoUpdate = false; m.updateMatrix();
+      parent.add(m);
+      geos.forEach(g => g.dispose());
+    }
+    buckets.clear();
+  }
+  return {
+    box: (mat, x, y, z, sx, sy, sz, ry, rx, rz) => add('box', mat, x, y, z, sx, sy, sz, ry, rx, rz),
+    plane: (mat, x, y, z, sx, sy, ry, rx) => add('plane', mat, x, y, z, sx, sy, 1, ry, rx),
+    cyl: (mat, x, y, z, r, h, rz = 0, rx = 0) => add('cyl', mat, x, y, z, r * 2, h, r * 2, 0, rx, rz),
+    sphere: (mat, x, y, z, r) => add('sphere', mat, x, y, z, r * 2, r * 2, r * 2),
+    cone: (mat, x, y, z, r, h, rx = 0) => add('cone', mat, x, y, z, r * 2, h, r * 2, 0, rx),
+    flush,
+  };
+}
+
+// Canvas text material in the browser; plain colour in node (record.mjs builds the district headless).
+function textMat(THREE, name, w, h, color, emissive, draw) {
+  const opt = { name, color, roughness: 0.7, emissive: emissive ? color : 0x000000, emissiveIntensity: emissive ? 0.7 : 0 };
+  if (typeof document === 'undefined') return new THREE.MeshStandardMaterial(opt);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return new THREE.MeshStandardMaterial({ name, map: tex, roughness: 0.7, emissiveMap: emissive ? tex : null,
+    emissive: emissive ? 0xffffff : 0x000000, emissiveIntensity: emissive ? 0.8 : 0 });
+}
+const CJK = '"Noto Sans CJK TC","Noto Sans CJK SC","PingFang TC","WenQuanYi Zen Hei",sans-serif';
+function signText(text, fg, bg, vertical, sub) {
+  return (c, w, h) => {
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    c.strokeStyle = fg; c.lineWidth = Math.max(4, w * 0.012); c.strokeRect(8, 8, w - 16, h - 16);
+    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (vertical) {
+      const step = (h - 60) / text.length, px = Math.min(w * 0.7, step * 0.85);
+      c.font = `700 ${px}px ${CJK}`;
+      [...text].forEach((ch, i) => c.fillText(ch, w / 2, 30 + step * (i + 0.5)));
+    } else {
+      c.font = `700 ${Math.min(h * (sub ? 0.45 : 0.62), (w * 0.85) / text.length)}px ${CJK}`;
+      c.fillText(text, w / 2, h * (sub ? 0.38 : 0.52));
+      if (sub) { c.font = `700 ${h * 0.22}px Georgia,serif`; c.fillText(sub, w / 2, h * 0.78); }
+    }
+  };
+}
+
+export function buildDistrict(THREE, { seed = 1723 } = {}) {
+  const group = new THREE.Group(); group.name = 'district.crossing';
+  const B = makeBatcher(THREE);
+  const rnd = rngFor(seed, 'district');
+  const std = (name, color, o) => new THREE.MeshStandardMaterial(Object.assign({ name, color, roughness: 0.9, metalness: 0.05 }, o));
+  const M = {
+    asphalt: std('asphalt', 0x2b333a, { roughness: 0.55, metalness: 0.15 }),
+    sidewalk: std('sidewalk', 0x6b6e68, { roughness: 0.8 }),
+    kerb: std('kerb', 0x8f8f88, { roughness: 0.7 }),
+    plaza: std('plaza', 0x7d7466, { roughness: 0.75 }),
+    trackBed: std('trackBed', 0x4d4f4c, { roughness: 0.7 }),
+    rail: std('rail', 0x9aa0a6, { roughness: 0.3, metalness: 0.85 }),
+    zebra: std('zebra', 0x8a7a3f, { roughness: 0.5 }),               // wet ochre (film S2 palette)
+    paint: std('paint', 0xbfc2bc, { roughness: 0.5 }),
+    roof: std('roof', 0x2c332e),
+    tank: std('tank', 0x4a504c, { metalness: 0.3 }),
+    winLit: std('winLit', 0xe8c88a, { emissive: 0xe8c88a, emissiveIntensity: 0.9, roughness: 0.4 }),
+    winDark: std('winDark', 0x26383f, { roughness: 0.2, metalness: 0.5 }),
+    shopGlow: std('shopGlow', 0xe8b46a, { emissive: 0xe8b46a, emissiveIntensity: 0.6, roughness: 0.4 }),
+    awnGreen: std('awnGreen', 0x3fa17a, { roughness: 0.8 }),
+    awnRed: std('awnRed', 0x8e2f1c, { roughness: 0.8 }),
+    awnCream: std('awnCream', 0xd8ccb0, { roughness: 0.8 }),
+    pole: std('pole', 0x2e3436, { roughness: 0.5, metalness: 0.6 }),
+    housing: std('housing', 0x14181a, { roughness: 0.6 }),
+    lampHead: std('lampHead', 0xffd9a0, { emissive: 0xffd9a0, emissiveIntensity: 1.6 }),
+    neonRed: std('neonRed', 0xe8321b, { emissive: 0xe8321b, emissiveIntensity: 1.2 }),
+    neonGreen: std('neonGreen', 0x2ee6a8, { emissive: 0x2ee6a8, emissiveIntensity: 1.0 }),
+    neonAmber: std('neonAmber', 0xf0c95e, { emissive: 0xf0c95e, emissiveIntensity: 1.0 }),
+    mouth: std('mouth', 0x050607, { roughness: 1 }),
+    trunk: std('trunk', 0x3b2f24),
+    leaf: std('leaf', 0x2f4a32, { roughness: 0.95 }),
+    stallWood: std('stallWood', 0x4a3826, { roughness: 0.95 }),
+    canopy: std('canopy', 0x4a6b5e, { roughness: 0.9 }),
+  };
+  const walls = [0xe8dcc2, 0x8a7f68, 0x6e6250, 0x5c6a64, 0x9a8f7a, 0x4a5550, 0xb8a98c].map((c, i) => std(`wall${i}`, c));
+  const awnings = [M.awnGreen, M.awnRed, M.awnCream];
+  const neons = [M.neonRed, M.neonGreen, M.neonAmber];
+
+  const colliders = [];
+  const collide = (cx, cy, cz, hx, hy, hz) => colliders.push({ type: 'box', center: [cx, cy, cz], half: [hx, hy, hz], rotY: 0 });
+
+  // ---------- ground, roads, sidewalks ----------
+  B.plane(M.asphalt, (VX0 + VX1) / 2, 0, 45, VX1 - VX0, 130, 0, -Math.PI / 2); // z -20..110
+  const slab = (x0, x1, z0, z1, mat = M.sidewalk) => {
+    B.box(mat, (x0 + x1) / 2, SW / 2, (z0 + z1) / 2, x1 - x0, SW, z1 - z0);
+  };
+  // walkable rects [x0,x1,z0,z1,y]; sidewalks also drawn as slabs.
+  const walkRects = [];
+  const walk = (x0, x1, z0, z1, y = SW) => walkRects.push([x0, x1, z0, z1, y]);
+  // north side of main road (z 22..26) with side street gap x 58..70
+  slab(VX0, 58, 22, 26); slab(70, VX1, 22, 26);
+  walk(BX0, 58, 22, 26); walk(70, BX1, 22, 26);
+  // side street sidewalks + north alley run to z=-20, the seam with the harbour promenade (district/harbour.js)
+  slab(54, 58, -20, 22); slab(70, 74, -20, 22); walk(54, 58, -20, 22); walk(70, 74, -20, 22);
+  slab(36, 40, -20, 22); walk(36, 40, -20, 22);
+  slab(VX0, VX1, 38, 42); walk(BX0, BX1, 38, 42);                                           // south of main road
+  // plaza x 26..44 z 42..52 keeps a sightline zebra -> tram street; tree planter in the NE corner (40..44, 42..46) is not walkable
+  slab(26, 44, 42, 52, M.plaza);
+  walk(26, 40, 42, 46); walk(26, 44, 46, 52);
+  slab(VX0, VX1, 52, 56); walk(BX0, BX1, 52, 56);                                           // shop frontage
+  slab(VX0, VX1, 66, 80); walk(BX0, BX1, 66, 76);                                           // day row (stalls/sign zone z 76..80 not walkable)
+  // kerb edges (light strips on the road-facing sides)
+  const kerbX = (x0, x1, z) => B.box(M.kerb, (x0 + x1) / 2, SW / 2 + 0.005, z, x1 - x0, SW + 0.01, 0.2);
+  kerbX(VX0, 58, 25.9); kerbX(70, VX1, 25.9); kerbX(VX0, VX1, 38.1); kerbX(VX0, VX1, 55.9); kerbX(VX0, VX1, 66.1);
+  B.box(M.kerb, 57.9, SW / 2 + 0.005, 1, 0.2, SW + 0.01, 42); B.box(M.kerb, 70.1, SW / 2 + 0.005, 1, 0.2, SW + 0.01, 42);
+
+  // ---------- road markings ----------
+  const paintY = 0.006;
+  const dashes = (z, x0, x1, skip) => { for (let x = x0; x < x1; x += 6) if (!skip.some(([a, b]) => x + 3 > a && x < b)) B.plane(M.paint, x + 1.5, paintY, z, 3, 0.15, 0, -Math.PI / 2); };
+  const cwSkip = [[10, 18], [34, 42], [58, 70]];
+  dashes(29, VX0, VX1, cwSkip); dashes(35, VX0, VX1, cwSkip);
+  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 10], [18, 34], [42, 58], [70, VX1]]) B.plane(M.paint, (a + b) / 2, paintY, 32 + dz, b - a, 0.12, 0, -Math.PI / 2);
+  // stop lines (LHT: eastbound north half, westbound south half)
+  B.plane(M.paint, 10, paintY, 29, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 34, paintY, 29, 0.4, 6, 0, -Math.PI / 2);
+  B.plane(M.paint, 18, paintY, 35, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 42, paintY, 35, 0.4, 6, 0, -Math.PI / 2);
+  B.plane(M.paint, 67, paintY, 15, 6, 0.4, 0, -Math.PI / 2);
+  for (let z = -20; z < 14; z += 6) B.plane(M.paint, 64, paintY, z + 1.5, 0.15, 3, 0, -Math.PI / 2);
+
+  // ---------- crosswalks (zebra stripes parallel to traffic) ----------
+  const crosswalks = [];
+  const mainLanes = ['main.eb.1', 'main.eb.2', 'main.wb.2', 'main.wb.1'];
+  function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes) {
+    const alongZ = z1 - z0 > x1 - x0; // walking direction = long axis
+    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += 1.0) B.box(M.zebra, (x0 + x1) / 2, CW / 2, z, x1 - x0 - 0.4, CW, 0.5);
+    else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) B.box(M.zebra, x, CW / 2, (z0 + z1) / 2, 0.5, CW, z1 - z0 - 0.4);
+    walk(x0, x1, z0, z1, CW);
+    crosswalks.push({ id, polygon: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], signalId, crossesLanes });
+  }
+  crosswalk('cw.main', 11, 17, 26, 38, 'sig.main.ped', mainLanes);   // hero zebra, centre (14,32)
+  crosswalk('cw.east', 35, 41, 26, 38, 'sig.main.ped', mainLanes);   // in line with the alley gap (38,32)
+  crosswalk('cw.side', 58, 70, 16, 20, 'sig.side.ped', ['side.sb', 'main.eb.1']);
+  crosswalk('cw.tram', 33, 37, 56, 66, 'sig.tram.ped', ['tram']);
+
+  // ---------- tram: embedded track z=60.6, portals at both ends, hidden underground loop-back ----------
+  const TZ = 60.6, TX0 = -36, TX1 = 76;
+  B.box(M.trackBed, (VX0 + VX1) / 2, 0.005, TZ, VX1 - VX0, 0.01, 2.6);
+  for (const dz of [-0.7175, 0.7175]) B.box(M.rail, (VX0 + VX1) / 2, 0.025, TZ + dz, VX1 - VX0, 0.04, 0.08);
+  B.box(M.pole, (TX0 + TX1) / 2, 6.0, TZ, TX1 - TX0, 0.03, 0.03); // overhead contact wire
+  for (let x = -26; x < TX1; x += 16) { // x=38 clears cw.tram (33..37)
+    B.cyl(M.pole, x, 3.3, 55.6, 0.1, 6.6); B.box(M.pole, x, 6.35, (55.6 + TZ) / 2, 0.08, 0.08, TZ - 55.6 + 0.2);
+    collide(x, 3.3, 55.6, 0.12, 3.3, 0.12);
+  }
+  // portals: closed gatehouses straddling the tram street; dark mouth on the inner face
+  for (const [x0, x1, mouthX, ry] of [[-46, -36, -35.97, Math.PI / 2], [76, 86, 75.97, -Math.PI / 2]]) {
+    B.box(walls[5], (x0 + x1) / 2, 4, 61, x1 - x0, 8, 10); B.box(M.roof, (x0 + x1) / 2, 8.15, 61, x1 - x0 + 0.3, 0.3, 10.3);
+    B.plane(M.mouth, mouthX, 2.1, TZ, 3.6, 4.2, ry);
+    collide((x0 + x1) / 2, 4, 61, (x1 - x0) / 2, 4, 5);
+  }
+  const tramTrack = {
+    points: [[TX0, 0, TZ], [TX1, 0, TZ], [78, 0, TZ], [86, -6, TZ], [90, -8, TZ], [-50, -8, TZ], [-44, -6, TZ], [-38, 0, TZ]],
+    loop: true, surface: [TX0, TX1], // surface run eastbound; ramps + return are inside portals / underground
+  };
+
+  // ---------- buildings: closed boxes, windows on all faces, shopfronts on street faces ----------
+  function building(x0, x1, z0, z1, h, fronts, wall) {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+    B.box(wall, cx, h / 2, cz, w, h, d);
+    B.box(M.roof, cx, h + 0.15, cz, w + 0.2, 0.3, d + 0.2);
+    const faces = [[cx, z1 + 0.03, 0, w, 'S'], [cx, z0 - 0.03, Math.PI, w, 'N'], [x1 + 0.03, cz, Math.PI / 2, d, 'E'], [x0 - 0.03, cz, -Math.PI / 2, d, 'W']];
+    for (const [fx, fz, ry, len, tag] of faces) {
+      const nx = Math.round(Math.sin(ry)), nz = Math.round(Math.cos(ry)); // outward normal
+      const cols = Math.max(1, Math.floor((len - 2) / 2.8)), step = (len - 2) / cols;
+      for (let y = 4.6; y + 1 < h - 0.8; y += 3.2) for (let i = 0; i < cols; i++) {
+        const u = -len / 2 + 1 + step * (i + 0.5);
+        B.plane(rnd() < 0.45 ? M.winLit : M.winDark, fx + u * nz, y, fz - u * nx, 1.3, 1.6, ry);
+      }
+      if (fronts.includes(tag) && len > 4) { // ground-floor shopfront + awning
+        B.plane(M.shopGlow, fx, 1.6, fz, len - 1.6, 2.4, ry);
+        const aw = awnings[Math.floor(rnd() * 3)];
+        B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
+        if (rnd() < 0.5) { // vertical neon blade sign at one end
+          const e = (len / 2 - 0.8) * (rnd() < 0.5 ? -1 : 1);
+          B.box(neons[Math.floor(rnd() * 3)], fx + e * nz + nx * 0.5, 5.5 + rnd() * 2, fz - e * nx + nz * 0.5, nz ? 0.15 : 0.9, 3.2, nz ? 0.9 : 0.15);
+        }
+      }
+    }
+    if (rnd() < 0.6) B.cyl(M.tank, cx + (rnd() - 0.5) * w * 0.5, h + 1.1, cz + (rnd() - 0.5) * d * 0.5, 1.0, 1.6);
+    if (rnd() < 0.7) B.box(M.tank, cx + (rnd() - 0.5) * w * 0.6, h + 0.6, cz + (rnd() - 0.5) * d * 0.6, 1.2, 0.6, 0.8);
+    collide(cx, h / 2, cz, w / 2, h / 2, d / 2);
+  }
+  function row(x0, x1, z0, z1, hMin, hMax, fronts) {
+    let x = x0;
+    while (x1 - x > 0.5) {
+      let w = 8 + rnd() * 8; if (x1 - x - w < 6) w = x1 - x;
+      building(x, x + w, z0, z1, hMin + rnd() * (hMax - hMin), fronts, walls[Math.floor(rnd() * walls.length)]);
+      x += w;
+    }
+  }
+  // north row (front z=22 faces the main road), split by the alley and the side street
+  row(VX0, 36, -10, 22, 12, 30, ['S']); row(40, 54, -10, 22, 12, 26, ['S', 'E']); row(74, VX1, -10, 22, 12, 30, ['S', 'W']);
+  // south block between main road (z=42) and tram street (z=52): two frontages; low near the zebra
+  row(VX0, 3.6, 42, 52, 8, 22, ['N', 'S']);
+  building(3.6, 10.9, 42, 52, 7.5, ['N'], walls[2]);           // Wing Kee's left neighbour (德昌茶莊)
+  row(44, VX1, 42, 52, 8, 22, ['N', 'S', 'W']);
+  // day row (front z=80 faces north, toward the tram street)
+  row(VX0, VX1, 80, 96, 8, 14, ['N']);
+
+  // ---------- Wing Kee (adapted from street3d.js; shop.position (18.4,0,52)) ----------
+  const shop = new THREE.Group(); shop.name = 'shop.wingkee'; shop.position.set(18.4, 0, 52); group.add(shop);
+  const SB = makeBatcher(THREE);
+  const wkWall = std('wkWall', 0x8a7f68, { roughness: 0.95 }), darkWood = std('darkWood', 0x33291e);
+  SB.box(wkWall, 0, 2.7, -5.175, 15, 5.4, 9.65);                                   // closed body z 42..51.65
+  SB.box(M.roof, 0, 5.5, -5.6, 15.2, 0.2, 9.0);
+  SB.box(M.roof, 0, 5.9, 0.6, 16, 0.18, 3.4, 0, 0.42);                              // tiled front slope
+  SB.cyl(std('ridge', 0x232a26), 0, 6.55, -0.15, 0.09, 16, Math.PI / 2);
+  const tile = std('tile', 0x3a423c);
+  for (let i = -7; i <= 7; i++) SB.box(tile, i * 1.05, 5.95, 0.62, 0.16, 0.06, 3.2, 0, 0.42);
+  const winGlow = std('wkWindow', 0xe8c88a, { emissive: 0xe8c88a, emissiveIntensity: 0.85, roughness: 0.4 });
+  SB.box(winGlow, -3.4, 1.6, -0.3, 4.6, 2.2, 0.2);
+  SB.box(darkWood, -3.4, 2.78, -0.28, 4.9, 0.16, 0.3); SB.box(darkWood, -3.4, 0.42, -0.28, 4.9, 0.16, 0.3);
+  const watch = [std('watchDark', 0x22392f, { metalness: 0.7, roughness: 0.3 }), std('watchGold', 0xd5bb96, { metalness: 0.7, roughness: 0.3 })];
+  for (let i = 0; i < 4; i++) SB.cyl(watch[i % 2], -4.9 + i * 1.05, 1.5, -0.15, 0.3, 0.08, 0, Math.PI / 2);
+  SB.box(std('doorway', 0x1e1a16), 0, 1.55, 1.3, 2.2, 3.1, 0.15);
+  SB.box(darkWood, 0, 3.25, 0.35, 5, 0.12, 2.2);                                     // porch roof
+  SB.cyl(darkWood, -1.4, 1.6, 1.28, 0.06, 3.2); SB.cyl(darkWood, 1.4, 1.6, 1.28, 0.06, 3.2);
+  SB.box(std('shutter', 0x7d8a8c, { metalness: 0.65, roughness: 0.45 }), 0, 2.95, 1.42, 2.2, 0.36, 0.3); // rolled-up shutter
+  const clockMat = std('clockFace', 0xefe3c8, { emissive: 0xefe3c8, emissiveIntensity: 0.25 });
+  SB.cyl(std('clockRim', 0x8a6d2f, { metalness: 0.8, roughness: 0.35 }), -1.9, 2.6, 1.45, 0.46, 0.08, 0, Math.PI / 2);
+  SB.cyl(clockMat, -1.9, 2.6, 1.5, 0.42, 0.06, 0, Math.PI / 2);
+  // bicycle leaning by the shop (static)
+  const bike = std('bike', 0x24382e, { metalness: 0.6, roughness: 0.4 });
+  SB.cyl(bike, -7.75, 0.34, 1.2, 0.34, 0.05, 0, Math.PI / 2); SB.cyl(bike, -6.65, 0.34, 1.2, 0.34, 0.05, 0, Math.PI / 2);
+  SB.box(bike, -7.2, 0.62, 1.2, 1.1, 0.05, 0.05);
+  // left neighbour green awning (德昌茶莊)
+  SB.box(M.awnGreen, -11.5, 3.3, 0.6, 6.4, 0.1, 1.8, 0, 0.35);
+  SB.flush(shop, 'shop.wingkee');
+  const signs = [
+    ['wkSign', 1024, 200, 0x1e2b24, false, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.35, -0.25 + 0.13, 0],
+    ['wkVert', 160, 640, 0x7e1d18, false, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 6.1, 3.4, 0.2, 0],
+    ['wkHouse', 128, 96, 0x26302a, false, signText('63', '#e8dcc0', '#26302a'), 0.55, 0.42, 2.6, 2.9, -0.1, 0],
+    ['dechang', 512, 160, 0x234534, false, signText('德昌茶莊', '#e8dcc0', '#234534'), 5.6, 1.1, -11.5, 4.1, 0.1, 0],
+  ];
+  // ---------- named signs elsewhere (legacy S5/S10 names; text only in browser) ----------
+  const dayNames = ['永泰紙鋪', '南華茶莊', '永興綢緞莊', '廣生油行', '陳記染號', '蓮香餅家'];
+  dayNames.forEach((t, i) => signs.push([`day${i}`, 512, 140, 0x2c3a2e, false, signText(t, '#efe3c8', '#2c3a2e'), 4.6, 1.2, -36 + i * 19 - 18.4, 4.6, 27.6, Math.PI]));
+  [['萬興茶樓', 16, 22.3, 0, '#3dffb0', '#0c2418'], ['新華理髮', 46, 22.3, 0, '#f0c95e', '#241a08'], ['海景旅館', 50, 41.7, Math.PI, '#ff5a3c', '#2a0f0c'],
+    ['永安藥房', 62, 41.7, Math.PI, '#f2f4ee', '#1c2422'], ['明興電器', -6, 41.7, Math.PI, '#f0c95e', '#241a08']].forEach(([t, x, z, ry, fg, bg], i) =>
+    signs.push([`neon${i}`, 180, 760, parseInt(fg.slice(1), 16), true, signText(t, fg, bg, true), 1.1, 5.2, x - 18.4, 9, z - 52, ry]));
+  const signGroup = new THREE.Group(); signGroup.name = 'district.signs'; signGroup.position.set(18.4, 0, 52); group.add(signGroup);
+  for (const [name, w, h, color, emissive, draw, sx, sy, x, y, z, ry] of signs) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.12), textMat(THREE, name, w, h, color, emissive, draw));
+    m.name = `sign.${name}`; m.position.set(x, y, z); m.rotation.y = ry;
+    (name.startsWith('wk') || name === 'dechang' ? shop : signGroup).add(m);
+  }
+  collide(18.4, 2.7, 46.825, 7.5, 2.7, 4.825);                      // Wing Kee body
+  collide(17.0, 1.6, 53.28, 0.08, 1.6, 0.08); collide(19.8, 1.6, 53.28, 0.08, 1.6, 0.08); // porch posts
+  collide(11.2, 0.5, 53.2, 0.8, 0.5, 0.15);                         // bicycle
+
+  // ---------- plaza tree, fruit stalls ----------
+  const TRX = 42, TRZ = 44;
+  B.box(M.kerb, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.66, TRZ, 3.6, 0.04, 3.6);
+  B.cyl(M.trunk, TRX, 3.5, TRZ, 0.45, 6); collide(TRX, 0.4, TRZ, 2, 0.4, 2);
+  for (const [dx, dy, dz, r] of [[0, 7.5, 0, 3.6], [-2, 6.8, 1, 2.8], [2.2, 7, -0.8, 2.9], [0.5, 9, 0.5, 2.4]]) B.sphere(M.leaf, TRX + dx, dy, TRZ + dz, r);
+  const stall = new THREE.Group(); stall.name = 'street.marketStall'; stall.position.set(18, 0, 77.5); group.add(stall);
+  const FB = makeBatcher(THREE), crate = std('crate', 0x6e5638);
+  [[10, 0.9, 'oranges', 0xe8862a, 26], [15.5, 0.9, 'apples', 0xa81e1e, 22], [21, 0.95, 'pomelos', 0xc8c25e, 20]].forEach(([x, ty, nm, col, n]) => {
+    FB.box(M.stallWood, x - 18, ty, 0, 5.4, 0.12, 1.8); FB.box(M.stallWood, x - 18, ty - 0.4, -0.85, 5.4, 0.7, 0.1);
+    const fm = std(nm, col, { roughness: 0.45 });
+    for (let i = 0; i < n; i++) {
+      const r2 = Math.floor(i / 7), c2 = (i % 7) - 3;
+      FB.sphere(fm, x - 18 + c2 * 0.34 + (rnd() - 0.5) * 0.08, ty + 0.2 + r2 * 0.2, 0.3 - rnd() * 1.1, 0.16);
+    }
+    FB.box(crate, x - 18 - 1.8, ty + 0.3, 1.0, 1.2, 0.5, 0.9);
+  });
+  FB.box(M.canopy, 0, 3.1, 0.3, 20, 0.08, 3.4, 0, -0.12);
+  FB.cyl(M.stallWood, -9.5, 1.55, -1.2, 0.05, 3.1); FB.cyl(M.stallWood, 9.5, 1.55, -1.2, 0.05, 3.1);
+  for (let i = 0; i < 5; i++) { FB.cone(M.awnRed, -7 + i * 4.2, 2.75, -0.9, 0.34, 0.4, Math.PI); FB.sphere(M.lampHead, -7 + i * 4.2, 2.57, -0.9, 0.09); }
+  FB.flush(stall, 'street.marketStall');
+  collide(18, 0.8, 78, 10, 0.8, 1.5);
+
+  // ---------- street lamps ----------
+  for (const [z, armDz] of [[25.6, 1], [38.4, -1], [66.4, -1]]) for (let x = -34; x < 80; x += 20) {
+    if ((x > 8 && x < 20) || (x > 32 && x < 44) || (z < 30 && x > 54 && x < 74)) continue;
+    B.cyl(M.pole, x, 2.6, z, 0.08, 5.2); B.box(M.pole, x, 5.15, z + armDz * 0.6, 0.06, 0.06, 1.2); B.sphere(M.lampHead, x, 5.05, z + armDz * 1.2, 0.2);
+    collide(x, 2.6, z, 0.12, 2.6, 0.12);
+  }
+
+  // ---------- signals (static poles + housings; lamp state is rendered by the signals view) ----------
+  // All cycles are 30 s and start at t=0, so phases stay synced: main cars go 0-14, main peds walk 16-27,
+  // side cars go 16-27, side peds walk 0-13, tram goes 0-16, tram crossing walks 17-28.
+  const signals = [];
+  function signal(id, kind, heads, cycle, lanes, stopLines) {
+    for (const [x, y, z] of heads) {
+      B.cyl(M.pole, x, 1.7, z, 0.07, 3.4); B.box(M.housing, x, y, z, 0.4, kind === 'car' ? 1.0 : 0.6, 0.3);
+      if (!colliders.some(c => c.center[0] === x && c.center[2] === z)) collide(x, 1.7, z, 0.12, 1.7, 0.12);
+    }
+    signals.push({ id, kind, pos: heads[0], heads, cycle, ...(lanes ? { lanes, stopLines } : {}) });
+  }
+  signal('sig.main.car', 'car', [[10, 3.2, 25.6], [18, 3.2, 38.4], [34, 3.2, 25.6], [42, 3.2, 38.4]],
+    [{ state: 'carGo', dur: 14 }, { state: 'carStop', dur: 16 }], mainLanes,
+    [{ laneId: 'main.eb.1', point: [10, 0, 27.5] }, { laneId: 'main.eb.2', point: [10, 0, 30.5] }, { laneId: 'main.eb.1', point: [34, 0, 27.5] }, { laneId: 'main.eb.2', point: [34, 0, 30.5] },
+      { laneId: 'main.wb.2', point: [42, 0, 33.5] }, { laneId: 'main.wb.1', point: [42, 0, 36.5] }, { laneId: 'main.wb.2', point: [18, 0, 33.5] }, { laneId: 'main.wb.1', point: [18, 0, 36.5] }]);
+  signal('sig.main.ped', 'ped', [[10.6, 2.6, 25.6], [17.4, 2.6, 38.4], [34.6, 2.6, 25.6], [41.4, 2.6, 38.4]],
+    [{ state: 'dont', dur: 16 }, { state: 'walk', dur: 11 }, { state: 'dont', dur: 3 }]);
+  signal('sig.side.car', 'car', [[70.4, 3.2, 15], [57.6, 3.2, 21]],
+    [{ state: 'carStop', dur: 16 }, { state: 'carGo', dur: 11 }, { state: 'carStop', dur: 3 }], ['side.sb', 'main.eb.1'],
+    [{ laneId: 'side.sb', point: [67, 0, 15] }, { laneId: 'main.eb.1', point: [61, 0, 21] }]);
+  signal('sig.side.ped', 'ped', [[57.6, 2.6, 15.6], [70.4, 2.6, 20.4]], [{ state: 'walk', dur: 13 }, { state: 'dont', dur: 17 }]);
+  signal('sig.tram.car', 'car', [[32.4, 3.2, 55.6]], [{ state: 'carGo', dur: 16 }, { state: 'carStop', dur: 14 }], ['tram'],
+    [{ laneId: 'tram', point: [32, 0, TZ] }]);
+  signal('sig.tram.ped', 'ped', [[32.4, 2.6, 66.4], [37.6, 2.6, 55.6]], [{ state: 'dont', dur: 17 }, { state: 'walk', dur: 11 }, { state: 'dont', dur: 2 }]);
+
+  B.flush(group, 'district');
+
+  // ---------- lanes (LHT: eastbound north half, westbound south half; side street sb east half) ----------
+  // No two lanes share a stretch: the eastbound kerb lane turns left up the side street (x=61), and the
+  // side street's southbound lane turns left into the freed kerb lane east of the junction.
+  const lanes = [
+    { id: 'main.eb.1', points: [[BX0, 0, 27.5], [56, 0, 27.5], [58.6, 0, 27.0], [60.4, 0, 25.6], [61, 0, 23.5], [61, 0, -20]], width: 3, speedLimit: 13.9, oneWay: true },
+    { id: 'main.eb.2', points: [[BX0, 0, 30.5], [BX1, 0, 30.5]], width: 3, speedLimit: 13.9, oneWay: true },
+    { id: 'main.wb.2', points: [[BX1, 0, 33.5], [BX0, 0, 33.5]], width: 3, speedLimit: 13.9, oneWay: true },
+    { id: 'main.wb.1', points: [[BX1, 0, 36.5], [BX0, 0, 36.5]], width: 3, speedLimit: 13.9, oneWay: true },
+    { id: 'side.sb', points: [[67, 0, -20], [67, 0, 23], [67.6, 0, 25.6], [69.4, 0, 27.0], [72, 0, 27.5], [BX1, 0, 27.5]], width: 3, speedLimit: 8.3, oneWay: true },
+  ];
+
+  // ---------- walkable mesh (2 tris per rect, CCW seen from +y) ----------
+  const positions = new Float32Array(walkRects.length * 12), indices = new Uint32Array(walkRects.length * 6);
+  walkRects.forEach(([x0, x1, z0, z1, y], i) => {
+    positions.set([x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0], i * 12);
+    const v = i * 4; indices.set([v, v + 1, v + 2, v, v + 2, v + 3], i * 6);
+  });
+  const rectPoly = ([x0, x1, z0, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+
+  return {
+    group,
+    walkable: { positions, indices },
+    lanes,
+    tramTrack,
+    crosswalks,
+    signals,
+    spawns: { pedestrians: walkRects.filter(r => r[4] === SW).map(rectPoly), vehicles: lanes.map(l => l.id) },
+    colliders,
+    anchors: {
+      'crossing.zebra': [14, 0.02, 32], zebra: [14, 0.02, 32],
+      'shop.wingkee': [18.4, 0, 52], wingkee: [18.4, 0, 52],
+      'shop.wingkee.door': [18.4, 0, 53.4], shopDoor: [18.4, 0, 53.4], wingkeeDoor: [18.4, 0, 53.4],
+      'street.tramTrack': [20, 0, TZ], tramTrack: [20, 0, TZ], tramStop: [18.4, 0, TZ], 'tram.stop': [18.4, 0, TZ],
+      'tram.portal.west': [TX0, 0, TZ], 'tram.portal.east': [TX1, 0, TZ],
+      dayrow: [14, 0, 80], alley: [38, 0, 32], alleyGap: [38, 0, 32],
+      plaza: [34, SW, 47], plazaTree: [TRX, 0, TRZ], 'street.marketStall': [18, 0, 77.5],
+    },
+  };
+}
