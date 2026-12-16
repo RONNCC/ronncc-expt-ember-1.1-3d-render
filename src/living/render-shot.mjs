@@ -1,6 +1,7 @@
 // render-shot.mjs — render a shot (src/living/shots/<name>.json) through living.html to PNG frames + mp4.
 // Usage: node render-shot.mjs --shot umbrella_crane [--res 1280x640] [--tape ./out/m1] [--out out] [--every 1]
-//        [--chrome path] [--gpu swiftshader|metal] [--port 8961] [--t0 s --t1 s]
+//        [--chrome path] [--gpu swiftshader|metal] [--port 8961] [--t0 s --t1 s] [--tod start]
+// --tod dawn|day|dusk|night|hour|HH:MM turns on deterministic time-of-day lighting (default off).
 // --t0/--t1 render only that sub-range of the shot (tape seconds, inside the shot's t0..t1); cut.mjs uses it for EDL cuts.
 // Frames: <out>/<shot>/f%04d.png (frame f at t = t0 + f/fps; existing frames are skipped, so reruns resume),
 // then ffmpeg -> <out>/<shot>/<shot>.mp4. In Docker use debian chromium (Alpine chromium lacks WebGL) + swiftshader.
@@ -52,7 +53,7 @@ try {
   await page.setViewport({ width: W, height: H });
   const pageError = new Promise((_, rej) => page.on('pageerror', (e) => { console.log('PAGEERROR', e.message); rej(e); }));
   page.on('console', (m) => { if (m.type() === 'warning' || m.type() === 'error') console.log('PAGE', m.text()); });
-  const q = new URLSearchParams({ shot: NAME, t: String(T0), res: `${W}x${H}`, ...(args.tape ? { tape: args.tape } : {}) });
+  const q = new URLSearchParams({ shot: NAME, t: String(T0), res: `${W}x${H}`, ...(args.tape ? { tape: args.tape } : {}), ...(args.tod ? { tod: args.tod } : {}) });
   await page.goto(`http://127.0.0.1:${PORT}/living.html?${q}`, { waitUntil: 'load', timeout: 120000 });
   // a throw while the player module loads means __ready never appears: fail fast instead of timing out
   await Promise.race([page.waitForFunction('window.__ready', { timeout: 300000 }), pageError]);

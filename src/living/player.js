@@ -11,6 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { evalShot } from './camera/shot.js';
+import { parseTodStart, lightingAt } from './sim/time-of-day.js';
 
 const params = new URLSearchParams(location.search);
 const FREE = params.get('free') === '1';
@@ -61,7 +62,8 @@ const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(THREE, .
 if (district) scene.add(district.group);
 
 // Night mood lights; neon spill only if the district carries no lights of its own.
-scene.add(new THREE.HemisphereLight(PAL.sky, PAL.ground, 0.55));
+const hemi = new THREE.HemisphereLight(PAL.sky, PAL.ground, 0.55);
+scene.add(hemi);
 const moon = new THREE.DirectionalLight(PAL.moon, 0.45);
 moon.position.set(-30, 40, -20);
 scene.add(moon);
@@ -87,6 +89,9 @@ if (tapeMod) {
     reader = new tapeMod.TapeReader(tape);
   } catch (e) { console.warn('no tape', e.message); }
 }
+// Time of day (?tod=<start>, or the tape's recorded tod when it has one): drives the lights,
+// background, fog and exposure from tape time. Off -> the fixed night lighting above, untouched.
+const TOD = parseTodStart(params.get('tod') ?? tape?.meta.tod);
 
 // Actor views (L3/L4/L5/signals): render from tape state only.
 const views = [];
@@ -132,6 +137,18 @@ function setTime(t) {
   for (const v of views) v.view.apply(state, curT);
   const w = state.get('weather');
   if (w) scene.fog.far = FOG_FAR - 450 * w.a[0]; // heavier rain -> thicker air
+  const L = lightingAt(curT, TOD);
+  if (L) {
+    // Deterministic time of day: pure function of tape time, so any seek gives the same frame.
+    scene.background.setHex(L.bgColor);
+    scene.fog.color.setHex(L.fogColor);
+    scene.fog.near = L.fogNear;
+    if (!w) scene.fog.far = L.fogFar; // rain already pulled the far end in above
+    hemi.color.setHex(L.hemiSkyColor); hemi.groundColor.setHex(L.hemiGroundColor); hemi.intensity = L.hemiIntensity;
+    moon.color.setHex(L.sunColor); moon.intensity = L.sunIntensity;
+    moon.position.set(...L.sunDir).multiplyScalar(60);
+    renderer.toneMappingExposure = L.exposure;
+  }
   let cam = null;
   if (shot && !(FREE && userCam)) {
     cam = evalShot(shot, curT, reader);
