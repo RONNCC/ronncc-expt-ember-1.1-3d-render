@@ -23,8 +23,40 @@ sandbox/checkpoint.sh --tag checkpoint-YYYY-MM-DD --publish   # tag defaults to 
 - Rerunning with the same tag replaces the assets (`--clobber`), refreshes the notes and deletes
   assets the new run did not make. Run it again later the same day as often as you like.
 
+- `--changed-only` re-zips and uploads only dirs whose fingerprint changed since the release's manifest
+  (new dirs count as changed). The fingerprint is the sha256 of the dir's sorted `path size mtime`
+  listing (frames excluded), stored per asset in `CHECKPOINT-MANIFEST.json`. Unchanged assets stay on
+  the release; the manifest and `SHA256SUMS` always describe the full asset set. With nothing changed
+  it prints `nothing changed` and uploads nothing. A tag with no release yet gets a full upload.
+
 Run it at the end of every working session, and before closing the laptop or losing a sandbox,
 whenever the volume holds something new (new blends, glbs, renders).
+
+## Automatic checkpoints (macOS launchd)
+
+A launchd agent `com.rghose.ember3d-checkpoint` runs `~/.ember3d/run.sh` at load and every 45 minutes
+(`StartInterval 2700`; launchd catches up after sleep). Each run keeps a clone at `~/.ember3d/repo`
+(`git pull --ff-only main`), skips quietly if Docker or the volume is missing, and runs
+`checkpoint.sh --tag checkpoint-$(date +%F) --publish --changed-only`. The first run of each day makes a
+new tag and uploads the full set (about 1 GB); later runs upload only changed dirs. A lockdir stops
+overlapping runs.
+
+```sh
+sandbox/checkpoint-schedule/install.sh               # install or update (copies run.sh, loads the agent, runs once now)
+sandbox/checkpoint-schedule/install.sh --uninstall   # remove the agent (keeps ~/.ember3d)
+launchctl print gui/$(id -u)/com.rghose.ember3d-checkpoint   # state, last exit code
+launchctl bootout gui/$(id -u)/com.rghose.ember3d-checkpoint # pause until next install.sh (or reboot/login)
+launchctl kickstart gui/$(id -u)/com.rghose.ember3d-checkpoint   # run now
+tail -f ~/.ember3d/checkpoint.log                    # run log (rotated to checkpoint.log.1 above 5 MB)
+```
+
+`~/.ember3d/launchd.log` holds launchd's own stdout/stderr. `checkpoint.sh` changes reach the job on its
+next run through the pull; `run.sh` or plist changes need `install.sh` again. The Mac must be awake and
+logged in, with Docker (OrbStack) running; otherwise a run is skipped and the next one catches up.
+
+Retention: every day adds a `checkpoint-YYYY-MM-DD` prerelease of about 1 GB and none is deleted
+automatically. Prune by hand now and then, for example tags older than 7 days:
+`gh release delete checkpoint-2026-12-01 --cleanup-tag --yes`.
 
 ## Restore one
 

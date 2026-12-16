@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template: install.sh replaces __HOME__. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.rghose.ember3d-checkpoint</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__HOME__/.ember3d/run.sh</string>
+  </array>
+  <key>StartInterval</key><integer>2700</integer>
+  <key>RunAtLoad</key><true/>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:__HOME__/.orbstack/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StandardOutPath</key><string>__HOME__/.ember3d/launchd.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/.ember3d/launchd.log</string>
+</dict>
+</plist>
