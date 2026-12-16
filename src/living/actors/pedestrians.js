@@ -197,8 +197,9 @@ export function createSystem({ count = 80 } = {}) {
 
   function init(sim, dist) {
     district = dist ?? sim.district;
-    nav = sim.navmesh ?? district.navmesh;
-    if (!nav) throw new Error('pedestrians: navmesh missing (expected sim.navmesh or district.navmesh)');
+    nav = sim.navmesh ?? district?.navmesh;
+    peds.length = 0;
+    if (!nav) { console.warn('pedestrians: no district navmesh, emitting no peds'); return; } // record.mjs may run before the district lane lands
     rng = sim.rng('pedestrians');
     yrng = sim.rng('pedestrians.yuka');
     anchors = {
@@ -229,7 +230,6 @@ export function createSystem({ count = 80 } = {}) {
       return !best || d < best.d ? { c, d } : best;
     }, null)?.c ?? null;
 
-    peds.length = 0;
     const origRandom = Math.random;
     Math.random = yrng; // yuka's MathUtils/uuid use Math.random; keep them on a seeded stream
     try {
@@ -268,6 +268,7 @@ export function createSystem({ count = 80 } = {}) {
   }
 
   function step(sim, dt) {
+    if (!peds.length) return;
     const origRandom = Math.random;
     Math.random = yrng;
     try {
