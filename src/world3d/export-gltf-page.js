@@ -2,8 +2,9 @@
 // (addScriptTag type=module; the scene's importmap resolves 'three' to the same module instance).
 // window.__exportShot(i) bakes shot cuts[i] at 30 fps into an AnimationClip, exports a binary glTF with
 // three's GLTFExporter, re-parses it with GLTFLoader as a check, and leaves the bytes in window.__glb.
-// What glTF cannot hold rides in the glTF scene's extras.ember3d (scene settings, hemisphere lights, and
-// per-frame light-intensity / material opacity / emissive tracks keyed by the file's unique names).
+// What glTF cannot hold rides in the glTF scene's extras.ember3d (scene settings, hemisphere lights, light
+// properties, and per-frame light-intensity / material opacity / emissive / texture-transform tracks keyed by
+// the file's unique names).
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -95,6 +96,8 @@ prep.renamedMaterials = uniq(mats, (m) => m.name || `${matOwner.get(m).name}_mat
 const matLabel = (m) => `${m.name || matOwner.get(m).name} (${m.type})`;
 const matUsers = mats.map(() => []);
 { const mi = new Map(mats.map((m, i) => [m, i])); objs.forEach((o, j) => { for (const m of [].concat(o.material || [])) matUsers[mi.get(m)].push(j); }); }
+// texture slots per material (map, emissiveMap, ...); their offset/rotation is sampled per frame into extras uvTracks
+const texSlots = mats.map((m) => Object.keys(m).filter((k) => m[k] && m[k].isTexture));
 // material state glTF can hold; modules animate these per frame (fades, crossfades, scrolling water)
 const MAT_KEYS = ['opacity', 'transparent', 'depthWrite', 'visible', 'emissiveIntensity'];
 const MAT_OBJ_KEYS = ['color', 'emissive'], TEX_KEYS = ['offset', 'repeat'];
@@ -137,6 +140,7 @@ window.__exportShot = async (i) => {
   // per-frame scalars glTF cannot animate; they go to extras.ember3d tracks
   const lights = []; objs.forEach((o, j) => { if (o.isLight) lights.push(j); });
   const lightI = lights.map(() => new Float32Array(N)), matOp = mats.map(() => new Float32Array(N)), matEm = mats.map(() => new Float32Array(N));
+  const uvS = texSlots.map((sl) => sl.map(() => new Float32Array(N * 3))); // per slot: offset.x, offset.y, rotation
   window.setTime((f0 + (N >> 1)) / FPS);
   const _z = new THREE.Vector3(0, 0, 1);
   for (const o of proxies.keys()) if (o.isSprite) faceQ.set(o, o.parent.getWorldQuaternion(new THREE.Quaternion()).invert()
@@ -176,6 +180,7 @@ window.__exportShot = async (i) => {
       if (!matChanged.has(m) && matSig(mat) !== mat0[m]) matChanged.add(m);
       const op = mat.visible === false ? 0 : mat.opacity ?? 1;
       matOp[m][k] = op; matEm[m][k] = mat.emissiveIntensity ?? 0;
+      texSlots[m].forEach((sl, a) => { const t = mat[sl]; if (t) { uvS[m][a][k * 3] = t.offset.x; uvS[m][a][k * 3 + 1] = t.offset.y; uvS[m][a][k * 3 + 2] = t.rotation; } });
       if (op > bestOp[m] + 1e-6 && matUsers[m].some((j) => eff[j])) { bestOp[m] = op; snap[m] = snapMat(mat); snapK[m] = k; }
     }
   }
@@ -247,6 +252,35 @@ window.__exportShot = async (i) => {
     hdrSwaps.push([o, o.material]);
     o.material = Array.isArray(o.material) ? o.material.map(fixHdr) : fixHdr(o.material);
   }
+  // three instanceColor goes to EXT_mesh_gpu_instancing _COLOR_0, which Blender 4.3's importer ignores (leaves import
+  // white): an instanced mesh is split per distinct instance colour, the colour multiplied into a material copy as three
+  // multiplies base colour by it. Bin 0 stays in the original node (same name, its material copy keeps the name); bins
+  // 1.. become identity children `<name>_c<k>` with material `<material>_c<k>`. Restored after the export.
+  const icRestore = [], icChildren = [], icMats = new Map(), icSplits = {};
+  for (const o of objs) {
+    if (!o.visible || !o.isInstancedMesh || !o.instanceColor || Array.isArray(o.material) || !o.material.color) continue;
+    const bins = new Map(), c = new THREE.Color(), mtx = new THREE.Matrix4();
+    for (let a = 0; a < o.count; a++) {
+      const key = o.getColorAt(a, c).getHex(); // 8-bit sRGB key merges near-identical colours
+      if (!bins.has(key)) bins.set(key, { color: c.clone(), at: [] });
+      bins.get(key).at.push(a);
+    }
+    if (bins.size > 32) continue; // shortcut: >32 colours keeps _COLOR_0 only; quantize if such a mesh appears
+    const src = o.material, list = [...bins.values()];
+    const matrices = list.map((b) => b.at.map((a) => o.getMatrixAt(a, mtx).clone()));
+    const copy = (k) => { const m = src.clone(); m.name = k ? `${src.name}_c${k}` : src.name; m.color.multiply(list[k].color); return m; };
+    icRestore.push([o, o.material, o.instanceMatrix, o.instanceColor, o.count]);
+    o.material = copy(0); o.instanceColor = null; o.count = list[0].at.length;
+    o.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(16 * o.count), 16);
+    matrices[0].forEach((m, a) => o.setMatrixAt(a, m));
+    for (let k = 1; k < list.length; k++) {
+      const ch = new THREE.InstancedMesh(o.geometry, copy(k), list[k].at.length); ch.name = `${o.name}_c${k}`;
+      matrices[k].forEach((m, a) => ch.setMatrixAt(a, m));
+      o.add(ch); icChildren.push(ch);
+    }
+    icMats.set(src.name, list.slice(1).map((_, k) => `${src.name}_c${k + 1}`));
+    icSplits[o.name] = list.map((b) => `#${new THREE.Color().copy(b.color).getHexString()} x${b.at.length}`);
+  }
   // glTF lights shine down node -Z; three aims directional/spot lights at a separate target object
   const lightRots = [];
   for (const o of objs) {
@@ -259,12 +293,23 @@ window.__exportShot = async (i) => {
   const exported = (j) => ever[j] && !proxies.has(objs[j]);
   const varies = (a) => a.some((x) => Math.abs(x - a[0]) > 1e-6);
   const arr = (a) => Array.from(a, r5), rgb = (c) => c.toArray().map(r5);
-  const hemiLights = [], lightTracks = {}, opacityTracks = {}, emissiveTracks = {}, additive = [];
+  const hemiLights = [], lightTracks = {}, lightProps = {}, opacityTracks = {}, emissiveTracks = {}, uvTracks = {}, additive = [];
+  const sm = renderer.shadowMap;
   lights.forEach((j, a) => {
     if (!ever[j]) return;
     const o = objs[j];
     if (o.isHemisphereLight) hemiLights.push({ name: o.name, sky: rgb(o.color), ground: rgb(o.groundColor), intensity: r5(lightI[a][0]) });
     if (varies(lightI[a])) lightTracks[o.name] = arr(lightI[a]);
+    if (!(o.isDirectionalLight || o.isPointLight || o.isSpotLight)) return;
+    const sh = o.shadow, cast = !!(o.castShadow && sm.enabled), p = { castShadow: cast, shadowRadius: r5(sh.radius), shadowMapSize: sh.mapSize.x };
+    if (o.isDirectionalLight) {
+      // PCF blurs `radius` shadow-map texels (Basic: none), a penumbra of 2·radius·texel metres at any distance; a sun
+      // of angular diameter θ gives 2·d·tan(θ/2) at occluder distance d. Matched at d = 1 m. No shadows: 0 (three's
+      // directional light is a delta direction, so highlights are sharp too).
+      const texel = (sh.camera.right - sh.camera.left) / sh.mapSize.x, rad = sm.type === THREE.BasicShadowMap ? 0 : sh.radius;
+      p.angleDeg = cast ? r5(THREE.MathUtils.radToDeg(2 * Math.atan(rad * texel))) : 0;
+    } else { p.decay = o.decay; p.distance = o.distance; } // three: distance 0 = no cutoff
+    lightProps[o.name] = p;
   });
   mats.forEach((mat, m) => {
     if (!matUsers[m].some(exported)) return;
@@ -272,13 +317,32 @@ window.__exportShot = async (i) => {
     // HDR-split materials carry emissive = colour/k at strength k, so their own emissiveIntensity does not apply
     if (mat.emissive && !hdrFixed.has(mat) && varies(matEm[m])) emissiveTracks[mat.name] = arr(matEm[m]);
     if (mat.blending === THREE.AdditiveBlending) additive.push(mat.name); // glTF has only alpha blend
+    const uv = {};
+    texSlots[m].forEach((sl, a) => {
+      const s = uvS[m][a], t = mat[sl];
+      if (!t) return;
+      let vo = false, vr = false;
+      for (let k = 1; k < N && !(vo && vr); k++) {
+        vo ||= Math.abs(s[k * 3] - s[0]) > 1e-6 || Math.abs(s[k * 3 + 1] - s[1]) > 1e-6;
+        vr ||= Math.abs(s[k * 3 + 2] - s[2]) > 1e-6;
+      }
+      if (!vo && !vr) return;
+      const offset = [], rotation = [];
+      for (let k = 0; k < N; k++) { offset.push([r5(s[k * 3]), r5(s[k * 3 + 1])]); rotation.push(r5(s[k * 3 + 2])); }
+      uv[sl] = { offset, repeat: t.repeat.toArray().map(r5), rotation: vr ? rotation : null };
+    });
+    if (hdrFixed.has(mat) && uv.map) uv.emissiveMap = uv.map; // the HDR split reuses map as emissiveMap
+    if (Object.keys(uv).length) uvTracks[mat.name] = uv;
   });
+  // instance-colour copies share every per-material track of their source material
+  for (const [nm, copies] of icMats) for (const tr of [opacityTracks, emissiveTracks, uvTracks]) if (tr[nm]) for (const c of copies) tr[c] = tr[nm];
+  for (const [nm, copies] of icMats) if (additive.includes(nm)) additive.push(...copies);
   const bg = scene.background, fog = scene.fog;
   scene.userData.ember3d = {
     fps: FPS, frame0: f0, frame1: cut.endFrame, background: bg && bg.isColor ? rgb(bg) : null,
     toneMapping: TONE[renderer.toneMapping] ?? String(renderer.toneMapping), exposure: renderer.toneMappingExposure, outputColorSpace: renderer.outputColorSpace,
     fog: !fog ? null : fog.isFogExp2 ? { type: 'exp2', color: rgb(fog.color), density: fog.density } : { type: 'linear', color: rgb(fog.color), near: fog.near, far: fog.far },
-    hemiLights, lightTracks, opacityTracks, emissiveTracks, additive, post: null,
+    hemiLights, lightTracks, lightProps, opacityTracks, emissiveTracks, uvTracks, additive, post: null,
   };
   const prevName = scene.name; scene.name = tag;
   let glb;
@@ -288,6 +352,8 @@ window.__exportShot = async (i) => {
     scene.remove(camNode); scene.name = prevName; delete scene.userData.ember3d;
     for (const [o, m] of hdrSwaps) o.material = m;
     for (const [o, q] of lightRots) o.quaternion.copy(q);
+    for (const ch of icChildren) { ch.parent.remove(ch); ch.material.dispose(); ch.dispose(); }
+    for (const [o, mat, im, ic, cnt] of icRestore) { o.material.dispose(); o.material = mat; o.instanceMatrix = im; o.instanceColor = ic; o.count = cnt; }
     for (const [m, s] of savedMats) applyMat(m, s);
     for (const s of hdrFixed.values()) s.dispose();
     objs.forEach((o, j) => { o.visible = savedVis[j]; });
@@ -328,7 +394,9 @@ window.__exportShot = async (i) => {
     fov: [...fovs], reload: { camera: !!reCam, cameraFov: reCam ? reCam.fov : null, cameraAspect: reCam ? reCam.aspect : null, clip: !!reClip, clipTracks: reClip ? reClip.tracks.length : 0, clipDuration: reClip ? reClip.duration : 0, cameraReplayMaxErr: camErr },
     hdrMaterials: [...hdrFixed.keys()].map((m) => `${matLabel(m)} x${Math.max(m.color.r, m.color.g, m.color.b).toFixed(2)}`),
     proxies: [...proxies].filter(([o]) => ever[idx.get(o)]).map(([, px]) => px.name),
-    extras: { hemiLights: hemiLights.map((h) => h.name), lightTracks: Object.keys(lightTracks), opacityTracks: Object.keys(opacityTracks), emissiveTracks: Object.keys(emissiveTracks), additive },
+    extras: { hemiLights: hemiLights.map((h) => h.name), lightTracks: Object.keys(lightTracks), lightProps: Object.keys(lightProps), opacityTracks: Object.keys(opacityTracks), emissiveTracks: Object.keys(emissiveTracks),
+      uvTracks: Object.fromEntries(Object.entries(uvTracks).map(([nm, u]) => [nm, Object.keys(u)])), additive },
+    instanceColorSplits: icSplits,
     animated, notBaked: { geometryAtT0: [...geoChanged].filter((j) => ever[j]).map((j) => objs[j].name), materialsAtPeakOpacity: [...matChanged].filter((m) => snap[m]).map((m) => `${matLabel(mats[m])} @frame ${f0 + snapK[m]}`) },
   };
 };

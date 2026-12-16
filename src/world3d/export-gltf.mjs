@@ -2,7 +2,8 @@
 // Each S<NN>.glb holds the scene as seen in that shot (everything visible at any of its frames, t0 pose),
 // a camera node Camera_S<NN> and an AnimationClip S<NN> baked at 30 fps (camera + every node whose
 // transform or visibility changes). The export itself runs in-page (export-gltf-page.js, three's GLTFExporter).
-// The glTF scene's extras.ember3d carries scene settings, hemisphere lights and per-frame light/material tracks.
+// The glTF scene's extras.ember3d carries scene settings, hemisphere lights, light properties and per-frame
+// light/material/texture-transform tracks.
 // Usage: node export-gltf.mjs [--out dir] [--shots 1,5,18] [--root dir] [--chrome path] [--gpu swiftshader|metal] [--port n]
 // Writes <out>/S<NN>.glb, <out>/index.json and <out>/export-details.json (per-shot lists for the report).
 import http from 'node:http';
@@ -83,7 +84,9 @@ for (let i = 0; i < prep.shots; i++) {
   const hemi = new Set((ex?.hemiLights || []).map((h) => h.name));
   const badKeys = !ex ? ['no extras.ember3d'] : [
     ...Object.keys(ex.lightTracks).filter((nm) => !hemi.has(nm) && (count(json.nodes, nm) !== 1 || count(lightsJ, nm) !== 1)),
-    ...[...Object.keys(ex.opacityTracks), ...Object.keys(ex.emissiveTracks), ...ex.additive].filter((nm) => count(json.materials, nm) !== 1),
+    ...Object.keys(ex.lightProps).filter((nm) => count(json.nodes, nm) !== 1 || count(lightsJ, nm) !== 1),
+    ...[...Object.keys(ex.opacityTracks), ...Object.keys(ex.emissiveTracks), ...Object.keys(ex.uvTracks), ...ex.additive].filter((nm) => count(json.materials, nm) !== 1),
+    ...Object.entries(ex.uvTracks).flatMap(([nm, u]) => Object.entries(u).filter(([, s]) => s.offset.length !== r.frame1 - r.frame0 + 1).map(([sl]) => `${nm}.${sl} length`)),
     ...r.proxies.filter((nm) => !json.nodes.some((n) => n.name === nm && n.mesh !== undefined)),
     ...(ex.background?.length === 3 && ex.toneMapping ? [] : ['background/toneMapping']),
   ];
@@ -97,7 +100,7 @@ for (let i = 0; i < prep.shots; i++) {
     badKeys, pageWarnings: [...new Set(warnings)], ok, seconds: (Date.now() - t) / 1000 };
   fs.writeFileSync(indexFile, JSON.stringify(index, null, 1));
   fs.writeFileSync(detailsFile, JSON.stringify(details, null, 1));
-  console.log(`${r.shot} ${ok ? 'OK' : 'FAIL'} ${(r.bytes / 1e6).toFixed(1)}MB nodes=${json.nodes.length} tris=${r.triangles} tracks=${r.reload.clipTracks} animated=${r.animated.length} proxies=${r.proxies.length} hemi=${r.extras.hemiLights.length} lightTr=${r.extras.lightTracks.length} opTr=${r.extras.opacityTracks.length} emTr=${r.extras.emissiveTracks.length} add=${r.extras.additive.length}${badKeys.length ? ' BAD=' + badKeys.slice(0, 5).join(',') : ''} camErr=${r.reload.cameraReplayMaxErr?.toExponential(1)} validator=${v.issues.numErrors}E/${v.issues.numWarnings}W ${((Date.now() - t) / 1000).toFixed(1)}s`);
+  console.log(`${r.shot} ${ok ? 'OK' : 'FAIL'} ${(r.bytes / 1e6).toFixed(1)}MB nodes=${json.nodes.length} tris=${r.triangles} tracks=${r.reload.clipTracks} animated=${r.animated.length} proxies=${r.proxies.length} hemi=${r.extras.hemiLights.length} lightTr=${r.extras.lightTracks.length} opTr=${r.extras.opacityTracks.length} emTr=${r.extras.emissiveTracks.length} add=${r.extras.additive.length} uvTr=${Object.keys(r.extras.uvTracks).length} lProps=${r.extras.lightProps.length} icSplit=${Object.keys(r.instanceColorSplits).length}${badKeys.length ? ' BAD=' + badKeys.slice(0, 5).join(',') : ''} camErr=${r.reload.cameraReplayMaxErr?.toExponential(1)} validator=${v.issues.numErrors}E/${v.issues.numWarnings}W ${((Date.now() - t) / 1000).toFixed(1)}s`);
 }
 await browser.close();
 server.close();
