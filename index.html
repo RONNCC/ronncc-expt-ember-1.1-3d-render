@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Twelve Steps from the Sea — 3D viewer</title>
+<style>
+  :root{--bg:#0b0e10;--card:#141b1f;--line:#2a373d;--ink:#d6e1e5;--dim:#8a9ba2;--red:#e0313f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:1080px;margin:0 auto;padding:40px 20px 64px}
+  h1{font-size:28px;margin:0 0 4px;letter-spacing:-.01em}
+  h1 i{color:var(--red);font-style:normal}
+  h2{font-size:17px;margin:0 0 6px}
+  p{margin:0 0 12px;color:var(--dim)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin:28px 0 40px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column}
+  .card ul{margin:0 0 16px;padding-left:18px;color:var(--dim);font-size:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+  a.btn,select{font:inherit;font-size:14px;border-radius:6px;padding:8px 14px;border:1px solid var(--line);background:#1c262b;color:var(--ink)}
+  a.btn{text-decoration:none;background:var(--ink);color:var(--bg);font-weight:600;border-color:var(--ink)}
+  a.btn:hover{background:#fff}
+  a.btn:focus-visible,select:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+  .films{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+  figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  video{display:block;width:100%;aspect-ratio:2/1;background:#000}
+  figcaption{padding:10px 14px;font-size:13px;color:var(--dim)}
+  figcaption b{color:var(--ink);font-weight:600}
+  footer{margin-top:40px;font-size:13px;color:var(--dim)}
+  footer a{color:var(--ink)}
+</style>
+<main>
+  <h1>Twelve Steps from the Sea <i>·</i> 3D</h1>
+  <p>Procedural three.js recreation of the night-harbour film. Both worlds run in your browser; nothing to install.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Living world</h2>
+      <p>Simulated crossing and harbour: 141 actors (pedestrians, cars, tram, ferry, props, rain), replayed from a deterministic 60 s tape.</p>
+      <ul>
+        <li>Drag to orbit, right-drag to pan, scroll to zoom</li>
+        <li>Time scrubber, play / pause</li>
+        <li>Shot dropdown (5 camera shots), copy camera key</li>
+      </ul>
+      <div class="row">
+        <select id="shot" aria-label="Start with shot">
+          <option value="">free camera</option>
+          <option selected>umbrella_crane</option><option>tram_pov</option><option>drone_overhead</option>
+          <option>taxi_follow</option><option>shopfront_dolly</option>
+        </select>
+        <a class="btn" id="living" href="living/living.html?free=1">Open living world</a>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Original film set</h2>
+      <p>The hand-built set every shot of the 122.77 s film was rendered from, with its scripted camera.</p>
+      <ul>
+        <li>S1–S18 buttons jump to each shot</li>
+        <li>Drag to take over the camera; a shot button re-locks it</li>
+      </ul>
+      <div class="row"><a class="btn" href="world3d/scene.html?free=1">Open film set</a></div>
+    </section>
+  </div>
+
+  <h2>Films</h2>
+  <p>Rendered from the film set; streamed from the repository's GitHub Releases.</p>
+  <div class="films">
+    <figure>
+      <video controls preload="metadata" src="https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/download/v2.0.0-rebuild/recreated_first60s_sandbox.mp4"></video>
+      <figcaption><b>v2.0.0 rebuild</b> · full film, 122.8 s, 25 MB</figcaption>
+    </figure>
+    <figure>
+      <video controls preload="none" src="https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/download/v1.0.0-full-film/recreated_first60s_sandbox.mp4"></video>
+      <figcaption><b>v1.0.0</b> · first full recreation, 54 MB</figcaption>
+    </figure>
+    <figure>
+      <video controls preload="none" src="https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/download/artifacts-2026-12-13/recreated_first10s.mp4"></video>
+      <figcaption><b>First 10 s</b> · high-detail opening, 36 MB</figcaption>
+    </figure>
+  </div>
+
+  <footer>Source: <a href="https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render">RONNCC/ronncc-expt-ember-1.1-3d-render</a> · <a href="build.json">build info</a></footer>
+</main>
+<script>
+  // The living player renders at a fixed size (?res=WxH); match the window it opens in.
+  const living = document.getElementById('living'), shot = document.getElementById('shot');
+  const href = () => {
+    const q = new URLSearchParams({ free: '1', res: `${innerWidth}x${innerHeight}` });
+    if (shot.value) q.set('shot', shot.value);
+    living.href = `living/living.html?${q}`;
+  };
+  shot.onchange = href; addEventListener('resize', href); href();
+</script>
+</html>

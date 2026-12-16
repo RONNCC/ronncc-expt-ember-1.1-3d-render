@@ -1,0 +1,27 @@
+{
+  "name": "tram_pov",
+  "t0": 21,
+  "t1": 31,
+  "fps": 30,
+  "res": [1280, 640],
+  "interp": "catmull",
+  "keys": [
+    {"t":21,"pos":[0,0,0],"target":[14,0.02,32],"fov":58},
+    {"t":31,"pos":[0,0,0],"target":[14,0.02,32],"fov":58}
+  ],
+  "follow": {
+    "actorId": "tram0",
+    "offset": [2.5, 3.35, -1.65],
+    "lookOffset": [8.5, 1.75, -25.65],
+    "window": 0.0667
+  },
+  "rig": {
+    "type": "pov",
+    "actor": "tram0",
+    "eyeOffset": [2.5, 3.35, -1.65],
+    "look": [6, -1.6, -24],
+    "smoothingFrames": 3,
+    "fov": 58,
+    "heading": [1, 0]
+  }
+}

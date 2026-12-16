@@ -1,0 +1,13 @@
+{
+ "commit": "5cfe601fac5735b668bcc62ebd86943de70f0e71",
+ "tapeSha256": "8aa180b9e841c33297c71ba6c0b187b78432c08cc2c49099a8e7e234c519481a",
+ "pins": {
+  "three": "0.187.0",
+  "yuka": "0.7.8",
+  "@dimforge/rapier3d-compat": "0.14.0",
+  "@recast-navigation/core": "0.39.0",
+  "@recast-navigation/generators": "0.39.0",
+  "@recast-navigation/wasm": "0.39.0"
+ },
+ "built": "2026-12-16T05:30:23.454Z"
+}
