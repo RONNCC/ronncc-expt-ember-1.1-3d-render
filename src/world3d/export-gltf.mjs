@@ -83,7 +83,7 @@ for (let i = 0; i < prep.shots; i++) {
   const hemi = new Set((ex?.hemiLights || []).map((h) => h.name));
   const badKeys = !ex ? ['no extras.ember3d'] : [
     ...Object.keys(ex.lightTracks).filter((nm) => !hemi.has(nm) && (count(json.nodes, nm) !== 1 || count(lightsJ, nm) !== 1)),
-    ...[...Object.keys(ex.opacityTracks), ...Object.keys(ex.emissiveTracks)].filter((nm) => count(json.materials, nm) !== 1),
+    ...[...Object.keys(ex.opacityTracks), ...Object.keys(ex.emissiveTracks), ...ex.additive].filter((nm) => count(json.materials, nm) !== 1),
     ...r.proxies.filter((nm) => !json.nodes.some((n) => n.name === nm && n.mesh !== undefined)),
     ...(ex.background?.length === 3 && ex.toneMapping ? [] : ['background/toneMapping']),
   ];
@@ -97,7 +97,7 @@ for (let i = 0; i < prep.shots; i++) {
     badKeys, pageWarnings: [...new Set(warnings)], ok, seconds: (Date.now() - t) / 1000 };
   fs.writeFileSync(indexFile, JSON.stringify(index, null, 1));
   fs.writeFileSync(detailsFile, JSON.stringify(details, null, 1));
-  console.log(`${r.shot} ${ok ? 'OK' : 'FAIL'} ${(r.bytes / 1e6).toFixed(1)}MB nodes=${json.nodes.length} tris=${r.triangles} tracks=${r.reload.clipTracks} animated=${r.animated.length} proxies=${r.proxies.length} hemi=${r.extras.hemiLights.length} lightTr=${r.extras.lightTracks.length} opTr=${r.extras.opacityTracks.length} emTr=${r.extras.emissiveTracks.length}${badKeys.length ? ' BAD=' + badKeys.slice(0, 5).join(',') : ''} camErr=${r.reload.cameraReplayMaxErr?.toExponential(1)} validator=${v.issues.numErrors}E/${v.issues.numWarnings}W ${((Date.now() - t) / 1000).toFixed(1)}s`);
+  console.log(`${r.shot} ${ok ? 'OK' : 'FAIL'} ${(r.bytes / 1e6).toFixed(1)}MB nodes=${json.nodes.length} tris=${r.triangles} tracks=${r.reload.clipTracks} animated=${r.animated.length} proxies=${r.proxies.length} hemi=${r.extras.hemiLights.length} lightTr=${r.extras.lightTracks.length} opTr=${r.extras.opacityTracks.length} emTr=${r.extras.emissiveTracks.length} add=${r.extras.additive.length}${badKeys.length ? ' BAD=' + badKeys.slice(0, 5).join(',') : ''} camErr=${r.reload.cameraReplayMaxErr?.toExponential(1)} validator=${v.issues.numErrors}E/${v.issues.numWarnings}W ${((Date.now() - t) / 1000).toFixed(1)}s`);
 }
 await browser.close();
 server.close();

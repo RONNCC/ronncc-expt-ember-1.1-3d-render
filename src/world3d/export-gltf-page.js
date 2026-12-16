@@ -58,7 +58,7 @@ scene.traverse((o) => {
 // original's transform, visibility and material opacity every frame; the originals are left out of the file.
 const proxies = new Map(); // original -> proxy
 const proxyMat = (src, name) => new THREE.MeshStandardMaterial({ name, color: 0x000000, emissive: src.color, emissiveMap: src.map || null,
-  map: src.map || null, transparent: true, opacity: src.opacity, depthWrite: false, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
+  map: src.map || null, transparent: true, opacity: src.opacity, depthWrite: false, side: THREE.DoubleSide, roughness: 1, metalness: 0, blending: src.blending });
 for (const o of objs.filter((x) => x.isSprite || x.isPoints)) {
   let px;
   if (o.isSprite) {
@@ -259,7 +259,7 @@ window.__exportShot = async (i) => {
   const exported = (j) => ever[j] && !proxies.has(objs[j]);
   const varies = (a) => a.some((x) => Math.abs(x - a[0]) > 1e-6);
   const arr = (a) => Array.from(a, r5), rgb = (c) => c.toArray().map(r5);
-  const hemiLights = [], lightTracks = {}, opacityTracks = {}, emissiveTracks = {};
+  const hemiLights = [], lightTracks = {}, opacityTracks = {}, emissiveTracks = {}, additive = [];
   lights.forEach((j, a) => {
     if (!ever[j]) return;
     const o = objs[j];
@@ -271,13 +271,14 @@ window.__exportShot = async (i) => {
     if (varies(matOp[m])) opacityTracks[mat.name] = arr(matOp[m]);
     // HDR-split materials carry emissive = colour/k at strength k, so their own emissiveIntensity does not apply
     if (mat.emissive && !hdrFixed.has(mat) && varies(matEm[m])) emissiveTracks[mat.name] = arr(matEm[m]);
+    if (mat.blending === THREE.AdditiveBlending) additive.push(mat.name); // glTF has only alpha blend
   });
   const bg = scene.background, fog = scene.fog;
   scene.userData.ember3d = {
     fps: FPS, frame0: f0, frame1: cut.endFrame, background: bg && bg.isColor ? rgb(bg) : null,
     toneMapping: TONE[renderer.toneMapping] ?? String(renderer.toneMapping), exposure: renderer.toneMappingExposure, outputColorSpace: renderer.outputColorSpace,
     fog: !fog ? null : fog.isFogExp2 ? { type: 'exp2', color: rgb(fog.color), density: fog.density } : { type: 'linear', color: rgb(fog.color), near: fog.near, far: fog.far },
-    hemiLights, lightTracks, opacityTracks, emissiveTracks, post: null,
+    hemiLights, lightTracks, opacityTracks, emissiveTracks, additive, post: null,
   };
   const prevName = scene.name; scene.name = tag;
   let glb;
@@ -327,7 +328,7 @@ window.__exportShot = async (i) => {
     fov: [...fovs], reload: { camera: !!reCam, cameraFov: reCam ? reCam.fov : null, cameraAspect: reCam ? reCam.aspect : null, clip: !!reClip, clipTracks: reClip ? reClip.tracks.length : 0, clipDuration: reClip ? reClip.duration : 0, cameraReplayMaxErr: camErr },
     hdrMaterials: [...hdrFixed.keys()].map((m) => `${matLabel(m)} x${Math.max(m.color.r, m.color.g, m.color.b).toFixed(2)}`),
     proxies: [...proxies].filter(([o]) => ever[idx.get(o)]).map(([, px]) => px.name),
-    extras: { hemiLights: hemiLights.map((h) => h.name), lightTracks: Object.keys(lightTracks), opacityTracks: Object.keys(opacityTracks), emissiveTracks: Object.keys(emissiveTracks) },
+    extras: { hemiLights: hemiLights.map((h) => h.name), lightTracks: Object.keys(lightTracks), opacityTracks: Object.keys(opacityTracks), emissiveTracks: Object.keys(emissiveTracks), additive },
     animated, notBaked: { geometryAtT0: [...geoChanged].filter((j) => ever[j]).map((j) => objs[j].name), materialsAtPeakOpacity: [...matChanged].filter((m) => snap[m]).map((m) => `${matLabel(mats[m])} @frame ${f0 + snapK[m]}`) },
   };
 };
