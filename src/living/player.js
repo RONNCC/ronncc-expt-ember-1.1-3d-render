@@ -15,7 +15,7 @@ import { evalShot } from './camera/shot.js';
 const params = new URLSearchParams(location.search);
 const FREE = params.get('free') === '1';
 const SEED = 1723;
-const VIEWS = ['signals', 'traffic', 'props', 'pedestrians', 'weather']; // actor modules, each optional
+const VIEWS = ['signals', 'traffic', 'ferry', 'props', 'pedestrians', 'weather']; // actor modules, each optional
 // Legacy palette (src/world3d scene.html + WORLD-CONTRACT §2): teal-slate night, warm neon, red umbrella the only saturated red.
 const PAL = { bg: 0x182228, fog: 0x1b262c, sky: 0x4f6c7a, ground: 0x10161a, moon: 0x9db4c4, neonA: 0xff4a6e, neonB: 0x3fc6d8, sodium: 0xffc98a };
 
@@ -47,14 +47,17 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PAL.bg);
-const FOG_BASE = 0.010;
-scene.fog = new THREE.FogExp2(PAL.fog, FOG_BASE);
-const camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 1500);
+// Linear fog from 150 m so the harbour skyline (~450-660 m north) still reads; rain pulls the far end in.
+const FOG_NEAR = 150, FOG_FAR = 900;
+scene.fog = new THREE.Fog(PAL.fog, FOG_NEAR, FOG_FAR);
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 900);
 camera.position.set(14, 6, 10);
 
-// District (L2): static meshes.
-const districtMod = await tryImport('./district/crossing.js');
-const district = districtMod ? districtMod.buildDistrict(THREE, { seed: SEED }) : null;
+// Districts (L2 crossing + harbour) merged via district/merge.js when present; else crossing alone.
+const [crossingMod, harbourMod, mergeMod] = await Promise.all(
+  ['./district/crossing.js', './district/harbour.js', './district/merge.js'].map(tryImport));
+const parts = [crossingMod, harbourMod].filter(Boolean).map((m) => m.buildDistrict(THREE, { seed: SEED }));
+const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(...parts) : parts[0] ?? null;
 if (district) scene.add(district.group);
 
 // Night mood lights; neon spill only if the district carries no lights of its own.
@@ -125,9 +128,10 @@ const hud = document.getElementById('hud');
 function setTime(t) {
   curT = Math.min(duration, Math.max(0, +t || 0));
   const state = reader ? reader.at(curT) : new Map();
+  district?.update?.(curT); // closed-form water/ferris wheel, seek-safe
   for (const v of views) v.view.apply(state, curT);
   const w = state.get('weather');
-  if (w) scene.fog.density = FOG_BASE + 0.012 * w.a[0]; // heavier rain -> thicker air
+  if (w) scene.fog.far = FOG_FAR - 450 * w.a[0]; // heavier rain -> thicker air
   let cam = null;
   if (shot && !(FREE && userCam)) {
     cam = evalShot(shot, curT, reader);
