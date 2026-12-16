@@ -1,7 +1,9 @@
 // Tape: fixed-rate actor state samples, Float32 frames×actors×11 (pos3,quat4,a4).
+import { todMeta } from './time-of-day.js';
+
 export const STRIDE = 11;
 
-export async function record(sim, { fps = 30, seconds = 60 } = {}) {
+export async function record(sim, { fps = 30, seconds = 60, tod = null } = {}) {
   const frames = Math.round(fps * seconds);
   const stepsPer = Math.round(1 / fps / sim.dt);
   const actors = {};
@@ -27,7 +29,10 @@ export async function record(sim, { fps = 30, seconds = 60 } = {}) {
       data.set(e.pos, o); data.set(e.quat ?? [0, 0, 0, 1], o + 3); data.set(e.a ?? [0, 0, 0, 0], o + 7);
     }
   });
-  return { meta: { version: 1, seed: sim.seed, dt: sim.dt, fps, frames, seconds, ids, actors }, data };
+  // tod: parsed start hour (or null). Meta-only: when null the meta is byte-identical to legacy.
+  const meta = { version: 1, seed: sim.seed, dt: sim.dt, fps, frames, seconds, ids, actors };
+  if (tod != null) meta.tod = todMeta(tod);
+  return { meta, data };
 }
 
 export async function saveTape(tape, basePath) {
