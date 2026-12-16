@@ -60,13 +60,17 @@ function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
   const lights = []; scene.traverse((o) => { if (o.isLight && !o.isHemisphereLight) lights.push(o); });
   const lt = new Map(lights.map((l) => [l, []]));
   const op = new Map(mats.map((m) => [m, []])), em = new Map(mats.map((m) => [m, []]));
+  // glTF directional/spot lights shine down local −Z; three aims them via .target instead, so bake the
+  // aim into the node rotation every frame (Object3D.lookAt on a light points −Z at the target).
+  const aimed = lights.filter((l) => l.target), tw = new THREE.Vector3();
+  const aim = () => { scene.updateMatrixWorld(true); for (const l of aimed) l.lookAt(l.target.getWorldPosition(tw)); scene.updateMatrixWorld(true); };
   const fmid = Math.round((f0 + f1) / 2), midQ = new THREE.Quaternion();
   const nodes = []; scene.traverse((o) => { if (o !== scene && o !== cam) nodes.push(o); });
   const rec = new Map(nodes.map((o) => [o, { p: [], q: [], s: [] }]));
   const cp = [], cq = [], times = [];
   const v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   for (let f = f0; f <= f1; f++) {
-    stepTo(f / FPS);
+    stepTo(f / FPS); aim();
     scene.updateMatrixWorld(true); srcCam.updateMatrixWorld(true);
     times.push((f - f0) / FPS);
     srcCam.matrixWorld.decompose(v, q, s); cp.push(...v.toArray()); cq.push(...q.toArray());
@@ -93,7 +97,7 @@ function bake({ scene, stepTo, srcCam, tag, f0, f1 }) {
     if (moved(r.s, 3)) { tracks.push(new THREE.VectorKeyframeTrack(o.name + '.scale', times, r.s)); any = true; }
     animated += any;
   }
-  stepTo(f0 / FPS); srcCam.updateMatrixWorld(true); // static state = first frame of the shot
+  stepTo(f0 / FPS); aim(); srcCam.updateMatrixWorld(true); // static state = first frame of the shot
   srcCam.matrixWorld.decompose(cam.position, cam.quaternion, s);
   // Sprites: glTF has none → camera-facing quad (facing = camera at shot mid-frame), emissive + alpha.
   const sprites = []; scene.traverse((o) => { if (o.isSprite) sprites.push(o); });

@@ -23,7 +23,8 @@ docker run --rm --cpus 4 --memory 6g --shm-size 1g -v ember3d-restore:/restore e
 - Units meters, Y-up. Names: three names kept; unnamed nodes are named `<parent>_<Type><index>`, deduped.
 - All scene materials are MeshStandard/Physical/Basic, so no conversion was needed. CanvasTextures
   are embedded as PNG. Rain streaks and splash rings are `InstancedMesh` → `EXT_mesh_gpu_instancing`.
-  Lights exported via `KHR_lights_punctual`.
+  Lights exported via `KHR_lights_punctual`; directional/spot nodes are rotated every frame so local −Z
+  points at their three `.target` world position (glTF has no target).
 - Each file is reloaded with `GLTFLoader` in the same run; the run fails unless triangles > 0 and the
   camera and clip are present.
 
