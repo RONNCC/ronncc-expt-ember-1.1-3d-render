@@ -1,6 +1,7 @@
 // render-shot.mjs — render a shot (src/living/shots/<name>.json) through living.html to PNG frames + mp4.
 // Usage: node render-shot.mjs --shot umbrella_crane [--res 1280x640] [--tape ./out/m1] [--out out] [--every 1]
-//        [--chrome path] [--gpu swiftshader|metal] [--port 8961]
+//        [--chrome path] [--gpu swiftshader|metal] [--port 8961] [--t0 s --t1 s]
+// --t0/--t1 render only that sub-range of the shot (tape seconds, inside the shot's t0..t1); cut.mjs uses it for EDL cuts.
 // Frames: <out>/<shot>/f%04d.png (frame f at t = t0 + f/fps; existing frames are skipped, so reruns resume),
 // then ffmpeg -> <out>/<shot>/<shot>.mp4. In Docker use debian chromium (Alpine chromium lacks WebGL) + swiftshader.
 import http from 'node:http';
@@ -9,7 +10,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { frameCount } from './camera/shot.js';
 
 const CHROMES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm' };
@@ -29,6 +29,8 @@ const PORT = Number(args.port || 8961);
 const GPU = args.gpu || (process.platform === 'darwin' ? 'metal' : 'swiftshader');
 const CHROME = args.chrome || CHROMES.find((p) => fs.existsSync(p));
 const FPS = shot.fps || 30;
+const T0 = Number(args.t0 ?? shot.t0), T1 = Number(args.t1 ?? shot.t1);
+if (!(T0 >= shot.t0 && T1 <= shot.t1 && T1 > T0)) throw new Error(`--t0/--t1 ${T0}..${T1} outside shot ${shot.t0}..${shot.t1}`);
 fs.mkdirSync(OUT, { recursive: true });
 
 const server = http.createServer((req, res) => {
@@ -50,13 +52,13 @@ try {
   await page.setViewport({ width: W, height: H });
   const pageError = new Promise((_, rej) => page.on('pageerror', (e) => { console.log('PAGEERROR', e.message); rej(e); }));
   page.on('console', (m) => { if (m.type() === 'warning' || m.type() === 'error') console.log('PAGE', m.text()); });
-  const q = new URLSearchParams({ shot: NAME, t: String(shot.t0), res: `${W}x${H}`, ...(args.tape ? { tape: args.tape } : {}) });
+  const q = new URLSearchParams({ shot: NAME, t: String(T0), res: `${W}x${H}`, ...(args.tape ? { tape: args.tape } : {}) });
   await page.goto(`http://127.0.0.1:${PORT}/living.html?${q}`, { waitUntil: 'load', timeout: 120000 });
   // a throw while the player module loads means __ready never appears: fail fast instead of timing out
   await Promise.race([page.waitForFunction('window.__ready', { timeout: 300000 }), pageError]);
   await page.evaluate(() => window.__ready);
 
-  const N = frameCount(shot), t0 = Date.now();
+  const N = Math.round((T1 - T0) * FPS), t0 = Date.now();
   console.log(`rendering ${NAME} ${N} frames ${W}x${H} -> ${OUT}`);
   for (let f = 0; f < N; f += EVERY) {
     const file = path.join(OUT, `f${String(f).padStart(4, '0')}.png`);
@@ -68,7 +70,7 @@ try {
       let s = '';
       for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       return btoa(s);
-    }, shot.t0 + f / FPS);
+    }, T0 + f / FPS);
     fs.writeFileSync(file, Buffer.from(b64, 'base64'));
     if (f % 60 === 0) console.log(`f${f}/${N} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   }
