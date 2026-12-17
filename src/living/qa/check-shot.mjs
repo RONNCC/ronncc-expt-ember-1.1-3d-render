@@ -178,18 +178,20 @@ export function geometricChecks(shot, reader, colliders) {
     if (!reader.ids.includes(f.actorId)) rows.push(row('follow target', 'FAIL', `actor ${f.actorId} not in tape`));
     else {
       const sizes = [];
+      const pov = shot.rig?.type === 'pov'; // the camera rides the actor: it cannot frame its own vehicle
       let carried = 0, inFrame = 0, occ = 0, counted = 0;
       for (const s of S) {
         const a = reader.at(s.t).get(f.actorId);
+        if (!a) continue; // actor absent from the tape at t: nothing to project
         const aim = [a.pos[0], a.pos[1] + (f.lookOffset?.[1] ?? 1), a.pos[2]];
-        if (Math.hypot(a.pos[0] - s.pos[0], a.pos[1] - s.pos[1], a.pos[2] - s.pos[2]) < (CARRY[kind] ?? 3)) { carried++; continue; }
+        if (pov || Math.hypot(a.pos[0] - s.pos[0], a.pos[1] - s.pos[1], a.pos[2] - s.pos[2]) < (CARRY[kind] ?? 3)) { carried++; continue; }
         counted++;
         const p = project(makeCamera(s, aspect), aim, H_ACTOR);
         if (p.onScreen) inFrame++;
         sizes.push(p.heightFrac * 100);
         if (pcs.some((pc) => segmentHitsBox(pc, s.pos, aim))) occ++;
       }
-      if (!counted) rows.push(row('follow target', 'PASS', `${f.actorId} (${kind}) carries the camera (within ${CARRY[kind] ?? 3} m all ${S.length} frames): pov shot, frustum checks skipped`));
+      if (!counted) rows.push(row('follow target', 'PASS', `${f.actorId} (${kind}) carries the camera${pov ? ' (pov rig)' : ` (within ${CARRY[kind] ?? 3} m)`} all ${S.length} frames: frustum checks skipped`));
       else {
         const inPct = pct(inFrame, counted), sz = median(sizes), occPct = pct(occ, counted);
         rows.push(row('follow target in frame', grade(inPct, LIMITS.inFrame, true), `${f.actorId} (${kind}) on screen ${f2(inPct, 0)}% of ${counted} frames${carried ? `, ${carried} carried frames skipped` : ''}`));

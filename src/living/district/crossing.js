@@ -120,7 +120,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     rail: std('rail', 0x9aa0a6, { roughness: 0.3, metalness: 0.85 }),
     zebra: std('zebra', 0x8a7a3f, { roughness: 0.5 }),               // wet ochre (film S2 palette)
     paint: std('paint', 0xbfc2bc, { roughness: 0.5 }),
-    roof: std('roof', 0x2c332e),
+    roof: std('roof', 0x4b5450),
     tank: std('tank', 0x4a504c, { metalness: 0.3 }),
     winLit: std('winLit', 0xe8c88a, { emissive: 0xe8c88a, emissiveIntensity: 0.9, roughness: 0.4 }),
     winDim: std('winDim', 0xc0964e, { emissive: 0xc0964e, emissiveIntensity: 0.45, roughness: 0.4 }),
