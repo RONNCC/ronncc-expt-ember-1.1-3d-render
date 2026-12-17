@@ -407,7 +407,8 @@ export function createView(THREE, district, meta) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(r * 1.1, r * 0.25, w * 1.02), hub); pivot.add(h); // spoke bar shows the spin
     list.push(pivot);
   };
-  const varMats = VARIANTS.map((V) => ({ body: std(V.body, { roughness: 0.35, metalness: 0.4 }), roof: std(V.roof, { roughness: 0.35, metalness: 0.4 }) }));
+  // metalness 0.1: there is no env map, so metallic body/roof faces had no diffuse term and read as flat slabs
+  const varMats = VARIANTS.map((V) => ({ body: std(V.body, { roughness: 0.35, metalness: 0.1 }), roof: std(V.roof, { roughness: 0.35, metalness: 0.1 }) }));
 
   function buildCar(variant) {
     const V = VARIANTS[variant], M = varMats[variant], L = V.len, W = V.wid, H = V.h;
@@ -461,7 +462,7 @@ export function createView(THREE, district, meta) {
     for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W, cream, x, 2.5, 0);
     box(g, L + 0.3, 0.22, W + 0.25, roofMat, 0, 4.15, 0);
     for (const sd of [1, -1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, L, 10), roofMat); c.rotation.z = Math.PI / 2; c.position.set(0, 4.1, sd * (W / 2 - 0.05)); g.add(c); }
-    for (const y of [2.05, 3.35]) { const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), tGlass); cab.position.set(L / 2 + 0.08, y, 0); cab.rotation.y = Math.PI / 2; g.add(cab); }
+    for (const [ex, ry] of [[L / 2 + 0.08, Math.PI / 2], [-L / 2 - 0.08, -Math.PI / 2]]) for (const y of [2.05, 3.35]) { const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), tGlass); cab.position.set(ex, y, 0); cab.rotation.y = ry; g.add(cab); } // front cab + rear glazing
     for (const dz of [-0.75, 0.75]) {
       const hl = new THREE.Mesh(new THREE.CircleGeometry(0.14, 12), headMat); hl.position.set(L / 2 + 0.09, 1.3, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
     }

@@ -410,7 +410,8 @@ export function createView(THREE, district, tapeMeta) {
     shaft: new THREE.CylinderGeometry(0.012, 0.012, 1, 4).translate(0, 0.5, 0),
   };
   const mk = (geo, name, count, mat) => {
-    const m = new THREE.InstancedMesh(geo, mat ?? new THREE.MeshStandardMaterial({ roughness: 0.85 }), count);
+    // emissive floor: coat/pants albedos (sRGB luma 26..111) crush to near-black under the night rig
+    const m = new THREE.InstancedMesh(geo, mat ?? new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0x141a20 }), count);
     m.name = `ped_${name}`;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false; // instances span the district
