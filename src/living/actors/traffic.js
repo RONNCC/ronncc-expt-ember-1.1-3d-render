@@ -407,7 +407,8 @@ export function createView(THREE, district, meta) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(r * 1.1, r * 0.25, w * 1.02), hub); pivot.add(h); // spoke bar shows the spin
     list.push(pivot);
   };
-  const varMats = VARIANTS.map((V) => ({ body: std(V.body, { roughness: 0.35, metalness: 0.4 }), roof: std(V.roof, { roughness: 0.35, metalness: 0.4 }) }));
+  // metalness 0.1: there is no env map, so metallic body/roof faces had no diffuse term and read as flat slabs
+  const varMats = VARIANTS.map((V) => ({ body: std(V.body, { roughness: 0.35, metalness: 0.1 }), roof: std(V.roof, { roughness: 0.35, metalness: 0.1 }) }));
 
   function buildCar(variant) {
     const V = VARIANTS[variant], M = varMats[variant], L = V.len, W = V.wid, H = V.h;
