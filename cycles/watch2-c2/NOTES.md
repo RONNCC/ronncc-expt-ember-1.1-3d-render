@@ -18,3 +18,15 @@ missing actor is skipped instead of thrown.
 
 After: `### m2_driver_view - PASS`, `### tram_pov - PASS` (detail `carries the camera (pov rig) all N frames: frustum checks skipped`).
 Remaining in the full run: `m2_wide_establish FAIL` (camera key inside a building at t=14.07), `m2_stopline_low WARN` (38% occluded).
+
+## Fix 3 - m2_wide_establish camera inside the north-row wall
+
+`src/living/shots/m2_wide_establish.json`: keys `pos [24, 2.6, 22]` -> `[24, 2.6, 23.5]`. The north row front is z=22, so the camera sat on (and 8 frames inside) the building box at (29.8, 13.7, 6) half 6.2x13.7x16 (z up to 22).
+
+```sh
+node qa/check-shot.mjs shots/m2_wide_establish.json --tape out/m1/m1
+node render-shot.mjs --shot m2_wide_establish --t0 14 --t1 14.1 --every 1 --res 1280x640 --tape out/m1/m1 --out /renders/c3_we_before_main   # before (stash)
+node render-shot.mjs --shot m2_wide_establish --t0 14 --t1 14.1 --every 1 --res 1280x640 --tape out/m1/m1 --out /renders/c3_we_before        # after
+```
+
+Before: `camera inside collider FAIL 8 frames`, right third of f2 is a black wall (inside the box). After: `PASS 0 frames`, min clearance 1.5 m; the right side now shows the shopfront row and street.
