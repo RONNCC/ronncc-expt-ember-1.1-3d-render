@@ -6,8 +6,8 @@
   "res": [1280, 640],
   "interp": "catmull",
   "keys": [
-    {"t": 21, "pos": [16.8, 0.45, 41], "target": [14, 1.2, 30], "fov": 44},
-    {"t": 30, "pos": [16.8, 0.45, 41], "target": [14, 1.2, 30], "fov": 44}
+    {"t": 21, "pos": [22, 1.0, 39], "target": [14.4, 1.1, 35], "fov": 44},
+    {"t": 30, "pos": [22, 1.0, 39], "target": [14.4, 1.1, 35], "fov": 44}
   ],
   "follow": {"actorId": "ped_hero", "lookOffset": [0, 1.2, 0], "window": 0.6},
   "dof": {"focusDist": "follow", "fstop": 2.8}
