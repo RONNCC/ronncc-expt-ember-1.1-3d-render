@@ -7,9 +7,9 @@
 
 // Night reuses the legacy player palette (PAL in player.js), so tod=night ~= the default look.
 export const TOD_STOPS = {
-  night: { hour: 0, sunElevationDeg: -18, sunAzimuthDeg: 0, sunColor: 0x9db4c4, sunIntensity: 0.45,
-    bgColor: 0x182228, fogColor: 0x1b262c, fogNear: 150, fogFar: 900,
-    hemiSkyColor: 0x4f6c7a, hemiGroundColor: 0x10161a, hemiIntensity: 0.55, exposure: 1.25 },
+  night: { hour: 0, sunElevationDeg: -18, sunAzimuthDeg: 0, sunColor: 0x9db4c4, sunIntensity: 0.6,
+    bgColor: 0x0e161b, fogColor: 0x151f26, fogNear: 220, fogFar: 900,
+    hemiSkyColor: 0x6f93a3, hemiGroundColor: 0x232c31, hemiIntensity: 0.9, exposure: 1.25 },
   dawn: { hour: 6, sunElevationDeg: 4, sunAzimuthDeg: 90, sunColor: 0xffb37a, sunIntensity: 1.2,
     bgColor: 0x6b5458, fogColor: 0x8a6f66, fogNear: 120, fogFar: 700,
     hemiSkyColor: 0x8fa3b0, hemiGroundColor: 0x2a2422, hemiIntensity: 0.7, exposure: 1.15 },
