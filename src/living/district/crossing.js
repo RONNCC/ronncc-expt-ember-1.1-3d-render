@@ -61,7 +61,7 @@ function makeBatcher(THREE) {
     box: (mat, x, y, z, sx, sy, sz, ry, rx, rz) => add('box', mat, x, y, z, sx, sy, sz, ry, rx, rz),
     plane: (mat, x, y, z, sx, sy, ry, rx) => add('plane', mat, x, y, z, sx, sy, 1, ry, rx),
     cyl: (mat, x, y, z, r, h, rz = 0, rx = 0) => add('cyl', mat, x, y, z, r * 2, h, r * 2, 0, rx, rz),
-    sphere: (mat, x, y, z, r) => add('sphere', mat, x, y, z, r * 2, r * 2, r * 2),
+    sphere: (mat, x, y, z, r, ry = r, rz = r) => add('sphere', mat, x, y, z, r * 2, ry * 2, rz * 2),
     cone: (mat, x, y, z, r, h, rx = 0) => add('cone', mat, x, y, z, r * 2, h, r * 2, 0, rx),
     flush,
   };
@@ -294,7 +294,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   SB.box(darkWood, -3.4, 2.78, -0.28, 4.9, 0.16, 0.3); SB.box(darkWood, -3.4, 0.42, -0.28, 4.9, 0.16, 0.3);
   const watch = [std('watchDark', 0x22392f, { metalness: 0.7, roughness: 0.3 }), std('watchGold', 0xd5bb96, { metalness: 0.7, roughness: 0.3 })];
   for (let i = 0; i < 4; i++) SB.cyl(watch[i % 2], -4.9 + i * 1.05, 1.5, -0.15, 0.3, 0.08, 0, Math.PI / 2);
-  SB.box(std('doorway', 0x1e1a16), 0, 1.55, 1.3, 2.2, 3.1, 0.15);
+  // Recessed door: dark leaf 0.05 behind the facade, lighter jambs/head framing it, small handle.
+  SB.box(std('doorway', 0x1e1a16), 0, 1.55, 1.25, 1.9, 2.9, 0.1);
+  const jamb = std('jamb', 0x6a563e, { roughness: 0.85 });
+  SB.box(jamb, -1.0, 1.55, 1.32, 0.1, 3.1, 0.16); SB.box(jamb, 1.0, 1.55, 1.32, 0.1, 3.1, 0.16); SB.box(jamb, 0, 3.1, 1.32, 2.1, 0.1, 0.16);
+  SB.sphere(std('handle', 0xb89858, { metalness: 0.8, roughness: 0.3 }), 0.72, 1.5, 1.34, 0.06);
   SB.box(darkWood, 0, 3.25, 0.35, 5, 0.12, 2.2);                                     // porch roof
   SB.cyl(darkWood, -1.4, 1.6, 1.28, 0.06, 3.2); SB.cyl(darkWood, 1.4, 1.6, 1.28, 0.06, 3.2);
   SB.box(std('shutter', 0x7d8a8c, { metalness: 0.65, roughness: 0.45 }), 0, 2.95, 1.42, 2.2, 0.36, 0.3); // rolled-up shutter
@@ -334,9 +338,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // ---------- plaza tree, fruit stalls ----------
   const TRX = 42, TRZ = 44;
-  B.box(M.kerb, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.66, TRZ, 3.6, 0.04, 3.6);
-  B.cyl(M.trunk, TRX, 3.5, TRZ, 0.45, 6); collide(TRX, 0.4, TRZ, 2, 0.4, 2);
-  for (const [dx, dy, dz, r] of [[0, 7.5, 0, 3.6], [-2, 6.8, 1, 2.8], [2.2, 7, -0.8, 2.9], [0.5, 9, 0.5, 2.4]]) B.sphere(M.leaf, TRX + dx, dy, TRZ + dz, r);
+  B.box(M.kerb, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); // soil below the planter rim
+  B.cyl(M.trunk, TRX, 3.35, TRZ, 0.45, 6.2); collide(TRX, 0.4, TRZ, 2, 0.4, 2); // base 0.25 below the planter top, so the trunk seats in it
+  // One ellipsoid crown, shifted west and kept inside x <= 44: the block fronting the plaza starts there, 2 m from
+  // the trunk, and overlapping blobs both sliced through it and showed seams where their shells crossed.
+  B.sphere(M.leaf, TRX - 0.6, 6.9, TRZ, 2.3, 1.7, 2.3);
   const stall = new THREE.Group(); stall.name = 'street.marketStall'; stall.position.set(18, 0, 77.5); group.add(stall);
   const FB = makeBatcher(THREE), crate = std('crate', 0x6e5638);
   [[10, 0.9, 'oranges', 0xe8862a, 26], [15.5, 0.9, 'apples', 0xa81e1e, 22], [21, 0.95, 'pomelos', 0xc8c25e, 20]].forEach(([x, ty, nm, col, n]) => {
