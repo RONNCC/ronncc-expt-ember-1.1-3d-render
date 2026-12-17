@@ -32,25 +32,53 @@ export function waveHeight(x, z, t) {
 }
 
 // Lit-window canvas texture in the browser; null in node (record.mjs builds headless).
+// Tiled via RepeatWrapping: callers scale UVs (windowUv / scaleBoxUv) so windows keep their size at any range.
+const TILE_X = 24, TILE_Y = 64;   // metres covered by one texture tile (12 columns x 32 rows)
 function windowTex(THREE, rng, lit) {
   if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+  const W = 512, H = 1024, cols = 12, rows = 32;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, 128, 256);
-  for (let r = 0; r < 26; r++) for (let col = 0; col < 10; col++) {
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const cw = W / cols, ch = H / rows;
+  for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
     if (rng() >= lit) continue;
     const p = rng();
     g.fillStyle = p < 0.6 ? '#F2D492' : p < 0.9 ? '#C8A06A' : '#E8EEF2';
     g.globalAlpha = 0.55 + rng() * 0.45;
-    g.fillRect(col * 12.8 + 1.5, r * 9.8 + 2, 9.8, 5.8);
+    g.fillRect(col * cw + cw * 0.12, r * ch + ch * 0.2, cw * 0.76, ch * 0.6);
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;   // clamped to the renderer's max at upload
+  t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
+}
+
+// Scale a plane's UVs so one tile covers w x h metres.
+export function windowUv(geo, w, h) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / TILE_X, uv.getY(i) * h / TILE_Y);
+  uv.needsUpdate = true;
+  return geo;
+}
+
+// BoxGeometry faces are px nx py ny pz nz, 4 verts each: scale each face's UVs by its real-world span.
+export function scaleBoxUv(geo, w, h, d) {
+  const uv = geo.attributes.uv, span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) {
+    const i = f * 4 + k;
+    uv.setXY(i, uv.getX(i) * span[f][0] / TILE_X, uv.getY(i) * span[f][1] / TILE_Y);
+  }
+  uv.needsUpdate = true;
+  return geo;
 }
 export function windowMat(THREE, rng, color, lit, intensity) {
   const map = windowTex(THREE, rng, lit);
   // Headless: no canvas, so a dim uniform glow stands in for the window grid.
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0.1, emissive: map ? 0xffffff : 0xc8a06a, emissiveMap: map, emissiveIntensity: map ? intensity : intensity * 0.15 });
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0.1, emissive: map ? 0xffffff : 0xc8a06a, emissiveMap: map, emissiveIntensity: map ? intensity : intensity * 0.15 });
+  m.userData.tiled = !!map;   // add() then scales each face's UVs to its real-world span
+  return m;
 }
 
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
@@ -59,6 +87,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const box = new THREE.BoxGeometry(1, 1, 1);
   const std = (color, o) => new THREE.MeshStandardMaterial({ color, ...o });
   const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, ry = 0) => {
+    if (mat.userData.tiled) scaleBoxUv(geo === box ? new THREE.BoxGeometry(1, 1, 1) : geo, sx, sy, sz);
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry;
     m.matrixAutoUpdate = false; m.updateMatrix(); group.add(m); return m;
   };

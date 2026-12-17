@@ -1,7 +1,7 @@
 // Ferry: kind 'ferry', one boat on a closed loop between the harbour's two pier berths, with dwell.
 // State is a pure function of t (cubic Bezier legs, smoothstep timing) so tape + view are seekable.
 // a: a0 wake intensity 0..1, a1 bob phase (rad), a2 variant, a3 0.
-import { BERTHS, FERRY, windowMat } from '../district/harbour.js';
+import { BERTHS, FERRY, windowMat, windowUv } from '../district/harbour.js';
 
 const ID = 'ferry.0';
 export const DWELL = 6, LEG = 26, PERIOD = 2 * (DWELL + LEG);   // 64 s loop
@@ -68,16 +68,16 @@ export function createView(THREE, district, tapeMeta) {
   part(hull, -3 * s, 1.5, 0, 50 * s, 5, FERRY.beam);
   part(hull, 22 * s, 1.3, 0, 7, 4.2, 7, Math.PI / 4);   // bow wedge
   part(std(0xd8d5c4, { roughness: 0.6 }), -4 * s, 5.6, 0, 38 * s, 3.4, FERRY.beam - 1.6);
-  part(std(0xb9b4a4, { roughness: 0.6 }), -5 * s, 8.6, 0, 26 * s, 2.6, FERRY.beam - 3);
-  const win = windowMat(THREE, rng, 0x201a10, 0.85, 2.2);
+  part(std(0xb9b4a4, { roughness: 0.6 }), -5 * s, 8.7, 0, 26 * s, 2.6, FERRY.beam - 3);   // 8.6 put its bottom face exactly on the deck below (z-fight)
+  const win = windowMat(THREE, rng, 0x201a10, 0.85, 0.9);
   win.emissive.set(0xf2d492);
   for (const z of [1, -1]) {
-    const w1 = new THREE.Mesh(new THREE.PlaneGeometry(36 * s, 2.2), win); w1.position.set(-4 * s, 5.8, z * (FERRY.beam / 2 - 0.75)); if (z < 0) w1.rotation.y = Math.PI; boat.add(w1);
-    const w2 = new THREE.Mesh(new THREE.PlaneGeometry(24 * s, 1.8), win); w2.position.set(-5 * s, 8.8, z * (FERRY.beam / 2 - 1.45)); if (z < 0) w2.rotation.y = Math.PI; boat.add(w2);
+    const w1 = new THREE.Mesh(windowUv(new THREE.PlaneGeometry(36 * s, 2.2), 36 * s, 2.2), win); w1.position.set(-4 * s, 5.8, z * (FERRY.beam / 2 - 0.55)); if (z < 0) w1.rotation.y = Math.PI; boat.add(w1);
+    const w2 = new THREE.Mesh(windowUv(new THREE.PlaneGeometry(24 * s, 1.8), 24 * s, 1.8), win); w2.position.set(-5 * s, 8.8, z * (FERRY.beam / 2 - 1.25)); if (z < 0) w2.rotation.y = Math.PI; boat.add(w2);
   }
   const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 5, 14), std(0x14181a, { roughness: 0.5 }));
   funnel.position.set(-14 * s, 12, 0); boat.add(funnel);
-  const light = new THREE.PointLight(0xf2d492, 60, 30, 1.8); light.position.set(0, 9, 0); boat.add(light);
+  const light = new THREE.PointLight(0xf2d492, 12, 24, 2); light.position.set(0, 11.5, 0); boat.add(light); // above the decks: at y 9 it sat inside the upper deck and blew out the white hull sides
   // Wake: foam strip behind the stern plus two bow waves; opacity/length from a0.
   const foam = new THREE.MeshBasicMaterial({ color: 0xe6eef0, transparent: true, opacity: 0, depthWrite: false });
   const wake = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), foam); wake.rotation.x = -Math.PI / 2; root.add(wake);
