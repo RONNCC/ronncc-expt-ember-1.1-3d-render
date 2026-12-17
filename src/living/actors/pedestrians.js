@@ -8,6 +8,7 @@ export const HERO_ID = 'ped_hero';
 export const HERO_VARIANT = 6; // red umbrella; normal walkers use variants 0..5
 const VARIANTS = 6;
 const RADIUS = 0.3; // body radius used for colliders, separation and avoidance
+const CANOPY_R = 0.55; // umbrella canopy radius; two umbrella peds closer than 2*CANOPY_R overlap canopies
 const NEIGHBOR_R = 1.2;
 const HURRY = 2.0; // speed while still on a crosswalk after the signal turned 'dont'
 const STRIDE = 1.4; // metres per full walk cycle (2π of a0)
@@ -284,9 +285,39 @@ export function createSystem({ count = 80 } = {}) {
           if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r2) { peds[i].v.neighbors.push(peds[j].v); peds[j].v.neighbors.push(peds[i].v); }
         }
       }
+      resolveUmbrellas(sim);
       for (const p of peds) stepPed(sim, p, dt);
     } finally {
       Math.random = origRandom;
+    }
+  }
+
+  // SeparationBehavior only pushes by 1/d, so umbrella peds settle ~0.4 m apart and their 0.55 m
+  // canopies interpenetrate. Resolve umbrella pairs hard before stepping (stepPed re-clamps after).
+  function resolveUmbrellas(sim) {
+    const gap = CANOPY_R * 2;
+    for (let i = 0; i < peds.length; i++) {
+      const a = peds[i];
+      if (!a.umbrella) continue;
+      for (let j = i + 1; j < peds.length; j++) {
+        const b = peds[j];
+        if (!b.umbrella) continue;
+        let dx = b.v.position.x - a.v.position.x, dz = b.v.position.z - a.v.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d >= gap) continue;
+        if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
+        const push = (gap - Math.max(d, 1e-4)) / 2;
+        for (const [p, s] of [[a, -1], [b, 1]]) {
+          const ox = p.v.position.x, oz = p.v.position.z, oy = p.y;
+          p.v.position.x = ox + s * dx * push;
+          p.v.position.z = oz + s * dz * push;
+          const q = clamp([p.v.position.x, oy, p.v.position.z]);
+          p.v.position.x = q[0]; p.v.position.z = q[2]; p.y = q[1] ?? oy;
+          pushOut(p.v);
+          const cw = cwAt(p.v.position.x, p.v.position.z);
+          if (cw >= 0 && !cwOpen(sim, cw)) { p.v.position.x = ox; p.v.position.z = oz; } // never shove onto a red crosswalk
+        }
+      }
     }
   }
 
