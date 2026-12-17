@@ -72,12 +72,19 @@ function textMat(THREE, name, w, h, color, emissive, draw) {
   const opt = { name, color, roughness: 0.7, emissive: emissive ? color : 0x000000, emissiveIntensity: emissive ? 0.7 : 0 };
   if (typeof document === 'undefined') return new THREE.MeshStandardMaterial(opt);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  draw(cv.getContext('2d'), w, h);
+  const paint = () => { draw(cv.getContext('2d'), w, h); tex.needsUpdate = true; };
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  paint();
+  fontReady?.then((f) => { if (f) paint(); });
   return new THREE.MeshStandardMaterial({ name, map: tex, roughness: 0.7, emissiveMap: emissive ? tex : null,
     emissive: emissive ? 0xffffff : 0x000000, emissiveIntensity: emissive ? 0.8 : 0 });
 }
-const CJK = '"Noto Sans CJK TC","Noto Sans CJK SC","PingFang TC","WenQuanYi Zen Hei",sans-serif';
+// CJK face for the sign glyphs: one subset font (assets/fonts/wk-sign.woff2, OFL) so the glyphs render in the
+// headless Chrome the films render in, which ships no CJK font. Loaded lazily; canvases redraw once it is ready.
+const CJK = '"WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",sans-serif';
+const FONT_URL = new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href;
+const fontReady = typeof document === 'undefined' || typeof FontFace === 'undefined' ? null
+  : new FontFace('WingKeeSign', `url(${FONT_URL})`).load().then((f) => { document.fonts.add(f); return f; }, () => null);
 function signText(text, fg, bg, vertical, sub) {
   return (c, w, h) => {
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
@@ -87,10 +94,14 @@ function signText(text, fg, bg, vertical, sub) {
       const step = (h - 60) / text.length, px = Math.min(w * 0.7, step * 0.85);
       c.font = `700 ${px}px ${CJK}`;
       [...text].forEach((ch, i) => c.fillText(ch, w / 2, 30 + step * (i + 0.5)));
+    } else if (sub) {
+      // two lines, each sized to its own line so the Latin one never runs off the panel
+      const px = Math.min(h * 0.44, (w * 0.8) / text.length), spx = Math.min(h * 0.2, (w * 0.8) / (sub.length * 0.55));
+      c.font = `700 ${px}px ${CJK}`; c.fillText(text, w / 2, h * 0.36);
+      c.font = `700 ${spx}px Georgia,serif`; c.fillText(sub, w / 2, h * 0.74);
     } else {
-      c.font = `700 ${Math.min(h * (sub ? 0.45 : 0.62), (w * 0.85) / text.length)}px ${CJK}`;
-      c.fillText(text, w / 2, h * (sub ? 0.38 : 0.52));
-      if (sub) { c.font = `700 ${h * 0.22}px Georgia,serif`; c.fillText(sub, w / 2, h * 0.78); }
+      c.font = `700 ${Math.min(h * 0.62, (w * 0.85) / text.length)}px ${CJK}`;
+      c.fillText(text, w / 2, h * 0.52);
     }
   };
 }
@@ -112,7 +123,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     roof: std('roof', 0x2c332e),
     tank: std('tank', 0x4a504c, { metalness: 0.3 }),
     winLit: std('winLit', 0xe8c88a, { emissive: 0xe8c88a, emissiveIntensity: 0.9, roughness: 0.4 }),
+    winDim: std('winDim', 0xc0964e, { emissive: 0xc0964e, emissiveIntensity: 0.45, roughness: 0.4 }),
     winDark: std('winDark', 0x26383f, { roughness: 0.2, metalness: 0.5 }),
+    winFrame: std('winFrame', 0x1c2224, { roughness: 0.8 }),
+    sill: std('sill', 0x9c968a, { roughness: 0.85 }),
     shopGlow: std('shopGlow', 0xe8b46a, { emissive: 0xe8b46a, emissiveIntensity: 0.6, roughness: 0.4 }),
     awnGreen: std('awnGreen', 0x3fa17a, { roughness: 0.8 }),
     awnRed: std('awnRed', 0x8e2f1c, { roughness: 0.8 }),
@@ -217,17 +231,30 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (const [fx, fz, ry, len, tag] of faces) {
       const nx = Math.round(Math.sin(ry)), nz = Math.round(Math.cos(ry)); // outward normal
       const cols = Math.max(1, Math.floor((len - 2) / 2.8)), step = (len - 2) / cols;
+      // Window = recessed glass inside a frame + sill + mullion cross, all on the face plane (never across an edge,
+      // since u stays inside len/2 - 1). Lit brightness varies so the row is not a flat pasted strip.
       for (let y = 4.6; y + 1 < h - 0.8; y += 3.2) for (let i = 0; i < cols; i++) {
-        const u = -len / 2 + 1 + step * (i + 0.5);
-        B.plane(rnd() < 0.45 ? M.winLit : M.winDark, fx + u * nz, y, fz - u * nx, 1.3, 1.6, ry);
+        // brightness from a local hash, not rnd(): keeps the seeded stream (and the rest of the district) unchanged
+        const u = -len / 2 + 1 + step * (i + 0.5), wx = fx + u * nz, wz = fz - u * nx;
+        const lit = ((Math.round(wx * 5) * 7 + Math.round(y * 3) * 13 + Math.round(wz * 5) * 17) % 10) / 10;
+        const glass = lit < 0.3 ? M.winLit : lit < 0.45 ? M.winDim : M.winDark;
+        B.box(M.winFrame, wx - nx * 0.02, y, wz - nz * 0.02, nz ? 1.5 : 0.08, 1.8, nz ? 0.08 : 1.5, ry);
+        B.plane(glass, wx + nx * 0.03, y, wz + nz * 0.03, 1.3, 1.6, ry);
+        B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, nz ? 0.06 : 0.04, 1.6, nz ? 0.04 : 0.06, ry);
+        B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, nz ? 1.3 : 0.04, 0.06, nz ? 0.04 : 1.3, ry);
+        B.box(M.sill, wx + nx * 0.08, y - 0.86, wz + nz * 0.08, nz ? 1.6 : 0.22, 0.08, nz ? 0.22 : 1.6, ry);
       }
       if (fronts.includes(tag) && len > 4) { // ground-floor shopfront + awning
         B.plane(M.shopGlow, fx, 1.6, fz, len - 1.6, 2.4, ry);
         const aw = awnings[Math.floor(rnd() * 3)];
         B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
-        if (rnd() < 0.5) { // vertical neon blade sign at one end
-          const e = (len / 2 - 0.8) * (rnd() < 0.5 ? -1 : 1);
-          B.box(neons[Math.floor(rnd() * 3)], fx + e * nz + nx * 0.5, 5.5 + rnd() * 2, fz - e * nx + nz * 0.5, nz ? 0.15 : 0.9, 3.2, nz ? 0.9 : 0.15);
+        if (rnd() < 0.5) { // vertical neon blade sign at one end, on a bracket arm flush to the facade
+          const e = (len / 2 - 0.8) * (rnd() < 0.5 ? -1 : 1), by = 5.5 + rnd() * 2;
+          const bx = fx + e * nz, bz = fz - e * nx;               // wall point under the blade
+          const blx = bx + nx * 0.5, blz = bz + nz * 0.5;          // blade centre, 0.5 m off the wall
+          B.box(M.pole, bx + nx * 0.25, by + 1.4, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // top arm
+          B.box(M.pole, bx + nx * 0.25, by - 1.4, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // bottom arm
+          B.box(neons[Math.floor(rnd() * 3)], blx, by, blz, nz ? 0.15 : 0.9, 3.2, nz ? 0.9 : 0.15);
         }
       }
     }
@@ -282,16 +309,18 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   SB.box(M.awnGreen, -11.5, 3.3, 0.6, 6.4, 0.1, 1.8, 0, 0.35);
   SB.flush(shop, 'shop.wingkee');
   const signs = [
-    ['wkSign', 1024, 200, 0x1e2b24, false, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.35, -0.25 + 0.13, 0],
-    ['wkVert', 160, 640, 0x7e1d18, false, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 6.1, 3.4, 0.2, 0],
+    ['wkSign', 1024, 200, 0x1e2b24, true, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.35, -0.25 + 0.13, 0],
+    ['wkVert', 160, 640, 0x7e1d18, true, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 6.1, 3.4, 0.2, 0],
     ['wkHouse', 128, 96, 0x26302a, false, signText('63', '#e8dcc0', '#26302a'), 0.55, 0.42, 2.6, 2.9, -0.1, 0],
     ['dechang', 512, 160, 0x234534, false, signText('德昌茶莊', '#e8dcc0', '#234534'), 5.6, 1.1, -11.5, 4.1, 0.1, 0],
   ];
   // ---------- named signs elsewhere (legacy S5/S10 names; text only in browser) ----------
   const dayNames = ['永泰紙鋪', '南華茶莊', '永興綢緞莊', '廣生油行', '陳記染號', '蓮香餅家'];
-  dayNames.forEach((t, i) => signs.push([`day${i}`, 512, 140, 0x2c3a2e, false, signText(t, '#efe3c8', '#2c3a2e'), 4.6, 1.2, -36 + i * 19 - 18.4, 4.6, 27.6, Math.PI]));
-  [['萬興茶樓', 16, 22.3, 0, '#3dffb0', '#0c2418'], ['新華理髮', 46, 22.3, 0, '#f0c95e', '#241a08'], ['海景旅館', 50, 41.7, Math.PI, '#ff5a3c', '#2a0f0c'],
-    ['永安藥房', 62, 41.7, Math.PI, '#f2f4ee', '#1c2422'], ['明興電器', -6, 41.7, Math.PI, '#f0c95e', '#241a08']].forEach(([t, x, z, ry, fg, bg], i) =>
+  // hung on the day-row frontage (face z=80, panel 0.06 proud of it): flush, not floating
+  dayNames.forEach((t, i) => signs.push([`day${i}`, 512, 140, 0x2c3a2e, false, signText(t, '#efe3c8', '#2c3a2e'), 4.6, 1.2, -36 + i * 19 - 18.4, 4.6, 79.94, Math.PI]));
+  // z flush to each frontage wall (north row face z=22, south block face z=42): no floating gap from any angle
+  [['萬興茶樓', 16, 22.07, 0, '#3dffb0', '#0c2418'], ['新華理髮', 46, 22.07, 0, '#f0c95e', '#241a08'], ['海景旅館', 50, 41.93, Math.PI, '#ff5a3c', '#2a0f0c'],
+    ['永安藥房', 62, 41.93, Math.PI, '#f2f4ee', '#1c2422'], ['明興電器', -6, 41.93, Math.PI, '#f0c95e', '#241a08']].forEach(([t, x, z, ry, fg, bg], i) =>
     signs.push([`neon${i}`, 180, 760, parseInt(fg.slice(1), 16), true, signText(t, fg, bg, true), 1.1, 5.2, x - 18.4, 9, z - 52, ry]));
   const signGroup = new THREE.Group(); signGroup.name = 'district.signs'; signGroup.position.set(18.4, 0, 52); group.add(signGroup);
   for (const [name, w, h, color, emissive, draw, sx, sy, x, y, z, ry] of signs) {
