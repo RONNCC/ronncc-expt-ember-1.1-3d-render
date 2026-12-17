@@ -14,13 +14,13 @@ import { evalShot } from './camera/shot.js';
 // keep both
 import { parseTodStart, lightingAt } from './sim/time-of-day.js';
 import { addShotKey, shotFromCamera, shotKeyFromCamera } from './camera/shot-authoring.js';
+import { PAL, HEMI_I, MOON_I, STREET_I, FOG_NEAR, FOG_FAR, FOG_MIN_FAR } from './lighting.js';
 
 const params = new URLSearchParams(location.search);
 const FREE = params.get('free') === '1';
 const SEED = 1723;
 const VIEWS = ['signals', 'traffic', 'ferry', 'props', 'pedestrians', 'weather']; // actor modules, each optional
 // Legacy palette (src/world3d scene.html + WORLD-CONTRACT §2): teal-slate night, warm neon, red umbrella the only saturated red.
-const PAL = { bg: 0x182228, fog: 0x1b262c, sky: 0x4f6c7a, ground: 0x10161a, moon: 0x9db4c4, neonA: 0xff4a6e, neonB: 0x3fc6d8, sodium: 0xffc98a };
 
 window.__errors = [];
 window.addEventListener('error', (e) => window.__errors.push(String(e.message || e.error || e)));
@@ -50,8 +50,7 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PAL.bg);
-// Linear fog from 150 m so the harbour skyline (~450-660 m north) still reads; rain pulls the far end in.
-const FOG_NEAR = 150, FOG_FAR = 900;
+// Linear fog from FOG_NEAR so the harbour skyline (~450-660 m north) still reads; rain pulls the far end in, floored at FOG_MIN_FAR.
 scene.fog = new THREE.Fog(PAL.fog, FOG_NEAR, FOG_FAR);
 const camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 900);
 camera.position.set(14, 6, 10);
@@ -64,11 +63,15 @@ const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(THREE, .
 if (district) scene.add(district.group);
 
 // Night mood lights; neon spill only if the district carries no lights of its own.
-const hemi = new THREE.HemisphereLight(PAL.sky, PAL.ground, 0.55);
+const hemi = new THREE.HemisphereLight(PAL.sky, PAL.ground, HEMI_I);
 scene.add(hemi);
-const moon = new THREE.DirectionalLight(PAL.moon, 0.45);
+const moon = new THREE.DirectionalLight(PAL.moon, MOON_I);
 moon.position.set(-30, 40, -20);
 scene.add(moon);
+// Streetlamp rim: warm sodium low and to the side, so building edges catch a faint warm edge against the cool sky.
+const street = new THREE.DirectionalLight(PAL.sodium, STREET_I);
+street.position.set(20, 2, 34);
+scene.add(street);
 let districtLights = 0;
 district?.group.traverse((o) => { if (o.isLight) districtLights++; });
 if (!districtLights) {
@@ -138,7 +141,7 @@ function setTime(t) {
   district?.update?.(curT); // closed-form water/ferris wheel, seek-safe
   for (const v of views) v.view.apply(state, curT);
   const w = state.get('weather');
-  if (w) scene.fog.far = FOG_FAR - 450 * w.a[0]; // heavier rain -> thicker air
+  if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
   const L = lightingAt(curT, TOD);
   if (L) {
     // Deterministic time of day: pure function of tape time, so any seek gives the same frame.
