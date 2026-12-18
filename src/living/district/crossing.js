@@ -148,9 +148,6 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     pole: std('pole', 0x2e3436, { roughness: 0.5, metalness: 0.6 }),
     housing: std('housing', 0x14181a, { roughness: 0.6 }),
     lampHead: std('lampHead', 0xffd9a0, { emissive: 0xffd9a0, emissiveIntensity: 1.6 }),
-    neonRed: std('neonRed', 0xe8321b, { emissive: 0xe8321b, emissiveIntensity: 1.2 }),
-    neonGreen: std('neonGreen', 0x2ee6a8, { emissive: 0x2ee6a8, emissiveIntensity: 1.0 }),
-    neonAmber: std('neonAmber', 0xf0c95e, { emissive: 0xf0c95e, emissiveIntensity: 1.0 }),
     mouth: std('mouth', 0x050607, { roughness: 1 }),
     trunk: std('trunk', 0x3b2f24),
     leaf: std('leaf', 0x2f4a32, { roughness: 0.95 }),
@@ -162,7 +159,13 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const shopGlows = [M.shopWarm, M.shopWarm, M.shopGlow, M.shopCool, M.shopDim];
   // Position hash for per-panel variation: keeps the seeded rnd() stream (layout, signs, tanks) unchanged.
   const hash = (...v) => { let h = 0; for (const n of v) h = (Math.imul(h ^ Math.round(n * 4), 16777619) >>> 0); return h; };
-  const neons = [M.neonRed, M.neonGreen, M.neonAmber];
+  // Blade signs: same field palette as the tall neon panels, one canvas per (colour, shop name), memoised so the
+  // blades still batch into one mesh per material.
+  const bladeCols = [['#e8321b', '#2a0f0c'], ['#2ee6a8', '#0c2418'], ['#f0c95e', '#241a08']]; // the old slab hues
+  const bladeNames = [['酒家', '燒臘', '餅家'], ['涼茶', '藥行', '金行'], ['米舖', '麵家', '押店']];
+  const bladeMats = [];
+  const bladeMat = (ci, ni) => bladeMats[ci * 3 + ni] ??= textMat(THREE, `blade${ci}.${ni}`, 192, 512,
+    0xffffff, true, signText(bladeNames[ci][ni], bladeCols[ci][0], bladeCols[ci][1], true));
 
   const colliders = [];
   const collide = (cx, cy, cz, hx, hy, hz) => colliders.push({ type: 'box', center: [cx, cy, cz], half: [hx, hy, hz], rotY: 0 });
@@ -296,12 +299,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
         const aw = awnings[Math.floor(rnd() * 3)];
         B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
         if (rnd() < 0.5) { // vertical neon blade sign at one end, on a bracket arm flush to the facade
-          const e = (len / 2 - 0.8) * (rnd() < 0.5 ? -1 : 1), by = 5.5 + rnd() * 2;
+          // Band fits between the awning (top 3.45 m) and the frame top of the wide and hero shots: a 3.2 m blade at
+          // 5.5-7.5 m ran off the top, and a lower one dipped into the awning. One rnd() draw each as before, so the
+          // rest of the seeded layout is unchanged.
+          const e = (len / 2 - 0.8) * (rnd() < 0.5 ? -1 : 1), by = 4.72 + rnd() * 0.12;
+          const ci = Math.floor(rnd() * 3), ni = hash(e, fx, fz) % 3, BH = 2.2;
           const bx = fx + e * nz, bz = fz - e * nx;               // wall point under the blade
           const blx = bx + nx * 0.5, blz = bz + nz * 0.5;          // blade centre, 0.5 m off the wall
-          B.box(M.pole, bx + nx * 0.25, by + 1.4, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // top arm
-          B.box(M.pole, bx + nx * 0.25, by - 1.4, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // bottom arm
-          B.box(neons[Math.floor(rnd() * 3)], blx, by, blz, nz ? 0.15 : 0.9, 3.2, nz ? 0.9 : 0.15);
+          B.box(M.pole, bx + nx * 0.25, by + BH / 2 + 0.1, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // top arm
+          B.box(M.pole, bx + nx * 0.25, by - BH / 2 - 0.1, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // bottom arm
+          B.box(bladeMat(ci, ni), blx, by, blz, nz ? 0.15 : 0.9, BH, nz ? 0.9 : 0.15);
         }
       }
     }
