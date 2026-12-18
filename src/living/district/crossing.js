@@ -462,9 +462,27 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const TRX = 42, TRZ = 44;
   B.box(M.kerb, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); // soil below the planter rim
   B.cyl(M.trunk, TRX, 3.35, TRZ, 0.45, 6.2); collide(TRX, 0.4, TRZ, 2, 0.4, 2); // base 0.25 below the planter top, so the trunk seats in it
-  // One ellipsoid crown, shifted west and kept inside x <= 44: the block fronting the plaza starts there, 2 m from
-  // the trunk, and overlapping blobs both sliced through it and showed seams where their shells crossed.
-  B.sphere(M.leaf, TRX - 0.6, 6.9, TRZ, 2.3, 1.7, 2.3);
+  // Canopy of overlapping lobes in three close greens: one smooth ellipsoid read as a flat lollipop disc at night.
+  // Every lobe stays inside x <= 43.9 (the block fronting the plaza starts at x = 44) and z 42.2..45.8, so none of
+  // them slices through the building front. Material per lobe comes from hash(), not rnd(): the seeded stream (and
+  // the rest of the district) stays unchanged.
+  const leafDark = std('leafDark', 0x1e2e22, { roughness: 1.0, flatShading: true });
+  const leafLight = std('leafLight', 0x446246, { roughness: 1.0, flatShading: true });
+  const leafMats = [M.leaf, leafDark, leafLight];
+  [[41.5, 6.8, 44.0, 1.9, 1.35, 1.8],    // core mass
+    [40.9, 7.2, 43.6, 1.3, 0.75, 1.3],   // upper west
+    [41.9, 7.45, 44.5, 1.05, 0.75, 1.05],// upper east
+    [41.0, 6.1, 44.4, 1.25, 0.65, 1.2],  // lower west
+    [42.0, 6.3, 43.3, 1.05, 0.65, 1.05], // lower east
+    [41.2, 6.2, 44.85, 1.0, 0.6, 0.9],   // lower south
+    [42.05, 7.05, 44.6, 0.85, 0.55, 0.85], // mid east
+    [41.35, 7.6, 43.9, 0.75, 0.55, 0.75],  // top knob
+    [40.6, 6.7, 44.05, 0.7, 0.5, 0.7]    // west clump
+  ].forEach(([x, y, z, rx, ry, rz], i) => B.sphere(leafMats[hash(i, 5) % 3], x, y, z, rx, ry, rz));
+  // short branch stubs from the trunk top into the crown, so the canopy reads as a tree and not a floating disc
+  B.cyl(M.trunk, 41.6, 6.9, 44.0, 0.09, 1.4, 0.55, 0);
+  B.cyl(M.trunk, 41.7, 6.8, 43.7, 0.08, 1.3, 0.45, -0.4);
+  B.cyl(M.trunk, 41.7, 6.8, 44.35, 0.08, 1.3, 0.45, 0.4);
   const stall = new THREE.Group(); stall.name = 'street.marketStall'; stall.position.set(18, 0, 77.5); group.add(stall);
   const FB = makeBatcher(THREE), crate = std('crate', 0x6e5638);
   [[10, 0.9, 'oranges', 0xe8862a, 26], [15.5, 0.9, 'apples', 0xa81e1e, 22], [21, 0.95, 'pomelos', 0xc8c25e, 20]].forEach(([x, ty, nm, col, n]) => {
