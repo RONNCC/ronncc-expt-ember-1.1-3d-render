@@ -394,6 +394,8 @@ const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x1f1f24, 0x7a2f3a, 0x2326
 const PANTS = [0x22252b, 0x34302a, 0x1b2430, 0x3d3f44, 0x2a2a2a, 0x2c2420, 0x1a1a1f];
 const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bfa3];
 const UMBRELLA = [0x15161a, 0x1d2b4a, 0x2a3d2c, 0x4a4d52, 0x15161a, 0x3a2a4a, 0xc41e2a];
+const HAIR = [0x1a1410, 0x2a1d12, 0x101014, 0x3a2a1a, 0x1f1a16, 0x14100e, 0x241a14];
+const HAT = [0x1d1a17, 0x2b2b30, 0x3a2f26, 0x14161a, 0x24211c, 0x30241e, 0x191a1f];
 
 export function createView(THREE, district, tapeMeta) {
   const ids = Object.entries(tapeMeta?.actors ?? {}).filter(([, m]) => m.kind === 'ped').map(([id]) => id).sort();
@@ -401,11 +403,26 @@ export function createView(THREE, district, tapeMeta) {
   const group = new THREE.Group();
   group.name = 'pedestrians';
   const hang = (g, h) => g.translate(0, -h / 2, 0); // pivot at the top (hip/shoulder)
+  // taper a box along Y: bottom scale (bx, bz) -> top scale (tx, tz), so a torso reads shoulders > waist
+  const taper = (g, tx, tz, bx, bz) => {
+    const pos = g.attributes.position, half = g.parameters.height / 2;
+    for (let i = 0; i < pos.count; i++) {
+      const u = (pos.getY(i) + half) / (half * 2); // 0 bottom, 1 top
+      pos.setX(i, pos.getX(i) * (bx + (tx - bx) * u));
+      pos.setZ(i, pos.getZ(i) * (bz + (tz - bz) * u));
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+    return g;
+  };
   const parts = {
-    torso: new THREE.BoxGeometry(0.38, 0.6, 0.22),
-    head: new THREE.IcosahedronGeometry(0.11, 0),
-    neck: new THREE.CylinderGeometry(0.055, 0.06, 0.1, 6),
-    leg: hang(new THREE.BoxGeometry(0.14, 0.85, 0.14), 0.85),
+    torso: taper(new THREE.BoxGeometry(0.38, 0.6, 0.22), 1.12, 1.06, 0.8, 0.8), // broad shoulders, narrow waist
+    head: new THREE.SphereGeometry(0.105, 8, 6).scale(1, 1.1, 0.95), // round head, slightly egg-shaped
+    neck: new THREE.CylinderGeometry(0.045, 0.058, 0.16, 6),
+    hair: new THREE.SphereGeometry(0.109, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.52),
+    hat: new THREE.CylinderGeometry(0.115, 0.132, 0.09, 6),
+    face: new THREE.BoxGeometry(0.08, 0.022, 0.02),
+    leg: hang(taper(new THREE.BoxGeometry(0.14, 0.85, 0.14), 1, 1, 0.78, 0.78), 0.85),
     arm: hang(new THREE.BoxGeometry(0.1, 0.62, 0.1), 0.62),
     forearm: hang(new THREE.BoxGeometry(0.09, 0.38, 0.09), 0.38),
     canopy: new THREE.ConeGeometry(0.55, 0.28, 8, 1, true),
@@ -424,6 +441,8 @@ export function createView(THREE, district, tapeMeta) {
   const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.35, side: THREE.DoubleSide });
   const meshes = {
     torso: mk(parts.torso, 'torso', n), head: mk(parts.head, 'head', n), neck: mk(parts.neck, 'neck', n),
+    hair: mk(parts.hair, 'hair', n), hat: mk(parts.hat, 'hat', n),
+    face: mk(parts.face, 'face', n, new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.6 })),
     leg: mk(parts.leg, 'leg', n * 2), arm: mk(parts.arm, 'arm', n * 2), forearm: mk(parts.forearm, 'forearm', n),
     canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x222222 })),
     hand: mk(parts.hand, 'hand', n, new THREE.MeshStandardMaterial({ color: 0x8d5a3c, roughness: 0.7 })),
@@ -438,12 +457,15 @@ export function createView(THREE, district, tapeMeta) {
     meshes.head.setColorAt(i, col.setHex(SKIN[k]));
     meshes.leg.setColorAt(2 * i, col.setHex(PANTS[k])); meshes.leg.setColorAt(2 * i + 1, col);
     meshes.neck.setColorAt(i, col.setHex(SKIN[k]));
+    meshes.hair.setColorAt(i, col.setHex(HAIR[k]));
+    meshes.hat.setColorAt(i, col.setHex(HAT[k]));
     meshes.canopy.setColorAt(i, col.setHex(UMBRELLA[k]));
   };
 
   const root = new THREE.Matrix4(), local = new THREE.Matrix4(), out = new THREE.Matrix4();
   const q = new THREE.Quaternion(), p = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const rq = new THREE.Quaternion(), e = new THREE.Euler(), off = new THREE.Vector3(), hv = new THREE.Vector3();
+  const sv = new THREE.Vector3(1, 1, 1);
   const DOWN = new THREE.Vector3(0, -1, 0);
   const part = (mesh, idx, x, y, z, rx = 0, rz = 0) => {
     off.set(x, y, z);
@@ -451,10 +473,12 @@ export function createView(THREE, district, tapeMeta) {
     local.compose(off, rq, s1);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
-  // limb segment from a to b: pivot at a, -Y axis turned onto b-a
-  const seg = (mesh, idx, ax, ay, az, bx, by, bz) => {
-    hv.set(bx - ax, by - ay, bz - az).normalize();
-    local.compose(off.set(ax, ay, az), rq.setFromUnitVectors(DOWN, hv), s1);
+  // limb segment from a to b: pivot at a, -Y axis turned onto b-a and stretched to its length
+  const seg = (mesh, idx, ax, ay, az, bx, by, bz, len) => {
+    hv.set(bx - ax, by - ay, bz - az);
+    sv.set(1, hv.length() / len, 1);
+    hv.normalize();
+    local.compose(off.set(ax, ay, az), rq.setFromUnitVectors(DOWN, hv), sv);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
     return hv;
   };
@@ -466,26 +490,35 @@ export function createView(THREE, district, tapeMeta) {
       const [phase, speed, umbrella, variantF] = st.a;
       const variant = Math.round(variantF);
       if (variantOf[i] !== variant) { variantOf[i] = variant; setColors(i, variant); }
+      const k = ((variant % COAT.length) + COAT.length) % COAT.length;
       root.compose(p.fromArray(st.pos), q.fromArray(st.quat), s1);
       const amp = 0.55 * Math.min(1, speed / 1.3);
       const swing = Math.sin(phase) * amp, bob = Math.abs(Math.cos(phase)) * 0.03 * Math.min(1, speed);
       part(meshes.leg, 2 * i, -0.1, 0.85 + bob, 0, swing);
       part(meshes.leg, 2 * i + 1, 0.1, 0.85 + bob, 0, -swing);
       part(meshes.torso, i, 0, 1.15 + bob, 0);
-      part(meshes.neck, i, 0, 1.45 + bob, 0); // seats the head on the torso: no floating gap
-      part(meshes.head, i, 0, 1.51 + bob, 0);
-      part(meshes.arm, 2 * i, -0.25, 1.42 + bob, 0, -swing * 0.8, -0.06);
+      part(meshes.neck, i, 0, 1.49 + bob, 0); // neck stands proud of the collar so the head is not welded on
+      part(meshes.head, i, 0, 1.65 + bob, 0);
+      part(meshes.face, i, 0, 1.655 + bob, 0.096); // eye stripe gives the head a front at close range
+      if (k === 1 || k === 4) { // some variants wear a hat instead of hair
+        part(meshes.hat, i, 0, 1.745 + bob, 0);
+        meshes.hair.setMatrixAt(i, zero);
+      } else {
+        part(meshes.hair, i, 0, 1.652 + bob, -0.01, -0.4); // tilted back: hairline above the brow, nape covered
+        meshes.hat.setMatrixAt(i, zero);
+      }
+      part(meshes.arm, 2 * i, -0.25, 1.42 + bob, 0, -swing * 0.8, -0.12);
       if (umbrella > 0.5) {
-        // hold arm: upper arm down-forward, forearm up-forward; the hand ends the forearm and parents the umbrella
-        const ex = 0.36, ey = 1.08 + bob, ez = 0.3;
-        seg(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, ex, ey, ez);
-        const d = seg(meshes.forearm, i, ex, ey, ez, 0.34, 1.44 + bob, 0.55);
+        // hold arm: shoulder -> elbow -> forearm -> hand, the hand centred on the shaft it carries
+        const ex = 0.3, ey = 1.13 + bob, ez = 0.1;
+        seg(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, ex, ey, ez, 0.62);
+        const d = seg(meshes.forearm, i, ex, ey, ez, 0.12, 1.47 + bob, 0.34, 0.38);
         const hx = ex + d.x * 0.38, hy = ey + d.y * 0.38, hz = ez + d.z * 0.38;
         part(meshes.hand, i, hx, hy, hz);
-        part(meshes.shaft, i, hx, hy - 0.3, hz); // pole from a handle below the grip up into the canopy
+        part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
         part(meshes.canopy, i, hx, hy + 0.62, hz);
       } else {
-        part(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, swing * 0.8, 0.06);
+        part(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, swing * 0.8, 0.12);
         meshes.forearm.setMatrixAt(i, zero);
         meshes.hand.setMatrixAt(i, zero);
         meshes.shaft.setMatrixAt(i, zero);
