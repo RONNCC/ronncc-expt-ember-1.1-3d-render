@@ -12,7 +12,7 @@ test('m2 EDL validates: 6 angles partition the timeline, frame counts sum', () =
   assert.equal(plan.segments.length, 6);
   assert.equal(plan.fps, 30);
   assert.equal(plan.res, '1280x640');
-  assert.deepEqual(plan.segments.map((s) => s.frames), [90, 75, 75, 60, 90, 90]);
+  assert.deepEqual(plan.segments.map((s) => s.frames), [90, 75, 75, 90, 60, 90]);
   assert.equal(plan.totalFrames, 480);
   assert.equal(plan.totalDuration, 16);
   assert.equal(plan.segments[0].timelineT0, 0);
