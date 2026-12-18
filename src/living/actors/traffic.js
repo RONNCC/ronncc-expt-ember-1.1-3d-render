@@ -458,17 +458,26 @@ export function createView(THREE, district, meta) {
     // Rim strips: the night cabin has no lamp of its own, so thin edges catch the street.
     const rimWarm = new THREE.MeshBasicMaterial({ color: 0x4a3018 });
     const rimCool = new THREE.MeshBasicMaterial({ color: 0x24343a });
+    // Chamfer faces along a post edge: a 45 deg strip, brightest mid-post, so the corner
+    // reads as a bevelled edge under the street light instead of a raw box edge.
+    const rimGrad = new THREE.MeshBasicMaterial({ color: 0x2c3e46, map: maskTex(16, (u) => 0.3 + 0.7 * Math.sin(Math.PI * u)) });
     const pillar = (z, x0, y0, x1, y1) => { // A-pillar: a solid post, raked back to the header
       const len = Math.hypot(x1 - x0, y1 - y0), rot = Math.atan2(y1 - y0, x1 - x0);
-      const m = box(g, len, 0.04, 0.045, trim, (x0 + x1) / 2, (y0 + y1) / 2, z);
-      m.rotation.z = rot;
-      const e = box(g, len, 0.006, 0.006, rimCool, (x0 + x1) / 2, (y0 + y1) / 2, z - Math.sign(z) * 0.019); // inner edge
-      e.rotation.z = rot;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      box(g, len, 0.03, 0.036, trim, cx, cy, z).rotation.z = rot;
+      // both long corners are chamfered: the narrow post plus two 45 deg strips reads as a
+      // rounded section, and the strips catch the street where the flat faces stay black
+      for (const s of [-1, 1]) {
+        const e = box(g, len, 0.008, 0.008, rimGrad, cx - s * 0.015 * Math.sin(rot), cy + s * 0.015 * Math.cos(rot), z - Math.sign(z) * 0.018);
+        e.rotation.z = rot;
+      }
     };
     for (const sd of [-1, 1]) pillar(sd * winHW, winX + 0.02, cowlY, winX - 0.16, headY);
     // header band joining the pillar tops: its underside catches the street, fading up into black
     const headerShade = new THREE.MeshBasicMaterial({ color: 0x2a3a40, map: maskTex(16, (u, v) => Math.pow(1 - v, 2)) });
     box(g, 0.05, 0.03, 2 * winHW + 0.05, headerShade, winX - 0.16, headY, 0);
+    // chamfered lower-front corner of the header: the edge the eye sees against the sky
+    box(g, 0.009, 0.009, 2 * winHW + 0.05, rimGrad, winX - 0.16 - 0.021, headY - 0.0115, 0).rotation.z = Math.PI / 4;
     box(g, 0.06, 0.018, 2 * winHW, trim, winX, cowlY - 0.01, 0); // cowl lip the wiper pivots on
     // rear-view mirror hung off the header, glass face toward the eye
     box(g, 0.02, 0.028, 0.08, trim, winX - 0.10, headY - 0.05, 0);
@@ -525,34 +534,44 @@ export function createView(THREE, district, meta) {
     }
     for (const dz of [-0.16, 0.16]) box(g, 0.03, 0.03, 0.13, std(0x0d0f11), 1.72, 1.06, dz); // vent slots
     // windscreen glass filling the opening: feathered tint, wiper on it, a few raindrops.
-    // renderOrder pins the translucent stack (glass, drops, wiper) so it cannot pop.
+    // renderOrder pins the translucent stack (glass, sheen, drops, wiper) so it cannot pop.
     const wGlass = new THREE.Mesh(new THREE.PlaneGeometry(2 * winHW + 0.3, headY - cowlY + 0.3),
       new THREE.MeshBasicMaterial({ color: 0x9fc4cc, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, alphaMap: radialMask(64) }));
     wGlass.position.set(winX, (cowlY + headY) / 2, 0); wGlass.rotation.y = Math.PI / 2; wGlass.renderOrder = 1; g.add(wGlass);
+    // specular sheen on the glass: additive, bright under the header and fading to the cowl,
+    // so the screen reads as a reflective pane and not a hole in the cabin at night
+    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(2 * winHW, headY - cowlY),
+      new THREE.MeshBasicMaterial({ color: 0x9fc4cc, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        alphaMap: maskTex(64, (u, v) => Math.pow(1 - v, 1.5) * Math.min(1, Math.min(u, 1 - u) / 0.2)) }));
+    sheen.position.set(winX - 0.002, (cowlY + headY) / 2, 0); sheen.rotation.y = Math.PI / 2; sheen.renderOrder = 2; g.add(sheen);
     // wiper: pivot on the cowl at the passenger side of the glass. An arm up the glass and a
     // blade across it, light enough to read against the dark street (rotation.x from tape time).
     // Low on the glass, above the dash top only: the road view stays clear.
-    const wiper = new THREE.Group(); wiper.position.set(winX - 0.012, cowlY + 0.115, 0.34); wiper.renderOrder = 3; g.add(wiper);
+    // Pivot sits on the cowl lip (boss overlaps it by 5 mm), so the arm is continuous with
+    // the cowl instead of a stick floating in front of the glass.
+    const wiper = new THREE.Group(); wiper.position.set(winX - 0.012, cowlY + 0.004, 0.34); wiper.renderOrder = 4; g.add(wiper);
     const wipMat = new THREE.MeshBasicMaterial({ color: 0x3a444c });
-    box(wiper, 0.008, 0.10, 0.012, wipMat, 0, 0.05, 0); // arm
-    box(wiper, 0.008, 0.012, 0.26, wipMat, 0, 0.10, 0); // blade across the glass
-    box(wiper, 0.003, 0.003, 0.26, new THREE.MeshBasicMaterial({ color: 0x7a8890 }), -0.004, 0.094, 0); // rubber edge catches light
-    box(wiper, 0.016, 0.014, 0.032, trim, 0, 0, 0); // pivot boss
+    box(wiper, 0.008, 0.22, 0.012, wipMat, 0, 0.11, 0); // arm, pivot -> blade
+    box(wiper, 0.008, 0.012, 0.26, wipMat, 0, 0.22, 0); // blade across the glass
+    box(wiper, 0.003, 0.003, 0.26, new THREE.MeshBasicMaterial({ color: 0x7a8890 }), -0.004, 0.214, 0); // rubber edge catches light
+    box(wiper, 0.022, 0.014, 0.036, trim, 0, 0, 0); // pivot boss, seated in the cowl lip
     // Rain: streaks, not dots. One instanced quad, per-instance width/height/tilt, and a
     // per-instance colour scale (an instanced material has a single opacity, so dimming
     // stands in for it). Fixed LCG seed: varied but identical on every render.
     const streakMask = maskTex(64, (u, v) => Math.min(1, Math.min(u, 1 - u) / 0.45) * Math.sin(Math.PI * v)); // tapered ends, soft sides
     const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xd4eaee, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, alphaMap: streakMask }), 24);
-    drops.renderOrder = 2;
+      new THREE.MeshBasicMaterial({ color: 0xd4eaee, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, alphaMap: streakMask }), 24);
+    drops.renderOrder = 3;
     const m4 = new THREE.Matrix4(), dq = new THREE.Quaternion(), de = new THREE.Euler(), dS = new THREE.Vector3(), dCol = new THREE.Color(); let ds = 7;
     const rnd = () => ((ds = (ds * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 24; i++) {
       const u = rnd(), v = rnd(), w = rnd(), h = rnd(), o = rnd();
       de.set(0, Math.PI / 2, (v - 0.5) * 0.2); dq.setFromEuler(de);
-      m4.makeRotationFromQuaternion(dq).scale(dS.set(0.004 + w * 0.006, 0.022 + h * 0.06, 1)).setPosition(winX - 0.004, 1.06 + v * 0.52, -0.72 + u * 1.44);
+      // Masked to the clear glass: inside the pillars, above the dash sight line (y 1.162 at
+      // the glass), and shorter and dimmer toward the cowl so none reads as paint on the hood.
+      m4.makeRotationFromQuaternion(dq).scale(dS.set(0.003 + w * 0.004, (0.014 + h * 0.03) * (0.45 + 0.55 * v), 1)).setPosition(winX - 0.004, 1.22 + v * 0.34, -0.70 + u * 1.40);
       drops.setMatrixAt(i, m4);
-      drops.setColorAt(i, dCol.setScalar(0.6 + o * 0.4));
+      drops.setColorAt(i, dCol.setScalar((0.55 + o * 0.45) * (0.35 + 0.65 * v)));
     }
     g.add(drops);
     if (bus) box(g, L * 0.5, 0.12, W * 0.94, M.roof, cabX, sill + lowerH + 0.06, 0); // HK minibus waist stripe
@@ -598,7 +617,7 @@ export function createView(THREE, district, meta) {
     }
     const wx = L / 2 - (bus ? 0.9 : 0.8);
     for (const x of [wx, -wx]) for (const z of [-W / 2 + 0.12, W / 2 - 0.12]) wheel(g, WHEEL_R, 0.22, x, WHEEL_R, z, wheels);
-    return { g, wheels, brakeMat, variant, wiper };
+    return { g, wheels, brakeMat, variant, wiper, sheen, drops };
   }
 
   // Tram exterior copy-adapted from src/world3d/tram3d.js (hero tram body, legacy film set):
@@ -729,7 +748,7 @@ export function createView(THREE, district, meta) {
 
   return {
     group,
-    apply(stateMap, t = 0) {
+    apply(stateMap, t = 0, cam = null) {
       for (const [id, st] of stateMap) {
         const kind = (meta && meta.actors && meta.actors[id] && meta.actors[id].kind) || st.kind;
         if (kind !== 'car' && kind !== 'tram') continue;
@@ -740,6 +759,12 @@ export function createView(THREE, district, meta) {
         // one wiper sweep per 2 s, phase from tape time: deterministic on seek, no state.
         // +/-0.8 rad about +x keeps the 0.16 m blade low on the glass, clear of the road view.
         if (it.wiper) it.wiper.rotation.x = 0.8 * Math.sin((t / 2) * Math.PI * 2);
+        // sheen and drops are the driver-POV glass: from outside the cabin they sit in front
+        // of the roof and read as a haze over it, so show them only when the eye is inside.
+        if (it.sheen) {
+          const near = !cam || cam.position.distanceTo(it.g.position) < 3.5;
+          it.sheen.visible = near; it.drops.visible = near;
+        }
         it.brakeMat.emissiveIntensity = 0.4 + st.a[1] * 3.6;
         if (it.doors) for (const d of it.doors) d.position.x = d.userData.x0 + d.userData.sx * 0.55 * st.a[3];
       }
