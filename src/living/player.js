@@ -139,7 +139,18 @@ function setTime(t) {
   curT = Math.min(duration, Math.max(0, +t || 0));
   const state = reader ? reader.at(curT) : new Map();
   district?.update?.(curT); // closed-form water/ferris wheel, seek-safe
-  for (const v of views) v.view.apply(state, curT);
+  // Camera first: views (rain) cull and fade by distance from it.
+  let cam = null;
+  if (shot && !(FREE && userCam)) {
+    cam = evalShot(shot, curT, reader);
+    camera.position.set(...cam.pos);
+    camera.fov = cam.fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(...cam.target);
+    if (controls) controls.target.set(...cam.target);
+    applyDof(cam.dof);
+  }
+  for (const v of views) v.view.apply(state, curT, camera);
   const w = state.get('weather');
   if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
   const L = lightingAt(curT, TOD);
@@ -153,16 +164,6 @@ function setTime(t) {
     moon.color.setHex(L.sunColor); moon.intensity = L.sunIntensity;
     moon.position.set(...L.sunDir).multiplyScalar(60);
     renderer.toneMappingExposure = L.exposure;
-  }
-  let cam = null;
-  if (shot && !(FREE && userCam)) {
-    cam = evalShot(shot, curT, reader);
-    camera.position.set(...cam.pos);
-    camera.fov = cam.fov;
-    camera.updateProjectionMatrix();
-    camera.lookAt(...cam.target);
-    if (controls) controls.target.set(...cam.target);
-    applyDof(cam.dof);
   }
   hud.textContent = `t=${curT.toFixed(2)}${shot ? ' ' + shot.name : ''} views:${views.map((v) => v.name).join(',') || '-'}${reader ? '' : ' (no tape)'}`;
   if (scrub) { scrub.value = curT; tlabel.textContent = curT.toFixed(2); }
