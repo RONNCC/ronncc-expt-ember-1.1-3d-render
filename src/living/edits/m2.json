@@ -2,11 +2,41 @@
   "name": "m2",
   "fps": 30,
   "segments": [
-    { "shot": "m2_wide_establish", "angle": "wide",        "t0": 14,   "t1": 17 },
-    { "shot": "m2_stopline_low",   "angle": "stopline-low","t0": 17,   "t1": 19.5 },
-    { "shot": "m2_driver_view",    "angle": "driver-pov",  "t0": 19.5, "t1": 22 },
-    { "shot": "m2_tram_tele",      "angle": "tram-tele",   "t0": 22,   "t1": 24 },
-    { "shot": "m2_hero_follow",    "angle": "hero-follow", "t0": 24,   "t1": 27 },
-    { "shot": "m2_low_reverse",    "angle": "low-reverse", "t0": 27,   "t1": 30 }
+    {
+      "shot": "m2_wide_establish",
+      "angle": "wide",
+      "t0": 14,
+      "t1": 17
+    },
+    {
+      "shot": "m2_stopline_low",
+      "angle": "stopline-low",
+      "t0": 17,
+      "t1": 19.5
+    },
+    {
+      "shot": "m2_driver_view",
+      "angle": "driver-pov",
+      "t0": 19.5,
+      "t1": 22
+    },
+    {
+      "shot": "m2_tram_tele",
+      "angle": "tram-tele",
+      "t0": 25,
+      "t1": 27
+    },
+    {
+      "shot": "m2_hero_follow",
+      "angle": "hero-follow",
+      "t0": 27,
+      "t1": 30
+    },
+    {
+      "shot": "m2_low_reverse",
+      "angle": "low-reverse",
+      "t0": 30,
+      "t1": 33
+    }
   ]
 }
