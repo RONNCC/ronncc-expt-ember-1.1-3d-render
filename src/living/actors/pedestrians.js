@@ -404,10 +404,13 @@ export function createView(THREE, district, tapeMeta) {
   const parts = {
     torso: new THREE.BoxGeometry(0.38, 0.6, 0.22),
     head: new THREE.IcosahedronGeometry(0.11, 0),
+    neck: new THREE.CylinderGeometry(0.055, 0.06, 0.1, 6),
     leg: hang(new THREE.BoxGeometry(0.14, 0.85, 0.14), 0.85),
     arm: hang(new THREE.BoxGeometry(0.1, 0.62, 0.1), 0.62),
+    forearm: hang(new THREE.BoxGeometry(0.09, 0.38, 0.09), 0.38),
     canopy: new THREE.ConeGeometry(0.55, 0.28, 8, 1, true),
     shaft: new THREE.CylinderGeometry(0.012, 0.012, 1, 4).translate(0, 0.5, 0),
+    hand: new THREE.BoxGeometry(0.1, 0.09, 0.1),
   };
   const mk = (geo, name, count, mat) => {
     // emissive floor: coat/pants albedos (sRGB luma 26..111) crush to near-black under the night rig
@@ -420,9 +423,10 @@ export function createView(THREE, district, tapeMeta) {
   };
   const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.35, side: THREE.DoubleSide });
   const meshes = {
-    torso: mk(parts.torso, 'torso', n), head: mk(parts.head, 'head', n),
-    leg: mk(parts.leg, 'leg', n * 2), arm: mk(parts.arm, 'arm', n * 2),
+    torso: mk(parts.torso, 'torso', n), head: mk(parts.head, 'head', n), neck: mk(parts.neck, 'neck', n),
+    leg: mk(parts.leg, 'leg', n * 2), arm: mk(parts.arm, 'arm', n * 2), forearm: mk(parts.forearm, 'forearm', n),
     canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x222222 })),
+    hand: mk(parts.hand, 'hand', n, new THREE.MeshStandardMaterial({ color: 0x8d5a3c, roughness: 0.7 })),
   };
   const col = new THREE.Color();
   const variantOf = new Int32Array(n).fill(-1);
@@ -430,19 +434,29 @@ export function createView(THREE, district, tapeMeta) {
     const k = ((v % COAT.length) + COAT.length) % COAT.length;
     meshes.torso.setColorAt(i, col.setHex(COAT[k]));
     meshes.arm.setColorAt(2 * i, col); meshes.arm.setColorAt(2 * i + 1, col);
+    meshes.forearm.setColorAt(i, col);
     meshes.head.setColorAt(i, col.setHex(SKIN[k]));
     meshes.leg.setColorAt(2 * i, col.setHex(PANTS[k])); meshes.leg.setColorAt(2 * i + 1, col);
+    meshes.neck.setColorAt(i, col.setHex(SKIN[k]));
     meshes.canopy.setColorAt(i, col.setHex(UMBRELLA[k]));
   };
 
   const root = new THREE.Matrix4(), local = new THREE.Matrix4(), out = new THREE.Matrix4();
   const q = new THREE.Quaternion(), p = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), zero = new THREE.Matrix4().makeScale(0, 0, 0);
-  const rq = new THREE.Quaternion(), e = new THREE.Euler(), off = new THREE.Vector3();
+  const rq = new THREE.Quaternion(), e = new THREE.Euler(), off = new THREE.Vector3(), hv = new THREE.Vector3();
+  const DOWN = new THREE.Vector3(0, -1, 0);
   const part = (mesh, idx, x, y, z, rx = 0, rz = 0) => {
     off.set(x, y, z);
     rq.setFromEuler(e.set(rx, 0, rz));
     local.compose(off, rq, s1);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
+  };
+  // limb segment from a to b: pivot at a, -Y axis turned onto b-a
+  const seg = (mesh, idx, ax, ay, az, bx, by, bz) => {
+    hv.set(bx - ax, by - ay, bz - az).normalize();
+    local.compose(off.set(ax, ay, az), rq.setFromUnitVectors(DOWN, hv), s1);
+    mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
+    return hv;
   };
 
   function apply(stateMap) {
@@ -458,14 +472,22 @@ export function createView(THREE, district, tapeMeta) {
       part(meshes.leg, 2 * i, -0.1, 0.85 + bob, 0, swing);
       part(meshes.leg, 2 * i + 1, 0.1, 0.85 + bob, 0, -swing);
       part(meshes.torso, i, 0, 1.15 + bob, 0);
-      part(meshes.head, i, 0, 1.58 + bob, 0);
+      part(meshes.neck, i, 0, 1.45 + bob, 0); // seats the head on the torso: no floating gap
+      part(meshes.head, i, 0, 1.51 + bob, 0);
       part(meshes.arm, 2 * i, -0.25, 1.42 + bob, 0, -swing * 0.8, -0.06);
       if (umbrella > 0.5) {
-        part(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, -1.1, 0.25); // raised, holding the shaft
-        part(meshes.shaft, i, 0.2, 1.18 + bob, 0.38);
-        part(meshes.canopy, i, 0.2, 2.1 + bob, 0.38);
+        // hold arm: upper arm down-forward, forearm up-forward; the hand ends the forearm and parents the umbrella
+        const ex = 0.36, ey = 1.08 + bob, ez = 0.3;
+        seg(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, ex, ey, ez);
+        const d = seg(meshes.forearm, i, ex, ey, ez, 0.34, 1.44 + bob, 0.55);
+        const hx = ex + d.x * 0.38, hy = ey + d.y * 0.38, hz = ez + d.z * 0.38;
+        part(meshes.hand, i, hx, hy, hz);
+        part(meshes.shaft, i, hx, hy - 0.3, hz); // pole from a handle below the grip up into the canopy
+        part(meshes.canopy, i, hx, hy + 0.62, hz);
       } else {
         part(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, swing * 0.8, 0.06);
+        meshes.forearm.setMatrixAt(i, zero);
+        meshes.hand.setMatrixAt(i, zero);
         meshes.shaft.setMatrixAt(i, zero);
         meshes.canopy.setMatrixAt(i, zero);
       }
