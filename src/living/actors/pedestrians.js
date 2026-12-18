@@ -9,6 +9,10 @@ export const HERO_VARIANT = 6; // red umbrella; normal walkers use variants 0..5
 const VARIANTS = 6;
 const RADIUS = 0.3; // body radius used for colliders, separation and avoidance
 const CANOPY_R = 0.55; // umbrella canopy radius; two umbrella peds closer than 2*CANOPY_R overlap canopies
+const MIN_SEP = 0.65; // body-to-body centre distance: 2*RADIUS plus air, so walkers never read as merged
+const PROP_CLEAR = 0.2; // air kept between a body and a prop's collider radius
+// prop collider radius by type id (TYPES order in props.js): cone bin box crate sign sheet
+const PROP_R = [0.18, 0.3, 0.25, 0.3, 0.02, 0.12];
 const NEIGHBOR_R = 1.2;
 const HURRY = 2.0; // speed while still on a crosswalk after the signal turned 'dont'
 const STRIDE = 1.4; // metres per full walk cycle (2π of a0)
@@ -285,40 +289,56 @@ export function createSystem({ count = 80 } = {}) {
           if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r2) { peds[i].v.neighbors.push(peds[j].v); peds[j].v.neighbors.push(peds[i].v); }
         }
       }
-      resolveUmbrellas(sim);
+      const props = sim.byKind ? sim.byKind('prop') : [];
+      resolveCrowd(sim, props);
       for (const p of peds) stepPed(sim, p, dt);
+      resolveCrowd(sim, props); // steering and clamps can re-enter a resolved pair; settle after the step too
     } finally {
       Math.random = origRandom;
     }
   }
 
-  // SeparationBehavior only pushes by 1/d, so umbrella peds settle ~0.4 m apart and their 0.55 m
-  // canopies interpenetrate. Resolve umbrella pairs hard before stepping (stepPed re-clamps after).
-  function resolveUmbrellas(sim) {
-    const gap = CANOPY_R * 2;
-    for (let i = 0; i < peds.length; i++) {
-      const a = peds[i];
-      if (!a.umbrella) continue;
-      for (let j = i + 1; j < peds.length; j++) {
-        const b = peds[j];
-        if (!b.umbrella) continue;
-        let dx = b.v.position.x - a.v.position.x, dz = b.v.position.z - a.v.position.z;
-        const d = Math.hypot(dx, dz);
-        if (d >= gap) continue;
-        if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
-        const push = (gap - Math.max(d, 1e-4)) / 2;
-        for (const [p, s] of [[a, -1], [b, 1]]) {
-          const ox = p.v.position.x, oz = p.v.position.z, oy = p.y;
-          p.v.position.x = ox + s * dx * push;
-          p.v.position.z = oz + s * dz * push;
-          const q = clamp([p.v.position.x, oy, p.v.position.z]);
-          p.v.position.x = q[0]; p.v.position.z = q[2]; p.y = q[1] ?? oy;
-          pushOut(p.v);
-          const cw = cwAt(p.v.position.x, p.v.position.z);
-          if (cw >= 0 && !cwOpen(sim, cw)) { p.v.position.x = ox; p.v.position.z = oz; } // never shove onto a red crosswalk
+  // SeparationBehavior only pushes by 1/d, so peds settle ~0.4 m apart and read as merged, and
+  // canopies (0.55 m) interpenetrate. Resolve every pair and prop contact hard around the step.
+  function resolveCrowd(sim, props) {
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < peds.length; i++) {
+        const a = peds[i];
+        for (let j = i + 1; j < peds.length; j++) {
+          const b = peds[j];
+          // canopies only clash umbrella-to-umbrella; an umbrella beside a body keeps a canopy radius
+          const gap = a.umbrella && b.umbrella ? CANOPY_R * 2 : a.umbrella || b.umbrella ? CANOPY_R + RADIUS : MIN_SEP;
+          let dx = b.v.position.x - a.v.position.x, dz = b.v.position.z - a.v.position.z;
+          const d = Math.hypot(dx, dz);
+          if (d >= gap) continue;
+          if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
+          const push = (gap - Math.max(d, 1e-4)) / 2;
+          shift(sim, a, -dx * push, -dz * push);
+          shift(sim, b, dx * push, dz * push);
+        }
+        for (const q of props) { // static furniture: move the ped, never the physics prop
+          if (q.pos[1] > 1.5) continue; // hanging signs and awnings pass overhead
+          const r = RADIUS + (PROP_R[q.a[0]] ?? 0.2) + PROP_CLEAR;
+          let dx = a.v.position.x - q.pos[0], dz = a.v.position.z - q.pos[2];
+          const d = Math.hypot(dx, dz);
+          if (d >= r) continue;
+          if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
+          shift(sim, a, dx * (r - d), dz * (r - d));
         }
       }
     }
+  }
+
+  // Move one ped by (mx, mz), then keep it walkable and off a red crosswalk (undo when it lands there).
+  function shift(sim, p, mx, mz) {
+    const ox = p.v.position.x, oz = p.v.position.z, oy = p.y;
+    p.v.position.x = ox + mx;
+    p.v.position.z = oz + mz;
+    const q = clamp([p.v.position.x, oy, p.v.position.z]);
+    p.v.position.x = q[0]; p.v.position.z = q[2]; p.y = q[1] ?? oy;
+    pushOut(p.v);
+    const cw = cwAt(p.v.position.x, p.v.position.z);
+    if (cw >= 0 && !cwOpen(sim, cw)) { p.v.position.x = ox; p.v.position.z = oz; }
   }
 
   function stepPed(sim, p, dt) {
@@ -488,16 +508,23 @@ export function createView(THREE, district, tapeMeta) {
   };
   const col = new THREE.Color();
   const variantOf = new Int32Array(n).fill(-1);
+  // Stable per-id coat shade: two walkers sharing a variant (the maroon pair) still differ slightly.
+  const SHADE = ids.map((id) => {
+    let h = 0;
+    for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return ((h >>> 0) % 5 - 2) * 0.03;
+  });
   const setColors = (i, v) => {
     const k = ((v % COAT.length) + COAT.length) % COAT.length;
-    meshes.torso.setColorAt(i, col.setHex(COAT[k]));
+    const coat = () => col.setHex(COAT[k]).offsetHSL(0, 0, SHADE[i]);
+    meshes.torso.setColorAt(i, coat());
     meshes.arm.setColorAt(2 * i, col); meshes.arm.setColorAt(2 * i + 1, col);
     meshes.forearm.setColorAt(i, col);
     meshes.head.setColorAt(i, col.setHex(SKIN[k]));
     meshes.leg.setColorAt(2 * i, col.setHex(PANTS[k])); meshes.leg.setColorAt(2 * i + 1, col);
     meshes.shin.setColorAt(2 * i, col); meshes.shin.setColorAt(2 * i + 1, col);
     meshes.neck.setColorAt(i, col.setHex(SKIN[k]));
-    meshes.shoulder.setColorAt(2 * i, col.setHex(COAT[k])); meshes.shoulder.setColorAt(2 * i + 1, col);
+    meshes.shoulder.setColorAt(2 * i, coat()); meshes.shoulder.setColorAt(2 * i + 1, col);
     meshes.hair.setColorAt(i, col.setHex(HAIR[k]));
     meshes.hat.setColorAt(i, col.setHex(HAT[k]));
     meshes.canopy.setColorAt(i, col.setHex(UMBRELLA[k]));
