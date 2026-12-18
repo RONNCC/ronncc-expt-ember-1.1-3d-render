@@ -95,7 +95,7 @@ function walkPoints(district, n, seed) {
 export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, splashCount = 1500, puddleCount = 24 } = {}) {
   const seed = (tapeMeta?.seed ?? 1723) >>> 0;
   const group = new THREE.Group(); group.name = 'weather';
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), col = new THREE.Color();
 
   const dropGeo = new THREE.CylinderGeometry(STREAK_RADIUS, STREAK_RADIUS, STREAK_LEN, 3, 1, true);
   const dropMat = new THREE.MeshBasicMaterial({ color: 0xaabbcc, transparent: true, opacity: 0.35, depthWrite: false });
@@ -103,8 +103,11 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
   drops.name = 'rain'; drops.frustumCulled = false; drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(drops);
 
-  const ringGeo = new THREE.RingGeometry(0.06, 0.08, 12).rotateX(-Math.PI / 2);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xccd6e0, transparent: true, opacity: 0.5, depthWrite: false });
+  // Splash rings: thin, small, cool grey-blue. A thick near-white outline at metres-wide
+  // scale read as painted decals on the zebra, so the outline is thin and the max world
+  // radius stays ~0.12 m: a rain splash, not a stamped O.
+  const ringGeo = new THREE.RingGeometry(0.06, 0.067, 12).rotateX(-Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x8fa3b5, transparent: true, opacity: 0.24, depthWrite: false });
   const rings = new THREE.InstancedMesh(ringGeo, ringMat, splashCount);
   rings.name = 'splashes'; rings.frustumCulled = false; rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(rings);
@@ -158,30 +161,38 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
         const x = VOL.x0 + ((hashUnit(seed, i, 1 + cyc * 3) * W + wx * f * fallT) % W + W) % W;
         const z = VOL.z0 + ((hashUnit(seed, i, 2 + cyc * 3) * D + wz * f * fallT) % D + D) % D;
         p.set(x, y, z);
-        // Depth: hide drops at the lens (metres-long at 1 m), shorten far ones so
-        // drizzle reads as layers. Length only: radius stays so far drops still show.
-        let k = 1;
+        // Depth: hide drops at the lens (metres-long at 1 m), shorten and dim far ones
+        // so drizzle reads as layers instead of a starfield. Radius stays so they show.
+        let k = 1, fade = 1;
         if (cam) {
           const d = cam.position.distanceTo(p);
           if (d < NEAR_CULL) { m4.makeScale(0, 0, 0); drops.setMatrixAt(i, m4); continue; }
           k = 1 - 0.7 * Math.min(1, Math.max(0, (d - FADE_START) / (FADE_END - FADE_START)));
+          // Depth dimming: far drops are sub-pixel dots that read as a starfield against
+          // the black sky. Pure f(i, t, cam) like the rest, so still seek-safe.
+          fade = 1 - 0.65 * Math.min(1, Math.max(0, (d - 20) / 50));
         }
+        drops.setColorAt(i, col.setScalar(fade));
         s.set(1, k, 1);
         m4.compose(p, q, s); drops.setMatrixAt(i, m4);
       }
       drops.instanceMatrix.needsUpdate = true;
-      dropMat.opacity = 0.1 + 0.18 * rain;
+      if (drops.instanceColor) drops.instanceColor.needsUpdate = true;
+      // Drizzle, not stars: keep streaks faint and cool against the black sky.
+      dropMat.opacity = 0.07 + 0.13 * rain;
 
-      // Splash rings: 0.35 s life, expanding; phase seeded per site.
-      const life = 0.35, activeS = Math.round(splashCount * rain);
+      // Splash rings: 0.3 s life, growing from a dot; phase seeded per site.
+      // r = f*(a + b*f): zero at spawn (a dot, not a pop) and capped at ~1.8 base
+      // radii (~0.12 m world) so rings never grow into decals. Pure f(seed, i, t).
+      const life = 0.3, activeS = Math.round(splashCount * rain);
       for (let i = 0; i < splashCount; i++) {
         const f = ((t / life + hashUnit(seed, i, 90)) % 1 + 1) % 1;
-        const r = i < activeS ? 0.3 + 2.2 * f : 0;
+        const r = i < activeS ? f * (0.6 + 1.2 * f) : 0;
         const [x, z] = splashSites[i];
         m4.makeScale(r, 1, r).setPosition(x, 0.015, z); rings.setMatrixAt(i, m4);
       }
       rings.instanceMatrix.needsUpdate = true;
-      ringMat.opacity = 0.5 * rain;
+      ringMat.opacity = 0.24 * rain;
 
       rippleUniform.value = t;
       puddleMat.opacity = 0.85 * wet;
