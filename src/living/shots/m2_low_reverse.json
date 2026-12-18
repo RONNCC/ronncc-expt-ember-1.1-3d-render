@@ -6,9 +6,9 @@
   "res": [1280, 640],
   "interp": "catmull",
   "keys": [
-    {"t": 21, "pos": [22, 1.0, 39], "target": [14.4, 1.1, 35], "fov": 44},
-    {"t": 30, "pos": [22, 1.0, 39], "target": [14.4, 1.1, 35], "fov": 44}
+    {"t": 21, "pos": [20.8, 1.3, 35.0], "target": [14.6, 1.0, 36.8], "fov": 40},
+    {"t": 30, "pos": [20.8, 1.3, 35.0], "target": [14.6, 1.0, 36.8], "fov": 40}
   ],
-  "follow": {"actorId": "ped_hero", "lookOffset": [0, 1.2, 0], "window": 0.6},
+  "follow": {"actorId": "ped_hero", "lookOffset": [1.2, 0.65, 0], "window": 0.6},
   "dof": {"focusDist": "follow", "fstop": 2.8}
 }
