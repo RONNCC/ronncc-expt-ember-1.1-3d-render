@@ -473,6 +473,7 @@ export function createView(THREE, district, meta) {
     // rear-view mirror hung off the header, glass face toward the eye
     box(g, 0.02, 0.028, 0.08, trim, winX - 0.10, headY - 0.05, 0);
     box(g, 0.006, 0.02, 0.066, std(0x46565c, { roughness: 0.15, metalness: 0.5 }), winX - 0.112, headY - 0.05, 0);
+    box(g, 0.05, 0.03, 0.012, trim, winX - 0.125, headY - 0.0255, 0); // stem: overlaps the header underside (y 1.625) and the mirror head top (y 1.604)
     // Night interior: no light source inside, so every surface carries a little emissive or it
     // reads as one black box. The dash top is lightest (it faces the street lamps).
     const dashMat = new THREE.MeshStandardMaterial({ color: 0x262b31, roughness: 0.8, emissive: 0x0a0c0e });
@@ -532,26 +533,26 @@ export function createView(THREE, district, meta) {
     // blade across it, light enough to read against the dark street (rotation.x from tape time).
     // Low on the glass, above the dash top only: the road view stays clear.
     const wiper = new THREE.Group(); wiper.position.set(winX - 0.012, cowlY + 0.115, 0.34); wiper.renderOrder = 3; g.add(wiper);
-    const wipMat = new THREE.MeshBasicMaterial({ color: 0x2b3138 });
-    box(wiper, 0.005, 0.06, 0.006, wipMat, 0, 0.03, 0); // arm
-    box(wiper, 0.005, 0.006, 0.16, wipMat, 0, 0.06, 0); // blade across the glass
-    box(wiper, 0.002, 0.002, 0.16, new THREE.MeshBasicMaterial({ color: 0x4e585f }), -0.002, 0.057, 0); // rubber edge catches light
+    const wipMat = new THREE.MeshBasicMaterial({ color: 0x3a444c });
+    box(wiper, 0.008, 0.10, 0.012, wipMat, 0, 0.05, 0); // arm
+    box(wiper, 0.008, 0.012, 0.26, wipMat, 0, 0.10, 0); // blade across the glass
+    box(wiper, 0.003, 0.003, 0.26, new THREE.MeshBasicMaterial({ color: 0x7a8890 }), -0.004, 0.094, 0); // rubber edge catches light
     box(wiper, 0.016, 0.014, 0.032, trim, 0, 0, 0); // pivot boss
     // Rain: streaks, not dots. One instanced quad, per-instance width/height/tilt, and a
     // per-instance colour scale (an instanced material has a single opacity, so dimming
     // stands in for it). Fixed LCG seed: varied but identical on every render.
     const streakMask = maskTex(64, (u, v) => Math.min(1, Math.min(u, 1 - u) / 0.45) * Math.sin(Math.PI * v)); // tapered ends, soft sides
     const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xbcd8de, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide, alphaMap: streakMask }), 14);
+      new THREE.MeshBasicMaterial({ color: 0xd4eaee, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, alphaMap: streakMask }), 24);
     drops.renderOrder = 2;
     const m4 = new THREE.Matrix4(), dq = new THREE.Quaternion(), de = new THREE.Euler(), dS = new THREE.Vector3(), dCol = new THREE.Color(); let ds = 7;
     const rnd = () => ((ds = (ds * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 24; i++) {
       const u = rnd(), v = rnd(), w = rnd(), h = rnd(), o = rnd();
       de.set(0, Math.PI / 2, (v - 0.5) * 0.2); dq.setFromEuler(de);
-      m4.makeRotationFromQuaternion(dq).scale(dS.set(0.0022 + w * 0.004, 0.018 + h * 0.055, 1)).setPosition(winX - 0.004, 1.06 + v * 0.52, -0.72 + u * 1.44);
+      m4.makeRotationFromQuaternion(dq).scale(dS.set(0.004 + w * 0.006, 0.022 + h * 0.06, 1)).setPosition(winX - 0.004, 1.06 + v * 0.52, -0.72 + u * 1.44);
       drops.setMatrixAt(i, m4);
-      drops.setColorAt(i, dCol.setScalar(0.35 + o * 0.65));
+      drops.setColorAt(i, dCol.setScalar(0.6 + o * 0.4));
     }
     g.add(drops);
     if (bus) box(g, L * 0.5, 0.12, W * 0.94, M.roof, cabX, sill + lowerH + 0.06, 0); // HK minibus waist stripe
