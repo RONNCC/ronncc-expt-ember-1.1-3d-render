@@ -2,7 +2,7 @@
 // points close against a city instead of empty sky. Always-on, camera-agnostic static world.
 // Same interface as crossing.js buildDistrict (MERGE.md): shared world coordinates, no
 // colliders (everything here is far outside the playable bounds x -40..80, z -34..96), no
-// lights, no walkable surface. Only geometry: low-poly tower boxes + sparse lit windows,
+// lights, no walkable surface. Only geometry: layered tower slabs + glazed window rows,
 // batched into one mesh per material.
 //
 // Placement (x east, y up, +z south):
@@ -12,6 +12,10 @@
 //   ridges        x -430, x +455, z +390  (flat haze silhouettes behind the towers)
 // Heights are layered by distance so tower tops land in the sky band above the rooflines
 // (near rows are 8-30 m at <= 95 m; a top at 40 m, 200 m out, sits ~11 deg above the horizon).
+//
+// Depth read: three silhouette tones (near brightest, far darkest) under exponential night
+// haze, and every slab fades into the sky colour toward its top, so the skyline melts into
+// the sky instead of ending on a hard edge. Windows are rows on the facade, mostly dim.
 
 // mulberry32: local so geometry is seed-stable without a sim (same as harbour.js).
 function rng32(seed) {
@@ -20,7 +24,8 @@ function rng32(seed) {
 }
 
 // Batches transformed copies of template geometries per material into one mesh per material
-// (same idea as crossing.js makeBatcher; local because THREE is injected).
+// (same idea as crossing.js makeBatcher; local because THREE is injected). A colour function
+// bakes per-vertex colours, so gradients and haze need no shader.
 function makeBatcher(THREE) {
   const buckets = new Map();
   const o = new THREE.Object3D();
@@ -28,16 +33,25 @@ function makeBatcher(THREE) {
     box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(),
     plane: new THREE.PlaneGeometry(1, 1).toNonIndexed(),
   };
-  function add(kind, mat, x, y, z, sx, sy, sz, ry = 0) {
+  function add(kind, mat, x, y, z, sx, sy, sz, ry = 0, colFn = null) {
     o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(sx, sy, sz); o.updateMatrix();
     const g = tpl[kind].clone().applyMatrix4(o.matrix);
+    if (colFn) {
+      const p = g.attributes.position, c = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        const rgb = colFn(p.getX(i), p.getY(i), p.getZ(i));
+        c[i * 3] = rgb.r; c[i * 3 + 1] = rgb.g; c[i * 3 + 2] = rgb.b;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    }
     if (!buckets.has(mat)) buckets.set(mat, []);
     buckets.get(mat).push(g);
   }
   function flush(parent, prefix) {
     for (const [mat, geos] of buckets) {
+      const keys = geos[0].attributes.color ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'];
       const out = new THREE.BufferGeometry();
-      for (const k of ['position', 'normal', 'uv']) {
+      for (const k of keys) {
         const arr = new Float32Array(geos.reduce((n, g) => n + g.attributes[k].array.length, 0));
         let off = 0;
         for (const g of geos) { arr.set(g.attributes[k].array, off); off += g.attributes[k].array.length; }
@@ -53,8 +67,8 @@ function makeBatcher(THREE) {
     buckets.clear();
   }
   return {
-    box: (mat, x, y, z, sx, sy, sz, ry) => add('box', mat, x, y, z, sx, sy, sz, ry),
-    plane: (mat, x, y, z, sx, sy, ry) => add('plane', mat, x, y, z, sx, sy, 1, ry),
+    box: (mat, x, y, z, sx, sy, sz, ry, colFn) => add('box', mat, x, y, z, sx, sy, sz, ry, colFn),
+    plane: (mat, x, y, z, sx, sy, ry, colFn) => add('plane', mat, x, y, z, sx, sy, 1, ry, colFn),
     flush,
   };
 }
@@ -67,97 +81,147 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const rng = rng32(seed);        // layout only
   const wrng = rng32(seed + 101); // windows / antennas, so tuning them never reshuffles the skyline
 
-  // Muted hazy blue-greys, lighter nearest so the skyline separates from the sky by depth;
-  // MeshBasicMaterial like harbour's ridges: exact values, independent of the night rig.
-  const basic = (name, color) => new THREE.MeshBasicMaterial({ name, color });
-  const HAZE = [basic('haze.near', 0x303d51), basic('haze.mid', 0x293445), basic('haze.far', 0x212b3a)];
-  const ridgeMat = basic('haze.ridge', 0x1a2330);
-  const winWarm = new THREE.MeshStandardMaterial({ name: 'win.warm', color: 0x000000, emissive: 0xffd9a0, emissiveIntensity: 0.6, roughness: 1 });
-  const winCool = new THREE.MeshStandardMaterial({ name: 'win.cool', color: 0x000000, emissive: 0xbfe0ff, emissiveIntensity: 0.45, roughness: 1 });
-  let dots = 0;
+  // The night sky the skyline melts into, as vertex colours (linear working space).
+  // SKY matches PAL.bg exactly, so a slab that fades to it vanishes against the background.
+  const col = (hex) => new THREE.Color(hex);
+  const SKY = col(0x0e161b);       // PAL.bg: the flat sky above the glow
+  const GLOW = col(0x2a3947);      // city glow hugging the horizon, brighter than the sky
+  const mix = (a, b, u) => a.clone().lerp(b, u);
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const smooth = (a, b, v) => { const u = clamp01((v - a) / (b - a)); return u * u * (3 - 2 * u); };
+  const skyAt = (y) => mix(GLOW, SKY, smooth(2, 60, y)); // glow at the ground, flat sky by ~60 m
+  // The backdrop glow is taller than the slabs' fade: a night city is brightest low in the
+  // sky, so a 100 m tower still sits against light and reads as a silhouette.
+  const glowAt = (y) => mix(GLOW, SKY, smooth(-4, 120, y));
+  // Exponential night haze (FogExp2's curve): at 105-345 m a tower is ~10-65% mixed into the
+  // air colour, so the farthest layer is barely a step above the sky. Baked per vertex, not
+  // scene fog, because the scene fog is linear and shared with the street.
+  const HAZE_D = 0.0032;
+  const hazeAt = (d) => 1 - Math.exp(-((HAZE_D * d) ** 2));
 
-  // One tower: box silhouette + sparse window planes on the face toward the street.
-  // faceRy is the plane yaw that points the window at the street (PI/2 = +x, -PI/2 = -x, PI = -z).
-  function tower(x, z, w, d, h, mat, faceRy) {
-    B.box(mat, x, (h - SUNK) / 2, z, d, h + SUNK, w);
-    if (h > 52 && wrng() < 0.5) B.box(mat, x, h + 4, z, 0.7, 8, 0.7); // antenna spike
-    const fx = Math.round(Math.sin(faceRy)), fz = Math.round(Math.cos(faceRy)); // outward normal
-    const n = 2 + ((wrng() * 3) | 0) + (h > 40 ? 1 : 0); // taller towers carry more lit floors
-    for (let i = 0; i < n && dots < 200; i++) {
-      const wy = 5 + wrng() * Math.max(4, h - 10);
-      const u = (wrng() - 0.5) * (fx ? w - 4 : d - 4); // slide along the face
-      const wm = wrng() < 0.65 ? winWarm : winCool;
-      const run = 1 + ((wrng() * 3) | 0); // a few stacked floors read as one lit column
-      for (let k = 0; k < run && dots < 200; k++, dots++) {
-        B.plane(wm, x + fx * (d / 2 + 0.06) - fz * u, wy + k * 2.4, z + fz * (w / 2 + 0.06) + fx * u, 0.6 + wrng() * 0.6, 0.35 + wrng() * 0.35, faceRy);
-      }
+  // Three silhouette tones, near to far: each layer darker, so overlap reads as depth.
+  const LAYER = [0x1c2833, 0x151f29, 0x101821];
+  const slabMat = new THREE.MeshBasicMaterial({ name: 'sky.slab', vertexColors: true, fog: false });
+  const winMat = new THREE.MeshBasicMaterial({ name: 'sky.window', vertexColors: true, fog: false });
+  const ridgeMat = new THREE.MeshBasicMaterial({ name: 'sky.ridge', vertexColors: true, fog: false });
+  let wins = 0;
+
+  // One tower: gradient slab + glazed window rows on the face toward the street.
+  // faceRy is the plane yaw that points the windows at the street (PI/2 = +x, -PI/2 = -x, PI = -z).
+  function tower(x, z, w, d, h, layer, faceRy) {
+    const fog = hazeAt(Math.hypot(x, z)); // camera-agnostic depth: distance from the street centre
+    // Slab value: its layer tone, lifted by the horizon glow at the base and hazed into the
+    // sky with distance; the top fades fully into the sky so no hard edge is left.
+    const slabAt = (y) => {
+      const v = mix(mix(col(LAYER[layer]), skyAt(y), 0.3), skyAt(y), fog * 0.7);
+      return mix(v, SKY, smooth(h * 0.55, h * 1.15, y));
+    };
+    B.box(slabMat, x, (h - SUNK) / 2, z, d, h + SUNK, w, 0, (vx, vy) => slabAt(vy + SUNK));
+    if (h > 30 && wrng() < 0.5) { // antenna spike, faded with its tower
+      B.box(slabMat, x, h + 4, z, 0.7, 8, 0.7, 0, (vx, vy) => mix(slabAt(h), SKY, smooth(h, h + 8, vy)));
     }
-    if (h > 64 && wrng() < 0.5 && dots < 200) { // a lit stairwell strip on some tall ones
-      B.plane(winWarm, x + fx * (d / 2 + 0.06), h * 0.55, z + fz * (w / 2 + 0.06) + (wrng() - 0.5) * (w - 4), 0.7, h * 0.18, faceRy);
-      dots++;
+    // Facade: outward normal (fx, fz), face plane just proud of the slab. Each floor is a
+    // glazed band on the facade, with panes that are a multiple of that band's value: rows of
+    // glass, never isolated dots, and a pane can never outshine the row it sits in.
+    const fx = Math.round(Math.sin(faceRy)), fz = Math.round(Math.cos(faceRy));
+    const ax = x + fx * (d / 2 + 0.07), az = z + fz * (w / 2 + 0.07);
+    const faceW = fx ? w : d;
+    const glass = col(0x2e4252);
+    for (let wy = 6.8; wy < h - 2.5 && wins < 1400; wy += 3.3) {
+      if (wrng() < 0.3) continue; // a dark floor here and there
+      const sl = slabAt(wy);
+      const band = mix(mix(glass, skyAt(wy), fog * 0.7).multiplyScalar(0.35 + wrng() * 0.2), sl, 0.4);
+      B.plane(winMat, ax, wy, az, faceW - 2.4, 1, faceRy, () => band);
+      const cols = Math.max(1, Math.floor((faceW - 3) / 2.1));
+      for (let c = 0; c < cols && wins < 1400; c++) {
+        const r = wrng();
+        if (r < 0.5) continue; // most panes unlit
+        const warm = wrng() < 0.55;
+        // Dim or bright is a multiplier on the band, so lit panes stay inside their row.
+        const k = r < 0.85 ? 1.25 + wrng() * 0.5 : 2 + wrng() * 1.1;
+        const lit = mix(band.clone().multiplyScalar(k), col(warm ? 0xffd8a0 : 0xbdd6e8), 0.35);
+        B.plane(winMat, ax - fz * (c - (cols - 1) / 2) * 2.1, wy, az + fx * (c - (cols - 1) / 2) * 2.1, 0.8, 0.6, faceRy, () => lit);
+        wins++;
+      }
     }
   }
 
-  // Towers along x beyond one street end: bands [near, far, count, hMin, hMax, mat, z0, z1].
+  // Towers along x beyond one street end: bands [near, far, count, hMin, hMax, layer, z0, z1].
   // The z window per band is the span whose sightline from the street still clears the side
   // rows (a tower at x=-200, z 24..60 passes x=-70 inside the road corridor z 22..42), so the
   // skyline lands in the open wedge above the road instead of hiding behind a roofline.
   function alongX(dir, bands) {
     const faceRy = dir < 0 ? Math.PI / 2 : -Math.PI / 2; // west towers face +x, east face -x
-    for (const [a0, a1, count, h0, h1, mat, z0, z1] of bands) {
-      const mi = HAZE.indexOf(mat);
+    for (const [a0, a1, count, h0, h1, layer, z0, z1] of bands) {
       for (let i = 0; i < count; i++) {
         const ax = a0 + (a1 - a0) * rng(), z = z0 + (z1 - z0) * rng();
-        // Neighbouring tones inside a band: overlapping silhouettes keep a value edge instead of one flat mass.
-        const m = HAZE[Math.max(0, Math.min(2, mi + (rng() < 0.5 ? 0 : rng() < 0.5 ? -1 : 1)))];
-        tower(dir * ax, z, 12 + rng() * 23, 10 + rng() * 14, h0 + rng() * (h1 - h0), m, faceRy);
+        // Tops fall off with depth inside a band, so overlapping slabs show stair-stepped
+        // silhouettes instead of one flat wall at the band's max height.
+        const u = (ax - a0) / (a1 - a0);
+        tower(dir * ax, z, 9 + rng() * 16, 8 + rng() * 12, h0 + (h1 - h0) * (0.35 + 0.65 * u) * (0.6 + 0.4 * rng()), layer, faceRy);
       }
     }
   }
   // West: tuned so tops from the wide camera (24, 2.6, 23.5) land ~3-13 deg above the
   // horizon -- visible over the road end, layered by depth (near ~150 m, far ~330 m).
   alongX(-1, [
-    [105, 150, 6, 14, 28, HAZE[0], 26, 46],
-    [150, 220, 8, 18, 46, HAZE[1], 24, 56],
-    [220, 300, 7, 32, 70, HAZE[2], 22, 68],
-    [300, 345, 3, 55, 95, HAZE[2], 20, 80],
+    [105, 150, 6, 12, 22, 0, 26, 46],
+    [150, 220, 8, 17, 32, 1, 24, 56],
+    [220, 300, 7, 24, 44, 2, 22, 68],
+    [300, 345, 3, 34, 58, 2, 20, 80],
   ]);
   // East: same layering for the +x street end (driver POV / stopline / tram side).
   alongX(1, [
-    [125, 190, 5, 16, 32, HAZE[0], 20, 70],
-    [190, 265, 6, 28, 55, HAZE[1], 15, 85],
-    [265, 340, 5, 42, 80, HAZE[2], 15, 95],
+    [125, 190, 5, 13, 24, 0, 20, 70],
+    [190, 265, 6, 18, 32, 1, 15, 85],
+    [265, 340, 5, 26, 44, 2, 15, 95],
   ]);
 
   // South cluster beyond the day row (hero-follow looks +z): windows face -z (ry = PI).
-  for (const [z0, z1, count, h0, h1, mat] of [
-    [175, 230, 3, 22, 45, HAZE[0]],
-    [230, 280, 3, 36, 62, HAZE[1]],
-    [280, 340, 3, 50, 82, HAZE[2]],
+  for (const [z0, z1, count, h0, h1, layer] of [
+    [175, 230, 3, 12, 20, 0],
+    [230, 280, 3, 17, 28, 1],
+    [280, 340, 3, 24, 40, 2],
   ]) {
     for (let i = 0; i < count; i++) {
       const z = z0 + (z1 - z0) * rng(), x = -70 + 200 * rng();
-      tower(x, z, 12 + rng() * 22, 10 + rng() * 13, h0 + rng() * (h1 - h0), mat, Math.PI);
+      tower(x, z, 12 + rng() * 22, 10 + rng() * 13, h0 + rng() * (h1 - h0), layer, Math.PI);
     }
   }
 
-  // Flat haze ridges behind the towers: jagged silhouette polygons, base below ground.
-  function ridge(x, z, ry, peak) {
+  // Glow backdrop behind each cluster: one tall plane of the horizon glow, so near
+  // silhouettes have something lighter to sit against and read as a skyline, not a void.
+  for (const [x, z, ry] of [[-520, 0, Math.PI / 2], [560, 0, -Math.PI / 2], [0, 480, Math.PI]]) {
+    B.plane(ridgeMat, x, 50, z, 1600, 120, ry, (vx, vy) => glowAt(vy).multiplyScalar(0.9));
+  }
+
+  // Flat haze ridges behind the towers: jagged silhouette polygons, base below ground,
+  // faded into the sky toward their peaks.
+  function ridge(x, z, ry, peak, baseHex) {
     const shape = new THREE.Shape(), W = 1400;
+    const pts = [];
     for (let i = 0; i <= 40; i++) {
       const u = i / 40, px = -W / 2 + u * W;
       const py = peak * (0.45 + 0.4 * Math.sin(u * 7 + rng() * 2.5)) + rng() * peak * 0.3;
       i ? shape.lineTo(px, py) : shape.moveTo(px, py);
+      pts.push(py);
     }
     shape.lineTo(W / 2, -12); shape.lineTo(-W / 2, -12); shape.closePath();
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), ridgeMat);
+    const geo = new THREE.ShapeGeometry(shape);
+    const p = geo.attributes.position, c = new Float32Array(p.count * 3), base = col(baseHex);
+    for (let i = 0; i < p.count; i++) {
+      const rgb = mix(base, skyAt(p.getY(i)), smooth(0, peak * 1.2, p.getY(i)));
+      c[i * 3] = rgb.r; c[i * 3 + 1] = rgb.g; c[i * 3 + 2] = rgb.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    const m = new THREE.Mesh(geo, ridgeMat);
     m.name = 'district.far.ridge'; m.position.set(x, 0, z); m.rotation.y = ry;
     m.matrixAutoUpdate = false; m.updateMatrix();
     group.add(m);
   }
-  ridge(-430, 0, Math.PI / 2, 30);   // west, faces +x
-  ridge(455, 0, -Math.PI / 2, 28);   // east, faces -x
-  ridge(0, 390, Math.PI, 26);        // south, faces -z
+  ridge(-430, 0, Math.PI / 2, 12, 0x0d151c);   // west, faces +x
+  ridge(455, 0, -Math.PI / 2, 11, 0x0c141b);   // east, faces -x
+  ridge(0, 390, Math.PI, 11, 0x0b1319);        // south, faces -z
 
   B.flush(group, 'district.far');
 
