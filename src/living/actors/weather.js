@@ -7,7 +7,12 @@ const RAIN_SECONDS = 60;
 const VOL = { x0: -40, x1: 80, z0: 0, z1: 90, h: 24 };
 const DROP_COUNT = 20000;
 const FALL_SPEED = 9; // m/s terminal velocity of rain
-const STREAK_LEN = 0.6;
+// Fine drizzle, not scratches: short thin streaks, culled close to the lens
+// (near drops render metres long and bury the subject) and faded with distance.
+const STREAK_LEN = 0.3;
+const STREAK_RADIUS = 0.002;
+const NEAR_CULL = 5; // m from camera: closer drops are hidden
+const FADE_START = 15, FADE_END = 70; // m: streak length tapers between these
 
 // mulberry32 + string hash: kept local so the view needs no sim (closed-form per drop).
 function hash32(...parts) {
@@ -92,7 +97,7 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
   const group = new THREE.Group(); group.name = 'weather';
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
 
-  const dropGeo = new THREE.CylinderGeometry(0.004, 0.004, STREAK_LEN, 3, 1, true);
+  const dropGeo = new THREE.CylinderGeometry(STREAK_RADIUS, STREAK_RADIUS, STREAK_LEN, 3, 1, true);
   const dropMat = new THREE.MeshBasicMaterial({ color: 0xaabbcc, transparent: true, opacity: 0.35, depthWrite: false });
   const drops = new THREE.InstancedMesh(dropGeo, dropMat, dropCount);
   drops.name = 'rain'; drops.frustumCulled = false; drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -130,7 +135,8 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
     wetness: 0, rain: 0, wind: [0, 0],
     // Other views read these to drive road/sidewalk materials.
     wetRoad: { roughnessMul: 1, colorMul: 1 },
-    apply(stateMap, t) {
+    // cam: the render camera, when the caller has one; without it no depth cull/fade runs.
+    apply(stateMap, t, cam = null) {
       const st = stateMap?.get?.(ID)?.a ?? weatherAt(seed, t);
       const [rain, wet, wx, wz] = st;
       view.rain = rain; view.wetness = wet; view.wind = [wx, wz];
@@ -151,11 +157,20 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
         const y = VOL.h * (1 - f);
         const x = VOL.x0 + ((hashUnit(seed, i, 1 + cyc * 3) * W + wx * f * fallT) % W + W) % W;
         const z = VOL.z0 + ((hashUnit(seed, i, 2 + cyc * 3) * D + wz * f * fallT) % D + D) % D;
-        p.set(x, y, z); s.set(1, 1, 1);
+        p.set(x, y, z);
+        // Depth: hide drops at the lens (metres-long at 1 m), shorten far ones so
+        // drizzle reads as layers. Length only: radius stays so far drops still show.
+        let k = 1;
+        if (cam) {
+          const d = cam.position.distanceTo(p);
+          if (d < NEAR_CULL) { m4.makeScale(0, 0, 0); drops.setMatrixAt(i, m4); continue; }
+          k = 1 - 0.7 * Math.min(1, Math.max(0, (d - FADE_START) / (FADE_END - FADE_START)));
+        }
+        s.set(1, k, 1);
         m4.compose(p, q, s); drops.setMatrixAt(i, m4);
       }
       drops.instanceMatrix.needsUpdate = true;
-      dropMat.opacity = 0.15 + 0.3 * rain;
+      dropMat.opacity = 0.1 + 0.18 * rain;
 
       // Splash rings: 0.35 s life, expanding; phase seeded per site.
       const life = 0.35, activeS = Math.round(splashCount * rain);
