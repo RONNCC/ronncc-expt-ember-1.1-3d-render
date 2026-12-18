@@ -30,16 +30,17 @@ function lampSites() {
   return out;
 }
 
-// Soft radial glow texture: white core to transparent, painted once and shared by every
-// halo. Linear falloff squared reads as a light bloom, not a disc.
-function glowTex(THREE) {
+// Radial alpha texture painted from [radius 0..1, alpha] stops.
+const POOL_STOPS = [[0, 1], [0.25, 0.55], [0.6, 0.12], [1, 0]]; // soft pool, unchanged
+// Halo: Gaussian core windowed by (1-r^2)^2, so alpha and its slope are both exactly 0 at the
+// quad edge: the linear ramp it replaces ended with a visible rim against the dark sky.
+const HALO_STOPS = Array.from({ length: 21 }, (_, i) => { const r = i / 20; return [r, Math.exp(-3.5 * r * r) * (1 - r * r) ** 2]; });
+
+function glowTex(THREE, stops) {
   if (typeof document === 'undefined') return null; // headless district build (record.mjs) needs no texture
   const S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const c = cv.getContext('2d'), g = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-  g.addColorStop(0.6, 'rgba(255,255,255,0.12)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
+  for (const [r, a] of stops) g.addColorStop(r, `rgba(255,255,255,${a})`);
   c.fillStyle = g; c.fillRect(0, 0, S, S);
   const t = new THREE.CanvasTexture(cv);
   return t;
@@ -74,10 +75,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     return 1 - u * u * (3 - 2 * u);
   };
 
-  const tex = glowTex(THREE);
+  const tex = glowTex(THREE, POOL_STOPS);
   const haloMat = new THREE.SpriteMaterial({
-    name: 'lamp.halo', color: 0xffd9a0, map: tex, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.55, fog: true,
+    name: 'lamp.halo', color: 0xffd9a0, map: glowTex(THREE, HALO_STOPS), transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: 0.5, fog: true,
   });
   const poolMat = new THREE.MeshBasicMaterial({
     name: 'lamp.pool', color: 0xffd9a0, map: tex, transparent: true, depthWrite: false,
