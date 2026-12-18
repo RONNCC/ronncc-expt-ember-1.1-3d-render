@@ -21,22 +21,22 @@
       "t1": 22
     },
     {
+      "shot": "m2_hero_follow",
+      "angle": "hero-follow",
+      "t0": 22,
+      "t1": 25
+    },
+    {
       "shot": "m2_tram_tele",
       "angle": "tram-tele",
       "t0": 25,
       "t1": 27
     },
     {
-      "shot": "m2_hero_follow",
-      "angle": "hero-follow",
-      "t0": 27,
-      "t1": 30
-    },
-    {
       "shot": "m2_low_reverse",
       "angle": "low-reverse",
-      "t0": 30,
-      "t1": 33
+      "t0": 27,
+      "t1": 30
     }
   ]
 }
