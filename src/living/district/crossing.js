@@ -73,7 +73,9 @@ function textMat(THREE, name, w, h, color, emissive, draw) {
   if (typeof document === 'undefined') return new THREE.MeshStandardMaterial(opt);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const paint = () => { draw(cv.getContext('2d'), w, h); tex.needsUpdate = true; };
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  // a long fascia is seen at grazing angles: mip-friendly default filters + full anisotropic filtering keep the glyphs
+  // crisp at distance instead of averaging them into a glow (the renderer clamps to its own max at upload)
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   paint();
   fontReady?.then((f) => { if (f) paint(); });
   return new THREE.MeshStandardMaterial({ name, map: tex, roughness: 0.7, emissiveMap: emissive ? tex : null,
@@ -95,10 +97,16 @@ function signText(text, fg, bg, vertical, sub) {
       c.font = `700 ${px}px ${CJK}`;
       [...text].forEach((ch, i) => c.fillText(ch, w / 2, 30 + step * (i + 0.5)));
     } else if (sub) {
-      // two lines, each sized to its own line so the Latin one never runs off the panel
-      const px = Math.min(h * 0.44, (w * 0.8) / text.length), spx = Math.min(h * 0.2, (w * 0.8) / (sub.length * 0.55));
-      c.font = `700 ${px}px ${CJK}`; c.fillText(text, w / 2, h * 0.36);
-      c.font = `700 ${spx}px Georgia,serif`; c.fillText(sub, w / 2, h * 0.74);
+      // Two lines, each justified to the panel width with letter spacing, so the long fascia reads as text end to
+      // end from any framing: packed in the middle it looked like a blank slab from afar.
+      const line = (s, y, px, family) => {
+        c.font = `700 ${px}px ${family}`; c.letterSpacing = '0px';
+        const base = c.measureText(s).width, gap = Math.max(0, w * 0.9 - base) / s.length;
+        c.letterSpacing = `${gap}px`;
+        c.fillText(s, w / 2 - gap / 2, y); // the trailing gap after the last glyph is counted in the centred width
+      };
+      line(text, h * 0.34, Math.min(h * 0.5, w / text.length / 1.2), CJK);
+      line(sub, h * 0.76, Math.min(h * 0.22, w / sub.length / 0.8), 'Georgia,serif');
     } else {
       c.font = `700 ${Math.min(h * 0.62, (w * 0.85) / text.length)}px ${CJK}`;
       c.fillText(text, w / 2, h * 0.52);
@@ -313,7 +321,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   SB.box(M.awnGreen, -11.5, 3.3, 0.6, 6.4, 0.1, 1.8, 0, 0.35);
   SB.flush(shop, 'shop.wingkee');
   const signs = [
-    ['wkSign', 1024, 200, 0x1e2b24, true, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.35, -0.25 + 0.13, 0],
+    ['wkSign', 2048, 400, 0x1e2b24, true, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.35, -0.25 + 0.13, 0],
     ['wkVert', 160, 640, 0x7e1d18, true, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 6.1, 3.4, 0.2, 0],
     ['wkHouse', 128, 96, 0x26302a, false, signText('63', '#e8dcc0', '#26302a'), 0.55, 0.42, 2.6, 2.9, -0.1, 0],
     ['dechang', 512, 160, 0x234534, false, signText('德昌茶莊', '#e8dcc0', '#234534'), 5.6, 1.1, -11.5, 4.1, 0.1, 0],
