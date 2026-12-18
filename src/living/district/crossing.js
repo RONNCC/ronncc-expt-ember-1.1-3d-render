@@ -458,6 +458,34 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   collide(17.0, 1.6, 53.28, 0.08, 1.6, 0.08); collide(19.8, 1.6, 53.28, 0.08, 1.6, 0.08); // porch posts
   collide(11.2, 0.5, 53.2, 0.8, 0.5, 0.15);                         // bicycle
 
+  // Wing Kee's body was a bare tan box on its road (N) and plaza (E) faces; only the +z frontage was dressed.
+  // Same vocabulary as the street rows: shop bays, awning, cornice with dentils, lit upper window row, a blade
+  // sign. Everything is hashed (no rnd()), so the seeded layout of the rest of the district is unchanged.
+  for (const [fx, fz, nx, nz, ry, len] of [[18.4, 41.97, 0, -1, Math.PI, 15], [25.93, 46.825, 1, 0, Math.PI / 2, 9.65]]) {
+    shopfront(fx, fz, nx, nz, ry, len);
+    const aw = awnings[hash(fx, fz) % 3];
+    B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx);
+    B.box(M.stone, fx + nx * 0.05, 3.62, fz + nz * 0.05, len - 0.3, 0.1, 0.08, ry);   // cornice
+    for (let k = 0; k < Math.floor((len - 1) / 1.1); k++) {                           // dentils
+      const u = -(len - 1) / 2 + 0.55 + k * 1.1;
+      B.box(M.trim, fx + u * nz + nx * 0.04, 3.54, fz - u * nx + nz * 0.04, 0.16, 0.1, 0.05, ry);
+    }
+    const cols = Math.max(2, Math.floor((len - 2) / 2.2)), step = (len - 2) / cols;
+    for (let i = 0; i < cols; i++) {                                                  // upper window row
+      const u = -len / 2 + 1 + step * (i + 0.5), wx = fx + u * nz, wz = fz - u * nx, hv = hash(wx, wz) % 9;
+      B.box(M.winFrame, wx + nx * 0.03, 4.45, wz + nz * 0.03, 1.0, 0.9, 0.07, ry);
+      B.plane(hv < 3 ? M.winLit : hv < 5 ? M.winDim : M.winDark, wx + nx * 0.06, 4.45, wz + nz * 0.06, 0.85, 0.75, ry);
+      B.box(M.winFrame, wx + nx * 0.08, 4.45, wz + nz * 0.08, 0.05, 0.75, 0.04, ry);
+      B.box(M.sill, wx + nx * 0.1, 3.96, wz + nz * 0.1, 1.1, 0.07, 0.16, ry);
+    }
+    if (nz) { // vertical blade sign on the road face, above the awning, under the roofline
+      const bx = fx - 4.6 * nz, ci = hash(bx, fz) % 3, ni = hash(fz, bx) % 3, by = 4.5, BH = 1.3;
+      B.box(M.pole, bx, by + BH / 2 + 0.08, fz + nz * 0.25, 0.06, 0.06, 0.5);
+      B.box(M.pole, bx, by - BH / 2 - 0.08, fz + nz * 0.25, 0.06, 0.06, 0.5);
+      B.box(bladeMat(ci, ni), bx, by, fz + nz * 0.5, 0.9, BH, 0.15);
+    }
+  }
+
   // ---------- plaza tree, fruit stalls ----------
   const TRX = 42, TRZ = 44;
   B.box(M.kerb, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); // soil below the planter rim
