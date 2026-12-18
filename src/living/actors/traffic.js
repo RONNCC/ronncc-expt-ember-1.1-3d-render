@@ -395,6 +395,7 @@ export function createView(THREE, district, meta) {
   const group = new THREE.Group(); group.name = 'living.traffic';
   const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.15, ...o });
   const glass = std(0x1a2228, { roughness: 0.08, metalness: 0.6 });
+  const trim = std(0x14161a, { roughness: 0.85, metalness: 0.05 }); // cabin trim (POV hints)
   const tyre = std(0x161616, { roughness: 0.9, metalness: 0 });
   const hub = std(0x9aa0a6, { roughness: 0.3, metalness: 0.8 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0c8, emissiveIntensity: 2.5 });
@@ -420,6 +421,23 @@ export function createView(THREE, district, meta) {
     box(g, cabL, cabH, W * 0.9, glass, cabX, sill + lowerH + cabH / 2, 0); // glass cabin
     for (const px of [-cabL / 2 + 0.06, cabL / 2 - 0.06]) box(g, 0.1, cabH, W * 0.92, M.roof, cabX + px, sill + lowerH + cabH / 2, 0); // pillars
     box(g, cabL + 0.04, 0.08, W * 0.92, M.roof, cabX, H - 0.04, 0); // roof
+    // Cabin hints for the driver POV (m2_driver_view: eye [1.15, 1.44, -0.4] car-local,
+    // 60 deg vertical FOV). The eye sits ahead of the cabin box, so the windscreen
+    // surround is faked with thin dark trim just ahead of it: A-pillars hugging the
+    // left/right frame edges, a header band on the top edge, dash edge + wheel below
+    // the windscreen line. Thin and dark so exterior shots barely change.
+    const tT = 0.025; // trim thickness
+    const pillar = (z, x0, y0, x1, y1) => {
+      const m = box(g, Math.hypot(x1 - x0, y1 - y0), tT, tT, trim, (x0 + x1) / 2, (y0 + y1) / 2, z);
+      m.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+    };
+    pillar(-W / 2 + 0.035, 2.00, 0.95, 1.45, 1.42); // near A-pillar: rises along the left frame edge
+    pillar(W / 2 - 0.255, 2.20, 0.94, 2.05, 1.45); // far A-pillar: hugs the right edge
+    box(g, 0.02, 0.012, W * 0.96, trim, 1.41, 1.545, 0); // roof header / sun-visor band on the top edge
+    box(g, 0.008, 0.008, 0.06, trim, 1.31, 1.515, -0.4); // rear-view mirror stub
+    box(g, 0.65, 0.06, W * 0.98, trim, 1.87, 1.03, 0); // dashboard top edge over the bonnet
+    const sw = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 20), trim); // steering-wheel hint
+    sw.position.set(1.75, 1.10, -0.55); sw.rotation.y = Math.PI / 2; g.add(sw);
     if (bus) box(g, L * 0.5, 0.12, W * 0.94, M.roof, cabX, sill + lowerH + 0.06, 0); // HK minibus waist stripe
     if (V.name === 'taxiRed') box(g, 0.32, 0.14, 0.6, std(0xf2f0e0, { emissive: 0xffe0a0, emissiveIntensity: 1.2 }), cabX, H + 0.07, 0); // roof TAXI sign
     for (const dz of [-W / 2 + 0.25, W / 2 - 0.25]) {
