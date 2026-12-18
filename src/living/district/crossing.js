@@ -411,11 +411,40 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   SB.cyl(std('ridge', 0x232a26), 0, 6.55, -0.15, 0.09, 16, Math.PI / 2);
   const tile = std('tile', 0x3a423c);
   for (let i = -7; i <= 7; i++) SB.box(tile, i * 1.05, 5.95, 0.62, 0.16, 0.06, 3.2, 0, 0.42);
+  // Display window: a back-lit board graded from deep amber at the head to warm cream over the counter, in front of
+  // it a stepped watch display (eight clock faces with hands at hashed times, on stands), a grandfather-clock
+  // silhouette and a counter lamp. Positions come from hash(), not rnd(), so the seeded district stream is unchanged.
   const winGlow = std('wkWindow', 0xe8c88a, { emissive: 0xe8c88a, emissiveIntensity: 0.85, roughness: 0.4 });
-  SB.box(winGlow, -3.4, 1.6, -0.3, 4.6, 2.2, 0.2);
+  const winWarm = std('wkWindowWarm', 0xf2d09a, { emissive: 0xf2d09a, emissiveIntensity: 0.95, roughness: 0.45 });
+  const winMid = std('wkWindowMid', 0xcf9f62, { emissive: 0xcf9f62, emissiveIntensity: 0.65, roughness: 0.5 });
+  const winDeep = std('wkWindowDeep', 0x9a6c36, { emissive: 0x9a6c36, emissiveIntensity: 0.45, roughness: 0.6 });
+  for (const [y, h, m] of [[2.53, 0.34, winDeep], [2.17, 0.38, winMid], [1.7, 0.54, winGlow], [1.02, 0.82, winWarm]])
+    SB.box(m, -3.4, y, -0.36, 4.5, h, 0.08);                                        // back-lit board, four bands
   SB.box(darkWood, -3.4, 2.78, -0.28, 4.9, 0.16, 0.3); SB.box(darkWood, -3.4, 0.42, -0.28, 4.9, 0.16, 0.3);
+  SB.box(darkWood, -5.76, 1.6, -0.28, 0.14, 2.52, 0.3); SB.box(darkWood, -1.04, 1.6, -0.28, 0.14, 2.52, 0.3);
+  SB.box(darkWood, -3.4, 1.46, -0.3, 4.5, 0.07, 0.18);                              // transom
+  SB.box(darkWood, -3.4, 0.72, -0.24, 4.5, 0.1, 0.26);                              // counter ledge
   const watch = [std('watchDark', 0x22392f, { metalness: 0.7, roughness: 0.3 }), std('watchGold', 0xd5bb96, { metalness: 0.7, roughness: 0.3 })];
-  for (let i = 0; i < 4; i++) SB.cyl(watch[i % 2], -4.9 + i * 1.05, 1.5, -0.15, 0.3, 0.08, 0, Math.PI / 2);
+  const dial = std('wkDial', 0xefe3c8, { emissive: 0xefe3c8, emissiveIntensity: 0.3, roughness: 0.5 });
+  const hand = std('wkHand', 0x241d14, { roughness: 0.6 });
+  SB.box(watch[0], -3.4, 1.56, -0.32, 4.3, 0.05, 0.1);                              // upper riser
+  SB.box(watch[0], -3.4, 0.79, -0.32, 4.3, 0.06, 0.12);                             // lower riser
+  for (let i = 0; i < 8; i++) {
+    const row = i >> 2, x = -4.95 + (i % 4) * 1.05, y = row ? 1.08 : 1.86, z = -0.29, r = row ? 0.2 : 0.23;
+    const min = hash(x, y) % 60, hr = hash(y, x) % 12 + min / 60, ma = (min / 60) * Math.PI * 2, ha = (hr / 12) * Math.PI * 2;
+    SB.box(darkWood, x, y - r - 0.09, z + 0.02, 0.12, 0.2, 0.08);                     // stand
+    SB.cyl(watch[1], x, y, z, r + 0.03, 0.05, 0, Math.PI / 2);                        // gold rim
+    SB.cyl(dial, x, y, z + 0.03, r, 0.03, 0, Math.PI / 2);                            // face
+    SB.box(hand, x + Math.sin(ma) * r * 0.3, y + Math.cos(ma) * r * 0.3, z + 0.05, 0.018, r * 0.62, 0.012, 0, 0, -ma);
+    SB.box(hand, x + Math.sin(ha) * r * 0.18, y + Math.cos(ha) * r * 0.18, z + 0.05, 0.026, r * 0.4, 0.012, 0, 0, -ha);
+    SB.cyl(watch[1], x, y, z + 0.055, 0.018, 0.02, 0, Math.PI / 2);                   // hub
+    if (!row) SB.box(watch[0], x, y - r - 0.19, z, 0.2, 0.06, 0.08);                  // velvet pad
+  }
+  // grandfather-clock silhouette at the right end and a small counter lamp at the left
+  SB.box(darkWood, -1.36, 1.05, -0.31, 0.3, 1.5, 0.1); SB.box(darkWood, -1.36, 1.86, -0.3, 0.36, 0.18, 0.12);
+  SB.cyl(dial, -1.36, 1.72, -0.24, 0.11, 0.02, 0, Math.PI / 2);
+  SB.cyl(watch[1], -5.44, 0.9, -0.29, 0.018, 0.3); SB.cone(watch[1], -5.44, 1.1, -0.29, 0.11, 0.12);
+  SB.sphere(winWarm, -5.44, 1.0, -0.29, 0.05);
   // Recessed door: dark leaf 0.05 behind the facade, lighter jambs/head framing it, small handle.
   SB.box(std('doorway', 0x1e1a16), 0, 1.55, 1.25, 1.9, 2.9, 0.1);
   const jamb = std('jamb', 0x6a563e, { roughness: 0.85 });
