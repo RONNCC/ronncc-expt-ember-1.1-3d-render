@@ -20,6 +20,8 @@ const ARRIVE = 0.5;
 const LOOKAHEAD = 0.8; // stop this far before a crosswalk on 'dont'
 const QUEUE_LOOK = 3; // a red crosswalk this close ahead makes peds queue behind waiting ones
 const QUEUE_GAP = 0.9;
+const LANE = 0.9; // lateral offset of each crossing direction from the zebra centre line, so opposing walkers pass side by side
+const LANE_STEP = 0.02; // max lateral drift per step (m) toward the lane, so joining it reads as a walk, not a snap
 const STUCK_S = 4;
 const MIN_COLLIDER_H = 0.5; // shorter boxes (kerbs, steps) are walk-over
 const PHASE_WRAP = Math.PI * 2 * 256; // keeps a0 small for float32 without wrapping every cycle (tape lerp)
@@ -331,14 +333,15 @@ export function createSystem({ count = 80 } = {}) {
 
   // Move one ped by (mx, mz), then keep it walkable and off a red crosswalk (undo when it lands there).
   function shift(sim, p, mx, mz) {
-    const ox = p.v.position.x, oz = p.v.position.z, oy = p.y;
+    const ox = p.v.position.x, oz = p.v.position.z, oy = p.y, wasCw = cwAt(ox, oz);
     p.v.position.x = ox + mx;
     p.v.position.z = oz + mz;
     const q = clamp([p.v.position.x, oy, p.v.position.z]);
     p.v.position.x = q[0]; p.v.position.z = q[2]; p.y = q[1] ?? oy;
     pushOut(p.v);
     const cw = cwAt(p.v.position.x, p.v.position.z);
-    if (cw >= 0 && !cwOpen(sim, cw)) { p.v.position.x = ox; p.v.position.z = oz; }
+    // a ped already clearing this crosswalk keeps its push; only a push ONTO a red one is undone
+    if (cw >= 0 && cw !== wasCw && !cwOpen(sim, cw)) { p.v.position.x = ox; p.v.position.z = oz; }
   }
 
   function stepPed(sim, p, dt) {
@@ -386,6 +389,19 @@ export function createSystem({ count = 80 } = {}) {
     p.phase = (p.phase + (p.actual * dt * Math.PI * 2) / STRIDE) % PHASE_WRAP;
     p.stuckT = p.actual < 0.15 ? p.stuckT + dt : 0;
     if (p.stuckT > STUCK_S) p.hero ? setGoal(p, 'hero', p.goal) : chooseGoal(p);
+    keepLane(sim, p, onCw, tgt);
+  }
+
+  // Two-way foot traffic on one zebra: each direction drifts to its own side of the centre line.
+  // Runs after the gait update so the lateral drift never counts as forward speed.
+  function keepLane(sim, p, cw, tgt) {
+    if (cw < 0 || !cwOpen(sim, cw)) return; // red clearance: hurry straight across
+    const c = crosswalks[cw], alongX = c.x1 - c.x0 > c.z1 - c.z0; // walking axis = long bbox side
+    const pos = p.v.position, dir = alongX ? tgt.x - pos.x : tgt.z - pos.z;
+    const centre = alongX ? c.cz : c.cx, lat = alongX ? pos.z : pos.x;
+    const want = centre + (dir >= 0 ? LANE : -LANE) - lat;
+    const d = Math.max(-LANE_STEP, Math.min(LANE_STEP, want));
+    if (Math.abs(d) > 1e-4) shift(sim, p, alongX ? 0 : d, alongX ? d : 0);
   }
 
   function snapshot() {
