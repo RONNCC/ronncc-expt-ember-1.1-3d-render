@@ -438,6 +438,27 @@ export function createView(THREE, district, meta) {
     box(g, 0.65, 0.06, W * 0.98, trim, 1.87, 1.03, 0); // dashboard top edge over the bonnet
     const sw = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 20), trim); // steering-wheel hint
     sw.position.set(1.75, 1.10, -0.55); sw.rotation.y = Math.PI / 2; g.add(sw);
+    // Windscreen at x 1.90 (0.75 m from the eye, ahead of the A-pillars): faint glass tint, one
+    // wiper and a few raindrops. Its frame is sized to the 60 deg / 2:1 frustum there, and the
+    // overlays are nearly transparent so the road view is not blocked.
+    const wGlass = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.98, 0.88),
+      new THREE.MeshBasicMaterial({ color: 0x9fc4cc, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide }));
+    wGlass.position.set(1.90, 1.24, 0); wGlass.rotation.y = Math.PI / 2; g.add(wGlass);
+    const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.55, 0.014),
+      new THREE.MeshBasicMaterial({ color: 0x2a3034, transparent: true, opacity: 0.9, depthWrite: false }));
+    wiper.geometry.translate(0, 0.275, 0); // pivot at the blade's base
+    wiper.position.set(1.88, 0.86, -0.55); g.add(wiper);
+    const drops = new THREE.InstancedMesh(new THREE.CircleGeometry(0.007, 7),
+      new THREE.MeshBasicMaterial({ color: 0xcfe6ea, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }), 9);
+    // fixed LCG seed: the drops look random but every render is identical
+    const m4 = new THREE.Matrix4(), dropRot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)); let ds = 7;
+    for (let i = 0; i < 9; i++) {
+      ds = (ds * 16807) % 2147483647; const u = ds / 2147483647;
+      ds = (ds * 16807) % 2147483647; const v = ds / 2147483647;
+      m4.makeRotationFromQuaternion(dropRot).scale(new THREE.Vector3(1, 1 + v * 0.8, 1)).setPosition(1.885, 1.02 + v * 0.55, (u - 0.5) * 1.5);
+      drops.setMatrixAt(i, m4);
+    }
+    g.add(drops);
     if (bus) box(g, L * 0.5, 0.12, W * 0.94, M.roof, cabX, sill + lowerH + 0.06, 0); // HK minibus waist stripe
     if (V.name === 'taxiRed') box(g, 0.32, 0.14, 0.6, std(0xf2f0e0, { emissive: 0xffe0a0, emissiveIntensity: 1.2 }), cabX, H + 0.07, 0); // roof TAXI sign
     for (const dz of [-W / 2 + 0.25, W / 2 - 0.25]) {
@@ -476,7 +497,7 @@ export function createView(THREE, district, meta) {
     }
     const wx = L / 2 - (bus ? 0.9 : 0.8);
     for (const x of [wx, -wx]) for (const z of [-W / 2 + 0.12, W / 2 - 0.12]) wheel(g, WHEEL_R, 0.22, x, WHEEL_R, z, wheels);
-    return { g, wheels, brakeMat, variant };
+    return { g, wheels, brakeMat, variant, wiper };
   }
 
   // Tram exterior copy-adapted from src/world3d/tram3d.js (hero tram body, legacy film set):
@@ -569,7 +590,7 @@ export function createView(THREE, district, meta) {
 
   return {
     group,
-    apply(stateMap) {
+    apply(stateMap, t = 0) {
       for (const [id, st] of stateMap) {
         const kind = (meta && meta.actors && meta.actors[id] && meta.actors[id].kind) || st.kind;
         if (kind !== 'car' && kind !== 'tram') continue;
@@ -577,6 +598,8 @@ export function createView(THREE, district, meta) {
         it.g.position.set(st.pos[0], st.pos[1], st.pos[2]);
         it.g.quaternion.set(st.quat[0], st.quat[1], st.quat[2], st.quat[3]);
         for (const w of it.wheels) w.rotation.z = -st.a[0];
+        // one wiper sweep per 2 s, phase from tape time: deterministic on seek, no state
+        if (it.wiper) it.wiper.rotation.x = 0.9 * Math.sin((t / 2) * Math.PI * 2);
         it.brakeMat.emissiveIntensity = 0.4 + st.a[1] * 3.6;
         if (it.doors) for (const d of it.doors) d.position.x = d.userData.x0 + d.userData.sx * 0.55 * st.a[3];
       }
