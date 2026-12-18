@@ -524,6 +524,27 @@ export function createView(THREE, district, tapeMeta) {
     canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x222222 })),
     hand: mk(parts.hand, 'hand', n, new THREE.MeshStandardMaterial({ color: 0x8d5a3c, roughness: 0.7 })),
   };
+  // Foot contact shadows: one soft radial blob per walker, laid flat on the ground under the feet.
+  // No shadow map (too costly with 80 dynamic bodies): a feathered dark plane reads as occlusion
+  // at this camera distance. Additive-inverse would need a custom blend; multiply at low opacity
+  // over the already dark street is nearly invisible, so normal alpha blending with a near-black
+  // colour keeps the drop readable on the bright zebra stripes too.
+  const blobTex = (() => {
+    const S = 64, data = new Uint8Array(S * S * 4), ss = (e) => e * e * (3 - 2 * e);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = (x + 0.5) / S - 0.5, v = (y + 0.5) / S - 0.5, r = Math.hypot(u, v) * 2;
+      const a = Math.round(ss(Math.max(0, 1 - r)) * 255), i = (y * S + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = a; data[i + 3] = 255; // alphaMap samples .g
+    }
+    const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat); t.needsUpdate = true; return t;
+  })();
+  const blobMat = new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.42, depthWrite: false, alphaMap: blobTex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat, n);
+  blobs.name = 'ped_shadow';
+  blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  blobs.frustumCulled = false;
+  blobs.renderOrder = -1; // ground decal: under every body part
+  group.add(blobs);
   const col = new THREE.Color();
   const variantOf = new Int32Array(n).fill(-1);
   // Stable per-id coat shade: two walkers sharing a variant (the maroon pair) still differ slightly.
@@ -582,12 +603,22 @@ export function createView(THREE, district, tapeMeta) {
   function apply(stateMap, t) {
     for (let i = 0; i < ids.length; i++) {
       const st = stateMap.get(ids[i]);
-      if (!st) { for (const m of Object.values(meshes)) for (let k = 0; k < (m.count / n); k++) m.setMatrixAt(i * (m.count / n) + k, zero); continue; }
+      if (!st) { for (const m of Object.values(meshes)) for (let k = 0; k < (m.count / n); k++) m.setMatrixAt(i * (m.count / n) + k, zero); blobs.setMatrixAt(i, zero); continue; }
       const [phase, speed, umbrella, variantF] = st.a;
       const variant = Math.round(variantF);
       if (variantOf[i] !== variant) { variantOf[i] = variant; setColors(i, variant); }
       const k = ((variant % COAT.length) + COAT.length) % COAT.length;
       root.compose(p.fromArray(st.pos), q.fromArray(st.quat), s1);
+      // Contact blob: sits on the ground (pos.y is the navmesh height), stretched along the walk
+      // axis and wider with speed, so a stander has a round foot patch and a runner a long smear.
+      {
+        const foot = 0.34 + 0.12 * Math.min(1, speed); // base diameter, m: two feet plus stance spread
+        const len = foot * (1 + 0.45 * Math.min(1, speed)); // speed stretches fore-aft
+        const yaw = Math.atan2(2 * (st.quat[3] * st.quat[1] + st.quat[0] * st.quat[2]), 1 - 2 * (st.quat[1] ** 2 + st.quat[0] ** 2));
+        e.set(0, yaw, 0);
+        local.compose(off.set(st.pos[0], st.pos[1] + 0.012, st.pos[2]), rq.setFromEuler(e), sv.set(len, 1, foot));
+        blobs.setMatrixAt(i, local);
+      }
       // gait: every term is periodic in phase, so the loop has no snap. sin² bob is smooth where |cos| has cusps.
       // exponential approach keeps slow walkers articulated (a linear u/1.3 left companions with near-straight
       // legs sliding) and stays continuous at speed 0, so idle peds still stand.
@@ -658,11 +689,12 @@ export function createView(THREE, district, tapeMeta) {
         meshes.canopy.setMatrixAt(i, zero);
       }
     }
+    blobs.instanceMatrix.needsUpdate = true;
     for (const m of Object.values(meshes)) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
   }
 
-  return { group, apply, ids, meshes };
+  return { group, apply, ids, meshes, blobs };
 }
