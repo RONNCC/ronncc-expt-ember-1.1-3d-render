@@ -153,6 +153,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     leaf: std('leaf', 0x2f4a32, { roughness: 0.95 }),
     stallWood: std('stallWood', 0x4a3826, { roughness: 0.95 }),
     canopy: std('canopy', 0x4a6b5e, { roughness: 0.9 }),
+    stone: std('stone', 0x56544a, { roughness: 0.95 }),             // plinth / string courses / pilasters
+    shutter: std('shutter', 0x6f7b79, { metalness: 0.55, roughness: 0.5 }), // roller shutters
+    trim: std('trim', 0x3a443f, { roughness: 0.85 }),               // painted fascia band / dentils
+    poster: std('poster', 0xc8ab7a, { roughness: 0.8 }),            // shop poster panels
   };
   const walls = [0xe8dcc2, 0x8a7f68, 0x6e6250, 0x5c6a64, 0x9a8f7a, 0x4a5550, 0xb8a98c].map((c, i) => std(`wall${i}`, c));
   const awnings = [M.awnGreen, M.awnRed, M.awnCream];
@@ -245,33 +249,87 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- buildings: closed boxes, windows on all faces, shopfronts on street faces ----------
   // Ground-floor shopfront: a run of glazed bays with mullions between them, each bay's glow picked by a
   // position hash (warm / cool / dim, or dark with a silhouette or blinds), plus stall clutter and grime.
+  // Bays are ~1.7 m so a frontage reads as many small shops instead of a few big flat sheets; every bay is
+  // split by a transom bar and dressed with interior clutter (counter, shelves, goods, shutter, door, poster).
+  const goodsMats = [M.awnRed, M.awnGreen, M.awnCream];
   function shopfront(fx, fz, nx, nz, ry, len) {
-    const span = len - 1.6, bays = Math.max(2, Math.round(span / 2.6)), bw = span / bays;
+    const span = len - 1.6, bays = Math.max(2, Math.round(span / 1.7)), bw = span / bays;
     const vis = 0.08;                                              // glass proud of the facade, under the awning
     for (let i = 0; i < bays; i++) {
       const u = -span / 2 + bw * (i + 0.5), bx = fx + u * nz, bz = fz - u * nx;
       const hv = hash(bx, bz), kind = hv % 10;
       // 0-1 dark with a silhouette, 2 blinds, 6 cool, 9 dim, rest warm at two strengths
       const glow = kind < 2 ? M.shopDim : kind === 2 ? M.shopGlow : kind === 6 ? M.shopCool : kind === 9 ? M.shopDim : shopGlows[kind % shopGlows.length];
-      B.plane(glow, bx + nx * vis, 1.6, bz + nz * vis, bw - 0.14, 2.3, ry);
+      const px = bx + nx * vis, pz = bz + nz * vis;
+      B.plane(glow, px, 1.45, pz, bw - 0.14, 2.02, ry);             // main pane, below the transom bar
+      B.plane(hash(bx + 11, bz - 5) % 3 ? M.shopGlow : M.shopDim, px, 2.64, pz, bw - 0.2, 0.18, ry); // transom, lit separately
+      B.box(M.shopMullion, px + nx * 0.01, 2.5, pz + nz * 0.01, bw - 0.1, 0.1, 0.05, ry); // transom bar
       if (kind < 2) {                                              // figure / shelf silhouette against the dim glass
-        B.box(M.shopGrime, bx + nx * (vis + 0.01), 1.35, bz + nz * (vis + 0.01), nz ? ((hv >> 4) % 3 ? 0.45 : 0.9) : 0.05, 1.35, nz ? 0.05 : ((hv >> 4) % 3 ? 0.45 : 0.9), ry);
+        B.box(M.shopGrime, px + nx * 0.01, 1.35, pz + nz * 0.01, (hv >> 4) % 3 ? 0.45 : 0.9, 1.35, 0.05, ry);
+        B.box(M.shopGrime, px + nx * 0.01, 0.6, pz + nz * 0.01, bw * 0.5, 0.9, 0.4, ry);       // counter mass
       } else if (kind === 2) {                                      // half-drawn blinds: slats across the top
-        for (let k = 0; k < 4; k++) B.box(M.shopStall, bx + nx * (vis + 0.01), 2.05 - k * 0.18, bz + nz * (vis + 0.01), nz ? bw - 0.18 : 0.04, 0.1, nz ? 0.04 : bw - 0.18, ry);
-      } else if (kind % 3 === 0) {                                  // goods on a shelf line
-        B.box(M.shopStall, bx + nx * (vis + 0.02), 0.85, bz + nz * (vis + 0.02), nz ? bw - 0.3 : 0.12, 0.08, nz ? 0.12 : bw - 0.3, ry);
-        B.box(M.shopStall, bx + nx * (vis + 0.02), 1.0, bz + nz * (vis + 0.02), nz ? bw * 0.5 : 0.22, 0.3, nz ? 0.22 : bw * 0.5, ry);
+        for (let k = 0; k < 4; k++) B.box(M.shopStall, px + nx * 0.01, 2.05 - k * 0.18, pz + nz * 0.01, bw - 0.18, 0.1, 0.04, ry);
+      } else if (kind % 3 === 0) {                                  // goods on a shelf line, stacked above it
+        B.box(M.shopStall, px + nx * 0.02, 0.85, pz + nz * 0.02, bw - 0.3, 0.08, 0.12, ry);
+        B.box(M.shopStall, px + nx * 0.02, 1.0, pz + nz * 0.02, bw * 0.5, 0.3, 0.22, ry);
+        for (let k = 0; k < 3; k++) B.box(goodsMats[(hv >>> (k + 2)) % 3], px + nx * 0.03, 1.3 + (k % 2) * 0.22, pz + nz * 0.03, bw * 0.14, 0.16, 0.1, ry);
+      } else if (kind === 8) {                                      // half-drawn roller shutter over a dark bay
+        B.box(M.shutter, px + nx * 0.015, 1.9, pz + nz * 0.015, bw - 0.16, 1.0, 0.05, ry);
+        for (let k = 0; k < 3; k++) B.box(M.shopMullion, px + nx * 0.02, 1.5 + k * 0.3, pz + nz * 0.02, bw - 0.16, 0.04, 0.03, ry);
+      } else if (kind === 5 || kind === 7) {                        // door bay: dark leaf in a heavy frame
+        B.box(M.shopMullion, px + nx * 0.02, 1.25, pz + nz * 0.02, bw - 0.3, 2.0, 0.06, ry);
+        B.box(M.shopStall, px + nx * 0.03, 1.2, pz + nz * 0.03, bw - 0.46, 1.8, 0.05, ry);
+      } else {                                                     // counter under a lit strip
+        B.box(M.shopStall, px + nx * 0.02, 0.7, pz + nz * 0.02, bw * 0.6, 0.56, 0.2, ry);
+        B.box(M.shopGlow, px + nx * 0.03, 2.15, pz + nz * 0.03, bw * 0.5, 0.05, 0.04, ry);
       }
+      if ((hv >> 5) % 4 === 0) B.plane(M.poster, px + nx * 0.05, 1.9, pz + nz * 0.05, Math.min(0.6, bw * 0.35), 0.8, ry); // poster panel
+      if ((hv >> 3) % 3 === 0) B.box(M.lampHead, px + nx * 0.04, 2.32, pz + nz * 0.04, 0.05, 0.12, 0.05);                // pendant bulb
       // grime: a dark skirting band and a stained patch near the head, both thinner than the bay
-      B.box(M.shopGrime, bx + nx * (vis + 0.005), 0.28, bz + nz * (vis + 0.005), nz ? bw - 0.2 : 0.02, 0.5, nz ? 0.02 : bw - 0.2, ry);
-      B.box(M.shopGrime, bx + nx * (vis + 0.005) + nz * ((hv % 5 - 2) * 0.2), 2.55, bz + nz * (vis + 0.005) - nx * ((hv % 5 - 2) * 0.2), nz ? bw * 0.35 : 0.02, 0.22, nz ? 0.02 : bw * 0.35, ry);
+      B.box(M.shopGrime, px + nx * 0.005, 0.28, pz + nz * 0.005, bw - 0.2, 0.5, 0.02, ry);
+      B.box(M.shopGrime, px + nx * 0.005 + nz * ((hv % 5 - 2) * 0.2), 2.55, pz + nz * 0.005 - nx * ((hv % 5 - 2) * 0.2), bw * 0.35, 0.22, 0.02, ry);
     }
     for (let i = 0; i <= bays; i++) {                               // mullions: frame posts between bays and at both ends
       const u = -span / 2 + bw * i, mx = fx + u * nz, mz = fz - u * nx;
-      B.box(M.shopMullion, mx + nx * (vis + 0.02), 1.6, mz + nz * (vis + 0.02), nz ? 0.1 : 0.08, 2.4, nz ? 0.08 : 0.1, ry);
+      B.box(M.shopMullion, mx + nx * (vis + 0.02), 1.6, mz + nz * (vis + 0.02), 0.1, 2.4, 0.08, ry);
     }
-    B.box(M.shopMullion, fx + nx * (vis + 0.02), 2.8, fz + nz * (vis + 0.02), nz ? span : 0.08, 0.12, nz ? 0.08 : span, ry); // head rail
-    B.box(M.shopMullion, fx + nx * (vis + 0.02), 0.42, fz + nz * (vis + 0.02), nz ? span : 0.06, 0.08, nz ? 0.06 : span, ry); // stall riser
+    B.box(M.shopMullion, fx + nx * (vis + 0.02), 2.8, fz + nz * (vis + 0.02), span, 0.12, 0.08, ry); // head rail
+    B.box(M.shopMullion, fx + nx * (vis + 0.02), 0.42, fz + nz * (vis + 0.02), span, 0.08, 0.06, ry); // stall riser
+  }
+
+  // Faces without a shopfront (side walls, returns, alley ends) used to be blank up to the first window row,
+  // so their ground storey gets structure: stone plinth and string courses, service bays between them
+  // (windows, roller shutters, vent grilles, doors) and corner pilasters. Boxes are sized width-along-wall in
+  // x and thin in z, then rotated by ry like the planes, so they lie flat on every face.
+  function groundBand(fx, fz, nx, nz, ry, len, h) {
+    const off = 0.045;
+    B.box(M.stone, fx + nx * off, 0.3, fz + nz * off, len, 0.6, 0.09, ry);                        // plinth course
+    B.box(M.stone, fx + nx * (off + 0.01), 3.45, fz + nz * (off + 0.01), len, 0.16, 0.11, ry);    // string course
+    if (h > 9) B.box(M.stone, fx + nx * (off + 0.01), h - 0.55, fz + nz * (off + 0.01), len, 0.22, 0.13, ry); // top course
+    const n = Math.max(2, Math.round((len - 1) / 2.4)), st = (len - 1) / n;
+    for (let i = 0; i < n; i++) {
+      const u = -len / 2 + 0.5 + st * (i + 0.5), wx = fx + u * nz, wz = fz - u * nx;
+      const hv = hash(wx, wz, h) % 6, bw = st - 0.5;
+      if (hv < 2) {                                                // service window: frame, glass, sill
+        B.box(M.winFrame, wx + nx * 0.03, 1.6, wz + nz * 0.03, bw, 1.5, 0.07, ry);
+        B.plane(hv ? M.winDim : M.winDark, wx + nx * 0.05, 1.6, wz + nz * 0.05, bw - 0.2, 1.3, ry);
+        B.box(M.sill, wx + nx * 0.06, 0.82, wz + nz * 0.06, bw + 0.1, 0.08, 0.2, ry);
+      } else if (hv < 4) {                                          // roller shutter with slats
+        B.box(M.shutter, wx + nx * 0.03, 1.5, wz + nz * 0.03, bw, 1.9, 0.06, ry);
+        for (let k = 0; k < 5; k++) B.box(M.shopMullion, wx + nx * 0.055, 0.75 + k * 0.36, wz + nz * 0.055, bw, 0.05, 0.03, ry);
+      } else if (hv === 4) {                                        // vent grille over a low door
+        for (let k = 0; k < 4; k++) B.box(M.shopMullion, wx + nx * 0.03, 2.35 + k * 0.16, wz + nz * 0.03, bw, 0.08, 0.05, ry);
+        B.box(M.shopMullion, wx + nx * 0.03, 1.15, wz + nz * 0.03, bw - 0.3, 1.7, 0.06, ry);
+        B.box(M.shopStall, wx + nx * 0.045, 1.1, wz + nz * 0.045, bw - 0.46, 1.6, 0.05, ry);
+      } else {                                                     // goods window with a lit sign strip
+        B.plane(M.shopDim, wx + nx * 0.045, 1.45, wz + nz * 0.045, bw - 0.2, 1.7, ry);
+        B.box(M.shopStall, wx + nx * 0.06, 0.9, wz + nz * 0.06, bw * 0.6, 0.1, 0.14, ry);
+        B.box(M.shopGlow, wx + nx * 0.06, 2.42, wz + nz * 0.06, bw * 0.7, 0.08, 0.05, ry);
+      }
+    }
+    for (const e of [-1, 1]) {                                      // corner pilasters up to the string course
+      B.box(M.stone, fx + e * (len / 2 - 0.2) * nz + nx * (off + 0.02), 1.8, fz - e * (len / 2 - 0.2) * nx + nz * (off + 0.02), 0.32, 3.6, 0.12, ry);
+    }
   }
   function building(x0, x1, z0, z1, h, fronts, wall) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
@@ -288,16 +346,24 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
         const u = -len / 2 + 1 + step * (i + 0.5), wx = fx + u * nz, wz = fz - u * nx;
         const lit = ((Math.round(wx * 5) * 7 + Math.round(y * 3) * 13 + Math.round(wz * 5) * 17) % 10) / 10;
         const glass = lit < 0.3 ? M.winLit : lit < 0.45 ? M.winDim : M.winDark;
-        B.box(M.winFrame, wx - nx * 0.02, y, wz - nz * 0.02, nz ? 1.5 : 0.08, 1.8, nz ? 0.08 : 1.5, ry);
+        // dims are width-along-wall x, thin in z, then ry rotates them onto E/W faces too (a box rotated 90 deg
+        // swaps x/z, so the old per-face ternary turned side windows into fins perpendicular to the wall)
+        B.box(M.winFrame, wx - nx * 0.02, y, wz - nz * 0.02, 1.5, 1.8, 0.08, ry);
         B.plane(glass, wx + nx * 0.03, y, wz + nz * 0.03, 1.3, 1.6, ry);
-        B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, nz ? 0.06 : 0.04, 1.6, nz ? 0.04 : 0.06, ry);
-        B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, nz ? 1.3 : 0.04, 0.06, nz ? 0.04 : 1.3, ry);
-        B.box(M.sill, wx + nx * 0.08, y - 0.86, wz + nz * 0.08, nz ? 1.6 : 0.22, 0.08, nz ? 0.22 : 1.6, ry);
+        B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, 0.06, 1.6, 0.04, ry);
+        B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, 1.3, 0.06, 0.04, ry);
+        B.box(M.sill, wx + nx * 0.08, y - 0.86, wz + nz * 0.08, 1.6, 0.08, 0.22, ry);
       }
       if (fronts.includes(tag) && len > 4) { // ground-floor shopfront + awning
         shopfront(fx, fz, nx, nz, ry, len);
         const aw = awnings[Math.floor(rnd() * 3)];
         B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
+        // stone cornice + dentils over the awning close the blank band before the first window row
+        B.box(M.stone, fx + nx * 0.05, 3.6, fz + nz * 0.05, len - 0.3, 0.1, 0.08, ry);
+        for (let k = 0; k < Math.floor((len - 1) / 1.1); k++) {
+          const u = -(len - 1) / 2 + 0.55 + k * 1.1;
+          B.box(M.trim, fx + u * nz + nx * 0.04, 3.52, fz - u * nx + nz * 0.04, 0.16, 0.1, 0.05, ry);
+        }
         if (rnd() < 0.5) { // vertical neon blade sign at one end, on a bracket arm flush to the facade
           // Band fits between the awning (top 3.45 m) and the frame top of the wide and hero shots: a 3.2 m blade at
           // 5.5-7.5 m ran off the top, and a lower one dipped into the awning. One rnd() draw each as before, so the
@@ -308,8 +374,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
           const blx = bx + nx * 0.5, blz = bz + nz * 0.5;          // blade centre, 0.5 m off the wall
           B.box(M.pole, bx + nx * 0.25, by + BH / 2 + 0.1, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // top arm
           B.box(M.pole, bx + nx * 0.25, by - BH / 2 - 0.1, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // bottom arm
-          B.box(bladeMat(ci, ni), blx, by, blz, nz ? 0.15 : 0.9, BH, nz ? 0.9 : 0.15);
+          B.box(bladeMat(ci, ni), blx, by, blz, nz ? 0.15 : 0.9, BH, nz ? 0.9 : 0.15); // blade stays perpendicular to the wall
         }
+      } else if (len > 3) {
+        groundBand(fx, fz, nx, nz, ry, len, h);
       }
     }
     if (rnd() < 0.6) B.cyl(M.tank, cx + (rnd() - 0.5) * w * 0.5, h + 1.1, cz + (rnd() - 0.5) * d * 0.5, 1.0, 1.6);
