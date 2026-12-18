@@ -555,15 +555,18 @@ export function createView(THREE, district, tapeMeta) {
   const rq = new THREE.Quaternion(), e = new THREE.Euler(), off = new THREE.Vector3(), hv = new THREE.Vector3();
   const sv = new THREE.Vector3(1, 1, 1);
   const DOWN = new THREE.Vector3(0, -1, 0);
-  const part = (mesh, idx, x, y, z, rx = 0, rz = 0) => {
-    off.set(x, y, z);
-    rq.setFromEuler(e.set(rx, 0, rz));
+  // Idle weight shift: the upper body (y >= LEAN_Y: torso, head, arms, their joint caps) slides sideways as one, hips and legs stay planted.
+  const LEAN_Y = 1.0;
+  let lean = 0;
+  const part = (mesh, idx, x, y, z, rx = 0, rz = 0, ry = 0) => {
+    off.set(y >= LEAN_Y ? x + lean : x, y, z);
+    rq.setFromEuler(e.set(rx, ry, rz));
     local.compose(off, rq, s1);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
   // joint cap: a ball of radius r centred on the pivot, so a rotated limb end never opens a wedge against its neighbour
   const ball = (idx, x, y, z, r) => {
-    local.compose(off.set(x, y, z), rq.identity(), sv.set(r, r, r));
+    local.compose(off.set(y >= LEAN_Y ? x + lean : x, y, z), rq.identity(), sv.set(r, r, r));
     meshes.joint.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
   // limb segment from a to b: pivot at a, -Y axis turned onto b-a and stretched to its length
@@ -571,12 +574,12 @@ export function createView(THREE, district, tapeMeta) {
     hv.set(bx - ax, by - ay, bz - az);
     sv.set(1, hv.length() / len, 1);
     hv.normalize();
-    local.compose(off.set(ax, ay, az), rq.setFromUnitVectors(DOWN, hv), sv);
+    local.compose(off.set(ay >= LEAN_Y ? ax + lean : ax, ay, az), rq.setFromUnitVectors(DOWN, hv), sv);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
     return hv;
   };
 
-  function apply(stateMap) {
+  function apply(stateMap, t) {
     for (let i = 0; i < ids.length; i++) {
       const st = stateMap.get(ids[i]);
       if (!st) { for (const m of Object.values(meshes)) for (let k = 0; k < (m.count / n); k++) m.setMatrixAt(i * (m.count / n) + k, zero); continue; }
@@ -590,6 +593,14 @@ export function createView(THREE, district, tapeMeta) {
       // legs sliding) and stays continuous at speed 0, so idle peds still stand.
       const u = 1 - Math.exp(-speed / 0.5);
       const amp = 0.5 * u, kneeAmp = 0.75 * u;
+      // idle life, a pure function of (tape time, a0): fades to nothing by walking pace so the gait is untouched.
+      // a0 is frozen while standing, so it doubles as a per-ped phase and two bystanders never sway in step.
+      const w = Math.exp(-((speed / 0.15) ** 2)), ip = phase * 7.3;
+      lean = w * 0.02 * Math.sin(1.3 * t + ip); // weight shift, ~5 s period
+      const breath = w * 0.006 * Math.sin(2.1 * t + ip * 1.7);
+      const roll = w * 0.03 * Math.sin(1.3 * t + ip + 1.2); // torso leans into the shifted hip
+      const look = w * (0.32 * Math.sin(0.6 * t + ip * 0.5) + 0.12 * Math.sin(1.7 * t + ip)); // slow head turn plus a glance
+      const sag = w * 0.05 * Math.sin(1.3 * t + ip + 0.6); // loose arms drift with the shift
       // hips drop exactly as far as the spread stance leg shortens, so the planted foot stays on the ground
       const bob = -0.85 * (1 - Math.cos(amp * Math.sin(phase)));
       for (const side of [0, 1]) {
@@ -607,38 +618,39 @@ export function createView(THREE, district, tapeMeta) {
         seg(meshes.shin, 2 * i + side, kx - 0.04 * sx, ky + 0.04 * cy, kz - 0.04 * sx,
           kx, ky - 0.4 * Math.cos(sa), kz + 0.4 * Math.sin(sa), 0.4);
       }
-      const swing = Math.sin(phase + 0.35) * amp; // arms lag the legs slightly, as a real swing does
-      part(meshes.torso, i, 0, 1.15 + bob, 0, 0.04 * u, -0.03 * Math.sin(phase) * u);
-      part(meshes.shoulder, 2 * i, -0.125, 1.43 + bob, 0);
-      part(meshes.shoulder, 2 * i + 1, 0.125, 1.43 + bob, 0);
-      ball(JOINTS * i + 4, -SHOULDER_X, 1.42 + bob, 0, JOINT_R.shoulder);
-      ball(JOINTS * i + 5, SHOULDER_X, 1.42 + bob, 0, JOINT_R.shoulder);
-      part(meshes.neck, i, 0, 1.5 + bob, 0); // neck runs from the collar into the skull, so neither end floats
-      part(meshes.head, i, 0, 1.65 + bob, 0);
-      part(meshes.face, i, 0, 1.65 + bob, 0); // eye stripe gives the head a front at close range; its z is baked onto the head surface
+      const swing = Math.sin(phase + 0.35) * amp + sag; // arms lag the legs slightly, as a real swing does
+      const ub = bob + breath; // chest-up parts breathe; hips stay put so the planted feet never lift
+      part(meshes.torso, i, 0, 1.15 + ub, 0, 0.04 * u, -0.03 * Math.sin(phase) * u + roll);
+      part(meshes.shoulder, 2 * i, -0.125, 1.43 + ub, 0);
+      part(meshes.shoulder, 2 * i + 1, 0.125, 1.43 + ub, 0);
+      ball(JOINTS * i + 4, -SHOULDER_X, 1.42 + ub, 0, JOINT_R.shoulder);
+      ball(JOINTS * i + 5, SHOULDER_X, 1.42 + ub, 0, JOINT_R.shoulder);
+      part(meshes.neck, i, 0, 1.5 + ub, 0); // neck runs from the collar into the skull, so neither end floats
+      part(meshes.head, i, 0, 1.65 + ub, 0, 0, 0, look);
+      part(meshes.face, i, 0, 1.65 + ub, 0, 0, 0, look); // eye stripe gives the head a front at close range; its z is baked onto the head surface
       if (k === 1 || k === 4) { // some variants wear a cap instead of hair
-        part(meshes.hat, i, 0, 1.65 + bob, 0, -0.4);
+        part(meshes.hat, i, 0, 1.65 + ub, 0, -0.4, 0, look);
         meshes.hair.setMatrixAt(i, zero);
       } else {
-        part(meshes.hair, i, 0, 1.65 + bob, 0, -0.4); // tilted back: hairline above the brow, nape covered
+        part(meshes.hair, i, 0, 1.65 + ub, 0, -0.4, 0, look); // tilted back: hairline above the brow, nape covered
         meshes.hat.setMatrixAt(i, zero);
       }
       // arm pivot sits inside the torso's shoulder half-width (0.193), so the arm's inner face is buried
       // in the torso at every swing angle and no seam opens at the joint
-      part(meshes.arm, 2 * i, -SHOULDER_X, 1.42 + bob, 0, -swing * 0.8, -0.12);
+      part(meshes.arm, 2 * i, -SHOULDER_X, 1.42 + ub, 0, -swing * 0.8, -0.12);
       if (umbrella > 0.5) {
         // hold arm: shoulder -> elbow -> wrist; the fist sits on the wrist and the shaft runs through the fist
-        const ex = 0.3, ey = 1.13 + bob, ez = 0.1, hx = 0.12, hy = 1.47 + bob, hz = 0.34;
-        seg(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + bob, 0, ex, ey, ez, 0.62);
+        const ex = 0.3, ey = 1.13 + ub, ez = 0.1, hx = 0.12, hy = 1.47 + ub, hz = 0.34;
+        seg(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + ub, 0, ex, ey, ez, 0.62);
         // start the forearm 3 cm up the upper arm, like the shin on the thigh, so the bent elbow has no notch
-        const ax = ex - SHOULDER_X, ay = ey - (1.42 + bob), al = Math.hypot(ax, ay, ez);
+        const ax = ex - SHOULDER_X, ay = ey - (1.42 + ub), al = Math.hypot(ax, ay, ez);
         seg(meshes.forearm, i, ex - (ax / al) * 0.03, ey - (ay / al) * 0.03, ez - (ez / al) * 0.03, hx, hy, hz, 0.38);
         ball(JOINTS * i + 6, ex, ey, ez, JOINT_R.elbow);
         part(meshes.hand, i, hx, hy, hz);
         part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
         part(meshes.canopy, i, hx, hy + 0.62, hz);
       } else {
-        part(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + bob, 0, swing * 0.8, 0.12);
+        part(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + ub, 0, swing * 0.8, 0.12);
         meshes.joint.setMatrixAt(JOINTS * i + 6, zero);
         meshes.forearm.setMatrixAt(i, zero);
         meshes.hand.setMatrixAt(i, zero);
