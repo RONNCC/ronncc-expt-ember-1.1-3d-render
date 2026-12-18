@@ -402,6 +402,25 @@ export function createView(THREE, district, meta) {
   const box = (parent, w, h, d, mat, x, y, z) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m;
   };
+  // Feathered alpha mask for the flat glass quads: alpha is 0 on every border and rises
+  // smoothly toward the centre, so a quad edge never shows as a hard line when the same
+  // vehicle is seen from another angle. RGBA grey because alphaMap samples .g.
+  const maskTex = (size, fn) => {
+    const data = new Uint8Array(size * size * 4);
+    const ss = (e) => e * e * (3 - 2 * e);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const v = Math.round(ss(fn((x + 0.5) / size, (y + 0.5) / size)) * 255), i = (y * size + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255;
+    }
+    if (typeof document === 'undefined') { const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat); t.needsUpdate = true; return t; }
+    const cv = document.createElement('canvas'); cv.width = cv.height = size;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(size, size);
+    img.data.set(data);
+    ctx.putImageData(img, 0, 0);
+    return new THREE.CanvasTexture(cv);
+  };
+  const radialMask = (size, feather = 0.5) => maskTex(size, (u, v) => Math.min(1, Math.min(u, 1 - u, v, 1 - v) / feather));
+  const sheenMask = (size) => maskTex(size, (u, v) => Math.min(1, v * 1.6) * (0.4 + 0.6 * u));
   const wheel = (parent, r, w, x, y, z, list) => {
     const pivot = new THREE.Group(); pivot.position.set(x, y, z); parent.add(pivot);
     const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14), tyre); t.rotation.x = Math.PI / 2; pivot.add(t);
@@ -467,7 +486,7 @@ export function createView(THREE, district, meta) {
     // wiper and a few raindrops. A 60 deg vertical / 2:1 frustum is 1.73 m tall and 3.46 m wide
     // there, so the quad is 2.4 x 4.8: its edges are always well outside the frame.
     const wGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.4),
-      new THREE.MeshBasicMaterial({ color: 0x9fc4cc, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide }));
+      new THREE.MeshBasicMaterial({ color: 0x9fc4cc, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, alphaMap: radialMask(64) }));
     wGlass.position.set(1.90, 1.24, 0); wGlass.rotation.y = Math.PI / 2; g.add(wGlass);
     const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.55, 0.014),
       new THREE.MeshBasicMaterial({ color: 0x2a3034, transparent: true, opacity: 0.9, depthWrite: false }));
@@ -536,12 +555,15 @@ export function createView(THREE, district, meta) {
     const g = new THREE.Group(), wheels = [];
     const cream = std(0xd8cdb2, { roughness: 0.55, metalness: 0.08 }), green = std(0x2e5a44, { roughness: 0.55, metalness: 0.08 });
     const darkTrim = std(0x22332c, { roughness: 0.7, metalness: 0.08 }), roofMat = std(0x4a4a42, { roughness: 0.8 });
-    const tGlass = new THREE.MeshStandardMaterial({ color: 0xa8c8d0, transparent: true, opacity: 0.25, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+    const tGlass = new THREE.MeshStandardMaterial({ color: 0xa8c8d0, transparent: true, opacity: 0.25, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false, alphaMap: radialMask(64) });
+    const cabGlass = new THREE.MeshStandardMaterial({ color: 0xa8c8d0, transparent: true, opacity: 0.25, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false, alphaMap: radialMask(64, 1.0) });
     // lit saloon behind glass, three warmth levels so the window band is not one flat cream
     const lit = (c, i) => new THREE.MeshStandardMaterial({ color: 0x302418, emissive: c, emissiveIntensity: i });
     const warmA = lit(0xffc880, 0.6), warmB = lit(0xffab5a, 0.45), warmC = lit(0xffe2ac, 0.85);
     const warmMats = [warmA, warmB, warmC];
-    const paxMat = std(0x2e2318, { roughness: 0.9, metalness: 0 }); // passenger silhouettes behind glass
+    // passenger silhouettes behind glass: feather-masked and dimmer than the panes, so they
+    // read as shapes behind glass instead of pasted black boxes
+    const paxMat = std(0x2e2318, { roughness: 0.9, metalness: 0, transparent: true, opacity: 0.85, alphaMap: radialMask(32, 0.9), depthWrite: false });
     const L = TRAM.len, W = TRAM.wid;
     // legacy palette and parts, stretched to two decks: green skirt, lower glass, green
     // mid band, upper glass, cream top rail, barrel roof
@@ -563,7 +585,7 @@ export function createView(THREE, district, meta) {
     for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W, cream, x, 2.5, 0);
     box(g, L + 0.3, 0.22, W + 0.25, roofMat, 0, 4.15, 0);
     for (const sd of [1, -1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, L, 10), roofMat); c.rotation.z = Math.PI / 2; c.position.set(0, 4.1, sd * (W / 2 - 0.05)); g.add(c); }
-    for (const y of [2.05, 3.35]) { const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), tGlass); cab.position.set(L / 2 + 0.08, y, 0); cab.rotation.y = Math.PI / 2; g.add(cab); } // front cab glazing
+    for (const y of [2.05, 3.35]) { const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), cabGlass); cab.position.set(L / 2 + 0.08, y, 0); cab.rotation.y = Math.PI / 2; g.add(cab); } // front cab glazing
     for (const dz of [-0.75, 0.75]) {
       const hl = new THREE.Mesh(new THREE.CircleGeometry(0.14, 12), headMat); hl.position.set(L / 2 + 0.09, 1.3, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
     }
@@ -580,12 +602,17 @@ export function createView(THREE, district, meta) {
     for (const [y, h] of [[2.05, 0.8], [3.35, 0.8]]) {
       box(g, 0.05, h + 0.08, W * 0.82, darkTrim, rx - 0.08, y, 0); // window frame
       // lit panes, each bay a different warmth, with a head-and-shoulders silhouette on two
+      // and a faint diagonal sheen across every bay's upper glass
+      const sheenMat = new THREE.MeshBasicMaterial({ color: 0xcfe4ea, transparent: true, opacity: 0.3, depthWrite: false, alphaMap: sheenMask(32) });
       [[-W * 0.27, warmA], [0, warmB], [W * 0.27, warmC]].forEach(([dz, m], k) => {
         box(g, 0.04, h - 0.04, W * 0.25, m, rx - 0.105, y, dz);
+        const sheen = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.23, h * 0.7), sheenMat);
+        sheen.position.set(rx - 0.122, y + h * 0.18, dz); sheen.rotation.set(0, -Math.PI / 2, 0.45); g.add(sheen);
         if (k !== 1) { // seated passenger: torso + head, standing on the pane's lower rail
-          const pz = dz + (k ? -0.06 : 0.05);
-          box(g, 0.02, 0.22, 0.32, paxMat, rx - 0.135, y - h / 2 + 0.15, pz); // shoulders
-          box(g, 0.02, 0.12, 0.12, paxMat, rx - 0.135, y - h / 2 + 0.32, pz); // head
+          // silhouettes vary per bay (height, lean, head offset) so the windows do not repeat
+          const v = (k ? 0.86 : 1.14) * (y < 2.7 ? 1 : 0.92), lean = (k ? -0.03 : 0.03) + (y < 2.7 ? 0 : 0.02), pz = dz + (k ? -0.06 : 0.05);
+          box(g, 0.02, 0.22 * v, 0.32, paxMat, rx - 0.135, y - h / 2 + 0.15 * v, pz); // shoulders
+          box(g, 0.02, 0.12, 0.12 * v, paxMat, rx - 0.135, y - h / 2 + 0.15 * v + 0.11 * v + 0.02, pz + lean); // head, overlapped into the shoulders
         }
       });
       for (const dz of [-W * 0.135, W * 0.135]) box(g, 0.05, h + 0.14, 0.06, cream, rx - 0.125, y, dz); // mullions span the full band
