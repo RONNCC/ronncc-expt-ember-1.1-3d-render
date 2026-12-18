@@ -5,7 +5,7 @@
 // +z south, ground y=0. Left-hand traffic (Hong Kong). Layout map: ./README.md.
 
 const SW = 0.15;              // sidewalk / plaza top
-const CW = 0.02;              // crosswalk paint top (on asphalt)
+const CW = 0.02;              // crosswalk walk-surface height (the paint itself is flat, at PAINT_Y)
 const VX0 = -70, VX1 = 110;   // visual extent of street rows beyond bounds x -40..80, so ends are closed
 const BX0 = -40, BX1 = 80;    // district bounds (walkable + lanes)
 
@@ -114,10 +114,43 @@ function signText(text, fg, bg, vertical, sub) {
   };
 }
 
+const PAINT_Y = 0.006;       // road-marking paint plane (on the asphalt at y=0)
+
+// Zebra paint alpha map: a stripe with worn, chipped edges, so it reads as paint on wet asphalt, not a solid slab.
+// 128x32 canvas, stripe across the full width; null in node (record.mjs builds the district headless).
+function zebraPaintTex(THREE, rng) {
+  if (typeof document === 'undefined') return null;
+  const W = 128, H = 32;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'destination-out'; // holes in the paint, not darker paint
+  // feathered rim: paint thins to ~55% alpha at the very edge instead of ending on a hard line
+  for (const [x, y, w, h, vertical] of [[0, 0, W, 3, 1], [0, H - 3, W, 3, 1], [0, 0, 3, H, 0], [W - 3, 0, 3, H, 0]]) {
+    const g = vertical ? c.createLinearGradient(0, y, 0, y + h) : c.createLinearGradient(x, 0, x + w, 0);
+    const out = (y === 0 && vertical) || (x === 0 && !vertical);
+    g.addColorStop(out ? 0 : 1, 'rgba(0,0,0,0.45)'); g.addColorStop(out ? 1 : 0, 'rgba(0,0,0,0)');
+    c.globalAlpha = 1; c.fillStyle = g; c.fillRect(x, y, w, h);
+  }
+  for (let i = 0; i < 44; i++) { // sparse chips along the two long edges
+    const top = rng() < 0.5, r = 0.5 + rng() * 1.3;
+    c.globalAlpha = 0.3 + rng() * 0.35;
+    c.beginPath(); c.arc(rng() * W, top ? rng() * 3 : H - rng() * 3, r, 0, Math.PI * 2); c.fill();
+  }
+  for (let i = 0; i < 40; i++) { // faint speckle over the middle
+    c.globalAlpha = 0.1 + rng() * 0.15;
+    c.beginPath(); c.arc(rng() * W, rng() * H, 0.4 + rng() * 0.7, 0, Math.PI * 2); c.fill();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.anisotropy = 16;
+  return t;
+}
+
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.crossing';
   const B = makeBatcher(THREE);
   const rnd = rngFor(seed, 'district');
+  const zebraPaint = zebraPaintTex(THREE, rngFor(seed, 'zebra'));
   const std = (name, color, o) => new THREE.MeshStandardMaterial(Object.assign({ name, color, roughness: 0.9, metalness: 0.05 }, o));
   const M = {
     asphalt: std('asphalt', 0x2b333a, { roughness: 0.55, metalness: 0.15 }),
@@ -126,7 +159,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     plaza: std('plaza', 0x7d7466, { roughness: 0.75 }),
     trackBed: std('trackBed', 0x4d4f4c, { roughness: 0.7 }),
     rail: std('rail', 0x9aa0a6, { roughness: 0.3, metalness: 0.85 }),
-    zebra: std('zebra', 0x8a7a3f, { roughness: 0.5 }),               // wet ochre (film S2 palette)
+    // wet ochre (film S2 palette); flat paint: no side faces, offset off the asphalt plane, worn alpha map
+    zebra: std('zebra', 0x8a7a3f, { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, map: zebraPaint, transparent: !!zebraPaint, depthWrite: !zebraPaint }),
     paint: std('paint', 0xbfc2bc, { roughness: 0.5 }),
     roof: std('roof', 0x4b5450),
     tank: std('tank', 0x4a504c, { metalness: 0.3 }),
@@ -200,7 +234,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   B.box(M.kerb, 57.9, SW / 2 + 0.005, 1, 0.2, SW + 0.01, 42); B.box(M.kerb, 70.1, SW / 2 + 0.005, 1, 0.2, SW + 0.01, 42);
 
   // ---------- road markings ----------
-  const paintY = 0.006;
+  const paintY = PAINT_Y;
   const dashes = (z, x0, x1, skip) => { for (let x = x0; x < x1; x += 6) if (!skip.some(([a, b]) => x + 3 > a && x < b)) B.plane(M.paint, x + 1.5, paintY, z, 3, 0.15, 0, -Math.PI / 2); };
   const cwSkip = [[10, 18], [34, 42], [58, 70]];
   dashes(29, VX0, VX1, cwSkip); dashes(35, VX0, VX1, cwSkip);
@@ -216,8 +250,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const mainLanes = ['main.eb.1', 'main.eb.2', 'main.wb.2', 'main.wb.1'];
   function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes) {
     const alongZ = z1 - z0 > x1 - x0; // walking direction = long axis
-    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += 1.0) B.box(M.zebra, (x0 + x1) / 2, CW / 2, z, x1 - x0 - 0.4, CW, 0.5);
-    else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) B.box(M.zebra, x, CW / 2, (z0 + z1) / 2, 0.5, CW, z1 - z0 - 0.4);
+    // flat paint on the asphalt plane (a 2 cm box showed its dark side faces as raised planks)
+    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += 1.0) B.plane(M.zebra, (x0 + x1) / 2, PAINT_Y, z, x1 - x0 - 0.4, 0.5, 0, -Math.PI / 2);
+    else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) B.plane(M.zebra, x, PAINT_Y, (z0 + z1) / 2, 0.5, z1 - z0 - 0.4, 0, -Math.PI / 2);
     walk(x0, x1, z0, z1, CW);
     crosswalks.push({ id, polygon: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], signalId, crossesLanes });
   }
