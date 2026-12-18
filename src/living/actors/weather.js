@@ -41,6 +41,37 @@ function gustTable(seed) {
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
+// Soft alpha textures for the ground decals: a puddle edge that fades out instead of a
+// hard disc rim, and a splash ring that is a faint blur rather than a stamped O.
+// Canvas in the browser; in node (tests) a DataTexture from the same function.
+function alphaTex(THREE, size, fn) {
+  const data = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) data[y * size + x] = Math.round(clamp01(fn((x + 0.5) / size, (y + 0.5) / size)) * 255);
+  if (typeof document === 'undefined') {
+    const t = new THREE.DataTexture(data, size, size, THREE.RedFormat);
+    t.needsUpdate = true;
+    return t;
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(size, size);
+  for (let i = 0; i < data.length; i++) img.data.set([255, 255, 255, data[i]], i * 4);
+  ctx.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(cv);
+}
+// Puddle alpha: radial falloff squared off by low-frequency angle wobble, so the outline
+// is an irregular blob, not a circle. r is in [0,1] of the texture radius.
+const puddleAlpha = (x, y) => {
+  const dx = x - 0.5, dy = y - 0.5, a = Math.atan2(dy, dx);
+  const edge = 0.78 + 0.12 * Math.sin(3 * a + 1.7) + 0.07 * Math.sin(5 * a + 0.4) + 0.04 * Math.sin(9 * a + 2.2);
+  const e = 1 - Math.hypot(dx, dy) / edge;
+  return e <= 0 ? 0 : e * e * (3 - 2 * e); // smoothstep-ish feather, wide soft rim
+};
+// Splash ring alpha: gaussian about the ring radius (uv radius 0.35..0.5 on the ring geometry).
+const ringAlpha = (x, y) => {
+  const d = Math.hypot(x - 0.5, y - 0.5);
+  return Math.exp(-(((d - 0.44) / 0.05) ** 2)) * 0.8;
+};
+
 export function weatherAt(seed, t, gusts = gustTable(seed)) {
   const base = 0.35 + 0.3 * clamp01(t / 8) + 0.1 * Math.sin(t * 0.21);
   let gust = 0, wx = 1.2, wz = 0.4;
@@ -103,18 +134,19 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
   drops.name = 'rain'; drops.frustumCulled = false; drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(drops);
 
-  // Splash rings: thin, small, cool grey-blue. A thick near-white outline at metres-wide
-  // scale read as painted decals on the zebra, so the outline is thin and the max world
-  // radius stays ~0.12 m: a rain splash, not a stamped O.
-  const ringGeo = new THREE.RingGeometry(0.06, 0.067, 12).rotateX(-Math.PI / 2);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0x8fa3b5, transparent: true, opacity: 0.24, depthWrite: false });
-  const rings = new THREE.InstancedMesh(ringGeo, ringMat, splashCount);
+  // Splash rings: a faint blurred ring, not a stamped O. One in three sites, a gaussian
+  // alpha instead of a hard outline, and low opacity: rain freckle, not painted decals.
+  const ringN = Math.round(splashCount / 3);
+  const ringGeo = new THREE.PlaneGeometry(0.24, 0.24).rotateX(-Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x8fa3b5, transparent: true, opacity: 0.1, depthWrite: false, alphaMap: alphaTex(THREE, 64, ringAlpha) });
+  const rings = new THREE.InstancedMesh(ringGeo, ringMat, ringN);
   rings.name = 'splashes'; rings.frustumCulled = false; rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(rings);
-  const splashSites = walkPoints(district, splashCount, seed ^ 0x51);
+  const splashSites = walkPoints(district, ringN, seed ^ 0x51);
 
-  // Puddles: flat discs; ripples via an animated normal-ish vertex wobble in the shader time uniform.
-  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0 });
+  // Puddles: feathered irregular wet patches (alpha-mapped, not hard discs); ripples via an
+  // animated normal-ish vertex wobble in the shader time uniform.
+  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0, alphaMap: alphaTex(THREE, 128, puddleAlpha) });
   const rippleUniform = { value: 0 };
   puddleMat.onBeforeCompile = (sh) => {
     sh.uniforms.uRippleT = rippleUniform;
@@ -123,12 +155,14 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
       { vec2 pp = vViewPosition.xz * 6.0; float r = length(fract(pp) - 0.5);
         normal = normalize(normal + 0.15 * vec3(sin(r * 40.0 - uRippleT * 8.0), 0.0, cos(r * 40.0 - uRippleT * 8.0))); }`);
   };
-  const puddleGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+  // Plane, not a circle: the alpha texture carries the shape (an irregular blob), and the
+  // plane's uvs span the full texture (a circle's only reach r=0.5 of it).
+  const puddleGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const puddles = [];
   for (const [x, z] of walkPoints(district, puddleCount, seed ^ 0x9d)) {
     const m = new THREE.Mesh(puddleGeo, puddleMat);
     m.position.set(x, 0.012, z);
-    m.scale.set(0.6 + hashUnit(seed, puddles.length, 70) * 1.4, 1, 0.4 + hashUnit(seed, puddles.length, 71) * 0.9);
+    m.scale.set(0.5 + hashUnit(seed, puddles.length, 70) * 1.3, 1, 0.3 + hashUnit(seed, puddles.length, 71) * 0.8);
     m.rotation.y = hashUnit(seed, puddles.length, 72) * Math.PI;
     m.name = `puddle_${puddles.length}`; group.add(m); puddles.push(m);
   }
@@ -184,18 +218,18 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
       // Splash rings: 0.3 s life, growing from a dot; phase seeded per site.
       // r = f*(a + b*f): zero at spawn (a dot, not a pop) and capped at ~1.8 base
       // radii (~0.12 m world) so rings never grow into decals. Pure f(seed, i, t).
-      const life = 0.3, activeS = Math.round(splashCount * rain);
-      for (let i = 0; i < splashCount; i++) {
+      const life = 0.3, activeS = Math.round(ringN * rain);
+      for (let i = 0; i < ringN; i++) {
         const f = ((t / life + hashUnit(seed, i, 90)) % 1 + 1) % 1;
         const r = i < activeS ? f * (0.6 + 1.2 * f) : 0;
         const [x, z] = splashSites[i];
         m4.makeScale(r, 1, r).setPosition(x, 0.015, z); rings.setMatrixAt(i, m4);
       }
       rings.instanceMatrix.needsUpdate = true;
-      ringMat.opacity = 0.24 * rain;
+      ringMat.opacity = 0.1 * rain;
 
       rippleUniform.value = t;
-      puddleMat.opacity = 0.85 * wet;
+      puddleMat.opacity = 0.6 * wet;
     },
   };
   view.apply(null, 0);
