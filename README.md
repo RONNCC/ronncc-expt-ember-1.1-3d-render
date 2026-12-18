@@ -4,6 +4,16 @@
 
 **View it in your browser: https://sghose.me/ronncc-expt-ember-1.1-3d-render/** (living world, original film set, films; see [site/README.md](site/README.md)).
 
+## Living world film (16 s, 4K)
+
+[![Living world, 16 s 4K night street](docs/living-world-m2-poster.png)](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/living-world-2026-12-18)
+
+16 s procedural night-street cut (rainy tram street, red umbrella hero, driver
+POV, tram telephoto, hero follow, low reverse), rendered 3840×1920 at 30 fps.
+Watch or download: [living-world-2026-12-18 release](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/living-world-2026-12-18)
+(`living-world-m2-4K.mp4`). GitHub cannot play inline MP4s, so the poster above
+links to the release.
+
 Based on https://www.linkedin.com/posts/peter-gostev_gpt-63-astra-made-this-video-with-c-yes-ugcPost-7537295044785963008-Mx7Q/?rcm=ACoAAArmeT0BEoHk5RVZ6tVyKBM98L21NDlTUZk
 
 Procedural recreation of the 122.77 s source film *Twelve Steps from the Sea*
