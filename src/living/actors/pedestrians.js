@@ -419,6 +419,8 @@ const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bf
 const UMBRELLA = [0x15161a, 0x1d2b4a, 0x2a3d2c, 0x4a4d52, 0x15161a, 0x3a2a4a, 0xc41e2a];
 const HAIR = [0x1a1410, 0x2a1d12, 0x101014, 0x3a2a1a, 0x1f1a16, 0x14100e, 0x241a14];
 const HAT = [0x1d1a17, 0x2b2b30, 0x3a2f26, 0x14161a, 0x24211c, 0x30241e, 0x191a1f];
+const JOINTS = 7; // joint-cap instances per walker (hips 0-1, knees 2-3, shoulders 4-5, elbow 6)
+const JOINT_R = { hip: 0.078, knee: 0.07, shoulder: 0.058, elbow: 0.052 }; // just over each limb's half-width so the ball hides the corner, not more
 
 export function createView(THREE, district, tapeMeta) {
   const ids = Object.entries(tapeMeta?.actors ?? {}).filter(([, m]) => m.kind === 'ped').map(([id]) => id).sort();
@@ -459,7 +461,7 @@ export function createView(THREE, district, tapeMeta) {
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z), m = Math.max(Math.abs(x), Math.abs(z)) / r;
-      if (m > 1.2) continue; // side midpoints stay put; only the corners move
+      if (r < 1e-6 || m > 1.2) continue; // side midpoints stay put; only the corners move. An end-face centre has r = 0: m is NaN there and would delete the whole end face (open-topped limbs)
       pos.setX(i, x * m);
       pos.setZ(i, z * m);
     }
@@ -468,9 +470,23 @@ export function createView(THREE, district, tapeMeta) {
     return g;
   };
   const DISTAL = [-1]; // hanging parts pivot at the top: only the far end is rounded, the top stays flush
+  const headGeo = new THREE.SphereGeometry(HEAD_R.x, 8, 6).scale(1, HEAD_R.y / HEAD_R.x, HEAD_R.z / HEAD_R.x); // round head, slightly egg-shaped
+  // eye bar seated on the faceted head: a 3x3 patch whose z is the head surface (ray hit) + 3 mm, so no point floats or sinks.
+  // Rows/columns sit on the head's facet edges (x = 0, y = 0), so every sub-quad is planar like the facet under it.
+  const seatedBar = () => {
+    const g = new THREE.PlaneGeometry(0.08, 0.022, 2, 2), pos = g.attributes.position;
+    const ray = new THREE.Raycaster(), skull = new THREE.Mesh(headGeo);
+    for (let i = 0; i < pos.count; i++) {
+      ray.set(new THREE.Vector3(pos.getX(i), pos.getY(i), 1), new THREE.Vector3(0, 0, -1));
+      pos.setZ(i, ray.intersectObject(skull)[0].point.z + 0.003);
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+    return g;
+  };
   const parts = {
     torso: bevel(taper(new THREE.BoxGeometry(0.36, 0.6, 0.22, 1, 3, 1), 1.22, 1.05, 0.72, 0.8), 0.12, [1]), // shoulder 0.39 m -> waist 0.26 m, chamfered shoulder line
-    head: new THREE.SphereGeometry(HEAD_R.x, 8, 6).scale(1, HEAD_R.y / HEAD_R.x, HEAD_R.z / HEAD_R.x), // round head, slightly egg-shaped
+    head: headGeo,
     neck: new THREE.CylinderGeometry(NECK_R * 0.75, NECK_R * 1.1, 0.2, 8),
     // shoulder fillet: a half-ellipsoid over each top corner of the torso, so the shoulder line rolls
     // off instead of ending in a square edge; x/z reach the torso's top section (0.193 / 0.106)
@@ -478,7 +494,8 @@ export function createView(THREE, district, tapeMeta) {
     // hair/cap are shells 10% outside the head ellipsoid: a surface level with the head z-fights on it every frame
     hair: headShell(8, 5),
     hat: headShell(8, 4, 0.36),
-    face: new THREE.BoxGeometry(0.08, 0.022, 0.02),
+    face: seatedBar(),
+    joint: new THREE.SphereGeometry(1, 8, 6), // unit ball, scaled per joint: caps the hip/knee/shoulder/elbow seam at every gait phase
     leg: hang(round(bevel(new THREE.BoxGeometry(0.14, 0.45, 0.14, 2, 1, 2), 0.25, DISTAL)), 0.45), // thigh
     shin: hang(round(bevel(taper(new THREE.BoxGeometry(0.125, 0.4, 0.125, 2, 1, 2), 1, 1, 0.85, 0.85), 0.25, DISTAL)), 0.4),
     arm: hang(round(bevel(new THREE.BoxGeometry(0.1, 0.62, 0.1, 2, 1, 2), 0.25, DISTAL)), 0.62),
@@ -501,7 +518,8 @@ export function createView(THREE, district, tapeMeta) {
     torso: mk(parts.torso, 'torso', n), head: mk(parts.head, 'head', n), neck: mk(parts.neck, 'neck', n),
     shoulder: mk(parts.shoulder, 'shoulder', n * 2),
     hair: mk(parts.hair, 'hair', n), hat: mk(parts.hat, 'hat', n),
-    face: mk(parts.face, 'face', n, new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.6 })),
+    face: mk(parts.face, 'face', n, new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    joint: mk(parts.joint, 'joint', n * JOINTS), // per ped: 0-1 hips, 2-3 knees, 4-5 shoulders, 6 elbow
     leg: mk(parts.leg, 'leg', n * 2), shin: mk(parts.shin, 'shin', n * 2), arm: mk(parts.arm, 'arm', n * 2), forearm: mk(parts.forearm, 'forearm', n),
     canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x222222 })),
     hand: mk(parts.hand, 'hand', n, new THREE.MeshStandardMaterial({ color: 0x8d5a3c, roughness: 0.7 })),
@@ -527,6 +545,8 @@ export function createView(THREE, district, tapeMeta) {
     meshes.shoulder.setColorAt(2 * i, coat()); meshes.shoulder.setColorAt(2 * i + 1, col);
     meshes.hair.setColorAt(i, col.setHex(HAIR[k]));
     meshes.hat.setColorAt(i, col.setHex(HAT[k]));
+    for (const j of [0, 1, 2, 3]) meshes.joint.setColorAt(JOINTS * i + j, col.setHex(PANTS[k]));
+    for (const j of [4, 5, 6]) meshes.joint.setColorAt(JOINTS * i + j, coat());
     meshes.canopy.setColorAt(i, col.setHex(UMBRELLA[k]));
   };
 
@@ -540,6 +560,11 @@ export function createView(THREE, district, tapeMeta) {
     rq.setFromEuler(e.set(rx, 0, rz));
     local.compose(off, rq, s1);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
+  };
+  // joint cap: a ball of radius r centred on the pivot, so a rotated limb end never opens a wedge against its neighbour
+  const ball = (idx, x, y, z, r) => {
+    local.compose(off.set(x, y, z), rq.identity(), sv.set(r, r, r));
+    meshes.joint.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
   // limb segment from a to b: pivot at a, -Y axis turned onto b-a and stretched to its length
   const seg = (mesh, idx, ax, ay, az, bx, by, bz, len) => {
@@ -575,6 +600,8 @@ export function createView(THREE, district, tapeMeta) {
         const sx = Math.sin(thigh), cy = Math.cos(thigh);
         const kx = hipX, ky = hipY - 0.45 * cy, kz = 0.45 * sx;
         seg(meshes.leg, 2 * i + side, hipX, hipY, 0, kx, ky, kz, 0.45);
+        ball(JOINTS * i + side, hipX, hipY, 0, JOINT_R.hip);
+        ball(JOINTS * i + 2 + side, kx, ky, kz, JOINT_R.knee);
         const sa = thigh - knee;
         // shin starts 4 cm up the thigh so a bent knee has no gap between the two segments
         seg(meshes.shin, 2 * i + side, kx - 0.04 * sx, ky + 0.04 * cy, kz - 0.04 * sx,
@@ -584,9 +611,11 @@ export function createView(THREE, district, tapeMeta) {
       part(meshes.torso, i, 0, 1.15 + bob, 0, 0.04 * u, -0.03 * Math.sin(phase) * u);
       part(meshes.shoulder, 2 * i, -0.125, 1.43 + bob, 0);
       part(meshes.shoulder, 2 * i + 1, 0.125, 1.43 + bob, 0);
+      ball(JOINTS * i + 4, -SHOULDER_X, 1.42 + bob, 0, JOINT_R.shoulder);
+      ball(JOINTS * i + 5, SHOULDER_X, 1.42 + bob, 0, JOINT_R.shoulder);
       part(meshes.neck, i, 0, 1.5 + bob, 0); // neck runs from the collar into the skull, so neither end floats
       part(meshes.head, i, 0, 1.65 + bob, 0);
-      part(meshes.face, i, 0, 1.655 + bob, 0.096); // eye stripe gives the head a front at close range
+      part(meshes.face, i, 0, 1.65 + bob, 0); // eye stripe gives the head a front at close range; its z is baked onto the head surface
       if (k === 1 || k === 4) { // some variants wear a cap instead of hair
         part(meshes.hat, i, 0, 1.65 + bob, 0, -0.4);
         meshes.hair.setMatrixAt(i, zero);
@@ -604,11 +633,13 @@ export function createView(THREE, district, tapeMeta) {
         // start the forearm 3 cm up the upper arm, like the shin on the thigh, so the bent elbow has no notch
         const ax = ex - SHOULDER_X, ay = ey - (1.42 + bob), al = Math.hypot(ax, ay, ez);
         seg(meshes.forearm, i, ex - (ax / al) * 0.03, ey - (ay / al) * 0.03, ez - (ez / al) * 0.03, hx, hy, hz, 0.38);
+        ball(JOINTS * i + 6, ex, ey, ez, JOINT_R.elbow);
         part(meshes.hand, i, hx, hy, hz);
         part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
         part(meshes.canopy, i, hx, hy + 0.62, hz);
       } else {
         part(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + bob, 0, swing * 0.8, 0.12);
+        meshes.joint.setMatrixAt(JOINTS * i + 6, zero);
         meshes.forearm.setMatrixAt(i, zero);
         meshes.hand.setMatrixAt(i, zero);
         meshes.shaft.setMatrixAt(i, zero);
