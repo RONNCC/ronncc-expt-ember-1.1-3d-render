@@ -391,6 +391,7 @@ export default createSystem;
 // Low-poly procedural humans as one InstancedMesh per body part; pose purely from tape state.
 
 const HEAD_R = { x: 0.105, y: 0.1155, z: 0.0998 }; // head ellipsoid radii; hair/hat shells sit outside it
+const SHOULDER_X = 0.28; // arm pivot x: torso top half-width 0.213 + arm half-width 0.05 + margin, so arms never enter the torso
 const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x1f1f24, 0x7a2f3a, 0x23262e];
 const PANTS = [0x22252b, 0x34302a, 0x1b2430, 0x3d3f44, 0x2a2a2a, 0x2c2420, 0x1a1a1f];
 const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bfa3];
@@ -498,7 +499,9 @@ export function createView(THREE, district, tapeMeta) {
       const k = ((variant % COAT.length) + COAT.length) % COAT.length;
       root.compose(p.fromArray(st.pos), q.fromArray(st.quat), s1);
       // gait: every term is periodic in phase, so the loop has no snap. sin² bob is smooth where |cos| has cusps.
-      const u = Math.min(1, speed / 1.3);
+      // exponential approach keeps slow walkers articulated (a linear u/1.3 left companions with near-straight
+      // legs sliding) and stays continuous at speed 0, so idle peds still stand.
+      const u = 1 - Math.exp(-speed / 0.5);
       const amp = 0.5 * u, kneeAmp = 0.75 * u;
       // hips drop exactly as far as the spread stance leg shortens, so the planted foot stays on the ground
       const bob = -0.85 * (1 - Math.cos(amp * Math.sin(phase)));
@@ -527,17 +530,18 @@ export function createView(THREE, district, tapeMeta) {
         part(meshes.hair, i, 0, 1.65 + bob, 0, -0.4); // tilted back: hairline above the brow, nape covered
         meshes.hat.setMatrixAt(i, zero);
       }
-      part(meshes.arm, 2 * i, -0.25, 1.42 + bob, 0, -swing * 0.8, -0.12);
+      // arm pivot outside the torso's top half-width: at x=0.25 the arm's inner face sat 13 mm inside the torso
+      part(meshes.arm, 2 * i, -SHOULDER_X, 1.42 + bob, 0, -swing * 0.8, -0.12);
       if (umbrella > 0.5) {
         // hold arm: shoulder -> elbow -> wrist; the fist sits on the wrist and the shaft runs through the fist
         const ex = 0.3, ey = 1.13 + bob, ez = 0.1, hx = 0.12, hy = 1.47 + bob, hz = 0.34;
-        seg(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, ex, ey, ez, 0.62);
+        seg(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + bob, 0, ex, ey, ez, 0.62);
         seg(meshes.forearm, i, ex, ey, ez, hx, hy, hz, 0.38);
         part(meshes.hand, i, hx, hy, hz);
         part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
         part(meshes.canopy, i, hx, hy + 0.62, hz);
       } else {
-        part(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, swing * 0.8, 0.12);
+        part(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + bob, 0, swing * 0.8, 0.12);
         meshes.forearm.setMatrixAt(i, zero);
         meshes.hand.setMatrixAt(i, zero);
         meshes.shaft.setMatrixAt(i, zero);
