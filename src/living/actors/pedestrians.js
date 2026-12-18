@@ -390,6 +390,7 @@ export default createSystem;
 // ---------- view ----------
 // Low-poly procedural humans as one InstancedMesh per body part; pose purely from tape state.
 
+const HEAD_R = { x: 0.105, y: 0.1155, z: 0.0998 }; // head ellipsoid radii; hair/hat shells sit outside it
 const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x1f1f24, 0x7a2f3a, 0x23262e];
 const PANTS = [0x22252b, 0x34302a, 0x1b2430, 0x3d3f44, 0x2a2a2a, 0x2c2420, 0x1a1a1f];
 const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bfa3];
@@ -403,6 +404,7 @@ export function createView(THREE, district, tapeMeta) {
   const group = new THREE.Group();
   group.name = 'pedestrians';
   const hang = (g, h) => g.translate(0, -h / 2, 0); // pivot at the top (hip/shoulder)
+  const headShell = (ws, hs, arc = 0.5) => new THREE.SphereGeometry(1, ws, hs, 0, Math.PI * 2, 0, Math.PI * arc).scale(HEAD_R.x * 1.1, HEAD_R.y * 1.1, HEAD_R.z * 1.1);
   // taper a box along Y: bottom scale (bx, bz) -> top scale (tx, tz), so a torso reads shoulders > waist
   const taper = (g, tx, tz, bx, bz) => {
     const pos = g.attributes.position, half = g.parameters.height / 2;
@@ -417,17 +419,19 @@ export function createView(THREE, district, tapeMeta) {
   };
   const parts = {
     torso: taper(new THREE.BoxGeometry(0.38, 0.6, 0.22), 1.12, 1.06, 0.8, 0.8), // broad shoulders, narrow waist
-    head: new THREE.SphereGeometry(0.105, 8, 6).scale(1, 1.1, 0.95), // round head, slightly egg-shaped
+    head: new THREE.SphereGeometry(HEAD_R.x, 8, 6).scale(1, HEAD_R.y / HEAD_R.x, HEAD_R.z / HEAD_R.x), // round head, slightly egg-shaped
     neck: new THREE.CylinderGeometry(0.045, 0.058, 0.16, 6),
-    hair: new THREE.SphereGeometry(0.109, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.52),
-    hat: new THREE.CylinderGeometry(0.115, 0.132, 0.09, 6),
+    // hair/cap are shells 10% outside the head ellipsoid: a surface level with the head z-fights on it every frame
+    hair: headShell(8, 5),
+    hat: headShell(8, 4, 0.36),
     face: new THREE.BoxGeometry(0.08, 0.022, 0.02),
-    leg: hang(taper(new THREE.BoxGeometry(0.14, 0.85, 0.14), 1, 1, 0.78, 0.78), 0.85),
+    leg: hang(new THREE.BoxGeometry(0.14, 0.45, 0.14), 0.45), // thigh
+    shin: hang(taper(new THREE.BoxGeometry(0.125, 0.4, 0.125), 1, 1, 0.85, 0.85), 0.4),
     arm: hang(new THREE.BoxGeometry(0.1, 0.62, 0.1), 0.62),
     forearm: hang(new THREE.BoxGeometry(0.09, 0.38, 0.09), 0.38),
     canopy: new THREE.ConeGeometry(0.55, 0.28, 8, 1, true),
     shaft: new THREE.CylinderGeometry(0.012, 0.012, 1, 4).translate(0, 0.5, 0),
-    hand: new THREE.BoxGeometry(0.1, 0.09, 0.1),
+    hand: new THREE.CylinderGeometry(0.05, 0.05, 0.12, 6), // fist wraps the shaft
   };
   const mk = (geo, name, count, mat) => {
     // emissive floor: coat/pants albedos (sRGB luma 26..111) crush to near-black under the night rig
@@ -443,7 +447,7 @@ export function createView(THREE, district, tapeMeta) {
     torso: mk(parts.torso, 'torso', n), head: mk(parts.head, 'head', n), neck: mk(parts.neck, 'neck', n),
     hair: mk(parts.hair, 'hair', n), hat: mk(parts.hat, 'hat', n),
     face: mk(parts.face, 'face', n, new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.6 })),
-    leg: mk(parts.leg, 'leg', n * 2), arm: mk(parts.arm, 'arm', n * 2), forearm: mk(parts.forearm, 'forearm', n),
+    leg: mk(parts.leg, 'leg', n * 2), shin: mk(parts.shin, 'shin', n * 2), arm: mk(parts.arm, 'arm', n * 2), forearm: mk(parts.forearm, 'forearm', n),
     canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x222222 })),
     hand: mk(parts.hand, 'hand', n, new THREE.MeshStandardMaterial({ color: 0x8d5a3c, roughness: 0.7 })),
   };
@@ -456,6 +460,7 @@ export function createView(THREE, district, tapeMeta) {
     meshes.forearm.setColorAt(i, col);
     meshes.head.setColorAt(i, col.setHex(SKIN[k]));
     meshes.leg.setColorAt(2 * i, col.setHex(PANTS[k])); meshes.leg.setColorAt(2 * i + 1, col);
+    meshes.shin.setColorAt(2 * i, col); meshes.shin.setColorAt(2 * i + 1, col);
     meshes.neck.setColorAt(i, col.setHex(SKIN[k]));
     meshes.hair.setColorAt(i, col.setHex(HAIR[k]));
     meshes.hat.setColorAt(i, col.setHex(HAT[k]));
@@ -492,28 +497,42 @@ export function createView(THREE, district, tapeMeta) {
       if (variantOf[i] !== variant) { variantOf[i] = variant; setColors(i, variant); }
       const k = ((variant % COAT.length) + COAT.length) % COAT.length;
       root.compose(p.fromArray(st.pos), q.fromArray(st.quat), s1);
-      const amp = 0.55 * Math.min(1, speed / 1.3);
-      const swing = Math.sin(phase) * amp, bob = Math.abs(Math.cos(phase)) * 0.03 * Math.min(1, speed);
-      part(meshes.leg, 2 * i, -0.1, 0.85 + bob, 0, swing);
-      part(meshes.leg, 2 * i + 1, 0.1, 0.85 + bob, 0, -swing);
-      part(meshes.torso, i, 0, 1.15 + bob, 0);
+      // gait: every term is periodic in phase, so the loop has no snap. sin² bob is smooth where |cos| has cusps.
+      const u = Math.min(1, speed / 1.3);
+      const amp = 0.5 * u, kneeAmp = 0.75 * u;
+      // hips drop exactly as far as the spread stance leg shortens, so the planted foot stays on the ground
+      const bob = -0.85 * (1 - Math.cos(amp * Math.sin(phase)));
+      for (const side of [0, 1]) {
+        const ph = phase + side * Math.PI;
+        const hipX = side ? 0.09 : -0.09, hipY = 0.85 + bob;
+        const thigh = amp * Math.sin(ph);
+        const knee = kneeAmp * (0.5 + 0.5 * Math.cos(ph + 1.8)) ** 2; // flex peaks mid-swing, ~0 at contact
+        const sx = Math.sin(thigh), cy = Math.cos(thigh);
+        const kx = hipX, ky = hipY - 0.45 * cy, kz = 0.45 * sx;
+        seg(meshes.leg, 2 * i + side, hipX, hipY, 0, kx, ky, kz, 0.45);
+        const sa = thigh - knee;
+        // shin starts 4 cm up the thigh so a bent knee has no gap between the two segments
+        seg(meshes.shin, 2 * i + side, kx - 0.04 * sx, ky + 0.04 * cy, kz - 0.04 * sx,
+          kx, ky - 0.4 * Math.cos(sa), kz + 0.4 * Math.sin(sa), 0.4);
+      }
+      const swing = Math.sin(phase + 0.35) * amp; // arms lag the legs slightly, as a real swing does
+      part(meshes.torso, i, 0, 1.15 + bob, 0, 0.04 * u, -0.03 * Math.sin(phase) * u);
       part(meshes.neck, i, 0, 1.49 + bob, 0); // neck stands proud of the collar so the head is not welded on
       part(meshes.head, i, 0, 1.65 + bob, 0);
       part(meshes.face, i, 0, 1.655 + bob, 0.096); // eye stripe gives the head a front at close range
-      if (k === 1 || k === 4) { // some variants wear a hat instead of hair
-        part(meshes.hat, i, 0, 1.745 + bob, 0);
+      if (k === 1 || k === 4) { // some variants wear a cap instead of hair
+        part(meshes.hat, i, 0, 1.65 + bob, 0, -0.4);
         meshes.hair.setMatrixAt(i, zero);
       } else {
-        part(meshes.hair, i, 0, 1.652 + bob, -0.01, -0.4); // tilted back: hairline above the brow, nape covered
+        part(meshes.hair, i, 0, 1.65 + bob, 0, -0.4); // tilted back: hairline above the brow, nape covered
         meshes.hat.setMatrixAt(i, zero);
       }
       part(meshes.arm, 2 * i, -0.25, 1.42 + bob, 0, -swing * 0.8, -0.12);
       if (umbrella > 0.5) {
-        // hold arm: shoulder -> elbow -> forearm -> hand, the hand centred on the shaft it carries
-        const ex = 0.3, ey = 1.13 + bob, ez = 0.1;
+        // hold arm: shoulder -> elbow -> wrist; the fist sits on the wrist and the shaft runs through the fist
+        const ex = 0.3, ey = 1.13 + bob, ez = 0.1, hx = 0.12, hy = 1.47 + bob, hz = 0.34;
         seg(meshes.arm, 2 * i + 1, 0.25, 1.42 + bob, 0, ex, ey, ez, 0.62);
-        const d = seg(meshes.forearm, i, ex, ey, ez, 0.12, 1.47 + bob, 0.34, 0.38);
-        const hx = ex + d.x * 0.38, hy = ey + d.y * 0.38, hz = ez + d.z * 0.38;
+        seg(meshes.forearm, i, ex, ey, ez, hx, hy, hz, 0.38);
         part(meshes.hand, i, hx, hy, hz);
         part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
         part(meshes.canopy, i, hx, hy + 0.62, hz);
