@@ -9,6 +9,6 @@
     {"t":19,"pos":[0,0,0],"target":[14,0.02,32],"fov":60},
     {"t":26,"pos":[0,0,0],"target":[14,0.02,32],"fov":60}
   ],
-  "follow": {"actorId": "car3", "offset": [3.4, 1.25, -0.4], "lookOffset": [13.4, 1.25, -0.4], "window": 0.0667},
-  "rig": {"type": "pov", "actor": "car3", "eyeOffset": [3.4, 1.25, -0.4], "look": [10, 0, 0], "smoothingFrames": 3, "fov": 60, "heading": [1, 0]}
+  "follow": {"actorId": "car3", "offset": [1.15, 1.44, -0.4], "lookOffset": [11.15, 1.28, -0.4], "window": 0.0667},
+  "rig": {"type": "pov", "actor": "car3", "eyeOffset": [1.15, 1.44, -0.4], "look": [10, -0.16, 0], "smoothingFrames": 3, "fov": 60, "heading": [1, 0]}
 }
