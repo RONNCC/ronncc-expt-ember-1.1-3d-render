@@ -442,7 +442,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const wkWall = std('wkWall', 0x8a7f68, { roughness: 0.95 }), darkWood = std('darkWood', 0x33291e);
   SB.box(wkWall, 0, 2.7, -5.175, 15, 5.4, 9.65);                                   // closed body z 42..51.65
   SB.box(M.roof, 0, 5.5, -5.6, 15.2, 0.2, 9.0);
-  SB.box(M.roof, 0, 5.9, 0.6, 16, 0.18, 3.4, 0, 0.42);                              // tiled front slope
+  // front slope raised 0.5 m and pulled back: its low edge dipped over the 永 corner of the fascia in tram-tele
+  SB.box(M.roof, 0, 6.4, 0.35, 16, 0.18, 3.1, 0, 0.42);                             // tiled front slope
   SB.cyl(std('ridge', 0x232a26), 0, 6.55, -0.15, 0.09, 16, Math.PI / 2);
   const tile = std('tile', 0x3a423c);
   for (let i = -7; i <= 7; i++) SB.box(tile, i * 1.05, 5.95, 0.62, 0.16, 0.06, 3.2, 0, 0.42);
@@ -500,7 +501,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   SB.flush(shop, 'shop.wingkee');
   const signs = [
     ['wkSign', 2048, 400, 0x1e2b24, true, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.35, -0.25 + 0.13, 0],
-    ['wkVert', 160, 640, 0x7e1d18, true, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 6.1, 3.4, 0.2, 0],
+    // x 7.4, not 6.1: a swinging prop sign on the pavement hid the middle characters from tram-tele
+    ['wkVert', 160, 640, 0x7e1d18, true, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 7.4, 3.4, 0.2, 0],
     ['wkHouse', 128, 96, 0x26302a, false, signText('63', '#e8dcc0', '#26302a'), 0.55, 0.42, 2.6, 2.9, -0.1, 0],
     ['dechang', 512, 160, 0x234534, false, signText('德昌茶莊', '#e8dcc0', '#234534'), 5.6, 1.1, -11.5, 4.1, 0.1, 0],
   ];
