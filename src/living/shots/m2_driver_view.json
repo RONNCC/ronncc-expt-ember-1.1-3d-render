@@ -6,9 +6,9 @@
   "res": [1280, 640],
   "interp": "catmull",
   "keys": [
-    {"t":19,"pos":[0,0,0],"target":[14,0.02,32],"fov":60},
-    {"t":26,"pos":[0,0,0],"target":[14,0.02,32],"fov":60}
+    {"t":19,"pos":[0,0,0],"target":[14,0.02,32],"fov":68},
+    {"t":26,"pos":[0,0,0],"target":[14,0.02,32],"fov":68}
   ],
-  "follow": {"actorId": "car3", "offset": [1.15, 1.8, -0.4], "lookOffset": [11.15, 0.3, -0.4], "window": 0.0667},
-  "rig": {"type": "pov", "actor": "car3", "eyeOffset": [1.15, 1.44, -0.4], "look": [10, -0.16, 0], "smoothingFrames": 3, "fov": 60, "heading": [1, 0]}
+  "follow": {"actorId": "car3", "offset": [-1.0, 1.44, 0.2], "lookOffset": [-11.0, 1.44, 0.2], "window": 0.0667},
+  "rig": {"type": "pov", "actor": "car3", "eyeOffset": [1.0, 1.44, -0.2], "look": [10, 0, 0], "smoothingFrames": 3, "fov": 68, "heading": [-1, 0]}
 }
