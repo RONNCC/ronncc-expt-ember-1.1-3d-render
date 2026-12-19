@@ -505,6 +505,9 @@ export function createView(THREE, district, tapeMeta) {
   };
   const parts = {
     torso: bevel(taper(new THREE.BoxGeometry(0.36, 0.6, 0.22, 1, 3, 1), 1.22, 1.05, 0.72, 0.8), 0.12, [1]), // shoulder 0.39 m -> waist 0.26 m, chamfered shoulder line
+    // coat hem / pelvis: sits under the torso's waist ring and flares past a hip ball's reach (0.09 + 0.078),
+    // so the hip seam is covered from every side, not just below: no open hip at any gait phase
+    pelvis: bevel(taper(new THREE.BoxGeometry(0.38, 0.2, 0.24, 1, 1, 1), 0.78, 0.8, 1, 1), 0.1, [-1]),
     head: headGeo,
     neck: new THREE.CylinderGeometry(NECK_R * 0.75, NECK_R * 1.1, 0.2, 8),
     // shoulder fillet: a half-ellipsoid over each top corner of the torso, so the shoulder line rolls
@@ -515,10 +518,11 @@ export function createView(THREE, district, tapeMeta) {
     hat: headShell(8, 4, 0.36),
     face: seatedBar(),
     joint: new THREE.SphereGeometry(1, 8, 6), // unit ball, scaled per joint: caps the hip/knee/shoulder/elbow seam at every gait phase
-    // sleeves taper along their length: thigh 0.14 -> 0.115 at the knee, shin 0.115 -> 0.09 at the ankle,
+    // sleeves taper along their length: thigh 0.151 -> 0.124 at the knee, shin 0.124 -> 0.097 at the ankle,
     // so each segment reads as a limb, not a slab. taper(g, tx, tz, bx, bz) is bottom -> top.
-    leg: hang(round(bevel(taper(new THREE.BoxGeometry(0.14, 0.45, 0.14, 2, 1, 2), 1, 1, 0.82, 0.82), 0.25, DISTAL)), 0.45), // thigh
-    shin: hang(round(bevel(taper(new THREE.BoxGeometry(0.115, 0.4, 0.115, 2, 1, 2), 1, 1, 0.78, 0.78), 0.25, DISTAL)), 0.4),
+    // +8% sections: at a hero 4-6 m out the knee ball was wider than the thigh it caps, so it read as a pin
+    leg: hang(round(bevel(taper(new THREE.BoxGeometry(0.151, 0.45, 0.151, 2, 1, 2), 1, 1, 0.82, 0.82), 0.25, DISTAL)), 0.45), // thigh
+    shin: hang(round(bevel(taper(new THREE.BoxGeometry(0.124, 0.4, 0.124, 2, 1, 2), 1, 1, 0.78, 0.78), 0.25, DISTAL)), 0.4),
     arm: hang(round(bevel(taper(new THREE.BoxGeometry(0.1, 0.62, 0.1, 2, 1, 2), 1, 1, 0.82, 0.82), 0.25, DISTAL)), 0.62),
     forearm: hang(round(bevel(taper(new THREE.BoxGeometry(0.082, 0.38, 0.082, 2, 1, 2), 1, 1, 0.8, 0.8), 0.25, DISTAL)), 0.38),
     shoe: new THREE.BoxGeometry(0.115, 0.09, 0.24, 2, 1, 2).translate(0, 0, 0.035), // centred block, toe forward
@@ -537,7 +541,7 @@ export function createView(THREE, district, tapeMeta) {
   };
   const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.35, side: THREE.DoubleSide });
   const meshes = {
-    torso: mk(parts.torso, 'torso', n), head: mk(parts.head, 'head', n), neck: mk(parts.neck, 'neck', n),
+    torso: mk(parts.torso, 'torso', n), pelvis: mk(parts.pelvis, 'pelvis', n), head: mk(parts.head, 'head', n), neck: mk(parts.neck, 'neck', n),
     shoulder: mk(parts.shoulder, 'shoulder', n * 2),
     hair: mk(parts.hair, 'hair', n), hat: mk(parts.hat, 'hat', n),
     face: mk(parts.face, 'face', n, new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
@@ -578,7 +582,7 @@ export function createView(THREE, district, tapeMeta) {
   const setColors = (i, v) => {
     const k = ((v % COAT.length) + COAT.length) % COAT.length;
     const coat = () => col.setHex(COAT[k]).offsetHSL(0, 0, SHADE[i]);
-    meshes.torso.setColorAt(i, coat());
+    meshes.torso.setColorAt(i, coat()); meshes.pelvis.setColorAt(i, col);
     meshes.arm.setColorAt(2 * i, col); meshes.arm.setColorAt(2 * i + 1, col);
     meshes.forearm.setColorAt(2 * i, col); meshes.forearm.setColorAt(2 * i + 1, col);
     meshes.shoe.setColorAt(2 * i, col.setHex(0x14151a)); meshes.shoe.setColorAt(2 * i + 1, col);
@@ -693,6 +697,7 @@ export function createView(THREE, district, tapeMeta) {
       const swing = Math.sin(phase + 0.35) * amp + sag; // arms lag the legs slightly, as a real swing does
       const ub = bob + breath; // chest-up parts breathe; hips stay put so the planted feet never lift
       part(meshes.torso, i, 0, 1.15 + ub, 0, 0.04 * u, -0.03 * Math.sin(phase) * u + roll);
+      part(meshes.pelvis, i, 0, 0.875 + ub, 0); // hem hangs below the waist ring, over the hip line at HIP_Y
       part(meshes.shoulder, 2 * i, -0.125, 1.43 + ub, 0);
       part(meshes.shoulder, 2 * i + 1, 0.125, 1.43 + ub, 0);
       ball(JOINTS * i + 4, -SHOULDER_X, 1.42 + ub, 0, JOINT_R.shoulder);
