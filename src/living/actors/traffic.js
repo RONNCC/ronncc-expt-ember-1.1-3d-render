@@ -604,11 +604,12 @@ export function createView(THREE, district, meta) {
     // per-instance colour scale (an instanced material has a single opacity, so dimming
     // stands in for it). Fixed LCG seed: varied but identical on every render.
     const streakMask = maskTex(64, (u, v) => Math.min(1, Math.min(u, 1 - u) / 0.45) * Math.sin(Math.PI * v)); // tapered ends, soft sides
-    // Few, big, bright beads gathered on four run lines where water would drain down the
-    // glass, instead of many faint specks spread flat. Fixed LCG seed: identical every render.
+    // Small beads clustered on four run lines where water would drain down the glass, not
+    // long bars over the zebra: the glass is ~0.86 m from the eye, so 550 px/m at 640 p and
+    // a 0.036 m cap keeps every bead under 25 px. Fixed LCG seed: identical every render.
     const NBEAD = 16, runs = [-0.54, -0.20, 0.24, 0.58];
     const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xe6f2f4, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, alphaMap: streakMask }), NBEAD);
+      new THREE.MeshBasicMaterial({ color: 0xe6f2f4, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, alphaMap: streakMask }), NBEAD);
     drops.renderOrder = 3;
     const m4 = new THREE.Matrix4(), dq = new THREE.Quaternion(), de = new THREE.Euler(), dS = new THREE.Vector3(), dCol = new THREE.Color(); let ds = 7;
     const rnd = () => ((ds = (ds * 16807) % 2147483647) / 2147483647);
@@ -616,11 +617,13 @@ export function createView(THREE, district, meta) {
       const u = rnd(), v = rnd(), w = rnd(), h = rnd(), o = rnd();
       de.set(0, Math.PI / 2, (v - 0.5) * 0.14); dq.setFromEuler(de);
       // Stays on the clear glass: inside the pillars and above the dash sight line (y 1.162
-      // at the glass), with the tallest beads high, where the eye reads a wet screen.
-      m4.makeRotationFromQuaternion(dq).scale(dS.set(0.006 + w * 0.006, (0.03 + h * 0.045) * (0.6 + 0.4 * v), 1))
-        .setPosition(winX - 0.004, 1.24 + v * 0.30, runs[i % runs.length] + (u - 0.5) * 0.14);
+      // at the glass). y snaps to five bands so beads cluster, and the dim scale rises with
+      // height: droplets pool dark at the cowl and catch light higher up.
+      const band = 1.24 + ((Math.floor(v * 5) + 0.5) / 5 + (v * 5 % 1 - 0.5) * 0.25) * 0.30;
+      m4.makeRotationFromQuaternion(dq).scale(dS.set(0.004 + w * 0.004, (0.012 + h * 0.020) * (0.6 + 0.4 * v), 1))
+        .setPosition(winX - 0.004, band, runs[i % runs.length] + (u - 0.5) * 0.05);
       drops.setMatrixAt(i, m4);
-      drops.setColorAt(i, dCol.setScalar(0.8 + o * 0.2));
+      drops.setColorAt(i, dCol.setScalar((0.35 + 0.65 * v) * (0.8 + o * 0.2)));
     }
     g.add(drops);
     if (bus) box(g, L * 0.5, 0.12, W * 0.94, M.roof, cabX, sill + lowerH + 0.06, 0); // HK minibus waist stripe
