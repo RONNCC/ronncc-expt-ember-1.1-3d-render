@@ -506,6 +506,13 @@ export function createView(THREE, district, meta) {
     const liner = new THREE.Group(); g.add(liner);
     box(liner, 0.012, 0.14, 2 * winHW + 0.35, linerShade, winX - 0.179, headY + 0.085, 0);
     box(liner, 0.009, 0.009, 2 * winHW + 0.35, rimGrad, winX - 0.187, headY + 0.021, 0).rotation.z = Math.PI / 4;
+    // Raked header bridging roof slab front edge to windscreen frame top: the frame stands
+    // above the roof, so without it the cabin reads open-topped from outside. Exterior
+    // only -- hidden in the driver POV, where it would sit over the glass.
+    const capY0 = H - 0.04, capX0 = cabX + (cabL + 0.04) / 2, capX1 = winX - 0.16, capY1 = headY;
+    const cap = new THREE.Group(); g.add(cap);
+    const capLen = Math.hypot(capX1 - capX0, capY1 - capY0) + 0.06;
+    box(cap, capLen, 0.05, W * 0.92, M.roof, (capX0 + capX1) / 2, (capY0 + capY1) / 2, 0).rotation.z = Math.atan2(capY1 - capY0, capX1 - capX0);
     box(g, 0.06, 0.018, 2 * winHW, trim, winX, cowlY - 0.01, 0); // cowl lip the wiper pivots on
     // rear-view mirror hung off the header, glass face toward the eye. The eye is 0.4 m
     // off-centre, so the z -0.127 offset (parallax) puts the head on the windscreen's
@@ -685,14 +692,14 @@ export function createView(THREE, district, meta) {
         }
         for (const x of [cabX + cabL * 0.28, cabX - cabL * 0.26]) box(g, 0.03, cabH - 0.12, 0.02, M.roof, x, sill + lowerH + cabH / 2, sd * (W / 2 + 0.005)); // side glass panes
         box(g, 0.5, 0.1, 0.02, signMat, cabX + cabL * 0.4, sill + lowerH + cabH - 0.06, sd * (W / 2 + 0.006)); // route header
-        box(g, 0.02, 0.5, 0.02, trim, cabX + cabL * 0.34, sill + lowerH * 0.6, sd * (W / 2 + 0.006)); // door seam
+        box(g, 0.02, 0.5, 0.02, trim, cabX + cabL * 0.34, sill + lowerH * 0.6, sd * (W / 2 - 0.008)); // door seam, 2 mm proud so it reads as a line, not a rod
       }
       box(g, 0.05, 0.1, W * 0.9, M.roof, cabX + cabL / 2 + 0.02, sill + lowerH + cabH - 0.03, 0); // windscreen header
       for (const sd of [1, -1]) box(g, 0.05, cabH - 0.08, 0.07, M.roof, cabX + cabL / 2 + 0.02, sill + lowerH + cabH / 2, sd * W * 0.43); // A-posts
       box(g, 0.06, 0.16, W * 0.6, signMat, cabX + cabL / 2 + 0.02, sill + lowerH + cabH + 0.06, 0); // route number
       box(g, 0.16, 0.2, W * 1.0, trim, L / 2 + 0.06, sill + 0.1, 0); // deep front bumper
     }
-    return { g, wheels, brakeMat, variant, wiper, smear, sheen, drops, liner, pools };
+    return { g, wheels, brakeMat, variant, wiper, smear, sheen, drops, liner, cap, pools };
   }
 
   // Tram exterior copy-adapted from src/world3d/tram3d.js (hero tram body, legacy film set):
@@ -860,7 +867,7 @@ export function createView(THREE, district, meta) {
         // of the roof and read as a haze over it, so show them only when the eye is inside.
         if (it.sheen) {
           const near = !cam || cam.position.distanceTo(it.g.position) < 3.5;
-          it.sheen.visible = near; it.drops.visible = near; it.liner.visible = near;
+          it.sheen.visible = near; it.drops.visible = near; it.liner.visible = near; it.cap.visible = !near;
         }
         // Headlight pools only while the car is stopped or braking (a1 holds the brake), and
         // never from inside its own cabin: there the pools are under the eye and read as glare.
