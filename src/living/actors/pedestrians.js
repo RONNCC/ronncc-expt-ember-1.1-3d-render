@@ -454,7 +454,16 @@ export function createSystem({ count = 80 } = {}) {
     const c = crosswalks[cw], alongX = c.x1 - c.x0 > c.z1 - c.z0; // walking axis = long bbox side
     const pos = p.v.position, dir = alongX ? tgt.x - pos.x : tgt.z - pos.z;
     const centre = alongX ? c.cz : c.cx, lat = alongX ? pos.z : pos.x;
-    const want = centre + (dir >= 0 ? LANE : -LANE) - lat;
+    let side = dir >= 0 ? 1 : -1;
+    if (!p.hero && p.variant === 5) {
+      const h = peds[0], hp = h.v.position;
+      // maroon-coat walker near the hero on this crossing: take the other lane, so it never walks through it
+      if (cwAt(hp.x, hp.z) === cw && Math.hypot(hp.x - pos.x, hp.z - pos.z) < 6) {
+        const hgt = h.path.current(), hd = alongX ? hgt.x - hp.x : hgt.z - hp.z;
+        if (Math.sign(hd) === Math.sign(dir)) side = -side;
+      }
+    }
+    const want = centre + side * LANE - lat;
     const d = Math.max(-LANE_STEP, Math.min(LANE_STEP, want));
     if (Math.abs(d) > 1e-4) shift(sim, p, alongX ? 0 : d, alongX ? d : 0);
   }
