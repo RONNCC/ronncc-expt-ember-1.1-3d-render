@@ -23,6 +23,7 @@ const LOOKAHEAD = 0.8; // stop this far before a crosswalk on 'dont'
 const QUEUE_LOOK = 3; // a red crosswalk this close ahead makes peds queue behind waiting ones
 const QUEUE_GAP = 0.9;
 const LANE = 0.9; // lateral offset of each crossing direction from the zebra centre line, so opposing walkers pass side by side
+const LANE_SPREAD = 0.5; // extra lateral spread per walker inside its lane half, so same-direction crossers stagger instead of queuing single file
 const LANE_STEP = 0.02; // max lateral drift per step (m) toward the lane, so joining it reads as a walk, not a snap
 const STUCK_S = 4;
 const MIN_COLLIDER_H = 0.5; // shorter boxes (kerbs, steps) are walk-over
@@ -351,13 +352,21 @@ export function createSystem({ count = 80 } = {}) {
           const d = Math.hypot(dx, dz);
           // closing pair ((b - a) shrinking): swinging limbs reach into each other, so hold them further apart
           const closing = (a.v.velocity.x - b.v.velocity.x) * dx + (a.v.velocity.z - b.v.velocity.z) * dz > 0;
-          if (!a.umbrella && !b.umbrella && d < gap && closing) gap += APPROACH_SEP;
+          if (!a.umbrella && !b.umbrella && closing && d < gap + APPROACH_SEP) gap += APPROACH_SEP;
           // walker beside a standing body: hold a stride, and let the stander slide aside rather than the walker stop dead
           const aStill = a.mode === 'idle' || a.waitCw >= 0, bStill = b.mode === 'idle' || b.waitCw >= 0; // standing: browsing, or waiting at a kerb
           // only a ped standing OFF a crosswalk yields: on one, everyone is mid-crossing and the signal rules them
           const aCw = cwAt(a.v.position.x, a.v.position.z), bCw = cwAt(b.v.position.x, b.v.position.z);
           const stand = aStill !== bStill && d < STAND_GAP && (aStill ? aCw < 0 : bCw < 0);
           if (stand) gap = Math.max(gap, STAND_GAP);
+          // two walkers abreast on one crossing in the same direction: hold a stride so a queue never
+          // merges into one body (the hero lane stays its own person wide). Headings come from the
+          // paths: yuka's velocity jitters sign every step as separation pushes the pair apart.
+          const heading = (p) => { const g = p.path.current(); return [g.x - p.v.position.x, g.z - p.v.position.z]; };
+          const ha = heading(a), hb = heading(b);
+          const follow = !stand && !aStill && !bStill && aCw >= 0 && aCw === bCw && d < STAND_GAP
+            && ha[0] * hb[0] + ha[1] * hb[1] > 0;
+          if (follow) gap = Math.max(gap, STAND_GAP);
           if (d >= gap) continue;
           if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
           const push = (gap - Math.max(d, 1e-4)) / 2;
@@ -463,7 +472,12 @@ export function createSystem({ count = 80 } = {}) {
         if (Math.sign(hd) === Math.sign(dir)) side = -side;
       }
     }
-    const want = centre + side * LANE - lat;
+    // stagger within the lane by a stable per-walker offset (the hero keeps the lane's inner edge), so
+    // same-direction crossers walk abreast instead of queuing single file at the separation floor
+    let h = 0;
+    for (const id of p.id) h = Math.imul(h ^ id.charCodeAt(0), 16777619);
+    const spread = p.hero ? 0 : ((h >>> 0) / 4294967296) * LANE_SPREAD;
+    const want = centre + side * (LANE + spread) - lat;
     const d = Math.max(-LANE_STEP, Math.min(LANE_STEP, want));
     if (Math.abs(d) > 1e-4) shift(sim, p, alongX ? 0 : d, alongX ? d : 0);
   }
