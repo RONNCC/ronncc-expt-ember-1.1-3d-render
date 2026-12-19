@@ -499,10 +499,13 @@ export function createView(THREE, district, meta) {
     // chamfered lower-front corner of the header: the edge the eye sees against the sky
     box(g, 0.009, 0.009, 2 * winHW + 0.05, rimGrad, winX - 0.16 - 0.021, headY - 0.0115, 0).rotation.z = Math.PI / 4;
     box(g, 0.06, 0.018, 2 * winHW, trim, winX, cowlY - 0.01, 0); // cowl lip the wiper pivots on
-    // rear-view mirror hung off the header, glass face toward the eye
-    box(g, 0.02, 0.028, 0.08, trim, winX - 0.10, headY - 0.05, 0);
-    box(g, 0.006, 0.02, 0.066, std(0x46565c, { roughness: 0.15, metalness: 0.5 }), winX - 0.112, headY - 0.05, 0);
-    box(g, 0.05, 0.03, 0.012, trim, winX - 0.125, headY - 0.0255, 0); // stem: overlaps the header underside (y 1.625) and the mirror head top (y 1.604)
+    // rear-view mirror hung off the header, glass face toward the eye. The eye is 0.4 m
+    // off-centre, so the z -0.127 offset (parallax) puts the head on the windscreen's
+    // screen centre. Head and stalk both sit inside the header band on screen, so the
+    // mirror reads as mounted and never floats against the sky.
+    box(g, 0.02, 0.018, 0.07, trim, winX - 0.22, headY - 0.024, -0.127);
+    box(g, 0.006, 0.014, 0.058, std(0x46565c, { roughness: 0.15, metalness: 0.5 }), winX - 0.232, headY - 0.024, -0.1335);
+    box(g, 0.012, 0.012, 0.01, trim, winX - 0.224, headY - 0.006, -0.127); // vertical stalk into the header
     // Night interior: no light source inside, so every surface carries a little emissive or it
     // reads as one black box. The dash top is lightest (it faces the street lamps).
     const dashMat = new THREE.MeshStandardMaterial({ color: 0x262b31, roughness: 0.8, emissive: 0x0a0c0e });
