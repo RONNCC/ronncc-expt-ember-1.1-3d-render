@@ -398,7 +398,6 @@ export function createView(THREE, district, meta) {
   const trim = std(0x14161a, { roughness: 0.85, metalness: 0.05 }); // cabin trim (POV hints)
   const tyre = std(0x161616, { roughness: 0.9, metalness: 0 });
   const hub = std(0x9aa0a6, { roughness: 0.3, metalness: 0.8 });
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0c8, emissiveIntensity: 2.5 });
   const box = (parent, w, h, d, mat, x, y, z) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m;
   };
@@ -420,6 +419,23 @@ export function createView(THREE, district, meta) {
     return new THREE.CanvasTexture(cv);
   };
   const radialMask = (size, feather = 0.5) => maskTex(size, (u, v) => Math.min(1, Math.min(u, 1 - u, v, 1 - v) / feather));
+  // Headlight lamp: feathered round lens (bezel and glass read as a lamp, not a rectangle) with
+  // a soft additive halo sprite on top, so a stopped car's lights bloom like the street lamps.
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0c8, emissiveIntensity: 2.5 });
+  const headLensMat = headMat.clone();
+  headLensMat.alphaMap = maskTex(64, (u, v) => Math.max(0, 1 - Math.hypot(u - 0.5, v - 0.5) * 2) ** 0.8);
+  headLensMat.transparent = true; headLensMat.depthWrite = false;
+  const haloMat = new THREE.SpriteMaterial({ color: 0xffe6b8, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: 0.55, fog: true,
+    map: maskTex(64, (u, v) => { const r2 = Math.min(1, ((u - 0.5) ** 2 + (v - 0.5) ** 2) * 4); return Math.exp(-3.5 * r2) * (1 - r2) ** 2; }) });
+  // Pool on the wet road ahead of each lamp: warm white, soft ellipse, stretched 5 m forward.
+  // Same additive, unlit, no-Light approach as the streetlamp pools (district/streetlights.js).
+  const POOL_LEN = 5, POOL_HW = 1.5;
+  const poolMat = new THREE.MeshBasicMaterial({ color: 0xffdfae, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: 0.4, fog: true,
+    map: maskTex(64, (u, v) => Math.max(0, 1 - u) ** 1.6 * Math.max(0, 1 - Math.abs(v - 0.5) * 2) ** 2) }); // u: nose -> far end
+  const poolGeo = new THREE.PlaneGeometry(POOL_LEN, POOL_HW * 2);
+  const lensGeo = new THREE.CircleGeometry(0.1, 20);
   const sheenMask = (size) => maskTex(size, (u, v) => Math.min(1, v * 1.6) * (0.4 + 0.6 * u));
   const wheel = (parent, r, w, x, y, z, list) => {
     const pivot = new THREE.Group(); pivot.position.set(x, y, z); parent.add(pivot);
@@ -432,7 +448,7 @@ export function createView(THREE, district, meta) {
 
   function buildCar(variant) {
     const V = VARIANTS[variant], M = varMats[variant], L = V.len, W = V.wid, H = V.h;
-    const g = new THREE.Group(), wheels = [];
+    const g = new THREE.Group(), wheels = [], pools = [];
     const bus = V.name === 'minibus';
     const sill = 0.3, lowerH = bus ? H * 0.42 : H * 0.42;
     box(g, L, lowerH, W, M.body, 0, sill + lowerH / 2, 0); // lower body
@@ -596,10 +612,23 @@ export function createView(THREE, district, meta) {
     box(g, 0.04, 0.1, 0.34, trim, L / 2 + 0.04, sill + 0.14, 0); // grille
     for (const dz of [-W / 2 + 0.25, W / 2 - 0.25]) {
       box(g, 0.05, 0.2, 0.34, trim, L / 2 + 0.02, sill + lowerH * 0.7, dz); // lamp housing
-      const hl = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.12), headMat);
+      // Round lens over the housing (the box behind it keeps the depth), feathered to nothing
+      // at the edge, plus the halo sprite: together they read as a lit lamp, not a slab.
+      const hl = new THREE.Mesh(lensGeo, headLensMat);
       hl.position.set(L / 2 + 0.046, sill + lowerH * 0.7, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
+      const halo = new THREE.Sprite(haloMat);
+      halo.position.set(L / 2 + 0.06, sill + lowerH * 0.7, dz); halo.scale.set(0.5, 0.5, 1); g.add(halo);
       const ind = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.04), amberMat); // indicator strip
       ind.position.set(L / 2 + 0.047, sill + lowerH * 0.7 - 0.08, dz); ind.rotation.y = Math.PI / 2; g.add(ind);
+      // Pool on the road ahead, nose-local: starts at the bumper and stretches forward, flat
+      // over the asphalt and its 2 cm paint. Additive and unlit, like the streetlamp pools.
+      const pool = new THREE.Mesh(poolGeo, poolMat);
+      // Plane's +x is the long axis: lay it flat, so +x stays the car's forward and u=0 sits at
+      // the nose (bright end of the mask).
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(L / 2 + POOL_LEN / 2, 0.03, dz * 0.6); // group origin is ground level; over the 2 cm paint
+      pool.visible = false; g.add(pool);
+      pools.push(pool);
     }
     const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0806, emissive: 0xff1a10, emissiveIntensity: 0.4 });
     // Rear end (-x): bumper, plate, framed lamp clusters, rear-screen split. Thin overlays
@@ -634,7 +663,7 @@ export function createView(THREE, district, meta) {
     }
     const wx = L / 2 - (bus ? 0.9 : 0.8);
     for (const x of [wx, -wx]) for (const z of [-W / 2 + 0.12, W / 2 - 0.12]) wheel(g, WHEEL_R, 0.22, x, WHEEL_R, z, wheels);
-    return { g, wheels, brakeMat, variant, wiper, smear, sheen, drops };
+    return { g, wheels, brakeMat, variant, wiper, smear, sheen, drops, pools };
   }
 
   // Tram exterior copy-adapted from src/world3d/tram3d.js (hero tram body, legacy film set):
@@ -786,6 +815,12 @@ export function createView(THREE, district, meta) {
         if (it.sheen) {
           const near = !cam || cam.position.distanceTo(it.g.position) < 3.5;
           it.sheen.visible = near; it.drops.visible = near;
+        }
+        // Headlight pools only while the car is stopped or braking (a1 holds the brake), and
+        // never from inside its own cabin: there the pools are under the eye and read as glare.
+        if (it.pools) {
+          const show = st.a[1] > 0.05 && (!cam || cam.position.distanceTo(it.g.position) >= 3.5);
+          for (const p of it.pools) p.visible = show;
         }
         it.brakeMat.emissiveIntensity = 0.4 + st.a[1] * 3.6;
         if (it.doors) for (const d of it.doors) d.position.x = d.userData.x0 + d.userData.sx * 0.55 * st.a[3];
