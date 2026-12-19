@@ -187,3 +187,18 @@ test('view poses instances from tape state only', () => {
   view.apply(st(0.5), 0);
   assert.deepEqual(view.meshes.leg.instanceMatrix.array, legA, 'pose is a pure function of state');
 });
+
+test('knee never snaps straight: the shin keeps a flex floor through the cycle', () => {
+  const meta = { actors: { ped_001: { kind: 'ped' } } };
+  const view = createView(THREE, null, meta);
+  const thigh = new THREE.Vector3(), shin = new THREE.Vector3(), m = new THREE.Matrix4();
+  let minFlex = Infinity;
+  for (let ph = 0; ph < Math.PI * 2; ph += 0.1) {
+    view.apply(new Map([['ped_001', { pos: [0, 0, 0], quat: [0, 0, 0, 1], a: [ph, 2, 0, 0] }]]), 0);
+    view.meshes.leg.getMatrixAt(0, m); thigh.set(0, -1, 0).transformDirection(m);
+    view.meshes.shin.getMatrixAt(0, m); shin.set(0, -1, 0).transformDirection(m);
+    minFlex = Math.min(minFlex, Math.acos(Math.min(1, thigh.dot(shin))));
+  }
+  // 0.06 of the 0.75 rad flex amplitude at full speed = 0.045 rad floor
+  assert.ok(minFlex > 0.03, `min knee flex ${minFlex.toFixed(3)} rad`);
+});
