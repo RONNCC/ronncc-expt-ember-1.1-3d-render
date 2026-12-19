@@ -148,14 +148,14 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
 
   // Puddles: feathered irregular wet patches (alpha-mapped, not hard discs); ripples via an
   // animated normal-ish vertex wobble in the shader time uniform.
-  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0, alphaMap: alphaTex(THREE, 256, puddleAlpha) });
+  const puddleMat = new THREE.MeshPhysicalMaterial({ color: 0x1a1e24, roughness: 0.05, specularIntensity: 0.06, metalness: 0.0, transparent: true, opacity: 0, alphaMap: alphaTex(THREE, 256, puddleAlpha) });
   const rippleUniform = { value: 0 };
   puddleMat.onBeforeCompile = (sh) => {
     sh.uniforms.uRippleT = rippleUniform;
     sh.fragmentShader = 'uniform float uRippleT;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
       { vec2 pp = vViewPosition.xz * 6.0; float r = length(fract(pp) - 0.5);
-        normal = normalize(normal + 0.15 * vec3(sin(r * 40.0 - uRippleT * 8.0), 0.0, cos(r * 40.0 - uRippleT * 8.0))); }`);
+        normal = normalize(normal + 0.05 * vec3(sin(r * 40.0 - uRippleT * 8.0), 0.0, cos(r * 40.0 - uRippleT * 8.0))); }`);
   };
   // Plane, not a circle: the alpha texture carries the shape (an irregular blob), and the
   // plane's uvs span the full texture (a circle's only reach r=0.5 of it).
