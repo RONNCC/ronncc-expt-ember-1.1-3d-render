@@ -606,21 +606,24 @@ export function createView(THREE, district, tapeMeta) {
   const Z_AXIS = new THREE.Vector3(0, 0, 1), qLean = new THREE.Quaternion();
   const sv = new THREE.Vector3(1, 1, 1);
   const DOWN = new THREE.Vector3(0, -1, 0);
-  // Idle weight shift: the upper body (y >= LEAN_Y: torso, head, arms, their joint caps) tilts as one about
-  // the hip line, so the torso can never slide off the planted pelvis; legs stay planted.
+  // Idle weight shift: a small pelvis shift sideways plus a counter-tilt of the upper body (y >= LEAN_Y: torso,
+  // head, arms, their joint caps) about the hip line, so it reads as weight on one leg, not a fall; legs and
+  // shoes stay planted (only the pelvis and upper body shift). shiftX and leanA are a pure function of the idle phase.
   const LEAN_Y = 1.0;
   const HIP_Y = 0.85; // hip joint height: the pivot of the idle tilt
-  let leanA = 0; // idle tilt angle (rad) about the hip line
+  let shiftX = 0; // idle pelvis shift (m); the upper body counter-tilts by leanA over it
+  let leanA = 0; // idle upper-body tilt angle (rad, capped) about the hip line
   const part = (mesh, idx, x, y, z, rx = 0, rz = 0, ry = 0) => {
-    if (y >= LEAN_Y) { off.set(x, y - HIP_Y, z).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; } else off.set(x, y, z);
-    rq.setFromEuler(e.set(rx, ry, rz)).premultiply(qLean);
+    rq.setFromEuler(e.set(rx, ry, rz));
+    if (y >= LEAN_Y) {
+      off.set(x, y - HIP_Y, z).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; off.x += shiftX; rq.premultiply(qLean);
+    } else off.set(x, y, z);
     local.compose(off, rq, s1);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
   // joint cap: a ball of radius r centred on the pivot, so a rotated limb end never opens a wedge against its neighbour
   const ball = (idx, x, y, z, r) => {
-    if (y >= LEAN_Y) { off.set(x, y - HIP_Y, z).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; } else off.set(x, y, z);
-    local.compose(off, qLean, sv.set(r, r, r));
+    if (y >= LEAN_Y) { off.set(x, y - HIP_Y, z).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; off.x += shiftX; local.compose(off, qLean, sv.set(r, r, r)); } else { off.set(x, y, z); local.compose(off, rq.identity(), sv.set(r, r, r)); }
     meshes.joint.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
   // limb segment from a to b: pivot at a, -Y axis turned onto b-a and stretched to its length
@@ -663,13 +666,15 @@ export function createView(THREE, district, tapeMeta) {
       // a0 is frozen while standing, so it doubles as a per-ped phase and two bystanders never sway in step.
       const w = Math.exp(-((speed / 0.15) ** 2)), ip = phase * 7.3;
       // amplitudes are in metres on the body, not pixels: at 1280x640 a stander 7 m out is ~127 px/m,
-      // so ~1 px needs 8 mm. The old 20 mm lean was sub-pixel there; 160 mm at a 6 s period reads as breathing.
-      // tilt about the hip line, not a slide: the torso rotates over the planted pelvis instead of
-      // shifting off it. leanA is set so torso height keeps the old 0.16 m sway.
-      leanA = Math.asin(Math.min(1, Math.abs(w * 0.16 * Math.sin(1.0 * t + ip)) / (1.15 - HIP_Y))) * Math.sign(Math.sin(1.0 * t + ip));
+      // so ~1 px needs 8 mm. The weight shift is a 50 mm pelvis slide at an 8 s period, with the upper body
+      // counter-tilting the other way (0.7 of the slide over the torso height), capped at 6 deg so a close-up
+      // reads as resting on one hip, never tipping over. The old 160 mm single tilt hit 31 deg.
+      const ws = Math.sin(0.8 * t + ip); // one weight-shift cycle (0.8 rad/s = 8 s period)
+      shiftX = w * 0.05 * ws;
+      leanA = -Math.max(-0.105, Math.min(0.105, Math.atan2(0.7 * w * 0.05 * ws, 1.15 - HIP_Y)));
       qLean.setFromAxisAngle(Z_AXIS, -leanA);
       const breath = w * 0.045 * Math.sin(1.2 * t + ip * 1.7);
-      const roll = w * 0.05 * Math.sin(1.0 * t + ip + 1.2); // torso leans into the shifted hip
+      const roll = w * 0.02 * Math.sin(0.8 * t + ip + 1.2); // torso leans a touch into the shifted hip
       const look = w * (0.32 * Math.sin(0.45 * t + ip * 0.5) + 0.12 * Math.sin(1.2 * t + ip)); // slow head turn plus a glance
       const sag = w * 0.08 * Math.sin(1.0 * t + ip + 0.6); // loose arms drift with the shift
       // hips drop exactly as far as the spread stance leg shortens, so the planted foot stays on the ground
@@ -697,7 +702,7 @@ export function createView(THREE, district, tapeMeta) {
       const swing = Math.sin(phase + 0.35) * amp + sag; // arms lag the legs slightly, as a real swing does
       const ub = bob + breath; // chest-up parts breathe; hips stay put so the planted feet never lift
       part(meshes.torso, i, 0, 1.15 + ub, 0, 0.04 * u, -0.03 * Math.sin(phase) * u + roll);
-      part(meshes.pelvis, i, 0, 0.875 + ub, 0); // hem hangs below the waist ring, over the hip line at HIP_Y
+      part(meshes.pelvis, i, shiftX, 0.875 + ub, 0); // hem hangs below the waist ring, over the hip line at HIP_Y; rides the idle shift
       part(meshes.shoulder, 2 * i, -0.125, 1.43 + ub, 0);
       part(meshes.shoulder, 2 * i + 1, 0.125, 1.43 + ub, 0);
       ball(JOINTS * i + 4, -SHOULDER_X, 1.42 + ub, 0, JOINT_R.shoulder);
