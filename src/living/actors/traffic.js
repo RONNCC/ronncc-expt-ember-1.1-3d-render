@@ -498,6 +498,14 @@ export function createView(THREE, district, meta) {
     box(g, 0.05, 0.03, 2 * winHW + 0.05, headerShade, winX - 0.16, headY, 0);
     // chamfered lower-front corner of the header: the edge the eye sees against the sky
     box(g, 0.009, 0.009, 2 * winHW + 0.05, rimGrad, winX - 0.16 - 0.021, headY - 0.0115, 0).rotation.z = Math.PI / 4;
+    // Headliner over the band: the eye is 0.55 m behind it, so the header covers only rows
+    // 83..132 and the sky, buildings and lamps above it break the cabin. One thin dark slab
+    // from the band past the frame top closes the roof; its shade gradient and the chamfer
+    // at the join keep it from reading as a flat black band.
+    const linerShade = new THREE.MeshBasicMaterial({ color: 0x1b2126, map: maskTex(16, (u, v) => 0.35 + 0.65 * (1 - v) * (1 - v)) });
+    const liner = new THREE.Group(); g.add(liner);
+    box(liner, 0.012, 0.14, 2 * winHW + 0.35, linerShade, winX - 0.179, headY + 0.085, 0);
+    box(liner, 0.009, 0.009, 2 * winHW + 0.35, rimGrad, winX - 0.187, headY + 0.021, 0).rotation.z = Math.PI / 4;
     box(g, 0.06, 0.018, 2 * winHW, trim, winX, cowlY - 0.01, 0); // cowl lip the wiper pivots on
     // rear-view mirror hung off the header, glass face toward the eye. The eye is 0.4 m
     // off-centre, so the z -0.127 offset (parallax) puts the head on the windscreen's
@@ -666,7 +674,7 @@ export function createView(THREE, district, meta) {
     }
     const wx = L / 2 - (bus ? 0.9 : 0.8);
     for (const x of [wx, -wx]) for (const z of [-W / 2 + 0.12, W / 2 - 0.12]) wheel(g, WHEEL_R, 0.22, x, WHEEL_R, z, wheels);
-    return { g, wheels, brakeMat, variant, wiper, smear, sheen, drops, pools };
+    return { g, wheels, brakeMat, variant, wiper, smear, sheen, drops, liner, pools };
   }
 
   // Tram exterior copy-adapted from src/world3d/tram3d.js (hero tram body, legacy film set):
@@ -834,7 +842,7 @@ export function createView(THREE, district, meta) {
         // of the roof and read as a haze over it, so show them only when the eye is inside.
         if (it.sheen) {
           const near = !cam || cam.position.distanceTo(it.g.position) < 3.5;
-          it.sheen.visible = near; it.drops.visible = near;
+          it.sheen.visible = near; it.drops.visible = near; it.liner.visible = near;
         }
         // Headlight pools only while the car is stopped or braking (a1 holds the brake), and
         // never from inside its own cabin: there the pools are under the eye and read as glare.
