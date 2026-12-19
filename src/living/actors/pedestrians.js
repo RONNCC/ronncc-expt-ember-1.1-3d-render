@@ -10,6 +10,7 @@ const VARIANTS = 6;
 const RADIUS = 0.3; // body radius used for colliders, separation and avoidance
 const CANOPY_R = 0.55; // umbrella canopy radius; two umbrella peds closer than 2*CANOPY_R overlap canopies
 const MIN_SEP = 0.65; // body-to-body centre distance: 2*RADIUS plus air, so walkers never read as merged
+const APPROACH_SEP = 0.25; // extra centre distance for a pair closing on each other: limbs swing further ahead than a standing body is wide
 const PROP_CLEAR = 0.2; // air kept between a body and a prop's collider radius
 // prop collider radius by type id (TYPES order in props.js): cone bin box crate sign sheet
 const PROP_R = [0.18, 0.3, 0.25, 0.3, 0.02, 0.12];
@@ -309,9 +310,11 @@ export function createSystem({ count = 80 } = {}) {
         for (let j = i + 1; j < peds.length; j++) {
           const b = peds[j];
           // canopies only clash umbrella-to-umbrella; an umbrella beside a body keeps a canopy radius
-          const gap = a.umbrella && b.umbrella ? CANOPY_R * 2 : a.umbrella || b.umbrella ? CANOPY_R + RADIUS : MIN_SEP;
+          let gap = a.umbrella && b.umbrella ? CANOPY_R * 2 : a.umbrella || b.umbrella ? CANOPY_R + RADIUS : MIN_SEP;
           let dx = b.v.position.x - a.v.position.x, dz = b.v.position.z - a.v.position.z;
           const d = Math.hypot(dx, dz);
+          // closing pair ((b - a) shrinking): swinging limbs reach into each other, so hold them further apart
+          if (!a.umbrella && !b.umbrella && d < gap && (a.v.velocity.x - b.v.velocity.x) * dx + (a.v.velocity.z - b.v.velocity.z) * dz > 0) gap += APPROACH_SEP;
           if (d >= gap) continue;
           if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
           const push = (gap - Math.max(d, 1e-4)) / 2;
@@ -643,11 +646,13 @@ export function createView(THREE, district, tapeMeta) {
       // idle life, a pure function of (tape time, a0): fades to nothing by walking pace so the gait is untouched.
       // a0 is frozen while standing, so it doubles as a per-ped phase and two bystanders never sway in step.
       const w = Math.exp(-((speed / 0.15) ** 2)), ip = phase * 7.3;
-      lean = w * 0.02 * Math.sin(1.3 * t + ip); // weight shift, ~5 s period
-      const breath = w * 0.006 * Math.sin(2.1 * t + ip * 1.7);
-      const roll = w * 0.03 * Math.sin(1.3 * t + ip + 1.2); // torso leans into the shifted hip
-      const look = w * (0.32 * Math.sin(0.6 * t + ip * 0.5) + 0.12 * Math.sin(1.7 * t + ip)); // slow head turn plus a glance
-      const sag = w * 0.05 * Math.sin(1.3 * t + ip + 0.6); // loose arms drift with the shift
+      // amplitudes are in metres on the body, not pixels: at 1280x640 a stander 7 m out is ~127 px/m,
+      // so ~1 px needs 8 mm. The old 20 mm lean was sub-pixel there; 160 mm at a 6 s period reads as breathing.
+      lean = w * 0.16 * Math.sin(1.0 * t + ip); // weight shift, ~6 s period
+      const breath = w * 0.045 * Math.sin(1.2 * t + ip * 1.7);
+      const roll = w * 0.05 * Math.sin(1.0 * t + ip + 1.2); // torso leans into the shifted hip
+      const look = w * (0.32 * Math.sin(0.45 * t + ip * 0.5) + 0.12 * Math.sin(1.2 * t + ip)); // slow head turn plus a glance
+      const sag = w * 0.08 * Math.sin(1.0 * t + ip + 0.6); // loose arms drift with the shift
       // hips drop exactly as far as the spread stance leg shortens, so the planted foot stays on the ground
       const bob = -0.85 * (1 - Math.cos(amp * Math.sin(phase)));
       for (const side of [0, 1]) {
