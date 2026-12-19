@@ -491,7 +491,9 @@ const UMBRELLA = [0x15161a, 0x1d2b4a, 0x2a3d2c, 0x4a4d52, 0x15161a, 0x3a2a4a, 0x
 const HAIR = [0x1a1410, 0x2a1d12, 0x101014, 0x3a2a1a, 0x1f1a16, 0x14100e, 0x241a14];
 const HAT = [0x1d1a17, 0x2b2b30, 0x3a2f26, 0x14161a, 0x24211c, 0x30241e, 0x191a1f];
 const JOINTS = 9; // joint-cap instances per walker (hips 0-1, knees 2-3, shoulders 4-5, elbows 6-7, wrists 8)
-const JOINT_R = { hip: 0.078, knee: 0.07, shoulder: 0.058, elbow: 0.052, wrist: 0.042 }; // just over each limb's half-width so the ball hides the corner, not more
+// Radius inside the smaller adjacent limb, measured on the m2_hero_follow frames (t 24-24.83): the largest
+// ball with zero pixels poking past the sleeve. The limbs taper, so the joint end is the narrow section.
+const JOINT_R = { hip: 0.0717, knee: 0.0442, shoulder: 0.032, elbow: 0.017, wrist: 0.0312 };
 
 export function createView(THREE, district, tapeMeta) {
   const ids = Object.entries(tapeMeta?.actors ?? {}).filter(([, m]) => m.kind === 'ped').map(([id]) => id).sort();
@@ -597,10 +599,12 @@ export function createView(THREE, district, tapeMeta) {
     shoulder: mk(parts.shoulder, 'shoulder', n * 2),
     hair: mk(parts.hair, 'hair', n), hat: mk(parts.hat, 'hat', n),
     face: mk(parts.face, 'face', n, new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
-    joint: mk(parts.joint, 'joint', n * JOINTS), // per ped: 0-1 hips, 2-3 knees, 4-5 shoulders, 6 elbow
+    // matte: a ball's curved shell catches the streetlight as a glossy bead at close range, reading as a mannequin seam
+    joint: mk(parts.joint, 'joint', n * JOINTS, new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0x141a20 })), // per ped: 0-1 hips, 2-3 knees, 4-5 shoulders, 6 elbow
     leg: mk(parts.leg, 'leg', n * 2), shin: mk(parts.shin, 'shin', n * 2), shoe: mk(parts.shoe, 'shoe', n * 2), arm: mk(parts.arm, 'arm', n * 2), forearm: mk(parts.forearm, 'forearm', n * 2),
     canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x222222 })),
-    hand: mk(parts.hand, 'hand', n * 2, new THREE.MeshStandardMaterial({ color: 0x8d5a3c, roughness: 0.7 })),
+    // white base so the per-instance skin colour is the tone shown; roughness 1 kills the specular bead on the fist
+    hand: mk(parts.hand, 'hand', n * 2, new THREE.MeshStandardMaterial({ roughness: 1 })),
   };
   // Foot contact shadows: one soft radial blob per walker, laid flat on the ground under the feet.
   // No shadow map (too costly with 80 dynamic bodies): a feathered dark plane reads as occlusion
