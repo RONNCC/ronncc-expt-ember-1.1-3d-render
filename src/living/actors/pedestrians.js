@@ -11,6 +11,7 @@ const RADIUS = 0.3; // body radius used for colliders, separation and avoidance
 const CANOPY_R = 0.55; // umbrella canopy radius; two umbrella peds closer than 2*CANOPY_R overlap canopies
 const MIN_SEP = 0.65; // body-to-body centre distance: 2*RADIUS plus air, so walkers never read as merged
 const APPROACH_SEP = 0.25; // extra centre distance for a pair closing on each other: limbs swing further ahead than a standing body is wide
+const STAND_GAP = 1.1; // centre distance held between a walker and a standing body: a full stride, so a passer never steps into a stander's foot space
 const PROP_CLEAR = 0.2; // air kept between a body and a prop's collider radius
 // prop collider radius by type id (TYPES order in props.js): cone bin box crate sign sheet
 const PROP_R = [0.18, 0.3, 0.25, 0.3, 0.02, 0.12];
@@ -143,7 +144,36 @@ export function createSystem({ count = 80 } = {}) {
   function arrive(sim, p) {
     const t = sim.t;
     switch (p.goalKind) {
-      case 'hero': return idle(p, t, 3, 6);
+      case 'hero': {
+        // the hero never stands: a goal reached means head for a crossing end, and while that crossing is red it paces
+        // a short loop by the kerb instead of queuing at it; with no crossing it continues along the pavement
+        rng(); // the old idle() drew one number here; keep the stream (and so the rest of the seeded world) unchanged
+        const ci = heroCw ? crosswalks.indexOf(heroCw) : -1;
+        if (ci >= 0) {
+          // crossing along the kerb-to-kerb axis: pacing it keeps the same side of the road
+          const end = heroCw.ends[p.heroEnd], o = heroCw.ends[p.heroEnd ^ 1];
+          const l = Math.hypot(end[0] - o[0], end[2] - o[2]) || 1, ux = (end[0] - o[0]) / l, uz = (end[2] - o[2]) / l;
+          if (cwOpen(sim, ci)) { p.heroEnd ^= 1; return setGoal(p, 'hero', heroCw.ends[p.heroEnd]); } // cross now
+          // red: a short 1.5 m loop beside the end (perpendicular to the crossing), turning at each point, so it is never still
+          let sg = p.heroPace ? 1 : -1, q = clamp([end[0] + uz * 1.5 * sg, 0, end[2] - ux * 1.5 * sg]);
+          if (Math.hypot(q[0] - p.v.position.x, q[2] - p.v.position.z) < 0.6) { p.heroPace ^= 1; sg = -sg; q = clamp([end[0] + uz * 1.5 * sg, 0, end[2] - ux * 1.5 * sg]); } // reached it: turn
+          return setGoal(p, 'hero', q);
+        }
+        const v = p.v.velocity, d = Math.hypot(v.x, v.z);
+        if (d > 0.05) {
+          const ux = v.x / d, uz = v.z / d;
+          // smallest turn that lands on open pavement (either side), so the hero keeps walking instead of stalling at a wall
+          for (let ang = 0.6; ang < Math.PI; ang += 0.4) {
+            for (const sg of [1, -1]) {
+              const c = Math.cos(ang), s = Math.sin(ang) * sg;
+              const raw = [p.v.position.x + (ux * c - uz * s) * 5, 0, p.v.position.z + (ux * s + uz * c) * 5];
+              const q = clamp(raw);
+              if (Math.hypot(q[0] - raw[0], q[2] - raw[2]) < 0.5) return setGoal(p, 'hero', q);
+            }
+          }
+        }
+        return chooseGoal();
+      }
       case 'shop':
         idle(p, t, 4, 12); // window shopping: face the door
         p.v.lookAt(new Vector3(anchors.shopDoor[0], 0, anchors.shopDoor[2]));
@@ -261,7 +291,7 @@ export function createSystem({ count = 80 } = {}) {
           speed: 1.1 + rng() * 0.4,
           umbrella: hero || rng() < 0.3 ? 1 : 0,
           variant: hero ? HERO_VARIANT : Math.floor(rng() * VARIANTS),
-          phase: rng() * Math.PI * 2, actual: 0, y: 0, mode: 'walk', idleUntil: 0, stuckT: 0, heroEnd: 0,
+          phase: rng() * Math.PI * 2, actual: 0, y: 0, mode: 'walk', idleUntil: 0, stuckT: 0, heroEnd: 0, heroPace: 0,
           goalKind: 'wander', goal: null,
         };
         v.ped = p;
@@ -314,12 +344,24 @@ export function createSystem({ count = 80 } = {}) {
           let dx = b.v.position.x - a.v.position.x, dz = b.v.position.z - a.v.position.z;
           const d = Math.hypot(dx, dz);
           // closing pair ((b - a) shrinking): swinging limbs reach into each other, so hold them further apart
-          if (!a.umbrella && !b.umbrella && d < gap && (a.v.velocity.x - b.v.velocity.x) * dx + (a.v.velocity.z - b.v.velocity.z) * dz > 0) gap += APPROACH_SEP;
+          const closing = (a.v.velocity.x - b.v.velocity.x) * dx + (a.v.velocity.z - b.v.velocity.z) * dz > 0;
+          if (!a.umbrella && !b.umbrella && d < gap && closing) gap += APPROACH_SEP;
+          // walker beside a standing body: hold a stride, and let the stander slide aside rather than the walker stop dead
+          const aStill = a.mode === 'idle' || a.waitCw >= 0, bStill = b.mode === 'idle' || b.waitCw >= 0; // standing: browsing, or waiting at a kerb
+          // only a ped standing OFF a crosswalk yields: on one, everyone is mid-crossing and the signal rules them
+          const aCw = cwAt(a.v.position.x, a.v.position.z), bCw = cwAt(b.v.position.x, b.v.position.z);
+          const stand = aStill !== bStill && d < STAND_GAP && (aStill ? aCw < 0 : bCw < 0);
+          if (stand) gap = Math.max(gap, STAND_GAP);
           if (d >= gap) continue;
           if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
           const push = (gap - Math.max(d, 1e-4)) / 2;
-          shift(sim, a, -dx * push, -dz * push);
-          shift(sim, b, dx * push, dz * push);
+          // a ped hurrying off a red crosswalk squeezes past the kerb crowd (same as sep.active): the crowd takes the whole push
+          const hA = clearRed(sim, a), hB = clearRed(sim, b);
+          if (hA !== hB) { shift(sim, hA ? b : a, hA ? dx * 2 * push : -dx * 2 * push, hA ? dz * 2 * push : -dz * 2 * push); continue; }
+          // the stander yields 3/4 of the gap: it has nowhere to walk back to, the walker has a path to keep
+          const wa = stand ? (aStill ? 0.75 : 0.25) : 0.5;
+          shift(sim, a, -dx * push * 2 * wa, -dz * push * 2 * wa);
+          shift(sim, b, dx * push * 2 * (1 - wa), dz * push * 2 * (1 - wa));
         }
         for (const q of props) { // static furniture: move the ped, never the physics prop
           if (q.pos[1] > 1.5) continue; // hanging signs and awnings pass overhead
@@ -333,6 +375,9 @@ export function createSystem({ count = 80 } = {}) {
       }
     }
   }
+
+  // Still on a crosswalk after the signal turned 'dont': hurrying to clear it.
+  const clearRed = (sim, p) => { const cw = cwAt(p.v.position.x, p.v.position.z); return cw >= 0 && !cwOpen(sim, cw); };
 
   // Move one ped by (mx, mz), then keep it walkable and off a red crosswalk (undo when it lands there).
   function shift(sim, p, mx, mz) {
@@ -374,7 +419,8 @@ export function createSystem({ count = 80 } = {}) {
           }
         }
       }
-      if (wait >= 0) { p.waitCw = wait; v.velocity.set(0, 0, 0); p.stuckT = 0; return; }
+      // the hero's own arrive() paces the kerb while a crossing is red, so never hold it here
+      if (wait >= 0 && !p.hero) { p.waitCw = wait; v.velocity.set(0, 0, 0); p.stuckT = 0; return; }
     }
     const hurry = onCw >= 0 && !cwOpen(sim, onCw);
     v.maxSpeed = hurry ? HURRY : p.speed;
