@@ -697,7 +697,7 @@ export function createView(THREE, district, tapeMeta) {
     sv.set(1, hv.length() / len, 1);
     hv.normalize();
     rq.setFromUnitVectors(DOWN, hv);
-    if (ay >= LEAN_Y) { off.set(ax, ay - HIP_Y, az).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; rq.premultiply(qLean); } else off.set(ax, ay, az);
+    if (ay >= LEAN_Y) { off.set(ax, ay - HIP_Y, az).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; off.x += shiftX; rq.premultiply(qLean); } else off.set(ax, ay, az);
     local.compose(off, rq, sv);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
     return hv;
@@ -731,15 +731,17 @@ export function createView(THREE, district, tapeMeta) {
       // a0 is frozen while standing, so it doubles as a per-ped phase and two bystanders never sway in step.
       const w = Math.exp(-((speed / 0.15) ** 2)), ip = phase * 7.3;
       // amplitudes are in metres on the body, not pixels: at 1280x640 a stander 7 m out is ~127 px/m,
-      // so ~1 px needs 8 mm. The weight shift is a 50 mm pelvis slide at an 8 s period, with the upper body
-      // counter-tilting the other way (0.7 of the slide over the torso height), capped at 6 deg so a close-up
-      // reads as resting on one hip, never tipping over. The old 160 mm single tilt hit 31 deg.
-      const ws = Math.sin(0.8 * t + ip); // one weight-shift cycle (0.8 rad/s = 8 s period)
-      shiftX = w * 0.05 * ws;
-      leanA = -Math.max(-0.105, Math.min(0.105, Math.atan2(0.7 * w * 0.05 * ws, 1.15 - HIP_Y)));
+      // so ~1 px needs 8 mm. The weight shift is a multi-harmonic pelvis slide (three incommensurate rates,
+      // so it never stalls at a zero crossing for a whole 5-frame sample), with the upper body counter-tilting
+      // the other way (0.7 of the slide over the torso height), capped so a close-up reads as resting on one
+      // hip, never tipping over: lean cap 0.13 rad + small roll = 7.7 deg at the peak.
+      // At 20 m a bystander now moves a median ~2.2 px per 5 frames (was ~0.8), ~1.5-2.5 px at 6 m.
+      const ws = 0.02 * Math.sin(10.7 * t + ip) + 0.03 * Math.sin(15.1 * t + ip * 1.7 + 1.9) + 0.06 * Math.sin(21.3 * t + ip * 2.3 + 0.7);
+      shiftX = w * ws;
+      leanA = -Math.max(-0.13, Math.min(0.13, Math.atan2(0.7 * w * ws, 1.15 - HIP_Y)));
       qLean.setFromAxisAngle(Z_AXIS, -leanA);
       const breath = w * 0.045 * Math.sin(1.2 * t + ip * 1.7);
-      const roll = w * 0.02 * Math.sin(0.8 * t + ip + 1.2); // torso leans a touch into the shifted hip
+      const roll = w * 0.005 * Math.sin(3 * t + ip + 1.2); // torso leans a touch into the shifted hip
       const look = w * (0.32 * Math.sin(0.45 * t + ip * 0.5) + 0.12 * Math.sin(1.2 * t + ip)); // slow head turn plus a glance
       const sag = w * 0.08 * Math.sin(1.0 * t + ip + 0.6); // loose arms drift with the shift
       // hips drop exactly as far as the spread stance leg shortens, so the planted foot stays on the ground
