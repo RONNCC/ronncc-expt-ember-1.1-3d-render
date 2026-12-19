@@ -678,9 +678,17 @@ export function createView(THREE, district, meta) {
     const lit = (c, i) => new THREE.MeshStandardMaterial({ color: 0x302418, emissive: c, emissiveIntensity: i });
     const warmA = lit(0xffc880, 0.6), warmB = lit(0xffab5a, 0.45), warmC = lit(0xffe2ac, 0.85);
     const warmMats = [warmA, warmB, warmC];
+    // interior depth: one dark warm gradient pane over the lit saloon, opaque at the sill and
+    // fading to nothing at the top of the glass, so each window falls off smoothly instead of
+    // being one emissive panel (one material for every window, no extra lights)
+    const dimGrad = maskTex(32, (u, v) => 0.12 + 0.88 * (1 - v));
+    const gradMat = new THREE.MeshBasicMaterial({ color: 0x2a1a0e, transparent: true, opacity: 0.8, depthWrite: false, alphaMap: dimGrad });
     // passenger silhouettes behind glass: feather-masked and dimmer than the panes, so they
     // read as shapes behind glass instead of pasted black boxes
     const paxMat = std(0x2e2318, { roughness: 0.9, metalness: 0, transparent: true, opacity: 0.85, alphaMap: radialMask(32, 0.9), depthWrite: false });
+    // crisper silhouette for the rear panes: at telephoto distance a heavy feather erases
+    // the shape, so only a light edge fade keeps it from reading as a pasted black box
+    const paxSolid = std(0x120d09, { roughness: 0.9, metalness: 0, transparent: true, opacity: 0.9, alphaMap: radialMask(32, 0.18), depthWrite: false });
     const L = TRAM.len, W = TRAM.wid;
     // legacy palette and parts, stretched to two decks: green skirt, lower glass, green
     // mid band, upper glass, cream top rail, barrel roof
@@ -691,6 +699,11 @@ export function createView(THREE, district, meta) {
       box(g, L, 0.3, 0.12, cream, 0, 3.9, sd * W / 2);
       for (const [y, h] of [[2.05, 0.8], [3.35, 0.8]]) {
         const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.2, h), tGlass); p.position.set(0, y, sd * W / 2); if (sd < 0) p.rotation.y = Math.PI; g.add(p);
+        // gradient over the glass and passengers just inside it (between the lit saloon box
+        // edge and the pane), so the side band is not one flat glow
+        const gp = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.2, h), gradMat); gp.position.set(0, y, sd * (W / 2 - 0.02)); if (sd < 0) gp.rotation.y = Math.PI; g.add(gp);
+        // one passenger per other bay, centred between mullions so a post never hides it
+        for (let i = 0; i < 10; i += 2) box(g, 0.34, 0.34 + (i % 3) * 0.08, 0.04, paxSolid, -L / 2 + 0.2 + (i + 0.5) * (L - 0.4) / 10, y - h / 2 + 0.32, sd * (W / 2 - 0.015));
         for (let i = 0; i <= 10; i++) box(g, 0.09, h, 0.07, cream, -L / 2 + 0.2 + i * (L - 0.4) / 10, y, sd * W / 2);
       }
     }
@@ -723,13 +736,17 @@ export function createView(THREE, district, meta) {
       const sheenMat = new THREE.MeshBasicMaterial({ color: 0xcfe4ea, transparent: true, opacity: 0.3, depthWrite: false, alphaMap: sheenMask(32) });
       [[-W * 0.27, warmA], [0, warmB], [W * 0.27, warmC]].forEach(([dz, m], k) => {
         box(g, 0.04, h - 0.04, W * 0.25, m, rx - 0.105, y, dz);
+        // gradient pane in front of the lit pane: dark at the sill, clear at the top
+        const gp = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.25, h - 0.04), gradMat);
+        gp.position.set(rx - 0.128, y, dz); gp.rotation.y = -Math.PI / 2; g.add(gp);
         const sheen = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.23, h * 0.7), sheenMat);
         sheen.position.set(rx - 0.122, y + h * 0.18, dz); sheen.rotation.set(0, -Math.PI / 2, 0.45); g.add(sheen);
-        if (k !== 1) { // seated passenger: torso + head, standing on the pane's lower rail
-          // silhouettes vary per bay (height, lean, head offset) so the windows do not repeat
-          const v = (k ? 0.86 : 1.14) * (y < 2.7 ? 1 : 0.92), lean = (k ? -0.03 : 0.03) + (y < 2.7 ? 0 : 0.02), pz = dz + (k ? -0.06 : 0.05);
-          box(g, 0.02, 0.22 * v, 0.32, paxMat, rx - 0.135, y - h / 2 + 0.15 * v, pz); // shoulders
-          box(g, 0.02, 0.12, 0.12 * v, paxMat, rx - 0.135, y - h / 2 + 0.15 * v + 0.11 * v + 0.02, pz + lean); // head, overlapped into the shoulders
+        // seated passengers: torso + head on the seat band, low contrast and at varying
+        // x/height per bay so the windows do not repeat
+        for (const [off, v] of (k === 1 ? [[0.02, 0.86]] : [[-0.07, 1.06], [0.06, 0.76]])) {
+          const vv = v * (y < 2.7 ? 1 : 0.92), yy = y - h / 2 + 0.3 * vv, pz = dz + off;
+          box(g, 0.02, 0.34 * vv, 0.34 * vv, paxSolid, rx - 0.132, yy, pz); // shoulders
+          box(g, 0.02, 0.15 * vv, 0.15 * vv, paxSolid, rx - 0.132, yy + 0.2 * vv, pz); // head, overlapped into the shoulders
         }
       });
       for (const dz of [-W * 0.135, W * 0.135]) box(g, 0.05, h + 0.14, 0.06, cream, rx - 0.125, y, dz); // mullions span the full band
