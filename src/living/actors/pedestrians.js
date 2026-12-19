@@ -145,18 +145,24 @@ export function createSystem({ count = 80 } = {}) {
     const t = sim.t;
     switch (p.goalKind) {
       case 'hero': {
-        // the hero never stands: a goal reached means head for a crossing end, and while that crossing is red it paces
-        // a short loop by the kerb instead of queuing at it; with no crossing it continues along the pavement
+        // the hero never stands: a goal reached on the far kerb turns it back, and while the crossing is red it paces
+        // a short loop up the pavement instead of queuing at the kerb; with no crossing it continues along the pavement
         rng(); // the old idle() drew one number here; keep the stream (and so the rest of the seeded world) unchanged
         const ci = heroCw ? crosswalks.indexOf(heroCw) : -1;
         if (ci >= 0) {
-          // crossing along the kerb-to-kerb axis: pacing it keeps the same side of the road
+          // crossing along the kerb-to-kerb axis; the pacing loop runs perpendicular to it, up the pavement
           const end = heroCw.ends[p.heroEnd], o = heroCw.ends[p.heroEnd ^ 1];
           const l = Math.hypot(end[0] - o[0], end[2] - o[2]) || 1, ux = (end[0] - o[0]) / l, uz = (end[2] - o[2]) / l;
-          if (cwOpen(sim, ci)) { p.heroEnd ^= 1; return setGoal(p, 'hero', heroCw.ends[p.heroEnd]); } // cross now
-          // red: a short 1.5 m loop beside the end (perpendicular to the crossing), turning at each point, so it is never still
-          let sg = p.heroPace ? 1 : -1, q = clamp([end[0] + uz * 1.5 * sg, 0, end[2] - ux * 1.5 * sg]);
-          if (Math.hypot(q[0] - p.v.position.x, q[2] - p.v.position.z) < 0.6) { p.heroPace ^= 1; sg = -sg; q = clamp([end[0] + uz * 1.5 * sg, 0, end[2] - ux * 1.5 * sg]); } // reached it: turn
+          const reach = 3.5; // pacing loop extends 1.5..3.5 m up the pavement, clear of the kerb crowd
+          if (cwOpen(sim, ci)) {
+            // cross back: the next end is the far one; shorten the wait by turning on the kerb
+            p.heroEnd ^= 1;
+            return setGoal(p, 'hero', heroCw.ends[p.heroEnd]);
+          }
+          // red: pace up and down the pavement clear of the kerb crowd, turning at each end, so it is never still
+          const at = (s) => clamp([end[0] + uz * (1.5 + reach * s), 0, end[2] - ux * (1.5 + reach * s)]);
+          const far = at(p.heroPace ? 1 : -1), q = at(p.heroPace ? -1 : 1);
+          if (Math.hypot(far[0] - p.v.position.x, far[2] - p.v.position.z) < 0.6) p.heroPace ^= 1; // reached the far end: turn
           return setGoal(p, 'hero', q);
         }
         const v = p.v.velocity, d = Math.hypot(v.x, v.z);
