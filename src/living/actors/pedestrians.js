@@ -599,20 +599,24 @@ export function createView(THREE, district, tapeMeta) {
   const root = new THREE.Matrix4(), local = new THREE.Matrix4(), out = new THREE.Matrix4();
   const q = new THREE.Quaternion(), p = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const rq = new THREE.Quaternion(), e = new THREE.Euler(), off = new THREE.Vector3(), hv = new THREE.Vector3();
+  const Z_AXIS = new THREE.Vector3(0, 0, 1), qLean = new THREE.Quaternion();
   const sv = new THREE.Vector3(1, 1, 1);
   const DOWN = new THREE.Vector3(0, -1, 0);
-  // Idle weight shift: the upper body (y >= LEAN_Y: torso, head, arms, their joint caps) slides sideways as one, hips and legs stay planted.
+  // Idle weight shift: the upper body (y >= LEAN_Y: torso, head, arms, their joint caps) tilts as one about
+  // the hip line, so the torso can never slide off the planted pelvis; legs stay planted.
   const LEAN_Y = 1.0;
-  let lean = 0;
+  const HIP_Y = 0.85; // hip joint height: the pivot of the idle tilt
+  let leanA = 0; // idle tilt angle (rad) about the hip line
   const part = (mesh, idx, x, y, z, rx = 0, rz = 0, ry = 0) => {
-    off.set(y >= LEAN_Y ? x + lean : x, y, z);
-    rq.setFromEuler(e.set(rx, ry, rz));
+    if (y >= LEAN_Y) { off.set(x, y - HIP_Y, z).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; } else off.set(x, y, z);
+    rq.setFromEuler(e.set(rx, ry, rz)).premultiply(qLean);
     local.compose(off, rq, s1);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
   // joint cap: a ball of radius r centred on the pivot, so a rotated limb end never opens a wedge against its neighbour
   const ball = (idx, x, y, z, r) => {
-    local.compose(off.set(y >= LEAN_Y ? x + lean : x, y, z), rq.identity(), sv.set(r, r, r));
+    if (y >= LEAN_Y) { off.set(x, y - HIP_Y, z).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; } else off.set(x, y, z);
+    local.compose(off, qLean, sv.set(r, r, r));
     meshes.joint.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
   // limb segment from a to b: pivot at a, -Y axis turned onto b-a and stretched to its length
@@ -620,7 +624,9 @@ export function createView(THREE, district, tapeMeta) {
     hv.set(bx - ax, by - ay, bz - az);
     sv.set(1, hv.length() / len, 1);
     hv.normalize();
-    local.compose(off.set(ay >= LEAN_Y ? ax + lean : ax, ay, az), rq.setFromUnitVectors(DOWN, hv), sv);
+    rq.setFromUnitVectors(DOWN, hv);
+    if (ay >= LEAN_Y) { off.set(ax, ay - HIP_Y, az).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; rq.premultiply(qLean); } else off.set(ax, ay, az);
+    local.compose(off, rq, sv);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
     return hv;
   };
@@ -654,7 +660,10 @@ export function createView(THREE, district, tapeMeta) {
       const w = Math.exp(-((speed / 0.15) ** 2)), ip = phase * 7.3;
       // amplitudes are in metres on the body, not pixels: at 1280x640 a stander 7 m out is ~127 px/m,
       // so ~1 px needs 8 mm. The old 20 mm lean was sub-pixel there; 160 mm at a 6 s period reads as breathing.
-      lean = w * 0.16 * Math.sin(1.0 * t + ip); // weight shift, ~6 s period
+      // tilt about the hip line, not a slide: the torso rotates over the planted pelvis instead of
+      // shifting off it. leanA is set so torso height keeps the old 0.16 m sway.
+      leanA = Math.asin(Math.min(1, Math.abs(w * 0.16 * Math.sin(1.0 * t + ip)) / (1.15 - HIP_Y))) * Math.sign(Math.sin(1.0 * t + ip));
+      qLean.setFromAxisAngle(Z_AXIS, -leanA);
       const breath = w * 0.045 * Math.sin(1.2 * t + ip * 1.7);
       const roll = w * 0.05 * Math.sin(1.0 * t + ip + 1.2); // torso leans into the shifted hip
       const look = w * (0.32 * Math.sin(0.45 * t + ip * 0.5) + 0.12 * Math.sin(1.2 * t + ip)); // slow head turn plus a glance
