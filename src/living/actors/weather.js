@@ -11,7 +11,8 @@ const FALL_SPEED = 9; // m/s terminal velocity of rain
 // (near drops render metres long and bury the subject) and faded with distance.
 const STREAK_LEN = 0.3;
 const STREAK_RADIUS = 0.002;
-const NEAR_CULL = 5; // m from camera: closer drops are hidden
+const NEAR_CULL = 1.5; // m from camera: closer drops are hidden
+const NEAR_RAMP_END = 4; // m: width and opacity ramp from 0 at NEAR_CULL to full here
 const FADE_START = 15, FADE_END = 70; // m: streak length tapers between these
 
 // mulberry32 + string hash: kept local so the view needs no sim (closed-form per drop).
@@ -198,17 +199,21 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
         p.set(x, y, z);
         // Depth: hide drops at the lens (metres-long at 1 m), shorten and dim far ones
         // so drizzle reads as layers instead of a starfield. Radius stays so they show.
-        let k = 1, fade = 1;
+        let k = 1, fade = 1, near = 1;
         if (cam) {
           const d = cam.position.distanceTo(p);
           if (d < NEAR_CULL) { m4.makeScale(0, 0, 0); drops.setMatrixAt(i, m4); continue; }
+          // Near ramp: a drop a metre from the lens projects metres wide, so it reads as a
+          // white bar over the windshield. Thin and dim it instead of drawing the full streak.
+          const u = Math.min(1, Math.max(0, (d - NEAR_CULL) / (NEAR_RAMP_END - NEAR_CULL)));
+          near = u * u * (3 - 2 * u);
           k = 1 - 0.7 * Math.min(1, Math.max(0, (d - FADE_START) / (FADE_END - FADE_START)));
           // Depth dimming: far drops are sub-pixel dots that read as a starfield against
           // the black sky. Pure f(i, t, cam) like the rest, so still seek-safe.
           fade = 1 - 0.65 * Math.min(1, Math.max(0, (d - 20) / 50));
         }
-        drops.setColorAt(i, col.setScalar(fade));
-        s.set(1, k, 1);
+        drops.setColorAt(i, col.setScalar(fade * near));
+        s.set(near, k, near);
         m4.compose(p, q, s); drops.setMatrixAt(i, m4);
       }
       drops.instanceMatrix.needsUpdate = true;
