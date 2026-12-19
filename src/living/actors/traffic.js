@@ -674,6 +674,24 @@ export function createView(THREE, district, meta) {
     }
     const wx = L / 2 - (bus ? 0.9 : 0.8);
     for (const x of [wx, -wx]) for (const z of [-W / 2 + 0.12, W / 2 - 0.12]) wheel(g, WHEEL_R, 0.22, x, WHEEL_R, z, wheels);
+    if (bus) {
+      // minibus as a bus from the side: a wheel arch over each wheel, paned side glass with a
+      // door seam, a lit route header, and a framed windscreen with a sign over it
+      const signMat = std(0x2a1f10, { emissive: 0xffd68a, emissiveIntensity: 0.9 }); // lit destination roll
+      for (const sd of [1, -1]) {
+        for (const x of [wx, -wx]) {
+          box(g, 0.86, 0.06, 0.03, M.roof, x, WHEEL_R * 2 + 0.045, sd * (W / 2 + 0.008)); // arch brow
+          box(g, 0.74, 0.1, 0.02, trim, x, WHEEL_R * 2 - 0.02, sd * (W / 2 + 0.004)); // dark well under it
+        }
+        for (const x of [cabX + cabL * 0.28, cabX - cabL * 0.26]) box(g, 0.03, cabH - 0.12, 0.02, M.roof, x, sill + lowerH + cabH / 2, sd * (W / 2 + 0.005)); // side glass panes
+        box(g, 0.5, 0.1, 0.02, signMat, cabX + cabL * 0.4, sill + lowerH + cabH - 0.06, sd * (W / 2 + 0.006)); // route header
+        box(g, 0.02, 0.5, 0.02, trim, cabX + cabL * 0.34, sill + lowerH * 0.6, sd * (W / 2 + 0.006)); // door seam
+      }
+      box(g, 0.05, 0.1, W * 0.9, M.roof, cabX + cabL / 2 + 0.02, sill + lowerH + cabH - 0.03, 0); // windscreen header
+      for (const sd of [1, -1]) box(g, 0.05, cabH - 0.08, 0.07, M.roof, cabX + cabL / 2 + 0.02, sill + lowerH + cabH / 2, sd * W * 0.43); // A-posts
+      box(g, 0.06, 0.16, W * 0.6, signMat, cabX + cabL / 2 + 0.02, sill + lowerH + cabH + 0.06, 0); // route number
+      box(g, 0.16, 0.2, W * 1.0, trim, L / 2 + 0.06, sill + 0.1, 0); // deep front bumper
+    }
     return { g, wheels, brakeMat, variant, wiper, smear, sheen, drops, liner, pools };
   }
 
