@@ -359,13 +359,15 @@ export function createSystem({ count = 80 } = {}) {
           const aCw = cwAt(a.v.position.x, a.v.position.z), bCw = cwAt(b.v.position.x, b.v.position.z);
           const stand = aStill !== bStill && d < STAND_GAP && (aStill ? aCw < 0 : bCw < 0);
           if (stand) gap = Math.max(gap, STAND_GAP);
-          // two walkers abreast on one crossing in the same direction: hold a stride so a queue never
-          // merges into one body (the hero lane stays its own person wide). Headings come from the
-          // paths: yuka's velocity jitters sign every step as separation pushes the pair apart.
+          // two walkers on one crossing: hold a stride so a queue never merges into one body (the hero
+          // lane stays its own person wide). A path heading flips sign once its waypoint is passed, so a
+          // converging pair also reads as head-on: keep the stride when either heading points at the other.
           const heading = (p) => { const g = p.path.current(); return [g.x - p.v.position.x, g.z - p.v.position.z]; };
           const ha = heading(a), hb = heading(b);
+          const meet = ha[0] * (b.v.position.x - a.v.position.x) + ha[1] * (b.v.position.z - a.v.position.z) > 0
+            && hb[0] * (a.v.position.x - b.v.position.x) + hb[1] * (a.v.position.z - b.v.position.z) > 0;
           const follow = !stand && !aStill && !bStill && aCw >= 0 && aCw === bCw && d < STAND_GAP
-            && ha[0] * hb[0] + ha[1] * hb[1] > 0;
+            && (ha[0] * hb[0] + ha[1] * hb[1] > 0 || meet);
           if (follow) gap = Math.max(gap, STAND_GAP);
           if (d >= gap) continue;
           if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
