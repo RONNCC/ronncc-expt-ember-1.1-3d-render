@@ -646,7 +646,7 @@ export function createView(THREE, district, tapeMeta) {
     // matte: a ball's curved shell catches the streetlight as a glossy bead at close range, reading as a mannequin seam
     joint: mk(parts.joint, 'joint', n * JOINTS, new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0x141a20 })), // per ped: 0-1 hips, 2-3 knees, 4-5 shoulders, 6 elbow
     leg: mk(parts.leg, 'leg', n * 2), shin: mk(parts.shin, 'shin', n * 2), shoe: mk(parts.shoe, 'shoe', n * 2), arm: mk(parts.arm, 'arm', n * 2), forearm: mk(parts.forearm, 'forearm', n * 2),
-    canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x222222 })),
+    canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.4, metalness: 0.6, emissive: 0x2a2f36 })),
     // inner shell: the open cone's back faces caught the shopfront light as a lit pink plane. Outer mesh draws
     // FrontSide only, this one BackSide only, so the underside is shaded cloth and no surface draws twice.
     canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshStandardMaterial({ color: 0x1a0e0c, roughness: 0.9, flatShading: true, side: THREE.BackSide })),
