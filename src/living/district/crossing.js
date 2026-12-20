@@ -192,7 +192,34 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     trim: std('trim', 0x3a443f, { roughness: 0.85 }),               // painted fascia band / dentils
     poster: std('poster', 0xc8ab7a, { roughness: 0.8 }),            // shop poster panels
   };
-  const walls = [0xe8dcc2, 0x8a7f68, 0x6e6250, 0x5c6a64, 0x9a8f7a, 0x4a5550, 0xb8a98c].map((c, i) => std(`wall${i}`, c));
+  // shared grime map: flat wall colours read as plastic; one canvas of weather streaks and blotches, multiplied
+  // under every wall colour. Deterministic LCG, so every render is identical.
+  const grimeTex = (() => {
+    if (typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 128);
+    let s = 12345;
+    const r2 = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (let k = 0; k < 40; k++) { // vertical streaks, strongest just under the cornice
+      const x = r2() * 128, w = 1 + r2() * 4, l = 10 + r2() * 60, y = r2() * 40;
+      const g = c.createLinearGradient(0, y, 0, y + l);
+      g.addColorStop(0, 'rgba(70,62,50,0.28)'); g.addColorStop(1, 'rgba(70,62,50,0)');
+      c.fillStyle = g; c.fillRect(x, y, w, l);
+    }
+    for (let k = 0; k < 14; k++) { // damp blotches
+      const x = r2() * 128, y = r2() * 128, r = 6 + r2() * 18;
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(60,52,40,0.18)'); g.addColorStop(1, 'rgba(60,52,40,0)');
+      c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  })();
+  const walls = [0xe8dcc2, 0x8a7f68, 0x6e6250, 0x5c6a64, 0x9a8f7a, 0x4a5550, 0xb8a98c].map((c, i) => {
+    const m = std(`wall${i}`, c); if (grimeTex) m.map = grimeTex; return m;
+  });
   // striped canvas: an awning is cloth with alternating panels; a plain slab read as a blank plank from above.
   // One texture per base colour (the contrast stripe is the cream/red pairing used on the valance).
   const awningStripe = (mat, altHex) => {
