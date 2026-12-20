@@ -393,6 +393,13 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
         shopfront(fx, fz, nx, nz, ry, len);
         const aw = awnings[Math.floor(rnd() * 3)];
         B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
+        // valance: alternating stripes hanging off the outer lip, so the awning reads as cloth, not a slab
+        const vLen = len - 1.2, vx = fx + nx * 1.2, vz = fz + nz * 1.2, vy = 2.98;
+        const stripe = aw === M.awnCream ? M.awnRed : M.awnCream;
+        for (let k = 0; k < Math.floor(vLen / 0.6); k++) {
+          const u = -vLen / 2 + 0.3 + k * 0.6;
+          B.box(k % 2 ? stripe : aw, vx + u * nz, vy, vz - u * nx, nz ? 0.6 : 0.05, 0.22, nz ? 0.05 : 0.6);
+        }
         // stone cornice + dentils over the awning close the blank band before the first window row
         B.box(M.stone, fx + nx * 0.05, 3.6, fz + nz * 0.05, len - 0.3, 0.1, 0.08, ry);
         for (let k = 0; k < Math.floor((len - 1) / 1.1); k++) {
