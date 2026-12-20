@@ -7,16 +7,16 @@ import { validateEDL } from '../cut.mjs';
 const edl = JSON.parse(fs.readFileSync(new URL('../edits/m2.json', import.meta.url), 'utf8'));
 const clone = () => JSON.parse(JSON.stringify(edl));
 
-test('m2 EDL validates: 6 angles partition the timeline, frame counts sum', () => {
+test('m2 EDL validates: 7 angles partition the timeline, frame counts sum', () => {
   const plan = validateEDL(edl);
-  assert.equal(plan.segments.length, 6);
+  assert.equal(plan.segments.length, 7);
   assert.equal(plan.fps, 30);
   assert.equal(plan.res, '1280x640');
-  assert.deepEqual(plan.segments.map((s) => s.frames), [90, 75, 75, 90, 60, 90]);
-  assert.equal(plan.totalFrames, 480);
-  assert.equal(plan.totalDuration, 16);
+  assert.deepEqual(plan.segments.map((s) => s.frames), [90, 75, 75, 90, 60, 105, 105]);
+  assert.equal(plan.totalFrames, 600);
+  assert.equal(plan.totalDuration, 20);
   assert.equal(plan.segments[0].timelineT0, 0);
-  assert.equal(plan.segments.at(-1).timelineT1, 16);
+  assert.equal(plan.segments.at(-1).timelineT1, 20);
 });
 
 test('rejects inverted and out-of-shot ranges', () => {
