@@ -164,7 +164,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const g = c.createRadialGradient(S * 0.45, S * 0.62, 0, S * 0.45, S * 0.62, S * 0.55);
     g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = g; c.fillRect(0, 0, S, S); // lamp glow
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    // anisotropy: walls and windows are seen at grazing angles down the street, where an
+    // unfiltered map smears to its mip average
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
     return tex;
   })();
   const std = (name, color, o) => new THREE.MeshStandardMaterial(Object.assign({ name, color, roughness: 0.9, metalness: 0.05 }, o));
@@ -233,7 +235,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
     const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 16;
     return tex;
   })();
   const walls = [0xe8dcc2, 0x8a7f68, 0x6e6250, 0x5c6a64, 0x9a8f7a, 0x4a5550, 0xb8a98c].map((c, i) => {
