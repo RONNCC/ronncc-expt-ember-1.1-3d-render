@@ -395,6 +395,8 @@ export function createView(THREE, district, meta) {
   const group = new THREE.Group(); group.name = 'living.traffic';
   const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.15, ...o });
   const glass = std(0x1a2228, { roughness: 0.08, metalness: 0.6 });
+  // minibus only: translucent so the lit cabin behind it shows (tram-style pane)
+  const busGlass = new THREE.MeshStandardMaterial({ name: 'busGlass', color: 0x2a3a40, transparent: true, opacity: 0.45, roughness: 0.1, metalness: 0.3, depthWrite: false });
   const trim = std(0x14161a, { roughness: 0.85, metalness: 0.05 }); // cabin trim (POV hints)
   const tyre = std(0x161616, { roughness: 0.9, metalness: 0 });
   const hub = std(0x9aa0a6, { roughness: 0.3, metalness: 0.8 });
@@ -453,7 +455,9 @@ export function createView(THREE, district, meta) {
     const sill = 0.3, lowerH = bus ? H * 0.42 : H * 0.42;
     box(g, L, lowerH, W, M.body, 0, sill + lowerH / 2, 0); // lower body
     const cabL = bus ? L * 0.92 : L * 0.55, cabX = bus ? -L * 0.02 : -L * 0.06, cabH = H - sill - lowerH - 0.06;
-    box(g, cabL, cabH, W * 0.9, glass, cabX, sill + lowerH + cabH / 2, 0); // glass cabin
+    // the minibus cabin is see-through: an opaque dark box hid any interior and read as a black hole.
+    // Other cars keep the opaque glass (their cockpits are built around it).
+    box(g, cabL, cabH, W * 0.9, bus ? busGlass : glass, cabX, sill + lowerH + cabH / 2, 0); // glass cabin
     for (const px of [-cabL / 2 + 0.06, cabL / 2 - 0.06]) box(g, 0.1, cabH, W * 0.92, M.roof, cabX + px, sill + lowerH + cabH / 2, 0); // pillars
     box(g, cabL + 0.04, 0.08, W * 0.92, M.roof, cabX, H - 0.04, 0); // roof
     // window framing at the same box budget as the trim: waist rail over each sill, a B-pillar
@@ -698,6 +702,11 @@ export function createView(THREE, district, meta) {
         box(g, 0.02, 0.5, 0.02, trim, cabX + cabL * 0.34, sill + lowerH * 0.6, sd * (W / 2 - 0.008)); // door seam, 2 mm proud so it reads as a line, not a rod
       }
       box(g, 0.05, 0.1, W * 0.9, M.roof, cabX + cabL / 2 + 0.02, sill + lowerH + cabH - 0.03, 0); // windscreen header
+      // lit cabin behind the translucent glass: a warm ceiling strip and a seat row, so the panes
+      // read as a bus interior rather than a dark box (unlit materials, no new lights)
+      const cabGlow = new THREE.MeshBasicMaterial({ color: 0x6a4a24 });
+      box(g, cabL - 0.3, 0.03, W * 0.64, cabGlow, cabX, sill + lowerH + cabH - 0.12, 0);
+      box(g, cabL - 0.5, 0.34, W * 0.6, std(0x241a10), cabX, sill + lowerH + 0.28, 0); // seat row silhouette
       for (const sd of [1, -1]) box(g, 0.05, cabH - 0.08, 0.07, M.roof, cabX + cabL / 2 + 0.02, sill + lowerH + cabH / 2, sd * W * 0.43); // A-posts
       box(g, 0.06, 0.16, W * 0.6, signMat, cabX + cabL / 2 + 0.02, sill + lowerH + cabH + 0.06, 0); // route number
       box(g, 0.16, 0.2, W * 1.0, trim, L / 2 + 0.06, sill + 0.1, 0); // deep front bumper
