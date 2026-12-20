@@ -603,7 +603,9 @@ export function createView(THREE, district, tapeMeta) {
     neck: new THREE.CylinderGeometry(NECK_R * 0.75, NECK_R * 1.1, 0.2, 8),
     // shoulder fillet: a half-ellipsoid over each top corner of the torso, so the shoulder line rolls
     // off instead of ending in a square edge; x/z reach the torso's top section (0.193 / 0.106)
-    shoulder: new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.075, 0.055, 0.11),
+    // 10x5 segments: at 8x4 the half-ellipsoid's facet corners stuck out past the torso silhouette as angular flaps
+    // at 4K; narrower too (0.066 vs 0.075), so the fillet stays inside the shoulder line it rounds.
+    shoulder: new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.066, 0.055, 0.11),
     // hair/cap are shells 10% outside the head ellipsoid: a surface level with the head z-fights on it every frame
     hair: headShell(8, 5),
     hat: headShell(8, 4, 0.36),
