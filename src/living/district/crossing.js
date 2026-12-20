@@ -193,7 +193,17 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     poster: std('poster', 0xc8ab7a, { roughness: 0.8 }),            // shop poster panels
   };
   const walls = [0xe8dcc2, 0x8a7f68, 0x6e6250, 0x5c6a64, 0x9a8f7a, 0x4a5550, 0xb8a98c].map((c, i) => std(`wall${i}`, c));
-  const awnings = [M.awnGreen, M.awnRed, M.awnCream];
+  // striped canvas: an awning is cloth with alternating panels; a plain slab read as a blank plank from above.
+  // One texture per base colour (the contrast stripe is the cream/red pairing used on the valance).
+  const awningStripe = (mat, altHex) => {
+    const m = textMat(THREE, mat.name, 64, 64, mat.color, false, (c, w, h) => {
+      c.fillStyle = `#${altHex.toString(16).padStart(6, '0')}`; c.fillRect(0, 0, w, h);
+      c.fillStyle = `#${mat.color.getHexString()}`;
+      for (let k = 0; k < 4; k++) c.fillRect(k * 16, 0, 8, h);
+    });
+    m.roughness = mat.roughness; return m;
+  };
+  const awnings = [awningStripe(M.awnGreen, 0xd8ccb0), awningStripe(M.awnRed, 0xd8ccb0), awningStripe(M.awnCream, 0x8e2f1c)];
   const shopGlows = [M.shopWarm, M.shopWarm, M.shopGlow, M.shopCool, M.shopDim];
   // Position hash for per-panel variation: keeps the seeded rnd() stream (layout, signs, tanks) unchanged.
   const hash = (...v) => { let h = 0; for (const n of v) h = (Math.imul(h ^ Math.round(n * 4), 16777619) >>> 0); return h; };
@@ -395,7 +405,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
         B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
         // valance: alternating stripes hanging off the outer lip, so the awning reads as cloth, not a slab
         const vLen = len - 1.2, vx = fx + nx * 1.2, vz = fz + nz * 1.2, vy = 2.98;
-        const stripe = aw === M.awnCream ? M.awnRed : M.awnCream;
+        const stripe = aw.name === 'awnCream' ? M.awnRed : M.awnCream;
         for (let k = 0; k < Math.floor(vLen / 0.6); k++) {
           const u = -vLen / 2 + 0.3 + k * 0.6;
           B.box(k % 2 ? stripe : aw, vx + u * nz, vy, vz - u * nx, nz ? 0.6 : 0.05, 0.22, nz ? 0.05 : 0.6);
