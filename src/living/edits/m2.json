@@ -36,7 +36,13 @@
       "shot": "m2_low_reverse",
       "angle": "low-reverse",
       "t0": 27,
-      "t1": 30
+      "t1": 30.5
+    },
+    {
+      "shot": "shopfront_dolly",
+      "angle": "shopfront",
+      "t0": 34,
+      "t1": 37.5
     }
   ]
 }
