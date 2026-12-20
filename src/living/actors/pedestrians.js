@@ -635,8 +635,11 @@ export function createView(THREE, district, tapeMeta) {
   };
   // flatShading: the 8-segment cone has smooth normals, so it rendered as one dome; flat facets read as panels
   const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.FrontSide, flatShading: true });
+  // skin: no emissive floor (it is not multiplied by the pale instance colour, so it blew the head to white
+  // under a streetlight at 1 m) and matte, so no specular bead on a close head or fist
+  const skinMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   const meshes = {
-    torso: mk(parts.torso, 'torso', n), pelvis: mk(parts.pelvis, 'pelvis', n), head: mk(parts.head, 'head', n), neck: mk(parts.neck, 'neck', n),
+    torso: mk(parts.torso, 'torso', n), pelvis: mk(parts.pelvis, 'pelvis', n), head: mk(parts.head, 'head', n, skinMat), neck: mk(parts.neck, 'neck', n, skinMat),
     shoulder: mk(parts.shoulder, 'shoulder', n * 2),
     hair: mk(parts.hair, 'hair', n), hat: mk(parts.hat, 'hat', n),
     face: mk(parts.face, 'face', n, new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
@@ -647,8 +650,8 @@ export function createView(THREE, district, tapeMeta) {
     // inner shell: the open cone's back faces caught the shopfront light as a lit pink plane. Outer mesh draws
     // FrontSide only, this one BackSide only, so the underside is shaded cloth and no surface draws twice.
     canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshStandardMaterial({ color: 0x1a0e0c, roughness: 0.9, flatShading: true, side: THREE.BackSide })),
-    // white base so the per-instance skin colour is the tone shown; roughness 1 kills the specular bead on the fist
-    hand: mk(parts.hand, 'hand', n * 2, new THREE.MeshStandardMaterial({ roughness: 1 })),
+    // white base so the per-instance skin colour is the tone shown
+    hand: mk(parts.hand, 'hand', n * 2, skinMat),
   };
   // Foot contact shadows: one soft radial blob per walker, laid flat on the ground under the feet.
   // No shadow map (too costly with 80 dynamic bodies): a feathered dark plane reads as occlusion
