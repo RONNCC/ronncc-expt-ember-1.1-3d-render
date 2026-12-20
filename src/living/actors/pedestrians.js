@@ -836,15 +836,17 @@ export function createView(THREE, district, tapeMeta) {
         part(meshes.canopy, i, hx, hy + 0.62, hz);
         part(meshes.canopyIn, i, hx, hy + 0.62, hz); // dark inner shell over the back faces
       } else {
-        part(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + ub, 0, swing * 0.8, 0.12);
-        // free arm is the whole sleeve: the fist sits at its rotated end, so hand and sleeve stay joined at any swing
-        rq.setFromEuler(e.set(swing * 0.8, 0, 0.12));
-        hv.set(0, -0.62, 0).applyQuaternion(rq);
-        part(meshes.hand, 2 * i, SHOULDER_X + hv.x, 1.42 + ub + hv.y, hv.z);
-        ball(JOINTS * i + 8, SHOULDER_X + hv.x, 1.42 + ub + hv.y, hv.z, JOINT_R.wrist);
-        meshes.joint.setMatrixAt(JOINTS * i + 6, zero);
+        // free arm bends at the elbow like the hold arm: upper arm to the elbow, forearm forward
+        // from it, fist at the forearm's end. A straight stick with a ball on the end was the
+        // stiffest thing on a walker at close range.
+        const ex2 = SHOULDER_X - 0.03 + swing * 0.12, ey2 = 1.12 + ub, ez2 = 0.02;
+        seg(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + ub, 0, ex2, ey2, ez2, 0.62);
+        ball(JOINTS * i + 6, ex2, ey2, ez2, JOINT_R.elbow);
+        const hx2 = ex2 + 0.02 + swing * 0.3, hy2 = ey2 - 0.3, hz2 = ez2 + 0.1;
+        seg(meshes.forearm, 2 * i, ex2, ey2, ez2, hx2, hy2, hz2, 0.38);
+        part(meshes.hand, 2 * i, hx2, hy2, hz2);
+        ball(JOINTS * i + 8, hx2, hy2, hz2, JOINT_R.wrist);
         meshes.joint.setMatrixAt(JOINTS * i + 7, zero);
-        meshes.forearm.setMatrixAt(2 * i, zero);
         meshes.hand.setMatrixAt(2 * i + 1, zero); // hold fist not posed without an umbrella
         meshes.shaft.setMatrixAt(i, zero);
         meshes.canopy.setMatrixAt(i, zero);
