@@ -595,13 +595,13 @@ export function createView(THREE, district, meta) {
     const wipMat = new THREE.MeshBasicMaterial({ color: 0x3a444c });
     box(wiper, 0.008, 0.22, 0.012, wipMat, 0, 0.11, 0); // arm, pivot -> blade
     box(wiper, 0.008, 0.012, 0.26, wipMat, 0, 0.22, 0); // blade across the glass
-    box(wiper, 0.003, 0.003, 0.26, new THREE.MeshBasicMaterial({ color: 0x7a8890 }), -0.004, 0.214, 0); // rubber edge catches light
+    box(wiper, 0.003, 0.003, 0.26, new THREE.MeshBasicMaterial({ color: 0x4a555c }), -0.004, 0.214, 0); // rubber edge catches light
     box(wiper, 0.022, 0.014, 0.036, trim, 0, 0, 0); // pivot boss, seated in the cowl lip
     // wiper smear: the wet trail the blade drags behind it. Own group on the same pivot,
     // lagged in rotation by apply(), so it trails the sweep instead of riding with the blade.
     const smear = new THREE.Group(); smear.position.copy(wiper.position); smear.renderOrder = 3; g.add(smear);
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.055),
-      new THREE.MeshBasicMaterial({ color: 0xcfe8ec, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide,
+      new THREE.MeshBasicMaterial({ color: 0xcfe8ec, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide,
         alphaMap: maskTex(32, (u, v) => Math.pow(v, 1.4) * Math.min(1, Math.min(u, 1 - u) / 0.3)) }));
     sm.rotation.y = Math.PI / 2; sm.position.set(0, 0.192, 0); smear.add(sm);
     // Rain: streaks, not dots. One instanced quad, per-instance width/height/tilt, and a
