@@ -179,6 +179,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     awnGreen: std('awnGreen', 0x3fa17a, { roughness: 0.8 }),
     awnRed: std('awnRed', 0x8e2f1c, { roughness: 0.8 }),
     awnCream: std('awnCream', 0xd8ccb0, { roughness: 0.8 }),
+    awnUnder: std('awnUnder', 0x241a12, { roughness: 1 }),
     pole: std('pole', 0x2e3436, { roughness: 0.5, metalness: 0.6 }),
     housing: std('housing', 0x14181a, { roughness: 0.6 }),
     lampHead: std('lampHead', 0xffd9a0, { emissive: 0xffd9a0, emissiveIntensity: 1.6 }),
@@ -430,6 +431,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
         shopfront(fx, fz, nx, nz, ry, len);
         const aw = awnings[Math.floor(rnd() * 3)];
         B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
+        // underside in shadow: from the low cameras the cloth's lower face is half the frame, and a lit stripe
+        // texture there read as a glowing ceiling; real awning undersides are dark.
+        B.box(M.awnUnder, fx + nx * 0.6, 3.185, fz + nz * 0.6, nz ? len - 1.25 : 1.15, 0.02, nz ? 1.15 : len - 1.25, 0, 0.25 * nz, -0.25 * nx);
         // valance: alternating stripes hanging off the outer lip, so the awning reads as cloth, not a slab
         const vLen = len - 1.2, vx = fx + nx * 1.2, vz = fz + nz * 1.2, vy = 2.98;
         const stripe = aw.name === 'awnCream' ? M.awnRed : M.awnCream;

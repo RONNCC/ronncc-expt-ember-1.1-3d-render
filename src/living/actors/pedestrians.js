@@ -606,7 +606,8 @@ export function createView(THREE, district, tapeMeta) {
     forearm: hang(round(bevel(taper(new THREE.BoxGeometry(0.082, 0.38, 0.082, 2, 1, 2), 1, 1, 0.8, 0.8), 0.25, DISTAL)), 0.38),
     shoe: new THREE.BoxGeometry(0.115, 0.09, 0.24, 2, 1, 2).translate(0, 0, 0.035), // centred block, toe forward
     canopy: new THREE.ConeGeometry(0.55, 0.28, 8, 1, true),
-    shaft: new THREE.CylinderGeometry(0.012, 0.012, 1, 4).translate(0, 0.5, 0),
+    // 0.97: the shaft starts 0.22 below the grip and the canopy apex is 0.76 above it; 1 m poked a black nub through the apex
+    shaft: new THREE.CylinderGeometry(0.012, 0.012, 0.97, 4).translate(0, 0.485, 0),
     hand: new THREE.SphereGeometry(0.048, 6, 4), // rounded fist at the wrist; the shaft passes through it
   };
   const mk = (geo, name, count, mat) => {
@@ -619,7 +620,7 @@ export function createView(THREE, district, tapeMeta) {
     return m;
   };
   // flatShading: the 8-segment cone has smooth normals, so it rendered as one dome; flat facets read as panels
-  const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide, flatShading: true });
+  const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.FrontSide, flatShading: true });
   const meshes = {
     torso: mk(parts.torso, 'torso', n), pelvis: mk(parts.pelvis, 'pelvis', n), head: mk(parts.head, 'head', n), neck: mk(parts.neck, 'neck', n),
     shoulder: mk(parts.shoulder, 'shoulder', n * 2),
@@ -629,6 +630,9 @@ export function createView(THREE, district, tapeMeta) {
     joint: mk(parts.joint, 'joint', n * JOINTS, new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0x141a20 })), // per ped: 0-1 hips, 2-3 knees, 4-5 shoulders, 6 elbow
     leg: mk(parts.leg, 'leg', n * 2), shin: mk(parts.shin, 'shin', n * 2), shoe: mk(parts.shoe, 'shoe', n * 2), arm: mk(parts.arm, 'arm', n * 2), forearm: mk(parts.forearm, 'forearm', n * 2),
     canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x222222 })),
+    // inner shell: the open cone's back faces caught the shopfront light as a lit pink plane. Outer mesh draws
+    // FrontSide only, this one BackSide only, so the underside is shaded cloth and no surface draws twice.
+    canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshStandardMaterial({ color: 0x1a0e0c, roughness: 0.9, flatShading: true, side: THREE.BackSide })),
     // white base so the per-instance skin colour is the tone shown; roughness 1 kills the specular bead on the fist
     hand: mk(parts.hand, 'hand', n * 2, new THREE.MeshStandardMaterial({ roughness: 1 })),
   };
@@ -818,6 +822,7 @@ export function createView(THREE, district, tapeMeta) {
         meshes.hand.setMatrixAt(2 * i, zero);
         part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
         part(meshes.canopy, i, hx, hy + 0.62, hz);
+        part(meshes.canopyIn, i, hx, hy + 0.62, hz); // dark inner shell over the back faces
       } else {
         part(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + ub, 0, swing * 0.8, 0.12);
         // free arm is the whole sleeve: the fist sits at its rotated end, so hand and sleeve stay joined at any swing
@@ -831,6 +836,7 @@ export function createView(THREE, district, tapeMeta) {
         meshes.hand.setMatrixAt(2 * i + 1, zero); // hold fist not posed without an umbrella
         meshes.shaft.setMatrixAt(i, zero);
         meshes.canopy.setMatrixAt(i, zero);
+        meshes.canopyIn.setMatrixAt(i, zero);
       }
     }
     blobs.instanceMatrix.needsUpdate = true;
