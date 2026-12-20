@@ -200,6 +200,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     awnRed: std('awnRed', 0x8e2f1c, { roughness: 0.8 }),
     awnCream: std('awnCream', 0xd8ccb0, { roughness: 0.8 }),
     awnUnder: std('awnUnder', 0x241a12, { roughness: 1 }),
+    acUnit: std('acUnit', 0x8a8f88, { roughness: 0.7, metalness: 0.2 }),  // condenser box under a sill
+    pipe: std('pipe', 0x2a2c28, { roughness: 0.6, metalness: 0.3 }),      // cast-iron drainpipe
     pole: std('pole', 0x2e3436, { roughness: 0.5, metalness: 0.6 }),
     housing: std('housing', 0x14181a, { roughness: 0.6 }),
     lampHead: std('lampHead', 0xffd9a0, { emissive: 0xffd9a0, emissiveIntensity: 1.6 }),
@@ -446,7 +448,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
         B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, 0.06, 1.6, 0.04, ry);
         B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, 1.3, 0.06, 0.04, ry);
         B.box(M.sill, wx + nx * 0.08, y - 0.86, wz + nz * 0.08, 1.6, 0.08, 0.22, ry);
+        // AC condenser on some sills: a real facade is not just glass in stone. Hash, not rnd(), so the
+        // seeded layout (signs, tanks, awnings) stays exactly as it was.
+        if (hash(wx, wz, y) % 5 === 0) B.box(M.acUnit, wx + nx * 0.18, y - 1.02, wz + nz * 0.18, 0.62, 0.42, 0.3, ry);
       }
+      // drainpipe at one end of the facade, from the ground band to just under the roof: vertical lines
+      // break the flat wall at every distance, which is what reads most at 4K
+      const pe = (len / 2 - 0.35) * (hash(fx, fz) % 2 ? 1 : -1);
+      B.cyl(M.pipe, fx + pe * nz + nx * 0.09, h / 2, fz - pe * nx + nz * 0.09, 0.05, h - 0.4);
       if (fronts.includes(tag) && len > 4) { // ground-floor shopfront + awning
         shopfront(fx, fz, nx, nz, ry, len);
         const aw = awnings[Math.floor(rnd() * 3)];
