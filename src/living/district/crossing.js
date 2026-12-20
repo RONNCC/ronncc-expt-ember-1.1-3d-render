@@ -34,9 +34,15 @@ function makeBatcher(THREE) {
     sphere: new THREE.SphereGeometry(0.5, 10, 8).toNonIndexed(),
     cone: new THREE.ConeGeometry(0.5, 1, 10).toNonIndexed(),
   };
-  function add(kind, mat, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
+  function add(kind, mat, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, uvScale = 1) {
     o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); o.updateMatrix();
     const g = tpl[kind].clone().applyMatrix4(o.matrix);
+    // uvScale: metre-sized faces (sidewalk slabs) share a unit template, so one tile would stretch over 40 m.
+    // Scaling uvs per instance repeats the texture per metre instead.
+    if (uvScale !== 1) {
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
+    }
     if (!buckets.has(mat)) buckets.set(mat, []);
     buckets.get(mat).push(g);
   }
@@ -58,7 +64,7 @@ function makeBatcher(THREE) {
     buckets.clear();
   }
   return {
-    box: (mat, x, y, z, sx, sy, sz, ry, rx, rz) => add('box', mat, x, y, z, sx, sy, sz, ry, rx, rz),
+    box: (mat, x, y, z, sx, sy, sz, ry, rx, rz, uvScale) => add('box', mat, x, y, z, sx, sy, sz, ry, rx, rz, uvScale),
     plane: (mat, x, y, z, sx, sy, ry, rx) => add('plane', mat, x, y, z, sx, sy, 1, ry, rx),
     cyl: (mat, x, y, z, r, h, rz = 0, rx = 0) => add('cyl', mat, x, y, z, r * 2, h, r * 2, 0, rx, rz),
     sphere: (mat, x, y, z, r, ry = r, rz = r) => add('sphere', mat, x, y, z, r * 2, ry * 2, rz * 2),
@@ -215,6 +221,23 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     trim: std('trim', 0x3a443f, { roughness: 0.85 }),               // painted fascia band / dentils
     poster: std('poster', 0xc8ab7a, { roughness: 0.8 }),            // shop poster panels
   };
+  // paving: slab joints on a 2 m tile, plus speckle. Grey base so the material colour still shows through.
+  const pavingTex = (() => {
+    if (typeof document === 'undefined') return null;
+    const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#d8d8d8'; c.fillRect(0, 0, S, S);
+    let s = 777;
+    const r2 = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (let k = 0; k < 260; k++) { const g = 180 + Math.floor(r2() * 60); c.fillStyle = `rgba(${g},${g},${g},0.35)`; c.fillRect(r2() * S, r2() * S, 2, 2); }
+    c.strokeStyle = 'rgba(40,38,34,0.85)'; c.lineWidth = 2;
+    c.strokeRect(0, 0, S / 2, S / 2); c.strokeRect(S / 2, S / 2, S / 2, S / 2); // quarter-offset joint pattern
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 16;
+    return tex;
+  })();
+  if (pavingTex) M.sidewalk.map = pavingTex; // M is built above; the map only needs to exist before first flush
+
   // shared grime map: flat wall colours read as plastic; one canvas of weather streaks and blotches, multiplied
   // under every wall colour. Deterministic LCG, so every render is identical.
   const grimeTex = (() => {
@@ -270,8 +293,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // ---------- ground, roads, sidewalks ----------
   B.plane(M.asphalt, (VX0 + VX1) / 2, 0, 45, VX1 - VX0, 130, 0, -Math.PI / 2); // z -20..110
+  // uv 1 per 2 m: the paving tile covers 2 m, whatever the slab's length (slabs run 40 m)
   const slab = (x0, x1, z0, z1, mat = M.sidewalk) => {
-    B.box(mat, (x0 + x1) / 2, SW / 2, (z0 + z1) / 2, x1 - x0, SW, z1 - z0);
+    B.box(mat, (x0 + x1) / 2, SW / 2, (z0 + z1) / 2, x1 - x0, SW, z1 - z0, 0, 0, 0, Math.max(x1 - x0, z1 - z0) / 2);
   };
   // walkable rects [x0,x1,z0,z1,y]; sidewalks also drawn as slabs.
   const walkRects = [];
