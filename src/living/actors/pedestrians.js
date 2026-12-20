@@ -618,7 +618,8 @@ export function createView(THREE, district, tapeMeta) {
     group.add(m);
     return m;
   };
-  const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.35, side: THREE.DoubleSide });
+  // flatShading: the 8-segment cone has smooth normals, so it rendered as one dome; flat facets read as panels
+  const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide, flatShading: true });
   const meshes = {
     torso: mk(parts.torso, 'torso', n), pelvis: mk(parts.pelvis, 'pelvis', n), head: mk(parts.head, 'head', n), neck: mk(parts.neck, 'neck', n),
     shoulder: mk(parts.shoulder, 'shoulder', n * 2),
