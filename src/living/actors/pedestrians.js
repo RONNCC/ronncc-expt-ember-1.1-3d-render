@@ -569,18 +569,30 @@ export function createView(THREE, district, tapeMeta) {
   };
   const DISTAL = [-1]; // hanging parts pivot at the top: only the far end is rounded, the top stays flush
   const headGeo = new THREE.SphereGeometry(HEAD_R.x, 8, 6).scale(1, HEAD_R.y / HEAD_R.x, HEAD_R.z / HEAD_R.x); // round head, slightly egg-shaped
-  // eye bar seated on the faceted head: a 3x3 patch whose z is the head surface (ray hit) + 3 mm, so no point floats or sinks.
-  // Rows/columns sit on the head's facet edges (x = 0, y = 0), so every sub-quad is planar like the facet under it.
+  // face features seated on the faceted head: each patch's z is the head surface (ray hit) + 3 mm, so no point
+  // floats or sinks. Two eyes and a mouth read as a face at close range, where one bar read as a blindfold.
   const seatedBar = () => {
-    const g = new THREE.PlaneGeometry(0.08, 0.022, 2, 2), pos = g.attributes.position;
     const ray = new THREE.Raycaster(), skull = new THREE.Mesh(headGeo);
-    for (let i = 0; i < pos.count; i++) {
-      ray.set(new THREE.Vector3(pos.getX(i), pos.getY(i), 1), new THREE.Vector3(0, 0, -1));
-      pos.setZ(i, ray.intersectObject(skull)[0].point.z + 0.003);
+    const seat = (cx, cy, w, h, rows = 1) => {
+      const g = new THREE.PlaneGeometry(w, h, 1, rows).toNonIndexed(), pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        ray.set(new THREE.Vector3(pos.getX(i) + cx, pos.getY(i) + cy, 1), new THREE.Vector3(0, 0, -1));
+        pos.setZ(i, ray.intersectObject(skull)[0].point.z + 0.003);
+      }
+      for (let i = 0; i < pos.count; i++) pos.setXY(i, pos.getX(i) + cx, pos.getY(i) + cy);
+      return g;
+    };
+    const patches = [seat(-0.034, 0.012, 0.024, 0.009), seat(0.034, 0.012, 0.024, 0.009), seat(0, -0.034, 0.032, 0.006)];
+    const out = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'uv']) {
+      const n = patches.reduce((a, g) => a + g.attributes[k].array.length, 0);
+      const arr = new Float32Array(n); let off = 0;
+      for (const g of patches) { arr.set(g.attributes[k].array, off); off += g.attributes[k].array.length; }
+      out.setAttribute(k, new THREE.BufferAttribute(arr, patches[0].attributes[k].itemSize));
     }
-    pos.needsUpdate = true;
-    g.computeVertexNormals();
-    return g;
+    for (const g of patches) g.dispose();
+    out.computeVertexNormals();
+    return out;
   };
   const parts = {
     torso: bevel(taper(new THREE.BoxGeometry(0.36, 0.6, 0.22, 1, 3, 1), 1.22, 1.05, 0.72, 0.8), 0.12, [1]), // shoulder 0.39 m -> waist 0.26 m, chamfered shoulder line
