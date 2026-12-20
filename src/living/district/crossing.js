@@ -151,6 +151,22 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const B = makeBatcher(THREE);
   const rnd = rngFor(seed, 'district');
   const zebraPaint = zebraPaintTex(THREE, rngFor(seed, 'zebra'));
+  // window interior: blind over the top third, a curtain edge on one side, a warm lamp glow low-centre.
+  // White base so the material colour still tints it; used as both map and emissiveMap.
+  const winTex = (() => {
+    if (typeof document === 'undefined') return null;
+    const S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, S, S);
+    c.fillStyle = 'rgba(90,70,40,0.55)'; c.fillRect(0, 0, S, S * 0.3); // blind
+    for (let y = 2; y < S * 0.3; y += 4) { c.fillStyle = 'rgba(40,30,16,0.35)'; c.fillRect(0, y, S, 1); } // slats
+    c.fillStyle = 'rgba(70,55,30,0.4)'; c.fillRect(S * 0.78, 0, S * 0.22, S); // curtain
+    const g = c.createRadialGradient(S * 0.45, S * 0.62, 0, S * 0.45, S * 0.62, S * 0.55);
+    g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, S, S); // lamp glow
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
   const std = (name, color, o) => new THREE.MeshStandardMaterial(Object.assign({ name, color, roughness: 0.9, metalness: 0.05 }, o));
   const M = {
     asphalt: std('asphalt', 0x2b333a, { roughness: 0.55, metalness: 0.15 }),
@@ -164,8 +180,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     paint: std('paint', 0xbfc2bc, { roughness: 0.5 }),
     roof: std('roof', 0x4b5450),
     tank: std('tank', 0x4a504c, { metalness: 0.3 }),
-    winLit: std('winLit', 0xe8c88a, { emissive: 0xe8c88a, emissiveIntensity: 0.9, roughness: 0.4 }),
-    winDim: std('winDim', 0xc0964e, { emissive: 0xc0964e, emissiveIntensity: 0.45, roughness: 0.4 }),
+    // curtain map: a lit window is an interior, not a glowing rectangle. One canvas shared by lit and dim:
+    // a blind pulled part way, a curtain edge and a lamp glow, drawn into the emissive as well.
+    winLit: (() => { const m = std('winLit', 0xe8c88a, { emissive: 0xe8c88a, emissiveIntensity: 0.9, roughness: 0.4 }); if (winTex) { m.map = winTex; m.emissiveMap = winTex; } return m; })(),
+    winDim: (() => { const m = std('winDim', 0xc0964e, { emissive: 0xc0964e, emissiveIntensity: 0.45, roughness: 0.4 }); if (winTex) { m.map = winTex; m.emissiveMap = winTex; } return m; })(),
     winDark: std('winDark', 0x26383f, { roughness: 0.2, metalness: 0.5 }),
     winFrame: std('winFrame', 0x1c2224, { roughness: 0.8 }),
     sill: std('sill', 0x9c968a, { roughness: 0.85 }),
