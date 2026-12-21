@@ -827,7 +827,7 @@ export function createView(THREE, district, tapeMeta) {
       part(meshes.arm, 2 * i, -SHOULDER_X, 1.42 + ub, 0, -swing * 0.8, -0.12);
       if (umbrella > 0.5) {
         // hold arm: shoulder -> elbow -> wrist; the fist sits on the wrist and the shaft runs through the fist
-        const ex = 0.26, ey = 1.13 + ub, ez = 0.04, hx = 0.08, hy = 1.52 + ub, hz = 0.04;
+        const ex = 0.28, ey = 1.13 + ub, ez = 0.04, hx = 0.17, hy = 1.52 + ub, hz = 0.06;
         seg(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + ub, 0, ex, ey, ez, 0.62);
         // start the forearm 3 cm up the upper arm, like the shin on the thigh, so the bent elbow has no notch
         const ax = ex - SHOULDER_X, ay = ey - (1.42 + ub), al = Math.hypot(ax, ay, ez);
