@@ -31,6 +31,7 @@ function makeBatcher(THREE) {
     box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(),
     plane: new THREE.PlaneGeometry(1, 1).toNonIndexed(),
     cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 10).toNonIndexed(),
+    cylF: new THREE.CylinderGeometry(0.5, 0.5, 1, 18).toNonIndexed(), // fine round parts (watch cases): 10 sides read as plates
     sphere: new THREE.SphereGeometry(0.5, 10, 8).toNonIndexed(),
     cone: new THREE.ConeGeometry(0.5, 1, 10).toNonIndexed(),
   };
@@ -67,6 +68,7 @@ function makeBatcher(THREE) {
     box: (mat, x, y, z, sx, sy, sz, ry, rx, rz, uvScale) => add('box', mat, x, y, z, sx, sy, sz, ry, rx, rz, uvScale),
     plane: (mat, x, y, z, sx, sy, ry, rx) => add('plane', mat, x, y, z, sx, sy, 1, ry, rx),
     cyl: (mat, x, y, z, r, h, rz = 0, rx = 0) => add('cyl', mat, x, y, z, r * 2, h, r * 2, 0, rx, rz),
+    cylF: (mat, x, y, z, r, h, rz = 0, rx = 0) => add('cylF', mat, x, y, z, r * 2, h, r * 2, 0, rx, rz),
     sphere: (mat, x, y, z, r, ry = r, rz = r) => add('sphere', mat, x, y, z, r * 2, ry * 2, rz * 2),
     cone: (mat, x, y, z, r, h, rx = 0) => add('cone', mat, x, y, z, r * 2, h, r * 2, 0, rx),
     flush,
@@ -277,6 +279,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     m.roughness = mat.roughness; return m;
   };
   const awnings = [awningStripe(M.awnGreen, 0xd8ccb0), awningStripe(M.awnRed, 0xd8ccb0), awningStripe(M.awnCream, 0x8e2f1c)];
+  // painted ghost-sign for the upper storeys of side / back walls (one shared material, abstract strokes)
+  const wallSign = textMat(THREE, 'wallSign', 256, 96, 0x8a6d4a, false, (c, w, h) => {
+    c.fillStyle = '#8a6d4a'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#3a2c1c'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = '#3a2c1c';
+    for (let k = 0; k < 5; k++) {
+      const gx = 30 + k * 44;
+      c.fillRect(gx, 22, 26, 5); c.fillRect(gx + 11, 22, 5, 40); c.fillRect(gx, 44, 24, 5); c.fillRect(gx, 58, 17, 4);
+    }
+  });
   const shopGlows = [M.shopWarm, M.shopWarm, M.shopGlow, M.shopCool, M.shopDim];
   // Position hash for per-panel variation: keeps the seeded rnd() stream (layout, signs, tanks) unchanged.
   const hash = (...v) => { let h = 0; for (const n of v) h = (Math.imul(h ^ Math.round(n * 4), 16777619) >>> 0); return h; };
@@ -416,6 +428,21 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     B.box(M.shopMullion, fx + nx * (vis + 0.02), 0.42, fz + nz * (vis + 0.02), span, 0.08, 0.06, ry); // stall riser
   }
 
+  // Upper storeys of a facade: the ground band (or shopfront) stopped at ~3.6 m, so everything above read as
+  // a flat slab from the street (德昌茶莊's wall beside Wing Kee was the worst). Same vocabulary continued
+  // upward: string course, brick courses, corner pilasters, a painted ghost sign and an AC box.
+  function upperBand(fx, fz, nx, nz, ry, len, h, course) {
+    const off = 0.045, top = h - 0.55;
+    if (course) B.box(M.stone, fx + nx * off, 4.0, fz + nz * off, len, 0.12, 0.1, ry); // string course over the band
+    // thin flat details are planes (2 tris), not boxes (12): the district has a 300k triangle budget
+    for (let y = 4.32; y < top - 0.4; y += 0.44) B.plane(M.shopGrime, fx + nx * 0.02, y, fz + nz * 0.02, len - 0.3, 0.035, ry); // brick courses
+    for (const e of [-1, 1]) B.box(M.stone, fx + e * (len / 2 - 0.22) * nz + nx * 0.04, (4.0 + top) / 2, fz - e * (len / 2 - 0.22) * nx + nz * 0.04, 0.26, top - 4.0, 0.09, ry); // pilasters
+    if (len > 4.5 && top > 5.2) {                                                       // painted wall sign
+      const su = (hash(fx, fz, 3) % 5 - 2) * len * 0.1;
+      B.plane(wallSign, fx + su * nz + nx * 0.03, 6.0, fz - su * nx + nz * 0.03, Math.min(3.0, len * 0.5), 0.85, ry);
+    }
+    if (hash(fz, fx) % 2) B.box(M.acUnit, fx + (len * 0.22) * nz + nx * 0.18, 5.75, fz - (len * 0.22) * nx + nz * 0.18, 0.62, 0.42, 0.3, ry);
+  }
   // Faces without a shopfront (side walls, returns, alley ends) used to be blank up to the first window row,
   // so their ground storey gets structure: stone plinth and string courses, service bays between them
   // (windows, roller shutters, vent grilles, doors) and corner pilasters. Boxes are sized width-along-wall in
@@ -449,6 +476,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (const e of [-1, 1]) {                                      // corner pilasters up to the string course
       B.box(M.stone, fx + e * (len / 2 - 0.2) * nz + nx * (off + 0.02), 1.8, fz - e * (len / 2 - 0.2) * nx + nz * (off + 0.02), 0.32, 3.6, 0.12, ry);
     }
+    upperBand(fx, fz, nx, nz, ry, len, h, true);
   }
   function building(x0, x1, z0, z1, h, fronts, wall) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
@@ -512,6 +540,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
           B.box(M.pole, bx + nx * 0.25, by - BH / 2 - 0.1, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // bottom arm
           B.box(bladeMat(ci, ni), blx, by, blz, nz ? 0.15 : 0.9, BH, nz ? 0.9 : 0.15); // blade stays perpendicular to the wall
         }
+        upperBand(fx, fz, nx, nz, ry, len, h, false); // the band above the shopfront was still a blank slab
       } else if (len > 3) {
         groundBand(fx, fz, nx, nz, ry, len, h);
       }
@@ -543,11 +572,13 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const wkWall = std('wkWall', 0x8a7f68, { roughness: 0.95 }), darkWood = std('darkWood', 0x33291e);
   SB.box(wkWall, 0, 2.7, -5.175, 15, 5.4, 9.65);                                   // closed body z 42..51.65
   SB.box(M.roof, 0, 5.5, -5.6, 15.2, 0.2, 9.0);
-  // front slope raised 0.5 m and pulled back: its low edge dipped over the 永 corner of the fascia in tram-tele
-  SB.box(M.roof, 0, 6.4, 0.35, 16, 0.18, 3.1, 0, 0.42);                             // tiled front slope
+  // front slope raised and pulled back: its eave and the rafter row used to cross the fascia and clip the
+  // Wing Kee letters from the low tram-tele / dolly cameras. The eave now sits above the sign top (6.0 m)
+  // and behind its plane, so the sign occludes the underside from below.
+  SB.box(M.roof, 0, 6.62, -0.85, 16, 0.18, 2.5, 0, 0.48);                           // tiled front slope
   SB.cyl(std('ridge', 0x232a26), 0, 6.55, -0.15, 0.09, 16, Math.PI / 2);
   const tile = std('tile', 0x3a423c);
-  for (let i = -7; i <= 7; i++) SB.box(tile, i * 1.05, 5.95, 0.62, 0.16, 0.06, 3.2, 0, 0.42);
+  for (let i = -7; i <= 7; i++) SB.box(tile, i * 1.05, 6.62, -0.85, 0.16, 0.06, 2.5, 0, 0.48);
   // Display window: a back-lit board graded from deep amber at the head to warm cream over the counter, in front of
   // it a stepped watch display (eight clock faces with hands at hashed times, on stands), a grandfather-clock
   // silhouette and a counter lamp. Positions come from hash(), not rnd(), so the seeded district stream is unchanged.
@@ -564,18 +595,37 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const watch = [std('watchDark', 0x22392f, { metalness: 0.7, roughness: 0.3 }), std('watchGold', 0xd5bb96, { metalness: 0.7, roughness: 0.3 })];
   const dial = std('wkDial', 0xefe3c8, { emissive: 0xefe3c8, emissiveIntensity: 0.3, roughness: 0.5 });
   const hand = std('wkHand', 0x241d14, { roughness: 0.6 });
+  const wkCase = std('wkCase', 0x4a3d30, { metalness: 0.75, roughness: 0.28 });      // watch case / lugs
+  const wkGlow = std('wkGlow', 0xc09a5e, { emissive: 0xb07a3a, emissiveIntensity: 0.5, metalness: 0.5, roughness: 0.35 }); // warm bezel
+  const wkStrap = std('wkStrap', 0x2b2118, { roughness: 0.9 });                      // leather band
   SB.box(watch[0], -3.4, 1.56, -0.32, 4.3, 0.05, 0.1);                              // upper riser
   SB.box(watch[0], -3.4, 0.79, -0.32, 4.3, 0.06, 0.12);                             // lower riser
   for (let i = 0; i < 8; i++) {
-    const row = i >> 2, x = -4.95 + (i % 4) * 1.05, y = row ? 1.08 : 1.86, z = -0.29, r = row ? 0.2 : 0.23;
-    const min = hash(x, y) % 60, hr = hash(y, x) % 12 + min / 60, ma = (min / 60) * Math.PI * 2, ha = (hr / 12) * Math.PI * 2;
-    SB.box(darkWood, x, y - r - 0.09, z + 0.02, 0.12, 0.2, 0.08);                     // stand
-    SB.cyl(watch[1], x, y, z, r + 0.03, 0.05, 0, Math.PI / 2);                        // gold rim
-    SB.cyl(dial, x, y, z + 0.03, r, 0.03, 0, Math.PI / 2);                            // face
-    SB.box(hand, x + Math.sin(ma) * r * 0.3, y + Math.cos(ma) * r * 0.3, z + 0.05, 0.018, r * 0.62, 0.012, 0, 0, -ma);
-    SB.box(hand, x + Math.sin(ha) * r * 0.18, y + Math.cos(ha) * r * 0.18, z + 0.05, 0.026, r * 0.4, 0.012, 0, 0, -ha);
-    SB.cyl(watch[1], x, y, z + 0.055, 0.018, 0.02, 0, Math.PI / 2);                   // hub
-    if (!row) SB.box(watch[0], x, y - r - 0.19, z, 0.2, 0.06, 0.08);                  // velvet pad
+    const row = i >> 2, x = -4.95 + (i % 4) * 1.05, y = row ? 1.08 : 1.86, z = -0.29;
+    const hv = hash(x, y), rc = row ? 0.155 + (hv % 5) * 0.007 : 0.175 + (hv % 3) * 0.009; // case sizes vary a little
+    const min = hv % 60, hr = hash(y, x) % 12 + min / 60, ma = (min / 60) * Math.PI * 2, ha = (hr / 12) * Math.PI * 2;
+    const sa = (hash(x, y, 7) % 60) / 60 * Math.PI * 2;
+    // stepped plinth instead of one identical stick: wide base, narrow column, dark mount block, felt pad
+    SB.box(darkWood, x, y - 0.35, z + 0.02, 0.22, 0.06, 0.16);
+    SB.box(darkWood, x, y - 0.29, z + 0.02, 0.13, 0.12, 0.1);
+    SB.box(watch[0], x, y - 0.2, z + 0.02, 0.09, 0.09, 0.07);
+    if (row) SB.box(watch[0], x, y - rc - 0.14, z + 0.01, 0.17, 0.03, 0.1);          // velvet pad
+    // the watch itself: strap stubs, lugs, crown, case, warm bezel, dial, ticks, three hands
+    SB.box(wkStrap, x, y + rc + 0.07, z + 0.015, 0.075, 0.1, 0.035);
+    SB.box(wkStrap, x, y - rc - 0.06, z + 0.015, 0.075, 0.08, 0.035);
+    for (const e of [-1, 1]) SB.box(wkCase, x + e * rc * 0.45, y + rc + 0.005, z + 0.02, 0.035, 0.045, 0.035); // lugs
+    SB.cyl(watch[1], x, y + rc + 0.04, z + 0.02, 0.014, 0.025);                      // crown
+    SB.cylF(wkCase, x, y, z + 0.02, rc, 0.075, 0, Math.PI / 2);                      // case body
+    SB.cylF(wkGlow, x, y, z + 0.062, rc * 0.93, 0.022, 0, Math.PI / 2);              // warm bezel ring
+    SB.cylF(dial, x, y, z + 0.075, rc * 0.78, 0.014, 0, Math.PI / 2);                // dial face
+    for (let k = 0; k < 12; k++) {                                                  // hour ticks
+      const ta = k * Math.PI / 6;
+      SB.box(hand, x + Math.sin(ta) * rc * 0.64, y + Math.cos(ta) * rc * 0.64, z + 0.085, k % 3 ? 0.008 : 0.013, k % 3 ? 0.018 : 0.032, 0.006, 0, 0, -ta);
+    }
+    SB.box(hand, x + Math.sin(ma) * rc * 0.3, y + Math.cos(ma) * rc * 0.3, z + 0.086, 0.014, rc * 0.62, 0.008, 0, 0, -ma);       // minute
+    SB.box(hand, x + Math.sin(ha) * rc * 0.17, y + Math.cos(ha) * rc * 0.17, z + 0.086, 0.02, rc * 0.4, 0.008, 0, 0, -ha);        // hour
+    SB.box(M.awnRed, x + Math.sin(sa) * rc * 0.28, y + Math.cos(sa) * rc * 0.28, z + 0.09, 0.005, rc * 0.55, 0.005, 0, 0, -sa);   // second
+    SB.cylF(watch[1], x, y, z + 0.094, 0.014, 0.012, 0, Math.PI / 2);                // hub
   }
   // grandfather-clock silhouette at the right end and a small counter lamp at the left
   SB.box(darkWood, -1.36, 1.05, -0.31, 0.3, 1.5, 0.1); SB.box(darkWood, -1.36, 1.86, -0.3, 0.36, 0.18, 0.12);
@@ -591,8 +641,45 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   SB.cyl(darkWood, -1.4, 1.6, 1.28, 0.06, 3.2); SB.cyl(darkWood, 1.4, 1.6, 1.28, 0.06, 3.2);
   SB.box(std('shutter', 0x7d8a8c, { metalness: 0.65, roughness: 0.45 }), 0, 2.95, 1.42, 2.2, 0.36, 0.3); // rolled-up shutter
   const clockMat = std('clockFace', 0xefe3c8, { emissive: 0xefe3c8, emissiveIntensity: 0.25 });
-  SB.cyl(std('clockRim', 0x8a6d2f, { metalness: 0.8, roughness: 0.35 }), -1.9, 2.82, 1.45, 0.26, 0.08, 0, Math.PI / 2);
-  SB.cyl(clockMat, -1.9, 2.82, 1.5, 0.22, 0.06, 0, Math.PI / 2);
+  const clockRim = std('clockRim', 0x8a6d2f, { metalness: 0.8, roughness: 0.35 });
+  // porch clock used to be a bare white disc floating by the door: hang it from the porch eave on a rod and
+  // give it a real face (ticks, hour + minute hands) so it reads as a clock at full res
+  SB.box(darkWood, -1.9, 3.12, 1.42, 0.12, 0.1, 0.07);                               // mount block under the eave
+  SB.cyl(clockRim, -1.9, 3.0, 1.44, 0.018, 0.18);                                    // hanger rod
+  SB.cylF(clockRim, -1.9, 2.82, 1.45, 0.27, 0.08, 0, Math.PI / 2);                   // bezel
+  SB.cylF(clockMat, -1.9, 2.82, 1.5, 0.22, 0.05, 0, Math.PI / 2);                    // face
+  for (let k = 0; k < 12; k++) {
+    const ta = k * Math.PI / 6;
+    SB.box(hand, -1.9 + Math.sin(ta) * 0.17, 2.82 + Math.cos(ta) * 0.17, 1.53, 0.012, k % 3 ? 0.024 : 0.042, 0.008, 0, 0, -ta);
+  }
+  SB.box(hand, -1.9 + Math.sin(2.4) * 0.06, 2.82 + Math.cos(2.4) * 0.06, 1.535, 0.018, 0.13, 0.01, 0, 0, -2.4);   // hour
+  SB.box(hand, -1.9 + Math.sin(4.4) * 0.1, 2.82 + Math.cos(4.4) * 0.1, 1.535, 0.011, 0.2, 0.01, 0, 0, -4.4);     // minute
+  SB.cylF(clockRim, -1.9, 2.82, 1.545, 0.012, 0.01, 0, Math.PI / 2);                 // hub
+  // Hanging blade signs over the pavement: the swinging panels are props (actors/props.js) hung at
+  // x 12/16/20/24, z 52.7, y 2.8 from a bare rod. Give each a proper wall bracket (arm, rosette,
+  // diagonal brace) and a street-facing printed plate at the arm end, so nothing hangs unsupported.
+  const hangFace = (name, base, fg, glow) => textMat(THREE, name, 192, 128, base, glow, (c, w, h) => {
+    c.fillStyle = `#${base.toString(16).padStart(6, '0')}`; c.fillRect(0, 0, w, h);
+    c.strokeStyle = fg; c.lineWidth = 7; c.strokeRect(8, 8, w - 16, h - 16);
+    c.fillStyle = fg;
+    for (let k = 0; k < 3; k++) {                                                     // abstract sign strokes
+      const gx = w * (0.26 + k * 0.24), gy = h * 0.42, s = 26 - k * 3;
+      c.fillRect(gx - s / 2, gy - s / 2, s, 5); c.fillRect(gx - s / 2, gy + s / 2 - 5, s, 5);
+      c.fillRect(gx - 2, gy - s / 2, 5, s); c.fillRect(gx - s / 3, gy - 2, s / 1.5, 4);
+    }
+    c.fillRect(w * 0.2, h * 0.76, w * 0.6, 4);
+  });
+  const hangMats = [hangFace('wkHangCream', 0x233026, '#efe3c8', false), hangFace('wkHangRed', 0x7e1d18, '#f2d492', true)];
+  for (const [lx, mi] of [[-6.4, 0], [-2.4, 1], [1.6, 0], [5.6, 1]]) {
+    SB.box(M.pole, lx, 3.15, 0.45, 0.05, 0.05, 1.62);                                 // arm out of the wall
+    SB.box(watch[1], lx, 3.15, -0.32, 0.16, 0.16, 0.06);                              // wall rosette
+    SB.box(M.pole, lx, 2.96, 0.1, 0.03, 0.03, 0.85, 0, -0.38);                        // diagonal brace
+    SB.box(M.pole, lx, 3.05, 1.24, 0.04, 0.2, 0.04);                                  // drop rod
+    SB.box(M.pole, lx, 3.1, 1.26, 1.0, 0.04, 0.05);                                   // top rail
+    for (const e of [-1, 1]) SB.cyl(watch[1], lx + e * 0.42, 3.07, 1.26, 0.012, 0.05);
+    SB.box(hangMats[mi], lx, 2.78, 1.26, 0.98, 0.64, 0.05);                           // street-facing plate
+    SB.box(M.pole, lx, 2.44, 1.26, 1.0, 0.03, 0.05);                                  // bottom frame edge
+  }
   // left neighbour green awning (德昌茶莊)
   SB.box(M.awnGreen, -11.5, 3.3, 0.6, 6.4, 0.1, 1.8, 0, 0.35);
   SB.flush(shop, 'shop.wingkee');
