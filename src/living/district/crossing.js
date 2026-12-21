@@ -313,9 +313,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   slab(VX0, VX1, 52, 56); walk(BX0, BX1, 52, 56);                                           // shop frontage
   slab(VX0, VX1, 66, 80); walk(BX0, BX1, 66, 76);                                           // day row (stalls/sign zone z 76..80 not walkable)
   // kerb edges (light strips on the road-facing sides)
-  const kerbX = (x0, x1, z) => B.box(M.kerb, (x0 + x1) / 2, SW / 2 + 0.005, z, x1 - x0, SW + 0.01, 0.2);
+  const kerbX = (x0, x1, z) => B.box(M.kerb, (x0 + x1) / 2, SW / 2 + 0.015, z, x1 - x0, SW + 0.03, 0.3);
   kerbX(VX0, 58, 25.9); kerbX(70, VX1, 25.9); kerbX(VX0, VX1, 38.1); kerbX(VX0, VX1, 55.9); kerbX(VX0, VX1, 66.1);
-  B.box(M.kerb, 57.9, SW / 2 + 0.005, 1, 0.2, SW + 0.01, 42); B.box(M.kerb, 70.1, SW / 2 + 0.005, 1, 0.2, SW + 0.01, 42);
+  B.box(M.kerb, 57.9, SW / 2 + 0.015, 1, 0.2, SW + 0.03, 42); B.box(M.kerb, 70.1, SW / 2 + 0.015, 1, 0.2, SW + 0.03, 42);
 
   // ---------- road markings ----------
   const paintY = PAINT_Y;
