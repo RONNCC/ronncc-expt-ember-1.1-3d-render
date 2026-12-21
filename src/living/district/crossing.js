@@ -210,7 +210,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     pipe: std('pipe', 0x2a2c28, { roughness: 0.6, metalness: 0.3 }),      // cast-iron drainpipe
     pole: std('pole', 0x2e3436, { roughness: 0.5, metalness: 0.6 }),
     housing: std('housing', 0x14181a, { roughness: 0.6 }),
-    lampHead: std('lampHead', 0xffd9a0, { emissive: 0xffd9a0, emissiveIntensity: 1.6 }),
+    lampHead: std('lampHead', 0xffd9a0, { emissive: 0xffd9a0, emissiveIntensity: 0.9 }),
     mouth: std('mouth', 0x050607, { roughness: 1 }),
     trunk: std('trunk', 0x3b2f24),
     leaf: std('leaf', 0x2f4a32, { roughness: 0.95 }),
