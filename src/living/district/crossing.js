@@ -591,8 +591,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   SB.cyl(darkWood, -1.4, 1.6, 1.28, 0.06, 3.2); SB.cyl(darkWood, 1.4, 1.6, 1.28, 0.06, 3.2);
   SB.box(std('shutter', 0x7d8a8c, { metalness: 0.65, roughness: 0.45 }), 0, 2.95, 1.42, 2.2, 0.36, 0.3); // rolled-up shutter
   const clockMat = std('clockFace', 0xefe3c8, { emissive: 0xefe3c8, emissiveIntensity: 0.25 });
-  SB.cyl(std('clockRim', 0x8a6d2f, { metalness: 0.8, roughness: 0.35 }), -1.9, 3.02, 1.45, 0.3, 0.08, 0, Math.PI / 2);
-  SB.cyl(clockMat, -1.9, 3.02, 1.5, 0.26, 0.06, 0, Math.PI / 2);
+  SB.cyl(std('clockRim', 0x8a6d2f, { metalness: 0.8, roughness: 0.35 }), -1.9, 2.82, 1.45, 0.26, 0.08, 0, Math.PI / 2);
+  SB.cyl(clockMat, -1.9, 2.82, 1.5, 0.22, 0.06, 0, Math.PI / 2);
   // left neighbour green awning (德昌茶莊)
   SB.box(M.awnGreen, -11.5, 3.3, 0.6, 6.4, 0.1, 1.8, 0, 0.35);
   SB.flush(shop, 'shop.wingkee');
