@@ -791,10 +791,10 @@ export function createView(THREE, district, meta) {
         sheen.position.set(rx - 0.122, y + h * 0.18, dz); sheen.rotation.set(0, -Math.PI / 2, 0.45); g.add(sheen);
         // seated passengers: torso + head on the seat band, low contrast and at varying
         // x/height per bay so the windows do not repeat
-        for (const [off, v] of (k === 1 ? [[0.02, 0.86]] : [[-0.07, 1.06], [0.06, 0.76]])) {
-          const vv = v * (y < 2.7 ? 1 : 0.92), yy = y - h / 2 + 0.3 * vv, pz = dz + off;
-          box(g, 0.02, 0.34 * vv, 0.34 * vv, paxSolid, rx - 0.132, yy, pz); // shoulders
-          box(g, 0.02, 0.15 * vv, 0.15 * vv, paxSolid, rx - 0.132, yy + 0.2 * vv, pz); // head, overlapped into the shoulders
+        for (const [off, v] of (k === 1 ? [[0.02, 0.78]] : k === 2 ? [[0.05, 0.66]] : [[-0.07, 0.98], [0.08, 0.62]])) {
+          const vv = v * (y < 2.7 ? 1 : 0.92), yy = y - h / 2 + 0.24 * vv, pz = dz + off;
+          box(g, 0.02, 0.3 * vv, 0.3 * vv, paxSolid, rx - 0.132, yy, pz); // shoulders
+          box(g, 0.02, 0.13 * vv, 0.13 * vv, paxSolid, rx - 0.132, yy + 0.17 * vv, pz); // head, overlapped into the shoulders
         }
       });
       for (const dz of [-W * 0.135, W * 0.135]) box(g, 0.05, h + 0.14, 0.06, cream, rx - 0.125, y, dz); // mullions span the full band
