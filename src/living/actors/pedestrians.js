@@ -667,7 +667,7 @@ export function createView(THREE, district, tapeMeta) {
     }
     const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat); t.needsUpdate = true; return t;
   })();
-  const blobMat = new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.42, depthWrite: false, alphaMap: blobTex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const blobMat = new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.55, depthWrite: false, alphaMap: blobTex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat, n);
   blobs.name = 'ped_shadow';
   blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
