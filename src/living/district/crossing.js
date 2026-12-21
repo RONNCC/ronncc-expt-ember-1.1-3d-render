@@ -598,11 +598,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const wkCase = std('wkCase', 0x4a3d30, { metalness: 0.75, roughness: 0.28 });      // watch case / lugs
   const wkGlow = std('wkGlow', 0xc09a5e, { emissive: 0xb07a3a, emissiveIntensity: 0.5, metalness: 0.5, roughness: 0.35 }); // warm bezel
   const wkStrap = std('wkStrap', 0x2b2118, { roughness: 0.9 });                      // leather band
+  const strapMats = [wkStrap, std('wkStrapOx', 0x3c201a, { roughness: 0.85 }), std('wkStrapTan', 0x5c422a, { roughness: 0.92 })];
+  const wkBezelPale = std('wkBezelPale', 0xd9cbb2, { emissive: 0xa88a5c, emissiveIntensity: 0.4, metalness: 0.6, roughness: 0.3 });
   SB.box(watch[0], -3.4, 1.56, -0.32, 4.3, 0.05, 0.1);                              // upper riser
   SB.box(watch[0], -3.4, 0.79, -0.32, 4.3, 0.06, 0.12);                             // lower riser
   for (let i = 0; i < 8; i++) {
-    const row = i >> 2, x = -4.95 + (i % 4) * 1.05, y = row ? 1.08 : 1.86, z = -0.29;
-    const hv = hash(x, y), rc = row ? 0.155 + (hv % 5) * 0.007 : 0.175 + (hv % 3) * 0.009; // case sizes vary a little
+    // spacing and height jittered by hash: a perfect grid of identical objects reads as a texture, not a display
+    const row = i >> 2, x = -4.95 + (i % 4) * 1.05 + (hash(i, 3) % 3 - 1) * 0.055,
+      y = (row ? 1.08 : 1.86) + (hash(i, 7) % 3 - 1) * 0.02, z = -0.29;
+    const hv = hash(x, y), rc = row ? 0.148 + (hv % 7) * 0.008 : 0.168 + (hv % 5) * 0.009; // case sizes vary a little
+    const sm = strapMats[hash(i, 11) % 3], bz = hash(i, 13) % 2 ? wkGlow : wkBezelPale;
     const min = hv % 60, hr = hash(y, x) % 12 + min / 60, ma = (min / 60) * Math.PI * 2, ha = (hr / 12) * Math.PI * 2;
     const sa = (hash(x, y, 7) % 60) / 60 * Math.PI * 2;
     // stepped plinth instead of one identical stick: wide base, narrow column, dark mount block, felt pad
@@ -610,13 +615,17 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     SB.box(darkWood, x, y - 0.29, z + 0.02, 0.13, 0.12, 0.1);
     SB.box(watch[0], x, y - 0.2, z + 0.02, 0.09, 0.09, 0.07);
     if (row) SB.box(watch[0], x, y - rc - 0.14, z + 0.01, 0.17, 0.03, 0.1);          // velvet pad
-    // the watch itself: strap stubs, lugs, crown, case, warm bezel, dial, ticks, three hands
-    SB.box(wkStrap, x, y + rc + 0.07, z + 0.015, 0.075, 0.1, 0.035);
-    SB.box(wkStrap, x, y - rc - 0.06, z + 0.015, 0.075, 0.08, 0.035);
+    // the watch itself: lugs, crown, case, bezel, dial, ticks, three hands, and a leather strap that runs behind
+    // the case and tapers away top and bottom (a dial on a bare plinth reads as a wall clock, not a watch)
+    SB.box(sm, x, y + rc + 0.085, z + 0.02, rc * 0.88, 0.11, 0.028);                  // upper strap, wide at the lugs
+    SB.box(sm, x, y + rc + 0.175, z + 0.02, rc * 0.62, 0.09, 0.026);                  // upper strap taper
+    SB.box(sm, x, y - rc - 0.085, z + 0.02, rc * 0.88, 0.11, 0.028);                  // lower strap
+    SB.box(sm, x, y - rc - 0.175, z + 0.02, rc * 0.6, 0.1, 0.026);                    // lower strap taper
+    SB.box(watch[1], x, y - rc - 0.235, z + 0.036, 0.026, 0.022, 0.01);               // buckle
     for (const e of [-1, 1]) SB.box(wkCase, x + e * rc * 0.45, y + rc + 0.005, z + 0.02, 0.035, 0.045, 0.035); // lugs
     SB.cyl(watch[1], x, y + rc + 0.04, z + 0.02, 0.014, 0.025);                      // crown
     SB.cylF(wkCase, x, y, z + 0.02, rc, 0.075, 0, Math.PI / 2);                      // case body
-    SB.cylF(wkGlow, x, y, z + 0.062, rc * 0.93, 0.022, 0, Math.PI / 2);              // warm bezel ring
+    SB.cylF(bz, x, y, z + 0.062, rc * 0.93, 0.022, 0, Math.PI / 2);                   // bezel ring
     SB.cylF(dial, x, y, z + 0.075, rc * 0.78, 0.014, 0, Math.PI / 2);                // dial face
     for (let k = 0; k < 12; k++) {                                                  // hour ticks
       const ta = k * Math.PI / 6;
@@ -638,8 +647,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   SB.box(jamb, -1.0, 1.55, 1.32, 0.1, 3.1, 0.16); SB.box(jamb, 1.0, 1.55, 1.32, 0.1, 3.1, 0.16); SB.box(jamb, 0, 3.1, 1.32, 2.1, 0.1, 0.16);
   SB.sphere(std('handle', 0xb89858, { metalness: 0.8, roughness: 0.3 }), 0.72, 1.5, 1.34, 0.06);
   SB.box(darkWood, 0, 3.25, 0.35, 5, 0.12, 2.2);                                     // porch roof
+  // Canopy structure: from the dolly's low angle only the FRONT of the porch roof is visible (the rolled shutter
+  // hides the soffit), so a bare box reads as a lid. Painted fascia with a gold bead, rafter tails proud of it,
+  // pale joists under the soffit for higher angles, corbels at the ends.
+  for (let i = -2; i <= 2; i++) SB.box(jamb, i * 1.05, 3.16, 0.35, 0.065, 0.06, 2.1);
+  SB.box(M.trim, 0, 3.18, 1.45, 5.0, 0.16, 0.1);                                     // fascia board
+  SB.box(watch[1], 0, 3.09, 1.46, 5.0, 0.02, 0.102);                                 // gold bead along its bottom
+  for (let i = -2; i <= 2; i++) SB.box(jamb, i * 0.98, 3.02, 1.56, 0.09, 0.14, 0.16); // rafter tails
+  for (const e of [-1, 1]) SB.box(darkWood, e * 1.9, 3.05, 1.4, 0.07, 0.28, 0.07, 0, 0, e * 0.5); // corner corbels
   SB.cyl(darkWood, -1.4, 1.6, 1.28, 0.06, 3.2); SB.cyl(darkWood, 1.4, 1.6, 1.28, 0.06, 3.2);
-  SB.box(std('shutter', 0x7d8a8c, { metalness: 0.65, roughness: 0.45 }), 0, 2.95, 1.42, 2.2, 0.36, 0.3); // rolled-up shutter
+  SB.box(std('shutter', 0x7d8a8c, { metalness: 0.65, roughness: 0.45 }), 0, 2.95, 1.32, 2.2, 0.36, 0.3); // rolled-up shutter, recessed under the canopy
   const clockMat = std('clockFace', 0xefe3c8, { emissive: 0xefe3c8, emissiveIntensity: 0.25 });
   const clockRim = std('clockRim', 0x8a6d2f, { metalness: 0.8, roughness: 0.35 });
   // porch clock used to be a bare white disc floating by the door: hang it from the porch eave on a rod and
@@ -658,37 +675,36 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // Hanging blade signs over the pavement: the swinging panels are props (actors/props.js) hung at
   // x 12/16/20/24, z 52.7, y 2.8 from a bare rod. Give each a proper wall bracket (arm, rosette,
   // diagonal brace) and a street-facing printed plate at the arm end, so nothing hangs unsupported.
-  const hangFace = (name, base, fg, glow) => textMat(THREE, name, 192, 128, base, glow, (c, w, h) => {
-    c.fillStyle = `#${base.toString(16).padStart(6, '0')}`; c.fillRect(0, 0, w, h);
-    c.strokeStyle = fg; c.lineWidth = 7; c.strokeRect(8, 8, w - 16, h - 16);
-    c.fillStyle = fg;
-    for (let k = 0; k < 3; k++) {                                                     // abstract sign strokes
-      const gx = w * (0.26 + k * 0.24), gy = h * 0.42, s = 26 - k * 3;
-      c.fillRect(gx - s / 2, gy - s / 2, s, 5); c.fillRect(gx - s / 2, gy + s / 2 - 5, s, 5);
-      c.fillRect(gx - 2, gy - s / 2, 5, s); c.fillRect(gx - s / 3, gy - 2, s / 1.5, 4);
-    }
-    c.fillRect(w * 0.2, h * 0.76, w * 0.6, 4);
-  });
-  const hangMats = [hangFace('wkHangCream', 0x233026, '#efe3c8', false), hangFace('wkHangRed', 0x7e1d18, '#f2d492', true)];
-  for (const [lx, mi] of [[-6.4, 0], [-2.4, 1], [1.6, 0], [5.6, 1]]) {
-    SB.box(M.pole, lx, 3.15, 0.45, 0.05, 0.05, 1.62);                                 // arm out of the wall
-    SB.box(watch[1], lx, 3.15, -0.32, 0.16, 0.16, 0.06);                              // wall rosette
-    SB.box(M.pole, lx, 2.96, 0.1, 0.03, 0.03, 0.85, 0, -0.38);                        // diagonal brace
-    SB.box(M.pole, lx, 3.05, 1.24, 0.04, 0.2, 0.04);                                  // drop rod
-    SB.box(M.pole, lx, 3.1, 1.26, 1.0, 0.04, 0.05);                                   // top rail
-    for (const e of [-1, 1]) SB.cyl(watch[1], lx + e * 0.42, 3.07, 1.26, 0.012, 0.05);
-    SB.box(hangMats[mi], lx, 2.78, 1.26, 0.98, 0.64, 0.05);                           // street-facing plate
-    SB.box(M.pole, lx, 2.44, 1.26, 1.0, 0.03, 0.05);                                  // bottom frame edge
+  // Real characters, not abstract stroke marks: three identical 王-shaped blobs next to the hero fascia read as
+  // placeholder texture. Every glyph here is in the wk-sign subset; the words are the street's own trades.
+  const hangPlate = (name, text, fg, bg, glow) => textMat(THREE, name, 192, 128, parseInt(bg.slice(1), 16), glow,
+    signText(text, fg, bg));
+  const hangMats = [
+    hangPlate('wkHangTea', '涼茶', '#efe3c8', '#233026', false),
+    hangPlate('wkHangWatch', '鐘錶', '#f2d492', '#7e1d18', true),
+    hangPlate('wkHangShop', '錶行', '#efe3c8', '#233026', false),
+    hangPlate('wkHangFix', '修理', '#f2d492', '#7e1d18', true),
+  ];
+  for (const [lx, mi] of [[-6.4, 0], [-2.4, 1], [1.6, 2], [5.6, 3]]) {
+    SB.box(M.pole, lx, 3.2, 0.45, 0.05, 0.05, 1.7);                                   // arm out of the wall
+    SB.box(watch[1], lx, 3.2, -0.32, 0.16, 0.16, 0.06);                               // wall rosette
+    SB.box(M.pole, lx, 3.02, 0.1, 0.03, 0.03, 0.9, 0, -0.38);                         // diagonal brace
+    for (const e of [-1, 1]) SB.cyl(watch[1], lx + e * 0.34, 3.17, 1.24, 0.012, 0.06); // hanger rods: arm to plate top
+    SB.box(darkWood, lx, 2.82, 1.24, 1.04, 0.66, 0.05);                               // plate frame
+    SB.box(hangMats[mi], lx, 2.82, 1.272, 0.96, 0.58, 0.012);                         // printed face, proud of the frame
   }
   // left neighbour green awning (德昌茶莊)
   SB.box(M.awnGreen, -11.5, 3.3, 0.6, 6.4, 0.1, 1.8, 0, 0.35);
+  // standoffs behind the tea-shop fascia: it now hangs 0.24 m proud of the wall so no sill or string course
+  // crosses its glyphs (the grey bar through 茶), and a board that far out needs something holding it up
+  for (const sx of [-14.1, -11.5, -8.9]) SB.box(M.pole, sx, 4.1, 0.22, 0.09, 0.09, 0.36);
   SB.flush(shop, 'shop.wingkee');
   const signs = [
     ['wkSign', 2048, 400, 0x1e2b24, true, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.95, -0.25 + 0.13, 0],
     // x 7.4, not 6.1: a swinging prop sign on the pavement hid the middle characters from tram-tele
     ['wkVert', 160, 640, 0x7e1d18, true, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 7.4, 3.4, 1.42, 0],
     ['wkHouse', 128, 96, 0x26302a, false, signText('63', '#e8dcc0', '#26302a'), 0.55, 0.42, 2.6, 2.9, -0.1, 0],
-    ['dechang', 512, 160, 0x234534, false, signText('德昌茶莊', '#e8dcc0', '#234534'), 5.6, 1.1, -11.5, 4.1, 0.1, 0],
+    ['dechang', 512, 160, 0x234534, false, signText('德昌茶莊', '#e8dcc0', '#234534'), 5.6, 1.1, -11.5, 4.1, 0.34, 0],
   ];
   // ---------- named signs elsewhere (legacy S5/S10 names; text only in browser) ----------
   const dayNames = ['永泰紙鋪', '南華茶莊', '永興綢緞莊', '廣生油行', '陳記染號', '蓮香餅家'];
