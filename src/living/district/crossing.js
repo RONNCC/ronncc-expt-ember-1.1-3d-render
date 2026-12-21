@@ -109,7 +109,7 @@ function signText(text, fg, bg, vertical, sub) {
         c.font = `700 ${px}px ${family}`; c.letterSpacing = '0px';
         const base = c.measureText(s).width, gap = Math.max(0, w * 0.9 - base) / s.length;
         c.letterSpacing = `${gap}px`;
-        c.fillText(s, w / 2 - gap / 2, y); // the trailing gap after the last glyph is counted in the centred width
+        c.fillText(s, w / 2, y); // letterSpacing adds gap after every glyph, so the visual centre is w/2, not w/2 - gap/2
       };
       line(text, h * 0.34, Math.min(h * 0.5, w / text.length / 1.2), CJK);
       line(sub, h * 0.76, Math.min(h * 0.22, w / sub.length / 0.8), 'Georgia,serif');
@@ -597,7 +597,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   SB.box(M.awnGreen, -11.5, 3.3, 0.6, 6.4, 0.1, 1.8, 0, 0.35);
   SB.flush(shop, 'shop.wingkee');
   const signs = [
-    ['wkSign', 2048, 400, 0x1e2b24, true, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.35, -0.25 + 0.13, 0],
+    ['wkSign', 2048, 400, 0x1e2b24, true, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.95, -0.25 + 0.13, 0],
     // x 7.4, not 6.1: a swinging prop sign on the pavement hid the middle characters from tram-tele
     ['wkVert', 160, 640, 0x7e1d18, true, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 7.4, 3.4, 1.42, 0],
     ['wkHouse', 128, 96, 0x26302a, false, signText('63', '#e8dcc0', '#26302a'), 0.55, 0.42, 2.6, 2.9, -0.1, 0],
