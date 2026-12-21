@@ -651,8 +651,11 @@ export function createView(THREE, district, tapeMeta) {
     shoe: foot(0.095, 0.055, 0.17), // low shoe: sole on the ankle plane, toe forward (local +z)
     canopy: new THREE.ConeGeometry(0.55, 0.28, 8, 1, true),
     // 0.97: the shaft starts 0.22 below the grip and the canopy apex is 0.76 above it; 1 m poked a black nub through the apex
-    shaft: new THREE.CylinderGeometry(0.012, 0.012, 0.97, 4).translate(0, 0.485, 0),
-    hand: bevel(soft(new THREE.BoxGeometry(0.082, 0.11, 0.084, 2, 1, 2), 0.8), 0.3, [1, -1]), // rounded fist: the shaft passes through it
+    // 0.005 (10 mm across): a real umbrella shaft; at 0.012 it rendered as a ~30 px silver pole at 4K
+    shaft: new THREE.CylinderGeometry(0.005, 0.005, 0.97, 6).translate(0, 0.485, 0),
+    // fist: a ball with the forearm's wrist section (half-width 0.033) as radius, so the sleeve ends in a hand
+    // wrapping the shaft instead of a wider cuff box; taller than wide, like a closed fist
+    hand: new THREE.SphereGeometry(0.036, 8, 6).scale(1, 1.2, 1),
   };
   const mk = (geo, name, count, mat) => {
     // emissive floor: coat/pants albedos (sRGB luma 26..111) crush to near-black under the night rig
@@ -679,7 +682,10 @@ export function createView(THREE, district, tapeMeta) {
     canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.4, metalness: 0.6, emissive: 0x2a2f36 })),
     // inner shell: the open cone's back faces caught the shopfront light as a lit pink plane. Outer mesh draws
     // FrontSide only, this one BackSide only, so the underside is shaded cloth and no surface draws twice.
-    canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshStandardMaterial({ color: 0x1a0e0c, roughness: 0.9, flatShading: true, side: THREE.BackSide })),
+    // Unlit on purpose: the underside faces down, so no streetlight reaches it and a lit material rendered it
+    // solid black - it read as a hole, not a canopy. Its per-instance colour is the umbrella colour at half
+    // brightness, so the red hero reads red from below while the dark umbrellas stay dark.
+    canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshBasicMaterial({ side: THREE.BackSide })),
     // white base so the per-instance skin colour is the tone shown
     // the fist is a small part often in the body's own shadow: a faint emissive floor keeps it from
     // going black at 8-10 m, where it is the only cue that the pole is held and not mounted
@@ -734,6 +740,7 @@ export function createView(THREE, district, tapeMeta) {
     for (const j of [4, 5, 6, 7]) meshes.joint.setColorAt(JOINTS * i + j, coat());
     meshes.joint.setColorAt(JOINTS * i + 8, col.setHex(SKIN[k]));
     meshes.canopy.setColorAt(i, col.setHex(UMBRELLA[k]));
+    meshes.canopyIn.setColorAt(i, col.multiplyScalar(0.5)); // underside: same cloth, half brightness, unlit
   };
 
   const root = new THREE.Matrix4(), local = new THREE.Matrix4(), out = new THREE.Matrix4();
@@ -865,7 +872,7 @@ export function createView(THREE, district, tapeMeta) {
       meshes.joint.setMatrixAt(JOINTS * i + 8, zero); // one wrist cap per ped: only the hold hand gets it
       for (const side of [0, 1]) {
         const shX = side ? SHOULDER_X : -SHOULDER_X, shY = 1.42 + ub;
-        const asw = (side ? 1 : -1) * Math.sin(phase) * amp * 1.15 + sag;
+        const asw = (side ? 1 : -1) * Math.sin(phase) * amp * 1.5 + sag;
         if (umbrella > 0.5 && side === 1) {
           // hold: elbow low and out, forearm rising to a fist that clears the torso, so the grip is
           // readable even from behind; the shaft leans in over the head and the fist is exactly ON it
@@ -885,12 +892,12 @@ export function createView(THREE, district, tapeMeta) {
           part(meshes.canopyIn, i, hx - 0.71 * sinT, hy + 0.71 * cosT, hz, 0, tilt); // dark inner shell over the back faces
         } else {
           // free arm: upper arm hangs with the swing, the elbow bends, the forearm follows through
-          const ex = shX + (side ? 0.02 : -0.02) + asw * 0.05;
+          const ex = shX + (side ? 0.02 : -0.02) + asw * 0.06;
           const ey = 1.14 + ub;
-          const ez = 0.02 + Math.max(-0.12, Math.min(0.12, asw)) * 0.5;
+          const ez = 0.02 + Math.max(-0.2, Math.min(0.2, asw)) * 0.55;
           seg(meshes.arm, 2 * i + side, shX, shY, 0, ex, ey, ez, 0.62);
           ball(JOINTS * i + 6 + side, ex, ey, ez, JOINT_R.elbow);
-          const hx = ex + asw * 0.1, hy2 = ey - 0.25, hz = ez + 0.06 + Math.abs(asw) * 0.1;
+          const hx = ex + asw * 0.1, hy2 = ey - 0.25, hz = ez + 0.06 + asw * 0.12;
           seg(meshes.forearm, 2 * i + side, ex, ey, ez, hx, hy2, hz, 0.38);
           part(meshes.hand, 2 * i + side, hx, hy2, hz);
         }
