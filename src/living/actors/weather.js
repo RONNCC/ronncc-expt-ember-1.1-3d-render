@@ -68,10 +68,10 @@ const puddleAlpha = (x, y) => {
   return e <= 0 ? 0 : e * e * (3 - 2 * e); // smoothstep-ish feather, wide soft rim
 };
 // Splash ring alpha: gaussian about the ring radius (uv radius 0.35..0.5 on the ring geometry).
-// Thin band: a wide gaussian reads as a thick opaque blob when a foreground ring is magnified.
+// Soft band: a hard thin edge aliases into a stamped O at 4K, a wider gaussian reads as water.
 const ringAlpha = (x, y) => {
   const d = Math.hypot(x - 0.5, y - 0.5);
-  return Math.exp(-(((d - 0.44) / 0.015) ** 2)) * 0.45;
+  return Math.exp(-(((d - 0.44) / 0.02) ** 2)) * 0.5;
 };
 
 export function weatherAt(seed, t, gusts = gustTable(seed)) {
@@ -138,6 +138,8 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
 
   // Splash rings: a faint blurred ring, not a stamped O. One in three sites, a gaussian
   // alpha instead of a hard outline, and low opacity: rain freckle, not painted decals.
+  // Each site splashes on its own seeded cycle (see apply): life, max radius and phase
+  // vary per site, and a fifth of the instances re-splash an earlier site as an echo ring.
   const ringN = Math.round(splashCount / 3);
   const ringGeo = new THREE.PlaneGeometry(0.24, 0.24).rotateX(-Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x8fa3b5, transparent: true, opacity: 0.06, depthWrite: false, alphaMap: alphaTex(THREE, 128, ringAlpha) });
@@ -145,6 +147,16 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
   rings.name = 'splashes'; rings.frustumCulled = false; rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(rings);
   const splashSites = walkPoints(district, ringN, seed ^ 0x51);
+
+  // Splash crowns: a tiny open cone that pops up with the ring's birth and is gone in the
+  // first fifth of its life - the droplet the flat ring alone cannot show. One per few
+  // sites, sharing the ring's life/phase so the two read as one splash.
+  const crownN = Math.round(ringN / 4);
+  const crownGeo = new THREE.CylinderGeometry(0.0025, 0.011, 0.028, 4, 1, true);
+  const crownMat = new THREE.MeshBasicMaterial({ color: 0x9fb4c6, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide });
+  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, crownN);
+  crowns.name = 'splash_crowns'; crowns.frustumCulled = false; crowns.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(crowns);
 
   // Puddles: feathered irregular wet patches (alpha-mapped, not hard discs); ripples via an
   // animated normal-ish vertex wobble in the shader time uniform.
@@ -170,7 +182,7 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
   }
 
   const view = {
-    group, drops, rings, puddles,
+    group, drops, rings, crowns, puddles,
     wetness: 0, rain: 0, wind: [0, 0],
     // Other views read these to drive road/sidewalk materials.
     wetRoad: { roughnessMul: 1, colorMul: 1 },
@@ -221,18 +233,46 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
       // Drizzle, not stars: keep streaks faint and cool against the black sky.
       dropMat.opacity = 0.07 + 0.13 * rain;
 
-      // Splash rings: 0.3 s life, growing from a dot; phase seeded per site.
-      // r = f*(a + b*f): zero at spawn (a dot, not a pop) and capped at ~1.8 base
-      // radii (~0.12 m world) so rings never grow into decals. Pure f(seed, i, t).
-      const life = 0.3, activeS = Math.round(ringN * rain);
+      // Splash rings: each site splashes on its own seeded cycle - life 0.22..0.38 s,
+      // max radius 0.45..1.3 base radii, phase offset - then rests before the next.
+      // The ring grows from a dot and fades in and out over its life via per-instance
+      // colour (a constant-opacity ring pops in and out like a decal); a fifth of the
+      // instances are echo rings re-splashing an earlier site, smaller and behind it.
+      // Pure f(seed, i, t): seek-safe.
+      const echoN = Math.round(ringN * 0.2), activeS = Math.round(ringN * rain);
+      const DUTY = 0.62; // fraction of a cycle a splash is visible; the rest is the gap
       for (let i = 0; i < ringN; i++) {
-        const f = ((t / life + hashUnit(seed, i, 90)) % 1 + 1) % 1;
-        const r = i < activeS ? f * (0.6 + 1.2 * f) : 0;
-        const [x, z] = splashSites[i];
+        const echo = i >= ringN - echoN, src = echo ? i - (ringN - echoN) : i;
+        const [x, z] = splashSites[src];
+        let r = 0, b = 0;
+        if (i < activeS) {
+          const life = 0.22 + hashUnit(seed, src, 91) * 0.16;
+          const ph = hashUnit(seed, src, 90) + (echo ? 0.4 : 0);
+          const f = ((t / life + ph) % 1 + 1) % 1, u = f / DUTY;
+          if (u < 1) {
+            const maxR = (0.45 + hashUnit(seed, src, 92) * 0.85) * (echo ? 0.55 : 1);
+            r = maxR * (0.08 + 0.92 * Math.pow(u, 0.6));
+            b = Math.pow(Math.sin(Math.PI * u), 1.5); // dot -> ring -> vanish, never a pop
+          }
+        }
         m4.makeScale(r, 1, r).setPosition(x, 0.015, z); rings.setMatrixAt(i, m4);
+        rings.setColorAt(i, col.setScalar(b));
+        if (i < crownN) {
+          const csrc = Math.floor((i * ringN) / crownN);
+          const [cx, cz] = splashSites[csrc];
+          const life = 0.22 + hashUnit(seed, csrc, 91) * 0.16;
+          const f = ((t / life + hashUnit(seed, csrc, 90)) % 1 + 1) % 1, u = f / DUTY;
+          const s = i < activeS && u < 0.3 ? 1 - u / 0.3 : 0;
+          m4.makeScale(s, s, s).setPosition(cx, 0.014 + 0.014 * s, cz); crowns.setMatrixAt(i, m4);
+          crowns.setColorAt(i, col.setScalar(s * s));
+        }
       }
       rings.instanceMatrix.needsUpdate = true;
-      ringMat.opacity = 0.06 * rain;
+      if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+      crowns.instanceMatrix.needsUpdate = true;
+      if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+      ringMat.opacity = 0.055 * rain;
+      crownMat.opacity = 0.05 * rain;
 
       rippleUniform.value = t;
       puddleMat.opacity = 0.6 * wet;
