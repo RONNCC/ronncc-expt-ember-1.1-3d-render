@@ -599,7 +599,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const signs = [
     ['wkSign', 2048, 400, 0x1e2b24, true, signText('永記鐘錶', '#d9b45c', '#1e2b24', false, 'WING KEE  WATCH CO.'), 11, 2.1, 0, 4.35, -0.25 + 0.13, 0],
     // x 7.4, not 6.1: a swinging prop sign on the pavement hid the middle characters from tram-tele
-    ['wkVert', 160, 640, 0x7e1d18, true, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 7.4, 3.4, 0.2, 0],
+    ['wkVert', 160, 640, 0x7e1d18, true, signText('專修各國鐘錶', '#f2d492', '#7e1d18', true), 0.7, 3.4, 7.4, 3.4, 1.42, 0],
     ['wkHouse', 128, 96, 0x26302a, false, signText('63', '#e8dcc0', '#26302a'), 0.55, 0.42, 2.6, 2.9, -0.1, 0],
     ['dechang', 512, 160, 0x234534, false, signText('德昌茶莊', '#e8dcc0', '#234534'), 5.6, 1.1, -11.5, 4.1, 0.1, 0],
   ];
