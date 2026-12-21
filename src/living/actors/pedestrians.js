@@ -554,6 +554,21 @@ export function createView(THREE, district, tapeMeta) {
     g.computeVertexNormals();
     return g;
   };
+  // soften a box section toward its inscribed ellipse by f (0 keeps the flat box, 1 is a full ellipse):
+  // a coat with a curved back instead of a flat panel, without losing the shoulder width
+  const soft = (g, f = 0.7) => {
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z);
+      if (r < 1e-6) continue;
+      const m = Math.max(Math.abs(x), Math.abs(z)) / r, k = 1 + (m - 1) * f;
+      pos.setX(i, x * k);
+      pos.setZ(i, z * k);
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+    return g;
+  };
   // pull an octagonal box section's corners onto its inscribed ellipse: a rounded limb cross-section
   const round = (g) => {
     const pos = g.attributes.position;
@@ -568,6 +583,19 @@ export function createView(THREE, district, tapeMeta) {
     return g;
   };
   const DISTAL = [-1]; // hanging parts pivot at the top: only the far end is rounded, the top stays flush
+  // foot: a low shoe, sole flat on y=0, toe narrowed and lowered toward the front, heel full width,
+  // so it reads as a foot at the end of the shin instead of a brick under it
+  const foot = (w, h, l) => {
+    const g = new THREE.BoxGeometry(w, h, l, 2, 1, 3).translate(0, h / 2, 0), pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const u = Math.max(0, pos.getZ(i) / (l / 2)); // 0 heel .. 1 toe
+      pos.setX(i, pos.getX(i) * (1 - 0.4 * u * u));
+      if (pos.getY(i) > h * 0.6) pos.setY(i, h - (h - pos.getY(i)) * (1 + 0.55 * u));
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+    return g;
+  };
   const headGeo = new THREE.SphereGeometry(HEAD_R.x, 8, 6).scale(1, HEAD_R.y / HEAD_R.x, HEAD_R.z / HEAD_R.x); // round head, slightly egg-shaped
   // face features seated on the faceted head: each patch's z is the head surface (ray hit) + 3 mm, so no point
   // floats or sinks. Two eyes and a mouth read as a face at close range, where one bar read as a blindfold.
@@ -595,10 +623,12 @@ export function createView(THREE, district, tapeMeta) {
     return out;
   };
   const parts = {
-    torso: bevel(taper(new THREE.BoxGeometry(0.36, 0.6, 0.22, 1, 3, 1), 1.22, 1.05, 0.72, 0.8), 0.12, [1]), // shoulder 0.39 m -> waist 0.26 m, chamfered shoulder line
+    torso: bevel(taper(soft(new THREE.BoxGeometry(0.36, 0.6, 0.22, 1, 3, 1)), 1.22, 1.05, 0.72, 0.8), 0.12, [1]), // shoulder 0.39 m -> waist 0.26 m, chamfered shoulder line, curved back
     // coat hem / pelvis: sits under the torso's waist ring and flares past a hip ball's reach (0.09 + 0.078),
     // so the hip seam is covered from every side, not just below: no open hip at any gait phase
-    pelvis: bevel(taper(new THREE.BoxGeometry(0.38, 0.2, 0.24, 1, 1, 1), 0.78, 0.8, 1, 1), 0.1, [-1]),
+    pelvis: bevel(taper(soft(new THREE.BoxGeometry(0.38, 0.2, 0.24, 1, 1, 1)), 0.78, 0.8, 1, 1), 0.1, [-1]),
+    // collar: a flared ring at the coat's top edge, so the neck grows out of a garment instead of a stub
+    collar: new THREE.CylinderGeometry(0.1, 0.125, 0.06, 10),
     head: headGeo,
     neck: new THREE.CylinderGeometry(NECK_R * 0.75, NECK_R * 1.1, 0.2, 8),
     // shoulder fillet: a half-ellipsoid over each top corner of the torso, so the shoulder line rolls
@@ -608,7 +638,7 @@ export function createView(THREE, district, tapeMeta) {
     shoulder: new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.066, 0.055, 0.11),
     // hair/cap are shells 10% outside the head ellipsoid: a surface level with the head z-fights on it every frame
     hair: headShell(8, 5),
-    hat: headShell(8, 4, 0.36),
+    hat: headShell(8, 4, 0.43),
     face: seatedBar(),
     joint: new THREE.SphereGeometry(1, 8, 6), // unit ball, scaled per joint: caps the hip/knee/shoulder/elbow seam at every gait phase
     // sleeves taper along their length: thigh 0.151 -> 0.124 at the knee, shin 0.124 -> 0.097 at the ankle,
@@ -618,11 +648,11 @@ export function createView(THREE, district, tapeMeta) {
     shin: hang(round(bevel(taper(new THREE.BoxGeometry(0.124, 0.4, 0.124, 2, 1, 2), 1, 1, 0.78, 0.78), 0.25, DISTAL)), 0.4),
     arm: hang(round(bevel(taper(new THREE.BoxGeometry(0.1, 0.62, 0.1, 2, 1, 2), 1, 1, 0.82, 0.82), 0.25, DISTAL)), 0.62),
     forearm: hang(round(bevel(taper(new THREE.BoxGeometry(0.082, 0.38, 0.082, 2, 1, 2), 1, 1, 0.8, 0.8), 0.25, DISTAL)), 0.38),
-    shoe: new THREE.BoxGeometry(0.115, 0.09, 0.24, 2, 1, 2).translate(0, 0, 0.035), // centred block, toe forward
+    shoe: foot(0.095, 0.055, 0.17), // low shoe: sole on the ankle plane, toe forward (local +z)
     canopy: new THREE.ConeGeometry(0.55, 0.28, 8, 1, true),
     // 0.97: the shaft starts 0.22 below the grip and the canopy apex is 0.76 above it; 1 m poked a black nub through the apex
     shaft: new THREE.CylinderGeometry(0.012, 0.012, 0.97, 4).translate(0, 0.485, 0),
-    hand: new THREE.SphereGeometry(0.048, 6, 4), // rounded fist at the wrist; the shaft passes through it
+    hand: bevel(soft(new THREE.BoxGeometry(0.082, 0.11, 0.084, 2, 1, 2), 0.8), 0.3, [1, -1]), // rounded fist: the shaft passes through it
   };
   const mk = (geo, name, count, mat) => {
     // emissive floor: coat/pants albedos (sRGB luma 26..111) crush to near-black under the night rig
@@ -639,7 +669,7 @@ export function createView(THREE, district, tapeMeta) {
   // under a streetlight at 1 m) and matte, so no specular bead on a close head or fist
   const skinMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   const meshes = {
-    torso: mk(parts.torso, 'torso', n), pelvis: mk(parts.pelvis, 'pelvis', n), head: mk(parts.head, 'head', n, skinMat), neck: mk(parts.neck, 'neck', n, skinMat),
+    torso: mk(parts.torso, 'torso', n), pelvis: mk(parts.pelvis, 'pelvis', n), collar: mk(parts.collar, 'collar', n), head: mk(parts.head, 'head', n, skinMat), neck: mk(parts.neck, 'neck', n, skinMat),
     shoulder: mk(parts.shoulder, 'shoulder', n * 2),
     hair: mk(parts.hair, 'hair', n), hat: mk(parts.hat, 'hat', n),
     face: mk(parts.face, 'face', n, new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
@@ -651,7 +681,9 @@ export function createView(THREE, district, tapeMeta) {
     // FrontSide only, this one BackSide only, so the underside is shaded cloth and no surface draws twice.
     canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshStandardMaterial({ color: 0x1a0e0c, roughness: 0.9, flatShading: true, side: THREE.BackSide })),
     // white base so the per-instance skin colour is the tone shown
-    hand: mk(parts.hand, 'hand', n * 2, skinMat),
+    // the fist is a small part often in the body's own shadow: a faint emissive floor keeps it from
+    // going black at 8-10 m, where it is the only cue that the pole is held and not mounted
+    hand: mk(parts.hand, 'hand', n * 2, new THREE.MeshStandardMaterial({ roughness: 0.95, emissive: 0x10141a })),
   };
   // Foot contact shadows: one soft radial blob per walker, laid flat on the ground under the feet.
   // No shadow map (too costly with 80 dynamic bodies): a feathered dark plane reads as occlusion
@@ -686,6 +718,7 @@ export function createView(THREE, district, tapeMeta) {
     const k = ((v % COAT.length) + COAT.length) % COAT.length;
     const coat = () => col.setHex(COAT[k]).offsetHSL(0, 0, SHADE[i]);
     meshes.torso.setColorAt(i, coat()); meshes.pelvis.setColorAt(i, col);
+    meshes.collar.setColorAt(i, coat());
     meshes.arm.setColorAt(2 * i, col); meshes.arm.setColorAt(2 * i + 1, col);
     meshes.forearm.setColorAt(2 * i, col); meshes.forearm.setColorAt(2 * i + 1, col);
     meshes.shoe.setColorAt(2 * i, col.setHex(0x14151a)); meshes.shoe.setColorAt(2 * i + 1, col);
@@ -764,7 +797,7 @@ export function createView(THREE, district, tapeMeta) {
       // exponential approach keeps slow walkers articulated (a linear u/1.3 left companions with near-straight
       // legs sliding) and stays continuous at speed 0, so idle peds still stand.
       const u = 1 - Math.exp(-speed / 0.5);
-      const amp = 0.5 * u, kneeAmp = 0.75 * u;
+      const amp = 0.5 * u, kneeAmp = 0.9 * u;
       // idle life, a pure function of (tape time, a0): fades to nothing by walking pace so the gait is untouched.
       // a0 is frozen while standing, so it doubles as a per-ped phase and two bystanders never sway in step.
       const w = Math.exp(-((speed / 0.15) ** 2)), ip = phase * 7.3;
@@ -784,12 +817,16 @@ export function createView(THREE, district, tapeMeta) {
       const sag = w * 0.08 * Math.sin(1.0 * t + ip + 0.6); // loose arms drift with the shift
       // hips drop exactly as far as the spread stance leg shortens, so the planted foot stays on the ground
       const bob = -0.85 * (1 - Math.cos(amp * Math.sin(phase)));
+      const sway = 0.028 * Math.cos(phase) * u; // pelvis rides over the stance foot; the torso follows at 60%
       for (const side of [0, 1]) {
         const ph = phase + side * Math.PI;
-        const hipX = side ? 0.09 : -0.09, hipY = 0.85 + bob;
-        const thigh = amp * Math.sin(ph);
-        // eased flex: a squared raised cosine never reaches 0 (floor 0.06), so the knee never snaps straight
-        const knee = kneeAmp * (0.06 + 0.94 * (0.5 + 0.5 * Math.cos(ph + 1.8)) ** 2); // flex peaks mid-swing, min at contact
+        const hipX = (side ? 0.09 : -0.09) + sway, hipY = 0.85 + bob;
+        // idle: weight on one leg, the other knee relaxed and turned out, so a stander is never a mannequin
+        const thigh = amp * Math.sin(ph) + w * (side ? 0.045 : -0.02);
+        // knee: max flex just after toe-off (mid-swing, under the body), nearly straight at heel strike,
+        // and a floor so it never snaps straight. Asymmetric (cos^k), like a real swing.
+        const swingK = Math.max(0, Math.cos(ph - 0.35));
+        const knee = kneeAmp * (0.06 + 0.94 * swingK ** 1.5) + w * (side ? 0.16 : 0.05);
         const sx = Math.sin(thigh), cy = Math.cos(thigh);
         const kx = hipX, ky = hipY - 0.45 * cy, kz = 0.45 * sx;
         seg(meshes.leg, 2 * i + side, hipX, hipY, 0, kx, ky, kz, 0.45);
@@ -801,15 +838,16 @@ export function createView(THREE, district, tapeMeta) {
         const fx = kx, fy = ky - 0.4 * Math.cos(sa), fz = kz + 0.4 * Math.sin(sa);
         seg(meshes.shin, 2 * i + side, ax2, ay2, az2, fx, fy, fz, 0.4);
         // shoe rides the ankle, pitched a third of the shin's angle (-sa: Rx turns -Y onto (0,-cos,-sin)) and
-        // clamped, so it stays a foot: flat at contact, toe down in swing, never a peg-leg extension
-        part(meshes.shoe, 2 * i + side, fx, fy + 0.045, fz, Math.max(-0.35, Math.min(0.35, -sa * 0.35)), 0, 0);
+        // clamped, so it stays a foot: flat at contact, toe down in swing, never a peg-leg extension.
+        // Sole on the ankle plane, toe turned slightly out.
+        part(meshes.shoe, 2 * i + side, fx, fy, fz, Math.max(-0.35, Math.min(0.35, -sa * 0.35)), 0, side ? 0.12 : -0.12);
       }
-      const swing = Math.sin(phase + 0.35) * amp + sag; // arms lag the legs slightly, as a real swing does
       const ub = bob + breath; // chest-up parts breathe; hips stay put so the planted feet never lift
-      part(meshes.torso, i, 0, 1.15 + ub, 0, 0.04 * u, -0.03 * Math.sin(phase) * u + roll);
-      part(meshes.pelvis, i, shiftX, 0.875 + ub, 0); // hem hangs below the waist ring, over the hip line at HIP_Y; rides the idle shift
-      part(meshes.shoulder, 2 * i, -0.125, 1.43 + ub, 0);
-      part(meshes.shoulder, 2 * i + 1, 0.125, 1.43 + ub, 0);
+      part(meshes.torso, i, sway * 0.6, 1.15 + ub, 0, 0.04 * u, -0.03 * Math.sin(phase) * u + roll);
+      part(meshes.pelvis, i, shiftX + sway, 0.875 + ub, 0); // hem hangs below the waist ring, over the hip line at HIP_Y; rides the idle shift
+      part(meshes.collar, i, 0, 1.455 + ub, 0); // flared ring at the coat's top edge: the neck grows out of a garment
+      part(meshes.shoulder, 2 * i, -0.14, 1.43 + ub, 0);
+      part(meshes.shoulder, 2 * i + 1, 0.14, 1.43 + ub, 0);
       ball(JOINTS * i + 4, -SHOULDER_X, 1.42 + ub, 0, JOINT_R.shoulder);
       ball(JOINTS * i + 5, SHOULDER_X, 1.42 + ub, 0, JOINT_R.shoulder);
       part(meshes.neck, i, 0, 1.5 + ub, 0); // neck runs from the collar into the skull, so neither end floats
@@ -822,37 +860,42 @@ export function createView(THREE, district, tapeMeta) {
         part(meshes.hair, i, 0, 1.65 + ub, 0, -0.4, 0, look); // tilted back: hairline above the brow, nape covered
         meshes.hat.setMatrixAt(i, zero);
       }
-      // arm pivot sits inside the torso's shoulder half-width (0.193), so the arm's inner face is buried
-      // in the torso at every swing angle and no seam opens at the joint
-      part(meshes.arm, 2 * i, -SHOULDER_X, 1.42 + ub, 0, -swing * 0.8, -0.12);
-      if (umbrella > 0.5) {
-        // hold arm: shoulder -> elbow -> wrist; the fist sits on the wrist and the shaft runs through the fist
-        const ex = 0.28, ey = 1.13 + ub, ez = 0.04, hx = 0.17, hy = 1.52 + ub, hz = 0.06;
-        seg(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + ub, 0, ex, ey, ez, 0.62);
-        // start the forearm 3 cm up the upper arm, like the shin on the thigh, so the bent elbow has no notch
-        const ax = ex - SHOULDER_X, ay = ey - (1.42 + ub), al = Math.hypot(ax, ay, ez);
-        seg(meshes.forearm, 2 * i + 1, ex - (ax / al) * 0.03, ey - (ay / al) * 0.03, ez - (ez / al) * 0.03, hx, hy, hz, 0.38);
-        ball(JOINTS * i + 6, ex, ey, ez, JOINT_R.elbow);
-        part(meshes.hand, 2 * i + 1, hx, hy, hz);
-        ball(JOINTS * i + 8, hx, hy, hz, JOINT_R.wrist);
-        meshes.joint.setMatrixAt(JOINTS * i + 7, zero); // free arm is not posed while it holds the umbrella
-        meshes.hand.setMatrixAt(2 * i, zero);
-        part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
-        part(meshes.canopy, i, hx, hy + 0.62, hz);
-        part(meshes.canopyIn, i, hx, hy + 0.62, hz); // dark inner shell over the back faces
-      } else {
-        // free arm bends at the elbow like the hold arm: upper arm to the elbow, forearm forward
-        // from it, fist at the forearm's end. A straight stick with a ball on the end was the
-        // stiffest thing on a walker at close range.
-        const ex2 = SHOULDER_X - 0.03 + swing * 0.12, ey2 = 1.12 + ub, ez2 = 0.02;
-        seg(meshes.arm, 2 * i + 1, SHOULDER_X, 1.42 + ub, 0, ex2, ey2, ez2, 0.62);
-        ball(JOINTS * i + 6, ex2, ey2, ez2, JOINT_R.elbow);
-        const hx2 = ex2 + 0.02 + swing * 0.3, hy2 = ey2 - 0.3, hz2 = ez2 + 0.1;
-        seg(meshes.forearm, 2 * i, ex2, ey2, ez2, hx2, hy2, hz2, 0.38);
-        part(meshes.hand, 2 * i, hx2, hy2, hz2);
-        ball(JOINTS * i + 8, hx2, hy2, hz2, JOINT_R.wrist);
-        meshes.joint.setMatrixAt(JOINTS * i + 7, zero);
-        meshes.hand.setMatrixAt(2 * i + 1, zero); // hold fist not posed without an umbrella
+      // arms: both chains stay complete (shoulder -> elbow -> forearm -> hand) so no arm ends in a floating
+      // ball, and each arm swings opposite its own-side leg.
+      meshes.joint.setMatrixAt(JOINTS * i + 8, zero); // one wrist cap per ped: only the hold hand gets it
+      for (const side of [0, 1]) {
+        const shX = side ? SHOULDER_X : -SHOULDER_X, shY = 1.42 + ub;
+        const asw = (side ? 1 : -1) * Math.sin(phase) * amp * 1.15 + sag;
+        if (umbrella > 0.5 && side === 1) {
+          // hold: elbow low and out, forearm rising to a fist that clears the torso, so the grip is
+          // readable even from behind; the shaft leans in over the head and the fist is exactly ON it
+          const hx = 0.245, hz = 0.1, hy = 1.43 + ub, tilt = 0.16;
+          const sinT = Math.sin(tilt), cosT = Math.cos(tilt);
+          const ex = 0.3, ey = 1.14 + ub, ez = 0.03;
+          seg(meshes.arm, 2 * i + 1, shX, shY, 0, ex, ey, ez, 0.62);
+          // start the forearm 3 cm up the upper arm, like the shin on the thigh, so the bent elbow has no notch
+          const ax = ex - shX, ay = ey - shY, al = Math.hypot(ax, ay, ez) || 1;
+          seg(meshes.forearm, 2 * i + 1, ex - (ax / al) * 0.03, ey - (ay / al) * 0.03, ez - (ez / al) * 0.03, hx, hy, hz, 0.38);
+          ball(JOINTS * i + 7, ex, ey, ez, JOINT_R.elbow);
+          part(meshes.hand, 2 * i + 1, hx, hy, hz); // fist centred ON the shaft axis: the pole passes through it
+          ball(JOINTS * i + 8, hx, hy, hz, JOINT_R.wrist);
+          // handle 12 cm below the fist, pole up through the canopy apex; canopy centred on the same axis
+          part(meshes.shaft, i, hx + 0.12 * sinT, hy - 0.12 * cosT, hz, 0, tilt);
+          part(meshes.canopy, i, hx - 0.71 * sinT, hy + 0.71 * cosT, hz, 0, tilt);
+          part(meshes.canopyIn, i, hx - 0.71 * sinT, hy + 0.71 * cosT, hz, 0, tilt); // dark inner shell over the back faces
+        } else {
+          // free arm: upper arm hangs with the swing, the elbow bends, the forearm follows through
+          const ex = shX + (side ? 0.02 : -0.02) + asw * 0.05;
+          const ey = 1.14 + ub;
+          const ez = 0.02 + Math.max(-0.12, Math.min(0.12, asw)) * 0.5;
+          seg(meshes.arm, 2 * i + side, shX, shY, 0, ex, ey, ez, 0.62);
+          ball(JOINTS * i + 6 + side, ex, ey, ez, JOINT_R.elbow);
+          const hx = ex + asw * 0.1, hy2 = ey - 0.25, hz = ez + 0.06 + Math.abs(asw) * 0.1;
+          seg(meshes.forearm, 2 * i + side, ex, ey, ez, hx, hy2, hz, 0.38);
+          part(meshes.hand, 2 * i + side, hx, hy2, hz);
+        }
+      }
+      if (umbrella <= 0.5) {
         meshes.shaft.setMatrixAt(i, zero);
         meshes.canopy.setMatrixAt(i, zero);
         meshes.canopyIn.setMatrixAt(i, zero);
