@@ -593,10 +593,6 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const clockMat = std('clockFace', 0xefe3c8, { emissive: 0xefe3c8, emissiveIntensity: 0.25 });
   SB.cyl(std('clockRim', 0x8a6d2f, { metalness: 0.8, roughness: 0.35 }), -1.9, 3.02, 1.45, 0.3, 0.08, 0, Math.PI / 2);
   SB.cyl(clockMat, -1.9, 3.02, 1.5, 0.26, 0.06, 0, Math.PI / 2);
-  // bicycle leaning by the shop (static)
-  const bike = std('bike', 0x24382e, { metalness: 0.6, roughness: 0.4 });
-  SB.cyl(bike, -7.75, 0.34, 1.2, 0.34, 0.05, 0, Math.PI / 2); SB.cyl(bike, -6.65, 0.34, 1.2, 0.34, 0.05, 0, Math.PI / 2);
-  SB.box(bike, -7.2, 0.62, 1.2, 1.1, 0.05, 0.05);
   // left neighbour green awning (德昌茶莊)
   SB.box(M.awnGreen, -11.5, 3.3, 0.6, 6.4, 0.1, 1.8, 0, 0.35);
   SB.flush(shop, 'shop.wingkee');
@@ -623,7 +619,6 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   }
   collide(18.4, 2.7, 46.825, 7.5, 2.7, 4.825);                      // Wing Kee body
   collide(17.0, 1.6, 53.28, 0.08, 1.6, 0.08); collide(19.8, 1.6, 53.28, 0.08, 1.6, 0.08); // porch posts
-  collide(11.2, 0.5, 53.2, 0.8, 0.5, 0.15);                         // bicycle
 
   // Wing Kee's body was a bare tan box on its road (N) and plaza (E) faces; only the +z frontage was dressed.
   // Same vocabulary as the street rows: shop bays, awning, cornice with dentils, lit upper window row, a blade
