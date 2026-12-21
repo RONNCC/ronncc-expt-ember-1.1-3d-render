@@ -130,9 +130,11 @@ function makeMesh(THREE, type, variant) {
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.4), mat);
     base.position.y = -hy + 0.02; mesh.add(base);
   }
-  if (type === 'sign') { // hanging rod up to the hinge
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.1, 4), new THREE.MeshStandardMaterial({ color: 0x222222 }));
-    rod.position.y = hy + 0.05; mesh.add(rod);
+  if (type === 'sign') { // hanging rod up to the hinge; long enough to read against the wall at night
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 4), new THREE.MeshStandardMaterial({ color: 0x555b60, metalness: 0.6, roughness: 0.4 }));
+    rod.position.y = hy + 0.25; mesh.add(rod);
+    const hook = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.3), new THREE.MeshStandardMaterial({ color: 0x555b60, metalness: 0.6, roughness: 0.4 }));
+    hook.position.y = hy + 0.48; mesh.add(hook); // crossbar seated in the facade
   }
   mesh.castShadow = true; mesh.name = `prop-${type}`;
   return mesh;
