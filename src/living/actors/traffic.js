@@ -403,6 +403,7 @@ export function createView(THREE, district, meta) {
   const box = (parent, w, h, d, mat, x, y, z) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m;
   };
+  const _v = new THREE.Vector3(), _q = new THREE.Quaternion(); // car-local camera probe
   // Feathered alpha mask for the flat glass quads: alpha is 0 on every border and rises
   // smoothly toward the centre, so a quad edge never shows as a hard line when the same
   // vehicle is seen from another angle. RGBA grey because alphaMap samples .g.
@@ -478,9 +479,10 @@ export function createView(THREE, district, meta) {
     // and wiper (~1.83), glass (1.86). Thin and dark so exterior shots barely change.
     // The eye is 0.4 m off-centre, so the frame edges are the car's true half width: any
     // narrower and the near pillar reaches into the frame over the traffic beside us.
-    const winX = 1.86, winHW = W / 2, cowlY = 1.02, headY = 1.64;
+    const cabStart = g.children.length; // driver-POV cockpit pieces, gathered into one group below
+    const winX = 1.86, winHW = W / 2, cowlY = 1.02, headY = 1.76;
     // Rim strips: the night cabin has no lamp of its own, so thin edges catch the street.
-    const rimWarm = new THREE.MeshBasicMaterial({ color: 0x4a3018 });
+    const rimWarm = new THREE.MeshBasicMaterial({ color: 0x7a5226 });
     const rimCool = new THREE.MeshBasicMaterial({ color: 0x24343a });
     // Chamfer faces along a post edge: a 45 deg strip, brightest mid-post, so the corner
     // reads as a bevelled edge under the street light instead of a raw box edge.
@@ -497,38 +499,32 @@ export function createView(THREE, district, meta) {
       }
     };
     for (const sd of [-1, 1]) pillar(sd * winHW, winX + 0.02, cowlY, winX - 0.16, headY);
-    // header band joining the pillar tops: its underside catches the street, fading up into black
+    // header band joining the pillar tops: its underside catches the street, fading up into black.
+    // It runs on past the pillars to the full frame width: the eye is off-centre, so a band cut
+    // at the car's half width leaves a wedge of street showing in the top corner of the POV.
     const headerShade = new THREE.MeshBasicMaterial({ color: 0x2a3a40, map: maskTex(16, (u, v) => Math.pow(1 - v, 2)) });
-    box(g, 0.05, 0.03, 2 * winHW + 0.05, headerShade, winX - 0.16, headY, 0);
+    box(g, 0.05, 0.03, 2 * winHW + 1.0, headerShade, winX - 0.16, headY, 0);
     // chamfered lower-front corner of the header: the edge the eye sees against the sky
-    box(g, 0.009, 0.009, 2 * winHW + 0.05, rimGrad, winX - 0.16 - 0.021, headY - 0.0115, 0).rotation.z = Math.PI / 4;
-    // Headliner over the band: the eye is 0.55 m behind it, so the header covers only rows
-    // 83..132 and the sky, buildings and lamps above it break the cabin. One thin dark slab
-    // from the band past the frame top closes the roof; its shade gradient and the chamfer
-    // at the join keep it from reading as a flat black band.
-    const linerShade = new THREE.MeshBasicMaterial({ color: 0x1b2126, map: maskTex(16, (u, v) => 0.35 + 0.65 * (1 - v) * (1 - v)) });
+    box(g, 0.009, 0.009, 2 * winHW + 1.0, rimGrad, winX - 0.16 - 0.021, headY - 0.0115, 0).rotation.z = Math.PI / 4;
+    // Headliner over the band: one dark slab from the header up past the top of the frame, so
+    // no sky, building or lamp shows above the header in the driver POV. Its shade gradient
+    // and the chamfer at the join keep it from reading as a flat black band.
+    const linerShade = new THREE.MeshBasicMaterial({ color: 0x2a3138, map: maskTex(16, (u, v) => 0.35 + 0.65 * (1 - v) * (1 - v)) });
     const liner = new THREE.Group(); g.add(liner);
-    box(liner, 0.012, 0.14, 2 * winHW + 0.35, linerShade, winX - 0.179, headY + 0.085, 0);
-    box(liner, 0.009, 0.009, 2 * winHW + 0.35, rimGrad, winX - 0.187, headY + 0.021, 0).rotation.z = Math.PI / 4;
-    // Raked header bridging roof slab front edge to windscreen frame top: the frame stands
-    // above the roof, so without it the cabin reads open-topped from outside. Exterior
-    // only -- hidden in the driver POV, where it would sit over the glass.
-    const capY0 = H - 0.04, capX0 = cabX + (cabL + 0.04) / 2, capX1 = winX - 0.16, capY1 = headY;
-    const cap = new THREE.Group(); g.add(cap);
-    const capLen = Math.hypot(capX1 - capX0, capY1 - capY0) + 0.06;
-    box(cap, capLen, 0.05, W * 0.92, M.roof, (capX0 + capX1) / 2, (capY0 + capY1) / 2, 0).rotation.z = Math.atan2(capY1 - capY0, capX1 - capX0);
+    box(liner, 0.012, 0.14, 2 * winHW + 1.2, linerShade, winX - 0.179, headY + 0.085, 0);
+    box(liner, 0.009, 0.009, 2 * winHW + 1.2, rimGrad, winX - 0.187, headY + 0.021, 0).rotation.z = Math.PI / 4;
     box(g, 0.06, 0.018, 2 * winHW, trim, winX, cowlY - 0.01, 0); // cowl lip the wiper pivots on
-    // rear-view mirror hung off the header, glass face toward the eye. The eye is 0.4 m
+    // rear-view mirror hung BELOW the header, glass face toward the eye. The eye is 0.4 m
     // off-centre, so the z -0.127 offset (parallax) puts the head on the windscreen's
-    // screen centre. Head and stalk both sit inside the header band on screen, so the
-    // mirror reads as mounted and never floats against the sky.
-    box(g, 0.02, 0.018, 0.07, trim, winX - 0.22, headY - 0.024, -0.127);
-    box(g, 0.006, 0.014, 0.058, std(0x46565c, { roughness: 0.15, metalness: 0.5 }), winX - 0.232, headY - 0.024, -0.1335);
-    box(g, 0.012, 0.012, 0.01, trim, winX - 0.224, headY - 0.006, -0.127); // vertical stalk into the header
+    // screen centre. Head and stalk sit under the band on screen, so the mirror reads as
+    // mounted and never floats above the header against the sky.
+    box(g, 0.02, 0.018, 0.07, trim, winX - 0.18, headY - 0.045, -0.127);
+    box(g, 0.006, 0.014, 0.058, std(0x46565c, { roughness: 0.15, metalness: 0.5 }), winX - 0.192, headY - 0.045, -0.1335);
+    box(g, 0.012, 0.012, 0.01, trim, winX - 0.184, headY - 0.024, -0.127); // vertical stalk into the header
     // Night interior: no light source inside, so every surface carries a little emissive or it
     // reads as one black box. The dash top is lightest (it faces the street lamps).
-    const dashMat = new THREE.MeshStandardMaterial({ color: 0x262b31, roughness: 0.8, emissive: 0x0a0c0e });
-    const dashTop = new THREE.MeshStandardMaterial({ color: 0x3a4147, roughness: 0.5, emissive: 0x14181c });
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.8, emissive: 0x0e1114 });
+    const dashTop = new THREE.MeshStandardMaterial({ color: 0x434b52, roughness: 0.5, emissive: 0x1c2228 });
     box(g, 0.14, 0.22, W * 0.98, dashMat, 1.77, 1.06, 0); // dash body x 1.70..1.84, y 0.95..1.17
     const dt = box(g, 0.22, 0.022, W * 0.98, dashTop, 1.80, 1.10, 0);
     dt.rotation.z = -0.50; // 1.15 at the eye end -> 1.04 at the cowl
@@ -538,7 +534,7 @@ export function createView(THREE, district, meta) {
     // Steering wheel, nearest the eye: rim centre 0.25 m below eye level and 0.4 m ahead (32 deg
     // down), so the rim's top arc sits ~13 deg down and the hub runs off the bottom edge, as in
     // a real car. Thick rim, hub pad, spoke bar, column.
-    const swMat = new THREE.MeshStandardMaterial({ color: 0x474f58, roughness: 0.5, metalness: 0.2, emissive: 0x1a1f24 });
+    const swMat = new THREE.MeshStandardMaterial({ color: 0x566069, roughness: 0.5, metalness: 0.2, emissive: 0x272e35 });
     const swg = new THREE.Group(); swg.position.set(1.55, 1.07, -0.42); swg.rotation.y = Math.PI / 2; g.add(swg);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.023, 10, 32), swMat);
     rim.rotation.x = 0.5; swg.add(rim); // rake: the rim's top tips toward the eye
@@ -630,6 +626,13 @@ export function createView(THREE, district, meta) {
       drops.setColorAt(i, dCol.setScalar((0.35 + 0.65 * v) * (0.8 + o * 0.2)));
     }
     g.add(drops);
+    // One group for the whole driver-POV cockpit. The eye sits at the top of the glass
+    // cabin and ahead of it, so the frame has to stand over the bonnet; gathered here it
+    // is hidden whenever the camera is outside this car (see apply), and exterior shots
+    // keep the plain body/roof/glass silhouette with no sticks or slabs on the hood.
+    const cab = new THREE.Group(); cab.name = 'cockpit';
+    for (const c of g.children.slice(cabStart)) cab.add(c);
+    g.add(cab);
     if (bus) box(g, L * 0.5, 0.12, W * 0.94, M.roof, cabX, sill + lowerH + 0.06, 0); // HK minibus waist stripe
     if (V.name === 'taxiRed') box(g, 0.32, 0.14, 0.6, std(0xf2f0e0, { emissive: 0xffe0a0, emissiveIntensity: 1.2 }), cabX, H + 0.07, 0); // roof TAXI sign
     const amberMat = std(0x8a4a10, { roughness: 0.4 });
@@ -711,7 +714,7 @@ export function createView(THREE, district, meta) {
       box(g, 0.06, 0.16, W * 0.6, signMat, cabX + cabL / 2 + 0.02, sill + lowerH + cabH + 0.06, 0); // route number
       box(g, 0.16, 0.2, W * 1.0, trim, L / 2 + 0.06, sill + 0.1, 0); // deep front bumper
     }
-    return { g, wheels, brakeMat, variant, wiper, smear, sheen, drops, liner, cap, pools };
+    return { g, wheels, brakeMat, variant, wiper, smear, sheen, drops, liner, cab, pools };
   }
 
   // Tram exterior copy-adapted from src/world3d/tram3d.js (hero tram body, legacy film set):
@@ -875,16 +878,21 @@ export function createView(THREE, district, meta) {
           // smear lags half a radian in phase, so it trails the blade on the wet glass
           it.smear.rotation.x = 0.8 * Math.sin(ph - 0.5);
         }
-        // sheen and drops are the driver-POV glass: from outside the cabin they sit in front
-        // of the roof and read as a haze over it, so show them only when the eye is inside.
-        if (it.sheen) {
-          const near = !cam || cam.position.distanceTo(it.g.position) < 3.5;
-          it.sheen.visible = near; it.drops.visible = near; it.liner.visible = near; it.cap.visible = !near;
+        // The driver-POV cockpit belongs to an eye inside this car: probe the camera in
+        // car-local space and require it inside the cabin volume. From any exterior camera
+        // the whole cockpit group is hidden, so no dash/wheel/pillar/header sticks out of a
+        // car in a chase or wide shot. No camera (tests, offline views) keeps it visible.
+        let inside = true;
+        if (cam && it.cab) {
+          _v.copy(cam.position).sub(it.g.position).applyQuaternion(_q.copy(it.g.quaternion).invert());
+          const V = VARIANTS[it.variant];
+          inside = Math.abs(_v.z) < V.wid * 0.45 && _v.y > 1.25 && _v.y < 1.55 && _v.x > -V.len / 2 && _v.x < V.len / 2;
         }
+        if (it.cab) it.cab.visible = inside;
         // Headlight pools only while the car is stopped or braking (a1 holds the brake), and
         // never from inside its own cabin: there the pools are under the eye and read as glare.
         if (it.pools) {
-          const show = st.a[1] > 0.05 && (!cam || cam.position.distanceTo(it.g.position) >= 3.5);
+          const show = st.a[1] > 0.05 && !inside;
           for (const p of it.pools) p.visible = show;
         }
         it.brakeMat.emissiveIntensity = 0.4 + st.a[1] * 3.6;
