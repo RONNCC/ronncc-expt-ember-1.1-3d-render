@@ -26,8 +26,8 @@ Camera and content measurements per shot: `SHOTLIST.md`, `SHOTLIST-SCOUT.md`, `S
 
 | Path | What it is | Checked? |
 |---|---|---|
-| `src/living/` | Persistent three.js world with crossing, shop street, harbour, walking people, tram, traffic, weather, props physics, deterministic tape, free camera, shot files, glTF export; the opening pass adds the child-held map and tram-window figure | Earlier CI passed at `32690eb`; opening pass status is not asserted here |
-| `sandbox/living/blender_living.py`, `BLENDER-LIVING.md` | Films that world in Blender from a glTF (EEVEE clip, Cycles stills) | Not run on 2026-12-27 |
+| `src/living/` | Persistent three.js world with crossing, shop street, harbour, walking people, tram, traffic, weather, props physics, deterministic tape, free camera, shot files, glTF export; the opening pass adds the child-held map and tram-window figure | Earlier CI passed at `32690eb`; cut, director and walk tests passed on the opening pass (2026-12-27), full suite not rerun |
+| `sandbox/living/blender_living.py`, `BLENDER-LIVING.md` | Films that world in Blender from a glTF (EEVEE clip, Cycles stills) | Filmed all 600 frames of the opening on 2026-12-27 (Cycles, 2 samples, 480×240) |
 | `src/world3d/` | Older 3D sets for the whole original: harbour and ferry, crossing, map table (`props3d.js`), tram interior with a person (`tram3d.js`). One coordinate frame with a zone per shot and visibility rules (`WORLD-CONTRACT.md`), staged for cameras, not for walking | Not run or reviewed on 2026-12-27 |
 | `rebuild/` | Flat 2D drawing of each of the four shots. **Wrong approach for the goal** | Renders; reference only |
 | `rebuild/blender/`, `rebuild/plates/` | Blender harbour backdrop and person, rendered as flat plates. Not world geometry, though the facade, fog and strand-hair code may be reusable | Renders with `bpy==5.3.1` |
@@ -65,6 +65,18 @@ The opening reuses five scene elements: street/crossing, crowd and hero,
 tram/track, harbour/ferry, and night weather/lighting. The child-held map and
 figure at the tram window are additions for this opening pass, not reused elements.
 The earlier production todo below is historical and is not the current task list.
+
+### Where the draft differs from the original
+
+SSIM per shot, after a video-level `gamma=1.45` on frames 0–584 only:
+harbour 0.239, crossing 0.230, map 0.151, tram 0.145. Open gaps, biggest first:
+
+- The render itself is much darker than the original. Fix exposure and lights in
+  Blender instead of grading the video.
+- Harbour atmosphere (haze, city glow, ferry detail) and wet-street reflections.
+- Noise: the preview used 2 samples with no denoiser.
+- Draft is 480×240 and silent; the shot files ask for 1280×640.
+- Figures and umbrellas are simple shapes.
 
 ### Historical todo (2026-12-15)
 

@@ -11,8 +11,8 @@
   ],
   "follow": {
     "actorId": "tram0",
-    "offset": [0.25, 3.34, 0.1],
-    "lookOffset": [-2.25, 3.04, -9.9],
+    "offset": [-0.23, 3.4, -0.55],
+    "lookOffset": [0, 3.26, -10],
     "window": 0.0667
   }
 }
