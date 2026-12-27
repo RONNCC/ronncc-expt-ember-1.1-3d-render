@@ -2,6 +2,22 @@
 
 **Resuming work? Start at [RESUME.md](RESUME.md).**
 
+## The original video we are matching
+
+**[`reference/original-gold-video.mp4`](reference/original-gold-video.mp4)** is the
+target: 1280×640, 30 fps, 122.8 s (checksum in [reference/README.md](reference/README.md)).
+The current goal is to match its **first 20 seconds**. Judge every change against it.
+
+| What | Where |
+|---|---|
+| Original (target) | `reference/original-gold-video.mp4` |
+| Latest rebuild | [`rebuild-first20s.mp4`](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/download/living-world-2026-12-18/rebuild-first20s.mp4) |
+| Side by side, original on top | [`compare-first20s.mp4`](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/download/living-world-2026-12-18/compare-first20s.mp4) |
+| Code that draws the rebuild | [`rebuild/`](rebuild/README.md) |
+
+The original is for measuring and comparison only: none of its pixels are used as
+assets in the rebuild.
+
 **View it in your browser: https://sghose.me/ronncc-expt-ember-1.1-3d-render/** (living world, original film set, films; see [site/README.md](site/README.md)).
 
 ## Living world film (20 s, 4K)
