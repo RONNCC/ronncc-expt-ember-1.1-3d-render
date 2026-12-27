@@ -1,1 +1,8 @@
-{"exposure": 2.96}
+{
+  "exposure": 2.96,
+  "fog": null,
+  "atmosphere": {
+    "mist": {},
+    "glow": {"threshold": 0.25, "size": 6, "mix": -0.6}
+  }
+}

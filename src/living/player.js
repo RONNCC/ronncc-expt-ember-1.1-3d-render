@@ -54,15 +54,16 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(PAL.bg);
 // Linear fog from FOG_NEAR so the harbour skyline (~450-660 m north) still reads; rain pulls the far end in, floored at FOG_MIN_FAR.
 scene.fog = new THREE.Fog(PAL.fog, FOG_NEAR, FOG_FAR);
-const camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 900);
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 5000);
 camera.position.set(14, 6, 10);
 
 // Districts (L2 crossing + harbour) merged via district/merge.js when present; else crossing alone.
-const [crossingMod, harbourMod, farMod, lampsMod, mergeMod] = await Promise.all(
-  ['./district/crossing.js', './district/harbour.js', './district/far.js', './district/streetlights.js', './district/merge.js'].map(tryImport));
-const parts = [crossingMod, harbourMod, farMod, lampsMod].filter(Boolean).map((m) => m.buildDistrict(THREE, { seed: SEED }));
+const [crossingMod, harbourMod, farMod, lampsMod, skyMod, mergeMod] = await Promise.all(
+  ['./district/crossing.js', './district/harbour.js', './district/far.js', './district/streetlights.js', './district/sky.js', './district/merge.js'].map(tryImport));
+const parts = [crossingMod, harbourMod, farMod, lampsMod, skyMod].filter(Boolean).map((m) => m.buildDistrict(THREE, { seed: SEED }));
 const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(THREE, ...parts) : parts[0] ?? null;
 if (district) scene.add(district.group);
+const skyDome = district?.group.getObjectByName('sky.dome');
 
 // Night mood lights; neon spill only if the district carries no lights of its own.
 const hemi = new THREE.HemisphereLight(PAL.sky, PAL.ground, HEMI_I);
@@ -171,6 +172,7 @@ function setTime(t) {
   if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
   const L = lightingAt(curT, TOD);
   if (L) {
+    if (skyDome) skyDome.visible = false; // the dome is a night storm; time of day paints its own sky
     // Deterministic time of day: pure function of tape time, so any seek gives the same frame.
     scene.background.setHex(L.bgColor);
     scene.fog.color.setHex(L.fogColor);
