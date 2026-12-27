@@ -597,16 +597,20 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       if (fronts.includes(tag) && len > 4) { // ground-floor shopfront + awning
         shopfront(fx, fz, nx, nz, ry, len);
         const aw = awnings[Math.floor(rnd() * 3)];
-        B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
-        // underside in shadow: from the low cameras the cloth's lower face is half the frame, and a lit stripe
-        // texture there read as a glowing ceiling; real awning undersides are dark.
-        B.box(M.awnUnder, fx + nx * 0.6, 3.185, fz + nz * 0.6, nz ? len - 1.25 : 1.15, 0.02, nz ? 1.15 : len - 1.25, 0, 0.25 * nz, -0.25 * nx);
-        // valance: alternating stripes hanging off the outer lip, so the awning reads as cloth, not a slab
-        const vLen = len - 1.2, vx = fx + nx * 1.2, vz = fz + nz * 1.2, vy = 2.98;
-        const stripe = aw.name === 'awnCream' ? M.awnRed : M.awnCream;
-        for (let k = 0; k < Math.floor(vLen / 0.6); k++) {
-          const u = -vLen / 2 + 0.3 + k * 0.6;
-          B.box(k % 2 ? stripe : aw, vx + u * nz, vy, vz - u * nx, nz ? 0.6 : 0.05, 0.22, nz ? 0.05 : 0.6);
+        // neon-street.js builds its own frontage (signs, low awnings) across this stretch of the tram street
+        const neonFront = Math.abs(fz - 52.03) < 0.01 && fx + len / 2 > -25 && fx - len / 2 < -9;
+        if (!neonFront) {
+          B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
+          // underside in shadow: from the low cameras the cloth's lower face is half the frame, and a lit stripe
+          // texture there read as a glowing ceiling; real awning undersides are dark.
+          B.box(M.awnUnder, fx + nx * 0.6, 3.185, fz + nz * 0.6, nz ? len - 1.25 : 1.15, 0.02, nz ? 1.15 : len - 1.25, 0, 0.25 * nz, -0.25 * nx);
+          // valance: alternating stripes hanging off the outer lip, so the awning reads as cloth, not a slab
+          const vLen = len - 1.2, vx = fx + nx * 1.2, vz = fz + nz * 1.2, vy = 2.98;
+          const stripe = aw.name === 'awnCream' ? M.awnRed : M.awnCream;
+          for (let k = 0; k < Math.floor(vLen / 0.6); k++) {
+            const u = -vLen / 2 + 0.3 + k * 0.6;
+            B.box(k % 2 ? stripe : aw, vx + u * nz, vy, vz - u * nx, nz ? 0.6 : 0.05, 0.22, nz ? 0.05 : 0.6);
+          }
         }
         // stone cornice + dentils over the awning close the blank band before the first window row
         B.box(M.stone, fx + nx * 0.05, 3.6, fz + nz * 0.05, len - 0.3, 0.1, 0.08, ry);

@@ -66,6 +66,13 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   };
   balcony(CX + 1.7, 4.0, 2.0); balcony(CX + 1.7, 5.45, 2.0); balcony(CX + 0.5, 3.05, 2.2); balcony(CX + 4.9, 5.2, 1.5); balcony(CX - 4.6, 5.2, 2.0);
 
+  // laundry poles and hanging washing on the upper floors
+  for (let i = 0; i < 16; i++) {
+    const x = CX - 6.5 + r() * 14.5, y = 4.3 + Math.floor(r() * 3) * 1.45;
+    box(iron, x, y, Z + 0.85, 0.02, 0.02, 0.9);
+    for (let j = 0; j < 3; j++) if (r() < 0.7) box(std([0x55676a, 0x6a5a4c, 0x3c4c58, 0x70706a][Math.floor(r() * 4)]), x + (r() - 0.5) * 0.04, y - 0.17, Z + 0.55 + j * 0.24, 0.02, 0.3, 0.18);
+  }
+
   // ---------- signs ----------
   const halo = haloTex(THREE);
   const bloom = (x, y, z, w, h, color, opacity) => {
@@ -92,7 +99,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   sign('廣發辦館', CX - 0.1, 4.75, Z + 1.05, 0.55, 2.55, '#0f6a3c', '#e9f6ea', { vertical: true, k: 1.15, halo: 0xbfffdc, ho: 0.3 });
   sign('KWONG FAT', CX - 0.1, 3.28, Z + 1.05, 0.55, 0.3, '#e9f6ea', '#0f5a36', { k: 0.9 });
   // red neon blade
-  sign('星輝戲院', CX + 4.1, 4.5, Z + 1.1, 0.74, 2.8, '#ff9a84', '#9a0c04', { vertical: true, k: 1.25, halo: 0xff2a10, ho: 0.75 });
+  sign('星輝戲院', CX + 4.1, 4.5, Z + 1.1, 0.74, 2.8, '#ff6a48', '#2a0402', { vertical: true, k: 1.7, halo: 0xff2a10, ho: 0.75 });
   sign('CINEMA', CX + 4.1, 2.92, Z + 1.12, 0.74, 0.26, '#ffffff', '#8a0f06', { k: 1.1 });
   // white hardware blade and green foot
   sign('日昌五金', CX + 4.86, 4.15, Z + 0.95, 0.4, 2.0, '#8c1f10', '#efeee2', { vertical: true, k: 1.0, halo: 0xfff6e0, ho: 0.18 });
