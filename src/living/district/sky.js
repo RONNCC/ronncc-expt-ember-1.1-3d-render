@@ -36,7 +36,7 @@ export function skyRadiance(az, el) {
   const edge = 0.238 + 0.10 * (fbm(Math.cos(az) * 3.2, Math.sin(az) * 3.2, 41, 4) - 0.5) + 0.07 * (wisp - 0.5);
   const under = 1 - smooth(edge - 0.075, edge + 0.075, el);        // 1 in the lit band below the cloud
   let c = mix(BELLY, BODY, smooth(0.36, 0.70, n));
-  c = mix(c, TORN, 0.4 * smooth(0.60, 0.85, n));
+  c = mix(c, TORN, 0.3 * smooth(0.60, 0.85, n) + 0.22 * smooth(0.5, 0.75, wisp));
   const glow = mix(TORN, HAZE, smooth(0.30, 0.72, wisp * 0.6 + n * 0.4));
   c = mix(c, glow, under);
   return mix(c, TORN, 0.35 * (1 - smooth(0.0, 0.10, el)));            // thicker air low down

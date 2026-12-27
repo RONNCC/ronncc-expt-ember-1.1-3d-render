@@ -233,8 +233,18 @@ MIST = {"density": 0.0007, "height": 150.0, "shafts": 0.35, "bank": 0.0055, "ban
         "drift": [0.35, 2.0], "low": [0.048, 0.076, 0.096], "high": [0.026, 0.046, 0.065], "colorHeights": [50.0, 260.0]}
 
 
+def point_lamps(scene):
+    """Far lamps are smaller than a pixel: their mirror images are painted as streaks on the water (waterGlow), so a
+    few-sample render must not also hit them at random, which gives confetti instead of streaks."""
+    obs = [o for o in scene.objects if o.type == "MESH" and any(
+        s.material and s.material.name in ("city.light.white", "city.light.amber", "city.light.red") for s in o.material_slots)]
+    for o in obs:
+        o.visible_glossy = o.visible_diffuse = False
+    return len(obs)
+
+
 def atmosphere(cfg, scene):
-    rep = {"sky": storm_sky(cfg)}
+    rep = {"sky": storm_sky(cfg), "pointLamps": point_lamps(scene)}
     a = cfg.get("atmosphere")
     if not a:
         return rep

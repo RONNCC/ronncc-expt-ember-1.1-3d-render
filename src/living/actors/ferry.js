@@ -86,8 +86,8 @@ export function buildBoat(THREE, rng) {
   const g = new THREE.Group(); g.name = 'ferry.model';
   const mat = (name, color, o) => new THREE.MeshStandardMaterial({ name: 'ferry.' + name, color, roughness: 0.6, metalness: 0, ...o });
   const M = {
-    hull: mat('hull', 0x3f8264, { roughness: 0.42 }), belt: mat('belt', 0x14281f), white: mat('white', 0xc2d2ce), pale: mat('pale', 0x7f9c98),
-    deck: mat('deck', 0x3b4440, { roughness: 0.35 }), rail: mat('rail', 0x74827f), wood: mat('wood', 0x3f2219), people: mat('people', 0x15171b, { roughness: 0.9 }),
+    hull: mat('hull', 0x3a6452, { roughness: 0.42 }), belt: mat('belt', 0x14281f), white: mat('white', 0xdfeae6), pale: mat('pale', 0x9db6b2),
+    deck: mat('deck', 0x3b4440, { roughness: 0.35 }), rail: mat('rail', 0x74827f), wood: mat('wood', 0x3f2219), people: mat('people', 0x0d0e11, { roughness: 0.9 }),
     lamp: mat('lamp', 0x202020, { emissive: 0xfff0d0, emissiveIntensity: 5 }), green: mat('green', 0x062014, { emissive: 0x2cb890, emissiveIntensity: 0.12 }),
   };
   const box = new THREE.BoxGeometry(1, 1, 1), by = new Map();
@@ -126,7 +126,7 @@ export function buildBoat(THREE, rng) {
       px.set([c[0] * f * post, c[1] * f * post, c[2] * f * post, 255], (j * N + i) * 4);
     }
     const t = new THREE.DataTexture(px, N, 16); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-    return mat(name, 0x201a14, { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.42 });
+    return mat(name, 0x201a14, { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.5 });
   };
   const lower = glow('saloon.lower', 29, 20, [[255, 236, 196], [250, 226, 176], [206, 240, 232], [196, 238, 236], [255, 240, 210]]);
   const upper = glow('saloon.upper', 25, 17, [[240, 190, 120], [226, 168, 96], [244, 206, 146], [196, 140, 82]]);
@@ -197,7 +197,7 @@ export function createView(THREE, district, tapeMeta) {
     const churn = fbm(u * 26, v * 7, 5, 4), streak = fbm(u * 7, v * 22, 8, 3);
     return [230, 238, 240, 255 * u ** 1.3 * edge * Math.min(1, Math.max(0, (0.55 * churn + 0.45 * streak - 0.42) * 5))];
   });
-  const foam = new THREE.MeshBasicMaterial({ name: 'ferry.foam', color: 0x566268, map: foamMap, transparent: true, opacity: 0, depthWrite: false });
+  const foam = new THREE.MeshBasicMaterial({ name: 'ferry.foam', color: 0x7d8b92, map: foamMap, transparent: true, opacity: 0, depthWrite: false });
   const wakeGeo = new THREE.PlaneGeometry(1, 1, 8, 1), wp = wakeGeo.attributes.position;
   for (let i = 0; i < wp.count; i++) wp.setY(i, wp.getY(i) * (0.25 + 0.75 * (wp.getX(i) + 0.5)));   // full width at stern (+x)
   const wake = new THREE.Mesh(wakeGeo, foam); wake.rotation.x = -Math.PI / 2; root.add(wake);

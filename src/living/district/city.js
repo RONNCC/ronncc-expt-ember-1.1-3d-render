@@ -24,7 +24,7 @@ const STYLES = {
   flats: { wall: [15, 19, 24], lit: 0.28, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.45], [ORANGE, 0.2], [WHITE, 0.25], [COOL, 0.1]] },
   bands: { wall: [18, 21, 25], lit: 0.46, run: 6, w: [0, 0.94], h: [0.34, 0.74], mix: [[WARM, 0.36], [ORANGE, 0.34], [WHITE, 0.22], [COOL, 0.08]] },
   glass: { wall: [18, 28, 36], lit: 0.36, run: 4, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
-  crown: { wall: [26, 42, 52], lit: 0.66, run: 3, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
+  crown: { wall: [34, 54, 66], lit: 0.72, run: 2, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
   shops: { wall: [22, 22, 25], lit: 0.55, run: 5, w: [0, 0.96], h: [0.22, 0.8], mix: [[WARM, 0.34], [ORANGE, 0.26], [WHITE, 0.24], [COOL, 0.16]] },
 };
 function facadeTex(THREE, rng, st) {
@@ -96,7 +96,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   F.crown.emissiveIntensity = 0.42; F.shops.emissiveIntensity = 0.95;
   const roof = new THREE.MeshStandardMaterial({ name: 'city.roof', color: 0x14181c, roughness: 0.9 });
   const glow = (name, hex, k) => new THREE.MeshStandardMaterial({ name: 'city.light.' + name, color: 0x101418, emissive: hex, emissiveIntensity: k });
-  const L = { cool: glow('cool', 0xd6ecf6, 0.75), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff2a1c, 1.6), trim: glow('trim', 0xa9cbdc, 0.2) };
+  const L = { cool: glow('cool', 0xd6ecf6, 0.75), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff1c14, 0.8), trim: glow('trim', 0xa9cbdc, 0.1) };
   const lights = [];   // [x, z, width, rgb, power] for the water
   const uv0 = () => [Math.floor(rng() * COLS) / COLS, Math.floor(rng() * ROWS) / ROWS];
   const tower = (style, x, z, w, d, y0, h) => {
@@ -177,7 +177,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
     B.prism(warm ? L.amber : L.white, roof, B.rect(x, shoreZ - 1, s * 1.3, s), 5, 5 + s);
     lights.push([x, shoreZ, 9, warm ? [255, 150, 70] : [214, 234, 248], warm ? 0.7 : 1]);
   }
-  const [rx] = survey(501, 410, shoreZ); B.prism(L.red, roof, B.rect(rx, shoreZ - 6, 8, 0.5), 4.5, 10.5);
+  const [rx] = survey(501, 410, shoreZ); B.prism(L.red, roof, B.rect(rx, shoreZ - 6, 7, 0.5), 4.5, 10);
   B.flush(group);
   return { lights, supertall: [S.x, S.h, sz], braced: [K.x, K.h, kz], material: F };
 }
