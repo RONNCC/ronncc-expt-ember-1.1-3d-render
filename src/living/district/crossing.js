@@ -339,16 +339,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     m.roughness = mat.roughness; return m;
   };
   const awnings = [awningStripe(M.awnGreen, 0xd8ccb0), awningStripe(M.awnRed, 0xd8ccb0), awningStripe(M.awnCream, 0x8e2f1c)];
-  // painted ghost-sign for the upper storeys of side / back walls (one shared material, abstract strokes)
-  const wallSign = textMat(THREE, 'wallSign', 256, 96, 0x8a6d4a, false, (c, w, h) => {
-    c.fillStyle = '#8a6d4a'; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#3a2c1c'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10);
-    c.fillStyle = '#3a2c1c';
-    for (let k = 0; k < 5; k++) {
-      const gx = 30 + k * 44;
-      c.fillRect(gx, 22, 26, 5); c.fillRect(gx + 11, 22, 5, 40); c.fillRect(gx, 44, 24, 5); c.fillRect(gx, 58, 17, 4);
-    }
-  });
+  // painted ghost-signs for the upper storeys of side / back walls: real trade names (glyphs already in wk-sign),
+  // three variants picked by position. Stroke marks here read as made-up characters in the 4K film.
+  const wallSigns = ['南華茶莊', '廣生油行', '永泰紙鋪'].map((t, i) =>
+    textMat(THREE, `wallSign${i}`, 512, 144, 0x8a6d4a, false, signText(t, '#2e2115', '#8a6d4a')));
   const shopGlows = [M.shopWarm, M.shopWarm, M.shopGlow, M.shopCool, M.shopDim];
   // Position hash for per-panel variation: keeps the seeded rnd() stream (layout, signs, tanks) unchanged.
   const hash = (...v) => { let h = 0; for (const n of v) h = (Math.imul(h ^ Math.round(n * 4), 16777619) >>> 0); return h; };
@@ -512,7 +506,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (const e of [-1, 1]) B.box(M.stone, fx + e * (len / 2 - 0.22) * nz + nx * 0.04, (4.0 + top) / 2, fz - e * (len / 2 - 0.22) * nx + nz * 0.04, 0.26, top - 4.0, 0.09, ry); // pilasters
     if (len > 4.5 && top > 5.2) {                                                       // painted wall sign
       const su = (hash(fx, fz, 3) % 5 - 2) * len * 0.1;
-      B.plane(wallSign, fx + su * nz + nx * 0.03, 6.0, fz - su * nx + nz * 0.03, Math.min(3.0, len * 0.5), 0.85, ry);
+      B.plane(wallSigns[hash(fz, fx, 7) % 3], fx + su * nz + nx * 0.03, 6.0, fz - su * nx + nz * 0.03, Math.min(3.0, len * 0.5), 0.85, ry);
     }
     if (hash(fz, fx) % 2) B.box(M.acUnit, fx + (len * 0.22) * nz + nx * 0.18, 5.75, fz - (len * 0.22) * nx + nz * 0.18, 0.62, 0.42, 0.3, ry);
   }
