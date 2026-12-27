@@ -39,7 +39,7 @@ def blank():
 
 
 def sky():
-    base = vgrad(CW, CH, [(0, '#283749'), (60, '#2c3d51'), (120, '#3a4d61'), (190, '#748797'), (240, '#8fa2ae'),
+    base = vgrad(CW, CH, [(0, '#283749'), (60, '#2c3d51'), (120, '#3a4d61'), (190, '#6a7c8a'), (240, '#7f919d'),
                           (320, '#6c8292'), (460, '#4e5f6c')])
     ys = np.arange(CH)[:, None].astype(np.float32)
     big = fbm(CW, CH, 260, 70, 11, 5)
@@ -51,6 +51,9 @@ def sky():
     base += (lumps * 26 * np.clip((215 - ys) / 90, 0, 1))[..., None] * np.array([0.9, 1.0, 1.08], np.float32)
     base += light[..., None] * np.array([16, 18, 19], np.float32)
     base += (fbm(CW, CH, 60, 30, 31, 3) * 6 * np.clip((260 - ys) / 120, 0, 1))[..., None]
+    torn = fbm(CW, CH, 75, 24, 37, 5)
+    base += (torn * 24 * np.clip((205 - ys) / 80, 0, 1))[..., None] * np.array([0.9, 1.0, 1.06], np.float32)
+    base -= (np.clip(fbm(CW, CH, 340, 55, 39, 4) * 2, 0, 1) * np.clip((150 - ys) / 80, 0, 1) * 14)[..., None]
     return base
 
 
@@ -64,7 +67,9 @@ def ridge(pts, color, seed, rough):
     poly(d, list(zip(xs, ys + wob)) + [(W + OX, WATER), (-OX, WATER)], rgb(color) + (255,))
     a = down(lay).copy()
     tex = fbm(CW, CH, 46, 18, seed + 5, 4)
-    a[..., :3] = np.clip(a[..., :3] + tex[..., None] * 11, 0, 255).astype(np.uint8)
+    gully = fbm(CW + CH, CH, 13, 90, seed + 11, 4)
+    sheared = gully[np.arange(CH)[:, None], np.arange(CW)[None, :] + (np.arange(CH)[:, None] // 2)]
+    a[..., :3] = np.clip(a[..., :3] + (tex * 12 + sheared * 9)[..., None], 0, 255).astype(np.uint8)
     return a
 
 
@@ -104,6 +109,27 @@ def skyline():
         rect(d, x, top, x + w, WATER, rgb(['#4c6072', '#52687a', '#465a6b'][r.integers(3)]) + (255,))
         windows(d, r, x, top, x + w, WATER - 8, 0.13, 0.35, 4, 5, (1.4, 1.2))
         x += w + r.integers(-3, 9)
+    q = np.random.default_rng(83)
+    for _ in range(240):                      # clustered mid-rise blocks between the named towers
+        x = q.uniform(-OX, W + OX)
+        w = int(q.integers(9, 26))
+        swell = 0.5 + 0.5 * np.sin(x / 61.0) * np.sin(x / 137.0 + 1.3)
+        top = int(q.uniform(322, 392) - 44 * swell * q.random())
+        col = rgb(['#2e404f', '#384a59', '#263542', '#405363'][q.integers(4)])
+        rect(d, x, top, x + w, WATER - 8, col + (255,))
+        rect(d, x, top, x + 1.2, WATER - 8, tuple(min(255, v + 26) for v in col) + (255,))
+        warm = q.random() < 0.6
+        y = top + 3.0
+        while y < WATER - 12:
+            if q.random() < 0.62:
+                c = rgb((WARM if warm else COOL)[q.integers(3)])
+                k = q.uniform(0.35, 0.85)
+                xx = x + 2.0
+                while xx < x + w - 2:
+                    if q.random() < 0.55:
+                        rect(d, xx, y, xx + 1.6, y + 1.3, tuple(int(v * k) for v in c) + (255,))
+                    xx += 3.0
+            y += 3.6
     d = ImageDraw.Draw(mid)
     x = -OX
     while x < W + OX:
@@ -308,6 +334,8 @@ class Harbour:
         haze = np.clip((ys - 250) / 90, 0, 1) * np.clip((410 - ys) / 60, 0, 1)
         world += (haze * 0.16)[..., None] * (np.array(rgb('#7b8e9b'), np.float32) - world)
         world = over(world, mid)
+        veil = np.clip(fbm(CW, CH, 120, 34, 71, 4) * 1.6 + 0.25, 0, 1) * np.exp(-((ys - 318) / 46) ** 2)
+        world += (veil * 0.34)[..., None] * (np.array(rgb('#8093a1'), np.float32) - world)
         world = over(world, towers)
         world = over(world, shore())
         glow = np.exp(-((ys - 408) / 34) ** 2)
@@ -363,6 +391,8 @@ class Harbour:
         rip2 = self.ripple2[250 - sy:250 - sy + rows, 300 - sx:300 - sx + CW]
         depth = np.clip(0.35 + yy / 110, 0, 1.25)
         out += ((np.clip(rip, -0.6, 0.8) * 25 + rip2 * 12) * depth)[..., None] * np.array([0.82, 0.95, 1.05], np.float32)
+        phase = 2 * np.pi * 34 * np.log1p(yy / 46) + rip2 * 5 + np.sin(xx * 0.017 + t) * 1.3 - t * 7
+        out *= (1 + 0.11 * np.sin(phase) * np.clip(yy / 26, 0, 1) * np.clip(0.6 + rip, 0, 1.3))[..., None]
         return out
 
     def small_boat(self, d, x, y, w, lit):
@@ -404,6 +434,11 @@ class Harbour:
             y = water_y - 8 * sc + r.normal(0, 1.8 + 8 * k) * sc
             a = int(200 * (1 - k) * r.random() + 18)
             d.line([(x, y), (x + r.uniform(3, 11) * sc, y)], fill=(196, 214, 222, a), width=1 + int(r.random() > 0.75))
+        for _ in range(520):
+            k = r.random()
+            x = left + (8 - 190 * k) * sc + r.normal(0, 7)
+            y = water_y - 9 * sc + r.normal(0, 1.5 + 4 * k) * sc
+            d.ellipse([x, y, x + r.uniform(2, 6), y + r.uniform(1, 2.4)], fill=(206, 220, 228, int(150 * (1 - k) * r.random() + 12)))
         layer.alpha_composite(sp, (int(left), int(top)))
         for _ in range(130):
             x = left + r.uniform(20, 275) * sc
@@ -420,6 +455,9 @@ class Harbour:
         yy2, xx2 = np.mgrid[y0:y1, x0:x1].astype(np.float32)
         g = np.exp(-(((xx2 - gx) / (width * 0.52)) ** 2 + ((yy2 - gy) / (30 * sc)) ** 2))
         world[y0:y1, x0:x1] += g[..., None] * np.array([34, 24, 10], np.float32)
+        below = np.exp(-(((xx2 - gx) / (width * 0.3)) ** 2 + ((yy2 - water_y - 30 * sc) / (20 * sc)) ** 2))
+        broken = np.clip(np.sin(yy2 * 1.25 - t * 6 + np.sin(xx2 * 0.09) * 2.4) * 1.4 + 0.25, 0, 1)
+        world[y0:y1, x0:x1] += (below * broken)[..., None] * np.array([78, 76, 60], np.float32)
         # camera: slow pan right and down with a slight push in
         z = 1 + 0.02 * u
         px, py = 52 * u, 15 * u
@@ -433,7 +471,7 @@ class Harbour:
             y = (b * (H + 40) + t * (420 + 260 * c)) % (H + 40) - 20
             x = (a * (W + 120) - y * 0.16) % (W + 60) - 30
             length = 6 + 10 * c
-            rd.line([(x, y), (x - length * 0.16, y + length)], fill=int(22 + 44 * e), width=1)
+            rd.line([(x, y), (x - length * 0.16, y + length)], fill=int(14 + 34 * e), width=1)
         ra = np.asarray(rain, np.float32)[..., None] / 255
         out += ra * (np.array([190, 208, 222], np.float32) - out) * 0.9
         out = bloom(out, 196, 6, 0.38)
