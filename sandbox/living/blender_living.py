@@ -115,6 +115,233 @@ def apply_living(cfg, scene):
     return rep
 
 
+# ---------------------------------------------------------------------------------- atmosphere (sky, mist, glow)
+# One air for the whole world, switched per shot by an "atmosphere" block in sandbox/blender/shots/<shot>.json.
+# Without the block a shot gets only the storm sky (sky.js), at the same picture brightness as in the harbour shot.
+
+SKY_EXPOSURE = 2.96  # exposure the sky radiance was balanced at
+
+
+def storm_sky(cfg):
+    """The dome is seen by the camera and by reflections; it neither lights nor shadows the street (the hemisphere
+    lights already stand for its diffuse light)."""
+    ob, mat = bpy.data.objects.get("sky.dome"), bpy.data.materials.get("sky.dome")
+    if ob is None or mat is None:
+        return None
+    ob.visible_diffuse = ob.visible_shadow = ob.visible_volume_scatter = ob.visible_transmission = False
+    gain = (cfg.get("atmosphere") or {}).get("sky", 1.0) * SKY_EXPOSURE / cfg["exposure"]
+    for n in mat.node_tree.nodes:
+        if n.type in ("EMISSION", "BACKGROUND"):
+            n.inputs["Strength"].default_value *= gain
+    return round(gain, 3)
+
+
+class Nodes:
+    """Small expression helper for shader node trees."""
+
+    def __init__(self, tree):
+        self.t = tree
+
+    def new(self, kind, **props):
+        n = self.t.nodes.new(kind)
+        for k, v in props.items():
+            setattr(n, k, v)
+        return n
+
+    def feed(self, sock, v):
+        if hasattr(v, "links") or hasattr(v, "is_output"):
+            self.t.links.new(v, sock)
+        else:
+            sock.default_value = v
+
+    def m(self, op, *a, clamp=False):
+        n = self.new("ShaderNodeMath", operation=op, use_clamp=clamp)
+        for i, v in enumerate(a):
+            self.feed(n.inputs[i], v)
+        return n.outputs[0]
+
+    def v(self, op, a, b):
+        n = self.new("ShaderNodeVectorMath", operation=op)
+        self.feed(n.inputs[0], a)
+        self.feed(n.inputs["Scale"] if op == "SCALE" else n.inputs[1], b)
+        return n.outputs[0]
+
+    def ramp(self, v, a, b, lo=0.0, hi=1.0):
+        n = self.new("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
+        for k, x in (("Value", v), ("From Min", a), ("From Max", b), ("To Min", lo), ("To Max", hi)):
+            self.feed(n.inputs[k], x)
+        return n.outputs["Result"]
+
+    def noise(self, vec, scale, detail=3.0):
+        n = self.new("ShaderNodeTexNoise")
+        self.feed(n.inputs["Vector"], vec)
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
+        return n.outputs[0]
+
+
+def mist_group(a):
+    """Analytic height mist along the ray that hit the surface (camera ray or reflection): no volume sampling noise.
+    air:  density * exp(-h/height) everywhere, thickened by rain shafts.
+    bank: the cloud that sits on the hills behind the city, from `bankFrom` metres north, broken into drifts."""
+    g = bpy.data.node_groups.new("Ember3dMist", "ShaderNodeTree")
+    g.interface.new_socket("Fac", in_out="OUTPUT", socket_type="NodeSocketFloat")
+    g.interface.new_socket("Color", in_out="OUTPUT", socket_type="NodeSocketColor")
+    N = Nodes(g)
+    m = N.m
+    geo, lp = N.new("ShaderNodeNewGeometry"), N.new("ShaderNodeLightPath")
+    P, L = geo.outputs["Position"], lp.outputs["Ray Length"]
+    O = N.v("ADD", P, N.v("SCALE", geo.outputs["Incoming"], L))
+    p, o = N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeSeparateXYZ")
+    N.feed(p.inputs[0], P)
+    N.feed(o.inputs[0], O)
+    hp, ho = m("MAXIMUM", p.outputs["Z"], 0.0), m("MAXIMUM", o.outputs["Z"], 0.0)
+
+    def mean_exp(h0, h1, H):  # mean of exp(-h/H) between two heights
+        d = m("SUBTRACT", h1, h0)
+        d = m("MULTIPLY", m("ADD", m("MULTIPLY", m("GREATER_THAN", d, 0.0), 2.0), -1.0), m("MAXIMUM", m("ABSOLUTE", d), 0.05))
+        e0, e1 = m("EXPONENT", m("DIVIDE", h0, -H)), m("EXPONENT", m("DIVIDE", m("ADD", h0, d), -H))
+        return m("DIVIDE", m("MULTIPLY", m("SUBTRACT", e0, e1), H), d)
+
+    # rain shafts: tall soft curtains, fixed in the world by the bearing they stand on
+    c = N.new("ShaderNodeCombineXYZ")
+    N.feed(c.inputs[0], m("DIVIDE", p.outputs["X"], m("MAXIMUM", L, 1.0)))
+    N.feed(c.inputs[1], m("MULTIPLY", m("DIVIDE", p.outputs["Z"], m("MAXIMUM", L, 1.0)), 0.18))
+    shafts = N.ramp(N.noise(c.outputs[0], 16.0, 3.0), 0.3, 0.7, 1 - a["shafts"], 1 + a["shafts"])
+    air = m("MULTIPLY", m("MULTIPLY", m("MULTIPLY", L, a["density"]), mean_exp(ho, hp, a["height"])), shafts)
+
+    t0 = m("DIVIDE", m("SUBTRACT", a["bankFrom"], o.outputs["Y"]), m("MAXIMUM", m("SUBTRACT", p.outputs["Y"], o.outputs["Y"]), 0.1))
+    t0 = m("MINIMUM", m("MAXIMUM", t0, 0.0), 1.0)
+    hin = m("ADD", ho, m("MULTIPLY", m("SUBTRACT", hp, ho), t0))
+    s = N.new("ShaderNodeMapping")
+    N.feed(s.inputs["Vector"], P)
+    s.inputs["Scale"].default_value = (0.0045, 0.0028, 0.016)
+    drift = N.ramp(N.noise(s.outputs[0], 1.0, 4.0), 0.34, 0.66, a["drift"][0], a["drift"][1])
+    bank = m("MULTIPLY", m("MULTIPLY", m("MULTIPLY", L, m("SUBTRACT", 1.0, t0)), a["bank"]), m("MULTIPLY", mean_exp(hin, hp, a["bankHeight"]), drift))
+    fac = m("SUBTRACT", 1.0, m("EXPONENT", m("MULTIPLY", m("ADD", air, bank), -1.0)))
+
+    mix = N.new("ShaderNodeMix", data_type="RGBA")
+    sock = {x.identifier: x for x in (*mix.inputs, *mix.outputs)}
+    N.feed(sock["Factor_Float"], N.ramp(hp, a["colorHeights"][0], a["colorHeights"][1]))
+    sock["A_Color"].default_value, sock["B_Color"].default_value = (*a["low"], 1), (*a["high"], 1)
+    # the open air over the water is darker than the bank, which the city lights from below
+    mix2 = N.new("ShaderNodeMix", data_type="RGBA")
+    sock2 = {x.identifier: x for x in (*mix2.inputs, *mix2.outputs)}
+    N.feed(sock2["Factor_Float"], m("DIVIDE", bank, m("MAXIMUM", m("ADD", air, bank), 1e-5)))
+    sock2["A_Color"].default_value = (*a["air"], 1)
+    N.feed(sock2["B_Color"], sock["Result_Color"])
+    out = N.new("NodeGroupOutput")
+    N.feed(out.inputs["Fac"], fac)
+    N.feed(out.inputs["Color"], sock2["Result_Color"])
+    return g
+
+
+MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
+        "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0]}
+
+
+def point_lamps(scene):
+    """Far lamps are smaller than a pixel: their mirror images are added to the water in closed form (glitter_paths), so a
+    few-sample render must not also hit them at random, which gives confetti instead of streaks."""
+    obs = [o for o in scene.objects if o.type == "MESH" and any(
+        s.material and s.material.name in (
+            "city.light.white", "city.light.amber", "city.light.red", "ferry.lamp", "ferry.lamp.lighter", "harbour.pole.lamp") for s in o.material_slots)]
+    for o in obs:
+        o.visible_glossy = False
+    # Lamps and saloons light their surroundings through real lights, so a bounce that finds one by chance is noise.
+    for o in scene.objects:
+        if o.type == "MESH" and any(s.material and s.material.name.startswith(
+                ("city.", "ferry.lamp", "ferry.saloon", "ferry.green", "harbour.pole.lamp")) for s in o.material_slots):
+            o.visible_diffuse = False
+    return len(obs)
+
+
+def glitter_paths(cfg, scene):
+    """Streaks of the far-shore lamps on the water, always running from the lamp toward the eye: the formula of
+    addGlitter in src/living/district/harbour.js. Lamps come with the water object as glTF extras."""
+    ob = bpy.data.objects.get("harbour.water")
+    if ob is None or "lamps" not in ob or not ob.material_slots:
+        return 0
+    flat = [float(v) for v in ob["lamps"]]
+    lamps = [flat[i:i + 6] for i in range(0, len(flat), 6)]
+    mat = ob.material_slots[0].material
+    out, lk = setup_scene.surface_link(mat)
+    N = Nodes(mat.node_tree)
+    m = N.m
+    geo, p, c = N.new("ShaderNodeNewGeometry"), N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeSeparateXYZ")
+    N.feed(p.inputs[0], geo.outputs["Position"])
+    eye = N.new("ShaderNodeCombineXYZ", name="GlitterEye")
+    time_ = N.new("ShaderNodeValue", name="GlitterTime")
+    N.feed(c.inputs[0], eye.outputs[0])
+    f0, f1 = cfg["frame0"], cfg["frame1"]
+    for f in range(f0, f1 + 1):
+        scene.frame_set(f)
+        for i, v in enumerate(scene.camera.matrix_world.translation):
+            eye.inputs[i].default_value = v
+            eye.inputs[i].keyframe_insert("default_value", frame=f)
+        time_.outputs[0].default_value = f / cfg["fps"]
+        time_.outputs[0].keyframe_insert("default_value", frame=f)
+    scene.frame_set(f0)
+    ax, ay = m("SUBTRACT", p.outputs["X"], c.outputs["X"]), m("SUBTRACT", p.outputs["Y"], c.outputs["Y"])
+    d = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", ax, ax), m("MULTIPLY", ay, ay))), 1.0)
+    row = m("LOGARITHM", d, math.e)
+    side = m("DIVIDE", ax, d)
+    q = N.new("ShaderNodeCombineXYZ")
+    N.feed(q.inputs[0], m("MULTIPLY", side, 26.0))
+    N.feed(q.inputs[1], m("MULTIPLY", row, 34.0))
+    N.feed(q.inputs[2], m("MULTIPLY", time_.outputs[0], 1.3))
+    facets = N.noise(q.outputs[0], 1.0, 3.0)                       # wave faces that happen to mirror the lamp
+    brk = N.ramp(facets, 0.44, 0.66)
+    wob = m("MULTIPLY", m("SUBTRACT", N.noise(q.outputs[0], 0.45, 1.0), 0.5), 0.034)
+    total = None
+    for x, z, r, g, b, k in lamps:
+        bx, by = m("SUBTRACT", x, c.outputs["X"]), m("SUBTRACT", -z, c.outputs["Y"])
+        L = m("SQRT", m("ADD", m("MULTIPLY", bx, bx), m("MULTIPLY", by, by)))
+        off = m("ADD", m("DIVIDE", m("SUBTRACT", m("MULTIPLY", bx, ay), m("MULTIPLY", by, ax)), m("MULTIPLY", L, d)), wob)
+        core = m("EXPONENT", m("MULTIPLY", m("MULTIPLY", off, off), -1 / 0.00005))
+        amp = m("MULTIPLY", core, m("MULTIPLY", brk, m("POWER", m("MINIMUM", m("DIVIDE", d, L), 1.0), 1.2)))
+        sc = N.new("ShaderNodeVectorMath", operation="SCALE")
+        sc.inputs[0].default_value = (r * k, g * k, b * k)
+        N.feed(sc.inputs["Scale"], amp)
+        total = sc.outputs[0] if total is None else N.v("ADD", total, sc.outputs[0])
+    em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
+    N.feed(em.inputs["Color"], total)
+    src = lk.from_socket
+    N.feed(add.inputs[0], src)
+    N.feed(add.inputs[1], em.outputs[0])
+    N.feed(out.inputs["Surface"], add.outputs[0])
+    return len(lamps)
+
+
+def atmosphere(cfg, scene):
+    rep = {"sky": storm_sky(cfg), "pointLamps": point_lamps(scene), "glitter": glitter_paths(cfg, scene)}
+    a = cfg.get("atmosphere")
+    if not a:
+        return rep
+    if a.get("mist") is not None:  # replaces the page's linear fog: set "fog": null beside it
+        group = mist_group({**MIST, **a["mist"]})
+        rep["misted"] = sum(bool(setup_scene.add_fog(mat, group)) for mat in bpy.data.materials
+                            if mat.use_nodes and mat.name != "sky.dome")
+    if a.get("clamp"):  # a mirrored window caught by one sample in four is confetti, not light
+        scene.cycles.sample_clamp_indirect = a["clamp"]
+    if a.get("glow"):
+        rep["glow"] = light_halos(scene, a["glow"])
+    return rep
+
+
+def light_halos(scene, g):
+    """Wet air scatters each lamp into a soft halo. Done on scene-linear light, before the tone map."""
+    tree = scene.node_tree
+    rl = next(n for n in tree.nodes if n.type == "R_LAYERS")
+    glare = tree.nodes.new("CompositorNodeGlare")
+    glare.glare_type, glare.quality = "FOG_GLOW", "HIGH"
+    glare.threshold, glare.size, glare.mix = g.get("threshold", 0.25), g.get("size", 6), g.get("mix", -0.6)
+    dst = [lk.to_socket for lk in rl.outputs["Image"].links]
+    tree.links.new(rl.outputs["Image"], glare.inputs[0])
+    for d in dst:
+        tree.links.new(glare.outputs[0], d)
+    return g
+
+
 def cull_backfaces():
     """three draws single-sided materials front faces only (EEVEE honours use_backface_culling); Cycles ignores
     the flag, so a camera inside or behind a one-sided mesh (building block, sign) would see its back faces.
@@ -183,6 +410,7 @@ def main():
     t = time.time()
     scene, cfg = setup_scene.setup(glb)
     rep = apply_living(cfg, scene)
+    rep["atmosphere"] = atmosphere(cfg, scene)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
     if bad:
