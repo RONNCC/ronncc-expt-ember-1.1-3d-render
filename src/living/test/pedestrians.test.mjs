@@ -202,3 +202,34 @@ test('knee never snaps straight: the shin keeps a flex floor through the cycle',
   // 0.06 of the 0.75 rad flex amplitude at full speed = 0.045 rad floor
   assert.ok(minFlex > 0.03, `min knee flex ${minFlex.toFixed(3)} rad`);
 });
+
+test('view spreads bodies the tape stacked at the Wing Kee door', () => {
+  const ids = ['ped_001', 'ped_002', 'ped_003'];
+  const view = createView(THREE, null, { actors: Object.fromEntries(ids.map((id) => [id, { kind: 'ped' }])) });
+  view.apply(new Map(ids.map((id) => [id, { pos: [18.4, 0, 53.4], quat: [0, 0, 0, 1], a: [0, 0, 0, 0] }])), 0);
+  const at = ids.map((_, i) => { const m = new THREE.Matrix4(); view.blobs.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m); });
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(at[i].distanceTo(at[j]) > 0.65, `${i}/${j} ${at[i].distanceTo(at[j])}`);
+  assert.ok(at.every((v) => v.z >= 53.7 - 1e-6), 'nobody back inside the doorway');
+});
+
+test('view varies phase and limb swing across ids sharing a tape phase', () => {
+  const ids = ['ped_001', 'ped_002', 'ped_003', 'ped_004'];
+  const view = createView(THREE, null, { actors: Object.fromEntries(ids.map((id) => [id, { kind: 'ped' }])) });
+  view.apply(new Map(ids.map((id, i) => [id, { pos: [i * 2, 0, 10], quat: [0, 0, 0, 1], a: [1.0, 1.3, 0, 3] }])), 0);
+  const legDir = (i) => {
+    const m = new THREE.Matrix4();
+    view.meshes.leg.getMatrixAt(2 * i, m);
+    return new THREE.Vector3(0, -1, 0).transformDirection(m);
+  };
+  const armDir = (i) => {
+    const m = new THREE.Matrix4();
+    view.meshes.arm.getMatrixAt(2 * i, m);
+    return new THREE.Vector3(0, -1, 0).transformDirection(m);
+  };
+  const legs = ids.map((_, i) => legDir(i));
+  const arms = ids.map((_, i) => armDir(i));
+  const maxLegDiff = Math.max(...legs.flatMap((a, i) => legs.slice(i + 1).map((b) => a.distanceTo(b))));
+  const maxArmDiff = Math.max(...arms.flatMap((a, i) => arms.slice(i + 1).map((b) => a.distanceTo(b))));
+  assert.ok(maxLegDiff > 0.15, `expected varied leg pose, got max diff ${maxLegDiff.toFixed(3)}`);
+  assert.ok(maxArmDiff > 0.05, `expected varied arm swing, got max diff ${maxArmDiff.toFixed(3)}`);
+});

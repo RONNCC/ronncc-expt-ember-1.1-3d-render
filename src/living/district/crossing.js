@@ -41,8 +41,9 @@ function makeBatcher(THREE) {
     // uvScale: metre-sized faces (sidewalk slabs) share a unit template, so one tile would stretch over 40 m.
     // Scaling uvs per instance repeats the texture per metre instead.
     if (uvScale !== 1) {
+      const [su, sv] = Array.isArray(uvScale) ? uvScale : [uvScale, uvScale];
       const uv = g.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
     }
     if (!buckets.has(mat)) buckets.set(mat, []);
     buckets.get(mat).push(g);
@@ -76,7 +77,7 @@ function makeBatcher(THREE) {
 }
 
 // Canvas text material in the browser; plain colour in node (record.mjs builds the district headless).
-function textMat(THREE, name, w, h, color, emissive, draw) {
+export function textMat(THREE, name, w, h, color, emissive, draw) {
   const opt = { name, color, roughness: 0.7, emissive: emissive ? color : 0x000000, emissiveIntensity: emissive ? 0.7 : 0 };
   if (typeof document === 'undefined') return new THREE.MeshStandardMaterial(opt);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -95,7 +96,7 @@ const CJK = '"WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",s
 const FONT_URL = new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href;
 const fontReady = typeof document === 'undefined' || typeof FontFace === 'undefined' ? null
   : new FontFace('WingKeeSign', `url(${FONT_URL})`).load().then((f) => { document.fonts.add(f); return f; }, () => null);
-function signText(text, fg, bg, vertical, sub) {
+export function signText(text, fg, bg, vertical, sub) {
   return (c, w, h) => {
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
     c.strokeStyle = fg; c.lineWidth = Math.max(4, w * 0.012); c.strokeRect(8, 8, w - 16, h - 16);
@@ -109,9 +110,11 @@ function signText(text, fg, bg, vertical, sub) {
       // end from any framing: packed in the middle it looked like a blank slab from afar.
       const line = (s, y, px, family) => {
         c.font = `700 ${px}px ${family}`; c.letterSpacing = '0px';
-        const base = c.measureText(s).width, gap = Math.max(0, w * 0.9 - base) / s.length;
+        const base = c.measureText(s).width;
+        const gap = s.length > 1 ? Math.max(0, w * 0.86 - base) / (s.length - 1) : 0;
         c.letterSpacing = `${gap}px`;
-        c.fillText(s, w / 2, y); // letterSpacing adds gap after every glyph, so the visual centre is w/2, not w/2 - gap/2
+        // Chromium Canvas2D appends trailing letterSpacing after the last glyph, shifting inked text left by gap/2.
+        c.fillText(s, w / 2 + gap / 2, y);
       };
       line(text, h * 0.34, Math.min(h * 0.5, w / text.length / 1.2), CJK);
       line(sub, h * 0.76, Math.min(h * 0.22, w / sub.length / 0.8), 'Georgia,serif');
@@ -177,9 +180,64 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
     return tex;
   })();
+  // painted interiors for the glazed bays: a plain emissive pane read as a blank cream card
+  const interiorTex = (style) => {
+    if (typeof document === 'undefined') return null;
+    const W = 192, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d'), r = rngFor(seed, `interior${style}`);
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#8a8278'); g.addColorStop(0.2, '#f4f0e8'); g.addColorStop(1, '#8c8478');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const tones = ['#7a3b28', '#2f5a48', '#b58a3a', '#3a4a6a', '#5a4030', '#8c2f22', '#d8c8a0'];
+    const tone = () => tones[Math.floor(r() * tones.length)];
+    if (style === 1) { // herbalist's drawer wall
+      for (let y = 40; y < 180; y += 23) for (let x = 6; x < W - 24; x += 31) {
+        c.fillStyle = '#6b4a2c'; c.fillRect(x, y, 28, 20);
+        c.fillStyle = '#e8dcc0'; c.fillRect(x + 8, y + 4, 12, 7);
+        c.fillStyle = '#2a1c10'; c.fillRect(x + 11, y + 13, 6, 3);
+      }
+    } else { // shelves of jars, tins and boxes
+      for (let y = 78; y < 190; y += 36) {
+        for (let x = 8; x < W - 16;) {
+          const w = 9 + r() * 15, h = 12 + r() * 18;
+          c.fillStyle = tone();
+          if (r() < 0.5) { c.fillRect(x, y - h, w, h); c.fillStyle = 'rgba(255,240,210,0.6)'; c.fillRect(x + 2, y - h * 0.65, w - 4, h * 0.3); }
+          else { c.beginPath(); c.ellipse(x + w / 2, y - h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); c.fillRect(x + w * 0.3, y - h - 4, w * 0.4, 5); }
+          x += w + 3 + r() * 5;
+        }
+        c.fillStyle = '#3a281a'; c.fillRect(4, y, W - 8, 5);
+      }
+    }
+    if (style === 3) { // shopkeeper behind the counter
+      c.fillStyle = '#221a16';
+      c.beginPath(); c.arc(132, 122, 14, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(104, 192); c.quadraticCurveTo(108, 138, 132, 138); c.quadraticCurveTo(156, 138, 160, 192); c.fill();
+    }
+    c.fillStyle = '#4a3220'; c.fillRect(0, 192, W, H - 192);                              // counter front
+    c.fillStyle = '#8a6a44'; c.fillRect(0, 190, W, 7);
+    for (let x = 12; x < W; x += 46) { c.strokeStyle = '#2c1c10'; c.lineWidth = 3; c.strokeRect(x, 208, 32, 36); }
+    c.strokeStyle = '#181008'; c.lineWidth = 2; c.beginPath(); c.moveTo(64, 0); c.lineTo(64, 30); c.stroke();
+    const l = c.createRadialGradient(64, 40, 0, 64, 40, 46); l.addColorStop(0, '#fff'); l.addColorStop(1, 'rgba(255,240,200,0)');
+    c.fillStyle = l; c.fillRect(18, 0, 92, 90);                                            // hanging lamp
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
+    return tex;
+  };
   const std = (name, color, o) => new THREE.MeshStandardMaterial(Object.assign({ name, color, roughness: 0.9, metalness: 0.05 }, o));
+  const asphaltRough = (() => {
+    const S = 256, data = new Uint8Array(S * S);
+    let s = 4242 >>> 0;
+    const nxt = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+    for (let i = 0; i < data.length; i++) data[i] = Math.round((0.72 + nxt() * 0.56) * 255);
+    if (typeof document === 'undefined') { const t = new THREE.DataTexture(data, S, S, THREE.RedFormat); t.needsUpdate = true; return t; }
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const c = cv.getContext('2d'), img = c.createImageData(S, S);
+    for (let i = 0; i < data.length; i++) img.data.set([255, 255, 255, data[i]], i * 4);
+    c.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(8, 8); return t;
+  })();
   const M = {
-    asphalt: std('asphalt', 0x2b333a, { roughness: 0.55, metalness: 0.15 }),
+    asphalt: std('asphalt', 0x2b333a, { roughness: 0.55, metalness: 0.15, roughnessMap: asphaltRough }),
     sidewalk: std('sidewalk', 0x6b6e68, { roughness: 0.8 }),
     kerb: std('kerb', 0x8f8f88, { roughness: 0.7 }),
     plaza: std('plaza', 0x7d7466, { roughness: 0.75 }),
@@ -212,7 +270,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     pipe: std('pipe', 0x2a2c28, { roughness: 0.6, metalness: 0.3 }),      // cast-iron drainpipe
     pole: std('pole', 0x2e3436, { roughness: 0.5, metalness: 0.6 }),
     housing: std('housing', 0x14181a, { roughness: 0.6 }),
-    lampHead: std('lampHead', 0xffd9a0, { emissive: 0xffd9a0, emissiveIntensity: 0.9 }),
+    lampHead: std('lampHead', 0xffd9a0, { emissive: 0xffd9a0, emissiveIntensity: 0.55 }),
     mouth: std('mouth', 0x050607, { roughness: 1 }),
     trunk: std('trunk', 0x3b2f24),
     leaf: std('leaf', 0x2f4a32, { roughness: 0.95 }),
@@ -265,6 +323,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 16;
     return tex;
   })();
+  [M.shopWarm, M.shopGlow, M.shopCool, M.shopDim].forEach((m, i) => { const t = interiorTex(i); if (t) { m.map = t; m.emissiveMap = t; } });
+  M.poster = textMat(THREE, 'poster', 128, 176, 0xc8ab7a, false, signText('大平賣', '#7e1d18', '#c8ab7a', true));
   const walls = [0xe8dcc2, 0x8a7f68, 0x6e6250, 0x5c6a64, 0x9a8f7a, 0x4a5550, 0xb8a98c].map((c, i) => {
     const m = std(`wall${i}`, c); if (grimeTex) m.map = grimeTex; return m;
   });
@@ -305,9 +365,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // ---------- ground, roads, sidewalks ----------
   B.plane(M.asphalt, (VX0 + VX1) / 2, 0, 45, VX1 - VX0, 130, 0, -Math.PI / 2); // z -20..110
-  // uv 1 per 2 m: the paving tile covers 2 m, whatever the slab's length (slabs run 40 m)
+  // uv 1 per 2 m on each axis: scalar uvScale squished the 4 m Z axis to 6.25 cm tiles on 128 m slabs, aliasing into a seam.
   const slab = (x0, x1, z0, z1, mat = M.sidewalk) => {
-    B.box(mat, (x0 + x1) / 2, SW / 2, (z0 + z1) / 2, x1 - x0, SW, z1 - z0, 0, 0, 0, Math.max(x1 - x0, z1 - z0) / 2);
+    B.box(mat, (x0 + x1) / 2, SW / 2, (z0 + z1) / 2, x1 - x0, SW, z1 - z0, 0, 0, 0, [(x1 - x0) / 2, (z1 - z0) / 2]);
   };
   // walkable rects [x0,x1,z0,z1,y]; sidewalks also drawn as slabs.
   const walkRects = [];
@@ -362,7 +422,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   B.box(M.trackBed, (VX0 + VX1) / 2, 0.005, TZ, VX1 - VX0, 0.01, 2.6);
   for (const dz of [-0.7175, 0.7175]) B.box(M.rail, (VX0 + VX1) / 2, 0.025, TZ + dz, VX1 - VX0, 0.04, 0.08);
   B.box(M.pole, (TX0 + TX1) / 2, 6.0, TZ, TX1 - TX0, 0.03, 0.03); // overhead contact wire
-  for (let x = -26; x < TX1; x += 16) { // x=38 clears cw.tram (33..37)
+  // x=38 clears cw.tram (33..37); the pole that would stand at x=22 stands at 27.5 instead, past the 專修各國鐘錶 blade
+  // (x 25.8): at 22 it stood beside the blade from tram-tele and over its edge in the shopfront dolly
+  // the second pole stands at x=-2, not 6: at 6 it cut 德昌茶莊 in half in the shopfront dolly
+  for (const x of [-26, -10, -2, 27.5, 38, 54, 70]) {
     B.cyl(M.pole, x, 3.3, 55.6, 0.1, 6.6); B.box(M.pole, x, 6.35, (55.6 + TZ) / 2, 0.08, 0.08, TZ - 55.6 + 0.2);
     collide(x, 3.3, 55.6, 0.12, 3.3, 0.12);
   }
@@ -383,6 +446,17 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // Bays are ~1.7 m so a frontage reads as many small shops instead of a few big flat sheets; every bay is
   // split by a transom bar and dressed with interior clutter (counter, shelves, goods, shutter, door, poster).
   const goodsMats = [M.awnRed, M.awnGreen, M.awnCream];
+  // wooden door with glazing bars, a kick panel and a brass handle; (x,z) is its centre on the wall
+  function door(x, z, nx, nz, ry, w, h) {
+    B.box(M.shopStall, x, h / 2 + 0.2, z, w, h, 0.05, ry);
+    B.plane(M.shopDim, x + nx * 0.028, h * 0.66 + 0.2, z + nz * 0.028, w - 0.24, h * 0.5, ry);
+    B.box(M.shopStall, x + nx * 0.035, h * 0.66 + 0.2, z + nz * 0.035, 0.04, h * 0.5, 0.02, ry);
+    B.box(M.shopStall, x + nx * 0.035, h * 0.66 + 0.2, z + nz * 0.035, w - 0.24, 0.04, 0.02, ry);
+    B.box(M.shopMullion, x + nx * 0.03, h * 0.21 + 0.2, z + nz * 0.03, w - 0.24, h * 0.24, 0.02, ry);
+    const u = w / 2 - 0.09;
+    B.box(brass, x + nz * u + nx * 0.07, 1.15, z - nx * u + nz * 0.07, 0.05, 0.05, 0.06, ry);
+  }
+  const brass = std('brass', 0xb89858, { metalness: 0.8, roughness: 0.3 });
   function shopfront(fx, fz, nx, nz, ry, len) {
     const span = len - 1.6, bays = Math.max(2, Math.round(span / 1.7)), bw = span / bays;
     const vis = 0.08;                                              // glass proud of the facade, under the awning
@@ -395,24 +469,23 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       B.plane(glow, px, 1.45, pz, bw - 0.14, 2.02, ry);             // main pane, below the transom bar
       B.plane(hash(bx + 11, bz - 5) % 3 ? M.shopGlow : M.shopDim, px, 2.64, pz, bw - 0.2, 0.18, ry); // transom, lit separately
       B.box(M.shopMullion, px + nx * 0.01, 2.5, pz + nz * 0.01, bw - 0.1, 0.1, 0.05, ry); // transom bar
-      if (kind < 2) {                                              // figure / shelf silhouette against the dim glass
-        B.box(M.shopGrime, px + nx * 0.01, 1.35, pz + nz * 0.01, (hv >> 4) % 3 ? 0.45 : 0.9, 1.35, 0.05, ry);
-        B.box(M.shopGrime, px + nx * 0.01, 0.6, pz + nz * 0.01, bw * 0.5, 0.9, 0.4, ry);       // counter mass
-      } else if (kind === 2) {                                      // half-drawn blinds: slats across the top
-        for (let k = 0; k < 4; k++) B.box(M.shopStall, px + nx * 0.01, 2.05 - k * 0.18, pz + nz * 0.01, bw - 0.18, 0.1, 0.04, ry);
-      } else if (kind % 3 === 0) {                                  // goods on a shelf line, stacked above it
-        B.box(M.shopStall, px + nx * 0.02, 0.85, pz + nz * 0.02, bw - 0.3, 0.08, 0.12, ry);
-        B.box(M.shopStall, px + nx * 0.02, 1.0, pz + nz * 0.02, bw * 0.5, 0.3, 0.22, ry);
-        for (let k = 0; k < 3; k++) B.box(goodsMats[(hv >>> (k + 2)) % 3], px + nx * 0.03, 1.3 + (k % 2) * 0.22, pz + nz * 0.03, bw * 0.14, 0.16, 0.1, ry);
+      if (kind === 2) {                                             // venetian blind: thin slats over the top half
+        for (let k = 0; k < 11; k++) B.plane(M.shopStall, px + nx * 0.025, 2.4 - k * 0.09, pz + nz * 0.025, bw - 0.18, 0.025, ry); // planes: triangle budget
+        B.box(M.shopStall, px + nx * 0.012, 1.42, pz + nz * 0.012, bw - 0.16, 0.06, 0.045, ry);
+      } else if (kind < 2 || kind % 3 === 0) {                      // counter with jars in front of the painted shelves
+        B.box(M.shopStall, px + nx * 0.02, 0.72, pz + nz * 0.02, bw - 0.3, 0.06, 0.2, ry);
+        for (let k = 0; k < 4; k++) {
+          const u = (k - 1.5) * (bw - 0.4) / 4, jx = px + nz * u + nx * 0.08, jz = pz - nx * u + nz * 0.08;
+          const jh = 0.14 + ((hv >>> k) % 3) * 0.05, jr = 0.045 + ((hv >>> (k + 3)) % 2) * 0.015;
+          // box tins/jars keep district under the 300k triangle budget (cylinders added >110k tris)
+          B.box(goodsMats[(hv >>> (k + 2)) % 3], jx, 0.75 + jh / 2, jz, jr * 2, jh, jr * 2, ry);
+          B.box(M.shopMullion, jx, 0.765 + jh, jz, jr * 1.3, 0.03, jr * 1.3, ry);
+        }
       } else if (kind === 8) {                                      // half-drawn roller shutter over a dark bay
         B.box(M.shutter, px + nx * 0.015, 1.9, pz + nz * 0.015, bw - 0.16, 1.0, 0.05, ry);
-        for (let k = 0; k < 3; k++) B.box(M.shopMullion, px + nx * 0.02, 1.5 + k * 0.3, pz + nz * 0.02, bw - 0.16, 0.04, 0.03, ry);
-      } else if (kind === 5 || kind === 7) {                        // door bay: dark leaf in a heavy frame
-        B.box(M.shopMullion, px + nx * 0.02, 1.25, pz + nz * 0.02, bw - 0.3, 2.0, 0.06, ry);
-        B.box(M.shopStall, px + nx * 0.03, 1.2, pz + nz * 0.03, bw - 0.46, 1.8, 0.05, ry);
-      } else {                                                     // counter under a lit strip
-        B.box(M.shopStall, px + nx * 0.02, 0.7, pz + nz * 0.02, bw * 0.6, 0.56, 0.2, ry);
-        B.box(M.shopGlow, px + nx * 0.03, 2.15, pz + nz * 0.03, bw * 0.5, 0.05, 0.04, ry);
+        for (let k = 0; k < 8; k++) B.plane(M.shopMullion, px + nx * 0.04, 1.46 + k * 0.125, pz + nz * 0.04, bw - 0.16, 0.018, ry);
+      } else if (kind === 5 || kind === 7) {                        // glazed wooden door
+        door(px + nx * 0.02, pz + nz * 0.02, nx, nz, ry, bw - 0.3, 2.2);
       }
       if ((hv >> 5) % 4 === 0) B.plane(M.poster, px + nx * 0.05, 1.9, pz + nz * 0.05, Math.min(0.6, bw * 0.35), 0.8, ry); // poster panel
       if ((hv >> 3) % 3 === 0) B.box(M.lampHead, px + nx * 0.04, 2.32, pz + nz * 0.04, 0.05, 0.12, 0.05);                // pendant bulb
@@ -462,11 +535,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
         B.box(M.sill, wx + nx * 0.06, 0.82, wz + nz * 0.06, bw + 0.1, 0.08, 0.2, ry);
       } else if (hv < 4) {                                          // roller shutter with slats
         B.box(M.shutter, wx + nx * 0.03, 1.5, wz + nz * 0.03, bw, 1.9, 0.06, ry);
-        for (let k = 0; k < 5; k++) B.box(M.shopMullion, wx + nx * 0.055, 0.75 + k * 0.36, wz + nz * 0.055, bw, 0.05, 0.03, ry);
+        for (let k = 0; k < 5; k++) B.plane(M.shopMullion, wx + nx * 0.07, 0.75 + k * 0.36, wz + nz * 0.07, bw, 0.05, ry);
       } else if (hv === 4) {                                        // vent grille over a low door
         for (let k = 0; k < 4; k++) B.box(M.shopMullion, wx + nx * 0.03, 2.35 + k * 0.16, wz + nz * 0.03, bw, 0.08, 0.05, ry);
-        B.box(M.shopMullion, wx + nx * 0.03, 1.15, wz + nz * 0.03, bw - 0.3, 1.7, 0.06, ry);
-        B.box(M.shopStall, wx + nx * 0.045, 1.1, wz + nz * 0.045, bw - 0.46, 1.6, 0.05, ry);
+        B.box(M.shopMullion, wx + nx * 0.03, 1.15, wz + nz * 0.03, bw - 0.3, 1.9, 0.06, ry);
+        door(wx + nx * 0.05, wz + nz * 0.05, nx, nz, ry, bw - 0.46, 1.8);
       } else {                                                     // goods window with a lit sign strip
         B.plane(M.shopDim, wx + nx * 0.045, 1.45, wz + nz * 0.045, bw - 0.2, 1.7, ry);
         B.box(M.shopStall, wx + nx * 0.06, 0.9, wz + nz * 0.06, bw * 0.6, 0.1, 0.14, ry);
@@ -538,7 +611,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
           const blx = bx + nx * 0.5, blz = bz + nz * 0.5;          // blade centre, 0.5 m off the wall
           B.box(M.pole, bx + nx * 0.25, by + BH / 2 + 0.1, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // top arm
           B.box(M.pole, bx + nx * 0.25, by - BH / 2 - 0.1, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // bottom arm
-          B.box(bladeMat(ci, ni), blx, by, blz, nz ? 0.15 : 0.9, BH, nz ? 0.9 : 0.15); // blade stays perpendicular to the wall
+          // Dark casing + two face planes so text never wraps onto the thin side edges.
+          B.box(M.housing, blx, by, blz, nz ? 0.14 : 0.9, BH, nz ? 0.9 : 0.14);
+          const bm = bladeMat(ci, ni);
+          if (nz) {
+            B.plane(bm, blx + 0.075, by, blz, 0.9, BH, Math.PI / 2);
+            B.plane(bm, blx - 0.075, by, blz, 0.9, BH, -Math.PI / 2);
+          } else {
+            B.plane(bm, blx, by, blz + 0.075, 0.9, BH, 0);
+            B.plane(bm, blx, by, blz - 0.075, 0.9, BH, Math.PI);
+          }
         }
         upperBand(fx, fz, nx, nz, ry, len, h, false); // the band above the shopfront was still a blank slab
       } else if (len > 3) {
@@ -572,6 +654,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const wkWall = std('wkWall', 0x8a7f68, { roughness: 0.95 }), darkWood = std('darkWood', 0x33291e);
   SB.box(wkWall, 0, 2.7, -5.175, 15, 5.4, 9.65);                                   // closed body z 42..51.65
   SB.box(M.roof, 0, 5.5, -5.6, 15.2, 0.2, 9.0);
+  SB.box(wkWall, 0, 5.8, -0.73, 15, 0.9, 0.74); // upper wall under the slope, so the raised eave is not floating in open sky
   // front slope raised and pulled back: its eave and the rafter row used to cross the fascia and clip the
   // Wing Kee letters from the low tram-tele / dolly cameras. The eave now sits above the sign top (6.0 m)
   // and behind its plane, so the sign occludes the underside from below.
@@ -582,26 +665,28 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // Display window: a back-lit board graded from deep amber at the head to warm cream over the counter, in front of
   // it a stepped watch display (eight clock faces with hands at hashed times, on stands), a grandfather-clock
   // silhouette and a counter lamp. Positions come from hash(), not rnd(), so the seeded district stream is unchanged.
-  const winGlow = std('wkWindow', 0xe8c88a, { emissive: 0xe8c88a, emissiveIntensity: 0.85, roughness: 0.4 });
-  const winWarm = std('wkWindowWarm', 0xf2d09a, { emissive: 0xf2d09a, emissiveIntensity: 0.95, roughness: 0.45 });
-  const winMid = std('wkWindowMid', 0xcf9f62, { emissive: 0xcf9f62, emissiveIntensity: 0.65, roughness: 0.5 });
-  const winDeep = std('wkWindowDeep', 0x9a6c36, { emissive: 0x9a6c36, emissiveIntensity: 0.45, roughness: 0.6 });
+  // Dark velvet backing: bright emissive boards clipped to solid white and drowned the watch silhouettes.
+  const winGlow = std('wkWindow', 0x2a2016, { emissive: 0x45311c, emissiveIntensity: 0.14, roughness: 0.92 });
+  const winWarm = std('wkWindowWarm', 0x332619, { emissive: 0x523920, emissiveIntensity: 0.16, roughness: 0.92 });
+  const winMid = std('wkWindowMid', 0x211912, { emissive: 0x332515, emissiveIntensity: 0.1, roughness: 0.94 });
+  const winDeep = std('wkWindowDeep', 0x17110c, { emissive: 0x22180e, emissiveIntensity: 0.06, roughness: 0.95 });
   for (const [y, h, m] of [[2.53, 0.34, winDeep], [2.17, 0.38, winMid], [1.7, 0.54, winGlow], [1.02, 0.82, winWarm]])
     SB.box(m, -3.4, y, -0.36, 4.5, h, 0.08);                                        // back-lit board, four bands
   SB.box(darkWood, -3.4, 2.78, -0.28, 4.9, 0.16, 0.3); SB.box(darkWood, -3.4, 0.42, -0.28, 4.9, 0.16, 0.3);
   SB.box(darkWood, -5.76, 1.6, -0.28, 0.14, 2.52, 0.3); SB.box(darkWood, -1.04, 1.6, -0.28, 0.14, 2.52, 0.3);
   SB.box(darkWood, -3.4, 1.46, -0.3, 4.5, 0.07, 0.18);                              // transom
   SB.box(darkWood, -3.4, 0.72, -0.24, 4.5, 0.1, 0.26);                              // counter ledge
-  const watch = [std('watchDark', 0x22392f, { metalness: 0.7, roughness: 0.3 }), std('watchGold', 0xd5bb96, { metalness: 0.7, roughness: 0.3 })];
-  const dial = std('wkDial', 0xefe3c8, { emissive: 0xefe3c8, emissiveIntensity: 0.3, roughness: 0.5 });
+  const watch = [std('watchSteel', 0xaeb4b8, { metalness: 0.8, roughness: 0.3 }), std('watchGold', 0xc9a24e, { metalness: 0.8, roughness: 0.3 })];
+  const dial = std('wkDial', 0xd8c8a8, { emissive: 0xd8c8a8, emissiveIntensity: 0.2, roughness: 0.5 });
   const hand = std('wkHand', 0x241d14, { roughness: 0.6 });
+  const mount = std('watchDark', 0x22392f, { metalness: 0.7, roughness: 0.3 });     // display risers and pads
   const wkCase = std('wkCase', 0x4a3d30, { metalness: 0.75, roughness: 0.28 });      // watch case / lugs
   const wkGlow = std('wkGlow', 0xc09a5e, { emissive: 0xb07a3a, emissiveIntensity: 0.5, metalness: 0.5, roughness: 0.35 }); // warm bezel
   const wkStrap = std('wkStrap', 0x2b2118, { roughness: 0.9 });                      // leather band
   const strapMats = [wkStrap, std('wkStrapOx', 0x3c201a, { roughness: 0.85 }), std('wkStrapTan', 0x5c422a, { roughness: 0.92 })];
   const wkBezelPale = std('wkBezelPale', 0xd9cbb2, { emissive: 0xa88a5c, emissiveIntensity: 0.4, metalness: 0.6, roughness: 0.3 });
-  SB.box(watch[0], -3.4, 1.56, -0.32, 4.3, 0.05, 0.1);                              // upper riser
-  SB.box(watch[0], -3.4, 0.79, -0.32, 4.3, 0.06, 0.12);                             // lower riser
+  SB.box(mount, -3.4, 1.56, -0.32, 4.3, 0.05, 0.1);                              // upper riser
+  SB.box(mount, -3.4, 0.79, -0.32, 4.3, 0.06, 0.12);                             // lower riser
   for (let i = 0; i < 8; i++) {
     // spacing and height jittered by hash: a perfect grid of identical objects reads as a texture, not a display
     const row = i >> 2, x = -4.95 + (i % 4) * 1.05 + (hash(i, 3) % 3 - 1) * 0.055,
@@ -613,8 +698,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     // stepped plinth instead of one identical stick: wide base, narrow column, dark mount block, felt pad
     SB.box(darkWood, x, y - 0.35, z + 0.02, 0.22, 0.06, 0.16);
     SB.box(darkWood, x, y - 0.29, z + 0.02, 0.13, 0.12, 0.1);
-    SB.box(watch[0], x, y - 0.2, z + 0.02, 0.09, 0.09, 0.07);
-    if (row) SB.box(watch[0], x, y - rc - 0.14, z + 0.01, 0.17, 0.03, 0.1);          // velvet pad
+    SB.box(mount, x, y - 0.2, z + 0.02, 0.09, 0.09, 0.07);
+    if (row) SB.box(mount, x, y - rc - 0.14, z + 0.01, 0.17, 0.03, 0.1);          // velvet pad
     // the watch itself: lugs, crown, case, bezel, dial, ticks, three hands, and a leather strap that runs behind
     // the case and tapers away top and bottom (a dial on a bare plinth reads as a wall clock, not a watch)
     SB.box(sm, x, y + rc + 0.085, z + 0.02, rc * 0.88, 0.11, 0.028);                  // upper strap, wide at the lugs
@@ -711,12 +796,15 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // hung on the day-row frontage (face z=80, panel 0.06 proud of it): flush, not floating
   dayNames.forEach((t, i) => signs.push([`day${i}`, 512, 140, 0x2c3a2e, false, signText(t, '#efe3c8', '#2c3a2e'), 4.6, 1.2, -36 + i * 19 - 18.4, 4.6, 79.94, Math.PI]));
   // z flush to each frontage wall (north row face z=22, south block face z=42): no floating gap from any angle
-  [['萬興茶樓', 16, 22.07, 0, '#3dffb0', '#0c2418'], ['新華理髮', 46, 22.07, 0, '#f0c95e', '#241a08'], ['海景旅館', 50, 41.93, Math.PI, '#ff5a3c', '#2a0f0c'],
-    ['永安藥房', 62, 41.93, Math.PI, '#f2f4ee', '#1c2422'], ['明興電器', -6, 41.93, Math.PI, '#f0c95e', '#241a08']].forEach(([t, x, z, ry, fg, bg], i) =>
-    signs.push([`neon${i}`, 180, 760, parseInt(fg.slice(1), 16), true, signText(t, fg, bg, true), 1.1, 5.2, x - 18.4, 9, z - 52, ry]));
+  [['萬興茶樓', 16, 22.07, 0, '#3dffb0', '#0c2418', 5.8, 4.0], ['新華理髮', 46, 22.07, 0, '#f0c95e', '#241a08', 9, 5.2], ['海景旅館', 50, 41.93, Math.PI, '#ff5a3c', '#2a0f0c', 9, 5.2],
+    ['永安藥房', 62, 41.93, Math.PI, '#f2f4ee', '#1c2422', 9, 5.2], ['明興電器', -6, 41.93, Math.PI, '#f0c95e', '#241a08', 7.4, 4.4]].forEach(([t, x, z, ry, fg, bg, cy, sh], i) =>
+    signs.push([`neon${i}`, 180, 760, parseInt(fg.slice(1), 16), true, signText(t, fg, bg, true), 1.1, sh, x - 18.4, cy, z - 52, ry]));
   const signGroup = new THREE.Group(); signGroup.name = 'district.signs'; signGroup.position.set(18.4, 0, 52); group.add(signGroup);
   for (const [name, w, h, color, emissive, draw, sx, sy, x, y, z, ry] of signs) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.12), textMat(THREE, name, w, h, color, emissive, draw));
+    const faceMat = textMat(THREE, name, w, h, color, emissive, draw);
+    const sideMat = std(`${name}.side`, 0x161a19, { roughness: 0.7 });
+    // Put text only on front/back (+z/-z) so glyphs never wrap onto thin side edges.
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.12), [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]);
     m.name = `sign.${name}`; m.position.set(x, y, z); m.rotation.y = ry;
     (name.startsWith('wk') || name === 'dechang' ? shop : signGroup).add(m);
   }
@@ -747,7 +835,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       const bx = fx - 4.6 * nz, ci = hash(bx, fz) % 3, ni = hash(fz, bx) % 3, by = 4.5, BH = 1.3;
       B.box(M.pole, bx, by + BH / 2 + 0.08, fz + nz * 0.25, 0.06, 0.06, 0.5);
       B.box(M.pole, bx, by - BH / 2 - 0.08, fz + nz * 0.25, 0.06, 0.06, 0.5);
-      B.box(bladeMat(ci, ni), bx, by, fz + nz * 0.5, 0.9, BH, 0.15);
+      B.box(M.housing, bx, by, fz + nz * 0.5, 0.9, BH, 0.14);
+      const bm = bladeMat(ci, ni);
+      B.plane(bm, bx, by, fz + nz * 0.5 + 0.075, 0.9, BH, 0);
+      B.plane(bm, bx, by, fz + nz * 0.5 - 0.075, 0.9, BH, Math.PI);
     }
   }
 
@@ -811,11 +902,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     }
     signals.push({ id, kind, pos: heads[0], heads, cycle, ...(lanes ? { lanes, stopLines } : {}) });
   }
-  signal('sig.main.car', 'car', [[10, 3.2, 25.6], [18, 3.2, 38.4], [34, 3.2, 25.6], [42, 3.2, 38.4]],
+  // South-east cw.main poles shifted east of x=18 to clear the left shopfront window in m2_low_reverse.
+  signal('sig.main.car', 'car', [[10, 3.2, 25.6], [21.5, 3.2, 38.4], [34, 3.2, 25.6], [42, 3.2, 38.4]],
     [{ state: 'carGo', dur: 14 }, { state: 'carStop', dur: 16 }], mainLanes,
     [{ laneId: 'main.eb.1', point: [10, 0, 27.5] }, { laneId: 'main.eb.2', point: [10, 0, 30.5] }, { laneId: 'main.eb.1', point: [34, 0, 27.5] }, { laneId: 'main.eb.2', point: [34, 0, 30.5] },
       { laneId: 'main.wb.2', point: [42, 0, 33.5] }, { laneId: 'main.wb.1', point: [42, 0, 36.5] }, { laneId: 'main.wb.2', point: [18, 0, 33.5] }, { laneId: 'main.wb.1', point: [18, 0, 36.5] }]);
-  signal('sig.main.ped', 'ped', [[10.6, 2.6, 25.6], [17.4, 2.6, 38.4], [34.6, 2.6, 25.6], [41.4, 2.6, 38.4]],
+  signal('sig.main.ped', 'ped', [[10.6, 2.6, 25.6], [20.8, 2.6, 38.4], [34.6, 2.6, 25.6], [41.4, 2.6, 38.4]],
     [{ state: 'dont', dur: 16 }, { state: 'walk', dur: 11 }, { state: 'dont', dur: 3 }]);
   signal('sig.side.car', 'car', [[70.4, 3.2, 15], [57.6, 3.2, 21]],
     [{ state: 'carStop', dur: 16 }, { state: 'carGo', dur: 11 }, { state: 'carStop', dur: 3 }], ['side.sb', 'main.eb.1'],

@@ -507,94 +507,31 @@ export default createSystem;
 // Low-poly procedural humans as one InstancedMesh per body part; pose purely from tape state.
 
 const HEAD_R = { x: 0.105, y: 0.1155, z: 0.0998 }; // head ellipsoid radii; hair/hat shells sit outside it
-const SHOULDER_X = 0.225; // arm pivot x: the arm's inner face (0.175) sits 18 mm inside the torso shoulder (half-width 0.193), so the joint never opens a gap
+const SHOULDER_X = 0.178; // arm pivot x inside the torso shoulder (0.19), so the upper arm emerges smoothly with no protruding cap
+const SHOULDER_Y = 1.39; // arm pivot y: keeps the round cap flush with the sloped torso shoulder line
 const NECK_R = 0.085; // collar radius at the shoulders; head is 0.105, so the neck reads just under it
+const RIBS = 8;
+const VIEW_SEP = 0.92; // drawn bodies never stand closer than this, whatever the tape says
 const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x1f1f24, 0x7a2f3a, 0x23262e];
 const PANTS = [0x22252b, 0x34302a, 0x1b2430, 0x3d3f44, 0x2a2a2a, 0x2c2420, 0x1a1a1f];
 const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bfa3];
 const UMBRELLA = [0x15161a, 0x1d2b4a, 0x2a3d2c, 0x4a4d52, 0x15161a, 0x3a2a4a, 0xc41e2a];
 const HAIR = [0x1a1410, 0x2a1d12, 0x101014, 0x3a2a1a, 0x1f1a16, 0x14100e, 0x241a14];
 const HAT = [0x1d1a17, 0x2b2b30, 0x3a2f26, 0x14161a, 0x24211c, 0x30241e, 0x191a1f];
-const JOINTS = 9; // joint-cap instances per walker (hips 0-1, knees 2-3, shoulders 4-5, elbows 6-7, wrists 8)
-// Radius inside the smaller adjacent limb, measured on the m2_hero_follow frames (t 24-24.83): the largest
-// ball with zero pixels poking past the sleeve. The limbs taper, so the joint end is the narrow section.
-const JOINT_R = { hip: 0.0717, knee: 0.0442, shoulder: 0.032, elbow: 0.017, wrist: 0.0312 };
-
 export function createView(THREE, district, tapeMeta) {
   const ids = Object.entries(tapeMeta?.actors ?? {}).filter(([, m]) => m.kind === 'ped').map(([id]) => id).sort();
   const n = Math.max(ids.length, 1);
   const group = new THREE.Group();
   group.name = 'pedestrians';
-  const hang = (g, h) => g.translate(0, -h / 2, 0); // pivot at the top (hip/shoulder)
   const headShell = (ws, hs, arc = 0.5) => new THREE.SphereGeometry(1, ws, hs, 0, Math.PI * 2, 0, Math.PI * arc).scale(HEAD_R.x * 1.1, HEAD_R.y * 1.1, HEAD_R.z * 1.1);
-  // taper a box along Y: bottom scale (bx, bz) -> top scale (tx, tz), so a torso reads shoulders > waist
-  const taper = (g, tx, tz, bx, bz) => {
-    const pos = g.attributes.position, half = g.parameters.height / 2;
-    for (let i = 0; i < pos.count; i++) {
-      const u = (pos.getY(i) + half) / (half * 2); // 0 bottom, 1 top
-      pos.setX(i, pos.getX(i) * (bx + (tx - bx) * u));
-      pos.setZ(i, pos.getZ(i) * (bz + (tz - bz) * u));
-    }
-    pos.needsUpdate = true;
-    g.computeVertexNormals();
-    return g;
-  };
-  // bevel a box's end rings toward its long axis: an end ring shrinks to (1-e) of its section, so the
-  // end reads rounded instead of sawn off flat. Length is kept, so a foot stays on the ground.
-  const bevel = (g, e = 0.25, ends = [1, -1]) => {
-    const pos = g.attributes.position, half = g.parameters.height / 2;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i), sgn = Math.abs(y) > half * 0.99 ? Math.sign(y) : 0;
-      if (!sgn || !ends.includes(sgn)) continue;
-      const s = 1 - e;
-      pos.setX(i, pos.getX(i) * s);
-      pos.setZ(i, pos.getZ(i) * s);
-    }
-    pos.needsUpdate = true;
-    g.computeVertexNormals();
-    return g;
-  };
-  // soften a box section toward its inscribed ellipse by f (0 keeps the flat box, 1 is a full ellipse):
-  // a coat with a curved back instead of a flat panel, without losing the shoulder width
-  const soft = (g, f = 0.7) => {
-    const pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z);
-      if (r < 1e-6) continue;
-      const m = Math.max(Math.abs(x), Math.abs(z)) / r, k = 1 + (m - 1) * f;
-      pos.setX(i, x * k);
-      pos.setZ(i, z * k);
-    }
-    pos.needsUpdate = true;
-    g.computeVertexNormals();
-    return g;
-  };
-  // pull an octagonal box section's corners onto its inscribed ellipse: a rounded limb cross-section
-  const round = (g) => {
-    const pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z), m = Math.max(Math.abs(x), Math.abs(z)) / r;
-      if (r < 1e-6 || m > 1.2) continue; // side midpoints stay put; only the corners move. An end-face centre has r = 0: m is NaN there and would delete the whole end face (open-topped limbs)
-      pos.setX(i, x * m);
-      pos.setZ(i, z * m);
-    }
-    pos.needsUpdate = true;
-    g.computeVertexNormals();
-    return g;
-  };
-  const DISTAL = [-1]; // hanging parts pivot at the top: only the far end is rounded, the top stays flush
-  // foot: a low shoe, sole flat on y=0, toe narrowed and lowered toward the front, heel full width,
-  // so it reads as a foot at the end of the shin instead of a brick under it
-  const foot = (w, h, l) => {
-    const g = new THREE.BoxGeometry(w, h, l, 2, 1, 3).translate(0, h / 2, 0), pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const u = Math.max(0, pos.getZ(i) / (l / 2)); // 0 heel .. 1 toe
-      pos.setX(i, pos.getX(i) * (1 - 0.4 * u * u));
-      if (pos.getY(i) > h * 0.6) pos.setY(i, h - (h - pos.getY(i)) * (1 + 0.55 * u));
-    }
-    pos.needsUpdate = true;
-    g.computeVertexNormals();
-    return g;
+  // limb from the pivot down to -len with round ends of radius r0/r1: neighbours share a radius at the shared
+  // pivot, so elbows and knees stay closed at every bend without separate joint balls
+  const limb = (r0, r1, len) => {
+    const arc = (r, y, from) => Array.from({ length: 5 }, (_, i) => {
+      const a = from + (i / 4) * (Math.PI / 2);
+      return new THREE.Vector2(Math.max(1e-4, r * Math.cos(a)), y + r * Math.sin(a));
+    });
+    return new THREE.LatheGeometry([...arc(r1, -len, -Math.PI / 2), ...arc(r0, 0, 0)], 10);
   };
   const headGeo = new THREE.SphereGeometry(HEAD_R.x, 8, 6).scale(1, HEAD_R.y / HEAD_R.x, HEAD_R.z / HEAD_R.x); // round head, slightly egg-shaped
   // face features seated on the faceted head: each patch's z is the head surface (ray hit) + 3 mm, so no point
@@ -623,39 +560,38 @@ export function createView(THREE, district, tapeMeta) {
     return out;
   };
   const parts = {
-    torso: bevel(taper(soft(new THREE.BoxGeometry(0.36, 0.6, 0.22, 1, 3, 1)), 1.22, 1.05, 0.72, 0.8), 0.12, [1]), // shoulder 0.39 m -> waist 0.26 m, chamfered shoulder line, curved back
-    // coat hem / pelvis: sits under the torso's waist ring and flares past a hip ball's reach (0.09 + 0.078),
-    // so the hip seam is covered from every side, not just below: no open hip at any gait phase
-    pelvis: bevel(taper(soft(new THREE.BoxGeometry(0.38, 0.2, 0.24, 1, 1, 1)), 0.78, 0.8, 1, 1), 0.1, [-1]),
-    // collar: a flared ring at the coat's top edge, so the neck grows out of a garment instead of a stub
-    collar: new THREE.CylinderGeometry(0.1, 0.125, 0.06, 10),
+    // one lathed shell, shoulders rolled into the collar: no box edges or add-on shoulder caps to poke through
+    torso: new THREE.LatheGeometry([[1e-4, -0.27], [0.135, -0.27], [0.142, -0.1], [0.175, 0.1], [0.192, 0.2], [0.19, 0.26], [0.165, 0.29], [0.09, 0.32], [1e-4, 0.33]]
+      .map(([r, y]) => new THREE.Vector2(r, y)), 20).scale(1, 1, 0.66),
+    // closed shirt/coat hem ending right at the hip joint (0.85): deep enough in Z to wrap the thigh cap
+    // cleanly without the open-cylinder sawtooth clipping through swinging legs
+    pelvis: new THREE.LatheGeometry([[1e-4, -0.03], [0.138, -0.03], [0.156, -0.022], [0.162, 0.0], [0.156, 0.06], [0.145, 0.11], [1e-4, 0.11]]
+      .map(([r, y]) => new THREE.Vector2(r, y)), 24).scale(1, 1, 0.78),
     head: headGeo,
     neck: new THREE.CylinderGeometry(NECK_R * 0.75, NECK_R * 1.1, 0.2, 8),
-    // shoulder fillet: a half-ellipsoid over each top corner of the torso, so the shoulder line rolls
-    // off instead of ending in a square edge; x/z reach the torso's top section (0.193 / 0.106)
-    // 10x5 segments: at 8x4 the half-ellipsoid's facet corners stuck out past the torso silhouette as angular flaps
-    // at 4K; narrower too (0.066 vs 0.075), so the fillet stays inside the shoulder line it rounds.
-    shoulder: new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.066, 0.055, 0.11),
     // hair/cap are shells 10% outside the head ellipsoid: a surface level with the head z-fights on it every frame
     hair: headShell(8, 5),
     hat: headShell(8, 4, 0.43),
     face: seatedBar(),
-    joint: new THREE.SphereGeometry(1, 8, 6), // unit ball, scaled per joint: caps the hip/knee/shoulder/elbow seam at every gait phase
-    // sleeves taper along their length: thigh 0.151 -> 0.124 at the knee, shin 0.124 -> 0.097 at the ankle,
-    // so each segment reads as a limb, not a slab. taper(g, tx, tz, bx, bz) is bottom -> top.
-    // +8% sections: at a hero 4-6 m out the knee ball was wider than the thigh it caps, so it read as a pin
-    leg: hang(round(bevel(taper(new THREE.BoxGeometry(0.151, 0.45, 0.151, 2, 1, 2), 1, 1, 0.82, 0.82), 0.25, DISTAL)), 0.45), // thigh
-    shin: hang(round(bevel(taper(new THREE.BoxGeometry(0.124, 0.4, 0.124, 2, 1, 2), 1, 1, 0.78, 0.78), 0.25, DISTAL)), 0.4),
-    arm: hang(round(bevel(taper(new THREE.BoxGeometry(0.1, 0.62, 0.1, 2, 1, 2), 1, 1, 0.82, 0.82), 0.25, DISTAL)), 0.62),
-    forearm: hang(round(bevel(taper(new THREE.BoxGeometry(0.082, 0.38, 0.082, 2, 1, 2), 1, 1, 0.8, 0.8), 0.25, DISTAL)), 0.38),
-    shoe: foot(0.095, 0.055, 0.17), // low shoe: sole on the ankle plane, toe forward (local +z)
+    leg: limb(0.075, 0.055, 0.45), // thigh
+    shin: limb(0.055, 0.042, 0.4),
+    arm: limb(0.048, 0.04, 0.28),
+    forearm: limb(0.04, 0.032, 0.32),
+    // rounded toe and heel, flat sole 4 cm under the centre
+    shoe: (() => {
+      const g = new THREE.CapsuleGeometry(0.055, 0.12, 4, 10).rotateX(Math.PI / 2).scale(1, 0.85, 1);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, Math.max(-0.04, pos.getY(i)));
+      g.computeVertexNormals();
+      return g.translate(0, 0, 0.035); // toe forward
+    })(),
     canopy: new THREE.ConeGeometry(0.55, 0.28, 8, 1, true),
     // 0.97: the shaft starts 0.22 below the grip and the canopy apex is 0.76 above it; 1 m poked a black nub through the apex
     // 0.005 (10 mm across): a real umbrella shaft; at 0.012 it rendered as a ~30 px silver pole at 4K
     shaft: new THREE.CylinderGeometry(0.005, 0.005, 0.97, 6).translate(0, 0.485, 0),
-    // fist: a ball with the forearm's wrist section (half-width 0.033) as radius, so the sleeve ends in a hand
-    // wrapping the shaft instead of a wider cuff box; taller than wide, like a closed fist
-    hand: new THREE.SphereGeometry(0.036, 8, 6).scale(1, 1.2, 1),
+    hand: new THREE.SphereGeometry(0.044, 8, 6), // rounded fist at the wrist; the shaft passes through it
+    // one umbrella rib, apex to rim along +x, just under the cloth
+    rib: new THREE.BoxGeometry(Math.hypot(0.55, 0.28), 0.012, 0.012).rotateZ(-Math.atan2(0.28, 0.55)).translate(0.275, -0.012, 0),
   };
   const mk = (geo, name, count, mat) => {
     // emissive floor: coat/pants albedos (sRGB luma 26..111) crush to near-black under the night rig
@@ -672,12 +608,9 @@ export function createView(THREE, district, tapeMeta) {
   // under a streetlight at 1 m) and matte, so no specular bead on a close head or fist
   const skinMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   const meshes = {
-    torso: mk(parts.torso, 'torso', n), pelvis: mk(parts.pelvis, 'pelvis', n), collar: mk(parts.collar, 'collar', n), head: mk(parts.head, 'head', n, skinMat), neck: mk(parts.neck, 'neck', n, skinMat),
-    shoulder: mk(parts.shoulder, 'shoulder', n * 2),
+    torso: mk(parts.torso, 'torso', n), pelvis: mk(parts.pelvis, 'pelvis', n), head: mk(parts.head, 'head', n, skinMat), neck: mk(parts.neck, 'neck', n, skinMat),
     hair: mk(parts.hair, 'hair', n), hat: mk(parts.hat, 'hat', n),
     face: mk(parts.face, 'face', n, new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
-    // matte: a ball's curved shell catches the streetlight as a glossy bead at close range, reading as a mannequin seam
-    joint: mk(parts.joint, 'joint', n * JOINTS, new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0x141a20 })), // per ped: 0-1 hips, 2-3 knees, 4-5 shoulders, 6 elbow
     leg: mk(parts.leg, 'leg', n * 2), shin: mk(parts.shin, 'shin', n * 2), shoe: mk(parts.shoe, 'shoe', n * 2), arm: mk(parts.arm, 'arm', n * 2), forearm: mk(parts.forearm, 'forearm', n * 2),
     canopy: mk(parts.canopy, 'umbrella', n, canopyMat), shaft: mk(parts.shaft, 'shaft', n, new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.4, metalness: 0.6, emissive: 0x2a2f36 })),
     // inner shell: the open cone's back faces caught the shopfront light as a lit pink plane. Outer mesh draws
@@ -686,6 +619,7 @@ export function createView(THREE, district, tapeMeta) {
     // solid black - it read as a hole, not a canopy. Its per-instance colour is the umbrella colour at half
     // brightness, so the red hero reads red from below while the dark umbrellas stay dark.
     canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshBasicMaterial({ side: THREE.BackSide })),
+    rib: mk(parts.rib, 'umbrella_rib', n * RIBS, new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.6, emissive: 0x20252c })),
     // white base so the per-instance skin colour is the tone shown
     // the fist is a small part often in the body's own shadow: a faint emissive floor keeps it from
     // going black at 8-10 m, where it is the only cue that the pole is held and not mounted
@@ -714,17 +648,27 @@ export function createView(THREE, district, tapeMeta) {
   group.add(blobs);
   const col = new THREE.Color();
   const variantOf = new Int32Array(n).fill(-1);
-  // Stable per-id coat shade: two walkers sharing a variant (the maroon pair) still differ slightly.
-  const SHADE = ids.map((id) => {
-    let h = 0;
+  const idHash = (id, salt) => {
+    let h = 2166136261 ^ salt;
     for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-    return ((h >>> 0) % 5 - 2) * 0.03;
-  });
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  // Stable per-id coat shade: two walkers sharing a variant (the maroon pair) still differ slightly.
+  const SHADE = ids.map((id) => (Math.floor(idHash(id, 0) * 5) - 2) * 0.03);
+  // Per-id gait offsets so nearby walkers sharing a tape phase do not march in rigid lockstep.
+  const GAIT = ids.map((id) => ({
+    phaseOff: (idHash(id, 1) - 0.5) * 2.6,
+    ampScale: 0.86 + idHash(id, 2) * 0.28,
+    armLag: 0.2 + idHash(id, 3) * 0.7,
+    armScale: 0.72 + idHash(id, 4) * 0.52,
+    armAsym: (idHash(id, 5) - 0.5) * 0.35,
+  }));
   const setColors = (i, v) => {
     const k = ((v % COAT.length) + COAT.length) % COAT.length;
     const coat = () => col.setHex(COAT[k]).offsetHSL(0, 0, SHADE[i]);
     meshes.torso.setColorAt(i, coat()); meshes.pelvis.setColorAt(i, col);
-    meshes.collar.setColorAt(i, coat());
     meshes.arm.setColorAt(2 * i, col); meshes.arm.setColorAt(2 * i + 1, col);
     meshes.forearm.setColorAt(2 * i, col); meshes.forearm.setColorAt(2 * i + 1, col);
     meshes.shoe.setColorAt(2 * i, col.setHex(0x14151a)); meshes.shoe.setColorAt(2 * i + 1, col);
@@ -733,12 +677,8 @@ export function createView(THREE, district, tapeMeta) {
     meshes.leg.setColorAt(2 * i, col.setHex(PANTS[k])); meshes.leg.setColorAt(2 * i + 1, col);
     meshes.shin.setColorAt(2 * i, col); meshes.shin.setColorAt(2 * i + 1, col);
     meshes.neck.setColorAt(i, col.setHex(SKIN[k]));
-    meshes.shoulder.setColorAt(2 * i, coat()); meshes.shoulder.setColorAt(2 * i + 1, col);
     meshes.hair.setColorAt(i, col.setHex(HAIR[k]));
     meshes.hat.setColorAt(i, col.setHex(HAT[k]));
-    for (const j of [0, 1, 2, 3]) meshes.joint.setColorAt(JOINTS * i + j, col.setHex(PANTS[k]));
-    for (const j of [4, 5, 6, 7]) meshes.joint.setColorAt(JOINTS * i + j, coat());
-    meshes.joint.setColorAt(JOINTS * i + 8, col.setHex(SKIN[k]));
     meshes.canopy.setColorAt(i, col.setHex(UMBRELLA[k]));
     meshes.canopyIn.setColorAt(i, col.multiplyScalar(0.5)); // underside: same cloth, half brightness, unlit
   };
@@ -749,8 +689,64 @@ export function createView(THREE, district, tapeMeta) {
   const Z_AXIS = new THREE.Vector3(0, 0, 1), qLean = new THREE.Quaternion();
   const sv = new THREE.Vector3(1, 1, 1);
   const DOWN = new THREE.Vector3(0, -1, 0);
+  // Wing Kee's porch (posts x 17.0/19.8, jambs and door leaf out to z 53.40): window-shoppers idle on the door anchor
+  // (18.4, 53.4), so on the recorded tape their bodies stood inside the jambs and overlapped each other. Shove any ped
+  // inside this box (post/jamb edge + body radius 0.3) to its nearest face; continuous at the box edge, so walkers
+  // passing by do not jump. View-only: the tape (sim output) is untouched.
+  const DOOR_BOX = { x0: 16.6, x1: 20.2, z0: 52, z1: 54.0 };
+  const keepOutOfDoorway = (v) => {
+    const { x0, x1, z0, z1 } = DOOR_BOX;
+    if (v.x <= x0 || v.x >= x1 || v.z <= z0 || v.z >= z1) return;
+    const dx = Math.min(v.x - x0, x1 - v.x), dz = z1 - v.z; // the south face z0 is the shop body: never exit that way
+    if (dz <= dx) v.z = z1; else v.x = v.x - x0 < x1 - v.x ? x0 : x1;
+  };
+  // View-only crowd separation: the doorway shove (and idlers recorded on one anchor) stacks bodies into one dark
+  // blob. Also keep walkers clear of low props (cones/bins/crates). Pure function of this frame's state.
+  const spread = (entries, props = []) => {
+    for (const it of entries) keepOutOfDoorway(it.pos);
+    for (let pass = 0; pass < 24; pass++) {
+      let moved = false;
+      for (let i = 0; i < entries.length; i++) {
+        const a = entries[i].pos, au = entries[i].umb;
+        for (let j = i + 1; j < entries.length; j++) {
+          const b = entries[j].pos, bu = entries[j].umb;
+          const sep = au && bu ? CANOPY_R * 2 : au || bu ? Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15) : VIEW_SEP;
+          let dx = b.x - a.x, dz = b.z - a.z;
+          const d = Math.hypot(dx, dz);
+          if (d >= sep - 0.005 || Math.abs(a.y - b.y) > 1) continue;
+          if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
+          const push = (sep - d) / 2;
+          a.x -= dx * push; a.z -= dz * push;
+          b.x += dx * push; b.z += dz * push;
+          keepOutOfDoorway(a); keepOutOfDoorway(b);
+          moved = true;
+        }
+        for (const q of props) {
+          const r = RADIUS + q.r + PROP_CLEAR;
+          let dx = a.x - q.x, dz = a.z - q.z;
+          const d = Math.hypot(dx, dz);
+          if (d >= r - 0.005 || Math.abs(a.y - q.y) > 1.2) continue;
+          if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
+          a.x += dx * (r - d); a.z += dz * (r - d);
+          keepOutOfDoorway(a);
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+  };
+  // Ground height under a foot, from the district's walkable rects (road = 0) plus the raised kerb strips
+  // (district/crossing.js kerbX: top 0.18, 0.3 wide). Without a district every foot is on its root's level.
+  const walk = district?.walkable?.positions;
+  const groundAt = (x, z) => {
+    let y = 0;
+    for (let i = 0; i < walk.length; i += 12) if (x >= walk[i] && x <= walk[i + 6] && z >= walk[i + 2] && z <= walk[i + 8]) y = Math.max(y, walk[i + 1]);
+    if ((x < 58 || x > 70) && Math.abs(z - 25.9) < 0.15 || Math.abs(z - 38.1) < 0.15 || Math.abs(z - 55.9) < 0.15 || Math.abs(z - 66.1) < 0.15) y = Math.max(y, 0.18);
+    return y;
+  };
+  const drawn = ids.map(() => new THREE.Vector3()), foot = new THREE.Vector3();
   // Idle weight shift: a small pelvis shift sideways plus a counter-tilt of the upper body (y >= LEAN_Y: torso,
-  // head, arms, their joint caps) about the hip line, so it reads as weight on one leg, not a fall; legs and
+  // head, arms) about the hip line, so it reads as weight on one leg, not a fall; legs and
   // shoes stay planted (only the pelvis and upper body shift). shiftX and leanA are a pure function of the idle phase.
   const LEAN_Y = 1.0;
   const HIP_Y = 0.85; // hip joint height: the pivot of the idle tilt
@@ -763,11 +759,6 @@ export function createView(THREE, district, tapeMeta) {
     } else off.set(x, y, z);
     local.compose(off, rq, s1);
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
-  };
-  // joint cap: a ball of radius r centred on the pivot, so a rotated limb end never opens a wedge against its neighbour
-  const ball = (idx, x, y, z, r) => {
-    if (y >= LEAN_Y) { off.set(x, y - HIP_Y, z).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; off.x += shiftX; local.compose(off, qLean, sv.set(r, r, r)); } else { off.set(x, y, z); local.compose(off, rq.identity(), sv.set(r, r, r)); }
-    meshes.joint.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
   // limb segment from a to b: pivot at a, -Y axis turned onto b-a and stretched to its length
   const seg = (mesh, idx, ax, ay, az, bx, by, bz, len) => {
@@ -782,6 +773,16 @@ export function createView(THREE, district, tapeMeta) {
   };
 
   function apply(stateMap, t) {
+    const live = [];
+    const props = [];
+    for (const [id, st] of stateMap) {
+      if ((st.kind === 'prop' || String(id).startsWith('prop:')) && st.pos[1] < 1.5) {
+        const isDoorCone = st.a[0] === 0 && st.pos[0] > 18.0 && st.pos[0] < 20.0 && st.pos[2] > 54.0 && st.pos[2] < 56.0;
+        props.push({ x: isDoorCone ? 20.9 : st.pos[0], y: st.pos[1], z: st.pos[2], r: PROP_R[Math.round(st.a[0])] ?? 0.2 });
+      }
+    }
+    ids.forEach((id, i) => { const st = stateMap.get(id); if (st) live.push({ pos: drawn[i].fromArray(st.pos), umb: st.a[2] > 0.5 }); });
+    spread(live, props);
     for (let i = 0; i < ids.length; i++) {
       const st = stateMap.get(ids[i]);
       if (!st) { for (const m of Object.values(meshes)) for (let k = 0; k < (m.count / n); k++) m.setMatrixAt(i * (m.count / n) + k, zero); blobs.setMatrixAt(i, zero); continue; }
@@ -789,22 +790,25 @@ export function createView(THREE, district, tapeMeta) {
       const variant = Math.round(variantF);
       if (variantOf[i] !== variant) { variantOf[i] = variant; setColors(i, variant); }
       const k = ((variant % COAT.length) + COAT.length) % COAT.length;
-      root.compose(p.fromArray(st.pos), q.fromArray(st.quat), s1);
+      p.copy(drawn[i]);
+      root.compose(p, q.fromArray(st.quat), s1);
       // Contact blob: sits on the ground (pos.y is the navmesh height), stretched along the walk
       // axis and wider with speed, so a stander has a round foot patch and a runner a long smear.
       {
-        const foot = 0.34 + 0.12 * Math.min(1, speed); // base diameter, m: two feet plus stance spread
-        const len = foot * (1 + 0.45 * Math.min(1, speed)); // speed stretches fore-aft
+        const size = 0.34 + 0.12 * Math.min(1, speed); // base diameter, m: two feet plus stance spread
+        const len = size * (1 + 0.45 * Math.min(1, speed)); // speed stretches fore-aft
         const yaw = Math.atan2(2 * (st.quat[3] * st.quat[1] + st.quat[0] * st.quat[2]), 1 - 2 * (st.quat[1] ** 2 + st.quat[0] ** 2));
         e.set(0, yaw, 0);
-        local.compose(off.set(st.pos[0], st.pos[1] + 0.012, st.pos[2]), rq.setFromEuler(e), sv.set(len, 1, foot));
+        local.compose(off.set(p.x, p.y + 0.012, p.z), rq.setFromEuler(e), sv.set(len, 1, size));
         blobs.setMatrixAt(i, local);
       }
       // gait: every term is periodic in phase, so the loop has no snap. sin² bob is smooth where |cos| has cusps.
       // exponential approach keeps slow walkers articulated (a linear u/1.3 left companions with near-straight
       // legs sliding) and stays continuous at speed 0, so idle peds still stand.
+      const g = GAIT[i];
       const u = 1 - Math.exp(-speed / 0.5);
-      const amp = 0.5 * u, kneeAmp = 0.9 * u;
+      const wPhase = phase + g.phaseOff * u; // blend in only when walking so idle phase stays untouched
+      const amp = 0.5 * u * g.ampScale, kneeAmp = 0.75 * u * Math.max(0.9, g.ampScale);
       // idle life, a pure function of (tape time, a0): fades to nothing by walking pace so the gait is untouched.
       // a0 is frozen while standing, so it doubles as a per-ped phase and two bystanders never sway in step.
       const w = Math.exp(-((speed / 0.15) ** 2)), ip = phase * 7.3;
@@ -822,41 +826,39 @@ export function createView(THREE, district, tapeMeta) {
       const roll = w * 0.005 * Math.sin(3 * t + ip + 1.2); // torso leans a touch into the shifted hip
       const look = w * (0.32 * Math.sin(0.45 * t + ip * 0.5) + 0.12 * Math.sin(1.2 * t + ip)); // slow head turn plus a glance
       const sag = w * 0.08 * Math.sin(1.0 * t + ip + 0.6); // loose arms drift with the shift
-      // hips drop exactly as far as the spread stance leg shortens, so the planted foot stays on the ground
-      const bob = -0.85 * (1 - Math.cos(amp * Math.sin(phase)));
-      const sway = 0.028 * Math.cos(phase) * u; // pelvis rides over the stance foot; the torso follows at 60%
+      // eased flex: a squared raised cosine never reaches 0 (floor 0.06), so the knee never snaps straight
+      const gait = [0, 1].map((side) => {
+        const ph = wPhase + side * Math.PI, thigh = amp * Math.sin(ph);
+        const knee = kneeAmp * (0.06 + 0.94 * (0.5 + 0.5 * Math.cos(ph + 1.8)) ** 2); // flex peaks mid-swing, min at contact
+        return { thigh, sa: thigh - knee };
+      });
+      // hips sit at the longer leg's reach, so one foot is always planted: neither hovering nor sunk
+      const bob = Math.max(...gait.map((g) => 0.45 * Math.cos(g.thigh) + 0.4 * Math.cos(g.sa))) - 0.85;
       for (const side of [0, 1]) {
-        const ph = phase + side * Math.PI;
-        const hipX = (side ? 0.09 : -0.09) + sway, hipY = 0.85 + bob;
-        // idle: weight on one leg, the other knee relaxed and turned out, so a stander is never a mannequin
-        const thigh = amp * Math.sin(ph) + w * (side ? 0.045 : -0.02);
-        // knee: max flex just after toe-off (mid-swing, under the body), nearly straight at heel strike,
-        // and a floor so it never snaps straight. Asymmetric (cos^k), like a real swing.
-        const swingK = Math.max(0, Math.cos(ph - 0.35));
-        const knee = kneeAmp * (0.06 + 0.94 * swingK ** 1.5) + w * (side ? 0.16 : 0.05);
-        const sx = Math.sin(thigh), cy = Math.cos(thigh);
-        const kx = hipX, ky = hipY - 0.45 * cy, kz = 0.45 * sx;
+        const hipX = side ? 0.09 : -0.09, hipY = 0.85 + bob;
+        const { thigh, sa } = gait[side];
+        const kx = hipX, ky = hipY - 0.45 * Math.cos(thigh), kz = 0.45 * Math.sin(thigh);
         seg(meshes.leg, 2 * i + side, hipX, hipY, 0, kx, ky, kz, 0.45);
-        ball(JOINTS * i + side, hipX, hipY, 0, JOINT_R.hip);
-        ball(JOINTS * i + 2 + side, kx, ky, kz, JOINT_R.knee);
-        const sa = thigh - knee;
-        // shin starts 4 cm up the thigh so a bent knee has no gap between the two segments
-        const ax2 = kx - 0.04 * sx, ay2 = ky + 0.04 * cy, az2 = kz - 0.04 * sx;
-        const fx = kx, fy = ky - 0.4 * Math.cos(sa), fz = kz + 0.4 * Math.sin(sa);
-        seg(meshes.shin, 2 * i + side, ax2, ay2, az2, fx, fy, fz, 0.4);
-        // shoe rides the ankle, pitched a third of the shin's angle (-sa: Rx turns -Y onto (0,-cos,-sin)) and
-        // clamped, so it stays a foot: flat at contact, toe down in swing, never a peg-leg extension.
-        // Sole on the ankle plane, toe turned slightly out.
-        part(meshes.shoe, 2 * i + side, fx, fy, fz, Math.max(-0.35, Math.min(0.35, -sa * 0.35)), 0, side ? 0.12 : -0.12);
+        const fx = kx, fz = kz + 0.4 * Math.sin(sa);
+        // shoe pitches a third of the shin's angle (-sa: Rx turns -Y onto (0,-cos,-sin)), clamped: flat at
+        // contact, toe down in swing
+        const pitch = Math.max(-0.35, Math.min(0.35, -sa * 0.35));
+        // each foot rides its own ground (heel or toe, whichever is higher), so it steps up a kerb, not through it
+        let rise = 0;
+        if (walk) {
+          const at = (dz) => { foot.set(fx, 0, fz + dz).applyMatrix4(root); return groundAt(foot.x, foot.z); };
+          rise = Math.max(at(-0.08), at(0.15)) - p.y;
+        }
+        const fy = ky - 0.4 * Math.cos(sa) + rise;
+        seg(meshes.shin, 2 * i + side, kx, ky, kz, fx, fy, fz, 0.4);
+        // the lift (0.15 m toe reach) keeps the lower end of a pitched sole on the ground instead of in it
+        part(meshes.shoe, 2 * i + side, fx, fy + 0.04 + 0.15 * Math.abs(Math.sin(pitch)), fz, pitch, 0, 0);
       }
+      const swingL = Math.sin(wPhase + g.armLag) * amp * g.armScale * (1 + g.armAsym) + sag; // arms lag the legs slightly, varied per ped
+      const swingR = Math.sin(wPhase + g.armLag + g.armAsym * 0.8) * amp * g.armScale * (1 - g.armAsym) + sag;
       const ub = bob + breath; // chest-up parts breathe; hips stay put so the planted feet never lift
-      part(meshes.torso, i, sway * 0.6, 1.15 + ub, 0, 0.04 * u, -0.03 * Math.sin(phase) * u + roll);
-      part(meshes.pelvis, i, shiftX + sway, 0.875 + ub, 0); // hem hangs below the waist ring, over the hip line at HIP_Y; rides the idle shift
-      part(meshes.collar, i, 0, 1.455 + ub, 0); // flared ring at the coat's top edge: the neck grows out of a garment
-      part(meshes.shoulder, 2 * i, -0.14, 1.43 + ub, 0);
-      part(meshes.shoulder, 2 * i + 1, 0.14, 1.43 + ub, 0);
-      ball(JOINTS * i + 4, -SHOULDER_X, 1.42 + ub, 0, JOINT_R.shoulder);
-      ball(JOINTS * i + 5, SHOULDER_X, 1.42 + ub, 0, JOINT_R.shoulder);
+      part(meshes.torso, i, 0, 1.15 + ub, 0, 0.04 * u, -0.03 * Math.sin(wPhase) * u + roll);
+      part(meshes.pelvis, i, shiftX, 0.88 + ub, 0); // closed hem sits right at the hip line, clear of swinging thighs; rides the idle shift
       part(meshes.neck, i, 0, 1.5 + ub, 0); // neck runs from the collar into the skull, so neither end floats
       part(meshes.head, i, 0, 1.65 + ub, 0, 0, 0, look);
       part(meshes.face, i, 0, 1.65 + ub, 0, 0, 0, look); // eye stripe gives the head a front at close range; its z is baked onto the head surface
@@ -867,45 +869,35 @@ export function createView(THREE, district, tapeMeta) {
         part(meshes.hair, i, 0, 1.65 + ub, 0, -0.4, 0, look); // tilted back: hairline above the brow, nape covered
         meshes.hat.setMatrixAt(i, zero);
       }
-      // arms: both chains stay complete (shoulder -> elbow -> forearm -> hand) so no arm ends in a floating
-      // ball, and each arm swings opposite its own-side leg.
-      meshes.joint.setMatrixAt(JOINTS * i + 8, zero); // one wrist cap per ped: only the hold hand gets it
-      for (const side of [0, 1]) {
-        const shX = side ? SHOULDER_X : -SHOULDER_X, shY = 1.42 + ub;
-        const asw = (side ? 1 : -1) * Math.sin(phase) * amp * 1.5 + sag;
-        if (umbrella > 0.5 && side === 1) {
-          // hold: elbow low and out, forearm rising to a fist that clears the torso, so the grip is
-          // readable even from behind; the shaft leans in over the head and the fist is exactly ON it
-          const hx = 0.245, hz = 0.1, hy = 1.43 + ub, tilt = 0.16;
-          const sinT = Math.sin(tilt), cosT = Math.cos(tilt);
-          const ex = 0.3, ey = 1.14 + ub, ez = 0.03;
-          seg(meshes.arm, 2 * i + 1, shX, shY, 0, ex, ey, ez, 0.62);
-          // start the forearm 3 cm up the upper arm, like the shin on the thigh, so the bent elbow has no notch
-          const ax = ex - shX, ay = ey - shY, al = Math.hypot(ax, ay, ez) || 1;
-          seg(meshes.forearm, 2 * i + 1, ex - (ax / al) * 0.03, ey - (ay / al) * 0.03, ez - (ez / al) * 0.03, hx, hy, hz, 0.38);
-          ball(JOINTS * i + 7, ex, ey, ez, JOINT_R.elbow);
-          part(meshes.hand, 2 * i + 1, hx, hy, hz); // fist centred ON the shaft axis: the pole passes through it
-          ball(JOINTS * i + 8, hx, hy, hz, JOINT_R.wrist);
-          // handle 12 cm below the fist, pole up through the canopy apex; canopy centred on the same axis
-          part(meshes.shaft, i, hx + 0.12 * sinT, hy - 0.12 * cosT, hz, 0, tilt);
-          part(meshes.canopy, i, hx - 0.71 * sinT, hy + 0.71 * cosT, hz, 0, tilt);
-          part(meshes.canopyIn, i, hx - 0.71 * sinT, hy + 0.71 * cosT, hz, 0, tilt); // dark inner shell over the back faces
-        } else {
-          // free arm: upper arm hangs with the swing, the elbow bends, the forearm follows through
-          const ex = shX + (side ? 0.02 : -0.02) + asw * 0.06;
-          const ey = 1.14 + ub;
-          const ez = 0.02 + Math.max(-0.2, Math.min(0.2, asw)) * 0.55;
-          seg(meshes.arm, 2 * i + side, shX, shY, 0, ex, ey, ez, 0.62);
-          ball(JOINTS * i + 6 + side, ex, ey, ez, JOINT_R.elbow);
-          const hx = ex + asw * 0.1, hy2 = ey - 0.25, hz = ez + 0.06 + asw * 0.12;
-          seg(meshes.forearm, 2 * i + side, ex, ey, ez, hx, hy2, hz, 0.38);
-          part(meshes.hand, 2 * i + side, hx, hy2, hz);
-        }
-      }
-      if (umbrella <= 0.5) {
+      // left arm is always free and bends like the free right arm (shoulder -> elbow -> hand)
+      const lex = -(SHOULDER_X + 0.015), ley = 1.12 + ub, lez = 0.02 - swingL * 0.3;
+      seg(meshes.arm, 2 * i, -SHOULDER_X, SHOULDER_Y + ub, 0, lex, ley, lez, 0.28);
+      const lhx = lex - 0.04, lhy = ley - 0.29, lhz = lez + 0.1 - swingL * 0.35;
+      seg(meshes.forearm, 2 * i, lex, ley, lez, lhx, lhy, lhz, 0.32);
+      part(meshes.hand, 2 * i, lhx, lhy, lhz);
+      if (umbrella > 0.5) {
+        // hold arm: shoulder -> elbow -> wrist; the fist sits on the wrist and the shaft runs through the fist
+        const ex = 0.26, ey = 1.13 + ub, ez = 0.04, hx = 0.17, hy = 1.52 + ub, hz = 0.06;
+        seg(meshes.arm, 2 * i + 1, SHOULDER_X, SHOULDER_Y + ub, 0, ex, ey, ez, 0.28);
+        seg(meshes.forearm, 2 * i + 1, ex, ey, ez, hx, hy, hz, 0.32);
+        part(meshes.hand, 2 * i + 1, hx, hy, hz);
+        part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
+        part(meshes.canopy, i, hx, hy + 0.62, hz);
+        part(meshes.canopyIn, i, hx, hy + 0.62, hz); // inner shell over the back faces
+        for (let r = 0; r < RIBS; r++) part(meshes.rib, RIBS * i + r, hx, hy + 0.62, hz, 0, 0, (r * 2 * Math.PI) / RIBS); // on the cone's 8 edges
+      } else {
+        // free arm bends at the elbow like the hold arm: upper arm to the elbow, forearm forward
+        // from it, fist at the forearm's end. A straight stick with a ball on the end was the
+        // stiffest thing on a walker at close range.
+        const ex2 = SHOULDER_X + 0.015, ey2 = 1.12 + ub, ez2 = 0.02 + swingR * 0.3; // fore-aft, opposite the right leg
+        seg(meshes.arm, 2 * i + 1, SHOULDER_X, SHOULDER_Y + ub, 0, ex2, ey2, ez2, 0.28);
+        const hx2 = ex2 + 0.04, hy2 = ey2 - 0.29, hz2 = ez2 + 0.1 + swingR * 0.35; // 0.04 out: keeps the hand clear of the pelvis hem
+        seg(meshes.forearm, 2 * i + 1, ex2, ey2, ez2, hx2, hy2, hz2, 0.32);
+        part(meshes.hand, 2 * i + 1, hx2, hy2, hz2);
         meshes.shaft.setMatrixAt(i, zero);
         meshes.canopy.setMatrixAt(i, zero);
         meshes.canopyIn.setMatrixAt(i, zero);
+        for (let r = 0; r < RIBS; r++) meshes.rib.setMatrixAt(RIBS * i + r, zero);
       }
     }
     blobs.instanceMatrix.needsUpdate = true;

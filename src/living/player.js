@@ -18,6 +18,7 @@ import { PAL, HEMI_I, MOON_I, STREET_I, FOG_NEAR, FOG_FAR, FOG_MIN_FAR } from '.
 
 const params = new URLSearchParams(location.search);
 const FREE = params.get('free') === '1';
+const PROCEDURAL = params.get('procedural') === '1';
 const SEED = 1723;
 const VIEWS = ['signals', 'traffic', 'ferry', 'props', 'pedestrians', 'weather']; // actor modules, each optional
 // Legacy palette (src/world3d scene.html + WORLD-CONTRACT §2): teal-slate night, warm neon, red umbrella the only saturated red.
@@ -101,6 +102,7 @@ const TOD = parseTodStart(params.get('tod') ?? tape?.meta.tod);
 // Actor views (L3/L4/L5/signals): render from tape state only.
 const views = [];
 for (const name of VIEWS) {
+  if (name === 'pedestrians' && !PROCEDURAL && reader) continue;
   const m = await tryImport(`./actors/${name}.js`);
   if (!m?.createView || !tape) continue;
   try {
@@ -109,6 +111,18 @@ for (const name of VIEWS) {
     scene.add(v.group);
     views.push({ name, view: v });
   } catch (e) { console.warn('view', name, e.message); }
+}
+// Default to skinned ped-rogue.glb clones in the player; ?procedural=1 keeps InstancedMesh peds.
+let skinnedPeds = null;
+if (!PROCEDURAL && reader) {
+  const spMod = await tryImport('./skinned-peds.js');
+  if (spMod?.createSkinnedPeds) {
+    try {
+      skinnedPeds = await spMod.createSkinnedPeds(reader);
+      scene.add(skinnedPeds.group);
+      window.__skinnedPeds = skinnedPeds.count;
+    } catch (e) { console.warn('view skinned_peds', e.message); }
+  }
 }
 
 // DoF preview: three's BokehPass (approximate thin-lens), only when the shot asks for it.
@@ -151,6 +165,7 @@ function setTime(t) {
     applyDof(cam.dof);
   }
   for (const v of views) v.view.apply(state, curT, camera);
+  if (skinnedPeds) skinnedPeds.apply(curT);
   const w = state.get('weather');
   if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
   const L = lightingAt(curT, TOD);
@@ -165,7 +180,8 @@ function setTime(t) {
     moon.position.set(...L.sunDir).multiplyScalar(60);
     renderer.toneMappingExposure = L.exposure;
   }
-  hud.textContent = `t=${curT.toFixed(2)}${shot ? ' ' + shot.name : ''} views:${views.map((v) => v.name).join(',') || '-'}${reader ? '' : ' (no tape)'}`;
+  const viewNames = [...views.map((v) => v.name), ...(skinnedPeds ? ['skinned_peds'] : [])];
+  hud.textContent = `t=${curT.toFixed(2)}${shot ? ' ' + shot.name : ''} views:${viewNames.join(',') || '-'}${reader ? '' : ' (no tape)'}`;
   if (scrub) { scrub.value = curT; tlabel.textContent = curT.toFixed(2); }
   render();
   return cam;
