@@ -44,7 +44,7 @@ def finish(arr, f):
 
 
 # per-shot colour grade (gain, offset per channel), fitted to the reference's tone levels
-GRADE = {Harbour: ((0.872, 0.878, 0.844), (8.5, 11.0, 14.9)), Umbrellas: ((1.0, 1.0, 1.0), (7.0, 9.0, 9.5)),
+GRADE = {Harbour: ((0.872, 0.878, 0.844), (8.5, 11.0, 14.9)), Umbrellas: ((1.0, 1.0, 1.0), (11.0, 12.5, 13.0)),
          Map: ((1.019, 0.945, 0.932), (9.0, 14.4, 14.7)), Street: ((1.034, 0.948, 0.962), (5.5, 9.3, 6.0))}
 
 
@@ -66,13 +66,35 @@ def lighting(cls, local):
     return np.clip(gain, 0.65, 1.4)[..., None]
 
 
+# second, finer pass of the same kind: 20 numbers per shot for the lighting left over after the first
+FINE = {
+    Harbour: (-0.003, -0.028, -0.025, 0.266, -0.012, -0.467, -0.322, -0.055, 1.15, -0.015,
+              -0.003, -0.002, 0.034, 0.009, 0.019, -0.015, 0.053, 0.006, -0.03, -0.638),
+    Umbrellas: (0.011, -0.167, -0.052, -0.16, -0.019, -0.219, 0.075, 0.175, 0.034, -0.007,
+                0.058, -0.009, 0.154, -0.113, -0.167, -0.046, 0.474, 0.198, -0.004, 0.13),
+    Map: (0.029, -0.022, -0.003, -0.305, 0.015, 0.09, 0.227, 0.427, -0.57, 0.109,
+          0.029, -0.004, -0.347, 0.184, -0.076, 0.025, 0.002, 0.021, 0.011, 0.398),
+    Street: (0.047, 0.067, -0.108, -0.298, 0.108, -0.371, 0.254, 0.556, -0.051, -0.027,
+             -0.023, -0.008, 0.119, 0.054, 0.019, 0.023, -0.042, -0.02, 0.167, 0.416)}
+
+
+def fine_lighting(cls, local):
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    x, y = (xx + 0.5) / (W / 2) - 1, (yy + 0.5) / (H / 2) - 1
+    t = local / max(1, cls.frames - 1) * 2 - 1
+    o = np.ones_like(x)
+    basis = (o, x, y, x * x, x * y, y * y, x ** 4, x * x * y * y, y ** 4, t * o, t * x, t * y, t * x * x, t * x * y,
+             t * y * y, t * t * o, t * t * x, t * t * y, y ** 5, y ** 6)
+    return np.clip(1 + sum(k * b for k, b in zip(FINE[cls], basis)), 0.7, 1.35)[..., None]
+
+
 def frame(f):
     cls, local = locate(f)
     if cls not in _built:
         _built[cls] = cls()
     gain, off = GRADE[cls]
     out = finish(_built[cls].frame(local), f) * np.array(gain, np.float32) + np.array(off, np.float32)
-    out = out * lighting(cls, local)
+    out = out * lighting(cls, local) * fine_lighting(cls, local)
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
