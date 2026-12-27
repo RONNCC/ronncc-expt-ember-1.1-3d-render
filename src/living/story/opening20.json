@@ -1,4 +1,4 @@
-{"name":"opening20","signalOffsets":{"sig.main.car":12,"sig.main.ped":12,"sig.side.car":12,"sig.side.ped":12},"tramDwell":4.5,"beats":[
+{"name":"opening20","signalOffsets":{"sig.main.car":12,"sig.main.ped":12,"sig.side.car":12,"sig.side.ped":12},"tramDwell":4.5,"tramStop":-19,"beats":[
   {"t":0,"kind":"goal","actor":"ped_hero","from":[14.9,0.15,23.8],"to":[30,0.15,47],"umbrella":true,"as":"hero"},
   {"t":0,"kind":"goal","actor":"ped_001","from":[13.4,0.15,24.7],"to":[8,0.15,40.5],"umbrella":true,"as":"wander"},
   {"t":0,"kind":"goal","actor":"ped_002","from":[16.4,0.15,24.7],"to":[21,0.15,40],"umbrella":true,"as":"wander"},
