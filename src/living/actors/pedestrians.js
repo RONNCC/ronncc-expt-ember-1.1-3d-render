@@ -682,7 +682,7 @@ export function createView(THREE, district, tapeMeta) {
     return m;
   };
   // flatShading: the 8-segment cone has smooth normals, so it rendered as one dome; flat facets read as panels
-  const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.34, side: THREE.FrontSide }); // wet cloth: a soft sheen
+  const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.62, side: THREE.FrontSide }); // wet cloth: a soft sheen
   // skin: no emissive floor (it is not multiplied by the pale instance colour, so it blew the head to white
   // under a streetlight at 1 m) and matte, so no specular bead on a close head or fist
   const skinMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
