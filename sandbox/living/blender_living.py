@@ -230,7 +230,7 @@ def mist_group(a):
 
 
 MIST = {"density": 0.0005, "height": 150.0, "shafts": 0.35, "bank": 0.004, "bankFrom": 500.0, "bankHeight": 80.0,
-        "drift": [0.45, 1.6], "low": [0.0424, 0.0661, 0.0826], "high": [0.028, 0.046, 0.062], "colorHeights": [50.0, 260.0]}
+        "drift": [0.35, 2.0], "low": [0.048, 0.076, 0.096], "high": [0.026, 0.046, 0.065], "colorHeights": [50.0, 260.0]}
 
 
 def atmosphere(cfg, scene):

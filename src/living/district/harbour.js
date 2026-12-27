@@ -131,7 +131,7 @@ function waterGlow(THREE, rng, lights, x0, x1, zFar, zNear) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = x0 + (i + 0.5) * mx, z = zNear - (j + 0.5) * mz, far = j / H;
     const swell = 1 + 0.16 * Math.sin(0.09 * z + 3 * Math.sin(0.013 * x)) + 0.1 * Math.sin(1.9 * z + 2.5 * Math.sin(0.23 * x));
-    px.set([(33 + 23 * far) * swell, (45 + 26 * far) * swell, (55 + 26 * far) * swell, 255], (j * W + i) * 4);
+    px.set([(11 + 9 * far) * swell, (17 + 11 * far) * swell, (23 + 12 * far) * swell, 255], (j * W + i) * 4);
   }
   // Viewpoint = middle of the opening_harbour move; fov 39 at 640 rows, eye 19 m: a dash r px below the horizon is EYE / r m away.
   const VX = 52, VZ = -20, FOCAL = 904, EYE = FOCAL * 19;
@@ -224,7 +224,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const waterGeo = new THREE.PlaneGeometry(WX1 - WX0, WZ1 - WZ0, 120, 48);
   waterGeo.rotateX(-Math.PI / 2); waterGeo.translate((WX0 + WX1) / 2, 0, (WZ0 + WZ1) / 2);
   const ripple = rippleNormal(THREE); ripple.repeat.set(24, 8);   // 63 x 51 m tile
-  const water = new THREE.Mesh(waterGeo, std(0x273a4c, {
+  const water = new THREE.Mesh(waterGeo, std(0x0b1218, {
     roughness: 0.16, metalness: 0.1, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), emissive: 0xffffff,
   }));
   water.name = 'harbour.water'; group.add(water);

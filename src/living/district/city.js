@@ -16,8 +16,8 @@ export function survey(px, py, Z) {
   return [EYE[0] + dx * k, EYE[1] + up * k];
 }
 
-// ---------- facade textures: one tile = 48 x 96 m = 24 windows x 32 floors ----------
-const TW = 48, TH = 96, COLS = 24, ROWS = 32;
+// ---------- facade textures: one tile = 36 x 72 m = 24 windows x 32 floors ----------
+const TW = 36, TH = 72, COLS = 24, ROWS = 32;
 const WARM = [255, 190, 112], ORANGE = [255, 138, 66], WHITE = [255, 236, 206], COOL = [178, 222, 244];
 const pick = (r, set) => { let v = r; for (const [c, w] of set) { if (v < w) return c; v -= w; } return set[set.length - 1][0]; };
 const STYLES = {
@@ -96,7 +96,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   F.crown.emissiveIntensity = 0.62; F.shops.emissiveIntensity = 1.15;
   const roof = new THREE.MeshStandardMaterial({ name: 'city.roof', color: 0x14181c, roughness: 0.9 });
   const glow = (name, hex, k) => new THREE.MeshStandardMaterial({ name: 'city.light.' + name, color: 0x101418, emissive: hex, emissiveIntensity: k });
-  const L = { cool: glow('cool', 0xd6ecf6, 1.1), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff2a1c, 1.6), trim: glow('trim', 0xb9d6e4, 0.42) };
+  const L = { cool: glow('cool', 0xd6ecf6, 0.75), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff2a1c, 1.6), trim: glow('trim', 0xa9cbdc, 0.2) };
   const lights = [];   // [x, z, width, rgb, power] for the water
   const uv0 = () => [Math.floor(rng() * COLS) / COLS, Math.floor(rng() * ROWS) / ROWS];
   const tower = (style, x, z, w, d, y0, h) => {
@@ -151,15 +151,16 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   // ---------- the rest of the city: five rows, the back ones standing on the hillside ----------
   const clear = (x, w, z) => kept.every(([kx, kw, kz2]) => Math.abs(x - kx) > kw + w / 2 + 0.5 || z < kz2 - 30);
   for (const [z, w0, w1, h0, h1, base, gap, styles] of [
-    [-448, 14, 34, 7, 19, 1, 1.5, ['shops', 'shops', 'bands', 'flats']],
-    [-466, 13, 26, 17, 36, 1, 1.5, ['bands', 'shops', 'flats', 'glass', 'flats']],
-    [-505, 12, 24, 30, 54, 1, 2, ['flats', 'flats', 'bands', 'glass']],
-    [-560, 11, 20, 42, 72, 3, 4, ['flats', 'flats', 'glass']],
-    [-640, 10, 17, 48, 82, 16, 7, ['flats']],
-    [-730, 10, 15, 46, 84, 44, 13, ['flats']],
+    [-447, 10, 26, 5, 15, 1, 1.2, ['shops', 'shops', 'bands', 'flats']],
+    [-458, 9, 22, 12, 27, 1, 1.2, ['bands', 'shops', 'flats', 'glass', 'flats']],
+    [-478, 9, 19, 20, 42, 1, 1.5, ['flats', 'flats', 'bands', 'shops', 'glass']],
+    [-530, 9, 17, 30, 60, 2, 2.5, ['flats', 'flats', 'flats', 'bands']],
+    [-600, 8, 14, 38, 66, 12, 5, ['flats']],
+    [-680, 8, 12, 38, 70, 34, 9, ['flats']],
+    [-750, 8, 11, 36, 66, 60, 14, ['flats']],
   ]) for (let x = -620; x < 700;) {
     const w = w0 + rng() * (w1 - w0), cx = x + w / 2, cl = 0.72 + 0.56 * fbm(cx * 0.012, z * 0.02, 77, 3);   // clusters of tall blocks
-    const zz = z - rng() * 12, d = 12 + rng() * 10, h = (h0 + rng() * (h1 - h0)) * cl;
+    const zz = z - rng() * 9, d = 12 + rng() * 10, h = (h0 + rng() * (h1 - h0)) * cl;
     if (clear(cx, w, zz)) tower(styles[Math.floor(rng() * styles.length)], cx, zz - d / 2, w, d, base, h);
     x += w + gap * rng() * 2;
   }

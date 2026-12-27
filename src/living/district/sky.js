@@ -30,13 +30,13 @@ const BELLY = [0.0105, 0.0175, 0.0275], BODY = [0.020, 0.030, 0.0415], TORN = [0
 export function skyRadiance(az, el) {
   const e = Math.max(el, 0.02), d = 1 / Math.tan(e), x = Math.cos(az) * d, y = Math.sin(az) * d;
   const wx = fbm(x * 0.5, y * 0.5, 11, 3), wy = fbm(x * 0.5 + 9, y * 0.5, 17, 3);
-  const n = fbm(x * 0.62 + 2.2 * wx, y * 0.62 + 2.2 * wy, 3, 6);
+  const n = fbm(x * 0.42 + 1.5 * wx, y * 0.42 + 1.5 * wy, 3, 6);
   const wisp = fbm(az * 9 + 1.5 * wx, el * 26 + 2 * wy, 29, 5);
   // The cloud base sags and lifts along the horizon: its lower edge is torn, not a ring.
-  const edge = 0.255 + 0.10 * (fbm(Math.cos(az) * 3.2, Math.sin(az) * 3.2, 41, 4) - 0.5) + 0.10 * (wisp - 0.5);
+  const edge = 0.262 + 0.09 * (fbm(Math.cos(az) * 3.2, Math.sin(az) * 3.2, 41, 4) - 0.5) + 0.07 * (wisp - 0.5);
   const under = 1 - smooth(edge - 0.075, edge + 0.075, el);        // 1 in the lit band below the cloud
-  let c = mix(BELLY, BODY, smooth(0.34, 0.62, n));
-  c = mix(c, TORN, 0.75 * smooth(0.56, 0.80, n));
+  let c = mix(BELLY, BODY, smooth(0.36, 0.70, n));
+  c = mix(c, TORN, 0.4 * smooth(0.60, 0.85, n));
   const glow = mix(TORN, HAZE, smooth(0.30, 0.72, wisp * 0.6 + n * 0.4));
   c = mix(c, glow, under);
   return mix(c, TORN, 0.35 * (1 - smooth(0.0, 0.10, el)));            // thicker air low down
