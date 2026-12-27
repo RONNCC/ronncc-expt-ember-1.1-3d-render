@@ -14,8 +14,9 @@ from common import W, H, FPS  # noqa: E402
 from shot_a_harbour import Harbour  # noqa: E402
 from shot_b_umbrellas import Umbrellas  # noqa: E402
 from shot_c_map import Map  # noqa: E402
+from shot_d_street import Street  # noqa: E402
 
-SHOTS = [Harbour, Umbrellas, Map]
+SHOTS = [Harbour, Umbrellas, Map, Street]
 _built = {}
 
 
