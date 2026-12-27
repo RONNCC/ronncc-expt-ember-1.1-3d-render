@@ -1,5 +1,5 @@
 // skinned-peds.js — skinned ped-rogue.glb clones driven from tape state.
-// Used by default in player.js (fallback ?procedural=1) and by export-gltf.mjs --skinned.
+// Used by player.js with ?procedural=0 and by export-gltf.mjs --skinned.
 // One SkeletonUtils clone + one AnimationMixer per tape ped (41 bones each), clip picked by speed and
 // phase-offset by the tape's walk phase so feet do not sync.
 import * as THREE from 'three';
