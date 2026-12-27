@@ -27,6 +27,25 @@ def blender_xyz(p):
     return (p[0], -p[2], p[1])
 
 
+def cover_map(cfg):
+    """Height (m) of what keeps the rain off, from cfg["rain"]["cover"] (rain-cover.js coverForExport); 0 = open sky.
+    Returns at(x, z) for three coordinates, numbers or arrays; without a map everything is open."""
+    import base64
+
+    import numpy as np
+    c = (cfg.get("rain") or {}).get("cover")
+    if not c:
+        return lambda x, z: np.zeros(np.broadcast(x, z).shape)
+    h = np.frombuffer(base64.b64decode(c["b64"]), np.uint8).reshape(c["nz"], c["nx"]) * c["step"]
+
+    def at(x, z):
+        i = np.floor((np.asarray(x) - c["x0"]) / c["cell"]).astype(int)
+        j = np.floor((np.asarray(z) - c["z0"]) / c["cell"]).astype(int)
+        inside = (i >= 0) & (j >= 0) & (i < c["nx"]) & (j < c["nz"])
+        return np.where(inside, h[np.clip(j, 0, c["nz"] - 1), np.clip(i, 0, c["nx"] - 1)], 0.0)
+    return at
+
+
 def light_material(name, falloff=None):
     """Additive light with no surface: emission from the 'Col' colour attribute over full transparency.
     falloff(nt, uv_socket) may return a 0..1 socket that shapes it across the quad."""

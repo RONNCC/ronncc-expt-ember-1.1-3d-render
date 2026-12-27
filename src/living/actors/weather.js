@@ -2,6 +2,7 @@
 // so the tape is deterministic and the view can be seeked closed-form.
 
 import { lampSites } from '../district/streetlights.js';
+import { buildCover, coverForExport } from './rain-cover.js';
 
 const ID = 'weather';
 const LAMP_H = 5.05; // streetlamp globe height (district/streetlights.js)
@@ -138,6 +139,8 @@ function walkPoints(district, n, seed) {
 export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, splashCount = 2000, puddleCount = 24 } = {}) {
   const seed = (tapeMeta?.seed ?? 1723) >>> 0;
   const group = new THREE.Group(); group.name = 'weather';
+  const cover = buildCover(THREE, district);
+  group.userData.film = { ...group.userData.film, cover: coverForExport(cover) }; // what sandbox/living/rain.py gets
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), col = new THREE.Color();
 
   const dropGeo = new THREE.CylinderGeometry(STREAK_RADIUS, STREAK_RADIUS, STREAK_LEN, 3, 1, true);
