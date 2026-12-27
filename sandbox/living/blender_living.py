@@ -94,7 +94,9 @@ def add_map_lamp(cfg, scene):
         to = vm("SUBTRACT", tuple(at), geo.outputs["Position"])
         dist = vm("LENGTH", to)
         unit = vm("NORMALIZE", to)
-        facing = m("MAXIMUM", vm("DOT_PRODUCT", geo.outputs["Normal"], unit), 0.0)
+        bent = p.inputs["Normal"].links  # the folds are a normal map
+        normal = bent[0].from_socket if bent else geo.outputs["Normal"]
+        facing = m("MAXIMUM", vm("DOT_PRODUCT", normal, unit), 0.0)
         off_axis = m("SUBTRACT", 1.0, m("MULTIPLY", vm("DOT_PRODUCT", unit, tuple(axis)), -1.0))
         cone = m("POWER", math.e, m("MULTIPLY", off_axis, -1.0 / opts.get("spread", 0.12)))
         power = m("MULTIPLY", m("DIVIDE", m("MULTIPLY", facing, cone), m("MULTIPLY", dist, dist)), opts.get("power", 0.4))

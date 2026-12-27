@@ -16,6 +16,8 @@ const RIGHT = [[1080, 44], [1094, 70], [1128, 98], [1172, 142], [1177, 250], [11
 const BOTTOM = [[30, 575], [150, 592], [250, 599], [450, 613], [620, 619], [800, 628], [900, 626], [1050, 634], [1186, 640]];
 const LEFT = [[108, 14], [101, 100], [86, 160], [76, 220], [62, 290], [56, 340], [49, 420], [41, 500], [30, 575]];
 // Fold lines: [points, height (m), width (page units)]
+const FOLDS = [[[1188, 120], [1300, 330], [1420, 420]], [[20, 200], [-90, 380], [-60, 640]], [[1190, 470], [1330, 520]], [[300, -40], [520, -90], [760, -60]],
+  [[1150, -30], [1290, 80]], [[-80, 60], [40, -20]], [[200, 690], [600, 720], [900, 700]]];
 const CREASES = [
   [[[378, 0], [362, 150], [345, 300], [333, 450], [322, 640]], 0.0036, 16],
   [[[630, 10], [627, 180], [625, 330], [623, 470], [622, 640]], -0.0030, 13],
@@ -51,8 +53,39 @@ function distTo(path, x, y) {
   return best;
 }
 
+// Height of the paper's folds and wrinkles at a page point (metres).
+function foldHeight(px, py) {
+  let h = 0;
+  for (const [path, a, w] of CREASES) h += a * Math.exp(-distTo(path, px, py) / w);
+  return h + 0.0007 * Math.sin(px * 0.047 + py * 0.021) + 0.0006 * Math.sin(px * 0.019 - py * 0.063 + 2.0) + 0.0003 * Math.sin(px * 0.11 + py * 0.083);
+}
+
+function clothHeight(px, py) {
+  let y = 0.0016 * Math.sin(px * 0.031 + py * 0.017) + 0.0013 * Math.sin(px * 0.013 - py * 0.044);
+  for (const f of FOLDS) y += 0.010 * Math.exp(-((distTo(f, px, py) / 26) ** 2));
+  return y;
+}
+
+// Tangent-space normal map of a height field over the page rectangle (x0, y0, w, h) in page units.
+function normalTexture(THREE, height, x0, y0, w, h, cell) {
+  const nx = Math.round(w / cell), ny = Math.round(h / cell);
+  const H = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) H[j * nx + i] = height(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell);
+  const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(nx, ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const at = (a, b) => H[Math.max(0, Math.min(ny - 1, b)) * nx + Math.max(0, Math.min(nx - 1, a))];
+    const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * cell * M), dz = (at(i, j + 1) - at(i, j - 1)) / (2 * cell * M);
+    const l = Math.hypot(dx, dz, 1), k = (j * nx + i) * 4;
+    img.data[k] = 127.5 + 127.5 * (-dx / l); img.data[k + 1] = 127.5 + 127.5 * (dz / l); img.data[k + 2] = 127.5 + 127.5 / l; img.data[k + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 8;
+  return tex;
+}
+
 function sheetGeometry(THREE) {
-  const nu = 220, nv = 120, rnd = seededRand(41);
+  const nu = 56, nv = 32, rnd = seededRand(41);
   const jag = (path, n, amp) => Array.from({ length: n + 1 }, (_, i) => {
     const [x, y] = along(path, i / n);
     const j = i === 0 || i === n ? 0 : 1;
@@ -67,11 +100,9 @@ function sheetGeometry(THREE) {
       const s = i / nu;
       const [px, py] = [0, 1].map((k) => (1 - t) * top[i][k] + t * bot[i][k] + (1 - s) * left[j][k] + s * right[j][k]
         - ((1 - s) * (1 - t) * c00[k] + s * (1 - t) * c10[k] + (1 - s) * t * c01[k] + s * t * c11[k]));
-      let h = 0;
-      for (const [path, a, w] of CREASES) h += a * Math.exp(-distTo(path, px, py) / w);
-      // the paper has been carried in a pocket: the panels bow and wrinkle
-      h += 0.0020 * Math.sin(px * 0.0115 + 0.6) * Math.sin(py * 0.0103 + 1.9) + 0.0007 * Math.sin(px * 0.047 + py * 0.021)
-        + 0.0006 * Math.sin(px * 0.019 - py * 0.063 + 2.0) + 0.0003 * Math.sin(px * 0.11 + py * 0.083);
+      // the paper has been carried in a pocket: the panels bow (folds and fine wrinkles are in the normal map)
+      let h = 0.0020 * Math.sin(px * 0.0115 + 0.6) * Math.sin(py * 0.0103 + 1.9);
+      for (const [path, a, w] of CREASES) h += 0.6 * a * Math.exp(-distTo(path, px, py) / (w * 2.5));
       const edge = Math.min(s * 1.6, (1 - s) * 1.6, t, 1 - t);
       h += 0.010 * Math.max(0, 1 - edge / 0.09) ** 2;                                           // edges lift
       h += 0.028 * Math.max(0, 1 - Math.hypot(px - 1150, py - 90) / 150) ** 2;                  // curled top-right corner
@@ -93,19 +124,15 @@ function sheetGeometry(THREE) {
   return g;
 }
 
-// A wrinkled cloth over the table top, with a few long folds around the sheet.
+// The cloth over the table top: a flat sheet (its folds are in the normal map) that drops over the edges.
 function clothGeometry(THREE, w, d) {
-  const g = new THREE.PlaneGeometry(w, d, 150, 110);
+  const g = new THREE.PlaneGeometry(w, d, 22, 16);
   g.rotateX(-Math.PI / 2);
-  const p = g.attributes.position;
-  const folds = [[[1188, 120], [1300, 330], [1420, 420]], [[20, 200], [-90, 380], [-60, 640]], [[1190, 470], [1330, 520]], [[300, -40], [520, -90], [760, -60]],
-    [[1150, -30], [1290, 80]], [[-80, 60], [40, -20]], [[200, 690], [600, 720], [900, 700]]];
+  const p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
-    const px = p.getX(i) / M + 640, py = p.getZ(i) / M + 320;
-    let y = 0.0016 * Math.sin(px * 0.031 + py * 0.017) + 0.0013 * Math.sin(px * 0.013 - py * 0.044);
-    for (const f of folds) y += 0.010 * Math.exp(-((distTo(f, px, py) / 26) ** 2));
-    const drop = Math.max(0, Math.abs(p.getX(i)) - w / 2 + 0.05, Math.abs(p.getZ(i)) - d / 2 + 0.05);
-    p.setY(i, Math.min(y - 0.006, 0.004) - drop * drop * 14);
+    const drop = Math.max(0, Math.abs(p.getX(i)) - w / 2 + 0.07, Math.abs(p.getZ(i)) - d / 2 + 0.07);
+    p.setY(i, -0.004 - drop * drop * 14);
+    uv.setXY(i, p.getX(i) / w + 0.5, 0.5 - p.getZ(i) / d);
   }
   g.computeVertexNormals();
   return g;
@@ -130,7 +157,7 @@ export function buildChildMap(THREE) {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     return m;
   };
-  const ball = (r, mat, x, y, z, name) => add(new THREE.SphereGeometry(r, 16, 12), mat, x, y, z, name);
+  const ball = (r, mat, x, y, z, name) => add(new THREE.SphereGeometry(r, 10, 7), mat, x, y, z, name);
   const box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
 
   // the map
@@ -142,15 +169,17 @@ export function buildChildMap(THREE) {
     // shortcut: a faint warm self-glow keeps it readable in the walk view, which has no lamp light
     Object.assign(paper, { map: tex, emissiveMap: tex });
     paper.color.set(0xffffff); paper.emissive.set(0xffd9a0); paper.emissiveIntensity = 0.12;
+    paper.normalMap = normalTexture(THREE, foldHeight, PAGE.x0, PAGE.y0, PAGE.w, PAGE.h, 2);
   }
   add(sheetGeometry(THREE), paper);
 
   // table with its cloth, and two rows of stitching along one hem
   const TW = 1.3, TD = 0.78;
+  if (typeof document !== 'undefined') cloth.normalMap = normalTexture(THREE, clothHeight, 640 - TW / 2 / M, 320 - TD / 2 / M, TW / M, TD / M, 4);
   add(clothGeometry(THREE, TW, TD), cloth);
   box(TW - 0.08, 0.04, TD - 0.08, wood, 0, -0.045, 0);
   for (const x of [-0.56, 0.56]) for (const z of [-0.3, 0.3]) box(0.05, 0.89, 0.05, wood, x, -0.505, z);
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 26; i += 2) {
     const [x, z] = local(1196 + i * 9, 590 - i * 3.1 - 8 * Math.sin(i / 8));
     for (const off of [0, 17]) box(0.0045, 0.0016, 0.0016, stitch, x, 0.0015, z + off * M).rotation.y = 0.33;
   }
