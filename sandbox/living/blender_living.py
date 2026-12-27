@@ -229,12 +229,12 @@ def mist_group(a):
     return g
 
 
-MIST = {"density": 0.0007, "height": 150.0, "shafts": 0.35, "bank": 0.0055, "bankFrom": 490.0, "bankHeight": 105.0,
-        "drift": [0.35, 2.0], "low": [0.048, 0.076, 0.096], "high": [0.026, 0.046, 0.065], "colorHeights": [50.0, 260.0]}
+MIST = {"density": 0.0005, "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
+        "drift": [0.35, 2.0], "low": [0.056, 0.086, 0.105], "high": [0.026, 0.046, 0.065], "colorHeights": [50.0, 260.0]}
 
 
 def point_lamps(scene):
-    """Far lamps are smaller than a pixel: their mirror images are painted as streaks on the water (waterGlow), so a
+    """Far lamps are smaller than a pixel: their mirror images are added to the water in closed form (glitter_paths), so a
     few-sample render must not also hit them at random, which gives confetti instead of streaks."""
     obs = [o for o in scene.objects if o.type == "MESH" and any(
         s.material and s.material.name in ("city.light.white", "city.light.amber", "city.light.red") for s in o.material_slots)]
@@ -243,8 +243,65 @@ def point_lamps(scene):
     return len(obs)
 
 
+def glitter_paths(cfg, scene):
+    """Streaks of the far-shore lamps on the water, always running from the lamp toward the eye: the formula of
+    addGlitter in src/living/district/harbour.js. Lamps come with the water object as glTF extras."""
+    ob = bpy.data.objects.get("harbour.water")
+    if ob is None or "lamps" not in ob or not ob.material_slots:
+        return 0
+    flat = [float(v) for v in ob["lamps"]]
+    lamps = [flat[i:i + 6] for i in range(0, len(flat), 6)]
+    mat = ob.material_slots[0].material
+    out, lk = setup_scene.surface_link(mat)
+    N = Nodes(mat.node_tree)
+    m = N.m
+    geo, p, c = N.new("ShaderNodeNewGeometry"), N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeSeparateXYZ")
+    N.feed(p.inputs[0], geo.outputs["Position"])
+    eye = N.new("ShaderNodeCombineXYZ", name="GlitterEye")
+    time_ = N.new("ShaderNodeValue", name="GlitterTime")
+    N.feed(c.inputs[0], eye.outputs[0])
+    f0, f1 = cfg["frame0"], cfg["frame1"]
+    for f in range(f0, f1 + 1):
+        scene.frame_set(f)
+        for i, v in enumerate(scene.camera.matrix_world.translation):
+            eye.inputs[i].default_value = v
+            eye.inputs[i].keyframe_insert("default_value", frame=f)
+        time_.outputs[0].default_value = f / cfg["fps"]
+        time_.outputs[0].keyframe_insert("default_value", frame=f)
+    scene.frame_set(f0)
+    ax, ay = m("SUBTRACT", p.outputs["X"], c.outputs["X"]), m("SUBTRACT", p.outputs["Y"], c.outputs["Y"])
+    d = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", ax, ax), m("MULTIPLY", ay, ay))), 1.0)
+    row = m("LOGARITHM", d, math.e)
+    side = m("DIVIDE", ax, d)
+    q = N.new("ShaderNodeCombineXYZ")
+    N.feed(q.inputs[0], m("MULTIPLY", side, 26.0))
+    N.feed(q.inputs[1], m("MULTIPLY", row, 34.0))
+    N.feed(q.inputs[2], m("MULTIPLY", time_.outputs[0], 1.3))
+    facets = N.noise(q.outputs[0], 1.0, 3.0)                       # wave faces that happen to mirror the lamp
+    brk = N.ramp(facets, 0.44, 0.66)
+    wob = m("MULTIPLY", m("SUBTRACT", N.noise(q.outputs[0], 0.45, 1.0), 0.5), 0.034)
+    total = None
+    for x, z, r, g, b, k in lamps:
+        bx, by = m("SUBTRACT", x, c.outputs["X"]), m("SUBTRACT", -z, c.outputs["Y"])
+        L = m("SQRT", m("ADD", m("MULTIPLY", bx, bx), m("MULTIPLY", by, by)))
+        off = m("ADD", m("DIVIDE", m("SUBTRACT", m("MULTIPLY", bx, ay), m("MULTIPLY", by, ax)), m("MULTIPLY", L, d)), wob)
+        core = m("EXPONENT", m("MULTIPLY", m("MULTIPLY", off, off), -1 / 0.00005))
+        amp = m("MULTIPLY", core, m("MULTIPLY", brk, m("POWER", m("MINIMUM", m("DIVIDE", d, L), 1.0), 1.2)))
+        sc = N.new("ShaderNodeVectorMath", operation="SCALE")
+        sc.inputs[0].default_value = (r * k, g * k, b * k)
+        N.feed(sc.inputs["Scale"], amp)
+        total = sc.outputs[0] if total is None else N.v("ADD", total, sc.outputs[0])
+    em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
+    N.feed(em.inputs["Color"], total)
+    src = lk.from_socket
+    N.feed(add.inputs[0], src)
+    N.feed(add.inputs[1], em.outputs[0])
+    N.feed(out.inputs["Surface"], add.outputs[0])
+    return len(lamps)
+
+
 def atmosphere(cfg, scene):
-    rep = {"sky": storm_sky(cfg), "pointLamps": point_lamps(scene)}
+    rep = {"sky": storm_sky(cfg), "pointLamps": point_lamps(scene), "glitter": glitter_paths(cfg, scene)}
     a = cfg.get("atmosphere")
     if not a:
         return rep

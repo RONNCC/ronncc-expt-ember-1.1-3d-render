@@ -88,7 +88,7 @@ export function buildBoat(THREE, rng) {
   const M = {
     hull: mat('hull', 0x3a6452, { roughness: 0.42 }), belt: mat('belt', 0x14281f), white: mat('white', 0xdfeae6), pale: mat('pale', 0x9db6b2),
     deck: mat('deck', 0x3b4440, { roughness: 0.35 }), rail: mat('rail', 0x74827f), wood: mat('wood', 0x3f2219), people: mat('people', 0x0d0e11, { roughness: 0.9 }),
-    lamp: mat('lamp', 0x202020, { emissive: 0xfff0d0, emissiveIntensity: 5 }), green: mat('green', 0x062014, { emissive: 0x2cb890, emissiveIntensity: 0.12 }),
+    lamp: mat('lamp', 0x202020, { emissive: 0xfff0d0, emissiveIntensity: 5 }), green: mat('green', 0x062014, { emissive: 0x2cb890, emissiveIntensity: 0.05 }),
   };
   const box = new THREE.BoxGeometry(1, 1, 1), by = new Map();
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();

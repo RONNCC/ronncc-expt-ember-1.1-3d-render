@@ -123,36 +123,25 @@ function rippleNormal(THREE) {
   return t;
 }
 
-// Water self-tone plus broken skyline reflections, painted over the whole water plane (u west->east, v quay->far),
-// so they are the water surface itself and ride its waves. Each column runs from its light toward the waterfront
-// viewpoint, so it stands under the tower on screen. lights: [x, z, width m, [r, g, b], strength].
-function waterGlow(THREE, rng, lights, x0, x1, zFar, zNear) {
-  const W = 2048, H = 512, px = new Uint8Array(W * H * 4), mx = (x1 - x0) / W, mz = (zNear - zFar) / H;
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = x0 + (i + 0.5) * mx, z = zNear - (j + 0.5) * mz, far = j / H;
-    const swell = 1 + 0.16 * Math.sin(0.09 * z + 3 * Math.sin(0.013 * x)) + 0.1 * Math.sin(1.9 * z + 2.5 * Math.sin(0.23 * x));
-    px.set([(17 + 9 * far) * swell, (26 + 11 * far) * swell, (33 + 12 * far) * swell, 255], (j * W + i) * 4);
-  }
-  // Viewpoint = middle of the opening_harbour move; fov 39 at 640 rows, eye 19 m: a dash r px below the horizon is EYE / r m away.
-  const VX = 52, VZ = -20, FOCAL = 904, EYE = FOCAL * 19;
-  for (const [lx, lz, width, rgb, power] of lights) {
-    const start = EYE / (VZ - zFar), end = start + 50 + rng() * 70 + 110 * power, wide = 4 + width * 0.2;   // px
-    for (let r = start; r < end;) {
-      const thick = 1 + rng() * 2, d0 = EYE / (r + thick), d1 = EYE / r, d = (d0 + d1) / 2;
-      const cx = VX + (lx - VX) * d / (VZ - lz) + (rng() - 0.5) * wide * d / FOCAL;
-      const half = Math.max(0.6, wide * (0.3 + 0.5 * rng()) * d / FOCAL);
-      const k = power * (0.4 + 0.6 * rng()) * Math.sqrt(Math.max(0, 1 - (r - start) / (end - start)));
-      const j0 = Math.max(0, Math.floor((d0 - (VZ - zNear)) / mz)), j1 = Math.min(H, Math.ceil((d1 - (VZ - zNear)) / mz));
-      for (let j = j0; j < j1; j++) for (let i = Math.max(0, Math.floor((cx - half - x0) / mx)); i < Math.min(W, Math.ceil((cx + half - x0) / mx)); i++) {
-        const a = k * Math.max(0, 1 - ((x0 + (i + 0.5) * mx - cx) / half) ** 2), p = (j * W + i) * 4;
-        for (let c = 0; c < 3; c++) px[p + c] += (rgb[c] - px[p + c]) * a;
-      }
-      r += thick + 1 + rng() * 3;
-    }
-  }
-  const t = waterTex(THREE, px, W, H);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+// Glitter paths: each strong lamp on the far shore lays a broken streak on the water that always runs from the lamp
+// toward the eye, so it is computed per view, not painted. lamps: [x, z, r, g, b (linear), power] each.
+// The Blender render builds the same formula from water.userData.lamps (glitter_paths in blender_living.py).
+export const MAX_LAMPS = 20;
+function addGlitter(THREE, mat, lamps) {
+  const uT = { value: 0 }, n = Math.min(MAX_LAMPS, lamps.length);
+  const pos = lamps.slice(0, n).map((l) => new THREE.Vector2(l[0], l[1])), col = lamps.slice(0, n).map((l) => new THREE.Vector3(l[2], l[3], l[4]).multiplyScalar(l[5]));
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uGlT: uT, uGlPos: { value: pos }, uGlCol: { value: col } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlPos = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vGlPos; uniform float uGlT; uniform vec2 uGlPos[${n}]; uniform vec3 uGlCol[${n}];`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec2 a = vGlPos.xz - cameraPosition.xz; float d = max(length(a), 1.0), row = 260.0 * log(d);
+        float brk = smoothstep(0.1, 0.9, 0.5 + 0.3 * sin(row * 0.9 + 5.0 * a.x / d + 2.2 * uGlT) + 0.3 * sin(row * 0.37 - 9.0 * a.x / d + 1.4 * uGlT));
+        for (int i = 0; i < ${n}; i++) { vec2 b = uGlPos[i] - cameraPosition.xz; float L = length(b), off = (b.x * a.y - b.y * a.x) / (L * d) + 0.004 * sin(row * 0.5 + float(i));
+          totalEmissiveRadiance += uGlCol[i] * brk * exp(-off * off / 0.00006) * step(d, L) * pow(clamp(d / L, 0.0, 1.0), 1.2); } }`);
+  };
+  return uT;
 }
 
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
@@ -231,14 +220,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   waterGeo.rotateX(-Math.PI / 2); waterGeo.translate((WX0 + WX1) / 2, 0, (WZ0 + WZ1) / 2);
   const ripple = rippleNormal(THREE); ripple.repeat.set(24, 8);   // 63 x 51 m tile
   const water = new THREE.Mesh(waterGeo, std(0x0b1218, {
-    roughness: 0.16, metalness: 0.1, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), emissive: 0xffffff,
+    roughness: 0.16, metalness: 0.1, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), emissive: 0x141f28,
   }));
   water.name = 'harbour.water'; group.add(water);
   const wpos = waterGeo.attributes.position;
   function update(t) {
     for (let i = 0; i < wpos.count; i++) wpos.setY(i, waveHeight(wpos.getX(i), wpos.getZ(i), t));
     wpos.needsUpdate = true; waterGeo.computeVertexNormals();
-    wheel.rotation.z = t * 0.05;
+    wheel.rotation.z = t * 0.05; glitterT.value = t;
   }
 
   // ---------- far shore: city, waterfront lights, hills (city.js) ----------
@@ -246,7 +235,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const city = buildCity(THREE, group, { seed, shoreZ: SHORE_Z });
   buildHills(THREE, group);
   const [ferX] = survey(567, 390, SHORE_Z - 2);
-  water.material.emissiveMap = waterGlow(THREE, rng32(seed + 31), [...city.lights, [ferX, SHORE_Z, 24, [214, 62, 66], 0.6]], WX0, WX1, WZ0, WZ1);
+  const lamps = city.lights.map(([x, z, , rgb, p]) => { const c = new THREE.Color().setRGB(...rgb.map((v) => v / 255), THREE.SRGBColorSpace); return [x, z, c.r, c.g, c.b, p]; });
+  const glitterT = addGlitter(THREE, water.material, lamps);
+  water.userData.lamps = lamps.flat();
 
   // ---------- ferris wheel on far shore ----------
   const FER = [ferX, 16, SHORE_Z - 2];

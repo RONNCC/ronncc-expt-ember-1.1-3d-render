@@ -97,7 +97,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   const roof = new THREE.MeshStandardMaterial({ name: 'city.roof', color: 0x14181c, roughness: 0.9 });
   const glow = (name, hex, k) => new THREE.MeshStandardMaterial({ name: 'city.light.' + name, color: 0x101418, emissive: hex, emissiveIntensity: k });
   const L = { cool: glow('cool', 0xd6ecf6, 0.75), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff1c14, 0.8), trim: glow('trim', 0xa9cbdc, 0.1) };
-  const lights = [];   // [x, z, width, rgb, power] for the water
+  const lights = [];   // [x, z, width, sRGB, power] of the lamps strong enough to lay a streak on the water
   const uv0 = () => [Math.floor(rng() * COLS) / COLS, Math.floor(rng() * ROWS) / ROWS];
   const tower = (style, x, z, w, d, y0, h) => {
     B.prism(F[style], roof, B.rect(x, z, w, d), y0, y0 + h, ...uv0());
@@ -175,8 +175,9 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   for (const [px, warm] of [[752, 0], [1020, 0], [1131, 0], [1184, 0], [1274, 1], [497, 1], [505, 1], [68, 1], [688, 1], [943, 1], [870, 1], [90, 0], [340, 1]]) {
     const [x] = survey(px, 413, shoreZ), s = warm ? 0.9 : 1.2;
     B.prism(warm ? L.amber : L.white, roof, B.rect(x, shoreZ - 1, s * 1.3, s), 5, 5 + s);
-    lights.push([x, shoreZ, 9, warm ? [255, 150, 70] : [214, 234, 248], warm ? 0.7 : 1]);
+    lights.push([x, shoreZ - 1, 9, warm ? [255, 150, 70] : [214, 234, 248], warm ? 0.16 : 0.34]);
   }
+  const [wx] = survey(567, 390, shoreZ); lights.push([wx - 9, shoreZ - 1, 9, [255, 60, 50], 0.1], [wx + 9, shoreZ - 1, 9, [255, 60, 50], 0.1]);   // the wheel
   const [rx] = survey(501, 410, shoreZ); B.prism(L.red, roof, B.rect(rx, shoreZ - 6, 7, 0.5), 4.5, 10);
   B.flush(group);
   return { lights, supertall: [S.x, S.h, sz], braced: [K.x, K.h, kz], material: F };
