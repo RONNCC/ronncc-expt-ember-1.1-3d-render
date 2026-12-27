@@ -7,7 +7,7 @@ import { fbm } from '../district/sky.js';
 
 const ID = 'ferry.0';
 export const DWELL = 6, LEG = 72, PERIOD = 2 * (DWELL + LEG);   // 156 s loop
-const T0 = DWELL + LEG * 0.124;  // t=0: just off the west berth, eastbound, crossing the opening frame left to right
+const T0 = DWELL + LEG * 0.12;  // t=0: just off the west berth, eastbound, crossing the opening frame left to right
 const REACH = 320;              // Bezier handle length: wide swing so the hull clears both piers
 
 const A = BERTHS.A, B = BERTHS.B;
