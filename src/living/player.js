@@ -61,9 +61,9 @@ const camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 5000);
 camera.position.set(14, 6, 10);
 
 // Districts (L2 crossing + harbour) merged via district/merge.js when present; else crossing alone.
-const [crossingMod, harbourMod, farMod, lampsMod, skyMod, mergeMod] = await Promise.all(
-  ['./district/crossing.js', './district/harbour.js', './district/far.js', './district/streetlights.js', './district/sky.js', './district/merge.js'].map(tryImport));
-const parts = [crossingMod, harbourMod, farMod, lampsMod, skyMod].filter(Boolean).map((m) => m.buildDistrict(THREE, { seed: SEED }));
+const [crossingMod, harbourMod, farMod, lampsMod, skyMod, neonMod, mergeMod] = await Promise.all(
+  ['./district/crossing.js', './district/harbour.js', './district/far.js', './district/streetlights.js', './district/sky.js', './district/neon-street.js', './district/merge.js'].map(tryImport));
+const parts = [crossingMod, harbourMod, farMod, lampsMod, skyMod, neonMod].filter(Boolean).map((m) => m.buildDistrict(THREE, { seed: SEED }));
 const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(THREE, ...parts) : parts[0] ?? null;
 if (district) scene.add(district.group);
 const skyDome = district?.group.getObjectByName('sky.dome');
