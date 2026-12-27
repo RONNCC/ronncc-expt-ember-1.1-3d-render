@@ -100,6 +100,83 @@ RUN apt-get update && apt-get install -y --no-install-recommends cmake g++ make 
  && make -C /tmp/oidn-build -j2 install && ldconfig && rm -rf /tmp/oidn-* /var/lib/apt/lists/*
 ```
 
+## Reproducible opening20 bake and Blender preview
+
+Run commands from the repository root. First record the story-driven 20-second
+tape, validate the four-shot edit, then bake each shot using that same tape:
+
+```sh
+(
+  cd src/living
+  node record.mjs --story story/opening20.json --seconds 20 --out out/opening20
+  node cut.mjs --edl edits/opening20.json --validate
+  for shot in opening_harbour opening_crossing opening_map opening_tram; do
+    node export-gltf.mjs --shot "$shot" --tape ./out/opening20 --out out/opening20/gltf
+  done
+)
+```
+
+This produces `src/living/out/opening20/gltf/<shot>.glb` plus bake reports.
+Export uses headless Chromium; install the living dependencies and gltf-validator
+as in `sandbox/living/Dockerfile` before running. The CLI shot range is authoritative;
+each bake follows that shot's `t0..t1` frame interval. For a smaller offline Cycles
+preview, render one still per shot in Blender's existing script:
+
+```sh
+for shot in opening_harbour opening_crossing opening_map opening_tram; do
+  SAMPLES=1 DENOISE=0 STILL_RES=480x240 blender -b --factory-startup --python-exit-code 1 \
+    -P sandbox/living/blender_living.py -- \
+    src/living/out/opening20/gltf/"$shot".glb "$shot" still ends \
+    src/living/out/opening20/preview
+done
+```
+
+These are CPU Cycles renders with one sample and low resolution. This is only a
+quick framing/material preview, not final image quality. Full-quality renders use
+the documented defaults: 3840x1920, adaptive sampling, 64 samples, up to six
+bounces, and denoising where OIDN is available. Missing OIDN on Linux arm64 means
+raw Cycles PNGs unless the separate `l7-blender-oidn` image is used.
+
+For the fast full-draft preview, render each shot as a Cycles clip with the tested
+low-cost profile below (the script's default clip engine is EEVEE, which was too
+slow at 35–45 seconds per frame). This is a quality preview, not a final-quality
+render. Run from the repository root after baking:
+
+```sh
+mkdir -p src/living/out/opening20/clips
+for shot in opening_harbour opening_crossing opening_map opening_tram; do
+  EMBER_ENGINE=cycles EMBER_CYCLES_SAMPLES=1 EMBER_CYCLES_MAX_BOUNCES=2 \
+  EMBER_CYCLES_DIFFUSE_BOUNCES=1 EMBER_CYCLES_GLOSSY_BOUNCES=1 \
+  EMBER_DENOISER=off CLIP_RES=480x240 blender -b -t 2 \
+    --factory-startup --python-exit-code 1 -P sandbox/living/blender_living.py -- \
+    src/living/out/opening20/gltf/"$shot".glb "$shot" clip all \
+    src/living/out/opening20/clips/"$shot".mp4
+done
+printf "file 'opening_harbour.mp4'\nfile 'opening_crossing.mp4'\nfile 'opening_map.mp4'\nfile 'opening_tram.mp4'\n" \
+  > src/living/out/opening20/clips/concat.txt
+ffmpeg -y -loglevel error -f concat -safe 0 \
+  -i src/living/out/opening20/clips/concat.txt -c copy \
+  src/living/out/opening20/opening20_silent.mp4
+```
+
+The concat file uses paths relative to its own directory; each segment must have
+matching codec, frame rate, and resolution. The script writes frame directories
+beside each mp4. This workflow documents the running preview profile; it does not
+claim that all four outputs or the concat have finished. For source comparison,
+run the existing metric from repository root:
+
+```sh
+python3 tools/measure/score.py src/living/out/opening20/opening20_silent.mp4
+```
+
+The score tool compares up to the first 600 frames, sampling phases A–D against
+original frames 0–599. The tram tail's 15 frames are therefore measured only at
+the beginning of the 20-second scope, not against the reference's continuation
+through frame 719. The metric is grayscale SSIM with mean absolute pixel error
+and RGB offset; no score is claimed here. It compares rendered camera footage,
+not sprites or source pixels. The preview settings above are intentionally low
+quality; judge final appearance with full-quality Cycles renders.
+
 ## Docker runs (`--cpus 2 --memory 4g`)
 
 Use `l7-living` = `sandbox/living/Dockerfile` + `npm i --no-save gltf-validator@2.0.0-dev.3.10`. Copy the

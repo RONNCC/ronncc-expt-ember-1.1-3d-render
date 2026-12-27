@@ -4,6 +4,8 @@
 // (legacy film set, untouched). Layout, units and axes per WORLD-CONTRACT §0: x east, y up,
 // +z south, ground y=0. Left-hand traffic (Hong Kong). Layout map: ./README.md.
 
+import { buildChildMap } from './child-map.js';
+
 const SW = 0.15;              // sidewalk / plaza top
 const CW = 0.02;              // crosswalk walk-surface height (the paint itself is flat, at PAINT_Y)
 const VX0 = -70, VX1 = 110;   // visual extent of street rows beyond bounds x -40..80, so ends are closed
@@ -410,6 +412,23 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   crosswalk('cw.east', 35, 41, 26, 38, 'sig.main.ped', mainLanes);   // in line with the alley gap (38,32)
   crosswalk('cw.side', 58, 70, 16, 20, 'sig.side.ped', ['side.sb', 'main.eb.1']);
   crosswalk('cw.tram', 33, 37, 56, 66, 'sig.tram.ped', ['tram']);
+
+  // Cast-iron manhole on the hero zebra, inside the stripe gap on the eb.1/eb.2 seam (z 28.75..29.25): flush, no collider.
+  // DataTexture, not canvas: same pixels headless, and GLTFExporter writes it.
+  {
+    const S = 128, px = new Uint8Array(S * S * 4), tick = Math.PI / 6;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1, r = Math.hypot(u, v), a = Math.round(Math.atan2(v, u) / tick) * tick;
+      const hole = Math.hypot(u - 0.62 * Math.cos(a), v - 0.62 * Math.sin(a)) < 0.085;
+      const g = hole ? 10 : r > 0.82 && r < 0.92 ? 150 : r > 0.36 && r < 0.42 ? 120 : ((x >> 3) ^ (y >> 3)) & 1 ? 76 : 58;
+      px.set([g, g, g + 4, 255], (y * S + x) * 4);
+    }
+    const map = new THREE.DataTexture(px, S, S);
+    map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16; map.generateMipmaps = true;
+    map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.needsUpdate = true;
+    const lid = new THREE.Mesh(new THREE.CircleGeometry(0.25, 32).rotateX(-Math.PI / 2), std('castIron', 0xffffff, { map, roughness: 0.45, metalness: 0.5 }));
+    lid.name = 'crossing.manhole'; lid.position.set(11.6, PAINT_Y + 0.002, 29); group.add(lid);
+  }
 
   // ---------- tram: embedded track z=60.6, portals at both ends, hidden underground loop-back ----------
   const TZ = 60.6, TX0 = -36, TX1 = 76;
@@ -861,6 +880,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   B.cyl(M.trunk, 41.6, 6.9, 44.0, 0.09, 1.4, 0.55, 0);
   B.cyl(M.trunk, 41.7, 6.8, 43.7, 0.08, 1.3, 0.45, -0.4);
   B.cyl(M.trunk, 41.7, 6.8, 44.35, 0.08, 1.3, 0.45, 0.4);
+  group.add(buildChildMap(THREE)); collide(39, 0.65, 43.65, 0.6, 0.5, 0.5); // child, stool, lantern; 0.4 m west of the planter
   const stall = new THREE.Group(); stall.name = 'street.marketStall'; stall.position.set(18, 0, 77.5); group.add(stall);
   const FB = makeBatcher(THREE), crate = std('crate', 0x6e5638);
   [[10, 0.9, 'oranges', 0xe8862a, 26], [15.5, 0.9, 'apples', 0xa81e1e, 22], [21, 0.95, 'pomelos', 0xc8c25e, 20]].forEach(([x, ty, nm, col, n]) => {

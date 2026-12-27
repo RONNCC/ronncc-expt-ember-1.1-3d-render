@@ -272,7 +272,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
   // node TRS / visibility tracks
   for (let j = 0; j < n; j++) {
     const o = objs[j];
-    o.visible = !!ever[j] && !o.isSprite && !o.isPoints; // onlyVisible export = everything seen at any frame
+    o.visible = !!ever[j] && !o.isSprite && !o.isPoints && !(o.isInstancedMesh && o.count === 0); // onlyVisible export = everything seen at any frame
     if (!o.visible) continue;
     const t = tracks[j], ov = ownVis[j];
     if (!t && !ov) continue;

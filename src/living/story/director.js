@@ -18,7 +18,11 @@ export function createSystem(story) {
   const fired = [], ramps = [];
   let nPassengers = 0;
   const run = {
-    goal(sim, b) { sys(sim, 'pedestrians').setGoal(b.actor, point(sim, b.to), b.as ?? (b.actor === 'ped_hero' ? 'hero' : 'wander')); },
+    goal(sim, b) {
+      const peds = sys(sim, 'pedestrians');
+      if (b.from) peds.place(b.actor, point(sim, b.from), b.umbrella);
+      peds.setGoal(b.actor, point(sim, b.to), b.as ?? (b.actor === 'ped_hero' ? 'hero' : 'wander'));
+    },
     // Needs open tram doors: waits (returns false) until the tram dwells with doors fully open.
     alight(sim, b) {
       const tram = sys(sim, 'traffic')?.tram;
@@ -36,18 +40,22 @@ export function createSystem(story) {
       return sys(sim, 'props').applyImpulse({ types: [b.type ?? 'bin'], near: b.near ? [x, z] : undefined }, [b.dir[0] * b.speed, b.dir[1] ?? 0.3, b.dir[2] * b.speed], b.spin ?? 0) > 0;
     },
   };
+  function fire(sim) {
+    for (let k = 0; k < pending.length; k++) {
+      const b = pending[k];
+      if (b.t > sim.t + 1e-9) break;
+      if (run[b.kind](sim, b) === false) continue; // not ready (e.g. doors closed): retry next step
+      fired.push({ i: b.i, kind: b.kind, t: +sim.t.toFixed(3) });
+      pending.splice(k--, 1);
+    }
+  }
   return {
     name: 'director',
     kinds: [],
     fired,
+    init: fire, // t=0 beats stage actors before the first frame is sampled, so nothing jumps on screen
     step(sim, dt) {
-      for (let k = 0; k < pending.length; k++) {
-        const b = pending[k];
-        if (b.t > sim.t + 1e-9) break;
-        if (run[b.kind](sim, b) === false) continue; // not ready (e.g. doors closed): retry next step
-        fired.push({ i: b.i, kind: b.kind, t: +sim.t.toFixed(3) });
-        pending.splice(k--, 1);
-      }
+      fire(sim);
       // gust: spread the impulse over `duration` s so sheets stream instead of popping
       for (const r of ramps) {
         const { dir, speed, near, radius = 40, types = ['sheet', 'sign'] } = r.b, f = Math.min(dt, r.left) / (r.b.duration ?? 2);

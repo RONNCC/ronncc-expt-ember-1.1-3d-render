@@ -250,7 +250,7 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
         let sStop = 0, best = Infinity;
         for (let s = 0; s <= path.len; s += 0.25) { const q = path.at(s), d = Math.hypot(q[0] - anchor[0], q[2] - anchor[2]); if (d < best) { best = d; sStop = s; } }
         tram = { id: TRAM_ID, path, sStop, s: ((sStop - 70 - rng() * 20) % path.len + path.len) % path.len, v: TRAM.v0 * 0.8, a: 0,
-          dist: 0, mode: 'run', dwellT: 0, served: false, doors: 0, laps: 0, phys: mkBody(sim, TRAM_ID, 'tram', [TRAM.len / 2, TRAM.h / 2, TRAM.wid / 2]) };
+          dist: 0, mode: 'run', dwell: tt.dwell ?? TRAM.dwell, dwellT: 0, served: false, doors: 0, laps: 0, phys: mkBody(sim, TRAM_ID, 'tram', [TRAM.len / 2, TRAM.h / 2, TRAM.wid / 2]) };
         tram.pose = path.pose(tram.s, 3.6);
         syncBody(tram.phys, tram.pose, TRAM.h, true);
       }
@@ -343,7 +343,7 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
         const t = tram;
         if (t.mode === 'dwell') {
           t.dwellT += dt; t.v = 0; t.a = 0;
-          const u = t.dwellT, D = TRAM.dwell, T = TRAM.doorT;
+          const u = t.dwellT, D = t.dwell, T = TRAM.doorT;
           t.doors = u < T ? u / T : u > D - T ? Math.max(0, (D - u) / T) : 1;
           if (u >= D) { t.mode = 'run'; t.served = true; t.doors = 0; }
         } else {
@@ -869,6 +869,22 @@ export function createView(THREE, district, meta) {
     })();
     const saloonMats = [0.8, 0.68, 0.92].map((i) => new THREE.MeshBasicMaterial({ map: saloonTex, color: new THREE.Color(i, i, i) }));
     const L = TRAM.len, W = TRAM.wid;
+    // rain on the upper glass: one sparse tile (0.8 m square) of streaks ending in a drop, plus specks
+    const rainMat = (() => {
+      const N = 256, data = new Uint8Array(N * N * 4);
+      let s = 99; const r = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+      const dot = (x, y, a) => data.set([220, 236, 242, a], ((y % N) * N + (x % N)) * 4);
+      for (let i = 0; i < 45; i++) {
+        const x = Math.floor(r() * N), y = Math.floor(r() * N), len = 6 + Math.floor(r() * 26);
+        for (let k = 2; k < len; k++) dot(x + (k > len / 2 ? 1 : 0), y + k, Math.round(150 * (1 - k / len)) + 30);
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) dot(x + dx, y + dy, 230);
+      }
+      for (let i = 0; i < 160; i++) dot(Math.floor(r() * N), Math.floor(r() * N), 170);
+      const map = new THREE.DataTexture(data, N, N);
+      Object.assign(map, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+      map.repeat.x = (L - 0.24) / 0.8;
+      return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+    })();
     // Bevelled double-decker body: rounded corner pillars, arched barrel roof, moldings, framed windows.
     box(g, L - 0.12, 0.18, W - 0.08, darkTrim, 0, 0.95, 0);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -886,18 +902,23 @@ export function createView(THREE, district, meta) {
       box(g, L - 0.1, 0.055, 0.05, cream, 0, 2.93, sd * (W / 2 + 0.065));
       box(g, L - 0.1, 0.04, 0.04, darkTrim, 0, 0.96, sd * (W / 2 + 0.06));
       for (const [y, h] of [[2.05, 0.8], [3.35, 0.8]]) {
+        const upper = y > 2.7; // real see-through room (the opening_tram camera sits in it): no fake panels
         const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), tGlass); p.position.set(0, y, sd * (W / 2 + 0.01)); if (sd < 0) p.rotation.y = Math.PI; g.add(p);
-        const gp = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), gradMat); gp.position.set(0, y, sd * (W / 2 - 0.305)); if (sd < 0) gp.rotation.y = Math.PI; g.add(gp);
+        if (upper) { const wet = new THREE.Mesh(p.geometry, rainMat); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
         // recessed dark window sill/lintel + horizontal hopper transom bar
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y - h / 2 - 0.01, sd * (W / 2 + 0.025));
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y + h / 2 + 0.01, sd * (W / 2 + 0.025));
         box(g, L - 0.24, 0.03, 0.045, cream, 0, y + h * 0.18, sd * (W / 2 + 0.02));
-        const room = new THREE.PlaneGeometry(L - 0.6, h), ruv = room.attributes.uv;
-        for (let i = 0; i < ruv.count; i++) ruv.setX(i, ruv.getX(i) * 6);
-        const back = new THREE.Mesh(room, saloonMats[0]); back.position.set(0, y, sd * (W / 2 - 0.32)); if (sd < 0) back.rotation.y = Math.PI; g.add(back);
-        // warm ceiling light strip inside each deck
-        box(g, L - 0.8, 0.025, 0.08, ceilingMat, 0, y + h / 2 - 0.04, sd * (W / 2 - 0.36));
-        const seats = y < 2.7 ? [[0, 1.1, 0.02, 0, 0], [3, 0.88, -0.03, 1, 2], [4, 1, 0, 0, 1], [8, 0.95, 0.03, 1, 0]] : [[1, 0.9, -0.02, 1, 1], [5, 1.05, 0.03, 0, 2], [7, 0.82, 0, 0, 0]];
+        if (!upper) {
+          const gp = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), gradMat); gp.position.set(0, y, sd * (W / 2 - 0.305)); if (sd < 0) gp.rotation.y = Math.PI; g.add(gp);
+          const room = new THREE.PlaneGeometry(L - 0.6, h), ruv = room.attributes.uv;
+          for (let i = 0; i < ruv.count; i++) ruv.setX(i, ruv.getX(i) * 6);
+          const back = new THREE.Mesh(room, saloonMats[0]); back.position.set(0, y, sd * (W / 2 - 0.32)); if (sd < 0) back.rotation.y = Math.PI; g.add(back);
+        }
+        // warm ceiling light strip inside each deck (upper: up on the ceiling, clear of the view)
+        box(g, L - 0.8, 0.025, 0.08, ceilingMat, 0, upper ? 3.955 : y + h / 2 - 0.04, sd * (W / 2 - 0.36));
+        // upper north side has no busts: the seated window rider below replaces them
+        const seats = !upper ? [[0, 1.1, 0.02, 0, 0], [3, 0.88, -0.03, 1, 2], [4, 1, 0, 0, 1], [8, 0.95, 0.03, 1, 0]] : sd > 0 ? [[1, 0.9, -0.02, 1, 1], [5, 1.05, 0.03, 0, 2], [7, 0.82, 0, 0, 0]] : [];
         for (const [i, k, lean, hair, tone] of seats) {
           const bay = sd > 0 ? i : 9 - i;
           passenger(-L / 2 + 0.2 + (bay + 0.5) * (L - 0.4) / 10, y - h / 2 + 0.02, sd * (W / 2 - 0.18), sd > 0 ? -0.6 : Math.PI + 0.6, k * 1.35, lean, hair, tone);
@@ -905,9 +926,32 @@ export function createView(THREE, district, meta) {
         for (let i = 0; i <= 10; i++) box(g, 0.09, h + 0.04, 0.08, cream, -L / 2 + 0.2 + i * (L - 0.4) / 10, y, sd * (W / 2 + 0.015));
       }
     }
-    // lit saloons behind glass, recessed inward so 3D passengers sit inside the alcove
-    for (let i = 0; i < 3; i++) box(g, (L - 0.6) / 3 - 0.05, 2.9, W - 0.7, warmMats[i], -L / 2 + 0.3 + (i + 0.5) * (L - 0.6) / 3, 2.5, 0);
+    // lit lower saloon behind glass, recessed inward so 3D passengers sit inside the alcove
+    for (let i = 0; i < 3; i++) box(g, (L - 0.6) / 3 - 0.05, 1.49, W - 0.7, warmMats[i], -L / 2 + 0.3 + (i + 0.5) * (L - 0.6) / 3, 1.795, 0);
     box(g, L - 0.3, 0.12, W - 0.2, darkTrim, 0, 2.6, 0); // upper deck floor
+    // upper saloon (pieces adapted from world3d/tram3d.js): ceiling, one warm lamp, rearward-facing
+    // seats and poles along the north windows, and a grey-haired rider seen from behind
+    box(g, L - 0.3, 0.04, W - 0.2, std(0x9a8a72, { roughness: 0.9, emissive: 0x6b4a24, emissiveIntensity: 0.6 }), 0, 3.99, 0);
+    const lamp = new THREE.PointLight(0xffd9a0, 2.2, 5, 2); lamp.position.set(0.4, 3.85, 0.1); g.add(lamp);
+    const benchMat = std(0x7a4a35, { roughness: 0.8 }), poleMat = std(0xb0a890, { roughness: 0.35, metalness: 0.7 });
+    const SEAT_Y = 2.86; // cushion top; floor top is 2.66 (low seat: the deck has only 1.36 m headroom)
+    for (const x of [-1.59, -0.53, 0.53, 1.59]) {
+      box(g, 0.06, 0.12, 0.5, darkTrim, x, 2.72, -1.1);
+      box(g, 0.46, 0.08, 0.64, benchMat, x, SEAT_Y - 0.04, -1.1);
+      box(g, 0.07, 0.34, 0.64, benchMat, x + 0.25, SEAT_Y + 0.13, -1.1);
+    }
+    for (const x of [-2.12, 0.53]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.31, 8), poleMat); pole.position.set(x, 3.315, -0.72); g.add(pole);
+    }
+    const rider = new THREE.Group(); rider.name = 'tram.windowRider';
+    rider.position.set(-0.53, SEAT_Y, -1.08); rider.rotation.y = Math.PI - 0.5; g.add(rider); // local +x = her front
+    const coat = std(0x22383a, { roughness: 0.98 }), skin = std(0x9a7a62, { roughness: 0.85 }), greyHair = std(0xaab0b8, { roughness: 1 });
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.17, 4, 12), coat); torso.position.y = 0.23; torso.scale.set(0.8, 1, 1.1);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 14), skin); head.position.set(0.02, 0.56, 0); head.scale.set(0.92, 1.12, 0.98);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.113, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.68), greyHair); hair.position.set(-0.008, 0.575, 0); hair.rotation.z = 0.45; hair.scale.set(0.97, 1.1, 1);
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), greyHair); bun.position.set(-0.1, 0.62, 0);
+    rider.add(torso, head, hair, bun);
+    box(rider, 0.36, 0.1, 0.24, coat, 0.17, 0.05, 0); // thighs
     for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W - 0.18, cream, x, 2.5, 0);
     // arched barrel roof (rounded crown + bevelled eaves)
     box(g, L + 0.18, 0.16, W + 0.18, roofMat, 0, 4.10, 0);

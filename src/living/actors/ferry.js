@@ -5,7 +5,7 @@ import { BERTHS, FERRY, windowMat, windowUv } from '../district/harbour.js';
 
 const ID = 'ferry.0';
 export const DWELL = 6, LEG = 26, PERIOD = 2 * (DWELL + LEG);   // 64 s loop
-const T0 = DWELL + LEG * 0.4;   // tape starts mid-crossing so t=0 frames show a moving boat
+const T0 = DWELL + LEG * 0.16;  // t=0: just off the west berth, eastbound, crossing the opening frame left to right
 const REACH = 120;              // Bezier handle length: wide swing so the hull clears both piers
 
 const A = BERTHS.A, B = BERTHS.B;
@@ -55,6 +55,29 @@ export function createSystem() {
 export default createSystem;
 
 // ---------- view ----------
+// RGBA texture from a per-texel function (u, v in 0..1, v up): works headless and exports to glTF.
+function dataTex(THREE, w, h, texel) {
+  const px = new Uint8Array(w * h * 4);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px.set(texel((i + 0.5) / w, (j + 0.5) / h), (j * w + i) * 4);
+  const t = new THREE.DataTexture(px, w, h);
+  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+
+// Five-point star outline, tip up, outer radius 1.25 m.
+const STAR = Array.from({ length: 10 }, (_, i) => {
+  const r = i % 2 ? 0.53 : 1.25, a = Math.PI / 2 + i * Math.PI / 5;
+  return [r * Math.cos(a), r * Math.sin(a)];
+});
+function inStar(x, y) {
+  let inside = false;
+  for (let i = 0, j = 9; i < 10; j = i++) {
+    const [ax, ay] = STAR[i], [bx, by] = STAR[j];
+    if ((ay > y) !== (by > y) && x < ax + (y - ay) * (bx - ax) / (by - ay)) inside = !inside;
+  }
+  return inside;
+}
+
 export function createView(THREE, district, tapeMeta) {
   const group = new THREE.Group(); group.name = 'ferries';
   const rng = (() => { let a = (tapeMeta?.seed ?? 1723) + 99; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
@@ -75,12 +98,27 @@ export function createView(THREE, district, tapeMeta) {
     const w1 = new THREE.Mesh(windowUv(new THREE.PlaneGeometry(36 * s, 2.2), 36 * s, 2.2), win); w1.position.set(-4 * s, 5.8, z * (FERRY.beam / 2 - 0.55)); if (z < 0) w1.rotation.y = Math.PI; boat.add(w1);
     const w2 = new THREE.Mesh(windowUv(new THREE.PlaneGeometry(24 * s, 1.8), 24 * s, 1.8), win); w2.position.set(-5 * s, 8.8, z * (FERRY.beam / 2 - 1.25)); if (z < 0) w2.rotation.y = Math.PI; boat.add(w2);
   }
-  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 5, 14), std(0x14181a, { roughness: 0.5 }));
+  // White star painted into the funnel side texture at u=0 (+z) and u=0.5 (-z), so nothing floats or z-fights.
+  const starMap = dataTex(THREE, 512, 256, (u, v) => {
+    const off = ((u + 0.25) % 0.5) - 0.25;   // turns from the nearest side face
+    return inStar(off * 2 * Math.PI * 1.75, (v - 0.5) * 5) ? [242, 242, 236, 255] : [20, 24, 26, 255];
+  });
+  const funnelSide = std(0xffffff, { map: starMap, emissive: 0xffffff, emissiveMap: starMap, emissiveIntensity: 0.5, roughness: 0.5 });
+  const funnelCap = std(0x14181a, { roughness: 0.5 });
+  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 5, 28), [funnelSide, funnelCap, funnelCap]);
   funnel.position.set(-14 * s, 12, 0); boat.add(funnel);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 10.5, 6), std(0x2a2e30, {}));
+  mast.position.set(18 * s, 9.25, 0); boat.add(mast);   // foot on the hull top (y 4)
   const light = new THREE.PointLight(0xf2d492, 12, 24, 2); light.position.set(0, 11.5, 0); boat.add(light); // above the decks: at y 9 it sat inside the upper deck and blew out the white hull sides
-  // Wake: foam strip behind the stern plus two bow waves; opacity/length from a0.
-  const foam = new THREE.MeshBasicMaterial({ color: 0xe6eef0, transparent: true, opacity: 0, depthWrite: false });
-  const wake = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), foam); wake.rotation.x = -Math.PI / 2; root.add(wake);
+  // Wake: tapered foam trail behind the stern plus two bow waves; opacity/length from a0.
+  const foamMap = dataTex(THREE, 128, 32, (u, v) => {
+    const edge = 1 - (2 * v - 1) ** 2;
+    return [230, 238, 240, 255 * u ** 0.7 * edge * (0.3 + 0.7 * rng())];
+  });
+  const foam = new THREE.MeshBasicMaterial({ map: foamMap, transparent: true, opacity: 0, depthWrite: false });
+  const wakeGeo = new THREE.PlaneGeometry(1, 1, 8, 1), wp = wakeGeo.attributes.position;
+  for (let i = 0; i < wp.count; i++) wp.setY(i, wp.getY(i) * (0.25 + 0.75 * (wp.getX(i) + 0.5)));   // full width at stern (+x)
+  const wake = new THREE.Mesh(wakeGeo, foam); wake.rotation.x = -Math.PI / 2; root.add(wake);
   const bowMat = foam.clone();
   const bows = [-1, 1].map((sd) => { const v = new THREE.Mesh(new THREE.PlaneGeometry(16, 0.9), bowMat); v.rotation.x = -Math.PI / 2; v.rotation.z = sd * 0.32; v.position.set(FERRY.len / 2 - 6, 0.4, sd * (FERRY.beam / 2 + 1)); root.add(v); return v; });
 
@@ -96,7 +134,7 @@ export function createView(THREE, district, tapeMeta) {
     const wl = 8 + wk * 60;
     wake.scale.set(wl, FERRY.beam * (0.8 + wk * 0.6), 1);
     wake.position.set(-FERRY.len / 2 - wl / 2, 0.4, 0);
-    foam.opacity = wk * 0.7; bowMat.opacity = wk * 0.45;
+    foam.opacity = wk * 0.95; bowMat.opacity = wk * 0.7;
     for (const b of bows) b.visible = wk > 0.02;
   }
   return { group, apply };

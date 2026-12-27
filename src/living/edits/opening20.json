@@ -1,0 +1,30 @@
+{
+  "name": "opening20",
+  "fps": 30,
+  "segments": [
+    {
+      "shot": "opening_harbour",
+      "angle": "harbour",
+      "t0": 0,
+      "t1": 6.266666666666667
+    },
+    {
+      "shot": "opening_crossing",
+      "angle": "crossing",
+      "t0": 6.266666666666667,
+      "t1": 13.5
+    },
+    {
+      "shot": "opening_map",
+      "angle": "map",
+      "t0": 13.5,
+      "t1": 19.5
+    },
+    {
+      "shot": "opening_tram",
+      "angle": "tram",
+      "t0": 19.5,
+      "t1": 20
+    }
+  ]
+}

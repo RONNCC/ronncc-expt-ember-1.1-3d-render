@@ -35,13 +35,15 @@ for (const [file, extra] of [['living/living.html', '<script type="module" src="
   await writeFile(`${DIST}/${file}`, html + extra);
 }
 
-// Prebaked tape (option b in README): record in node from the same sources, so the tape always matches the shipped code.
+// Prebaked tapes (option b in README): record in node from the same sources, so the tapes always match the shipped code.
 const work = '/tmp/living-rec';
 await rm(work, { recursive: true, force: true });
 await cp(`${REPO}/src/living`, work, { recursive: true, filter: skip });
 await symlink(DEPS, `${work}/node_modules`);
-const log = execFileSync('node', ['record.mjs', '--out', `${DIST}/living/out/m1`], { cwd: work, encoding: 'utf8' }).trim();
+const record = (name, ...args) => execFileSync('node', ['record.mjs', '--out', `${DIST}/living/out/${name}`, ...args], { cwd: work, encoding: 'utf8' }).trim();
+const log = record('m1');
 const sha = /sha256=(\w+)/.exec(log)[1];
+console.log(record('opening20', '--story', 'story/opening20.json'));
 const commit = execFileSync('git', ['-c', 'safe.directory=*', '-C', REPO, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 await writeFile(`${DIST}/build.json`, JSON.stringify({ commit, tapeSha256: sha, pins: allPins, built: new Date().toISOString() }, null, 1));
 console.log(log);
