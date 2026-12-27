@@ -18,7 +18,7 @@ import { PAL, HEMI_I, MOON_I, STREET_I, FOG_NEAR, FOG_FAR, FOG_MIN_FAR } from '.
 
 const params = new URLSearchParams(location.search);
 const FREE = params.get('free') === '1';
-const PROCEDURAL = params.get('procedural') === '1';
+const PROCEDURAL = params.get('procedural') !== '0';
 const SEED = 1723;
 const VIEWS = ['signals', 'traffic', 'ferry', 'props', 'pedestrians', 'weather']; // actor modules, each optional
 // Legacy palette (src/world3d scene.html + WORLD-CONTRACT §2): teal-slate night, warm neon, red umbrella the only saturated red.
@@ -112,7 +112,7 @@ for (const name of VIEWS) {
     views.push({ name, view: v });
   } catch (e) { console.warn('view', name, e.message); }
 }
-// Default to skinned ped-rogue.glb clones in the player; ?procedural=1 keeps InstancedMesh peds.
+// The slim InstancedMesh walkers are the default; ?procedural=0 swaps in the skinned ped-rogue.glb clones.
 let skinnedPeds = null;
 if (!PROCEDURAL && reader) {
   const spMod = await tryImport('./skinned-peds.js');
