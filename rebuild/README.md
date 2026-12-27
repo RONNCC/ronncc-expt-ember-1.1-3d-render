@@ -1,6 +1,7 @@
 # Rebuild of the reference film (first 20 s)
 
 `python3 rebuild/render.py --out film.mp4` (needs Python with numpy and Pillow, ffmpeg and a Chinese font such as fonts-noto-cjk).
+The sound is synthesised by `sound.py` (no audio from the reference is used).
 `--stills 90,300` writes single frames. Compare against `reference/original-gold-video.mp4`.
 
 | Shot | Time (s) | File |

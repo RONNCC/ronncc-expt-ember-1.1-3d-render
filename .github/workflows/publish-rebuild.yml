@@ -21,6 +21,6 @@ jobs:
       - run: python3 rebuild/render.py --out "$RUNNER_TEMP/rebuild-first20s.mp4"
       - run: |
           ffmpeg -loglevel error -y -i reference/original-gold-video.mp4 -i "$RUNNER_TEMP/rebuild-first20s.mp4" \
-            -filter_complex "[0:v]trim=end_frame=600,setpts=PTS-STARTPTS,pad=1280:646:0:0:white[a];[1:v]setpts=PTS-STARTPTS[b];[a][b]vstack" \
-            -an -c:v libx264 -crf 23 -pix_fmt yuv420p -movflags +faststart "$RUNNER_TEMP/compare-first20s.mp4"
+            -filter_complex "[0:v]trim=end_frame=600,setpts=PTS-STARTPTS,pad=1280:646:0:0:white[a];[1:v]setpts=PTS-STARTPTS[b];[a][b]vstack[v]" -map "[v]" \
+            -map 1:a -c:a copy -c:v libx264 -crf 23 -pix_fmt yuv420p -movflags +faststart "$RUNNER_TEMP/compare-first20s.mp4"
       - run: gh release upload "$TAG" "$RUNNER_TEMP/rebuild-first20s.mp4" "$RUNNER_TEMP/compare-first20s.mp4" -R "$GITHUB_REPOSITORY" --clobber

@@ -4,6 +4,7 @@ import argparse
 import os
 import subprocess
 import sys
+import tempfile
 from multiprocessing import Pool
 
 import numpy as np
@@ -15,6 +16,7 @@ from shot_a_harbour import Harbour  # noqa: E402
 from shot_b_umbrellas import Umbrellas  # noqa: E402
 from shot_c_map import Map  # noqa: E402
 from shot_d_street import Street  # noqa: E402
+import sound  # noqa: E402
 
 SHOTS = [Harbour, Umbrellas, Map, Street]
 _built = {}
@@ -86,8 +88,10 @@ def main():
         for f in map(int, a.stills.split(',')):
             Image.fromarray(frame(f)).save(os.path.join(a.stilldir, f'f{f:04d}.png'))
         return
+    wav = os.path.join(tempfile.mkdtemp(), 'sound.wav')
+    sound.write(wav)
     ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
-                           '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
+                           '-r', str(FPS), '-i', '-', '-i', wav, '-c:a', 'aac', '-b:a', '160k', '-shortest', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
                            '-pix_fmt', 'yuv420p', '-movflags', '+faststart', a.out], stdin=subprocess.PIPE)
     for cls in SHOTS:                      # build once; forked workers share the static art
         _built[cls] = cls()
