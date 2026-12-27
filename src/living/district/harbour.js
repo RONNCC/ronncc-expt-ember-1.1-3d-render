@@ -164,7 +164,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     timber: std(0x4a3b2c, { roughness: 0.9 }),
     rail: std(0x17191c, { roughness: 0.6, metalness: 0.5 }),
     shore: std(0x2c3236, { roughness: 0.95 }),
-    poleLamp: std(0x3a2008, { emissive: 0xff9a2e, emissiveIntensity: 0.9 }),
+    poleLamp: std(0x3a2008, { name: 'harbour.pole.lamp', emissive: 0xff9a2e, emissiveIntensity: 0.9 }),
     lamp: std(0x3a2f14, { emissive: 0xf5e67d, emissiveIntensity: 3 }),
   };
 
@@ -188,8 +188,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // Old timber signal mast on the promenade, seaward of the walkable: cross-arms, brace, lamp and stay wires. Tall
   // enough that its lamp hangs level with the lookout the opening shot films from.
-  const POLE = [32.3, SW, QUAY_Z + 0.25], HEAD = [POLE[0] + 0.62, 21.4, POLE[2] + 0.85], TOP = 27;
-  const tarred = std(0x3a2c22, { roughness: 0.95 }), strut = (x0, y0, x1, y1, z, t) => { const m = add(box, tarred, (x0 + x1) / 2, (y0 + y1) / 2, z, Math.hypot(x1 - x0, y1 - y0), t, t); m.rotation.z = Math.atan2(y1 - y0, x1 - x0); m.updateMatrix(); return m; };
+  const POLE = [33.1, SW, QUAY_Z + 0.25], HEAD = [POLE[0] + 0.62, 21.4, POLE[2] + 0.85], TOP = 27;
+  const tarred = std(0x3d3630, { roughness: 0.95 }), strut = (x0, y0, x1, y1, z, t) => { const m = add(box, tarred, (x0 + x1) / 2, (y0 + y1) / 2, z, Math.hypot(x1 - x0, y1 - y0), t, t); m.rotation.z = Math.atan2(y1 - y0, x1 - x0); m.updateMatrix(); return m; };
   add(new THREE.CylinderGeometry(0.8, 0.94, TOP, 16), tarred, POLE[0], SW + TOP / 2, POLE[2]).name = 'harbour.pole';
   for (const y of [15.2, 18.4, 22.6]) add(new THREE.CylinderGeometry(0.93, 0.93, 0.22, 16), M.rail, POLE[0], y, POLE[2]);   // iron bands
   strut(POLE[0] - 3.6, 20.4, POLE[0] - 0.4, 23.6, POLE[2] + 0.6, 0.6); strut(POLE[0] - 7, 25.2, POLE[0] + 0.6, 26, POLE[2] + 0.7, 0.45);
@@ -197,7 +197,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   add(box, M.rail, HEAD[0] - 0.1, HEAD[1] + 0.62, HEAD[2], 0.5, 0.1, 0.1);                       // lamp arm
   add(new THREE.CylinderGeometry(0.29, 0.25, 0.85, 12), M.poleLamp, ...HEAD).name = 'harbour.pole.lamp';
   add(new THREE.CylinderGeometry(0.14, 0.36, 0.2, 12), M.rail, HEAD[0], HEAD[1] + 0.5, HEAD[2]);
-  const poleLight = new THREE.PointLight(0xffa040, 5, 30, 1.8); poleLight.name = 'harbour.pole.light';
+  const poleLight = new THREE.PointLight(0xffa040, 6, 30, 1.8); poleLight.name = 'harbour.pole.light';
   poleLight.position.set(HEAD[0] + 0.1, HEAD[1], HEAD[2] + 0.6); group.add(poleLight);
   collide(POLE[0], SW + TOP / 2, POLE[2], 0.8, TOP / 2, 0.8);
 

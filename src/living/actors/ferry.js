@@ -6,9 +6,9 @@ import { survey } from '../district/city.js';
 import { fbm } from '../district/sky.js';
 
 const ID = 'ferry.0';
-export const DWELL = 6, LEG = 44, PERIOD = 2 * (DWELL + LEG);   // 100 s loop
-const T0 = DWELL + LEG * 0.145;  // t=0: just off the west berth, eastbound, crossing the opening frame left to right
-const REACH = 200;              // Bezier handle length: wide swing so the hull clears both piers
+export const DWELL = 6, LEG = 60, PERIOD = 2 * (DWELL + LEG);   // 132 s loop
+const T0 = DWELL + LEG * 0.115;  // t=0: just off the west berth, eastbound, crossing the opening frame left to right
+const REACH = 320;              // Bezier handle length: wide swing so the hull clears both piers
 
 const A = BERTHS.A, B = BERTHS.B;
 const ctrl = (from, to) => [from.pos, [from.pos[0] + from.heading[0] * REACH, from.pos[1] + from.heading[1] * REACH],

@@ -22,6 +22,7 @@ const WARM = [255, 190, 112], ORANGE = [255, 138, 66], WHITE = [255, 236, 206], 
 const pick = (r, set) => { let v = r; for (const [c, w] of set) { if (v < w) return c; v -= w; } return set[set.length - 1][0]; };
 const STYLES = {
   flats: { wall: [15, 19, 24], lit: 0.28, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.45], [ORANGE, 0.2], [WHITE, 0.25], [COOL, 0.1]] },
+  homes: { wall: [15, 19, 24], lit: 0.24, run: 1, w: [0.1, 0.8], h: [0.2, 0.84], mix: [[WARM, 0.3], [ORANGE, 0.1], [WHITE, 0.4], [COOL, 0.2]] },   // hillside flats, read through the mist
   bands: { wall: [18, 21, 25], lit: 0.5, run: 4, w: [0, 0.94], h: [0.34, 0.74], mix: [[WARM, 0.36], [ORANGE, 0.34], [WHITE, 0.22], [COOL, 0.08]] },
   glass: { wall: [18, 28, 36], lit: 0.42, run: 3, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
   crown: { wall: [34, 54, 66], lit: 0.72, run: 2, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
@@ -93,7 +94,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   const rng = rng32(seed + 7), B = batcher(THREE);
   const F = Object.fromEntries(Object.entries(STYLES).map(([k, st]) => [k, new THREE.MeshStandardMaterial({
     name: 'city.' + k, color: 0x161c22, roughness: 0.75, metalness: 0, emissive: 0xffffff, emissiveMap: facadeTex(THREE, rng, st), emissiveIntensity: 0.5 })]));
-  F.crown.emissiveIntensity = 0.36; F.shops.emissiveIntensity = 0.7;
+  F.crown.emissiveIntensity = 0.36; F.shops.emissiveIntensity = 0.7; F.homes.emissiveIntensity = 0.6;
   const roof = new THREE.MeshStandardMaterial({ name: 'city.roof', color: 0x14181c, roughness: 0.9 });
   const glow = (name, hex, k) => new THREE.MeshStandardMaterial({ name: 'city.light.' + name, color: 0x101418, emissive: hex, emissiveIntensity: k });
   const L = { cool: glow('cool', 0xd6ecf6, 0.45), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff1c14, 0.8), trim: glow('trim', 0xa9cbdc, 0.1) };
@@ -154,10 +155,12 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
     [-446, 10, 26, 6, 17, 1, 1.2, ['shops', 'shops', 'bands', 'flats']],
     [-459, 9, 20, 13, 31, 1, 1.2, ['bands', 'shops', 'flats', 'glass', 'flats']],
     [-478, 9, 19, 20, 42, 1, 1.5, ['flats', 'flats', 'bands', 'shops', 'glass']],
-    [-530, 9, 17, 30, 60, 2, 2.5, ['flats', 'flats', 'flats', 'bands']],
-    [-600, 8, 14, 38, 66, 12, 5, ['flats']],
-    [-680, 8, 12, 38, 70, 34, 9, ['flats']],
-    [-750, 8, 11, 36, 66, 60, 14, ['flats']],
+    [-508, 9, 17, 26, 48, 2, 1.5, ['flats', 'flats', 'glass', 'bands']],
+    [-545, 9, 16, 36, 62, 4, 2.5, ['homes', 'flats', 'homes', 'bands']],
+    [-600, 8, 14, 38, 66, 12, 4, ['homes']],
+    [-650, 8, 13, 38, 68, 26, 6, ['homes']],
+    [-700, 8, 12, 38, 70, 42, 9, ['homes']],
+    [-760, 8, 11, 36, 66, 62, 14, ['homes']],
   ]) for (let x = -620; x < 700;) {
     const w = w0 + rng() * (w1 - w0), cx = x + w / 2, cl = 0.72 + 0.56 * fbm(cx * 0.012, z * 0.02, 77, 3);   // clusters of tall blocks
     const zz = z - rng() * 4, d = (z > -470 ? 8 : 12) + rng() * 6, h = (h0 + rng() * (h1 - h0)) * cl;
@@ -213,7 +216,7 @@ export function buildHills(THREE, group) {
   const pos = [], col = [], idx = [], W = NX + 1;
   for (const z of zs) for (let i = 0; i <= NX; i++) {
     const x = X0 + (X1 - X0) * i / NX; pos.push(x, height(x, z), z);
-    const g = 0.6 + 0.8 * fbm(x * 0.03, z * 0.03, 21, 4); col.push(0.030 * g, 0.043 * g, 0.044 * g);
+    const g = 0.6 + 0.8 * fbm(x * 0.03, z * 0.03, 21, 4); col.push(0.022 * g, 0.034 * g, 0.036 * g);
   }
   for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i < NX; i++) { const a = j * W + i, b = a + W; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry();

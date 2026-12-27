@@ -235,17 +235,23 @@ def mist_group(a):
     return g
 
 
-MIST = {"density": 0.0008, "air": [0.030, 0.042, 0.052], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
-        "drift": [0.35, 2.0], "low": [0.056, 0.086, 0.105], "high": [0.026, 0.046, 0.065], "colorHeights": [50.0, 260.0]}
+MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
+        "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0]}
 
 
 def point_lamps(scene):
     """Far lamps are smaller than a pixel: their mirror images are added to the water in closed form (glitter_paths), so a
     few-sample render must not also hit them at random, which gives confetti instead of streaks."""
     obs = [o for o in scene.objects if o.type == "MESH" and any(
-        s.material and s.material.name in ("city.light.white", "city.light.amber", "city.light.red") for s in o.material_slots)]
+        s.material and s.material.name in (
+            "city.light.white", "city.light.amber", "city.light.red", "ferry.lamp", "harbour.pole.lamp") for s in o.material_slots)]
     for o in obs:
-        o.visible_glossy = o.visible_diffuse = False
+        o.visible_glossy = False
+    # Lamps and saloons light their surroundings through real lights, so a bounce that finds one by chance is noise.
+    for o in scene.objects:
+        if o.type == "MESH" and any(s.material and s.material.name.startswith(
+                ("city.", "ferry.lamp", "ferry.saloon", "ferry.green", "harbour.pole.lamp")) for s in o.material_slots):
+            o.visible_diffuse = False
     return len(obs)
 
 
