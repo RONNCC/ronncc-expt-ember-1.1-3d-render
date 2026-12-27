@@ -36,8 +36,8 @@ def liquid():
     """Smooth, swirled patches like reflections on wet asphalt, built at world scale and returned at K scale."""
     w, h = EXT_X * 2, EXT_Y * 2
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    xi = np.clip(xx + fbm(w, h, 70, 70, 121, 3) * 55, 0, w - 1).astype(np.int32)
-    yi = np.clip(yy + fbm(w, h, 70, 70, 124, 3) * 55, 0, h - 1).astype(np.int32)
+    xi = np.clip(xx + fbm(w, h, 34, 34, 121, 3) * 16, 0, w - 1).astype(np.int32)
+    yi = np.clip(yy + fbm(w, h, 34, 34, 124, 3) * 16, 0, h - 1).astype(np.int32)
     del xx, yy
     field = fbm(w, h, 110, 38, 109, 4)[yi, xi]
     fine = fbm(w, h, 26, 12, 127, 3)[yi, xi]
@@ -107,6 +107,10 @@ def ground():
     light(-760, -330, 300, 180, ang, '#b4603c', 0.5)
     light(-560, 420, 260, 200, ang, '#c8742f', 0.55)
     img += (np.clip((noise(w, h, 4, 4, 110) - 0.78) * 9, 0, 1) * (0.3 + pool) * 70)[..., None]
+    tooth = noise(w, h, 5, 5, 141) + 0.7 * noise(w, h, 2.5, 2.5, 142)          # aggregate catching the light
+    lum = img.mean(axis=2)
+    img *= (1 + tooth * 0.20)[..., None]
+    img += (np.clip((tooth - 0.72) * 2.4, 0, 1) * np.clip((lum - 30) / 90, 0, 1) * 95)[..., None]
     out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(out, 'RGBA')
     for cx, cy, r in [(-436, 126, 58), (60, -660, 62), (520, 560, 58)]:
@@ -263,6 +267,15 @@ class Umbrellas:
             sx, sy = place(x, y)
             rr = z * (3 + 17 * age)
             d.ellipse([sx - rr, sy - rr * 0.82, sx + rr, sy + rr * 0.82], outline=(178, 205, 225, int(90 * (1 - age))), width=1)
+        glow = Image.new('L', (W, H), 0)
+        gd = ImageDraw.Draw(glow)
+        for j in range(16):
+            gy = ry + z * (96 + j * 7)
+            half = z * (62 - j * 3) * (0.7 + 0.3 * np.sin(j * 2.3 + t * 7))
+            gx = rx + z * 6 * np.sin(j * 1.7 - t * 5)
+            gd.line([(gx - half, gy), (gx + half, gy)], fill=max(0, 185 - j * 10), width=max(1, int(z * 4)))
+        im.paste((170, 34, 26), (0, 0), glow.filter(ImageFilter.GaussianBlur(max(0.8, z * 2.2))))
+        d = ImageDraw.Draw(im, 'RGBA')
         for x, y, rad, sprite, speed, at, ph in self.people:
             px, py = x + N[0] * speed * (t - at), y + N[1] * speed * (t - at)
             sx, sy = place(px, py)
