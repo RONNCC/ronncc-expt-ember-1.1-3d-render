@@ -44,13 +44,14 @@ def finish(arr, f):
 
 
 # per-shot colour grade (gain, offset per channel), fitted to the reference's tone levels
-GRADE = {Harbour: ((0.872, 0.878, 0.844), (8.5, 11.0, 14.9)), Umbrellas: ((1.0, 1.0, 1.0), (11.0, 12.5, 13.0)),
+GRADE = {Harbour: ((0.836, 0.8, 0.8), (7.2, 14.2, 16.0)),
+         Umbrellas: ((1.0, 1.0, 1.0), (11.0, 12.5, 13.0)),
          Map: ((1.019, 0.945, 0.932), (9.0, 14.4, 14.7)), Street: ((1.034, 0.948, 0.962), (5.5, 9.3, 6.0))}
 
 
 # smooth lighting correction per shot: 13 numbers each (cubic across the frame plus a drift in time), least-squares
 # fitted so that soft brightness falls where it does in the reference
-LIGHT = {Harbour: (-0.079, -0.066, -0.289, 0.071, 0.092, 0.162, 0.081, -0.035, -0.198, 0.420, 0.008, -0.024, 0.017),
+LIGHT = {Harbour: (-0.127, 0.004, -0.156, 0.067, 0.074, 0.131, -0.067, -0.055, -0.141, 0.3, 0.005, -0.026, 0.013),
          Umbrellas: (-0.184, 0.040, -0.166, 0.057, 0.026, 0.187, 0.135, -0.108, -0.357, 0.171, -0.020, -0.169, 0.093),
          Map: (0.001, 0.192, 0.070, -0.126, 0.099, 0.055, -0.108, 0.190, -0.098, -0.199, 0.062, -0.140, -0.014),
          Street: (-0.225, 0.144, 0.078, 0.340, -0.105, 0.070, -0.109, -0.225, -0.293, -0.163, -0.001, 0.039, -0.005)}
@@ -68,8 +69,7 @@ def lighting(cls, local):
 
 # second, finer pass of the same kind: 20 numbers per shot for the lighting left over after the first
 FINE = {
-    Harbour: (-0.003, -0.028, -0.025, 0.266, -0.012, -0.467, -0.322, -0.055, 1.15, -0.015,
-              -0.003, -0.002, 0.034, 0.009, 0.019, -0.015, 0.053, 0.006, -0.03, -0.638),
+    Harbour: (0,) * 20,
     Umbrellas: (0.011, -0.167, -0.052, -0.16, -0.019, -0.219, 0.075, 0.175, 0.034, -0.007,
                 0.058, -0.009, 0.154, -0.113, -0.167, -0.046, 0.474, 0.198, -0.004, 0.13),
     Map: (0.029, -0.022, -0.003, -0.305, 0.015, 0.09, 0.227, 0.427, -0.57, 0.109,
@@ -90,7 +90,7 @@ def fine_lighting(cls, local):
 
 # The reference is soft: haze, halation and a gentle lens. Each shot keeps only part of its fine (under 1 px),
 # middle (1-2.5 px) and broad (2.5-6 px) detail; rows of (y, fine, middle, broad) let distance soften more.
-SOFT = {Harbour: ([(0, .25, .34, .52), (180, .28, .38, .58), (230, .52, .62, .92), (415, .55, .66, .95), (460, .72, .88, 1.0)], .45),
+SOFT = {Harbour: ([(0, .25, .34, .52), (180, .28, .38, .58), (230, .8, .92, 1.1), (415, .85, .95, 1.1), (460, .75, .9, 1.0)], .45),
         Umbrellas: ([(0, .36, .9, 1.25)], .28),
         Map: ([(0, .36, .84, .98)], .12),
         Street: ([(0, .9, 1.02, 1.08), (370, .9, 1.02, 1.08), (440, .52, .66, .96)], .6)}

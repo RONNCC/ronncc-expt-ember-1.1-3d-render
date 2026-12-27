@@ -1,8 +1,9 @@
 """Shot A, 0.000-6.267 s: the harbour at dusk with the green ferry. All coordinates are frame pixels at t=0.5."""
+import os
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from common import W, H, rgb, noise, fbm, vgrad, bloom, over
-from city import city
 from weather import Curtains, scatter
 
 S = 2                      # supersampling for static art
@@ -56,32 +57,10 @@ def sky():
     torn = fbm(CW, CH, 75, 24, 37, 5)
     base += (torn * 24 * np.clip((205 - ys) / 80, 0, 1))[..., None] * np.array([0.9, 1.0, 1.06], np.float32)
     base -= (np.clip(fbm(CW, CH, 340, 55, 39, 4) * 2, 0, 1) * np.clip((150 - ys) / 80, 0, 1) * 14)[..., None]
+    grey = np.exp(-((ys - 178) / 50) ** 2)[..., None]                       # storm light is grey, not blue
+    base *= 1 + grey * np.array([0.02, -0.04, -0.15], np.float32)
     return base
 
-
-def ridge(pts, color, seed, rough):
-    r = np.random.default_rng(seed)
-    xs = np.arange(-OX, W + OX + 1, 6.0)
-    ys = np.interp(xs, [p[0] for p in pts], [p[1] for p in pts])
-    wob = noise(len(xs), 1, 7, 1, seed)[0] * rough + noise(len(xs), 1, 2.5, 1, seed + 1)[0] * rough * 0.45
-    wob = wob + noise(len(xs), 1, 1.3, 1, seed + 2)[0] * 2.2                 # tree line
-    lay = blank()
-    d = ImageDraw.Draw(lay)
-    poly(d, list(zip(xs, ys + wob)) + [(W + OX, WATER), (-OX, WATER)], rgb(color) + (255,))
-    a = down(lay).copy()
-    tex = fbm(CW, CH, 46, 18, seed + 5, 4) + 0.8 * noise(CW, CH, 5, 3, seed + 6)
-    gully = fbm(CW + CH, CH, 13, 90, seed + 11, 4)
-    sheared = gully[np.arange(CH)[:, None], np.arange(CW)[None, :] + (np.arange(CH)[:, None] // 2)]
-    a[..., :3] = np.clip(a[..., :3] + (tex * 12 + sheared * 9)[..., None], 0, 255).astype(np.uint8)
-    return a
-
-
-FAR_RIDGE = [(-90, 205), (0, 192), (70, 180), (150, 180), (205, 197), (262, 216), (330, 212), (420, 203), (468, 216),
-             (522, 198), (565, 196), (625, 207), (690, 230), (760, 242), (840, 238), (882, 224), (935, 201), (985, 176),
-             (1045, 172), (1112, 167), (1152, 165), (1212, 186), (1262, 216), (1370, 200)]
-NEAR_RIDGE = [(-90, 262), (0, 248), (90, 236), (160, 232), (232, 258), (300, 246), (352, 264), (432, 243), (476, 220),
-              (514, 238), (540, 283), (572, 268), (628, 250), (690, 234), (732, 233), (792, 248), (850, 262), (905, 270),
-              (962, 258), (1002, 228), (1062, 217), (1114, 236), (1182, 226), (1244, 216), (1370, 250)]
 
 WARM = ['#ffd9a0', '#ffc977', '#ffe8c4', '#ff9d5c']
 COOL = ['#cfe6ff', '#eaf6ff', '#9cc9ff', '#bfeee6']
@@ -218,18 +197,15 @@ class Harbour:
     frames = 188
 
     def __init__(self):
+        # sky painted here; hills and city are a Blender render (blender/harbour.py) with a clear sky
         world = sky()
-        far = ridge(FAR_RIDGE, '#40596b', 3, 5.0)
-        world = over(world, far)
+        plate = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plates', 'harbour_city.png')).convert('RGBA')
+        world = over(world, np.asarray(plate))
+        world = scatter(world, 0.75, 105.0)                      # lamps spread into halos in the wet air
         ys = np.arange(CH, dtype=np.float32)[:, None] - OY
-        mist = np.clip(np.exp(-((ys - 244) / 26) ** 2) * (0.75 + 0.6 * fbm(CW, CH, 190, 26, 41, 3)), 0, 1)
-        world += mist[..., None] * (np.array(rgb('#8ea4b2'), np.float32) - world) * 0.82
-        world = over(world, ridge(NEAR_RIDGE, '#3d5466', 9, 4.0))
-        mist2 = np.clip(np.exp(-((ys - 292) / 30) ** 2) * (0.6 + 0.8 * fbm(CW, CH, 150, 22, 43, 3)), 0, 1)
-        world += mist2[..., None] * (np.array(rgb('#788e9e'), np.float32) - world) * 0.6
-        wisp = np.clip(fbm(CW, CH, 210, 14, 47, 4) * 2.2 - 0.1, 0, 1) * np.exp(-((ys - 232) / 44) ** 2)
-        world += (wisp * 0.42)[..., None] * (np.array(rgb('#8a9fae'), np.float32) - world)
-        world = city(world, OX, OY, WATER)
+        for row, spread, wisp, strength, seed in ((214, 17, 190, 0.66, 91), (258, 18, 140, 0.34, 93), (318, 28, 120, 0.06, 95)):
+            cloud = np.clip(fbm(CW, CH, wisp, 20, seed, 4) * 2.0 + 0.35, 0, 1) * np.exp(-((ys - row) / spread) ** 2)
+            world += (cloud * strength)[..., None] * (np.array(rgb('#8297a6'), np.float32) - world)
         world = over(world, shore())
         glow = np.exp(-((ys - 408) / 34) ** 2)
         world += glow[..., None] * np.array([16, 10, 3], np.float32)
