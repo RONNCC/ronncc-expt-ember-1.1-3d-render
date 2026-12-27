@@ -1,0 +1,254 @@
+"""Shot B, 6.267-13.5 s: straight down on a wet zebra crossing, the camera pulling up from one red umbrella.
+
+World units are frame pixels at film time 9.5 s, with the red umbrella at the origin."""
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from common import W, H, rgb, noise, fbm, bloom, over
+
+# measured on the reference: film time, zoom, red umbrella on screen (x, y), ground rotation in degrees
+KEYS = [(6.3, 3.05, 586, 300, 6.0), (7.3, 2.28, 590, 320, 4.0), (8.3, 1.51, 592, 346, 0.5), (9.3, 1.07, 608, 355, -4.0),
+        (10.3, 0.86, 624, 356, -7.5), (11.3, 0.69, 634, 346, -11.0), (12.3, 0.585, 648, 340, -14.0), (13.5, 0.51, 657, 340, -17.0)]
+D = np.array([0.39, 0.92]) / np.hypot(0.39, 0.92)     # stripe direction
+N = np.array([D[1], -D[0]])                           # across the stripes (walking direction)
+EXT_X, EXT_Y, K = 1620, 1120, 2
+
+
+def catmull(t, col):
+    ts = [k[0] for k in KEYS]
+    vs = [k[col] for k in KEYS]
+    i = int(np.clip(np.searchsorted(ts, t) - 1, 0, len(ts) - 2))
+    p1, p2 = vs[i], vs[i + 1]
+    m1 = (vs[min(i + 1, len(ts) - 1)] - vs[max(i - 1, 0)]) / (ts[min(i + 1, len(ts) - 1)] - ts[max(i - 1, 0)])
+    m2 = (vs[min(i + 2, len(ts) - 1)] - vs[i]) / (ts[min(i + 2, len(ts) - 1)] - ts[i])
+    h = ts[i + 1] - ts[i]
+    s = float(np.clip((t - ts[i]) / h, 0, 1))
+    return ((2 * s ** 3 - 3 * s ** 2 + 1) * p1 + (s ** 3 - 2 * s ** 2 + s) * h * m1
+            + (-2 * s ** 3 + 3 * s ** 2) * p2 + (s ** 3 - s ** 2) * h * m2)
+
+
+def ground():
+    w, h = EXT_X * 2 * K, EXT_Y * 2 * K
+    wx = (np.arange(w, dtype=np.float32) / K - EXT_X)[None, :]
+    wy = (np.arange(h, dtype=np.float32) / K - EXT_Y)[:, None]
+    s = wx * N[0] + wy * N[1]
+    along = wx * D[0] + wy * D[1]
+    wob = noise(w, h, 90, 90, 101) * 5 + noise(w, h, 17, 17, 102) * 2.5
+    stripe = np.clip((46 - np.abs(((s + wob + 40) % 200) - 100)) / 3.0, 0, 1)
+    wear = fbm(w, h, 120, 120, 103, 5)
+    grit = noise(w, h, 3, 3, 104)
+    speck = noise(w, h, 7, 7, 105)
+    asphalt = np.empty((h, w, 3), np.float32)
+    asphalt[:] = rgb('#1d252d')
+    asphalt += (grit * 9 + speck * 7 + wear * 14)[..., None]
+    paint = np.empty((h, w, 3), np.float32)
+    paint[:] = rgb('#7d6026')
+    paint += (grit * 18 + speck * 14 + fbm(w, h, 60, 60, 106, 4) * 30)[..., None] * np.array([1.0, 0.85, 0.55], np.float32)
+    worn = np.clip((fbm(w, h, 55, 55, 107, 4) - 0.18) * 3.2, 0, 1)
+    img = asphalt + (stripe * (1 - 0.85 * worn))[..., None] * (paint - asphalt)
+    del asphalt, paint, grit, wear
+    # crossing edges: nothing painted beyond the stop line, pavement with a tactile strip past the kerb
+    stop = along < -470
+    img[stop & (stripe > 0)] = img[stop & (stripe > 0)] * 0.35 + np.array(rgb('#1d252d'), np.float32) * 0.65
+    line = np.clip((11 - np.abs(along + 505)) / 2, 0, 1) * (s < 330) * (s > -520)
+    img += line[..., None] * (np.array(rgb('#8d8f8c'), np.float32) - img) * 0.85
+    kerb = s - 760 - 0.16 * along
+    pave = kerb > 0
+    tx, ty = ((s - along * 0.1) % 46), ((along + s * 0.1) % 30)
+    tiles = np.where((tx < 2.5) | (ty < 2.5), 26, 52).astype(np.float32) + speck * 8
+    img[pave] = (tiles[..., None] * np.array([1.12, 0.94, 0.82], np.float32))[pave]
+    img[(kerb > 0) & (kerb < 16)] = rgb('#6c6a62')
+    img[(kerb > 34) & (kerb < 70)] = np.array(rgb('#8a6b22'), np.float32)
+    del speck
+    # water: darker pools, then blue sky sheen and warm shop light reflected in them
+    pool = np.clip((fbm(w, h, 420, 300, 108, 4) + 0.05) * 2.4, 0, 1)
+    img *= (1 - 0.28 * pool)[..., None]
+    ripple = fbm(w, h, 34, 9, 109, 3)
+    glint = np.clip((ripple - 0.16) * 3.4, 0, 1)
+
+    def light(cx, cy, rx, ry, ang, color, strength):
+        ca, sa = np.cos(ang), np.sin(ang)
+        u = (wx - cx) * ca + (wy - cy) * sa
+        v = -(wx - cx) * sa + (wy - cy) * ca
+        a = np.exp(-((u / rx) ** 2 + (v / ry) ** 2)) * strength
+        a = a * (0.35 + 1.1 * glint)
+        img[:] += np.clip(a, 0, 1)[..., None] * (np.array(rgb(color), np.float32) - img)
+
+    ang = np.arctan2(D[1], D[0])
+    light(150, -120, 620, 80, ang, '#426f94', 0.75)
+    light(60, -260, 260, 45, ang, '#8fb0c8', 0.5)
+    light(330, 260, 330, 60, ang, '#5f93bd', 0.55)
+    light(-470, -40, 210, 150, ang, '#e8a24e', 0.9)
+    light(-420, 200, 170, 130, ang, '#ffcf7a', 0.8)
+    light(-520, 100, 120, 90, ang, '#e0607a', 0.75)
+    light(-760, -330, 300, 180, ang, '#b4603c', 0.5)
+    light(-560, 420, 260, 200, ang, '#c8742f', 0.55)
+    img += (np.clip((noise(w, h, 4, 4, 110) - 0.78) * 9, 0, 1) * (0.3 + pool) * 70)[..., None]
+    out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(out, 'RGBA')
+    for cx, cy, r in [(-212, 8, 74), (60, -660, 62), (520, 560, 58)]:
+        P = lambda dx, dy: ((cx + dx + EXT_X) * K, (cy + dy + EXT_Y) * K)
+        d.ellipse([P(-r, -r), P(r, r)], fill=(48, 52, 56, 120), outline=(20, 22, 26, 170), width=4 * K)
+        d.ellipse([P(-r + 9, -r + 9), P(r - 9, r - 9)], outline=(92, 98, 104, 110), width=2 * K)
+        for gx in range(-r + 16, r - 12, 13):
+            half = int((max(0, (r - 12) ** 2 - gx ** 2)) ** 0.5)
+            d.line([P(gx, -half), P(gx, half)], fill=(84, 90, 96, 60), width=2 * K)
+            d.line([P(-half, gx), P(half, gx)], fill=(22, 24, 28, 70), width=2 * K)
+    return out
+
+
+def umbrella(color, seed, clear=False, radius=300, sheen=1.0):
+    """A top view: eight panels lit from the upper left, ribs, scalloped rim and tip."""
+    size = radius * 2 + 40
+    c = size / 2
+    r = np.random.default_rng(seed)
+    turn = r.uniform(0, np.pi / 4)
+    base = np.array(rgb(color), np.float32)
+    im = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    pts = [(c + radius * np.cos(turn + i * np.pi / 4), c + radius * np.sin(turn + i * np.pi / 4)) for i in range(8)]
+    for i in range(8):
+        a, b = pts[i], pts[(i + 1) % 8]
+        mid = turn + (i + 0.5) * np.pi / 4
+        facing = np.cos(mid - np.deg2rad(215))
+        sag = [((1 - q) * a[0] + q * b[0] - np.cos(mid) * radius * 0.055 * np.sin(np.pi * q),
+                (1 - q) * a[1] + q * b[1] - np.sin(mid) * radius * 0.055 * np.sin(np.pi * q)) for q in np.linspace(0, 1, 12)]
+        for half, delta in ((0, 0.045), (1, -0.045)):
+            seg = sag[:7] if half == 0 else sag[6:]
+            col = np.clip(base * (0.86 + 0.24 * sheen * facing + delta + r.uniform(-0.03, 0.03)), 0, 255)
+            d.polygon([(c, c)] + seg, fill=tuple(int(v) for v in col) + (168 if clear else 255,))
+    rib = tuple(int(v * (0.5 if not clear else 0.35)) for v in base) + (210,)
+    for p in pts:
+        d.line([(c, c), p], fill=rib, width=max(2, radius // 90))
+        d.ellipse([p[0] - 5, p[1] - 5, p[0] + 5, p[1] + 5], fill=(18, 18, 20, 255))
+    arr = np.asarray(im).astype(np.float32)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    rr = np.hypot(xx - c, yy - c) / radius
+    folds = fbm(size, size, radius / 4, radius / 4, seed + 3, 4)
+    dome = 1.08 - 0.30 * np.clip(rr, 0, 1.1) ** 2
+    hl = np.exp(-(((xx - c + radius * 0.34) ** 2 + (yy - c + radius * 0.36) ** 2) / (radius * 0.5) ** 2))
+    arr[..., :3] = arr[..., :3] * (dome + folds * 0.11)[..., None] + (hl * 30 * sheen)[..., None]
+    drops = np.clip((noise(size, size, 5, 5, seed + 9) - 0.72) * 6, 0, 1) * (rr < 1)
+    arr[..., :3] += (drops * 28)[..., None]
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(out)
+    t = radius * 0.036
+    d.ellipse([c - t, c - t, c + t, c + t], fill=(14, 12, 14, 255))
+    return out
+
+
+def screen_to_world(sx, sy, t):
+    z, rx, ry, th = (catmull(t, i) for i in (1, 2, 3, 4))
+    a = np.deg2rad(-th)
+    dx, dy = (sx - rx) / z, (sy - ry) / z
+    return dx * np.cos(a) - dy * np.sin(a), dx * np.sin(a) + dy * np.cos(a)
+
+
+DARK, NAVY, TEAL, PALE, PLUM, BROWN, GREY = '#20252c', '#2a3550', '#2b4a50', '#aeb0a4', '#4a2c38', '#3a302c', '#59646c'
+# near ring, measured at 9.5 s: screen position, radius, colour
+NEAR = [(250, 50, 108, PALE), (490, 156, 108, GREY), (752, 55, 96, PLUM), (1040, 140, 82, TEAL), (156, 274, 88, PALE),
+        (292, 466, 108, BROWN), (1084, 402, 106, PALE), (866, 478, 116, DARK), (594, 604, 104, DARK), (-4, 200, 80, NAVY),
+        (1246, 486, 84, NAVY), (950, -8, 88, NAVY), (1236, 36, 90, TEAL), (318, 668, 94, TEAL), (812, 668, 90, GREY),
+        (18, 562, 92, DARK)]
+# outer ring, measured at 13.4 s on a half-size frame
+FAR = [(105, 30, DARK), (160, 15, BROWN), (230, 83, GREY), (305, 120, NAVY), (440, 88, TEAL), (432, 20, PALE),
+       (350, 8, PALE), (500, 35, TEAL), (535, 83, DARK), (585, 135, DARK), (622, 170, PALE), (495, 205, DARK),
+       (435, 225, GREY), (482, 280, PALE), (540, 235, DARK), (565, 288, DARK), (32, 92, TEAL), (115, 115, GREY),
+       (180, 148, DARK), (20, 185, PALE), (115, 190, NAVY), (160, 218, GREY), (253, 228, BROWN), (300, 262, NAVY),
+       (45, 235, TEAL), (108, 245, DARK), (175, 262, DARK), (50, 295, PLUM), (130, 300, PALE), (240, 302, DARK),
+       (70, 20, NAVY), (600, 60, NAVY), (612, 250, BROWN), (370, 305, NAVY), (15, 130, DARK), (280, 40, DARK)]
+
+
+class Umbrellas:
+    frames = 217
+    start = 188
+
+    def __init__(self):
+        big = ground()
+        self.mips = {2.0: big, 1.0: big.resize((big.width // 2, big.height // 2), Image.LANCZOS)}
+        r = np.random.default_rng(77)
+        people = []
+        for sx, sy, rad, col in NEAR:
+            x, y = screen_to_world(sx, sy, 9.5)
+            people.append((x, y, rad, col, 9.5))
+        for sx, sy, col in FAR:
+            x, y = screen_to_world(sx * 2, sy * 2, 13.4)
+            if np.hypot(x, y) > 330 and all(np.hypot(x - p[0], y - p[1]) > 135 for p in people):
+                people.append((x, y, r.uniform(74, 96), col, 13.4))
+        cache = {}
+        self.people = []
+        for i, (x, y, rad, col, at) in enumerate(people):
+            clear = col == GREY and i % 2 == 1
+            if (col, clear, i % 3) not in cache:
+                cache[(col, clear, i % 3)] = umbrella(col, 200 + len(cache), clear, sheen=0.8)
+            speed = r.choice([-1, 1]) * r.uniform(8, 30)
+            self.people.append((x, y, rad, cache[(col, clear, i % 3)], speed, at, r.uniform(0, 6.28)))
+        self.red = umbrella('#c21a0d', 5, sheen=1.0)
+        self.drops = r.uniform(0, 1, (520, 4))
+
+    def person(self, frame_im, sx, sy, rad, sprite, angle, sway):
+        if sx < -rad * 2 or sx > W + rad * 2 or sy < -rad * 2 or sy > H + rad * 2:
+            return
+        sh = int(rad * 3.0)
+        shadow = Image.new('L', (max(4, sh // 4), max(4, sh // 4)), 0)
+        q = shadow.width / 3.0
+        ImageDraw.Draw(shadow).ellipse([q * 0.45, q * 0.55, q * 2.5, q * 2.6], fill=165)
+        shadow = shadow.filter(ImageFilter.GaussianBlur(q * 0.16)).resize((sh, sh), Image.BILINEAR)
+        frame_im.paste((5, 7, 10), (int(sx - sh / 2 + rad * 0.22), int(sy - sh / 2 + rad * 0.3)), shadow)
+        d = ImageDraw.Draw(frame_im, 'RGBA')
+        a = np.deg2rad(angle)
+        for side, phase in ((-1, 0), (1, np.pi)):   # legs and shoes stepping out past the canopy
+            step = max(0.0, np.sin(sway + phase))
+            hx, hy = sx + side * rad * 0.2, sy + rad * 0.55
+            fx, fy = hx + side * rad * 0.1 + np.sin(a) * rad * 0.2, sy + rad * (0.82 + 0.3 * step)
+            d.line([(hx, hy), (fx, fy)], fill=(16, 18, 24, 235), width=max(1, int(rad * 0.13)))
+            d.ellipse([fx - rad * 0.07, fy - rad * 0.05, fx + rad * 0.07, fy + rad * 0.12], fill=(12, 12, 15, 255))
+        size = max(4, int(round(sprite.width * rad / 300)))
+        sp = sprite.resize((size, size), Image.LANCZOS if size < 500 else Image.BICUBIC).rotate(-angle, Image.BICUBIC)
+        frame_im.paste(sp, (int(round(sx - size / 2)), int(round(sy - size / 2))), sp)
+
+    def frame(self, f):
+        t = (self.start + f) / 30.0
+        z, rx, ry, th = (catmull(t, i) for i in (1, 2, 3, 4))
+        a = np.deg2rad(-th)
+        k = 2.0 if z > 0.9 else 1.0
+        ca, sa = np.cos(a) / z * k, np.sin(a) / z * k
+        data = (ca, -sa, EXT_X * k - ca * rx + sa * ry, sa, ca, EXT_Y * k - sa * rx - ca * ry)
+        im = self.mips[k].transform((W, H), Image.AFFINE, data, Image.BICUBIC).convert('RGB')
+        b = np.deg2rad(th)
+
+        def place(x, y):
+            return rx + z * (x * np.cos(b) - y * np.sin(b)), ry + z * (x * np.sin(b) + y * np.cos(b))
+
+        d = ImageDraw.Draw(im, 'RGBA')
+        for u, v, w, q in self.drops[:260]:          # rain rings on the road
+            age = (t * 1.6 + q) % 1.0
+            x, y = (u - 0.5) * 2200, (v - 0.5) * 1300
+            sx, sy = place(x, y)
+            rr = z * (3 + 17 * age)
+            d.ellipse([sx - rr, sy - rr * 0.82, sx + rr, sy + rr * 0.82], outline=(178, 205, 225, int(90 * (1 - age))), width=1)
+        for x, y, rad, sprite, speed, at, ph in self.people:
+            px, py = x + N[0] * speed * (t - at), y + N[1] * speed * (t - at)
+            sx, sy = place(px, py)
+            bob = np.sin(t * 5.2 + ph)
+            self.person(im, sx + z * bob * 2.5, sy, rad * z, sprite, th + 7 * np.sin(t * 1.3 + ph), t * 5.2 + ph)
+        self.person(im, rx + z * np.sin(t * 5.0) * 2.0, ry, 93 * z, self.red, th + 4 * np.sin(t * 1.1), t * 5.0)
+        out = np.asarray(im, np.float32).copy()
+        # falling rain, seen from above: short streaks pointing away from the middle
+        rain = Image.new('L', (W, H), 0)
+        rd = ImageDraw.Draw(rain)
+        for u, v, w, q in self.drops:
+            fall = (t * (1.1 + w) + q) % 1.0
+            cx, cy = (u - 0.5) * W * 1.25, (v - 0.5) * H * 1.25
+            grow = 1.25 - 0.3 * fall
+            x0, y0 = W / 2 + cx * grow, H / 2 + cy * grow
+            x1, y1 = W / 2 + cx * (grow - 0.02), H / 2 + cy * (grow - 0.02) + 9
+            rd.line([(x0, y0), (x1, y1)], fill=int(30 + 70 * w), width=1)
+        ra = np.asarray(rain, np.float32)[..., None] / 255
+        out += ra * (np.array([196, 212, 224], np.float32) - out) * 0.8
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        warm = np.exp(-(((xx + 40) / 520) ** 2 + ((yy - 430) / 330) ** 2))
+        out += warm[..., None] * np.array([22, 9, -4], np.float32)
+        r2 = ((xx - 600) / 700) ** 2 + ((yy - 330) / 430) ** 2
+        out *= (1 - 0.34 * np.clip(r2 - 0.3, 0, 1.2))[..., None]
+        out = out * 0.94 + np.array([6, 7, 9], np.float32)
+        return bloom(out, 185, 6, 0.35)
