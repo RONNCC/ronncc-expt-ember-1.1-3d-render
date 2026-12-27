@@ -156,7 +156,18 @@ def skyline():
                               (494, 546, 263, 0.45), (543, 593, 281, 0.75), (776, 824, 287, 0.2), (1203, 1268, 255, 0.45),
                               (1060, 1105, 300, 0.4)]:
         rect(d, x0, top, x1, WATER, rgb('#27343f') + (255,))
+        rect(d, x0 + (x1 - x0) * 0.62, top, x1, WATER, rgb('#1c2832') + (255,))      # shaded side
         windows(d, r, x0, top, x1, WATER - 6, 0.5, warm, 5, 5.5, (2.6, 1.8))
+        y = top + 4.0
+        while y < WATER - 10:                                                        # lit floor bands
+            if r.random() < 0.34:
+                c = rgb((WARM if r.random() < warm else COOL)[r.integers(3)])
+                k = r.uniform(0.4, 0.8)
+                rect(d, x0 + 2, y, x0 + 2 + (x1 - x0 - 4) * r.uniform(0.35, 1.0), y + 1.2, tuple(int(v * k) for v in c) + (255,))
+            y += 5.5
+        line(d, [(x0, top), (x1, top)], (150, 180, 196, 210), 1.0)
+        if r.random() < 0.6:
+            dot(d, x0 + (x1 - x0) * r.uniform(0.2, 0.8), top - 2, 1.4, (255, 96, 80, 255))
     # low-rise waterfront: lit floor bands and bright podiums give the shore its density
     x = -OX
     while x < W + OX:
@@ -180,6 +191,13 @@ def skyline():
                         (720, 772, 318), (905, 940, 344), (1010, 1052, 340), (1120, 1180, 358), (1272, 1330, 300)]:
         rect(d, x0, top, x1, WATER - 4, rgb('#2a3844') + (255,))
         windows(d, r, x0, top, x1, WATER - 6, 0.46, 0.55, 4.2, 4.6, (2.8, 1.5))
+    d = ImageDraw.Draw(mid)
+    g = np.random.default_rng(97)
+    for _ in range(2600):                    # street-level glitter, thickest along the shore
+        x, y = g.uniform(-OX, W + OX), g.triangular(322, 424, 426)
+        c = rgb(['#ffb45e', '#ffd58a', '#fff3d6', '#ff7a50', '#e6f4ff', '#ffc977'][g.integers(6)])
+        k = g.uniform(0.45, 1.0)
+        dot(d, x, y, g.uniform(0.4, 1.0), tuple(int(v * k) for v in c) + (255,))
     d = ImageDraw.Draw(towers)
     # tall rounded tower with a lit crown
     body = [(299, 392), (300, 230), (303, 150), (309, 116), (318, 106), (348, 106), (357, 116), (363, 150), (367, 230), (369, 392)]
@@ -189,14 +207,19 @@ def skyline():
         half = np.interp(y, [106, 116, 150, 230, 392], [16, 24, 30, 33, 35])
         xx = 333 - half + 2
         while xx < 333 + half - 3:
-            if r.random() < 0.74:
-                k = r.random()
-                c = (int(150 + 100 * k), int(180 + 70 * k), int(205 + 50 * k), 255)
-                rect(d, xx, y, xx + 3.2, y + 2.4, c)
+            if r.random() < 0.62:
+                k = r.random() ** 1.7
+                side = 1.0 - 0.45 * np.clip((xx - 318) / 45, 0, 1)        # the right face turns from the light
+                c = tuple(int(v * side) for v in (86 + 130 * k, 112 + 116 * k, 134 + 104 * k)) + (255,)
+                rect(d, xx, y, xx + 3.2, y + 2.0, c)
             xx += 4.8
         y += 5.2
     for xx in (309, 322, 344, 357):
         line(d, [(xx, 120), (xx + (xx - 333) * 0.06, 388)], rgb('#31424f') + (255,), 1.2)
+    for y in range(132, 388, 34):                                   # refuge floors
+        half = np.interp(y, [106, 116, 150, 230, 392], [16, 24, 30, 33, 35])
+        line(d, [(333 - half, y), (333 + half, y)], (30, 44, 56, 255), 3.0)
+    line(d, [(303, 150), (300, 230), (299, 392)], (150, 190, 208, 255), 1.4)
     for i, xx in enumerate(range(309, 361, 5)):
         line(d, [(xx, 108), (xx, 97 + abs(i - 5) * 1.0)], (236, 248, 255, 255), 2.0)
     line(d, [(309, 108), (358, 108)], (214, 236, 255, 255), 2.0)
@@ -329,6 +352,8 @@ class Harbour:
         world = over(world, ridge(NEAR_RIDGE, '#3d5466', 9, 4.0))
         mist2 = np.clip(np.exp(-((ys - 292) / 30) ** 2) * (0.6 + 0.8 * fbm(CW, CH, 150, 22, 43, 3)), 0, 1)
         world += mist2[..., None] * (np.array(rgb('#788e9e'), np.float32) - world) * 0.6
+        wisp = np.clip(fbm(CW, CH, 210, 14, 47, 4) * 2.2 - 0.1, 0, 1) * np.exp(-((ys - 232) / 44) ** 2)
+        world += (wisp * 0.42)[..., None] * (np.array(rgb('#8a9fae'), np.float32) - world)
         back, mid, towers = skyline()
         world = over(world, back)
         haze = np.clip((ys - 250) / 90, 0, 1) * np.clip((410 - ys) / 60, 0, 1)
