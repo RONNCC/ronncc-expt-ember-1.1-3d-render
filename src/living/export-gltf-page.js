@@ -33,8 +33,8 @@ window.__setTime(shot ? shot.t0 : 0);
 scene.onBeforeRender = () => {};
 
 // --skinned: swap the procedural ped InstancedMesh views for skinned ped-rogue.glb clones (skinned-peds.js).
-// Default off: nothing below runs, the bake is unchanged.
-if (new URLSearchParams(location.search).has('skinned') && reader) {
+// Player now defaults to skinned peds, so guard against double-loading.
+if (new URLSearchParams(location.search).has('skinned') && reader && !window.__skinnedPeds && !scene.getObjectByName('skinned_peds')) {
   scene.getObjectByName('pedestrians')?.removeFromParent(); // the detached view still applies, it is just not exported
   const { createSkinnedPeds } = await import('./skinned-peds.js');
   const sp = await createSkinnedPeds(reader);

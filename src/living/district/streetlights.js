@@ -10,7 +10,7 @@
 
 const SW = 0.15;              // sidewalk top, same as crossing.js
 const POLE_H = 5.05;          // globe centre height on a lamp pole (crossing.js)
-const HALO_R = 1.5;           // m, halo sprite half-size before distance fade
+const HALO_R = 1.25;           // m, halo sprite half-size before distance fade
 const POOL_RX = 3.2, POOL_RZ = 2.4; // m, ellipse light pool half-axes on the road
 
 // mulberry32: local so the breakup is seed-stable without a sim (same as far.js / harbour.js).
@@ -21,7 +21,7 @@ function rng32(seed) {
 
 // Lamp pole sites: the same loop as crossing.js's "street lamps" block. Kept in sync here
 // rather than exported from there, so this lane edits only its own file.
-function lampSites() {
+export function lampSites() {
   const out = [];
   for (const [z, armDz] of [[25.6, 1], [38.4, -1], [66.4, -1]]) for (let x = -34; x < 80; x += 20) {
     if ((x > 8 && x < 20) || (x > 32 && x < 44) || (z < 30 && x > 54 && x < 74)) continue;
@@ -78,11 +78,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const tex = glowTex(THREE, POOL_STOPS);
   const haloMat = new THREE.SpriteMaterial({
     name: 'lamp.halo', color: 0xffd9a0, map: glowTex(THREE, HALO_STOPS), transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.5, fog: true,
+    blending: THREE.AdditiveBlending, opacity: 0.35, fog: true,
   });
   const poolMat = new THREE.MeshBasicMaterial({
     name: 'lamp.pool', color: 0xffd9a0, map: tex, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.2, fog: true,
+    blending: THREE.AdditiveBlending, opacity: 0.15, fog: true,
   });
   const poolGeo = new THREE.PlaneGeometry(POOL_RX * 2, POOL_RZ * 2);
 

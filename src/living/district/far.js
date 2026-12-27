@@ -85,18 +85,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // SKY matches PAL.bg exactly, so a slab that fades to it vanishes against the background.
   const col = (hex) => new THREE.Color(hex);
   const SKY = col(0x0e161b);       // PAL.bg: the flat sky above the glow
-  const GLOW = col(0x2a3947);      // city glow hugging the horizon, brighter than the sky
+  const GLOW = col(0x3d5866);      // city glow hugging the horizon, brighter than the sky
+  const GLOW_WARM = col(0x8c6450); // sodium spill at street level, under the teal haze
   const mix = (a, b, u) => a.clone().lerp(b, u);
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   const smooth = (a, b, v) => { const u = clamp01((v - a) / (b - a)); return u * u * (3 - 2 * u); };
   const skyAt = (y) => mix(GLOW, SKY, smooth(2, 60, y)); // glow at the ground, flat sky by ~60 m
-  // The backdrop glow is taller than the slabs' fade: a night city is brightest low in the
-  // sky, so a 100 m tower still sits against light and reads as a silhouette.
-  const glowAt = (y) => mix(GLOW, SKY, smooth(-4, 120, y));
   // Exponential night haze (FogExp2's curve): at 105-345 m a tower is ~10-65% mixed into the
   // air colour, so the farthest layer is barely a step above the sky. Baked per vertex, not
   // scene fog, because the scene fog is linear and shared with the street.
-  const HAZE_D = 0.0032;
+  const HAZE_D = 0.0045;
   const hazeAt = (d) => 1 - Math.exp(-((HAZE_D * d) ** 2));
 
   // Three silhouette tones, near to far: each layer darker, so overlap reads as depth.
@@ -189,10 +187,23 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     }
   }
 
-  // Glow backdrop behind each cluster: one tall plane of the horizon glow, so near
-  // silhouettes have something lighter to sit against and read as a skyline, not a void.
+  // Glow backdrop behind each cluster: a warm band on the horizon turning teal above it, so
+  // near silhouettes have something lighter to sit against and read as a skyline, not a void.
+  // It fades out by alpha, not to SKY, so its top edge can never show against the background.
+  // Needs rows of vertices: a single quad would only interpolate its two end colours.
+  const glowMat = new THREE.MeshBasicMaterial({ name: 'sky.glow', vertexColors: true, fog: false, transparent: true, depthWrite: false });
   for (const [x, z, ry] of [[-520, 0, Math.PI / 2], [560, 0, -Math.PI / 2], [0, 480, Math.PI]]) {
-    B.plane(ridgeMat, x, 50, z, 1600, 120, ry, (vx, vy) => glowAt(vy).multiplyScalar(0.9));
+    const geo = new THREE.PlaneGeometry(1600, 120, 1, 30).translate(0, 50, 0); // y = -10..110
+    const p = geo.attributes.position, c = new Float32Array(p.count * 4);
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), rgb = mix(GLOW_WARM, GLOW, smooth(14, 62, y));
+      c.set([rgb.r, rgb.g, rgb.b, 1 - smooth(14, 108, y)], i * 4);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 4));
+    const m = new THREE.Mesh(geo, glowMat);
+    m.name = 'district.far.glow'; m.position.set(x, 0, z); m.rotation.y = ry;
+    m.matrixAutoUpdate = false; m.updateMatrix();
+    group.add(m);
   }
 
   // Flat haze ridges behind the towers: jagged silhouette polygons, base below ground,
