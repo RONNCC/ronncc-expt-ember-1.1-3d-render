@@ -239,14 +239,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     t.repeat.set(8, 8); return t;
   })();
   const M = {
-    asphalt: std('asphalt', 0x2b333a, { roughness: 0.55, metalness: 0.15, roughnessMap: asphaltRough }),
+    asphalt: std('asphalt', 0x4a545e, { roughness: 0.55, metalness: 0.15, roughnessMap: asphaltRough }),
     sidewalk: std('sidewalk', 0x6b6e68, { roughness: 0.8 }),
     kerb: std('kerb', 0x8f8f88, { roughness: 0.7 }),
     plaza: std('plaza', 0x7d7466, { roughness: 0.75 }),
     trackBed: std('trackBed', 0x4d4f4c, { roughness: 0.7 }),
     rail: std('rail', 0x9aa0a6, { roughness: 0.3, metalness: 0.85 }),
     // wet ochre (film S2 palette); flat paint: no side faces, offset off the asphalt plane, worn alpha map
-    zebra: std('zebra', 0x8a7a3f, { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, map: zebraPaint, transparent: !!zebraPaint, depthWrite: !zebraPaint }),
+    zebra: std('zebra', 0x96753c, { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, map: zebraPaint, transparent: !!zebraPaint, depthWrite: !zebraPaint }),
     paint: std('paint', 0xbfc2bc, { roughness: 0.5 }),
     roof: std('roof', 0x4b5450),
     tank: std('tank', 0x4a504c, { metalness: 0.3 }),
