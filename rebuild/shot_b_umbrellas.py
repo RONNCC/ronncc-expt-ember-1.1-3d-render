@@ -208,7 +208,7 @@ class Umbrellas:
         cache = {}
         self.people = []
         for i, (x, y, rad, col, at) in enumerate(people):
-            clear = col == GREY and i % 2 == 1
+            clear = col == GREY and i in (8, 1)
             if (col, clear, i % 3) not in cache:
                 cache[(col, clear, i % 3)] = umbrella(col, 200 + len(cache), clear, sheen=0.8)
             speed = r.choice([-1, 1]) * r.uniform(4, 16)
@@ -240,7 +240,7 @@ class Umbrellas:
         if warmth > 0.03:                                    # shop light catches the side that faces it
             alpha = np.asarray(sp.getchannel('A'), np.float32) / 255
             ramp = np.clip(0.62 - (np.arange(size, dtype=np.float32) / size), 0, 1)[None, :] * 1.6
-            tint = Image.fromarray((alpha * ramp * warmth * 120).astype(np.uint8))
+            tint = Image.fromarray((alpha * ramp * warmth * 75).astype(np.uint8))
             frame_im.paste((236, 160, 84), (int(round(sx - size / 2)), int(round(sy - size / 2))), tint)
 
     def frame(self, f):
@@ -284,6 +284,11 @@ class Umbrellas:
             x0, y0 = W / 2 + cx * grow, H / 2 + cy * grow
             x1, y1 = W / 2 + cx * (grow - 0.02), H / 2 + cy * (grow - 0.02) + 9
             rd.line([(x0, y0), (x1, y1)], fill=int(30 + 70 * w), width=1)
+        for u, v, w, q in self.drops[260:470]:
+            y = (v * (H + 60) + t * (900 + 500 * w) + q * 300) % (H + 60) - 30
+            x = (u * (W + 260) - y * 0.42) % (W + 80) - 40
+            length = 14 + 22 * w
+            rd.line([(x, y), (x - length * 0.42, y + length)], fill=int(34 + 50 * q), width=1)
         ra = np.asarray(rain, np.float32)[..., None] / 255
         out += ra * (np.array([196, 212, 224], np.float32) - out) * 0.8
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
