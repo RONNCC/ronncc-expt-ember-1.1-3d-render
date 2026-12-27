@@ -14,6 +14,7 @@
 // extras.ember3d follows the legacy schema read by sandbox/blender/setup_scene.py (fps, frame0/1, background,
 // toneMapping, exposure, fog, hemiLights, lightTracks, lightProps, opacityTracks, emissiveTracks, additive, post) plus
 // living keys read by sandbox/living/blender_living.py: camera {name, fovTrack, sensorHeight, dof}, fogDensityTrack,
+// rain (weather.userData.film: what sandbox/living/rain.py needs to build its own rain; meshes with userData.liveOnly are skipped),
 // roughnessTracks, weather {a: [[rain, wetness, windX, windZ] per frame], roughnessMul, colorMul}, staticSnapshots.
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
@@ -77,6 +78,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     const p = o.parent;
     if (!o.name) o.name = `${p === scene ? '' : p.name + '/'}${o.type}_${p.children.indexOf(o)}`;
     objs.push(o);
+    if (o.userData.liveOnly) { o.visible = false; report.dropped.push(`${o.name} (live view only: Blender builds its own)`); }
     if (o.isSprite || o.isPoints) report.dropped.push(`${o.name} (${o.type}: no glTF form)`);
     if (!o.material) return;
     // GLTFExporter writes only Standard/Physical (PBR) and Basic (unlit); Lambert/Phong/Shader become Standard
@@ -365,7 +367,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     fog: !fog ? null : fog.isFogExp2 ? { type: 'exp2', color: rgb(fog.color), density: r5(fogD[0]) } : { type: 'linear', color: rgb(fog.color), near: fog.near, far: fog.far },
     ...(fog?.isFogExp2 && varies(fogD) ? { fogDensityTrack: arr(fogD) } : {}),
     hemiLights, lightTracks, lightProps, opacityTracks, emissiveTracks, uvTracks: {}, additive, post: null,
-    roughnessTracks, weather: wx, staticSnapshots,
+    roughnessTracks, weather: wx, rain: scene.getObjectByName('weather')?.userData.film ?? null, staticSnapshots,
     camera: { name: camNode.name, sensorHeight: 0.024, fovTrack: arr(fov), dof: shot?.dof ? { fstop: shot.dof.fstop ?? 2.8, focusTrack: arr(focus) } : null },
     living: { shot: shot?.name ?? null, t0, t1, tapeSeed: reader?.tape?.meta?.seed ?? null, tapeFrames: reader?.tape?.meta?.frames ?? null },
   };

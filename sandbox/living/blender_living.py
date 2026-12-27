@@ -33,6 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.environ.get("LEGACY_DIR", os.path.join(HERE, "..", "blender")))
 import bpy  # noqa: E402
 
+sys.path.insert(0, HERE)
+import rain  # noqa: E402
 import setup_scene  # noqa: E402
 
 ROAD_GLOBS = ("*road*", "*asphalt*", "*street*", "*sidewalk*", "*pavement*", "*kerb*", "*curb*", "*zebra*", "*crossing*", "*ground*")
@@ -183,6 +185,7 @@ def main():
     t = time.time()
     scene, cfg = setup_scene.setup(glb)
     rep = apply_living(cfg, scene)
+    rep["rainParts"] = rain.setup(scene, cfg)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
     if bad:

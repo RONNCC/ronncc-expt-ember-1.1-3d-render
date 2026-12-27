@@ -1,0 +1,107 @@
+"""Rain in the Blender render of the living world, driven by the same data as the live view (src/living/actors/weather.js).
+
+setup(scene, cfg) is called once by blender_living.py. Each part is a module with setup(scene, cfg) -> update(frame) or
+None; the updates run before every rendered frame. cfg["rain"] is weather.userData.film from the page (sites, lights,
+cover map); cfg["weather"]["a"][frame - frame0] is [rain, wetness, windX, windZ].
+
+  rain_fall.py    falling drops and the glow they put round lights
+  rain_splash.py  rings and splashes where drops land, beads on umbrellas
+  rain_glass.py   wet windows
+"""
+import importlib
+
+import bpy
+from bpy.app.handlers import persistent
+
+PARTS = ("rain_fall", "rain_splash", "rain_glass")
+_updates = []
+
+
+def weather(cfg, frame):
+    a = cfg["weather"]["a"]
+    return a[max(0, min(len(a) - 1, frame - cfg["frame0"]))]
+
+
+def blender_xyz(p):
+    """three (x, y up, z) -> Blender (x, -z, y)"""
+    return (p[0], -p[2], p[1])
+
+
+def light_material(name, falloff=None):
+    """Additive light with no surface: emission from the 'Col' colour attribute over full transparency.
+    falloff(nt, uv_socket) may return a 0..1 socket that shapes it across the quad."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out, add = nt.nodes.new("ShaderNodeOutputMaterial"), nt.nodes.new("ShaderNodeAddShader")
+    em, tr = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeBsdfTransparent")
+    col = nt.nodes.new("ShaderNodeAttribute")
+    col.attribute_name = "Col"
+    nt.links.new(col.outputs["Color"], em.inputs["Color"])
+    if falloff:
+        uv = nt.nodes.new("ShaderNodeUVMap")
+        uv.uv_map = "UVMap"
+        nt.links.new(falloff(nt, uv.outputs[0]), em.inputs["Strength"])
+    nt.links.new(em.outputs[0], add.inputs[0])
+    nt.links.new(tr.outputs[0], add.inputs[1])
+    nt.links.new(add.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def light_object(scene, name, mat):
+    """An empty mesh object that only the camera sees: it must not light or shade the world."""
+    ob = bpy.data.objects.new(name, bpy.data.meshes.new(name))
+    ob.data.materials.append(mat)
+    scene.collection.objects.link(ob)
+    for ray in ("diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
+        setattr(ob, "visible_" + ray, False)
+    return ob
+
+
+def set_quads(ob, verts, colours):
+    """Replace the mesh with n quads. verts (n, 4, 3) in Blender axes, colours (n, 3) linear light."""
+    import numpy as np
+    me, n = ob.data, len(verts)
+    me.clear_geometry()
+    if not n:
+        return
+    me.vertices.add(4 * n)
+    me.vertices.foreach_set("co", np.asarray(verts, np.float32).ravel())
+    me.loops.add(4 * n)
+    me.loops.foreach_set("vertex_index", np.arange(4 * n, dtype=np.int32))
+    me.polygons.add(n)
+    me.polygons.foreach_set("loop_start", np.arange(0, 4 * n, 4, dtype=np.int32))
+    uv = me.uv_layers.new(name="UVMap")
+    uv.data.foreach_set("uv", np.tile(np.array([0, 0, 1, 0, 1, 1, 0, 1], np.float32), n))
+    ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    rgba = np.ones((n, 4, 4), np.float32)
+    rgba[:, :, :3] = np.asarray(colours, np.float32)[:, None, :]
+    ca.data.foreach_set("color", rgba.ravel())
+    me.update(calc_edges=True)
+
+
+@persistent
+def _on_frame(scene, _depsgraph=None):
+    for u in _updates:
+        u(scene.frame_current)
+
+
+def setup(scene, cfg):
+    if not cfg.get("weather"):
+        return {"rain": "no weather in the bake"}
+    rep = {}
+    scene.cycles.transparent_max_bounces = 64  # drops stack up along a view ray
+    for name in PARTS:
+        try:
+            mod = importlib.import_module(name)
+        except ModuleNotFoundError as e:
+            if e.name != name:
+                raise
+            continue
+        u = mod.setup(scene, cfg)
+        rep[name] = True
+        if u:
+            _updates.append(u)
+    bpy.app.handlers.frame_change_pre.append(_on_frame)
+    return rep
