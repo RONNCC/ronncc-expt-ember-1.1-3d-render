@@ -2,24 +2,66 @@
 
 Written 2026-12-15 against `main` @ 4d7fed2. Paths marked **(pending)** were not on `main` at writing time. Verify status with `git log --oneline -40` and `gh release list`.
 
-## The goal (Ronnie, 2026-12-27)
+## Handoff, 2026-12-27 (read this first)
+
+### The goal (Ronnie, 2026-12-27)
 
 **One persistent 3D world that can be walked through later, with people doing things in it.**
 Each shot is a camera filming that world. Flat per-shot drawings, or a 3D backdrop pasted into a 2D
-frame, are not what is wanted. [`rebuild/`](rebuild/README.md) works that way, so do not extend it;
-use it only as a reference for framing and colour against the original video.
+frame, are not what is wanted.
 
-### Proposed plan (not started: wait for Ronnie's yes)
+The film to match: [`reference/original-gold-video.mp4`](reference/original-gold-video.mp4) (1280x640, 30 fps,
+122.8 s, with sound). Current scope: its first 20 seconds, which are:
 
-Pick: keep `src/living/` (three.js sim and tape) as the world, and use Blender as the camera that films it.
-It already has a crossing, shop street, harbour, walking people, tram, traffic, rain, a free camera in the
-browser and a Blender export. A Blender-only world would restart the simulation and lose the browser viewer.
+| Frames | Shot |
+|---|---|
+| 0-187 | Harbour at night, ferry crossing |
+| 188-404 | Crossing from above, one red umbrella |
+| 405-584 | Child's treasure map |
+| 585-599 | From behind a grey-haired person at a tram window (SHOTLIST.md: an elderly woman; the shot runs on to 719) |
 
-1. Run the living world and set up the original's first four camera views as shot files in it.
-2. Add what those shots need: matching skyline and ferry, umbrella crowd with the red umbrella, the map
-   held by a child, a tram interior with the old man at its window.
-3. Add street-level walking to the viewer.
-4. Film the shots in Blender from the same world and tape, with rain, haze and glass.
+Camera and content measurements per shot: `SHOTLIST.md`, `SHOTLIST-SCOUT.md`, `SHOTLIST-60.md`.
+
+### What exists
+
+| Path | What it is | Checked? |
+|---|---|---|
+| `src/living/` | One persistent three.js world: crossing, shop street, harbour, walking people, tram, traffic, weather, props physics, a recorded deterministic tape, a free orbit camera, shot files, glTF export | Yes for running: its 4K film was rendered from it on GitHub on 2026-12-27, and CI tests passed at `32690eb`. Its viewer was not opened |
+| `sandbox/living/blender_living.py`, `BLENDER-LIVING.md` | Films that world in Blender from a glTF (EEVEE clip, Cycles stills) | Not run on 2026-12-27 |
+| `src/world3d/` | Older 3D sets for the whole original: harbour and ferry, crossing, map table (`props3d.js`), tram interior with a person (`tram3d.js`). One coordinate frame with a zone per shot and visibility rules (`WORLD-CONTRACT.md`), staged for cameras, not for walking | Not run or reviewed on 2026-12-27 |
+| `rebuild/` | Flat 2D drawing of each of the four shots. **Wrong approach for the goal** | Renders; reference only |
+| `rebuild/blender/`, `rebuild/plates/` | Blender harbour backdrop and person, rendered as flat plates. Not world geometry, though the facade, fog and strand-hair code may be reusable | Renders with `bpy==5.3.1` |
+| `tools/measure/` | Scripts that compare a video with the original (score, alignment, stripes, tone, sharpness, sound) | Score and grade fit run; the others were used earlier in their temporary form |
+| `docs/ci/render-4k.yml` | The GitHub Actions job that rendered the 4K film. Copy into `.github/workflows/` on a branch to use it | Ran on 2026-12-27; inactive here |
+
+### How to render
+
+- World tests and tape: `cd src/living && npm install && npm test && node record.mjs --out out/m1` (Node 22).
+- A shot from the world: `node render-shot.mjs --shot umbrella_crane --tape ./out/m1 --res 1280x640` (needs Chrome or Chromium, ffmpeg).
+- Fly around it: serve the player (`living.html?free=1`); `site/README.md` has the build.
+- World into Blender: `node export-gltf.mjs --shot <name>`, then `sandbox/living/blender_living.py` (see `BLENDER-LIVING.md`).
+- Blender without an install: `pip install bpy==5.3.1` in a Python 3.13 virtualenv; Cycles runs on CPU.
+- Flat rebuild: `python3 rebuild/render.py --out film.mp4`, then `python3 rebuild/compare.py reference/original-gold-video.mp4 film.mp4 compare.mp4`.
+
+### To do, in order (proposed; Ronnie had not approved it when the work paused)
+
+1. Run `src/living` and open its viewer. Compare it with the original's four shots and list what is missing.
+2. Decide how much of `src/world3d` (models, measured cameras) to move into `src/living` rather than rebuild.
+3. Add the four shot cameras as `src/living/shots/*.json`.
+4. Add what they need: matching skyline and ferry, umbrella crowd with the red one, the map held by a child, a tram
+   interior with the person at the window.
+5. Add street-level walking to the viewer (today it only orbits).
+6. Film the shots in Blender from the same world and tape, with rain, haze and glass; compare with `tools/measure/`.
+
+### Pitfalls
+
+- Do not keep improving `rebuild/`: a better score there is not progress on the goal.
+- Do not use the original's pixels or audio as assets. It is for measuring only.
+- `rebuild/PUBLISH`, changed on branch `duet/rebuild`, overwrites the rebuild clips on release `living-world-2026-12-18`.
+- Unmerged: branch `duet/round5-original` (cars and two shot framings put back to the first release's, 3 files).
+  `fix/m2-splash-rings` was not looked at.
+- Everything below this handoff was written 2026-12-15 and 16 and is partly out of date.
+- This repository is public.
 
 ## 1. Vision
 
