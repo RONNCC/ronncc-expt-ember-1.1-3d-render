@@ -229,6 +229,11 @@ class Umbrellas:
         ImageDraw.Draw(shadow).ellipse([q * 0.45, q * 0.55, q * 2.5, q * 2.6], fill=165)
         shadow = shadow.filter(ImageFilter.GaussianBlur(q * 0.16)).resize((sh, sh), Image.BILINEAR)
         frame_im.paste((5, 7, 10), (int(sx - sh / 2 + rad * 0.22), int(sy - sh / 2 + rad * 0.3)), shadow)
+        tone = np.asarray(sprite.resize((1, 1), Image.BOX))[0, 0]
+        mirror = Image.new('L', (max(4, int(rad)), max(4, int(rad * 1.5))), 0)
+        ImageDraw.Draw(mirror).ellipse([mirror.width * .18, mirror.height * .16, mirror.width * .82, mirror.height * .84], fill=105)
+        mirror = mirror.filter(ImageFilter.GaussianBlur(rad * 0.09)).resize((int(rad * 2), int(rad * 3)), Image.BILINEAR)
+        frame_im.paste(tuple(int(v * 0.8) for v in tone[:3]), (int(sx - rad), int(sy + rad * 0.1)), mirror)
         d = ImageDraw.Draw(frame_im, 'RGBA')
         a = np.deg2rad(angle)
         for side, phase in ((-1, 0), (1, np.pi)):   # legs and shoes stepping out past the canopy
@@ -240,6 +245,13 @@ class Umbrellas:
         size = max(4, int(round(sprite.width * rad / 300)))
         sp = sprite.resize((size, size), Image.LANCZOS if size < 500 else Image.BICUBIC).rotate(-angle, Image.BICUBIC)
         frame_im.paste(sp, (int(round(sx - size / 2)), int(round(sy - size / 2))), sp)
+        spray = np.random.default_rng(int(abs(sway) * 977) % (2 ** 31))
+        sd = ImageDraw.Draw(frame_im, 'RGBA')
+        for _ in range(int(min(90, 16 + rad * 0.45))):
+            q, ang = spray.uniform(0, 1.12) ** 0.5, spray.uniform(0, 6.283)
+            px, py = sx + q * rad * np.cos(ang), sy + q * rad * np.sin(ang)
+            dot = max(0.5, rad * spray.uniform(0.004, 0.014))
+            sd.ellipse([px - dot, py - dot, px + dot, py + dot], fill=(222, 232, 240, int(spray.uniform(30, 150))))
         warmth = float(np.clip(1 - sx / 620, 0, 1))
         if warmth > 0.03:                                    # shop light catches the side that faces it
             alpha = np.asarray(sp.getchannel('A'), np.float32) / 255

@@ -1,7 +1,10 @@
 """Shot A, 0.000-6.267 s: the harbour at dusk with the green ferry. All coordinates are frame pixels at t=0.5."""
+import os
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from common import W, H, rgb, noise, fbm, vgrad, bloom, over
+from weather import Curtains, scatter
 
 S = 2                      # supersampling for static art
 OX, OY = 90, 40            # margin around the frame for camera motion
@@ -54,31 +57,10 @@ def sky():
     torn = fbm(CW, CH, 75, 24, 37, 5)
     base += (torn * 24 * np.clip((205 - ys) / 80, 0, 1))[..., None] * np.array([0.9, 1.0, 1.06], np.float32)
     base -= (np.clip(fbm(CW, CH, 340, 55, 39, 4) * 2, 0, 1) * np.clip((150 - ys) / 80, 0, 1) * 14)[..., None]
+    grey = np.exp(-((ys - 178) / 50) ** 2)[..., None]                       # storm light is grey, not blue
+    base *= 1 + grey * np.array([0.02, -0.04, -0.15], np.float32)
     return base
 
-
-def ridge(pts, color, seed, rough):
-    r = np.random.default_rng(seed)
-    xs = np.arange(-OX, W + OX + 1, 6.0)
-    ys = np.interp(xs, [p[0] for p in pts], [p[1] for p in pts])
-    wob = noise(len(xs), 1, 7, 1, seed)[0] * rough + noise(len(xs), 1, 2.5, 1, seed + 1)[0] * rough * 0.45
-    lay = blank()
-    d = ImageDraw.Draw(lay)
-    poly(d, list(zip(xs, ys + wob)) + [(W + OX, WATER), (-OX, WATER)], rgb(color) + (255,))
-    a = down(lay).copy()
-    tex = fbm(CW, CH, 46, 18, seed + 5, 4)
-    gully = fbm(CW + CH, CH, 13, 90, seed + 11, 4)
-    sheared = gully[np.arange(CH)[:, None], np.arange(CW)[None, :] + (np.arange(CH)[:, None] // 2)]
-    a[..., :3] = np.clip(a[..., :3] + (tex * 12 + sheared * 9)[..., None], 0, 255).astype(np.uint8)
-    return a
-
-
-FAR_RIDGE = [(-90, 205), (0, 192), (70, 180), (150, 180), (205, 197), (262, 216), (330, 212), (420, 203), (468, 216),
-             (522, 198), (565, 196), (625, 207), (690, 230), (760, 242), (840, 238), (882, 224), (935, 201), (985, 176),
-             (1045, 172), (1112, 167), (1152, 165), (1212, 186), (1262, 216), (1370, 200)]
-NEAR_RIDGE = [(-90, 262), (0, 248), (90, 236), (160, 232), (232, 258), (300, 246), (352, 264), (432, 243), (476, 220),
-              (514, 238), (540, 283), (572, 268), (628, 250), (690, 234), (732, 233), (792, 248), (850, 262), (905, 270),
-              (962, 258), (1002, 228), (1062, 217), (1114, 236), (1182, 226), (1244, 216), (1370, 250)]
 
 WARM = ['#ffd9a0', '#ffc977', '#ffe8c4', '#ff9d5c']
 COOL = ['#cfe6ff', '#eaf6ff', '#9cc9ff', '#bfeee6']
@@ -99,164 +81,10 @@ def windows(d, r, x0, top, x1, bottom, density, warm_share, step_x=4.5, step_y=5
         y += step_y
 
 
-def skyline():
-    r = np.random.default_rng(7)
-    back, mid, towers = blank(), blank(), blank()
-    d = ImageDraw.Draw(back)
-    x = -OX
-    while x < W + OX:
-        w, top = r.integers(12, 30), r.integers(262, 372)
-        rect(d, x, top, x + w, WATER, rgb(['#4c6072', '#52687a', '#465a6b'][r.integers(3)]) + (255,))
-        windows(d, r, x, top, x + w, WATER - 8, 0.13, 0.35, 4, 5, (1.4, 1.2))
-        x += w + r.integers(-3, 9)
-    q = np.random.default_rng(83)
-    for _ in range(240):                      # clustered mid-rise blocks between the named towers
-        x = q.uniform(-OX, W + OX)
-        w = int(q.integers(9, 26))
-        swell = 0.5 + 0.5 * np.sin(x / 61.0) * np.sin(x / 137.0 + 1.3)
-        top = int(q.uniform(322, 392) - 44 * swell * q.random())
-        col = rgb(['#2e404f', '#384a59', '#263542', '#405363'][q.integers(4)])
-        rect(d, x, top, x + w, WATER - 8, col + (255,))
-        rect(d, x, top, x + 1.2, WATER - 8, tuple(min(255, v + 26) for v in col) + (255,))
-        warm = q.random() < 0.6
-        y = top + 3.0
-        while y < WATER - 12:
-            if q.random() < 0.62:
-                c = rgb((WARM if warm else COOL)[q.integers(3)])
-                k = q.uniform(0.35, 0.85)
-                xx = x + 2.0
-                while xx < x + w - 2:
-                    if q.random() < 0.55:
-                        rect(d, xx, y, xx + 1.6, y + 1.3, tuple(int(v * k) for v in c) + (255,))
-                    xx += 3.0
-            y += 3.6
-    d = ImageDraw.Draw(mid)
-    x = -OX
-    while x < W + OX:
-        w, top = r.integers(18, 46), int(r.triangular(312, 368, 402))
-        col = rgb(['#24303b', '#2b3844', '#323f4b', '#1f2933'][r.integers(4)])
-        rect(d, x, top, x + w, WATER, col + (255,))
-        if r.random() < 0.5:
-            rect(d, x + w * 0.2, top - r.integers(3, 10), x + w * 0.8, top, col + (255,))
-        windows(d, r, x, top, x + w, WATER - 6, 0.46, 0.62, 4.5, 5.0, (2.6, 1.8))
-        x += w + r.integers(-4, 6)
-    x = -OX + 7
-    while x < W + OX:
-        w, top = r.integers(14, 34), int(r.triangular(345, 384, 412))
-        col = rgb(['#1d2730', '#26313c', '#2d3a46'][r.integers(3)])
-        rect(d, x, top, x + w, WATER, col + (255,))
-        windows(d, r, x, top, x + w, WATER - 5, 0.42, 0.68, 4.0, 4.4, (1.8, 1.5))
-        x += w + r.integers(1, 16)
-    for _ in range(3200):
-        x, y = r.uniform(-OX, W + OX), r.triangular(285, 400, 424)
-        c = rgb((WARM + COOL)[r.integers(8)])
-        k = r.uniform(0.6, 1.0)
-        dot(d, x, y, r.uniform(0.6, 1.3), tuple(int(v * k) for v in c) + (255,))
-    for x0, x1, top, warm in [(0, 42, 242, 0.7), (370, 408, 298, 0.5), (418, 465, 270, 0.75), (470, 512, 281, 0.7),
-                              (494, 546, 263, 0.45), (543, 593, 281, 0.75), (776, 824, 287, 0.2), (1203, 1268, 255, 0.45),
-                              (1060, 1105, 300, 0.4)]:
-        rect(d, x0, top, x1, WATER, rgb('#27343f') + (255,))
-        rect(d, x0 + (x1 - x0) * 0.62, top, x1, WATER, rgb('#1c2832') + (255,))      # shaded side
-        windows(d, r, x0, top, x1, WATER - 6, 0.5, warm, 5, 5.5, (2.6, 1.8))
-        y = top + 4.0
-        while y < WATER - 10:                                                        # lit floor bands
-            if r.random() < 0.34:
-                c = rgb((WARM if r.random() < warm else COOL)[r.integers(3)])
-                k = r.uniform(0.4, 0.8)
-                rect(d, x0 + 2, y, x0 + 2 + (x1 - x0 - 4) * r.uniform(0.35, 1.0), y + 1.2, tuple(int(v * k) for v in c) + (255,))
-            y += 5.5
-        line(d, [(x0, top), (x1, top)], (150, 180, 196, 210), 1.0)
-        if r.random() < 0.6:
-            dot(d, x0 + (x1 - x0) * r.uniform(0.2, 0.8), top - 2, 1.4, (255, 96, 80, 255))
-    # low-rise waterfront: lit floor bands and bright podiums give the shore its density
-    x = -OX
-    while x < W + OX:
-        w, top = r.integers(22, 58), int(r.triangular(372, 392, 408))
-        rect(d, x, top, x + w, WATER - 4, rgb(['#222c36', '#293641', '#323d47'][r.integers(3)]) + (255,))
-        warm = r.random() < 0.7
-        y = top + 3
-        while y < WATER - 8:
-            if r.random() < 0.55:
-                c = rgb((WARM if warm else COOL)[r.integers(3)])
-                k = r.uniform(0.45, 0.9)
-                xx = x + 2
-                while xx < x + w - 3:
-                    seg = r.uniform(2, 9)
-                    if r.random() < 0.7:
-                        rect(d, xx, y, min(xx + seg, x + w - 2), y + 1.5, tuple(int(v * k) for v in c) + (255,))
-                    xx += seg + r.uniform(1, 3)
-            y += r.uniform(4, 6)
-        x += w + r.integers(0, 12)
-    for x0, x1, top in [(120, 165, 352), (172, 230, 366), (245, 292, 348), (612, 668, 342), (690, 742, 356),
-                        (720, 772, 318), (905, 940, 344), (1010, 1052, 340), (1120, 1180, 358), (1272, 1330, 300)]:
-        rect(d, x0, top, x1, WATER - 4, rgb('#2a3844') + (255,))
-        windows(d, r, x0, top, x1, WATER - 6, 0.46, 0.55, 4.2, 4.6, (2.8, 1.5))
-    d = ImageDraw.Draw(mid)
-    g = np.random.default_rng(97)
-    for _ in range(2600):                    # street-level glitter, thickest along the shore
-        x, y = g.uniform(-OX, W + OX), g.triangular(322, 424, 426)
-        c = rgb(['#ffb45e', '#ffd58a', '#fff3d6', '#ff7a50', '#e6f4ff', '#ffc977'][g.integers(6)])
-        k = g.uniform(0.45, 1.0)
-        dot(d, x, y, g.uniform(0.4, 1.0), tuple(int(v * k) for v in c) + (255,))
-    d = ImageDraw.Draw(towers)
-    # tall rounded tower with a lit crown
-    body = [(299, 392), (300, 230), (303, 150), (309, 116), (318, 106), (348, 106), (357, 116), (363, 150), (367, 230), (369, 392)]
-    poly(d, body, rgb('#44596b') + (255,))
-    y = 114
-    while y < 388:
-        half = np.interp(y, [106, 116, 150, 230, 392], [16, 24, 30, 33, 35])
-        xx = 333 - half + 2
-        while xx < 333 + half - 3:
-            if r.random() < 0.62:
-                k = r.random() ** 1.7
-                side = 1.0 - 0.45 * np.clip((xx - 318) / 45, 0, 1)        # the right face turns from the light
-                c = tuple(int(v * side) for v in (86 + 130 * k, 112 + 116 * k, 134 + 104 * k)) + (255,)
-                rect(d, xx, y, xx + 3.2, y + 2.0, c)
-            xx += 4.8
-        y += 5.2
-    for xx in (309, 322, 344, 357):
-        line(d, [(xx, 120), (xx + (xx - 333) * 0.06, 388)], rgb('#31424f') + (255,), 1.2)
-    for y in range(132, 388, 34):                                   # refuge floors
-        half = np.interp(y, [106, 116, 150, 230, 392], [16, 24, 30, 33, 35])
-        line(d, [(333 - half, y), (333 + half, y)], (30, 44, 56, 255), 3.0)
-    line(d, [(303, 150), (300, 230), (299, 392)], (150, 190, 208, 255), 1.4)
-    for i, xx in enumerate(range(309, 361, 5)):
-        line(d, [(xx, 108), (xx, 97 + abs(i - 5) * 1.0)], (236, 248, 255, 255), 2.0)
-    line(d, [(309, 108), (358, 108)], (214, 236, 255, 255), 2.0)
-    # glass tower right of centre
-    poly(d, [(847, 392), (847, 224), (856, 218), (903, 220), (903, 392)], rgb('#3b5262') + (255,))
-    windows(d, r, 849, 222, 901, 388, 0.55, 0.12, 4.6, 5.0, (3.0, 2.0))
-    line(d, [(848, 223), (903, 220)], (170, 205, 220, 255), 1.5)
-    # lattice tower
-    poly(d, [(942, 392), (943, 262), (976, 205), (996, 203), (996, 392)], rgb('#2e4354') + (255,))
-    windows(d, r, 946, 262, 992, 388, 0.12, 0.2, 5, 7)
-    white = (232, 244, 255, 255)
-    line(d, [(942, 392), (943, 262), (976, 205), (996, 203), (996, 392)], white, 2.2)
-    for ya in (262, 305, 348):
-        line(d, [(943, ya), (996, ya + 43)], white, 1.6)
-        line(d, [(996, ya), (943, ya + 43)], white, 1.6)
-    line(d, [(943, 262), (996, 262)], white, 1.2)
-    line(d, [(943, 262), (996, 222)], white, 1.4)
-    line(d, [(969, 214), (969, 178)], (170, 190, 205, 255), 1.0)
-    line(d, [(975, 208), (975, 182)], (170, 190, 205, 255), 1.0)
-    return down(back), down(mid), down(towers)
-
-
 def shore():
-    r = np.random.default_rng(19)
+    """The red wheel and the red sign on the waterfront."""
     lay = blank()
     d = ImageDraw.Draw(lay)
-    rect(d, -OX, 414, W + OX, WATER, rgb('#222a31') + (255,))
-    windows(d, r, -OX, 406, W + OX, WATER - 2, 0.3, 0.65, 5, 5, (2.4, 1.8))
-    for _ in range(260):
-        x, y = r.uniform(-OX, W + OX), r.uniform(418, 427)
-        c = rgb(['#fff3d6', '#ffb45e', '#e6f4ff', '#ffd58a', '#ff6a4a'][r.integers(5)])
-        dot(d, x, y, r.uniform(0.7, 1.9), c + (255,))
-    for _ in range(150):                                   # hot lamps along the sea wall
-        x = r.uniform(-OX, W + OX)
-        y = r.normal(421, 2.2)
-        c = rgb(['#fff6e0', '#ffffff', '#ffc06a', '#ffdf9e'][r.integers(4)])
-        dot(d, x, y, r.uniform(1.0, 2.3), c + (255,))
     # the red wheel and a red sign
     cx, cy = 588, 397
     for k in range(12):
@@ -369,35 +197,21 @@ class Harbour:
     frames = 188
 
     def __init__(self):
+        # sky painted here; hills and city are a Blender render (blender/harbour.py) with a clear sky
         world = sky()
-        far = ridge(FAR_RIDGE, '#40596b', 3, 5.0)
-        world = over(world, far)
+        plate = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plates', 'harbour_city.png')).convert('RGBA')
+        world = over(world, np.asarray(plate))
+        world = scatter(world, 0.75, 105.0)                      # lamps spread into halos in the wet air
         ys = np.arange(CH, dtype=np.float32)[:, None] - OY
-        mist = np.clip(np.exp(-((ys - 244) / 26) ** 2) * (0.75 + 0.6 * fbm(CW, CH, 190, 26, 41, 3)), 0, 1)
-        world += mist[..., None] * (np.array(rgb('#8197a6'), np.float32) - world) * 0.72
-        world = over(world, ridge(NEAR_RIDGE, '#3d5466', 9, 4.0))
-        mist2 = np.clip(np.exp(-((ys - 292) / 30) ** 2) * (0.6 + 0.8 * fbm(CW, CH, 150, 22, 43, 3)), 0, 1)
-        world += mist2[..., None] * (np.array(rgb('#788e9e'), np.float32) - world) * 0.6
-        wisp = np.clip(fbm(CW, CH, 210, 14, 47, 4) * 2.2 - 0.1, 0, 1) * np.exp(-((ys - 232) / 44) ** 2)
-        world += (wisp * 0.42)[..., None] * (np.array(rgb('#8a9fae'), np.float32) - world)
-        back, mid, towers = skyline()
-        world = over(world, back)
-        haze = np.clip((ys - 250) / 90, 0, 1) * np.clip((410 - ys) / 60, 0, 1)
-        world += (haze * 0.16)[..., None] * (np.array(rgb('#7b8e9b'), np.float32) - world)
-        world = over(world, mid)
-        veil = np.clip(fbm(CW, CH, 120, 34, 71, 4) * 1.6 + 0.25, 0, 1) * np.exp(-((ys - 318) / 46) ** 2)
-        world += (veil * 0.34)[..., None] * (np.array(rgb('#8093a1'), np.float32) - world)
-        world = over(world, towers)
+        for row, spread, wisp, strength, seed in ((214, 17, 190, 0.66, 91), (258, 18, 140, 0.34, 93), (318, 28, 120, 0.06, 95)):
+            cloud = np.clip(fbm(CW, CH, wisp, 20, seed, 4) * 2.0 + 0.35, 0, 1) * np.exp(-((ys - row) / spread) ** 2)
+            world += (cloud * strength)[..., None] * (np.array(rgb('#8297a6'), np.float32) - world)
         world = over(world, shore())
         glow = np.exp(-((ys - 408) / 34) ** 2)
         world += glow[..., None] * np.array([16, 10, 3], np.float32)
         lit = np.clip((ys - 300) / 40, 0, 1) * np.clip((WATER - ys) / 6 + 1, 0, 1)
         world *= 1 + (lit * np.clip((world.max(axis=2) - 120) / 80, 0, 1) * 0.22)[..., None]
-        district = fbm(CW, CH, 90, 46, 87, 3)                        # warm and cool patches across the city
-        inside = (np.clip((ys - 268) / 40, 0, 1) * np.clip((WATER - ys) / 10, 0, 1))[..., None]
-        world += inside * np.clip(district, -0.6, 0.6)[..., None] * np.array([34, 4, -14], np.float32)
-        world *= 1 + inside * np.clip(fbm(CW, CH, 34, 60, 89, 3), -0.6, 0.6)[..., None] * 0.34
-        self.city = bloom(world, 150, 6, 0.7)
+        self.city = bloom(world, 158, 5, 0.6)
         # reflection source: the city flipped about the waterline, stretched downwards
         wl = WATER + OY
         rows = CH - wl
@@ -419,10 +233,20 @@ class Harbour:
         self.streaks += [(float(r.uniform(-60, W + 60)), ['#ffd9a0', '#cfe6ff', '#ffb45e'][r.integers(3)],
                           float(r.uniform(1.5, 3.5)), float(r.uniform(0.15, 0.4))) for _ in range(46)]
         self.spark = noise(CW, rows * 2, 5, 2.2, 67)
+        self.wave = noise(CW + 300, rows + 200, 34, 2.6, 71) + 0.5 * noise(CW + 300, rows + 200, 11, 1.8, 73)
         fa = np.asarray(ferry_sprite()).astype(np.float32)
         fa[..., :3] *= np.array([0.78, 0.8, 0.82], np.float32)
-        self.ferry = Image.fromarray(fa.astype(np.uint8))
+        hh, ww = fa.shape[:2]
+        down_ = np.linspace(0, 1, hh, dtype=np.float32)[:, None]
+        along = np.linspace(0, 1, ww, dtype=np.float32)[None, :]
+        shade = (1.12 - 0.34 * down_) * (1.08 - 0.3 * np.abs(along - 0.42) ** 1.5 * 2)
+        dull = fa[..., :3].max(2) < 215                                      # lamps keep their brightness
+        fa[..., :3] *= np.where(dull, shade, 1.08)[..., None]
+        fa[..., :3] += (noise(ww, hh, 9, 4, 75) * 10)[..., None]
+        self.ferry = Image.fromarray(np.clip(fa, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.3))
         self.post, self.glow = post_sprite()
+        # air in front of the camera: most across the far shore and hills, little near the water at the bottom
+        self.rain_air = Curtains(W, H, [(0, .04), (140, .12), (240, .2), (330, .17), (410, .08), (450, .03), (640, 0)], 81)
         self.drops = r.uniform(0, 1, (900, 4))
 
     # ---- per frame ----
@@ -430,10 +254,11 @@ class Harbour:
         rows = self.base.shape[0]
         yy = np.arange(rows, dtype=np.float32)[:, None]
         xx = np.arange(CW, dtype=np.float32)[None, :]
-        amp = 1.0 + yy / 28
-        disp = amp * (np.sin(yy * 0.83 + t * 3.1 + xx * 0.021) + 0.7 * np.sin(yy * 0.37 - t * 2.2 - xx * 0.013))
+        rows_, shift = rows, int(t * 9)
+        field = self.wave[shift % 200:shift % 200 + rows_, (int(t * 23)) % 300:(int(t * 23)) % 300 + CW]
+        disp = field * (2.5 + yy / 11)
         ix = np.clip(xx + disp, 0, CW - 1).astype(np.int32)
-        iy = np.arange(rows)[:, None]
+        iy = np.clip(np.arange(rows)[:, None] + (self.wave[(shift + 97) % 200:(shift + 97) % 200 + rows_, 200:200 + CW] * (1 + yy / 40)).astype(np.int32), 0, rows - 1)
         out = self.base * (1 - self.fade) + self.refl[iy, ix] * self.fade
         for x, col, width, strength in self.streaks:
             wig = (1.0 + yy[:, 0] / 45) * (np.sin(yy[:, 0] * 0.55 + t * 4.0 + x) + 0.6 * np.sin(yy[:, 0] * 1.3 - t * 5.0 + x * 0.7))
@@ -525,6 +350,9 @@ class Harbour:
         data = (1 / z, 0, OX + px + 640 * (1 - 1 / z), 0, 1 / z, OY + py + 320 * (1 - 1 / z))
         im = Image.fromarray(np.clip(world, 0, 255).astype(np.uint8))
         out = np.asarray(im.transform((W, H), Image.AFFINE, data, Image.BICUBIC), np.float32).copy()
+        out = self.rain_air.apply(out, t)
+        out = scatter(out, 0.5, 120.0)
+        lit_air = out.copy()
         # fine rain
         rain = Image.new('L', (W, H), 0)
         rd = ImageDraw.Draw(rain)
@@ -534,7 +362,9 @@ class Harbour:
             length = 6 + 10 * c
             rd.line([(x, y), (x - length * 0.16, y + length)], fill=int(14 + 34 * e), width=1)
         ra = np.asarray(rain, np.float32)[..., None] / 255
-        out += ra * (np.array([190, 208, 222], np.float32) - out) * 0.9
+        near = Image.fromarray(np.clip(lit_air, 0, 255).astype(np.uint8)).resize((W // 8, H // 8), Image.BOX).resize((W, H), Image.BILINEAR)
+        behind = np.asarray(near, np.float32)                  # a falling drop carries the light around it
+        out += ra * (np.clip(behind * 1.5 + 46, 0, 255) - out) * 0.95
         out = bloom(out, 196, 6, 0.38)
         # foreground post slides out to the left
         dx = int(round(-172 * (t - 0.5)))

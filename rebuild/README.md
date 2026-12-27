@@ -12,3 +12,6 @@ The sound is synthesised by `sound.py` (no audio from the reference is used).
 | D street behind an old man | 19.5 - 20 | `shot_d_street.py` |
 
 `PUBLISH`: change this file on `duet/rebuild` to render on GitHub and put `rebuild-first20s.mp4` on the release.
+
+The harbour hills and city are modelled in Blender (`blender/harbour.py`, official `bpy` package) and kept as
+`plates/harbour_city.png`, so rendering the film does not need Blender.

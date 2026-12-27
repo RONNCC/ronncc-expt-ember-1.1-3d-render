@@ -6,6 +6,7 @@ import glob
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from common import W, H, noise, fbm, vgrad, bloom, over
+from weather import Curtains, WetGlass, scatter
 
 WIDE = 1560
 PAD = 24
@@ -343,11 +344,19 @@ class Street:
     start = 585
 
     def __init__(self):
-        self.far = buildings()
-        self.left = left_signs()
-        self.right = right_signs()
+        far = Image.fromarray(np.clip(buildings(), 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.3))
+        far = np.asarray(far, np.float32)
+        haze = fbm(WIDE, H, 420, 260, 409, 3)
+        amount = np.clip(0.15 + 0.16 * haze, 0, 0.34) * np.interp(np.arange(H), [0, 380, 460, 640], [1, 0.8, 0.45, 0.35])[:, None]
+        self.far = far + amount[..., None] * (np.array([46, 78, 84], np.float32) - far)
+        soft = lambda a, r: np.asarray(Image.fromarray(a).filter(ImageFilter.GaussianBlur(r)))
+        self.left = soft(left_signs(), 0.9)
+        self.right = soft(right_signs(), 0.9)
+        self.ghost = [soft(layer, 2.2) for layer in (self.left, self.right)]
         self.figure = figure()
         self.streak, self.drops = glass()
+        self.rain_air = Curtains(W, H, [(0, .2), (320, .16), (440, .1), (640, .06)], 83, (86, 116, 124), (104, 92, 82))
+        self.pane = WetGlass(W, H, (250, W), 430, 85)
         self.yy, self.xx = np.mgrid[0:H, 0:W].astype(np.float32)
         self.ripples = np.clip(0.5 + noise(W, 190, 26, 4, 407) + 0.6 * noise(W, 190, 9, 24, 408), 0, 1.4)
 
@@ -366,7 +375,14 @@ class Street:
         soft = Image.fromarray(lit[:190].astype(np.uint8)).resize((W // 2, 12), Image.BOX).resize((W, 190), Image.BICUBIC)
         lit = np.asarray(soft, np.float32) * np.linspace(0.6, 0, 190)[:, None, None] * self.ripples[:, :, None]
         out[450:640] += lit
-        out = bloom(out, 140, 10, 0.55)
+        for layer, speed in zip(self.ghost, (7.7, 5.0)):           # the other face of the pane
+            twin = pan(layer, speed)
+            twin = np.roll(np.roll(twin, 34, 1), 13, 0)
+            out += twin[..., :3] * (twin[..., 3:4] / 255) * 0.13
+        out = self.rain_air.apply(out, f / 30.0, 90.0)          # rain between the window and the buildings
+        out = scatter(out, 0.55, 115.0)                          # signs bleeding into the wet air
+        out = self.pane.apply(out.astype(np.float32), f / 30.0)  # then the drops on the pane itself
+        out = bloom(out, 150, 10, 0.4)
         for x0, y0, rx, ry, col, v in ((1100, 190, 130, 250, (122, 18, 6), 5.0), (676, 130, 110, 230, (14, 46, 34), 7.7),
                                        (900, 400, 190, 90, (52, 34, 14), 7.7)):
             out += np.exp(-(((self.xx - x0 + f * v) / rx) ** 2 + ((self.yy - y0) / ry) ** 2))[..., None] * np.array(col, np.float32)
