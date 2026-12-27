@@ -343,9 +343,15 @@ class Street:
     start = 585
 
     def __init__(self):
-        self.far = buildings()
-        self.left = left_signs()
-        self.right = right_signs()
+        far = Image.fromarray(np.clip(buildings(), 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.3))
+        far = np.asarray(far, np.float32)
+        haze = fbm(WIDE, H, 420, 260, 409, 3)
+        amount = np.clip(0.15 + 0.16 * haze, 0, 0.34) * np.interp(np.arange(H), [0, 380, 460, 640], [1, 0.8, 0.45, 0.35])[:, None]
+        self.far = far + amount[..., None] * (np.array([46, 78, 84], np.float32) - far)
+        soft = lambda a, r: np.asarray(Image.fromarray(a).filter(ImageFilter.GaussianBlur(r)))
+        self.left = soft(left_signs(), 0.9)
+        self.right = soft(right_signs(), 0.9)
+        self.ghost = [soft(layer, 2.2) for layer in (self.left, self.right)]
         self.figure = figure()
         self.streak, self.drops = glass()
         self.yy, self.xx = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -366,6 +372,10 @@ class Street:
         soft = Image.fromarray(lit[:190].astype(np.uint8)).resize((W // 2, 12), Image.BOX).resize((W, 190), Image.BICUBIC)
         lit = np.asarray(soft, np.float32) * np.linspace(0.6, 0, 190)[:, None, None] * self.ripples[:, :, None]
         out[450:640] += lit
+        for layer, speed in zip(self.ghost, (7.7, 5.0)):           # the other face of the pane
+            twin = pan(layer, speed)
+            twin = np.roll(np.roll(twin, 34, 1), 13, 0)
+            out += twin[..., :3] * (twin[..., 3:4] / 255) * 0.13
         out = bloom(out, 140, 10, 0.55)
         for x0, y0, rx, ry, col, v in ((1100, 190, 130, 250, (122, 18, 6), 5.0), (676, 130, 110, 230, (14, 46, 34), 7.7),
                                        (900, 400, 190, 90, (52, 34, 14), 7.7)):

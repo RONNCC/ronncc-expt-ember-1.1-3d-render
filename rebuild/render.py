@@ -8,7 +8,7 @@ import tempfile
 from multiprocessing import Pool
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import W, H, FPS  # noqa: E402
@@ -88,6 +88,28 @@ def fine_lighting(cls, local):
     return np.clip(1 + sum(k * b for k, b in zip(FINE[cls], basis)), 0.7, 1.35)[..., None]
 
 
+# The reference is soft: haze, halation and a gentle lens. Each shot keeps only part of its fine (under 1 px),
+# middle (1-2.5 px) and broad (2.5-6 px) detail; rows of (y, fine, middle, broad) let distance soften more.
+SOFT = {Harbour: ([(0, .25, .34, .52), (180, .28, .38, .58), (230, .52, .62, .92), (415, .55, .66, .95), (460, .72, .88, 1.0)], .45),
+        Umbrellas: ([(0, .36, .9, 1.25)], .28),
+        Map: ([(0, .36, .84, .98)], .12),
+        Street: ([(0, .9, 1.02, 1.08), (370, .9, 1.02, 1.08), (440, .52, .66, .96)], .6)}
+
+
+def lens(cls, arr):
+    rows, halo = SOFT[cls]
+    ys = np.arange(H)
+    gains = [np.interp(ys, [r[0] for r in rows], [r[i] for r in rows]).astype(np.float32)[:, None, None] for i in (1, 2, 3)]
+    im = Image.fromarray(arr)
+    levels = [arr.astype(np.float32)] + [np.asarray(im.filter(ImageFilter.GaussianBlur(s)), np.float32) for s in (1, 2.5, 6)]
+    out = levels[3] + sum(g * (levels[i] - levels[i + 1]) for i, g in enumerate(gains))
+    bright = Image.fromarray(np.clip((out - 125) * 1.6, 0, 255).astype(np.uint8)).resize((W // 4, H // 4), Image.BOX)
+    glow = sum(np.asarray(bright.filter(ImageFilter.GaussianBlur(r)).resize((W, H), Image.BILINEAR), np.float32) * k
+               for r, k in ((2, 0.55), (8, 0.55)))
+    out += glow * halo * (1 - np.clip(out, 0, 255) / 255)
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
 def frame(f):
     cls, local = locate(f)
     if cls not in _built:
@@ -95,7 +117,7 @@ def frame(f):
     gain, off = GRADE[cls]
     out = finish(_built[cls].frame(local), f) * np.array(gain, np.float32) + np.array(off, np.float32)
     out = out * lighting(cls, local) * fine_lighting(cls, local)
-    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+    return lens(cls, np.clip(out + 0.5, 0, 255).astype(np.uint8))
 
 
 def main():
