@@ -42,7 +42,7 @@ def finish(arr, f):
 
 
 # per-shot colour grade (gain, offset per channel), fitted to the reference's tone levels
-GRADE = {Harbour: ((0.872, 0.878, 0.844), (8.5, 11.0, 14.9)), Umbrellas: ((1.0, 1.0, 1.0), (3.0, 4.0, 4.0)),
+GRADE = {Harbour: ((0.872, 0.878, 0.844), (8.5, 11.0, 14.9)), Umbrellas: ((1.0, 1.0, 1.0), (-1.0, 2.0, 3.5)),
          Map: ((1.019, 0.945, 0.932), (9.0, 14.4, 14.7)), Street: ((1.034, 0.948, 0.962), (2.5, 5.3, 2.0))}
 
 

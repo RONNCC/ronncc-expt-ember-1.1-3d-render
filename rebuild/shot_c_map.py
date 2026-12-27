@@ -151,14 +151,19 @@ def drawing():
     for _ in range(46):
         x, y = pen.r.uniform(68, 280), pen.r.uniform(348, 425)
         pen.stroke([(x, y), (x + pen.r.uniform(24, 80), y + pen.r.normal(0, 1.5))], pen.r.uniform(1.4, 3.6), blue, int(pen.r.uniform(70, 150)))
-    for sail in ([(134, 268), (188, 265), (208, 336), (144, 340)], [(196, 232), (235, 230), (280, 334), (205, 340)]):
+    # two battened junk sails with curved leech
+    for sail in ([(134, 284), (146, 268), (166, 263), (186, 270), (201, 296), (209, 322), (206, 337), (144, 340), (137, 312)],
+                 [(195, 238), (212, 229), (232, 234), (254, 254), (272, 284), (282, 316), (278, 335), (205, 340), (199, 290)]):
         pen.fill(sail, red, 185)
         pen.hatch(sail, red, 170, 170, 16, 1.25, 1.6)
         pen.stroke(sail + [sail[0]], 1.8, (96, 40, 32))
-        for q in (0.25, 0.5, 0.75):
-            a = (sail[0][0] + (sail[3][0] - sail[0][0]) * q, sail[0][1] + (sail[3][1] - sail[0][1]) * q)
-            b = (sail[1][0] + (sail[2][0] - sail[1][0]) * q, sail[1][1] + (sail[2][1] - sail[1][1]) * q)
-            pen.stroke([a, b], 1.4, (90, 36, 30), 200)
+        ys = [p[1] for p in sail]
+        for q in (0.25, 0.45, 0.65, 0.85):
+            y = min(ys) + (max(ys) - min(ys)) * q
+            xs = [ax + (bx - ax) * (y - ay) / (by - ay) for (ax, ay), (bx, by) in zip(sail, sail[1:] + sail[:1])
+                  if (ay - y) * (by - y) < 0]
+            if len(xs) >= 2:
+                pen.stroke([(min(xs), y + 5), ((min(xs) + max(xs)) / 2, y), (max(xs), y + 2)], 1.6, (90, 36, 30), 215)
     for mx, top in ((163, 258), (214, 226)):
         pen.stroke([(mx, top), (mx + 8, 344)], 2.4, brown)
     hull = [(125, 336), (158, 345), (240, 346), (278, 338), (252, 367), (152, 364)]
