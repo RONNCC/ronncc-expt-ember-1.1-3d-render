@@ -26,6 +26,20 @@ def catmull(t, col):
             + (-2 * s ** 3 + 3 * s ** 2) * p2 + (s ** 3 - s ** 2) * h * m2)
 
 
+def liquid():
+    """Smooth, swirled patches like reflections on wet asphalt, built at world scale and returned at K scale."""
+    w, h = EXT_X * 2, EXT_Y * 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xi = np.clip(xx + fbm(w, h, 70, 70, 121, 3) * 55, 0, w - 1).astype(np.int32)
+    yi = np.clip(yy + fbm(w, h, 70, 70, 124, 3) * 55, 0, h - 1).astype(np.int32)
+    del xx, yy
+    field = fbm(w, h, 110, 38, 109, 4)[yi, xi]
+    fine = fbm(w, h, 26, 12, 127, 3)[yi, xi]
+    chop = fbm(w, h, 9, 4, 131, 3)[yi, xi]
+    g = np.clip((field + 0.5 * fine + 0.55 * chop - 0.06) * 1.6, 0, 1).astype(np.float32)
+    return np.asarray(Image.fromarray(g, 'F').resize((w * K, h * K), Image.BILINEAR))
+
+
 def ground():
     w, h = EXT_X * 2 * K, EXT_Y * 2 * K
     wx = (np.arange(w, dtype=np.float32) / K - EXT_X)[None, :]
@@ -39,10 +53,10 @@ def ground():
     speck = noise(w, h, 7, 7, 105)
     asphalt = np.empty((h, w, 3), np.float32)
     asphalt[:] = rgb('#1d252d')
-    asphalt += (grit * 9 + speck * 7 + wear * 14)[..., None]
+    asphalt += (grit * 6 + speck * 4 + wear * 14)[..., None]
     paint = np.empty((h, w, 3), np.float32)
     paint[:] = rgb('#7d6026')
-    paint += (grit * 18 + speck * 14 + fbm(w, h, 60, 60, 106, 4) * 30)[..., None] * np.array([1.0, 0.85, 0.55], np.float32)
+    paint += (grit * 12 + speck * 8 + fbm(w, h, 60, 60, 106, 4) * 30)[..., None] * np.array([1.0, 0.85, 0.55], np.float32)
     worn = np.clip((fbm(w, h, 55, 55, 107, 4) - 0.18) * 3.2, 0, 1)
     img = asphalt + (stripe * (1 - 0.85 * worn))[..., None] * (paint - asphalt)
     del asphalt, paint, grit, wear
@@ -62,24 +76,27 @@ def ground():
     # water: darker pools, then blue sky sheen and warm shop light reflected in them
     pool = np.clip((fbm(w, h, 420, 300, 108, 4) + 0.05) * 2.4, 0, 1)
     img *= (1 - 0.28 * pool)[..., None]
-    ripple = fbm(w, h, 34, 9, 109, 3)
-    glint = np.clip((ripple - 0.16) * 3.4, 0, 1)
+    glint = liquid()
+    img += (glint * (0.25 + pool))[..., None] * np.array([9, 19, 29], np.float32)
+    img *= (1 - 0.22 * np.clip(1 - glint * 2.5, 0, 1) * pool)[..., None]
+
+    sparkle = 0.45 + 1.1 * np.clip(noise(w, h, 9, 13, 133) + 0.55 * noise(w, h, 4, 5, 134), -0.4, 0.8)
 
     def light(cx, cy, rx, ry, ang, color, strength):
         ca, sa = np.cos(ang), np.sin(ang)
         u = (wx - cx) * ca + (wy - cy) * sa
         v = -(wx - cx) * sa + (wy - cy) * ca
         a = np.exp(-((u / rx) ** 2 + (v / ry) ** 2)) * strength
-        a = a * (0.35 + 1.1 * glint)
+        a = a * (0.25 + 1.05 * glint) * sparkle
         img[:] += np.clip(a, 0, 1)[..., None] * (np.array(rgb(color), np.float32) - img)
 
     ang = np.arctan2(D[1], D[0])
     light(150, -120, 620, 80, ang, '#426f94', 0.75)
     light(60, -260, 260, 45, ang, '#8fb0c8', 0.5)
     light(330, 260, 330, 60, ang, '#5f93bd', 0.55)
-    light(-470, -40, 210, 150, ang, '#e8a24e', 0.9)
+    light(-470, -40, 230, 170, ang, '#ffb45c', 1.4)
     light(-420, 200, 170, 130, ang, '#ffcf7a', 0.8)
-    light(-520, 100, 120, 90, ang, '#e0607a', 0.75)
+    light(-520, 100, 140, 110, ang, '#d8788a', 0.75)
     light(-760, -330, 300, 180, ang, '#b4603c', 0.5)
     light(-560, 420, 260, 200, ang, '#c8742f', 0.55)
     img += (np.clip((noise(w, h, 4, 4, 110) - 0.78) * 9, 0, 1) * (0.3 + pool) * 70)[..., None]
@@ -110,13 +127,13 @@ def umbrella(color, seed, clear=False, radius=300, sheen=1.0):
         a, b = pts[i], pts[(i + 1) % 8]
         mid = turn + (i + 0.5) * np.pi / 4
         facing = np.cos(mid - np.deg2rad(215))
-        sag = [((1 - q) * a[0] + q * b[0] - np.cos(mid) * radius * 0.055 * np.sin(np.pi * q),
-                (1 - q) * a[1] + q * b[1] - np.sin(mid) * radius * 0.055 * np.sin(np.pi * q)) for q in np.linspace(0, 1, 12)]
+        sag = [((1 - q) * a[0] + q * b[0] - np.cos(mid) * radius * 0.032 * np.sin(np.pi * q),
+                (1 - q) * a[1] + q * b[1] - np.sin(mid) * radius * 0.032 * np.sin(np.pi * q)) for q in np.linspace(0, 1, 12)]
         for half, delta in ((0, 0.045), (1, -0.045)):
             seg = sag[:7] if half == 0 else sag[6:]
             col = np.clip(base * (0.86 + 0.24 * sheen * facing + delta + r.uniform(-0.03, 0.03)), 0, 255)
             d.polygon([(c, c)] + seg, fill=tuple(int(v) for v in col) + (168 if clear else 255,))
-    rib = tuple(int(v * (0.5 if not clear else 0.35)) for v in base) + (210,)
+    rib = tuple(int(v * (0.78 if not clear else 0.4)) for v in base) + (150,)
     for p in pts:
         d.line([(c, c), p], fill=rib, width=max(2, radius // 90))
         d.ellipse([p[0] - 5, p[1] - 5, p[0] + 5, p[1] + 5], fill=(18, 18, 20, 255))
@@ -126,10 +143,17 @@ def umbrella(color, seed, clear=False, radius=300, sheen=1.0):
     folds = fbm(size, size, radius / 4, radius / 4, seed + 3, 4)
     dome = 1.08 - 0.30 * np.clip(rr, 0, 1.1) ** 2
     hl = np.exp(-(((xx - c + radius * 0.34) ** 2 + (yy - c + radius * 0.36) ** 2) / (radius * 0.5) ** 2))
-    arr[..., :3] = arr[..., :3] * (dome + folds * 0.11)[..., None] + (hl * 30 * sheen)[..., None]
+    theta = np.arctan2(yy - c, xx - c) - turn
+    billow = np.abs(np.sin(theta * 4))                      # cloth bulges between the eight ribs
+    creases = noise(1024, 128, 9, 40, seed + 13)[np.clip(rr * 100, 0, 127).astype(np.int32),
+                                                  ((theta / (2 * np.pi)) % 1 * 1023).astype(np.int32)]
+    shade = dome + folds * 0.2 + (billow - 0.6) * 0.13 * np.clip(rr * 1.6, 0, 1) + creases * 0.11 * np.clip(rr * 2, 0, 1)
+    arr[..., :3] = arr[..., :3] * shade[..., None] + (hl * 30 * sheen)[..., None]
+    wet = np.clip((fbm(size, size, radius / 3, radius / 7, seed + 17, 4) - 0.12) * 2.2, 0, 1) * np.clip(1.1 - rr, 0, 1)
+    arr[..., :3] += wet[..., None] * np.array([26, 32, 40], np.float32) * (0.4 + 0.6 * hl[..., None])
     drops = np.clip((noise(size, size, 5, 5, seed + 9) - 0.72) * 6, 0, 1) * (rr < 1)
     arr[..., :3] += (drops * 28)[..., None]
-    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius / 260))
     d = ImageDraw.Draw(out)
     t = radius * 0.036
     d.ellipse([c - t, c - t, c + t, c + t], fill=(14, 12, 14, 255))
@@ -250,5 +274,5 @@ class Umbrellas:
         out += warm[..., None] * np.array([22, 9, -4], np.float32)
         r2 = ((xx - 600) / 700) ** 2 + ((yy - 330) / 430) ** 2
         out *= (1 - 0.34 * np.clip(r2 - 0.3, 0, 1.2))[..., None]
-        out = out * 0.94 + np.array([6, 7, 9], np.float32)
+        out = out * 0.9 + np.array([10, 13, 16], np.float32)
         return bloom(out, 185, 6, 0.35)
