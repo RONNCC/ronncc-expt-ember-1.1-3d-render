@@ -279,6 +279,8 @@ class Umbrellas:
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
         warm = np.exp(-(((xx + 40) / 520) ** 2 + ((yy - 430) / 330) ** 2))
         out += warm[..., None] * np.array([22, 9, -4], np.float32)
+        shop = np.exp(-(((xx + 30) / 300) ** 2 + ((yy - 440) / 320) ** 2))      # shop light spilling in from the left
+        out *= 1 + shop[..., None] * np.array([0.46, 0.27, 0.06], np.float32)
         r2 = ((xx - 600) / 700) ** 2 + ((yy - 330) / 430) ** 2
         out *= (1 - 0.34 * np.clip(r2 - 0.3, 0, 1.2))[..., None]
         out = out * 0.9 + np.array([10, 13, 16], np.float32)

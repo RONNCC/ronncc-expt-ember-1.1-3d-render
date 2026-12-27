@@ -42,8 +42,26 @@ def finish(arr, f):
 
 
 # per-shot colour grade (gain, offset per channel), fitted to the reference's tone levels
-GRADE = {Harbour: ((0.872, 0.878, 0.844), (8.5, 11.0, 14.9)), Umbrellas: ((1.0, 1.0, 1.0), (3.0, 4.0, 4.0)),
-         Map: ((1.019, 0.945, 0.932), (9.0, 14.4, 14.7)), Street: ((1.034, 0.948, 0.962), (2.5, 5.3, 2.0))}
+GRADE = {Harbour: ((0.872, 0.878, 0.844), (8.5, 11.0, 14.9)), Umbrellas: ((1.0, 1.0, 1.0), (7.0, 9.0, 9.5)),
+         Map: ((1.019, 0.945, 0.932), (9.0, 14.4, 14.7)), Street: ((1.034, 0.948, 0.962), (5.5, 9.3, 6.0))}
+
+
+# smooth lighting correction per shot: 13 numbers each (cubic across the frame plus a drift in time), least-squares
+# fitted so that soft brightness falls where it does in the reference
+LIGHT = {Harbour: (-0.079, -0.066, -0.289, 0.071, 0.092, 0.162, 0.081, -0.035, -0.198, 0.420, 0.008, -0.024, 0.017),
+         Umbrellas: (-0.184, 0.040, -0.166, 0.057, 0.026, 0.187, 0.135, -0.108, -0.357, 0.171, -0.020, -0.169, 0.093),
+         Map: (0.001, 0.192, 0.070, -0.126, 0.099, 0.055, -0.108, 0.190, -0.098, -0.199, 0.062, -0.140, -0.014),
+         Street: (-0.225, 0.144, 0.078, 0.340, -0.105, 0.070, -0.109, -0.225, -0.293, -0.163, -0.001, 0.039, -0.005)}
+
+
+def lighting(cls, local):
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    x, y = (xx + 0.5) / (W / 2) - 1, (yy + 0.5) / (H / 2) - 1
+    t = local / max(1, cls.frames - 1) * 2 - 1
+    c = LIGHT[cls]
+    gain = (1 + c[0] + x * (c[1] + c[11] * t) + y * (c[2] + c[12] * t) + c[3] * x * x + c[4] * x * y + c[5] * y * y
+            + c[6] * x ** 3 + c[7] * x * x * y + c[8] * x * y * y + c[9] * y ** 3 + c[10] * t)
+    return np.clip(gain, 0.65, 1.4)[..., None]
 
 
 def frame(f):
@@ -52,6 +70,7 @@ def frame(f):
         _built[cls] = cls()
     gain, off = GRADE[cls]
     out = finish(_built[cls].frame(local), f) * np.array(gain, np.float32) + np.array(off, np.float32)
+    out = out * lighting(cls, local)
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
