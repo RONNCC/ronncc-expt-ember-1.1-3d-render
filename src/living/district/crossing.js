@@ -388,27 +388,27 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- road markings ----------
   const paintY = PAINT_Y;
   const dashes = (z, x0, x1, skip) => { for (let x = x0; x < x1; x += 6) if (!skip.some(([a, b]) => x + 3 > a && x < b)) B.plane(M.paint, x + 1.5, paintY, z, 3, 0.15, 0, -Math.PI / 2); };
-  const cwSkip = [[10, 18], [34, 42], [58, 70]];
+  const cwSkip = [[8.6, 19.4], [34, 42], [58, 70]];
   dashes(29, VX0, VX1, cwSkip); dashes(35, VX0, VX1, cwSkip);
-  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 10], [18, 34], [42, 58], [70, VX1]]) B.plane(M.paint, (a + b) / 2, paintY, 32 + dz, b - a, 0.12, 0, -Math.PI / 2);
+  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 8.6], [19.4, 34], [42, 58], [70, VX1]]) B.plane(M.paint, (a + b) / 2, paintY, 32 + dz, b - a, 0.12, 0, -Math.PI / 2);
   // stop lines (LHT: eastbound north half, westbound south half)
-  B.plane(M.paint, 10, paintY, 29, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 34, paintY, 29, 0.4, 6, 0, -Math.PI / 2);
-  B.plane(M.paint, 18, paintY, 35, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 42, paintY, 35, 0.4, 6, 0, -Math.PI / 2);
+  B.plane(M.paint, 8.6, paintY, 29, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 34, paintY, 29, 0.4, 6, 0, -Math.PI / 2);
+  B.plane(M.paint, 19.4, paintY, 35, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 42, paintY, 35, 0.4, 6, 0, -Math.PI / 2);
   B.plane(M.paint, 67, paintY, 15, 6, 0.4, 0, -Math.PI / 2);
   for (let z = -20; z < 14; z += 6) B.plane(M.paint, 64, paintY, z + 1.5, 0.15, 3, 0, -Math.PI / 2);
 
   // ---------- crosswalks (zebra stripes parallel to traffic) ----------
   const crosswalks = [];
   const mainLanes = ['main.eb.1', 'main.eb.2', 'main.wb.2', 'main.wb.1'];
-  function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes) {
+  function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes, stripe = 0.5, period = 1.0) {
     const alongZ = z1 - z0 > x1 - x0; // walking direction = long axis
     // flat paint on the asphalt plane (a 2 cm box showed its dark side faces as raised planks)
-    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += 1.0) B.plane(M.zebra, (x0 + x1) / 2, PAINT_Y, z, x1 - x0 - 0.4, 0.5, 0, -Math.PI / 2);
+    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += period) B.plane(M.zebra, (x0 + x1) / 2, PAINT_Y, z, x1 - x0 - 0.4, stripe, 0, -Math.PI / 2);
     else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) B.plane(M.zebra, x, PAINT_Y, (z0 + z1) / 2, 0.5, z1 - z0 - 0.4, 0, -Math.PI / 2);
     walk(x0, x1, z0, z1, CW);
     crosswalks.push({ id, polygon: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], signalId, crossesLanes });
   }
-  crosswalk('cw.main', 11, 17, 26, 38, 'sig.main.ped', mainLanes);   // hero zebra, centre (14,32)
+  crosswalk('cw.main', 9.6, 18.4, 26, 38, 'sig.main.ped', mainLanes, 0.6, 1.08);   // hero zebra, centre (14,32)
   crosswalk('cw.east', 35, 41, 26, 38, 'sig.main.ped', mainLanes);   // in line with the alley gap (38,32)
   crosswalk('cw.side', 58, 70, 16, 20, 'sig.side.ped', ['side.sb', 'main.eb.1']);
   crosswalk('cw.tram', 33, 37, 56, 66, 'sig.tram.ped', ['tram']);
