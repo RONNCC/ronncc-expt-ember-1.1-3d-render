@@ -12,8 +12,9 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import W, H, FPS  # noqa: E402
 from shot_a_harbour import Harbour  # noqa: E402
+from shot_b_umbrellas import Umbrellas  # noqa: E402
 
-SHOTS = [Harbour]
+SHOTS = [Harbour, Umbrellas]
 _built = {}
 
 
@@ -60,6 +61,8 @@ def main():
     ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
                            '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
                            '-pix_fmt', 'yuv420p', '-movflags', '+faststart', a.out], stdin=subprocess.PIPE)
+    for cls in SHOTS:                      # build once; forked workers share the static art
+        _built[cls] = cls()
     with Pool(a.jobs) as pool:
         for arr in pool.imap(frame, range(total()), chunksize=4):
             ff.stdin.write(arr.tobytes())
