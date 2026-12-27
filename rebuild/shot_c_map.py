@@ -127,7 +127,7 @@ SHEET = [(95, 12), (250, 7), (355, 12), (520, 9), (630, 17), (760, 20), (890, 27
 def drawing():
     lay = Image.new('RGBA', (CW, CH), (0, 0, 0, 0))
     pen = Pen(lay, 3)
-    ink, red, brown, green, blue = INK, (140, 58, 44), (96, 62, 44), (74, 112, 66), (80, 118, 138)
+    ink, red, brown, green, blue = INK, (138, 44, 32), (96, 62, 44), (74, 112, 66), (80, 118, 138)
     # the sea, its coast and the faint second shoreline
     coast = [(347, 198), (338, 222), (322, 246), (292, 276), (284, 300), (306, 324), (352, 343), (381, 362), (375, 392),
              (346, 420), (318, 452), (303, 482), (300, 500)]
@@ -145,8 +145,11 @@ def drawing():
     for y0, x0, x1 in ((432, 70, 250), (470, 66, 200)):
         pen.stroke([(x, y0 + (x - x0) * 0.35 + 6 * np.sin(x / 17)) for x in range(x0, x1, 9)], 1.2, (120, 116, 110), 130)
     # the junk
-    for sail in ([(139, 271), (188, 268), (206, 336), (148, 340)], [(196, 238), (232, 236), (272, 334), (204, 340)]):
-        pen.fill(sail, red, 130)
+    for _ in range(46):
+        x, y = pen.r.uniform(68, 280), pen.r.uniform(348, 425)
+        pen.stroke([(x, y), (x + pen.r.uniform(24, 80), y + pen.r.normal(0, 1.5))], pen.r.uniform(1.4, 3.6), blue, int(pen.r.uniform(70, 150)))
+    for sail in ([(134, 268), (188, 265), (208, 336), (144, 340)], [(196, 232), (235, 230), (280, 334), (205, 340)]):
+        pen.fill(sail, red, 185)
         pen.hatch(sail, red, 170, 170, 16, 1.25, 1.6)
         pen.stroke(sail + [sail[0]], 1.8, (96, 40, 32))
         for q in (0.25, 0.5, 0.75):
@@ -197,8 +200,11 @@ def drawing():
     word(pen, '7', 1090, 1112, 561, 558, 25, 4.4)
     # twelve footprints and the cross
     for i, (x, y) in enumerate(FOOT):
-        for dx, rx, ry in ((-6, 9, 5.5), (8, 5, 4.6)):
-            pen.fill(arc(x + dx * 1.2, y + dx * 0.12 + (i % 2), rx, ry, 0, 360, 16), (92, 88, 84), 200)
+        turn = np.arctan2(FOOT[min(i + 2, 11)][1] - FOOT[max(i - 2, 0)][1], FOOT[min(i + 2, 11)][0] - FOOT[max(i - 2, 0)][0])
+        c, sn = np.cos(turn), np.sin(turn)
+        for dx, rx, ry in ((4, 10, 5.2), (-10, 4.6, 4.4)):
+            oval = [(x + (dx + px) * c - py * sn, y + (dx + px) * sn + py * c) for px, py in arc(0, 0, rx, ry, 0, 360, 16)]
+            pen.fill(oval, (84, 80, 78), 210)
     pen.stroke([(856, 370), (884, 407)], 6, (128, 38, 32))
     pen.stroke([(884, 368), (854, 406)], 6, (128, 38, 32))
     # the banyan
@@ -233,6 +239,8 @@ def paper():
     cloth = np.empty((h, w, 3), np.float32)
     cloth[:] = rgb('#0f1b21')
     cloth += (fbm(w, h, 520, 150, 201, 4) * 10 + noise(w, h, 5, 5, 202) * 2.5)[..., None]
+    folds = np.sin((x * 0.021 + y * 0.008) + fbm(w, h, 300, 300, 213, 3) * 4)
+    cloth += (np.clip(folds, 0, 1) ** 3 * 17)[..., None] * np.array([0.7, 1.0, 1.1], np.float32)
     sheet = np.empty((h, w, 3), np.float32)
     sheet[:] = rgb('#c3bfaa')
     sheet += (fbm(w, h, 520, 420, 203, 5) * 17 + noise(w, h, 3, 3, 204) * 5 + noise(w, h, 40, 3, 205) * 2.5)[..., None]
@@ -256,6 +264,19 @@ def paper():
         d = d + noise(w, h, 60, 60, 208) * 1.6
         sheet += (np.exp(-((d - 3) / 4.0) ** 2) * 22 - np.exp(-((d + 3) / 5.0) ** 2) * 28)[..., None] * strength
         sheet += np.clip(d / 90, -1, 1)[..., None] * np.exp(-(d / 110) ** 2)[..., None] * 6
+    hills = fbm(w, h, 150, 120, 211, 5)
+    ridges = 1 - np.abs(fbm(w, h, 210, 170, 217, 3))
+    height = hills * 16 + ridges ** 6 * 13
+    emboss = np.roll(height, (7, 7), (0, 1)) - np.roll(height, (-7, -7), (0, 1))
+    sheet += np.clip(emboss * 2.1, -30, 24)[..., None]
+    for x0, y0, x1, y1, k in ((95, 150, 230, 20, 0.9), (980, 500, 1140, 640, 1.0), (640, 25, 700, 190, 0.6),
+                              (330, 560, 420, 660, 0.7), (1010, 60, 1170, 170, 0.6)):
+        ux, uy = x1 - x0, y1 - y0
+        length = np.hypot(ux, uy)
+        along = ((x - x0) * ux + (y - y0) * uy) / length
+        d = ((x - x0) * -uy + (y - y0) * ux) / length + noise(w, h, 40, 40, 219) * 3
+        fade = np.clip(np.minimum(along, length - along) / 40, 0, 1) * k
+        sheet += ((np.exp(-((d - 3) / 3.5) ** 2) * 24 - np.exp(-((d + 3) / 4.5) ** 2) * 30) * fade)[..., None]
     # the drawing soaks into the paper grain
     art = np.asarray(drawing()).astype(np.float32)
     tooth = np.clip(0.88 + noise(w, h, 4, 4, 209) * 0.22, 0, 1)
@@ -267,6 +288,10 @@ def paper():
     img = cloth * (1 - m) + sheet * m
     out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(out)
+    flap = [P(1071, 41), P(1090, 86), P(1133, 118), P(1177, 147), P(1096, 122)]
+    d.polygon([(px + 9 * S, py + 12 * S) for px, py in flap], fill=(120, 116, 98))
+    d.polygon(flap, fill=(211, 207, 188))
+    d.line([P(1071, 41), P(1096, 122), P(1177, 147)], fill=(150, 144, 120), width=2 * S, joint='curve')
     for off in (0, 17):                                  # stitched seam at the lower right
         for i in range(14):
             sx, sy = 1188 + i * 9, 555 + off - i * 2.6
