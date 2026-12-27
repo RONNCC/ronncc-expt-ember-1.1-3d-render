@@ -48,6 +48,28 @@ def principled(mat):
     return next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
 
 
+def add_map_lamp(cfg, scene):
+    """The desk lamp over the child's map: the district carries no Light objects, so hang a warm spot in its bulb."""
+    from mathutils import Vector
+    bulb = next((o for o in bpy.data.objects if o.name.startswith("childMap.lampBulb")), None)
+    paper = next((o for o in bpy.data.objects if o.name.startswith("childMap.paper")), None)
+    if bulb is None or paper is None:
+        return None
+    opts = cfg.get("mapLamp") or {}
+    light = bpy.data.lights.new("childMapLamp", "SPOT")
+    light.energy, light.color = opts.get("energy", 5.0), tuple(opts.get("color", (1.0, 0.86, 0.66)))
+    light.spot_size, light.spot_blend = math.radians(opts.get("cone", 100)), 0.9
+    light.shadow_soft_size = opts.get("radius", 0.035)
+    lamp = bpy.data.objects.new("childMapLamp", light)
+    scene.collection.objects.link(lamp)
+    at = bulb.matrix_world.translation
+    aim = paper.matrix_world @ (sum((Vector(c) for c in paper.bound_box), Vector()) / 8)
+    aim = aim + Vector(opts.get("aimOffset", (0, 0, 0)))
+    lamp.location = at + (aim - at).normalized() * 0.05  # just below the bulb, so the bulb does not shade it
+    lamp.rotation_euler = (aim - at).to_track_quat("-Z", "Y").to_euler()
+    return {"energy": light.energy, "distance": round((aim - at).length, 3)}
+
+
 def apply_living(cfg, scene):
     """Living extras the legacy setup does not know. Returns a report dict."""
     f0 = cfg["frame0"]
@@ -112,6 +134,7 @@ def apply_living(cfg, scene):
         mid = w["a"][len(w["a"]) // 2]
         rep["weatherMid"] = {"rain": mid[0], "wetness": mid[1], "wind": mid[2:]}
     rep["staticSnapshots"] = {k: v["kept"] for k, v in (cfg.get("staticSnapshots") or {}).items()}
+    rep["mapLamp"] = add_map_lamp(cfg, scene)
     return rep
 
 
