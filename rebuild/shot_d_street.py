@@ -3,6 +3,8 @@
 Coordinates are frame pixels of the reference at frame 585 (1280x640). Needs a CJK font (fonts-noto-cjk)."""
 import glob
 
+import os
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from common import W, H, noise, fbm, vgrad, bloom, over
@@ -353,7 +355,8 @@ class Street:
         self.left = soft(left_signs(), 0.9)
         self.right = soft(right_signs(), 0.9)
         self.ghost = [soft(layer, 2.2) for layer in (self.left, self.right)]
-        self.figure = figure()
+        plate = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plates', 'man.png')   # blender/man.py
+        self.figure = np.asarray(Image.open(plate).convert('RGBA').filter(ImageFilter.GaussianBlur(0.8)))
         self.streak, self.drops = glass()
         self.rain_air = Curtains(W, H, [(0, .2), (320, .16), (440, .1), (640, .06)], 83, (86, 116, 124), (104, 92, 82))
         self.pane = WetGlass(W, H, (250, W), 430, 85)
