@@ -264,52 +264,73 @@ def shore():
 
 
 def ferry_sprite():
-    """282x92 design units, drawn large and resized per frame."""
+    """282x92 design units, drawn large and resized per frame: open lit decks, thin pillars, passengers."""
     k = 3.0
     im = Image.new('RGBA', (int(290 * k), int(96 * k)), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     r = np.random.default_rng(5)
     R = lambda x0, y0, x1, y1, c: d.rectangle([x0 * k, (y0 + 6) * k, x1 * k, (y1 + 6) * k], fill=rgb(c) + (255,))
     Po = lambda pts, c: d.polygon([(x * k, (y + 6) * k) for x, y in pts], fill=rgb(c) + (255,))
-    Po([(0, 60), (282, 57), (276, 74), (258, 84), (34, 85), (8, 76)], '#2b4a39')
-    Po([(6, 73), (277, 71), (258, 84), (34, 85), (10, 77)], '#1c2f27')
-    R(2, 60, 281, 63, '#c3cbc2')
-    R(10, 43, 270, 60, '#a9b2ad')
-    R(6, 40, 275, 44, '#55706a')
-    R(14, 22, 262, 40, '#97a29f')
-    R(9, 18, 268, 23, '#c0c9c5')
-    for row_y, x0, x1, h in [(46, 16, 266, 11), (26, 20, 256, 11)]:
+    E = lambda x, y, rad, c: d.ellipse([(x - rad) * k, (y + 6 - rad) * k, (x + rad) * k, (y + 6 + rad) * k], fill=rgb(c) + (255,))
+    # rounded hull, darker below, with the pale rubbing strake
+    Po([(1, 61), (14, 59), (268, 59), (282, 60), (280, 70), (272, 79), (254, 84), (40, 85), (18, 80), (5, 71)], '#2c4a3a')
+    Po([(7, 74), (276, 72), (272, 79), (254, 84), (40, 85), (18, 80)], '#1a2c25')
+    R(2, 62, 280, 63.4, '#aab5ac')
+    R(9, 70, 274, 70.8, '#3f6250')
+
+    def deck(y0, y1, x0, x1, lights):
+        """An open saloon: lit interior, people, then pillars and a rail in front."""
+        R(x0, y0, x1, y1, '#4a4a40')
+        x = x0 + 1.0
+        while x < x1 - 4:
+            span = r.uniform(5, 13)
+            R(x, y0 + 1, min(x + span, x1 - 1), y1 - 2, lights[r.integers(len(lights))])
+            x += span + r.uniform(0.6, 2.0)
+        for _ in range(46):
+            px, tall = r.uniform(x0 + 3, x1 - 3), r.uniform(3.6, 7.0)
+            shade = ['#2a2622', '#3d3028', '#4a3b30', '#1f2628'][r.integers(4)]
+            R(px - 1.1, y1 - tall + 1.6, px + 1.1, y1, shade)
+            E(px, y1 - tall + 0.6, 1.15, shade)
         x = x0
-        while x < x1:
-            lit = ['#ffe0a0', '#fff0c8', '#ffd184', '#dff2ea'][r.integers(4)]
-            R(x, row_y, x + 6.2, row_y + h, lit)
-            if r.random() < 0.55:
-                hx = x + r.uniform(1.2, 4.4)
-                R(hx - 1.4, row_y + 5, hx + 1.4, row_y + h, '#4a3a2c')
-                d.ellipse([(hx - 1.3) * k, (row_y + 8.4) * k, (hx + 1.3) * k, (row_y + 11) * k], fill=rgb('#3a2e26') + (255,))
-            x += 8.6
-    for x in range(16, 268, 26):
-        R(x, 22, x + 1.6, 60, '#6f7e79')
-    R(14, 36, 262, 38, '#6b7f7a')
-    R(112, 39, 172, 47, '#c9d2cc')
-    for x in range(120, 166, 11):
-        R(x, 40.5, x + 7, 45.5, '#2f4a40')
-    for x0 in (22, 214):
-        R(x0, 6, x0 + 46, 19, '#8fa09c')
-        R(x0 - 3, 3, x0 + 49, 7, '#4f7a6c')
-        for x in range(x0 + 5, x0 + 42, 10):
-            R(x, 9, x + 6, 15, '#f2dfae')
-    R(121, -2, 150, 19, '#14191b')
-    R(121, 14, 150, 17, '#3c4548')
+        while x <= x1:
+            R(x - 0.55, y0, x + 0.55, y1, '#c4cdc8')
+            x += 11.4
+        R(x0, y1 - 4.2, x1, y1 - 3.5, '#b8c2bd')
+        for x in np.arange(x0 + 2.8, x1, 3.8):
+            R(x, y1 - 3.8, x + 0.45, y1, '#8b9893')
+
+    deck(44, 59, 8, 272, ['#ffe2a6', '#fff2cf', '#e9fbf2', '#cdeee6', '#ffd184'])
+    R(5, 41.5, 276, 44.2, '#d5dcd7')                                        # deck edge
+    R(8, 36.5, 272, 41.5, '#8f9c99')
+    R(108, 36.8, 176, 43.2, '#dfe4de')                                      # name board
+    for i in range(4):
+        x = 116 + i * 14
+        for _ in range(7):
+            xa, ya = x + r.uniform(0, 7), 37.8 + r.uniform(0, 4)
+            R(xa, ya, xa + r.uniform(0.8, 3.5), ya + 0.8, '#2c4a40')
+    deck(21, 36.5, 14, 264, ['#ffdc9c', '#ffeec4', '#ffcf86', '#d8efe6'])
+    R(9, 18, 269, 21.6, '#cdd5d2')                                          # roof
+    R(9, 21.6, 269, 22.6, '#4f625d')
+    for x0 in (22, 214):                                                    # wheelhouses
+        Po([(x0 - 3, 8), (x0 + 3, 3.5), (x0 + 43, 3.5), (x0 + 49, 8)], '#4d776a')
+        R(x0, 8, x0 + 46, 18, '#93a39f')
+        for x in range(x0 + 3, x0 + 42, 8):
+            R(x, 9.5, x + 5.6, 14.5, '#f0e3b6' if r.random() < 0.6 else '#5b6d70')
+    R(122, -3, 149, 18, '#14191b')
+    R(122, 13, 149, 16, '#3c4548')
     star = []
     for i in range(10):
-        a, rad = -np.pi / 2 + i * np.pi / 5, 6.4 if i % 2 == 0 else 2.7
-        star.append((135.5 + rad * np.cos(a), 6.5 + rad * np.sin(a)))
+        a, rad = -np.pi / 2 + i * np.pi / 5, 6.2 if i % 2 == 0 else 2.6
+        star.append((135.5 + rad * np.cos(a), 6 + rad * np.sin(a)))
     Po(star, '#eef3f0')
-    for x in (78, 96, 172, 192):
-        R(x, 9, x + 4, 19, '#77847f')
-    for x in (8, 100, 185, 274):
-        R(x, -4 if x in (100, 185) else 8, x + 1, 19, '#9aa6a2')
+    for x in (80, 100, 170, 194):                                           # vents
+        R(x, 7, x + 4.2, 18, '#7f8c88')
+        R(x - 1, 5.5, x + 5.2, 8, '#a3afab')
+    for x, top in ((10, 6), (105, -5), (182, -5), (272, 6)):
+        R(x, top, x + 0.7, 18, '#a7b2ae')
+    for x in range(30, 262, 34):                                            # life rings
+        E(x, 52, 2.3, '#c05a3c')
+        E(x, 52, 1.0, '#5a5348')
     return im
 
 
@@ -463,12 +484,18 @@ class Harbour:
             k = r.random()
             x = left + (8 - 190 * k) * sc + r.normal(0, 7)
             y = water_y - 9 * sc + r.normal(0, 1.5 + 4 * k) * sc
-            d.ellipse([x, y, x + r.uniform(2, 6), y + r.uniform(1, 2.4)], fill=(206, 220, 228, int(150 * (1 - k) * r.random() + 12)))
+            d.ellipse([x, y, x + r.uniform(3, 9), y + r.uniform(1.4, 3.2)], fill=(214, 228, 234, int(225 * (1 - k) * r.random() + 22)))
         layer.alpha_composite(sp, (int(left), int(top)))
         for _ in range(130):
             x = left + r.uniform(20, 275) * sc
             y = water_y - 5 * sc + r.normal(0, 1.6) * sc
             d.line([(x, y), (x + r.uniform(2, 8), y)], fill=(214, 228, 232, int(r.uniform(40, 170))), width=1)
+        for _ in range(420):                      # churned foam along the waterline, thickest at both ends
+            q = r.random()
+            x = left + (10 + 262 * q) * sc
+            y = water_y - 7 * sc + r.normal(0, 1.6) * sc
+            a = int(200 * (0.25 + 0.75 * abs(2 * q - 1) ** 2) * r.random())
+            d.ellipse([x, y, x + r.uniform(2, 8), y + r.uniform(1, 2.6)], fill=(224, 236, 240, a))
         self.small_boat(d, 1080 - 15.4 * (t - 0.5) + OX, 438 + OY, 86, True)
         self.small_boat(d, 140 + 4 * (t - 0.5) + OX, 430 + OY, 76, False)
         arr = np.asarray(layer)
