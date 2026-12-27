@@ -21,7 +21,7 @@ const TW = 36, TH = 72, COLS = 24, ROWS = 32;
 const WARM = [255, 190, 112], ORANGE = [255, 138, 66], WHITE = [255, 236, 206], COOL = [178, 222, 244];
 const pick = (r, set) => { let v = r; for (const [c, w] of set) { if (v < w) return c; v -= w; } return set[set.length - 1][0]; };
 const STYLES = {
-  flats: { wall: [15, 19, 24], lit: 0.20, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.45], [ORANGE, 0.2], [WHITE, 0.25], [COOL, 0.1]] },
+  flats: { wall: [15, 19, 24], lit: 0.28, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.45], [ORANGE, 0.2], [WHITE, 0.25], [COOL, 0.1]] },
   bands: { wall: [18, 21, 25], lit: 0.46, run: 6, w: [0, 0.94], h: [0.34, 0.74], mix: [[WARM, 0.36], [ORANGE, 0.34], [WHITE, 0.22], [COOL, 0.08]] },
   glass: { wall: [18, 28, 36], lit: 0.36, run: 4, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
   crown: { wall: [26, 42, 52], lit: 0.66, run: 3, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
@@ -92,8 +92,8 @@ function batcher(THREE) {
 export function buildCity(THREE, group, { seed, shoreZ }) {
   const rng = rng32(seed + 7), B = batcher(THREE);
   const F = Object.fromEntries(Object.entries(STYLES).map(([k, st]) => [k, new THREE.MeshStandardMaterial({
-    name: 'city.' + k, color: 0x161c22, roughness: 0.75, metalness: 0, emissive: 0xffffff, emissiveMap: facadeTex(THREE, rng, st), emissiveIntensity: 1 })]));
-  F.crown.emissiveIntensity = 0.62; F.shops.emissiveIntensity = 1.15;
+    name: 'city.' + k, color: 0x161c22, roughness: 0.75, metalness: 0, emissive: 0xffffff, emissiveMap: facadeTex(THREE, rng, st), emissiveIntensity: 0.7 })]));
+  F.crown.emissiveIntensity = 0.42; F.shops.emissiveIntensity = 0.95;
   const roof = new THREE.MeshStandardMaterial({ name: 'city.roof', color: 0x14181c, roughness: 0.9 });
   const glow = (name, hex, k) => new THREE.MeshStandardMaterial({ name: 'city.light.' + name, color: 0x101418, emissive: hex, emissiveIntensity: k });
   const L = { cool: glow('cool', 0xd6ecf6, 0.75), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff2a1c, 1.6), trim: glow('trim', 0xa9cbdc, 0.2) };
@@ -109,7 +109,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   // ---------- landmarks ----------
   const at = (p0, p1, top, z) => { const [a, y] = survey(p0, top, z), [b] = survey(p1, top, z); return { x: (a + b) / 2, w: b - a, h: y, z }; };
   const kept = [];
-  const place = (style, p0, p1, top, z, d = 22) => { const o = at(p0, p1, top, z); tower(style, o.x, z - d / 2, o.w, d, 1, o.h - 1); kept.push([o.x, o.w / 2, z]); return o; };
+  const place = (style, p0, p1, top, z, d = 13) => { const o = at(p0, p1, top, z); tower(style, o.x, z - d / 2, o.w, d, 1, o.h - 1); kept.push([o.x, o.w / 2, z]); return o; };
   const red = place('bands', 38, 97, 252, -478);
   B.prism(L.red, roof, B.rect(red.x - 2, -477.6, 12, 0.6), red.h - 6, red.h - 3);
   place('bands', 345, 384, 290, -500); place('bands', 395, 440, 264, -482); place('bands', 447, 488, 276, -474);
@@ -121,7 +121,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   place('flats', 1252, 1300, 300, -470); place('flats', -60, -10, 300, -470); place('bands', -140, -80, 270, -490); place('glass', 1330, 1400, 262, -500);
 
   // Supertall: a rounded, tapering shaft with a lit crown of fins and dark mechanical floors.
-  const S = at(276, 342, 100, -470), sr = S.w / 2, sz = -470 - sr;
+  const S = at(277, 341, 100, -486), sr = S.w / 2, sz = -470 - sr;
   kept.push([S.x, sr, -470]);
   const ring = (r) => Array.from({ length: 16 }, (_, i) => { const a = -i * Math.PI / 8 + Math.PI / 2; const q = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), k = 0.7 + 0.3 * Math.min(q, 1.25); return [S.x + r * k * Math.cos(a), sz + r * k * Math.sin(a)]; });
   const secs = [[0, 1], [0.27, 1], [0.52, 0.985], [0.73, 0.95], [0.89, 0.87], [1, 0.76]];
@@ -141,18 +141,18 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   kept.push([K.x, K.w / 2, kz]);
   B.prism(F.glass, roof, B.rect(K.x, kz - kd / 2, K.w, kd), 1, ks, 0.2, 0.1);
   B.prism(F.glass, roof, B.rect(K.x, kz - kd / 2, K.w, kd), ks, K.h, 0.2, 0.7, [[kt, kz], [kr, kz], [kr, kz - kd], [kt, kz - kd]]);
-  const zf = kz + 0.5, e = (a, b, r = 0.55) => B.bar(L.cool, [a[0], a[1], zf], [b[0], b[1], zf], r);
+  const zf = kz + 0.5, e = (a, b, r = 0.36) => B.bar(L.cool, [a[0], a[1], zf], [b[0], b[1], zf], r);
   e([kl, 1], [kl, ks]); e([kl, ks], [kt, K.h]); e([kt, K.h], [kr, K.h]); e([kr, K.h], [kr, 1]);
   const bay = (ks - 14) / 2;
-  for (let i = 0; i < 2; i++) { const y = 14 + i * bay; e([kl, y], [kr, y + bay], 0.4); e([kr, y], [kl, y + bay], 0.4); }
-  e([kl, ks], [kr, K.h - 16], 0.4); e([kt, K.h], [kr, K.h - 16], 0.4); e([kr, 2], [kl + K.w * 0.4, 14], 0.4);
+  for (let i = 0; i < 2; i++) { const y = 14 + i * bay; e([kl, y], [kr, y + bay], 0.26); e([kr, y], [kl, y + bay], 0.26); }
+  e([kl, ks], [kr, K.h - 16], 0.26); e([kt, K.h], [kr, K.h - 16], 0.26); e([kr, 2], [kl + K.w * 0.4, 14], 0.26);
   for (const k of [0.56, 0.68]) B.bar(roof, [kl + K.w * k, K.h, kz - 8], [kl + K.w * k, K.h + 15, kz - 8], 0.28);
 
   // ---------- the rest of the city: five rows, the back ones standing on the hillside ----------
-  const clear = (x, w, z) => kept.every(([kx, kw, kz2]) => Math.abs(x - kx) > kw + w / 2 + 0.5 || z < kz2 - 30);
+  const clear = (x, w, z) => kept.every(([kx, kw, kz2]) => Math.abs(x - kx) > kw + w / 2 + 0.5 || z < kz2 - 30 || z - 20 > kz2);
   for (const [z, w0, w1, h0, h1, base, gap, styles] of [
-    [-447, 10, 26, 5, 15, 1, 1.2, ['shops', 'shops', 'bands', 'flats']],
-    [-458, 9, 22, 12, 27, 1, 1.2, ['bands', 'shops', 'flats', 'glass', 'flats']],
+    [-446, 10, 26, 6, 17, 1, 1.2, ['shops', 'shops', 'bands', 'flats']],
+    [-459, 9, 20, 13, 31, 1, 1.2, ['bands', 'shops', 'flats', 'glass', 'flats']],
     [-478, 9, 19, 20, 42, 1, 1.5, ['flats', 'flats', 'bands', 'shops', 'glass']],
     [-530, 9, 17, 30, 60, 2, 2.5, ['flats', 'flats', 'flats', 'bands']],
     [-600, 8, 14, 38, 66, 12, 5, ['flats']],
@@ -160,7 +160,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
     [-750, 8, 11, 36, 66, 60, 14, ['flats']],
   ]) for (let x = -620; x < 700;) {
     const w = w0 + rng() * (w1 - w0), cx = x + w / 2, cl = 0.72 + 0.56 * fbm(cx * 0.012, z * 0.02, 77, 3);   // clusters of tall blocks
-    const zz = z - rng() * 9, d = 12 + rng() * 10, h = (h0 + rng() * (h1 - h0)) * cl;
+    const zz = z - rng() * 4, d = (z > -470 ? 8 : 12) + rng() * 6, h = (h0 + rng() * (h1 - h0)) * cl;
     if (clear(cx, w, zz)) tower(styles[Math.floor(rng() * styles.length)], cx, zz - d / 2, w, d, base, h);
     x += w + gap * rng() * 2;
   }

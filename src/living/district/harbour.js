@@ -10,13 +10,13 @@ const BX0 = -40, BX1 = 80;             // promenade x span = crossing bounds
 export const QUAY_Z = -34, PROM_Z1 = -20, SHORE_Z = -438;
 // Pier decks [x0, x1, z0, z1] (z0 north end). Near pier from quay; far pier from far shore.
 export const PIERS = {
-  near: [-30, -22, -110, QUAY_Z],
+  near: [-39, -31, -120, QUAY_Z],
   far: [20, 28, SHORE_Z, -330],
 };
-// Ferry berths: centre [x, z] and heading yaw (forward local +x). Hull 44 x 9 m; 4.5 m clear of each pier head.
-export const FERRY = { len: 44, beam: 9 };
+// Ferry berths: centre [x, z] and heading yaw (forward local +x). Hull 41 x 8.4 m; 4.5 m clear of each pier head.
+export const FERRY = { len: 41, beam: 8.4 };
 export const BERTHS = {
-  A: { pos: [-26, PIERS.near[2] - 9], heading: [1, 0] },   // north of near pier head, bow east
+  A: { pos: [-35, PIERS.near[2] - 9], heading: [1, 0] },   // north of near pier head, bow east
   B: { pos: [24, PIERS.far[3] + 9], heading: [-1, 0] },        // south of far pier head, bow west
 };
 
@@ -131,12 +131,12 @@ function waterGlow(THREE, rng, lights, x0, x1, zFar, zNear) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = x0 + (i + 0.5) * mx, z = zNear - (j + 0.5) * mz, far = j / H;
     const swell = 1 + 0.16 * Math.sin(0.09 * z + 3 * Math.sin(0.013 * x)) + 0.1 * Math.sin(1.9 * z + 2.5 * Math.sin(0.23 * x));
-    px.set([(11 + 9 * far) * swell, (17 + 11 * far) * swell, (23 + 12 * far) * swell, 255], (j * W + i) * 4);
+    px.set([(17 + 9 * far) * swell, (26 + 11 * far) * swell, (33 + 12 * far) * swell, 255], (j * W + i) * 4);
   }
   // Viewpoint = middle of the opening_harbour move; fov 39 at 640 rows, eye 19 m: a dash r px below the horizon is EYE / r m away.
   const VX = 52, VZ = -20, FOCAL = 904, EYE = FOCAL * 19;
   for (const [lx, lz, width, rgb, power] of lights) {
-    const start = EYE / (VZ - zFar), end = start + 50 + rng() * 110, wide = 4 + width * 0.2;   // px
+    const start = EYE / (VZ - zFar), end = start + 50 + rng() * 70 + 110 * power, wide = 4 + width * 0.2;   // px
     for (let r = start; r < end;) {
       const thick = 1 + rng() * 2, d0 = EYE / (r + thick), d1 = EYE / r, d = (d0 + d1) / 2;
       const cx = VX + (lx - VX) * d / (VZ - lz) + (rng() - 0.5) * wide * d / FOCAL;

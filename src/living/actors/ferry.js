@@ -7,7 +7,7 @@ import { fbm } from '../district/sky.js';
 
 const ID = 'ferry.0';
 export const DWELL = 6, LEG = 44, PERIOD = 2 * (DWELL + LEG);   // 100 s loop
-const T0 = DWELL + LEG * 0.13;  // t=0: just off the west berth, eastbound, crossing the opening frame left to right
+const T0 = DWELL + LEG * 0.145;  // t=0: just off the west berth, eastbound, crossing the opening frame left to right
 const REACH = 200;              // Bezier handle length: wide swing so the hull clears both piers
 
 const A = BERTHS.A, B = BERTHS.B;
@@ -80,15 +80,15 @@ function inStar(x, y) {
   return inside;
 }
 
-// Double-ended harbour ferry, 44 x 9 m: lofted green hull, open lit lower deck, upper saloon, a wheelhouse at each
+// Double-ended harbour ferry, 41 x 8.4 m: lofted green hull, open lit lower deck, upper saloon, a wheelhouse at each
 // end, black funnel with the star. Waterline at y 0, bow local +x. Passengers stand and sit on both decks.
 export function buildBoat(THREE, rng) {
   const g = new THREE.Group(); g.name = 'ferry.model';
   const mat = (name, color, o) => new THREE.MeshStandardMaterial({ name: 'ferry.' + name, color, roughness: 0.6, metalness: 0, ...o });
   const M = {
-    hull: mat('hull', 0x2c5a44, { roughness: 0.42 }), belt: mat('belt', 0x14281f), white: mat('white', 0x9fb0ae), pale: mat('pale', 0x7f9c98),
+    hull: mat('hull', 0x3f8264, { roughness: 0.42 }), belt: mat('belt', 0x14281f), white: mat('white', 0xc2d2ce), pale: mat('pale', 0x7f9c98),
     deck: mat('deck', 0x3b4440, { roughness: 0.35 }), rail: mat('rail', 0x74827f), wood: mat('wood', 0x3f2219), people: mat('people', 0x15171b, { roughness: 0.9 }),
-    lamp: mat('lamp', 0x202020, { emissive: 0xfff0d0, emissiveIntensity: 5 }), green: mat('green', 0x062014, { emissive: 0x2cffa0, emissiveIntensity: 2 }),
+    lamp: mat('lamp', 0x202020, { emissive: 0xfff0d0, emissiveIntensity: 5 }), green: mat('green', 0x062014, { emissive: 0x2cb890, emissiveIntensity: 0.12 }),
   };
   const box = new THREE.BoxGeometry(1, 1, 1), by = new Map();
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -98,7 +98,7 @@ export function buildBoat(THREE, rng) {
   };
   const b = (m, ...a) => put(box, m, ...a);
   // Hull loft: stations along x; plan narrows to both ends, sheer rises, sides tumble in to the waterline.
-  const H = 22, plan = (x) => (FERRY.beam / 2) * Math.sqrt(Math.max(0, 1 - Math.abs(x / (H + 0.4)) ** 3.2)), sheer = (x) => 2.7 + 1.1 * Math.abs(x / H) ** 2.6;
+  const H = 22, plan = (x) => 4.5 * Math.sqrt(Math.max(0, 1 - Math.abs(x / (H + 0.4)) ** 3.2)), sheer = (x) => 2.7 + 1.1 * Math.abs(x / H) ** 2.6;
   const NS = 40, hp = [], hi = [], dp = [], di = [];
   for (let i = 0; i <= NS; i++) {
     const x = -H + 2 * H * i / NS, w = plan(x) + 0.12, y = sheer(x), rake = Math.sign(x) * 1.6 * Math.abs(x / H) ** 6;
@@ -126,7 +126,7 @@ export function buildBoat(THREE, rng) {
       px.set([c[0] * f * post, c[1] * f * post, c[2] * f * post, 255], (j * N + i) * 4);
     }
     const t = new THREE.DataTexture(px, N, 16); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-    return mat(name, 0x201a14, { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1 });
+    return mat(name, 0x201a14, { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.42 });
   };
   const lower = glow('saloon.lower', 29, 20, [[255, 236, 196], [250, 226, 176], [206, 240, 232], [196, 238, 236], [255, 240, 210]]);
   const upper = glow('saloon.upper', 25, 17, [[240, 190, 120], [226, 168, 96], [244, 206, 146], [196, 140, 82]]);
@@ -174,6 +174,7 @@ export function buildBoat(THREE, rng) {
   const side = mat('funnel', 0xffffff, { map: starMap, emissive: 0xffffff, emissiveMap: starMap, emissiveIntensity: 0.22 }), cap = mat('cap', 0x0c0e10);
   const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.75, 4.4, 28), [side, cap, cap]); funnel.name = 'ferry.funnel';
   funnel.position.set(-0.6, 11.3, 0); g.add(funnel);
+  g.scale.setScalar(FERRY.len / 44);   // drawn at 44 m
   return g;
 }
 
@@ -186,7 +187,7 @@ export function createView(THREE, district, tapeMeta) {
   const boat = new THREE.Group(); root.add(boat);        // bob/pitch/roll
   const model = buildBoat(THREE, rng); boat.add(model);
   // Quiet traffic by the far shore: a sister boat lying off and a dark lighter with one lamp.
-  const [fx] = survey(1060, 433, -384), far = model.clone(); far.name = 'ferry.moored'; far.scale.setScalar(0.62); far.position.set(fx, 0, -384); group.add(far);
+  const [fx] = survey(1060, 433, -384), far = model.clone(); far.name = 'ferry.moored'; far.scale.setScalar(0.6); far.position.set(fx, 0, -384); group.add(far);
   const [lx] = survey(160, 431, -396), lighter = new THREE.Group(); lighter.name = 'lighter'; lighter.position.set(lx, 0, -396); group.add(lighter);
   const dark = std(0x15191b, { roughness: 0.8 }), lamp = std(0x101010, { emissive: 0xffc890, emissiveIntensity: 2.5 });
   for (const [m, x, y, z, sx, sy, sz] of [[dark, 0, 0.8, 0, 34, 2.8, 8], [dark, 11, 3.6, 0, 7, 3.4, 5], [lamp, 11, 4.4, 2.6, 5, 0.8, 0.1], [lamp, -14, 3.4, 0, 0.5, 0.5, 0.5]]) { const b = new THREE.Mesh(box, m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); lighter.add(b); }

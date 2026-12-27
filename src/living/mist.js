@@ -1,0 +1,27 @@
+// Harbour mist for the live view: the same analytic height mist the Blender render uses (mist_group in
+// sandbox/living/blender_living.py), patched into three's fog chunks so every fogged material gets it on top of the
+// scene's linear fog, which it takes over from beyond 400 m. air: thin everywhere, denser low down. bank: the cloud sitting on the hills north of the city.
+export const MIST = { density: 0.0007, height: 150, bank: 0.0055, bankFrom: -490, bankHeight: 105, low: [0.048, 0.076, 0.096], high: [0.026, 0.046, 0.065] };
+
+const f = (v) => Number(v).toFixed(6), v3 = (c) => `vec3(${c.map(f).join(', ')})`;
+export function installMist(THREE, m = MIST) {
+  const C = THREE.ShaderChunk;
+  C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vMistPos;');
+  C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvMistPos = ( inverse( viewMatrix ) * mvPosition ).xyz;');
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', `varying float vFogDepth;
+	varying vec3 vMistPos;
+	float mistMean( float h0, float h1, float H ) { float d = h1 - h0; d = ( d < 0.0 ? - 1.0 : 1.0 ) * max( abs( d ), 0.05 ); return ( exp( - h0 / H ) - exp( - ( h0 + d ) / H ) ) * H / d; }
+	float mistNoise( vec3 p ) { return 0.5 + 0.25 * sin( p.x + 2.1 * sin( p.y * 0.7 + p.z ) ) + 0.25 * sin( 2.3 * p.y + 1.7 * sin( p.x * 0.9 ) ); }`);
+  C.fog_fragment = C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * ( 1.0 - smoothstep( 400.0, 600.0, vFogDepth ) ) );
+	{
+		float mL = distance( vMistPos, cameraPosition ), h1 = max( vMistPos.y, 0.0 ), h0 = max( cameraPosition.y, 0.0 );
+		float t0 = clamp( ( cameraPosition.z - ( ${f(m.bankFrom)} ) ) / max( cameraPosition.z - vMistPos.z, 0.1 ), 0.0, 1.0 );
+		float tau = mL * ${f(m.density)} * mistMean( h0, h1, ${f(m.height)} )
+			+ mL * ( 1.0 - t0 ) * ${f(m.bank)} * mistMean( mix( h0, h1, t0 ), h1, ${f(m.bankHeight)} ) * ( 0.4 + 1.4 * mistNoise( vMistPos * vec3( 0.012, 0.03, 0.008 ) ) );
+		vec3 mistC = mix( ${v3(m.low)}, ${v3(m.high)}, smoothstep( 50.0, 260.0, h1 ) );
+		#ifdef TONE_MAPPING
+			mistC = toneMapping( mistC );
+		#endif
+		gl_FragColor.rgb = mix( gl_FragColor.rgb, linearToOutputTexel( vec4( mistC, 1.0 ) ).rgb, 1.0 - exp( - tau ) );
+	}`);
+}

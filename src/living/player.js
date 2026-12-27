@@ -17,6 +17,9 @@ import { parseTodStart, lightingAt } from './sim/time-of-day.js';
 import { addShotKey, shotFromCamera, shotKeyFromCamera } from './camera/shot-authoring.js';
 import { PAL, HEMI_I, MOON_I, STREET_I, FOG_NEAR, FOG_FAR, FOG_MIN_FAR } from './lighting.js';
 
+import { installMist } from './mist.js';
+installMist(THREE); // before any material compiles
+
 const params = new URLSearchParams(location.search);
 const FREE = params.get('free') === '1';
 const PROCEDURAL = params.get('procedural') !== '0';

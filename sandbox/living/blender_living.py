@@ -229,7 +229,7 @@ def mist_group(a):
     return g
 
 
-MIST = {"density": 0.0005, "height": 150.0, "shafts": 0.35, "bank": 0.004, "bankFrom": 500.0, "bankHeight": 80.0,
+MIST = {"density": 0.0007, "height": 150.0, "shafts": 0.35, "bank": 0.0055, "bankFrom": 490.0, "bankHeight": 105.0,
         "drift": [0.35, 2.0], "low": [0.048, 0.076, 0.096], "high": [0.026, 0.046, 0.065], "colorHeights": [50.0, 260.0]}
 
 
