@@ -2,6 +2,25 @@
 
 Written 2026-12-15 against `main` @ 4d7fed2. Paths marked **(pending)** were not on `main` at writing time. Verify status with `git log --oneline -40` and `gh release list`.
 
+## The goal (Ronnie, 2026-12-27)
+
+**One persistent 3D world that can be walked through later, with people doing things in it.**
+Each shot is a camera filming that world. Flat per-shot drawings, or a 3D backdrop pasted into a 2D
+frame, are not what is wanted. [`rebuild/`](rebuild/README.md) works that way, so do not extend it;
+use it only as a reference for framing and colour against the original video.
+
+### Proposed plan (not started: wait for Ronnie's yes)
+
+Pick: keep `src/living/` (three.js sim and tape) as the world, and use Blender as the camera that films it.
+It already has a crossing, shop street, harbour, walking people, tram, traffic, rain, a free camera in the
+browser and a Blender export. A Blender-only world would restart the simulation and lose the browser viewer.
+
+1. Run the living world and set up the original's first four camera views as shot files in it.
+2. Add what those shots need: matching skyline and ferry, umbrella crowd with the red umbrella, the map
+   held by a child, a tram interior with the old man at its window.
+3. Add street-level walking to the viewer.
+4. Film the shots in Blender from the same world and tape, with rain, haze and glass.
+
 ## 1. Vision
 
 Films are camera shots / pan-throughs through a **persistent simulated 3D world** (people moving, physics, weather), re-renderable later at higher resolution — instead of one-off video generation.

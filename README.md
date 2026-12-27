@@ -2,6 +2,13 @@
 
 **Resuming work? Start at [RESUME.md](RESUME.md).**
 
+## The goal (Ronnie, 2026-12-27)
+
+**One persistent 3D world that can be walked through later, with people doing things in it.**
+Each shot is a camera filming that world. Flat per-shot drawings, or a 3D backdrop pasted into a 2D
+frame, are not what is wanted. [`rebuild/`](rebuild/README.md) works that way, so do not extend it;
+use it only as a reference for framing and colour against the original video.
+
 ## The original video we are matching
 
 **[`reference/original-gold-video.mp4`](reference/original-gold-video.mp4)** is the
