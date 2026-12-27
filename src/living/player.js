@@ -58,11 +58,14 @@ const camera = new THREE.PerspectiveCamera(40, W / H, 0.05, 900);
 camera.position.set(14, 6, 10);
 
 // Districts (L2 crossing + harbour) merged via district/merge.js when present; else crossing alone.
-const [crossingMod, harbourMod, farMod, lampsMod, mergeMod] = await Promise.all(
-  ['./district/crossing.js', './district/harbour.js', './district/far.js', './district/streetlights.js', './district/merge.js'].map(tryImport));
-const parts = [crossingMod, harbourMod, farMod, lampsMod].filter(Boolean).map((m) => m.buildDistrict(THREE, { seed: SEED }));
+// The places (district/places.js) are not in record.mjs: the tapes, and so the shots' walkers, do not depend on them.
+const [crossingMod, harbourMod, farMod, lampsMod, mergeMod, placesMod, localsMod] = await Promise.all(
+  ['crossing', 'harbour', 'far', 'streetlights', 'merge', 'places', 'locals'].map((n) => tryImport(`./district/${n}.js`)));
+const parts = [crossingMod, harbourMod, farMod, lampsMod, ...(placesMod?.PLACES ?? [])].filter(Boolean).map((m) => m.buildDistrict(THREE, { seed: SEED }));
 const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(THREE, ...parts) : parts[0] ?? null;
 if (district) scene.add(district.group);
+const locals = district?.locals?.length && localsMod ? localsMod.createLocals(THREE, district.locals) : null;
+if (locals) scene.add(locals.group);
 
 // Night mood lights; neon spill only if the district carries no lights of its own.
 const hemi = new THREE.HemisphereLight(PAL.sky, PAL.ground, HEMI_I);
@@ -153,6 +156,7 @@ const hud = document.getElementById('hud');
 function setTime(t) {
   curT = Math.min(duration, Math.max(0, +t || 0));
   const state = reader ? reader.at(curT) : new Map();
+  locals?.update(curT);
   district?.update?.(curT); // closed-form water/ferris wheel, seek-safe
   // Camera first: views (rain) cull and fade by distance from it.
   let cam = null;
