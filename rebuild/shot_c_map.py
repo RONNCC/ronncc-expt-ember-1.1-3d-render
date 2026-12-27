@@ -16,7 +16,7 @@ KEYS = [(13.5, 1.87, 923, 292, 3.0, 0.9), (14.5, 1.565, 787, 281, 2.4, 0.92), (1
 # small camera corrections measured against the reference: film time, scale, shift x, shift y
 TRIM = [(13.67, 0.954, 4.0, 6.8), (14.5, 0.98, 1.4, 0.0), (15.33, 0.98, 2.6, -2.6), (16.5, 1.03, 4.0, -4.0),
         (17.17, 1.016, -2.6, -8.0), (18.0, 0.994, -14.8, -4.0), (19.17, 1.016, 1.4, -1.4)]
-INK = (38, 34, 32)
+INK = (50, 46, 44)
 
 
 def P(x, y):
@@ -194,18 +194,18 @@ def drawing():
     for text, x0, x1, y0, y1, xh in (('Twelve', 219, 424, 130, 153, 28), ('steps', 447, 620, 150, 158, 27),
                                      ('from', 657, 788, 163, 167, 29), ('the', 817, 915, 165, 169, 26),
                                      ('sea', 932, 1030, 176, 173, 27)):
-        word(pen, text, x0, x1, y0, y1, xh, 6.2)
-    word(pen, "Daddy's", 409, 535, 210, 214, 16, 4.0)
-    word(pen, 'shop', 549, 620, 215, 219, 16, 4.0)
+        word(pen, text, x0, x1, y0, y1, xh, 5.0)
+    word(pen, "Daddy's", 409, 535, 210, 214, 16, 3.3)
+    word(pen, 'shop', 549, 620, 215, 219, 16, 3.3)
     pen.stroke([(639, 209), (655, 221), (642, 232)], 2.4)
     pen.stroke([(652, 229), (560, 243)], 1.8)
     pen.stroke([(576, 233), (559, 243), (575, 249)], 1.8)
     for text, x0, x1, y0, y1, xh in (('Under', 398, 584, 488, 493, 32), ('the', 621, 701, 478, 484, 27),
                                      ('big', 733, 810, 490, 493, 28), ('tree', 851, 964, 480, 497, 26)):
-        word(pen, text, x0, x1, y0, y1, xh, 6.2)
-    word(pen, 'Mei,', 886, 993, 556, 572, 22, 4.4)
-    word(pen, 'age', 1006, 1070, 568, 564, 19, 4.4)
-    word(pen, '7', 1090, 1112, 561, 558, 25, 4.4)
+        word(pen, text, x0, x1, y0, y1, xh, 5.0)
+    word(pen, 'Mei,', 886, 993, 556, 572, 22, 3.6)
+    word(pen, 'age', 1006, 1070, 568, 564, 19, 3.6)
+    word(pen, '7', 1090, 1112, 561, 558, 25, 3.6)
     # twelve footprints and the cross
     for i, (x, y) in enumerate(FOOT):
         turn = np.arctan2(FOOT[min(i + 2, 11)][1] - FOOT[max(i - 2, 0)][1], FOOT[min(i + 2, 11)][0] - FOOT[max(i - 2, 0)][0])
@@ -285,6 +285,11 @@ def paper():
         d = ((x - x0) * -uy + (y - y0) * ux) / length + noise(w, h, 40, 40, 219) * 3
         fade = np.clip(np.minimum(along, length - along) / 40, 0, 1) * k
         sheet += ((np.exp(-((d - 3) / 3.5) ** 2) * 24 - np.exp(-((d + 3) / 4.5) ** 2) * 30) * fade)[..., None]
+    for d, span in ((x - (355 - 25 * (y / 640)), 1.0), (x - (631 - 9 * (y / 640)), 1.0), (x - (889 + 17 * (y / 640)), 1.0),
+                    (y - (305 + 50 * ((x - 70) / 1110)), 0.9)):
+        d = d + noise(w, h, 24, 24, 221) * 1.1                                  # the sharp line along each fold
+        worn_fold = np.clip(0.55 + 0.8 * fbm(w, h, 70, 70, 223, 3), 0, 1)
+        sheet += (np.exp(-(d / 1.3) ** 2) * 30 * span * worn_fold - np.exp(-((d + 2.6) / 1.5) ** 2) * 26 * span)[..., None]
     # the drawing soaks into the paper grain
     art = np.asarray(drawing()).astype(np.float32)
     tooth = np.clip(0.88 + noise(w, h, 4, 4, 209) * 0.22, 0, 1)

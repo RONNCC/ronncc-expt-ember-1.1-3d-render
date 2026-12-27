@@ -236,6 +236,12 @@ class Umbrellas:
         size = max(4, int(round(sprite.width * rad / 300)))
         sp = sprite.resize((size, size), Image.LANCZOS if size < 500 else Image.BICUBIC).rotate(-angle, Image.BICUBIC)
         frame_im.paste(sp, (int(round(sx - size / 2)), int(round(sy - size / 2))), sp)
+        warmth = float(np.clip(1 - sx / 620, 0, 1))
+        if warmth > 0.03:                                    # shop light catches the side that faces it
+            alpha = np.asarray(sp.getchannel('A'), np.float32) / 255
+            ramp = np.clip(0.62 - (np.arange(size, dtype=np.float32) / size), 0, 1)[None, :] * 1.6
+            tint = Image.fromarray((alpha * ramp * warmth * 120).astype(np.uint8))
+            frame_im.paste((236, 160, 84), (int(round(sx - size / 2)), int(round(sy - size / 2))), tint)
 
     def frame(self, f):
         t = (self.start + f) / 30.0
@@ -263,6 +269,10 @@ class Umbrellas:
             bob = np.sin(t * 5.2 + ph)
             self.person(im, sx + z * bob * 2.5, sy, rad * z, sprite, th + 7 * np.sin(t * 1.3 + ph), t * 5.2 + ph)
         self.person(im, rx + z * np.sin(t * 5.0) * 2.0, ry, 93 * z, self.red, th + 4 * np.sin(t * 1.1), t * 5.0)
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        edge = np.clip((((xx - 620) / 640) ** 2 + ((yy - 320) / 360) ** 2 - 0.32) * 1.3, 0, 1)
+        soft = im.filter(ImageFilter.GaussianBlur(2.6))
+        im = Image.composite(soft, im, Image.fromarray((edge * 255).astype(np.uint8)))
         out = np.asarray(im, np.float32).copy()
         # falling rain, seen from above: short streaks pointing away from the middle
         rain = Image.new('L', (W, H), 0)
