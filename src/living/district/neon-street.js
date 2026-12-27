@@ -99,10 +99,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   sign('廣發辦館', CX - 0.1, 4.75, Z + 1.05, 0.55, 2.55, '#0f6a3c', '#e9f6ea', { vertical: true, k: 1.15, halo: 0xbfffdc, ho: 0.3 });
   sign('KWONG FAT', CX - 0.1, 3.28, Z + 1.05, 0.55, 0.3, '#e9f6ea', '#0f5a36', { k: 0.9 });
   // red neon blade
-  sign('星輝戲院', CX + 4.1, 4.5, Z + 1.1, 0.74, 2.8, '#ff6a48', '#2a0402', { vertical: true, k: 1.7, halo: 0xff2a10, ho: 0.75 });
+  sign('星輝戲院', CX + 4.1, 4.5, Z + 1.1, 0.74, 2.8, '#ff6a48', '#2a0402', { vertical: true, k: 1.7, halo: 0xff2a10, ho: 0.45 });
   sign('CINEMA', CX + 4.1, 2.92, Z + 1.12, 0.74, 0.26, '#ffffff', '#8a0f06', { k: 1.1 });
   // white hardware blade and green foot
-  sign('日昌五金', CX + 4.86, 4.15, Z + 0.95, 0.4, 2.0, '#8c1f10', '#efeee2', { vertical: true, k: 1.0, halo: 0xfff6e0, ho: 0.18 });
+  sign('日昌五金', CX + 4.86, 4.15, Z + 0.95, 0.4, 2.0, '#8c1f10', '#efeee2', { vertical: true, k: 1.0, halo: 0xfff6e0, ho: 0.07 });
   sign('WO KEE', CX + 4.86, 2.98, Z + 0.95, 0.4, 0.22, '#eaf4e0', '#1c4a2c', { k: 0.8 });
   sign('和記五金', CX + 4.85, 2.42, Z + 0.45, 1.05, 0.27, '#f4b84a', '#17140e', { k: 0.9 });
   sign('明珠冰室', CX + 6.35, 2.55, Z + 0.9, 1.15, 0.38, '#2a2a22', '#f6f4e8', { k: 1.1, halo: 0xfff4da, ho: 0.15 });
@@ -123,12 +123,17 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   sign('售票處', CX + 2.1, 1.82, Z + 0.45, 0.6, 0.2, '#ffd0b0', '#7a1408', { k: 0.9 });
   for (const x of [1.45, 2.95]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), amber); m.position.set(CX + x, 1.55, Z + 0.4); group.add(m); }
 
+  for (const x of [-6.3, -3.55, -1.4, 0.45, 3.95, 6.45]) box(wallB, CX + x, 1.15, Z + 0.5, 0.3, 2.3, 0.3); // piers between shops
+  for (const [x, y, c] of [[-2.9, 1.5, 0xffb060], [-1.9, 1.62, 0x7fe0c8], [0.1, 1.45, 0xffd9a0], [4.5, 1.55, 0x9fe8d8], [5.7, 1.4, 0xff9a50], [-5.6, 1.5, 0xffc070]]) {
+    box(glow(c, 0.9), CX + x, y, Z + 0.36, 0.5 + r() * 0.4, 0.1, 0.03); // shop strip lights
+  }
+
   // ---------- shoppers under umbrellas on the pavement ----------
   const cyl = (mat, x, y, z, r0, r1, h) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10), mat); m.position.set(x, y, z); group.add(m); return m; };
   const coats = [0x14201f, 0x23262c, 0x2a1c18, 0x173028, 0x30302a].map((c) => std(c));
   const skin = std(0x6a4a38), canopy = [0x10181c, 0x1a2226, 0x25282e, 0x122420].map((c) => std(c, { roughness: 0.35, metalness: 0.2 }));
-  for (let i = 0; i < 17; i++) {
-    const x = CX - 3.5 + i * 0.55 + (r() - 0.5) * 0.4, z = Z + 1.2 + r() * 1.9, h = 0.9 + r() * 0.1, coat = coats[Math.floor(r() * coats.length)];
+  for (let i = 0; i < 26; i++) {
+    const x = CX - 4.5 + (i % 17) * 0.6 + (r() - 0.5) * 0.4, z = Z + 1.2 + r() * 1.9, h = 0.9 + r() * 0.1, coat = coats[Math.floor(r() * coats.length)];
     for (const s of [-0.08, 0.08]) cyl(coat, x + s, 0.33, z, 0.065, 0.055, 0.66);
     cyl(coat, x, 0.66 + h * 0.32, z, 0.13, 0.19, h * 0.66);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), skin); head.position.set(x, 0.66 + h * 0.82, z); group.add(head);

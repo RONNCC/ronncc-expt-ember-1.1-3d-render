@@ -1058,8 +1058,8 @@ export function createView(THREE, district, meta) {
         }
         if (openView) { // sash head and sill rail, seen from inside
           box(g, L - 0.3, 0.07, 0.03, woodDark, 0, y + h / 2 - 0.02, -(W / 2 - 0.02));
-          const sill = box(g, L - 0.3, 0.055, 0.07, woodDark, 0, y - h / 2 + 0.12, -(W / 2 - 0.03)); sill.rotation.z = 0.012;
-          box(g, L - 0.3, 0.008, 0.074, std(0x6a5a3c, { roughness: 0.35, metalness: 0.5 }), 0, y - h / 2 + 0.152, -(W / 2 - 0.03)).rotation.z = 0.012;
+          const sill = box(g, L - 0.3, 0.05, 0.07, woodDark, 0, y - h / 2 + 0.055, -(W / 2 - 0.03)); sill.rotation.z = 0.035;
+          box(g, L - 0.3, 0.008, 0.074, std(0x6a5a3c, { roughness: 0.35, metalness: 0.5 }), 0, y - h / 2 + 0.085, -(W / 2 - 0.03)).rotation.z = 0.035;
         }
       }
     }
