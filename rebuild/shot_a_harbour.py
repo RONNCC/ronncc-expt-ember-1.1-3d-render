@@ -252,6 +252,11 @@ def shore():
         x, y = r.uniform(-OX, W + OX), r.uniform(418, 427)
         c = rgb(['#fff3d6', '#ffb45e', '#e6f4ff', '#ffd58a', '#ff6a4a'][r.integers(5)])
         dot(d, x, y, r.uniform(0.7, 1.9), c + (255,))
+    for _ in range(150):                                   # hot lamps along the sea wall
+        x = r.uniform(-OX, W + OX)
+        y = r.normal(421, 2.2)
+        c = rgb(['#fff6e0', '#ffffff', '#ffc06a', '#ffdf9e'][r.integers(4)])
+        dot(d, x, y, r.uniform(1.0, 2.3), c + (255,))
     # the red wheel and a red sign
     cx, cy = 588, 397
     for k in range(12):
@@ -388,6 +393,10 @@ class Harbour:
         world += glow[..., None] * np.array([16, 10, 3], np.float32)
         lit = np.clip((ys - 300) / 40, 0, 1) * np.clip((WATER - ys) / 6 + 1, 0, 1)
         world *= 1 + (lit * np.clip((world.max(axis=2) - 120) / 80, 0, 1) * 0.22)[..., None]
+        district = fbm(CW, CH, 90, 46, 87, 3)                        # warm and cool patches across the city
+        inside = (np.clip((ys - 268) / 40, 0, 1) * np.clip((WATER - ys) / 10, 0, 1))[..., None]
+        world += inside * np.clip(district, -0.6, 0.6)[..., None] * np.array([34, 4, -14], np.float32)
+        world *= 1 + inside * np.clip(fbm(CW, CH, 34, 60, 89, 3), -0.6, 0.6)[..., None] * 0.34
         self.city = bloom(world, 150, 6, 0.7)
         # reflection source: the city flipped about the waterline, stretched downwards
         wl = WATER + OY
