@@ -41,11 +41,18 @@ def finish(arr, f):
     return np.clip(arr + grain[..., None], 0, 255).astype(np.uint8)
 
 
+# per-shot colour grade (gain, offset per channel), fitted to the reference's tone levels
+GRADE = {Harbour: ((0.872, 0.878, 0.844), (8.5, 11.0, 14.9)), Umbrellas: ((1.0, 1.0, 1.0), (3.0, 4.0, 4.0)),
+         Map: ((1.019, 0.945, 0.932), (9.0, 14.4, 14.7)), Street: ((1.034, 0.948, 0.962), (2.5, 5.3, 2.0))}
+
+
 def frame(f):
     cls, local = locate(f)
     if cls not in _built:
         _built[cls] = cls()
-    return finish(_built[cls].frame(local), f)
+    gain, off = GRADE[cls]
+    out = finish(_built[cls].frame(local), f) * np.array(gain, np.float32) + np.array(off, np.float32)
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
 def main():

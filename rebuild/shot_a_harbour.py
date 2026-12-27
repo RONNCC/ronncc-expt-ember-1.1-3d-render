@@ -459,8 +459,8 @@ class Harbour:
         broken = np.clip(np.sin(yy2 * 1.25 - t * 6 + np.sin(xx2 * 0.09) * 2.4) * 1.4 + 0.25, 0, 1)
         world[y0:y1, x0:x1] += (below * broken)[..., None] * np.array([78, 76, 60], np.float32)
         # camera: slow pan right and down with a slight push in
-        z = 1 + 0.02 * u
-        px, py = 52 * u, 15 * u
+        z = 1.0
+        px, py = 49 * u, 19 * u
         data = (1 / z, 0, OX + px + 640 * (1 - 1 / z), 0, 1 / z, OY + py + 320 * (1 - 1 / z))
         im = Image.fromarray(np.clip(world, 0, 255).astype(np.uint8))
         out = np.asarray(im.transform((W, H), Image.AFFINE, data, Image.BICUBIC), np.float32).copy()

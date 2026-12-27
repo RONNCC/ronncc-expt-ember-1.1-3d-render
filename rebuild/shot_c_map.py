@@ -13,6 +13,9 @@ CW, CH = (X1 - X0) * S, (Y1 - Y0) * S
 KEYS = [(13.5, 1.87, 923, 292, 3.0, 0.9), (14.5, 1.565, 787, 281, 2.4, 0.92), (15.5, 1.32, 662, 275, 1.6, 0.94),
         (16.0, 1.12, 592, 279, 1.0, 0.96), (17.0, 1.035, 544, 285, 0.5, 0.98), (19.0, 1.0, 515, 277, 0.0, 1.0),
         (19.5, 0.965, 514, 285, -0.2, 1.0)]
+# small camera corrections measured against the reference: film time, scale, shift x, shift y
+TRIM = [(13.67, 0.954, 4.0, 6.8), (14.5, 0.98, 1.4, 0.0), (15.33, 0.98, 2.6, -2.6), (16.5, 1.03, 4.0, -4.0),
+        (17.17, 1.016, -2.6, -8.0), (18.0, 0.994, -14.8, -4.0), (19.17, 1.016, 1.4, -1.4)]
 INK = (38, 34, 32)
 
 
@@ -311,6 +314,8 @@ class Map:
         t = (self.start + f) / 30.0
         ts = [k[0] for k in KEYS]
         z, cx, cy, tilt, sq = (np.interp(t, ts, [k[i] for k in KEYS]) for i in (1, 2, 3, 4, 5))
+        s, tx, ty = (np.interp(t, [k[0] for k in TRIM], [k[i] for k in TRIM]) for i in (1, 2, 3))
+        z, cx, cy = z * s, W / 2 + s * (cx - W / 2) + tx, H / 2 + s * (cy - H / 2) + ty
         a = np.deg2rad(tilt)
         ux, uy = np.cos(a) / z * S, np.sin(a) / z * S
         vx, vy = -np.sin(a) / (z * sq) * S, np.cos(a) / (z * sq) * S
