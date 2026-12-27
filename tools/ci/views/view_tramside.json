@@ -1,0 +1,11 @@
+{
+  "name": "view_tramside",
+  "like": "opening_tram",
+  "t0": 19.5,
+  "t1": 20,
+  "fps": 30,
+  "res": [1280, 640],
+  "interp": "linear",
+  "keys": [{"t": 19.5, "pos": [0, 0, 0], "target": [0, 0, 0], "fov": 55}],
+  "follow": {"actorId": "tram0", "offset": [7, 2.2, -9], "lookOffset": [0, 2, 0], "window": 0.0667}
+}
