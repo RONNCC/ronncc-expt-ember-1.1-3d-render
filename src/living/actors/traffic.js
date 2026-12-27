@@ -790,6 +790,128 @@ export function createView(THREE, district, meta) {
     return { g, wheels, glbWheels, brakeMat, variant, sheen, drops, liner, cab, pools };
   }
 
+  // The grey-haired woman at the upper-deck window (seen over the shoulder by opening_tram): head with ear,
+  // nose and spectacle arm, a layered bob of individual strands, neck, and a quilted coat with shoulders and collar.
+  // Built once; local +x is her front, +z her right. Deterministic (own mulberry32 stream).
+  function windowRider() {
+    const rider = new THREE.Group(); rider.name = 'tram.windowRider';
+    let st = 0x5eed; const r = () => { st = (st + 0x6d2b79f5) | 0; let t = Math.imul(st ^ (st >>> 15), 1 | st); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const skin = std(0x8a6350, { roughness: 0.6, metalness: 0 }), coat = std(0x27484f, { roughness: 0.82, metalness: 0, emissive: 0x08161c, emissiveIntensity: 0.7 }), coatD = std(0x172c32, { roughness: 0.95, metalness: 0 });
+    const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); rider.add(m); return m; };
+    const HC = new THREE.Vector3(0.02, 0.56, 0), RAD = new THREE.Vector3(0.094, 0.11, 0.087);
+    const ball = new THREE.SphereGeometry(1, 28, 20);
+    add(ball, skin, HC.x, HC.y, HC.z, RAD.x, RAD.y, RAD.z);
+    add(ball, skin, HC.x + 0.052, HC.y - 0.05, 0, 0.042, 0.052, 0.05); // jaw and chin
+    add(ball, skin, HC.x + 0.096, HC.y - 0.012, 0, 0.016, 0.022, 0.012); // nose
+    add(new THREE.CylinderGeometry(0.04, 0.05, 0.13, 16), skin, 0.014, 0.45, 0); // neck
+    for (const sz of [-1, 1]) { // ears: rim and lobe
+      const rim = add(new THREE.TorusGeometry(0.019, 0.0065, 8, 18), skin, HC.x - 0.004, HC.y - 0.018, sz * 0.09, 0.85, 1.25, 1);
+      rim.rotation.y = sz * 0.25;
+      add(ball, skin, HC.x - 0.003, HC.y - 0.02, sz * 0.087, 0.012, 0.018, 0.004);
+      const arm = add(new THREE.BoxGeometry(0.09, 0.0035, 0.002), std(0x1a1410, { metalness: 0.6, roughness: 0.3 }), HC.x + 0.04, HC.y + 0.004, sz * 0.096);
+      arm.rotation.z = 0.06; // spectacle arm
+    }
+    // under-cap so no skin shows between strands
+    const cap = add(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), std(0x50555c, { roughness: 1, metalness: 0 }), HC.x - 0.004, HC.y + 0.002, 0, RAD.x * 1.04, RAD.y * 1.04, RAD.z * 1.05);
+    cap.rotation.z = 0.5;
+    // strands: roots over the scalp, combed from the parting down and back, ends lifting off at jaw and nape
+    const shades = [0x5e6878, 0x7c889a, 0x99a6b8, 0xb6c3d3, 0xd4e0ec].map((c) => std(c, { roughness: 0.42, metalness: 0.12, side: THREE.DoubleSide }));
+    const buf = shades.map(() => ({ pos: [], idx: [] }));
+    const v = (x, y, z) => new THREE.Vector3(x, y, z);
+    const surf = (p, lift) => { // push p to the ellipsoid shell at HC, `lift` metres out
+      const d = v((p.x - HC.x) / RAD.x, (p.y - HC.y) / RAD.y, (p.z - HC.z) / RAD.z).normalize();
+      const n = v(d.x / RAD.x, d.y / RAD.y, d.z / RAD.z).normalize();
+      return { p: v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z).addScaledVector(n, lift), n };
+    };
+    const tube = (pts, rad, b) => {
+      const base = b.pos.length / 3;
+      for (let i = 0; i < pts.length; i++) {
+        const t = v(0, 0, 0).subVectors(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize();
+        const a = v(0, 1, 0).cross(t); if (a.lengthSq() < 1e-6) a.set(1, 0, 0); a.normalize();
+        const c = v(0, 0, 0).crossVectors(t, a);
+        const rr = rad * (1 - 0.75 * (i / (pts.length - 1)) ** 2);
+        for (let k = 0; k < 3; k++) {
+          const an = (k / 3) * Math.PI * 2;
+          b.pos.push(pts[i].x + (a.x * Math.cos(an) + c.x * Math.sin(an)) * rr, pts[i].y + (a.y * Math.cos(an) + c.y * Math.sin(an)) * rr, pts[i].z + (a.z * Math.cos(an) + c.z * Math.sin(an)) * rr);
+        }
+      }
+      for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 3; k++) {
+        const p0 = base + i * 3 + k, p1 = base + i * 3 + ((k + 1) % 3);
+        b.idx.push(p0, p1, p0 + 3, p1, p1 + 3, p0 + 3);
+      }
+    };
+    // locks give clumped, combed structure: each strand follows its lock's phase, shade and lift
+    const locks = [];
+    for (let i = 0; i < 150; i++) {
+      let d;
+      do { d = v(r() * 2 - 1, r() * 1.55 - 0.55, r() * 2 - 1).normalize(); } while ((d.x > 0.3 && d.y < 0.62) || d.y < -0.42);
+      locks.push({ d, shade: Math.min(4, Math.max(0, Math.floor(1 + r() * 3 + (d.y > 0.5 ? 0.8 : 0) + (r() < 0.12 ? 1.5 : 0) - (r() < 0.15 ? 1.5 : 0)))), lift: 0.004 + r() * 0.014, wave: r() * 6.28, sweep: 0.45 + r() * 0.55 });
+    }
+    for (const L0 of locks) for (let j = 0; j < 36; j++) {
+      const jit = v(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.3);
+      const d = L0.d.clone().add(jit).normalize();
+      if ((d.x > 0.38 && d.y < 0.6) || d.y < -0.45) continue;
+      let p = v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z);
+      const lift = L0.lift * (0.5 + r()), len = 0.085 + r() * 0.07, seg = 10, end = 0.47 + r() * 0.045;
+      const pts = [];
+      const dir = v(0, 0, 0);
+      for (let i = 0; i <= seg; i++) {
+        const u = i / seg;
+        const q = surf(p, 0.001 + lift * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.62) + (u > 0.75 ? (u - 0.75) * 0.03 * r() : 0));
+        const wob = Math.sin(u * 9 + L0.wave) * 0.0022 * u;
+        pts.push(q.p.clone().add(v(wob * q.n.z, 0, -wob * q.n.x)));
+        // comb direction: down and back, away from the parting on her right
+        dir.set(-L0.sweep, -0.75 - u * 0.7, (p.z - HC.z > 0.028 ? 0.7 : -0.22));
+        dir.addScaledVector(q.n, -dir.dot(q.n)).normalize();
+        p = p.clone().addScaledVector(dir, len / seg);
+        if (p.y < end) break;
+      }
+      if (pts.length > 2) tube(pts, 0.00072, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.2 ? 1 : r() < 0.25 ? -1 : 0)))]);
+    }
+    // fly-aways around the crown and nape catch the rim light
+    for (let j = 0; j < 140; j++) {
+      const d = v(r() * 1.4 - 1, r() * 1.3 - 0.3, r() * 2 - 1).normalize();
+      let p = surf(v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z), 0.012).p;
+      const vel = v(d.x * 0.5 - 0.5, d.y * 0.5 - 0.5, d.z * 0.5), pts = [p.clone()];
+      for (let i = 0; i < 5; i++) { vel.y -= 0.18; p = p.clone().addScaledVector(vel.clone().normalize(), 0.008); pts.push(p); }
+      tube(pts, 0.00042, buf[2 + Math.floor(r() * 3)]);
+    }
+    buf.forEach((b, i) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+      geo.setIndex(b.idx); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, shades[i]); m.name = `rider.hair${i}`; rider.add(m);
+    });
+    // coat: shoulders and back as one creased shell, upturned collar, sleeves
+    const wrinkle = (geo, amp) => {
+      const a = geo.attributes.position, n = geo.attributes.normal;
+      for (let i = 0; i < a.count; i++) {
+        const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
+        const k = amp * (Math.sin(x * 61 + y * 37) * Math.sin(z * 53 - y * 41) + 0.6 * Math.sin(y * 97 + z * 29) * Math.sin(x * 43 + z * 71));
+        a.setXYZ(i, x + n.getX(i) * k, y + n.getY(i) * k, z + n.getZ(i) * k);
+      }
+      geo.computeVertexNormals(); return geo;
+    };
+    const prof = [[0.001, 0.0], [0.17, 0.0], [0.155, 0.16], [0.175, 0.28], [0.17, 0.345], [0.135, 0.39], [0.08, 0.425], [0.052, 0.445]].map(([x, y]) => new THREE.Vector2(x, y));
+    const torso = new THREE.LatheGeometry(prof, 72); torso.computeVertexNormals();
+    add(wrinkle(torso, 0.0045), coat, -0.005, 0.0, 0, 0.72, 1, 1.22);
+    for (const sz of [-1, 1]) {
+      const sh = add(wrinkle(new THREE.SphereGeometry(0.072, 32, 22), 0.0035), coat, -0.008, 0.335, sz * 0.15, 0.95, 0.9, 1.25);
+      sh.rotation.x = sz * 0.35;
+      const arm = add(wrinkle(new THREE.CapsuleGeometry(0.052, 0.2, 6, 24), 0.003), coat, 0.012, 0.21, sz * 0.205);
+      arm.rotation.x = sz * -0.12;
+    }
+    const collar = add(wrinkle(new THREE.CylinderGeometry(0.056, 0.082, 0.052, 40, 4, true), 0.002), std(0x2f545c, { roughness: 0.85, metalness: 0, side: THREE.DoubleSide, emissive: 0x0a1a20, emissiveIntensity: 0.7 }), 0.004, 0.447, 0, 0.95, 1, 1.12);
+    collar.rotation.z = -0.12;
+    for (const sz of [-1, 1]) { // collar points falling over the shoulders, with a stitched edge
+      const flap = add(new THREE.BoxGeometry(0.085, 0.012, 0.075), coat, -0.018, 0.418, sz * 0.085);
+      flap.rotation.set(sz * 0.55, sz * 0.5, 0.05);
+      add(new THREE.BoxGeometry(0.004, 0.33, 0.004), coatD, -0.125, 0.2, sz * 0.06); // back seam
+    }
+    box(rider, 0.36, 0.1, 0.24, coat, 0.17, 0.05, 0); // thighs
+    return rider;
+  }
+
   // Tram exterior copy-adapted from src/world3d/tram3d.js (hero tram body, legacy film set):
   // cream/green double-decker, glazed upper/lower bands, cab, bogies; plus north-side doors.
   function buildTram() {
@@ -797,11 +919,13 @@ export function createView(THREE, district, meta) {
     const cream = std(0xd8cdb2, { roughness: 0.55, metalness: 0.08 }), green = std(0x2e5a44, { roughness: 0.55, metalness: 0.08 });
     const darkTrim = std(0x22332c, { roughness: 0.7, metalness: 0.08 }), roofMat = std(0x4a4a42, { roughness: 0.8 });
     const tGlass = new THREE.MeshStandardMaterial({ color: 0xa8c8d0, transparent: true, opacity: 0.25, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false, alphaMap: radialMask(64) });
+    const clearGlass = tGlass.clone(); clearGlass.opacity = 0.08;
     const cabGlass = new THREE.MeshStandardMaterial({ color: 0xa8c8d0, transparent: true, opacity: 0.25, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false, alphaMap: radialMask(64, 1.0) });
     // lit saloon behind glass, three warmth levels so the window band is not one flat cream
     const lit = (c, i) => new THREE.MeshStandardMaterial({ color: 0x302418, emissive: c, emissiveIntensity: i });
     const warmA = lit(0xffc880, 0.6), warmB = lit(0xffab5a, 0.45), warmC = lit(0xffe2ac, 0.85);
     const warmMats = [warmA, warmB, warmC];
+    const woodDark = std(0x141a18, { roughness: 0.45, metalness: 0.2 });
     // interior depth: one dark warm gradient pane over the lit saloon, opaque at the sill and
     // fading to nothing at the top of the glass, so each window falls off smoothly instead of
     // being one emissive panel (one material for every window, no extra lights)
@@ -883,7 +1007,7 @@ export function createView(THREE, district, meta) {
       const map = new THREE.DataTexture(data, N, N);
       Object.assign(map, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
       map.repeat.x = (L - 0.24) / 0.8;
-      return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+      return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
     })();
     // Bevelled double-decker body: rounded corner pillars, arched barrel roof, moldings, framed windows.
     box(g, L - 0.12, 0.18, W - 0.08, darkTrim, 0, 0.95, 0);
@@ -903,12 +1027,13 @@ export function createView(THREE, district, meta) {
       box(g, L - 0.1, 0.04, 0.04, darkTrim, 0, 0.96, sd * (W / 2 + 0.06));
       for (const [y, h] of [[2.05, 0.8], [3.35, 0.8]]) {
         const upper = y > 2.7; // real see-through room (the opening_tram camera sits in it): no fake panels
-        const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), tGlass); p.position.set(0, y, sd * (W / 2 + 0.01)); if (sd < 0) p.rotation.y = Math.PI; g.add(p);
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), upper && sd < 0 ? clearGlass : tGlass); p.position.set(0, y, sd * (W / 2 + 0.01)); if (sd < 0) p.rotation.y = Math.PI; g.add(p);
         if (upper) { const wet = new THREE.Mesh(p.geometry, rainMat); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
         // recessed dark window sill/lintel + horizontal hopper transom bar
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y - h / 2 - 0.01, sd * (W / 2 + 0.025));
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y + h / 2 + 0.01, sd * (W / 2 + 0.025));
-        box(g, L - 0.24, 0.03, 0.045, cream, 0, y + h * 0.18, sd * (W / 2 + 0.02));
+        const openView = upper && sd < 0; // the window the opening shot looks through: dark frames, no transom
+        if (!openView) box(g, L - 0.24, 0.03, 0.045, cream, 0, y + h * 0.18, sd * (W / 2 + 0.02));
         if (!upper) {
           const gp = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), gradMat); gp.position.set(0, y, sd * (W / 2 - 0.305)); if (sd < 0) gp.rotation.y = Math.PI; g.add(gp);
           const room = new THREE.PlaneGeometry(L - 0.6, h), ruv = room.attributes.uv;
@@ -923,7 +1048,19 @@ export function createView(THREE, district, meta) {
           const bay = sd > 0 ? i : 9 - i;
           passenger(-L / 2 + 0.2 + (bay + 0.5) * (L - 0.4) / 10, y - h / 2 + 0.02, sd * (W / 2 - 0.18), sd > 0 ? -0.6 : Math.PI + 0.6, k * 1.35, lean, hair, tone);
         }
-        for (let i = 0; i <= 10; i++) box(g, 0.09, h + 0.04, 0.08, cream, -L / 2 + 0.2 + i * (L - 0.4) / 10, y, sd * (W / 2 + 0.015));
+        for (let i = 0; i <= 10; i++) {
+          const x = -L / 2 + 0.2 + i * (L - 0.4) / 10 + (openView ? 0.272 : 0);
+          if (openView) { // teak-dark post inside, the cream livery only on the outer face
+            if (i === 10) continue;
+            box(g, 0.042, h + 0.04, 0.075, woodDark, x, y, sd * (W / 2 + 0.012));
+            box(g, 0.038, h + 0.04, 0.008, cream, x, y, sd * (W / 2 + 0.056));
+          } else box(g, 0.09, h + 0.04, 0.08, cream, x, y, sd * (W / 2 + 0.015));
+        }
+        if (openView) { // sash head and sill rail, seen from inside
+          box(g, L - 0.3, 0.07, 0.03, woodDark, 0, y + h / 2 - 0.02, -(W / 2 - 0.02));
+          const sill = box(g, L - 0.3, 0.055, 0.07, woodDark, 0, y - h / 2 + 0.12, -(W / 2 - 0.03)); sill.rotation.z = 0.012;
+          box(g, L - 0.3, 0.008, 0.074, std(0x6a5a3c, { roughness: 0.35, metalness: 0.5 }), 0, y - h / 2 + 0.152, -(W / 2 - 0.03)).rotation.z = 0.012;
+        }
       }
     }
     // lit lower saloon behind glass, recessed inward so 3D passengers sit inside the alcove
@@ -933,7 +1070,7 @@ export function createView(THREE, district, meta) {
     // seats and poles along the north windows, and a grey-haired rider seen from behind
     box(g, L - 0.3, 0.04, W - 0.2, std(0x9a8a72, { roughness: 0.9, emissive: 0x6b4a24, emissiveIntensity: 0.6 }), 0, 3.99, 0);
     const lamp = new THREE.PointLight(0xffd9a0, 2.2, 5, 2); lamp.position.set(0.4, 3.85, 0.1); g.add(lamp);
-    const benchMat = std(0x7a4a35, { roughness: 0.8 }), poleMat = std(0xb0a890, { roughness: 0.35, metalness: 0.7 });
+    const benchMat = std(0x35251f, { roughness: 0.8 }), poleMat = std(0xb0a890, { roughness: 0.35, metalness: 0.7 });
     const SEAT_Y = 2.86; // cushion top; floor top is 2.66 (low seat: the deck has only 1.36 m headroom)
     for (const x of [-1.59, -0.53, 0.53, 1.59]) {
       box(g, 0.06, 0.12, 0.5, darkTrim, x, 2.72, -1.1);
@@ -943,15 +1080,7 @@ export function createView(THREE, district, meta) {
     for (const x of [-2.12, 0.53]) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.31, 8), poleMat); pole.position.set(x, 3.315, -0.72); g.add(pole);
     }
-    const rider = new THREE.Group(); rider.name = 'tram.windowRider';
-    rider.position.set(-0.53, SEAT_Y, -1.08); rider.rotation.y = Math.PI - 0.5; g.add(rider); // local +x = her front
-    const coat = std(0x22383a, { roughness: 0.98 }), skin = std(0x9a7a62, { roughness: 0.85 }), greyHair = std(0xaab0b8, { roughness: 1 });
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.17, 4, 12), coat); torso.position.y = 0.23; torso.scale.set(0.8, 1, 1.1);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 14), skin); head.position.set(0.02, 0.56, 0); head.scale.set(0.92, 1.12, 0.98);
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.113, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.68), greyHair); hair.position.set(-0.008, 0.575, 0); hair.rotation.z = 0.45; hair.scale.set(0.97, 1.1, 1);
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), greyHair); bun.position.set(-0.1, 0.62, 0);
-    rider.add(torso, head, hair, bun);
-    box(rider, 0.36, 0.1, 0.24, coat, 0.17, 0.05, 0); // thighs
+    const rider = windowRider(); rider.position.set(-0.515, SEAT_Y - 0.008, -1.08); rider.scale.setScalar(1.04); rider.rotation.y = Math.PI - 0.5; g.add(rider); // local +x = her front
     for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W - 0.18, cream, x, 2.5, 0);
     // arched barrel roof (rounded crown + bevelled eaves)
     box(g, L + 0.18, 0.16, W + 0.18, roofMat, 0, 4.10, 0);

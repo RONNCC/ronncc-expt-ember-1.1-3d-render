@@ -29,8 +29,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, ...o });
   const glow = (color, k, base = 0x050505) => std(base, { emissive: color, emissiveIntensity: k });
   const box = (mat, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); group.add(m); return m; };
-  const wallA = std(0x1d2a2b), wallB = std(0x242c2a), ledge = std(0x39443f), iron = std(0x10181a, { roughness: 0.6, metalness: 0.4 });
-  const dim = glow(0x1c2a2c, 1.0), teal = glow(0x4f9a90, 0.55), warm = glow(0xd68a3a, 0.55), amber = glow(0xffb14a, 1.4), off = std(0x0a1214, { roughness: 0.3 });
+  const wallA = std(0x2b4143, { emissive: 0x0b181c, emissiveIntensity: 1 }), wallB = std(0x34423f, { emissive: 0x0d1a1c, emissiveIntensity: 1 }), ledge = std(0x4c5c57, { emissive: 0x0a1416, emissiveIntensity: 1 }), iron = std(0x10181a, { roughness: 0.6, metalness: 0.4 });
+  const dim = glow(0x2b4448, 1.0), teal = glow(0x4f9a90, 0.55), warm = glow(0xd68a3a, 0.55), amber = glow(0xffb14a, 1.4), off = std(0x0a1214, { roughness: 0.3 });
 
   // ---------- facade wall: two slightly different bays so it does not read as one slab ----------
   box(wallA, CX - 3.8, 5.0, Z + 0.1, 7.6, 10, 0.3);
@@ -92,11 +92,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   sign('廣發辦館', CX - 0.1, 4.75, Z + 1.05, 0.55, 2.55, '#0f6a3c', '#e9f6ea', { vertical: true, k: 1.15, halo: 0xbfffdc, ho: 0.3 });
   sign('KWONG FAT', CX - 0.1, 3.28, Z + 1.05, 0.55, 0.3, '#e9f6ea', '#0f5a36', { k: 0.9 });
   // red neon blade
-  sign('星輝戲院', CX + 4.2, 4.5, Z + 1.1, 0.74, 2.8, '#ffb3a0', '#c31608', { vertical: true, k: 1.6, halo: 0xff2a10, ho: 0.75 });
-  sign('CINEMA', CX + 4.2, 2.92, Z + 1.12, 0.74, 0.26, '#ffffff', '#8a0f06', { k: 1.1 });
+  sign('星輝戲院', CX + 4.1, 4.5, Z + 1.1, 0.74, 2.8, '#ff9a84', '#9a0c04', { vertical: true, k: 1.25, halo: 0xff2a10, ho: 0.75 });
+  sign('CINEMA', CX + 4.1, 2.92, Z + 1.12, 0.74, 0.26, '#ffffff', '#8a0f06', { k: 1.1 });
   // white hardware blade and green foot
-  sign('日昌五金', CX + 5.45, 4.15, Z + 0.95, 0.4, 2.0, '#8c1f10', '#efeee2', { vertical: true, k: 1.0, halo: 0xfff6e0, ho: 0.18 });
-  sign('WO KEE', CX + 5.45, 2.98, Z + 0.95, 0.4, 0.22, '#eaf4e0', '#1c4a2c', { k: 0.8 });
+  sign('日昌五金', CX + 4.86, 4.15, Z + 0.95, 0.4, 2.0, '#8c1f10', '#efeee2', { vertical: true, k: 1.0, halo: 0xfff6e0, ho: 0.18 });
+  sign('WO KEE', CX + 4.86, 2.98, Z + 0.95, 0.4, 0.22, '#eaf4e0', '#1c4a2c', { k: 0.8 });
   sign('和記五金', CX + 4.85, 2.42, Z + 0.45, 1.05, 0.27, '#f4b84a', '#17140e', { k: 0.9 });
   sign('明珠冰室', CX + 6.35, 2.55, Z + 0.9, 1.15, 0.38, '#2a2a22', '#f6f4e8', { k: 1.1, halo: 0xfff4da, ho: 0.15 });
   sign('永順押', CX - 5.4, 3.9, Z + 0.95, 0.6, 1.9, '#ffd9a0', '#7a120a', { vertical: true, k: 1.1, halo: 0xff5030, ho: 0.25 });
@@ -107,7 +107,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const a = box(m, CX + x, y, Z + 0.8, w, 0.06, 1.05); a.rotation.x = 0.28;
     box(m, CX + x, y - 0.24, Z + 1.3, w, 0.18, 0.03);
   }
-  const mouth = glow(0x6a4420, 0.35), mouthCool = glow(0x20383a, 0.5);
+  const mouth = glow(0x8a5a2a, 0.6), mouthCool = glow(0x2e5456, 0.7);
   for (const [x, w, m] of [[-5.2, 2.2, mouthCool], [-2.5, 1.9, mouth], [-0.45, 1.7, mouthCool], [2.2, 2.3, mouth], [5.0, 2.1, mouthCool], [7.4, 1.8, mouth]]) {
     box(m, CX + x, 0.95, Z + 0.27, w, 1.9, 0.03);
     for (let i = 0; i < 6; i++) box(std(0x141a1a), CX + x - w / 2 + 0.2 + r() * (w - 0.4), 0.25 + r() * 0.9, Z + 0.34, 0.12 + r() * 0.22, 0.2 + r() * 0.5, 0.1); // stock
@@ -132,10 +132,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     }
   }
   // ---------- street lamp with a sodium globe ----------
-  cyl(iron, CX + 2.0, 2.3, Z + 1.7, 0.04, 0.055, 4.6);
-  box(iron, CX + 2.65, 4.62, Z + 1.7, 1.4, 0.05, 0.05);
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), glow(0xffa030, 5)); globe.position.set(CX + 3.4, 4.56, Z + 1.7); group.add(globe);
-  bloom(CX + 3.4, 4.56, Z + 1.85, 1.5, 1.1, 0xffa030, 0.8);
+  cyl(iron, CX + 1.75, 2.42, Z + 1.7, 0.04, 0.055, 4.84);
+  box(iron, CX + 2.4, 4.9, Z + 1.7, 1.35, 0.045, 0.045).rotation.z = 0.04;
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), glow(0xffa030, 5)); globe.position.set(CX + 3.0, 4.85, Z + 1.7); group.add(globe);
+  bloom(CX + 3.0, 4.85, Z + 1.85, 1.5, 1.1, 0xffa030, 0.8);
   // overhead wires and a drain pipe
   for (const [y, z, tilt] of [[4.9, Z + 2.4, 0.03], [5.35, Z + 1.9, -0.045], [3.95, Z + 2.9, 0.015]]) box(iron, CX, y, z, 17, 0.012, 0.012).rotation.z = tilt;
   for (const x of [-3.05, 3.85]) cyl(iron, CX + x, 4.6, Z + 0.42, 0.045, 0.045, 9.2);
