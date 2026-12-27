@@ -5,7 +5,8 @@
 //   yaw   radians, 0 faces +z, PI/2 faces +x (same as rotation.y)
 //   act   one of ACTS
 
-export const ACTS = [];
+export const ACTS = ['stand', 'talk', 'phone', 'smoke', 'sit', 'sit_talk', 'sit_read', 'eat', 'cook', 'serve', 'sweep', 'fish', 'lean', 'crouch',
+  'mend', 'play_board', 'carry', 'push_cart', 'stroll', 'umbrella', 'taichi', 'wave'];
 
 export function createLocals(THREE, list) {
   const group = new THREE.Group(); group.name = 'locals';
