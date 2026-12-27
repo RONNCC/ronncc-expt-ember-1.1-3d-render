@@ -815,7 +815,7 @@ export function createView(THREE, district, meta) {
     const cap = add(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), std(0x50555c, { roughness: 1, metalness: 0 }), HC.x - 0.004, HC.y + 0.002, 0, RAD.x * 1.04, RAD.y * 1.04, RAD.z * 1.05);
     cap.rotation.z = 0.5;
     // strands: roots over the scalp, combed from the parting down and back, ends lifting off at jaw and nape
-    const shades = [0x5e6878, 0x7c889a, 0x99a6b8, 0xb6c3d3, 0xd4e0ec].map((c) => std(c, { roughness: 0.42, metalness: 0.12, side: THREE.DoubleSide }));
+    const shades = [0x454e5c, 0x586272, 0x6c7788, 0x84909f, 0xa3afbc].map((c) => std(c, { roughness: 0.6, metalness: 0.08, side: THREE.DoubleSide }));
     const buf = shades.map(() => ({ pos: [], idx: [] }));
     const v = (x, y, z) => new THREE.Vector3(x, y, z);
     const surf = (p, lift) => { // push p to the ellipsoid shell at HC, `lift` metres out
@@ -866,7 +866,7 @@ export function createView(THREE, district, meta) {
         p = p.clone().addScaledVector(dir, len / seg);
         if (p.y < end) break;
       }
-      if (pts.length > 2) tube(pts, 0.00072, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.2 ? 1 : r() < 0.25 ? -1 : 0)))]);
+      if (pts.length > 2) tube(pts, 0.00095, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.2 ? 1 : r() < 0.25 ? -1 : 0)))]);
     }
     // fly-aways around the crown and nape catch the rim light
     for (let j = 0; j < 140; j++) {
@@ -919,7 +919,6 @@ export function createView(THREE, district, meta) {
     const cream = std(0xd8cdb2, { roughness: 0.55, metalness: 0.08 }), green = std(0x2e5a44, { roughness: 0.55, metalness: 0.08 });
     const darkTrim = std(0x22332c, { roughness: 0.7, metalness: 0.08 }), roofMat = std(0x4a4a42, { roughness: 0.8 });
     const tGlass = new THREE.MeshStandardMaterial({ color: 0xa8c8d0, transparent: true, opacity: 0.25, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false, alphaMap: radialMask(64) });
-    const clearGlass = tGlass.clone(); clearGlass.opacity = 0.08;
     const cabGlass = new THREE.MeshStandardMaterial({ color: 0xa8c8d0, transparent: true, opacity: 0.25, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false, alphaMap: radialMask(64, 1.0) });
     // lit saloon behind glass, three warmth levels so the window band is not one flat cream
     const lit = (c, i) => new THREE.MeshStandardMaterial({ color: 0x302418, emissive: c, emissiveIntensity: i });
@@ -1027,12 +1026,12 @@ export function createView(THREE, district, meta) {
       box(g, L - 0.1, 0.04, 0.04, darkTrim, 0, 0.96, sd * (W / 2 + 0.06));
       for (const [y, h] of [[2.05, 0.8], [3.35, 0.8]]) {
         const upper = y > 2.7; // real see-through room (the opening_tram camera sits in it): no fake panels
-        const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), upper && sd < 0 ? clearGlass : tGlass); p.position.set(0, y, sd * (W / 2 + 0.01)); if (sd < 0) p.rotation.y = Math.PI; g.add(p);
+        const openView = upper && sd < 0; // the window the opening shot looks through: dark frames, no transom
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), tGlass); p.position.set(0, y, sd * (W / 2 + 0.01)); if (sd < 0) p.rotation.y = Math.PI; if (!openView) g.add(p); // the viewed window is wound down: rain film only
         if (upper) { const wet = new THREE.Mesh(p.geometry, rainMat); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
         // recessed dark window sill/lintel + horizontal hopper transom bar
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y - h / 2 - 0.01, sd * (W / 2 + 0.025));
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y + h / 2 + 0.01, sd * (W / 2 + 0.025));
-        const openView = upper && sd < 0; // the window the opening shot looks through: dark frames, no transom
         if (!openView) box(g, L - 0.24, 0.03, 0.045, cream, 0, y + h * 0.18, sd * (W / 2 + 0.02));
         if (!upper) {
           const gp = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), gradMat); gp.position.set(0, y, sd * (W / 2 - 0.305)); if (sd < 0) gp.rotation.y = Math.PI; g.add(gp);
