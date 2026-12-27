@@ -93,8 +93,8 @@ export function drawMap(ctx, k, shape) {
       const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 14));
       for (let j = 0; j < n; j++) {
         const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n;
-        blot(x, y, 34 + rnd() * 40, '96,74,40', 0.13 + rnd() * 0.12);
-        if (rnd() < 0.3) blot(x + (rnd() - 0.5) * 24, y + (rnd() - 0.5) * 24, 6 + rnd() * 12, '74,52,28', 0.22 + rnd() * 0.25);
+        blot(x, y, 34 + rnd() * 40, '104,86,54', 0.09 + rnd() * 0.1);
+        if (rnd() < 0.3) blot(x + (rnd() - 0.5) * 24, y + (rnd() - 0.5) * 24, 6 + rnd() * 12, '86,66,40', 0.16 + rnd() * 0.2);
       }
     }
   }
@@ -110,7 +110,7 @@ export function drawMap(ctx, k, shape) {
   }
 
   // the sea: pale blue scribbles, the coast, and a little river mouth
-  for (let i = 0; i < 26; i++) blot(100 + rnd() * 220, 250 + rnd() * 200, 40 + rnd() * 60, '112,146,160', 0.12, 0.45);
+  for (let i = 0; i < 26; i++) blot(100 + rnd() * 220, 250 + rnd() * 200, 40 + rnd() * 60, '122,142,150', 0.1, 0.45);
   for (let row = 0; row < 17; row++) {
     const y = 226 + row * 14.5;
     let x = 62 + rnd() * 26;
@@ -119,13 +119,13 @@ export function drawMap(ctx, k, shape) {
       const len = 24 + rnd() * 60;
       const pts = [];
       for (let u = 0; u <= len; u += 9) pts.push([x + u, y + Math.sin(u * 0.19 + row) * 3.2 + (rnd() - 0.5) * 2]);
-      if (pts.length > 1) stroke(pts, 1.7 + rnd() * 1.2, `rgba(84,112,124,${0.35 + rnd() * 0.35})`, 1);
+      if (pts.length > 1) stroke(pts, 1.7 + rnd() * 1.2, `rgba(104,116,116,${0.28 + rnd() * 0.3})`, 1);
       x += len + 5 + rnd() * 26;
     }
   }
   const coast = [[350, 196], [345, 218], [326, 240], [300, 262], [283, 292], [286, 318], [312, 336], [345, 350], [372, 366], [382, 384], [372, 402], [345, 420], [325, 446], [318, 470], [304, 497]];
-  stroke(coast.map(([x, y]) => [x - 9, y + 1]), 6, 'rgba(116,150,164,0.45)', 2);
-  stroke(coast, 3.6, '#4a5f68', 2.4);
+  stroke(coast.map(([x, y]) => [x - 9, y + 1]), 6, 'rgba(128,146,150,0.4)', 2);
+  stroke(coast, 3, '#66726f', 2.4);
   stroke([[56, 436], [96, 428], [128, 434], [156, 452], [188, 470], [204, 492], [236, 506], [256, 526], [262, 558], [252, 598]], 2.4, 'rgba(96,112,110,0.7)', 5);
 
   // the junk: two ribbed red sails and a dark hull
@@ -160,7 +160,7 @@ export function drawMap(ctx, k, shape) {
   ridge([[548, 246], [574, 236], [604, 250], [634, 264], [672, 259], [702, 262], [728, 254], [750, 256], [762, 270]]);
 
   // Daddy's shop: three little houses, red roofs, a clock
-  const ink = '#2f2a24', red = '#8a3f30';
+  const ink = '#4a433a', red = '#8a4a3a';
   const house = (x0, x1, top, bot, apex) => {
     poly([[x0, top], [x1, top], [x1, bot], [x0, bot]], 'rgba(226,218,196,0.95)');
     stroke([[x0, top], [x0 + 1, bot], [x1, bot + 1], [x1 - 1, top]], 2.3, ink);
@@ -203,7 +203,7 @@ export function drawMap(ctx, k, shape) {
     const t = rnd() * Math.PI * 2, l = 4 + rnd() * 9;
     const shade = y > 268 ? 0 : 14;
     stroke([[x, y], [x + Math.cos(t) * l, y + Math.sin(t) * l]], 2.1,
-      `rgba(${52 + shade + rnd() * 34 | 0},${74 + shade + rnd() * 36 | 0},${40 + rnd() * 20 | 0},0.8)`, 2);
+      `rgba(${72 + shade + rnd() * 34 | 0},${86 + shade + rnd() * 34 | 0},${56 + rnd() * 20 | 0},0.72)`, 2);
   }
   for (const [x, y0, y1] of [[836, 280, 340], [853, 286, 312], [871, 296, 372], [953, 298, 352], [966, 294, 330], [990, 284, 346]]) stroke([[x, y0], [x + 2, y1]], 1.5, 'rgba(84,62,44,0.8)', 1.6);
 
@@ -226,7 +226,7 @@ export function drawMap(ctx, k, shape) {
       const bx = x0 + u * sx, by = y0 + (y1 - y0) * (u / total) + (rnd() - 0.5) * cap * 0.14;
       const size = cap * (0.93 + rnd() * 0.14), lean = (rnd() - 0.5) * 0.14 + (y1 - y0) / (x1 - x0);
       for (const s of strokes) {
-        stroke(s.map(([gx, gy]) => [bx + gx * sx, by - gy * size + gx * sx * lean]), width * 0.82, 'rgba(48,40,32,0.9)', width * 0.3);
+        stroke(s.map(([gx, gy]) => [bx + gx * sx, by - gy * size + gx * sx * lean]), width * 0.72, 'rgba(62,54,44,0.86)', width * 0.3);
       }
       u += adv + gap;
     }
