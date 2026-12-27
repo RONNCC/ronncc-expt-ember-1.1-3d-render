@@ -226,7 +226,7 @@ export function drawMap(ctx, k, shape) {
       const bx = x0 + u * sx, by = y0 + (y1 - y0) * (u / total) + (rnd() - 0.5) * cap * 0.14;
       const size = cap * (0.93 + rnd() * 0.14), lean = (rnd() - 0.5) * 0.14 + (y1 - y0) / (x1 - x0);
       for (const s of strokes) {
-        stroke(s.map(([gx, gy]) => [bx + gx * sx, by - gy * size + gx * sx * lean]), width, 'rgba(38,33,28,0.94)', width * 0.34);
+        stroke(s.map(([gx, gy]) => [bx + gx * sx, by - gy * size + gx * sx * lean]), width * 0.82, 'rgba(48,40,32,0.9)', width * 0.3);
       }
       u += adv + gap;
     }

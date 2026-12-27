@@ -117,7 +117,7 @@ export function buildChildMap(THREE) {
   const std = (name, color, o) => new THREE.MeshStandardMaterial({ name: `childMap.${name}`, color, roughness: 0.9, ...o });
   const teal = std('teal', 0x1e3438), skin = std('skin', 0xc99674), hair = std('hair', 0x17110d),
     wood = std('wood', 0x3a2418), metal = std('metal', 0x2e3436, { roughness: 0.5, metalness: 0.6 }),
-    cloth = std('cloth', 0x17262d, { roughness: 1.0 }), stitch = std('stitch', 0x6f6748),
+    cloth = std('cloth', 0x2a414c, { roughness: 1.0 }), stitch = std('stitch', 0x6f6748),
     glow = std('glow', 0xfff2cc, { emissive: 0xffd98a, emissiveIntensity: 2.4, roughness: 0.4 });
   const add = (geo, mat, x = 0, y = 0, z = 0, name = mat.name) => {
     const m = new THREE.Mesh(geo, mat); m.name = name; m.position.set(x, y, z);
