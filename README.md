@@ -9,6 +9,8 @@ Each shot is a camera filming that world. Flat per-shot drawings, or a 3D backdr
 frame, are not what is wanted. [`rebuild/`](rebuild/README.md) works that way, so do not extend it;
 use it only as a reference for framing and colour against the original video.
 
+**Handoff, what exists and what to do next: [RESUME.md](RESUME.md).**
+
 ## The original video we are matching
 
 **[`reference/original-gold-video.mp4`](reference/original-gold-video.mp4)** is the

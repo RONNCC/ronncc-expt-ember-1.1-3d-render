@@ -9,7 +9,7 @@ The sound is synthesised by `sound.py` (no audio from the reference is used).
 | A harbour | 0 - 6.27 | `shot_a_harbour.py` |
 | B crossing from above | 6.27 - 13.5 | `shot_b_umbrellas.py` |
 | C child's map | 13.5 - 19.5 | `shot_c_map.py` |
-| D street behind an old man | 19.5 - 20 | `shot_d_street.py` |
+| D street behind a grey-haired person | 19.5 - 20 | `shot_d_street.py` |
 
 `PUBLISH`: change this file on `duet/rebuild` to render on GitHub and put `rebuild-first20s.mp4` on the release.
 

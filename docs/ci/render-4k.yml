@@ -1,0 +1,113 @@
+name: render-4k
+
+# Full film: the seven EDL segments at 3840x1920 in chunks of 30 frames or fewer, joined into one mp4.
+# Round 5: first release cars and framing.
+on:
+  push:
+    branches: [duet/render-4k]
+    paths: ['.github/workflows/render-4k.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: '00', shot: m2_wide_establish, t0: 14, t1: 15 }
+          - { id: '01', shot: m2_wide_establish, t0: 15, t1: 16 }
+          - { id: '02', shot: m2_wide_establish, t0: 16, t1: 17 }
+          - { id: '03', shot: m2_stopline_low, t0: 17, t1: 18 }
+          - { id: '04', shot: m2_stopline_low, t0: 18, t1: 19 }
+          - { id: '05', shot: m2_stopline_low, t0: 19, t1: 19.5 }
+          - { id: '06', shot: m2_driver_view, t0: 19.5, t1: 20.5 }
+          - { id: '07', shot: m2_driver_view, t0: 20.5, t1: 21.5 }
+          - { id: '08', shot: m2_driver_view, t0: 21.5, t1: 22 }
+          - { id: '09', shot: m2_hero_follow, t0: 22, t1: 23 }
+          - { id: '10', shot: m2_hero_follow, t0: 23, t1: 24 }
+          - { id: '11', shot: m2_hero_follow, t0: 24, t1: 25 }
+          - { id: '12', shot: m2_tram_tele, t0: 25, t1: 26 }
+          - { id: '13', shot: m2_tram_tele, t0: 26, t1: 27 }
+          - { id: '14', shot: m2_low_reverse, t0: 27, t1: 28 }
+          - { id: '15', shot: m2_low_reverse, t0: 28, t1: 29 }
+          - { id: '16', shot: m2_low_reverse, t0: 29, t1: 30 }
+          - { id: '17', shot: m2_low_reverse, t0: 30, t1: 30.5 }
+          - { id: '18', shot: shopfront_dolly, t0: 34, t1: 35 }
+          - { id: '19', shot: shopfront_dolly, t0: 35, t1: 36 }
+          - { id: '20', shot: shopfront_dolly, t0: 36, t1: 37 }
+          - { id: '21', shot: shopfront_dolly, t0: 37, t1: 37.5 }
+    defaults:
+      run:
+        working-directory: src/living
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-dejavu-core
+      - run: node record.mjs --out out/m1 && sha256sum out/m1.tape.bin
+      - run: node render-shot.mjs --shot ${{ matrix.shot }} --t0 ${{ matrix.t0 }} --t1 ${{ matrix.t1 }} --res 3840x1920 --tape ./out/m1 --chrome /usr/bin/google-chrome --out out/c
+      - run: mkdir -p out/u && cp out/c/${{ matrix.shot }}/${{ matrix.shot }}.mp4 out/u/${{ matrix.id }}.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.id }}
+          path: src/living/out/u
+          retention-days: 3
+
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src/living
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node record.mjs --out out/m1
+      - name: Shot checks
+        run: node qa/check-shot.mjs $(node -e 'for (const s of JSON.parse(require("fs").readFileSync("edits/m2.json")).segments) console.log("shots/"+s.shot+".json")') --tape out/m1
+
+  join:
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/u
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+      - name: Join, check and save
+        run: |
+          mkdir -p film
+          for f in "$RUNNER_TEMP"/u/*.mp4; do echo "file '$f'"; done > "$RUNNER_TEMP/list.txt"
+          ffmpeg -loglevel error -f concat -safe 0 -i "$RUNNER_TEMP/list.txt" -c copy film/m2.mp4
+          frames=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 film/m2.mp4 | tr -d ,)
+          echo "FILM frames=$frames bytes=$(stat -c %s film/m2.mp4) chunks=$(wc -l < "$RUNNER_TEMP/list.txt")"
+          test "$frames" = 600
+          n=0
+          for t in 1.5 4.25 6.75 9.5 12 14.75 18.25; do ffmpeg -loglevel error -ss $t -i film/m2.mp4 -frames:v 1 -vf scale=960:480 "$RUNNER_TEMP/s$n.png"; n=$((n+1)); done
+          cp "$RUNNER_TEMP/s6.png" "$RUNNER_TEMP/s7.png"
+          ffmpeg -loglevel error -i "$RUNNER_TEMP/s%d.png" -vf tile=2x4 -frames:v 1 -q:v 3 film/sheet.jpg
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f film
+          git commit -m "film: m2 cut at 3840x1920, 600 frames"
+          git push origin HEAD:duet/film-r5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m2-film
+          path: film
+          retention-days: 14
