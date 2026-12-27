@@ -68,14 +68,28 @@ The earlier production todo below is historical and is not the current task list
 
 ### Where the draft differs from the original
 
-SSIM per shot, after a video-level `gamma=1.45` on frames 0–584 only:
-harbour 0.239, crossing 0.230, map 0.151, tram 0.145. Open gaps, biggest first:
+SSIM per shot of the rendered draft, after a video-level `gamma=1.45` on frames 0–584 only:
+harbour 0.239, crossing 0.230, map 0.151, tram 0.145.
 
-- The render itself is much darker than the original. Fix exposure and lights in
-  Blender instead of grading the video.
-- Harbour atmosphere (haze, city glow, ferry detail) and wet-street reflections.
-- Noise: the preview used 2 samples with no denoiser.
-- Draft is 480×240 and silent; the shot files ask for 1280×640.
+The draft videos and comparison images are on the pre-release
+[`opening20-2026-12-27`](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/opening20-2026-12-27).
+`opening20-final-sound.mp4` has the sound from `rebuild/sound.py` muxed in (synthesised,
+no original audio; `sound.write(path)`, then ffmpeg `-c:v copy -c:a aac -shortest`).
+
+**Exposure, changed after the draft was rendered:** `sandbox/blender/shots/opening_{harbour,crossing,map}.json`
+set it per shot (2.96, 4.725, 2.47; was 1.25). Checked on one frame each (90, 290, 480;
+4 samples), mean RGB render vs original: harbour 68,85,95 vs 68,84,94; crossing
+58,58,53 vs 69,64,56; map 153,146,123 vs 132,130,113. The 600 frames have **not** been
+re-rendered with it; drop the video gamma when you do. The file name must be the full
+shot name (`blender_living.py` sets the shot key), and tram has no override.
+
+Open gaps, biggest first:
+
+- Harbour at the new exposure: mountains are washed pale and the fog reads as a hard white
+  band. Fix in scene lighting and fog, not with exposure. Also haze, city glow, ferry detail
+  and wet-street reflections.
+- Noise: the preview used 2 samples with no denoiser (`still` mode denoises; `clip` does not).
+- Draft is 480×240; the shot files ask for 1280×640.
 - Figures and umbrellas are simple shapes.
 
 ### Historical todo (2026-12-15)
