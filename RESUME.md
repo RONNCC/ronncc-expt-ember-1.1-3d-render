@@ -29,6 +29,10 @@ appends one line to [`docs/climb-log.tsv`](docs/climb-log.tsv). The same code gi
 Outputs in `out/climb/`: `labelled/generated-left_original-right_sheet.png`, `score.txt` (SSIM, pixel error,
 colour offset), `<shot>.log`. `stills/` holds the same pictures without labels, for scoring.
 
+No Docker, or no browser? `tools/local/climb.sh` does the same export, render and score on Linux in about a
+minute (`tools/local/setup.sh` installs Blender 4.3 as a Python module). Scores are within 0.015 per shot of the
+loop above and nothing is logged, so use it to iterate and compare only with its own baseline.
+
 Each turn:
 
 1. Look at the sheet. Pick the biggest visible difference.
