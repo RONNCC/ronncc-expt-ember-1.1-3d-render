@@ -199,9 +199,15 @@ def right_signs():
     return done(im)
 
 
-HEAD = [(-24, 190), (-10, 150), (14, 110), (52, 82), (100, 66), (160, 63), (214, 76), (262, 100), (306, 132), (336, 168), (338, 200),
-        (352, 244), (350, 286), (336, 300), (336, 330), (322, 352), (302, 372), (306, 396), (292, 430), (278, 452),
-        (262, 446), (240, 464), (200, 476), (120, 478), (60, 470), (24, 420), (2, 340), (-24, 300)]
+HEAD = [(-24, 200), (10, 156), (55, 112), (105, 86), (175, 70), (250, 90), (294, 134), (324, 180), (348, 222),
+        (341, 262), (357, 296), (346, 336), (314, 366), (300, 402), (270, 440), (244, 428), (216, 392), (182, 410),
+        (142, 402), (114, 450), (84, 468), (60, 438), (26, 432), (2, 380), (-24, 330)]
+# the combed locks, crown to ends (cubic curves)
+LOCKS = [((190, 88), (90, 80), (10, 140), (-14, 260)), ((198, 94), (100, 110), (30, 200), (4, 346)),
+         ((214, 100), (116, 136), (56, 244), (40, 420)), ((236, 108), (150, 160), (88, 280), (100, 444)),
+         ((258, 122), (196, 196), (140, 300), (150, 400)), ((276, 136), (240, 224), (206, 316), (216, 396)),
+         ((282, 140), (282, 220), (256, 340), (262, 432)), ((270, 122), (312, 190), (300, 300), (284, 424)),
+         ((240, 100), (316, 130), (350, 240), (310, 372)), ((200, 82), (286, 78), (338, 150), (352, 262))]
 COAT = [(-24, 520), (20, 492), (78, 466), (130, 470), (206, 482), (278, 468), (322, 480), (340, 520), (356, 545),
         (414, 566), (462, 592), (500, 612), (544, 660), (-24, 660)]
 
@@ -216,7 +222,7 @@ def figure():
         return [((x + PAD) * S, y * S) for x, y in pts]
 
     d.polygon(P(COAT), fill=(28, 52, 54, 255))
-    d.polygon(P([(96, 420), (232, 424), (252, 494), (160, 512), (80, 490)]), fill=(72, 52, 44, 255))       # neck
+    d.polygon(P([(104, 370), (240, 372), (262, 500), (160, 516), (88, 488)]), fill=(70, 50, 44, 255))       # neck\n    d.polygon(P([(104, 370), (240, 372), (240, 414), (180, 432), (108, 416)]), fill=(42, 32, 32, 255))       # shade under the hair\n    d.line(P([(228, 404), (248, 492)]), fill=(116, 82, 66, 255), width=7 * S)
     d.polygon(P([(58, 484), (98, 464), (170, 496), (240, 462), (318, 474), (340, 510), (300, 532), (196, 540), (90, 516)]),
               fill=(34, 62, 63, 255))                                                                       # collar
     for pts, col in (([(98, 466), (170, 498), (244, 464)], (84, 126, 122)), ([(322, 478), (356, 545), (462, 592)], (66, 102, 102)),
@@ -243,28 +249,31 @@ def figure():
     im.paste(under, (0, 0), mask.point(lambda v: v * 255).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(7)))
     hair = Image.new('RGBA', im.size, (0, 0, 0, 0))
     hd = ImageDraw.Draw(hair)
-    locks = 0
-    while locks < 430:
-        x, y = r.uniform(0, 380), r.uniform(56, 470)
-        if not m[int(y * S), int(x * S)] or (286 + PAD < x < 326 + PAD and 298 < y < 364):
-            continue
-        locks += 1
-        away = np.array([x, y]) - crown
-        away /= np.linalg.norm(away) + 1e-6
-        flow = 0.75 * away + np.array([0.1, 0.8]) + r.normal(0, 0.07, 2)
-        bend = np.array([0.07 if x < crown[0] else -0.09, 0.08]) + r.normal(0, 0.02, 2)
-        tone = silver(x, y) + r.normal(0, 24) + (48 if r.random() < 0.12 else 0)
-        for _ in range(9):
-            p0 = np.array([x, y]) + r.normal(0, 3.2, 2)
-            d0, pts = flow.copy(), [tuple(p0 * S)]
-            for _ in range(8):
-                d0 = d0 + bend
-                p0 = p0 + d0 / np.linalg.norm(d0) * 9
-                pts.append(tuple(p0 * S))
-            v = int(np.clip(tone + r.normal(0, 11), 22, 232))
-            hd.line(pts, fill=(v, v, int(min(255, v * 1.04)), int(r.uniform(70, 160))), width=1, joint='curve')
+    locks = np.array(LOCKS, float)
+    guides = [(g, 1.0) for g in locks]
+    for _ in range(86):                                      # in-between locks
+        i, q = int(r.integers(0, len(locks) - 1)), r.random()
+        guides.append((locks[i] * (1 - q) + locks[i + 1] * q + r.normal(0, 7, (4, 2)), r.uniform(0.6, 1.0)))
+    u = np.linspace(0, 1, 16)[:, None]
+    for k in r.permutation(len(guides)):
+        g, reach = guides[k]
+        uu = u * reach
+        curve = (1 - uu) ** 3 * g[0] + 3 * (1 - uu) ** 2 * uu * g[1] + 3 * (1 - uu) * uu ** 2 * g[2] + uu ** 3 * g[3]
+        curve = curve + [PAD, 0]
+        tang = np.gradient(curve, axis=0)
+        nrm = np.stack([-tang[:, 1], tang[:, 0]], 1) / (np.linalg.norm(tang, axis=1)[:, None] + 1e-6)
+        mid = curve[8]
+        tone = silver(mid[0], mid[1]) + r.normal(0, 15)
+        shadow = curve + nrm * 9                             # the gap under each lock
+        hd.line([tuple(p * S) for p in shadow], fill=(22, 24, 28, 70), width=4 * S, joint='curve')
+        for _ in range(46):
+            off, wave = r.normal(0, 7.5), r.uniform(0, 6.28)
+            stop = int(r.integers(11, 17))
+            pts = curve + nrm * (off * np.sin(np.pi * u * 0.8 + 0.25) + np.sin(u * 7 + wave) * 1.3)
+            v = int(np.clip(tone + r.normal(0, 17), 20, 232))
+            hd.line([tuple(p * S) for p in pts[:stop]], fill=(v, v, int(min(255, v * 1.05)), int(r.uniform(55, 140))), width=1, joint='curve')
     for _ in range(260):                                     # loose hairs that break the outline
-        i = int(r.integers(1, 17))
+        i = int(r.integers(1, len(HEAD) - 1))
         (ax, ay), (bx, by) = HEAD[i], HEAD[i + 1]
         q = r.random()
         p0 = np.array([ax + (bx - ax) * q + PAD, ay + (by - ay) * q])
@@ -281,7 +290,7 @@ def figure():
     ha = np.asarray(hair).astype(np.float32)
     ha[..., 3] *= np.clip(edge, 0, 1)
     im.alpha_composite(Image.fromarray(ha.astype(np.uint8)))
-    out = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(np.float32)
+    out = np.asarray(im.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.0))).astype(np.float32)
     weave = noise(w, h, 3, 3, 404) * 5 + fbm(w, h, 80, 90, 405) * 9
     out[..., :3] += weave[..., None]
     out[..., :3] *= (0.62 + 0.43 * np.clip((np.arange(w, dtype=np.float32) - PAD) / 300, 0, 1))[None, :, None]
