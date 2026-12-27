@@ -508,7 +508,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       const su = (hash(fx, fz, 3) % 5 - 2) * len * 0.1;
       B.plane(wallSigns[hash(fz, fx, 7) % 3], fx + su * nz + nx * 0.03, 6.0, fz - su * nx + nz * 0.03, Math.min(3.0, len * 0.5), 0.85, ry);
     }
-    if (hash(fz, fx) % 2) B.box(M.acUnit, fx + (len * 0.22) * nz + nx * 0.18, 5.75, fz - (len * 0.22) * nx + nz * 0.18, 0.62, 0.42, 0.3, ry);
+    if (hash(fz, fx) % 2) B.box(M.acUnit, fx + (len * 0.22) * nz + nx * 0.18, 4.9, fz - (len * 0.22) * nx + nz * 0.18, 0.62, 0.42, 0.3, ry);
   }
   // Faces without a shopfront (side walls, returns, alley ends) used to be blank up to the first window row,
   // so their ground storey gets structure: stone plinth and string courses, service bays between them
