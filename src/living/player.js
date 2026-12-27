@@ -1,8 +1,8 @@
 // player.js — renders the living world purely from a recorded tape (no sim at render time) through a camera shot.
 // URL: ?t=<sec>&shot=<name>&free=1&tape=<base>&res=WxH
 //   shot  -> ./shots/<name>.json evaluated by camera/shot.js (catmull keys, follow actor, DoF)
-//   tape  -> <base>.tape.json + <base>.tape.bin (default ./out/m1)
-//   free=1 -> OrbitControls + time scrubber + "Copy shot key" for scouting new shots
+//   tape  -> <base>.tape.json + <base>.tape.bin (default ./out/m1; ./out/opening20 for opening_* shots)
+//   free=1 -> OrbitControls + time scrubber + "Copy shot key" for scouting new shots + walk mode (WASD/arrows, drag to look)
 // Window API: __ready (Promise), __setTime(t) (sync render), __shot (shot JSON or null), __cam(t).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -11,6 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { evalShot } from './camera/shot.js';
+import { groundAt, walkStep } from './camera/walk.js';
 // keep both
 import { parseTodStart, lightingAt } from './sim/time-of-day.js';
 import { addShotKey, shotFromCamera, shotKeyFromCamera } from './camera/shot-authoring.js';
@@ -86,7 +87,7 @@ if (!districtLights) {
 
 // Tape (L1) -> reader.at(t) -> Map(id -> {pos, quat, a}).
 const tapeMod = await tryImport('./sim/tape.js');
-const tapeBase = params.get('tape') || './out/m1';
+const tapeBase = params.get('tape') || (shotName?.startsWith('opening_') ? './out/opening20' : './out/m1');
 let tape = null, reader = null;
 if (tapeMod) {
   try {
@@ -186,10 +187,11 @@ function setTime(t) {
   render();
   return cam;
 }
-const render = () => (composer ? composer.render() : renderer.render(scene, camera));
+// Walking skips DoF: the shot's focus distance means nothing from a walker's eye.
+const render = () => (composer && !walking ? composer.render() : renderer.render(scene, camera));
 
 // Free-cam scouting: user orbit wins once they drag; scrubber/play drive world time only.
-let controls = null, userCam = false, scrub = null, tlabel = null;
+let controls = null, userCam = false, walking = false, scrub = null, tlabel = null;
 if (FREE) {
   controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(14, 1, 32);
@@ -203,11 +205,15 @@ if (FREE) {
   let playing = false, last = 0;
   const playBtn = document.getElementById('play');
   playBtn.onclick = () => { playing = !playing; playBtn.textContent = playing ? 'pause' : 'play'; last = performance.now(); };
+  let prev = performance.now();
   const tick = (now) => {
     requestAnimationFrame(tick);
-    if (!playing) return;
-    const nt = curT + (now - last) / 1000; last = now;
-    setTime(nt > duration ? 0 : nt);
+    const moved = walking && stepWalk(Math.min(0.05, (now - prev) / 1000));
+    prev = now;
+    if (playing) {
+      const nt = curT + (now - last) / 1000; last = now;
+      setTime(nt > duration ? 0 : nt);
+    } else if (moved) setTime(curT); // not just render(): views cull by camera position
   };
   requestAnimationFrame(tick);
   const r3 = (v) => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)];
@@ -245,6 +251,67 @@ if (FREE) {
   };
   controls.addEventListener('change', readCam);
   refresh();
+
+  // Walk mode: feet stay on the district walkable, eye 1.65 m above. controls.target tracks a point ahead,
+  // so shot keys/export stay right while walking and orbit resumes from the same view on exit.
+  const EYE = 1.65, SPEED = 2.5, LOOK = 0.004; // m, m/s, rad per dragged px
+  const MOVES = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyD: [0, 1], ArrowRight: [0, 1], KeyA: [0, -1], ArrowLeft: [0, -1] };
+  const held = new Set();
+  const walkBtn = document.getElementById('walk');
+  let feet, yaw, pitch, orbitFov;
+  const aim = () => {
+    camera.position.set(feet[0], feet[1] + EYE, feet[2]);
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    camera.getWorldDirection(controls.target).multiplyScalar(4).add(camera.position);
+    readCam();
+  };
+  const stepWalk = (dt) => {
+    let f = 0, s = 0;
+    for (const code of held) { f += MOVES[code][0]; s += MOVES[code][1]; }
+    f = Math.sign(f); s = Math.sign(s); // W + ArrowUp together is not double speed
+    if (!f && !s) return false;
+    const d = (SPEED * dt) / Math.hypot(f, s), sin = Math.sin(yaw), cos = Math.cos(yaw);
+    feet = walkStep(district, feet, (s * cos - f * sin) * d, (-f * cos - s * sin) * d);
+    aim();
+    return true;
+  };
+  walkBtn.hidden = !district;
+  walkBtn.setAttribute('aria-pressed', 'false');
+  walkBtn.onclick = () => {
+    walking = !walking;
+    controls.enabled = !walking;
+    author.style.display = walking ? 'none' : 'flex';
+    walkBtn.setAttribute('aria-pressed', String(walking));
+    held.clear();
+    if (walking) {
+      userCam = true;
+      orbitFov = camera.fov;
+      camera.fov = 55;
+      feet = [38, groundAt(district.walkable, 38, 23) ?? 0.15, 23]; // pavement north of the main road
+      yaw = Math.PI; pitch = 0; // face south, across the road
+      aim();
+    } else camera.fov = orbitFov;
+    camera.updateProjectionMatrix();
+    walkBtn.textContent = `${walking ? 'exit walk' : 'walk'} (WASD/arrows, drag to look)`;
+    setTime(curT);
+  };
+  addEventListener('keydown', (e) => {
+    // macOS sends no keyup for keys released while Cmd is down, so drop them all.
+    if (e.metaKey || e.ctrlKey) return held.clear();
+    if (!walking || !MOVES[e.code] || e.target.matches('input[type=text], textarea')) return;
+    e.preventDefault(); // arrows would also move a focused scrubber
+    held.add(e.code);
+  });
+  addEventListener('keyup', (e) => held.delete(e.code));
+  addEventListener('blur', () => held.clear());
+  renderer.domElement.addEventListener('pointerdown', (e) => { if (walking) renderer.domElement.setPointerCapture(e.pointerId); });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (!walking || !(e.buttons & 1)) return;
+    yaw -= e.movementX * LOOK;
+    pitch = THREE.MathUtils.clamp(pitch - e.movementY * LOOK, -1.4, 1.4);
+    aim();
+    render();
+  });
 }
 
 window.__shot = shot;

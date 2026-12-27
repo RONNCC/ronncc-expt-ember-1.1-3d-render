@@ -26,7 +26,7 @@ Camera and content measurements per shot: `SHOTLIST.md`, `SHOTLIST-SCOUT.md`, `S
 
 | Path | What it is | Checked? |
 |---|---|---|
-| `src/living/` | One persistent three.js world: crossing, shop street, harbour, walking people, tram, traffic, weather, props physics, a recorded deterministic tape, a free orbit camera, shot files, glTF export | Yes for running: its 4K film was rendered from it on GitHub on 2026-12-27, and CI tests passed at `32690eb`. Its viewer was not opened |
+| `src/living/` | Persistent three.js world with crossing, shop street, harbour, walking people, tram, traffic, weather, props physics, deterministic tape, free camera, shot files, glTF export; the opening pass adds the child-held map and tram-window figure | Earlier CI passed at `32690eb`; opening pass status is not asserted here |
 | `sandbox/living/blender_living.py`, `BLENDER-LIVING.md` | Films that world in Blender from a glTF (EEVEE clip, Cycles stills) | Not run on 2026-12-27 |
 | `src/world3d/` | Older 3D sets for the whole original: harbour and ferry, crossing, map table (`props3d.js`), tram interior with a person (`tram3d.js`). One coordinate frame with a zone per shot and visibility rules (`WORLD-CONTRACT.md`), staged for cameras, not for walking | Not run or reviewed on 2026-12-27 |
 | `rebuild/` | Flat 2D drawing of each of the four shots. **Wrong approach for the goal** | Renders; reference only |
@@ -34,17 +34,41 @@ Camera and content measurements per shot: `SHOTLIST.md`, `SHOTLIST-SCOUT.md`, `S
 | `tools/measure/` | Scripts that compare a video with the original (score, alignment, stripes, tone, sharpness, sound) | Score and grade fit run; the others were used earlier in their temporary form |
 | `docs/ci/render-4k.yml` | The GitHub Actions job that rendered the 4K film. Copy into `.github/workflows/` on a branch to use it | Ran on 2026-12-27; inactive here |
 
-### How to render
+### Current handoff — opening 20 seconds (2026-12-27)
 
-- World tests and tape: `cd src/living && npm install && npm test && node record.mjs --out out/m1` (Node 22).
-- A shot from the world: `node render-shot.mjs --shot umbrella_crane --tape ./out/m1 --res 1280x640` (needs Chrome or Chromium, ffmpeg).
-- Fly around it: serve the player (`living.html?free=1`); `site/README.md` has the build.
-- World into Blender: `node export-gltf.mjs --shot <name>`, then `sandbox/living/blender_living.py` (see `BLENDER-LIVING.md`).
-- Blender without an install: `pip install bpy==5.3.1` in a Python 3.13 virtualenv; Cycles runs on CPU.
-- Flat rebuild: `python3 rebuild/render.py --out film.mp4`, then `python3 rebuild/compare.py reference/original-gold-video.mp4 film.mp4 compare.mp4`.
+The active opening cut uses four shot files in `src/living/shots/`: `opening_harbour`
+([0,188)), `opening_crossing` ([188,405)), `opening_map` ([405,585)),
+and `opening_tram` ([585,600)). Bake its deterministic tape from the repo root:
 
-### To do, in order (proposed; Ronnie had not approved it when the work paused)
+```sh
+cd src/living
+node record.mjs --story story/opening20.json --out out/opening20
+```
 
+Walk the world at `living.html?free=1` (WASD or arrows; drag to look). Shot URLs use
+`?shot=opening_harbour`, `?shot=opening_crossing`, `?shot=opening_map`, or
+`?shot=opening_tram`; `?shot=opening_…` selects the opening tape by default.
+An explicit `?tape=<base>` overrides that default.
+
+Validate the edit list before rendering:
+
+```sh
+node cut.mjs --edl edits/opening20.json --validate
+```
+
+It describes a 600-frame, 20-second, 30 fps cut: harbour [0,188), crossing [188,405),
+map [405,585), tram [585,600). Bake one glTF per shot with `export-gltf.mjs` and
+render through Blender; the reproducible Cycles preview path is in
+`sandbox/living/BLENDER-LIVING.md`.
+
+The opening reuses five scene elements: street/crossing, crowd and hero,
+tram/track, harbour/ferry, and night weather/lighting. The child-held map and
+figure at the tram window are additions for this opening pass, not reused elements.
+The earlier production todo below is historical and is not the current task list.
+
+### Historical todo (2026-12-15)
+
+This list records proposed work from the earlier pause; it is historical, not the current worklist.
 1. Run `src/living` and open its viewer. Compare it with the original's four shots and list what is missing.
 2. Decide how much of `src/world3d` (models, measured cameras) to move into `src/living` rather than rebuild.
 3. Add the four shot cameras as `src/living/shots/*.json`.
@@ -52,8 +76,6 @@ Camera and content measurements per shot: `SHOTLIST.md`, `SHOTLIST-SCOUT.md`, `S
    interior with the person at the window.
 5. Add street-level walking to the viewer (today it only orbits).
 6. Film the shots in Blender from the same world and tape, with rain, haze and glass; compare with `tools/measure/`.
-
-### Pitfalls
 
 - Do not keep improving `rebuild/`: a better score there is not progress on the goal.
 - Do not use the original's pixels or audio as assets. It is for measuring only.

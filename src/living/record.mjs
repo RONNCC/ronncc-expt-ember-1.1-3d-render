@@ -21,12 +21,27 @@ export async function buildDistrictSafe(seed) {
   } catch (e) { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e; }
 }
 
+// Optional story timing, written onto the freshly built district before any system reads it.
+function retime(district, { signalOffsets = {}, tramDwell }) {
+  for (const [id, offset] of Object.entries(signalOffsets)) {
+    const signal = district?.signals.find((s) => s.id === id);
+    if (!signal) throw new Error(`story: unknown signal ${id}`);
+    if (!Number.isFinite(offset)) throw new Error(`story: signalOffsets.${id} must be a finite number`);
+    signal.offset = offset;
+  }
+  if (tramDwell === undefined) return;
+  if (!Number.isFinite(tramDwell) || tramDwell <= 0) throw new Error('story: tramDwell must be a positive number');
+  if (!district?.tramTrack) throw new Error('story: tramDwell needs a district tram track');
+  district.tramTrack.dwell = tramDwell;
+}
+
 export async function run({ seed = 1723, seconds = 60, fps = 30, out = 'out/m1', actors, story, tod } = {}) {
   await initPhysics();
-  const district = await buildDistrictSafe(seed);
-  const sim = createSim({ seed, district });
   const raw = story ? await readFile(story) : null;
   const beats = raw ? JSON.parse(raw) : null;
+  const district = await buildDistrictSafe(seed);
+  if (beats) retime(district, beats);
+  const sim = createSim({ seed, district });
   const systems = await loadSystems(actors, beats);
   for (const s of systems) sim.register(s);
   const tape = await record(sim, { fps, seconds, tod: parseTodStart(tod) });

@@ -19,6 +19,14 @@ test('m2 EDL validates: 7 angles partition the timeline, frame counts sum', () =
   assert.equal(plan.segments.at(-1).timelineT1, 20);
 });
 
+test('opening20 EDL cuts at requested frames and ends at frame 600', () => {
+  const opening = JSON.parse(fs.readFileSync(new URL('../edits/opening20.json', import.meta.url), 'utf8'));
+  const plan = validateEDL(opening);
+  assert.deepEqual(plan.segments.map((segment) => segment.timelineT0 * plan.fps), [0, 188, 405, 585]);
+  assert.deepEqual(plan.segments.map((segment) => segment.timelineT1 * plan.fps), [188, 405, 585, 600]);
+  assert.equal(plan.totalFrames, 600);
+});
+
 test('rejects inverted and out-of-shot ranges', () => {
   const bad1 = clone(); bad1.segments[0].t1 = bad1.segments[0].t0;
   assert.throws(() => validateEDL(bad1), /bad range/);

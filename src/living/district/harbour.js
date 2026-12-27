@@ -81,6 +81,74 @@ export function windowMat(THREE, rng, color, lit, intensity) {
   return m;
 }
 
+// DataTextures (not canvas) so the water looks the same headless and exports; mips + anisotropy for grazing angles.
+function waterTex(THREE, px, w, h) {
+  const t = new THREE.DataTexture(px, w, h);
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+
+// Separate canvas-backed normal texture lets GLTFExporter convert green channels.
+function rippleNormal(THREE) {
+  const N = 128, px = new Uint8Array(N * N * 4);
+  const waves = [[1, 5, 1, 0.3], [-2, 9, 0.6, 2.1], [3, 13, 0.35, 4.4], [-5, 7, 0.3, 1.2]];   // [ku, kv, amp, phase]
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    let du = 0, dv = 0;
+    for (const [ku, kv, a, p] of waves) {
+      const c = 0.35 * a * Math.cos(2 * Math.PI * (ku * i + kv * j) / N + p);
+      du += c * ku / kv; dv += c;
+    }
+    const l = Math.hypot(du, dv, 1);
+    px.set([128 - 127 * du / l, 128 - 127 * dv / l, 128 + 127 / l, 255], (j * N + i) * 4);
+  }
+  let t;
+  if (typeof document === 'undefined') {
+    t = new THREE.DataTexture(px, N, N);
+  } else {
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const ctx = c.getContext('2d'), image = ctx.createImageData(N, N);
+    image.data.set(px); ctx.putImageData(image, 0, 0);
+    t = new THREE.CanvasTexture(c); t.flipY = false;
+  }
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// Water self-tone plus broken skyline reflections, painted over the whole water plane (u west->east, v quay->far),
+// so they are the water surface itself and ride its waves. Each column runs from its light toward the waterfront
+// viewpoint, so it stands under the tower on screen. lights: [x, z, width m, [r, g, b], strength].
+function waterGlow(THREE, rng, lights, x0, x1, zFar, zNear) {
+  const W = 2048, H = 512, px = new Uint8Array(W * H * 4), mx = (x1 - x0) / W, mz = (zNear - zFar) / H;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = x0 + (i + 0.5) * mx, z = zNear - (j + 0.5) * mz, far = j / H;
+    const swell = 1 + 0.16 * Math.sin(0.09 * z + 3 * Math.sin(0.013 * x)) + 0.1 * Math.sin(1.9 * z + 2.5 * Math.sin(0.23 * x));
+    px.set([(33 + 23 * far) * swell, (45 + 26 * far) * swell, (55 + 26 * far) * swell, 255], (j * W + i) * 4);
+  }
+  // Viewpoint = middle of the opening_harbour move; fov 39 at 640 rows, eye 7 m: a dash r px below the horizon is EYE / r m away.
+  const VX = 52, VZ = -20, FOCAL = 904, EYE = FOCAL * 7;
+  for (const [lx, lz, width, rgb, power] of lights) {
+    const start = EYE / (VZ - zFar), end = start + 50 + rng() * 110, wide = 4 + width * 0.2;   // px
+    for (let r = start; r < end;) {
+      const thick = 1 + rng() * 2, d0 = EYE / (r + thick), d1 = EYE / r, d = (d0 + d1) / 2;
+      const cx = VX + (lx - VX) * d / (VZ - lz) + (rng() - 0.5) * wide * d / FOCAL;
+      const half = Math.max(0.6, wide * (0.3 + 0.5 * rng()) * d / FOCAL);
+      const k = power * (0.4 + 0.6 * rng()) * Math.sqrt(Math.max(0, 1 - (r - start) / (end - start)));
+      const j0 = Math.max(0, Math.floor((d0 - (VZ - zNear)) / mz)), j1 = Math.min(H, Math.ceil((d1 - (VZ - zNear)) / mz));
+      for (let j = j0; j < j1; j++) for (let i = Math.max(0, Math.floor((cx - half - x0) / mx)); i < Math.min(W, Math.ceil((cx + half - x0) / mx)); i++) {
+        const a = k * Math.max(0, 1 - ((x0 + (i + 0.5) * mx - cx) / half) ** 2), p = (j * W + i) * 4;
+        for (let c = 0; c < 3; c++) px[p + c] += (rgb[c] - px[p + c]) * a;
+      }
+      r += thick + 1 + rng() * 3;
+    }
+  }
+  const t = waterTex(THREE, px, W, H);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'harbour';
   const rng = rng32(seed);
@@ -122,6 +190,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     collide(x, SW + 2.25, PROM_Z1 - 1.2, 0.15, 2.25, 0.15);
   }
 
+  // Practical pole on the quay wall, seaward of the walkable (which starts at z -33.4).
+  const POLE = [32, SW, QUAY_Z + 0.25], HEAD = [POLE[0] + 0.9, 10.2, POLE[2]];
+  add(new THREE.CylinderGeometry(0.22, 0.3, 12, 10), M.rail, POLE[0], SW + 6, POLE[2]).name = 'harbour.pole';
+  add(box, M.rail, POLE[0] + 0.45, HEAD[1] + 0.3, POLE[2], 0.9, 0.12, 0.12);        // arm
+  add(box, M.rail, HEAD[0], HEAD[1] + 0.2, POLE[2], 0.12, 0.2, 0.12);                // lamp hanger
+  add(new THREE.SphereGeometry(0.45, 12, 10), M.lamp, ...HEAD).name = 'harbour.pole.lamp';
+  const poleLight = new THREE.PointLight(0xffc36b, 120, 40, 1.8); poleLight.name = 'harbour.pole.light';
+  poleLight.position.set(...HEAD); group.add(poleLight);
+  collide(POLE[0], SW + 6, POLE[2], 0.3, 6, 0.3);
+
   // ---------- piers (timber decks on piles, side rails) ----------
   for (const [name, [x0, x1, z0, z1]] of Object.entries(PIERS)) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
@@ -139,7 +217,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const WX0 = -600, WX1 = 600, WZ0 = -470, WZ1 = QUAY_Z;
   const waterGeo = new THREE.PlaneGeometry(WX1 - WX0, WZ1 - WZ0, 120, 48);
   waterGeo.rotateX(-Math.PI / 2); waterGeo.translate((WX0 + WX1) / 2, 0, (WZ0 + WZ1) / 2);
-  const water = new THREE.Mesh(waterGeo, std(0x273a4c, { roughness: 0.16, metalness: 0.1 }));
+  const ripple = rippleNormal(THREE); ripple.repeat.set(40, 28);   // 30 x 16 m tile
+  const water = new THREE.Mesh(waterGeo, std(0x273a4c, {
+    roughness: 0.16, metalness: 0.1, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), emissive: 0xffffff,
+  }));
   water.name = 'harbour.water'; group.add(water);
   const wpos = waterGeo.attributes.position;
   function update(t) {
@@ -152,13 +233,19 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   add(box, M.shore, 0, 0.5, SHORE_Z - 50, 1200, 3, 100);
   const facadeMats = [0, 1, 2, 3].map(() => windowMat(THREE, rng, 0x31383d, 0.28, 0.9));
   const SKY_Z = SHORE_Z - 14;
-  const sr = rng32(seed + 7);
+  const sr = rng32(seed + 7), gr = rng32(seed + 31);
+  const WARM = [242, 212, 146], COOL = [190, 214, 230];
+  const lights = [[-142, SKY_Z, 26, COOL, 0.95], [138, SKY_Z, 24, COOL, 0.85], [-45, SHORE_Z - 8, 24, [214, 62, 66], 0.8]];   // supertall, braced, ferris
   for (let x = -470; x < 470;) {
     const w = 16 + sr() * 26, cx = x + w / 2, h = 38 + sr() * 48, d = 16 + sr() * 10;
     const hero = Math.abs(cx + 142) < 13 || Math.abs(cx - 138) < 12 || Math.abs(cx - 24) < 14 || Math.abs(cx + 45) < 16;
-    if (!hero) add(box, facadeMats[(sr() * 4) | 0], cx, h / 2, SKY_Z - (sr() * 30), w, h, d);
+    if (!hero) {
+      const tz = add(box, facadeMats[(sr() * 4) | 0], cx, h / 2, SKY_Z - (sr() * 30), w, h, d).position.z;
+      lights.push([cx, tz, w, gr() < 0.65 ? WARM : COOL, 0.35 + 0.45 * gr()]);
+    }
     x += w + 3;
   }
+  water.material.emissiveMap = waterGlow(THREE, gr, lights, WX0, WX1, WZ0, WZ1);
   // Supertall with lit crown and edge strips.
   add(box, windowMat(THREE, rng, 0x647a84, 0.45, 1.3), -142, 53, SKY_Z, 26, 106, 20);
   add(box, std(0x2a363e, { emissive: 0xeaf2f8, emissiveIntensity: 2, roughness: 0.4 }), -142, 108, SKY_Z, 24, 5, 18);
@@ -172,6 +259,25 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const b = add(box, braceMat, 138, 76 * (0.25 + k * 0.25), SKY_Z + 10.5, bLen * 0.48, 0.9, 0.6);
     b.rotation.z = a; b.updateMatrix();
   }
+
+  // Low mist over the skyline base: vertical alpha ramp as a DataTexture, so it exists headless and exports.
+  const mistPx = new Uint8Array(64 * 4);
+  for (let i = 0; i < 64; i++) mistPx.set([255, 255, 255, 255 * 0.85 * Math.min(1, Math.min(i, 63 - i) / 22)], i * 4);
+  const mistMap = new THREE.DataTexture(mistPx, 1, 64);
+  mistMap.magFilter = mistMap.minFilter = THREE.LinearFilter; mistMap.needsUpdate = true;
+  add(new THREE.PlaneGeometry(1100, 34), new THREE.MeshBasicMaterial({ color: 0x8fa3ad, map: mistMap, transparent: true, opacity: 0.55, depthWrite: false }),
+    0, 15, SHORE_Z + 10).name = 'harbour.mist';
+  // Broken cloud along the first ridge's crest so the profile is not a hard cut; wavy so it never reads as a band.
+  const cloudPx = new Uint8Array(256 * 64 * 4);
+  for (let j = 0; j < 64; j++) for (let i = 0; i < 256; i++) {
+    const u = 2 * Math.PI * i / 256, mid = 0.5 + 0.17 * Math.sin(3 * u) + 0.09 * Math.sin(7 * u + 1);
+    const a = Math.max(0, 1 - ((j / 63 - mid) / 0.32) ** 2) ** 2 * Math.min(1, j / 8, (63 - j) / 8);
+    cloudPx.set([255, 255, 255, 255 * a * (0.7 + 0.3 * Math.sin(5 * u + 2))], (j * 256 + i) * 4);
+  }
+  const cloudMap = new THREE.DataTexture(cloudPx, 256, 64);
+  cloudMap.magFilter = cloudMap.minFilter = THREE.LinearFilter; cloudMap.needsUpdate = true;
+  add(new THREE.PlaneGeometry(1800, 66), new THREE.MeshBasicMaterial({ color: 0x4d626f, map: cloudMap, transparent: true, opacity: 0.75, depthWrite: false }),
+    0, 86, -506).name = 'harbour.mist.ridge';
 
   // ---------- ferris wheel on far shore ----------
   const FER = [-45, 30, SHORE_Z - 8];
@@ -217,6 +323,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     anchors: {
       'harbour.promenade': [20, SW, (QUAY_Z + PROM_Z1) / 2],
       'harbour.quay': [20, SW, QUAY_Z],
+      'harbour.pole': POLE,
       'harbour.water': [0, 0, -250],
       'harbour.pier.near': [(nx0 + nx1) / 2, SW, PIERS.near[2]],
       'harbour.pier.far': [(PIERS.far[0] + PIERS.far[1]) / 2, SW, PIERS.far[3]],
