@@ -6,11 +6,17 @@ from PIL import Image, ImageDraw, ImageFilter
 from common import W, H, rgb, noise, fbm, bloom, over
 
 # measured on the reference: film time, zoom, red umbrella on screen (x, y), ground rotation in degrees
-KEYS = [(6.3, 3.05, 586, 300, 6.0), (7.3, 2.28, 590, 320, 4.0), (8.3, 1.51, 592, 346, 0.5), (9.3, 1.07, 608, 355, -4.0),
-        (10.3, 0.86, 624, 356, -7.5), (11.3, 0.69, 634, 346, -11.0), (12.3, 0.585, 648, 340, -14.0), (13.5, 0.51, 657, 340, -17.0)]
+KEYS = [(6.3, 3.05, 586, 300, 11.0), (7.3, 2.28, 590, 320, 9.0), (8.3, 1.51, 592, 346, 5.5), (9.3, 1.07, 608, 355, 1.0),
+        (10.3, 0.86, 624, 356, -2.5), (11.3, 0.69, 634, 346, -6.0), (12.3, 0.585, 648, 340, -9.8), (13.5, 0.51, 657, 340, -14.4)]
 D = np.array([0.39, 0.92]) / np.hypot(0.39, 0.92)     # stripe direction
 N = np.array([D[1], -D[0]])                           # across the stripes (walking direction)
-EXT_X, EXT_Y, K = 1620, 1120, 2
+EXT_X, EXT_Y, K = 1900, 1350, 2
+PERIOD = 182.0
+
+
+def drift(t):
+    """How far the road has slid under the red umbrella (its owner is walking across), fitted to the reference."""
+    return (0.27 - 0.69 * (t - 11.0)) * PERIOD
 
 
 def catmull(t, col):
@@ -47,7 +53,7 @@ def ground():
     s = wx * N[0] + wy * N[1]
     along = wx * D[0] + wy * D[1]
     wob = noise(w, h, 90, 90, 101) * 5 + noise(w, h, 17, 17, 102) * 2.5
-    stripe = np.clip((46 - np.abs(((s + wob + 40) % 200) - 100)) / 3.0, 0, 1)
+    stripe = np.clip((42 - np.abs(((s + wob + PERIOD / 2) % PERIOD) - PERIOD / 2)) / 3.0, 0, 1)
     wear = fbm(w, h, 120, 120, 103, 5)
     grit = noise(w, h, 3, 3, 104)
     speck = noise(w, h, 7, 7, 105)
@@ -58,16 +64,16 @@ def ground():
     paint[:] = rgb('#7d6026')
     paint += (grit * 12 + speck * 8 + fbm(w, h, 60, 60, 106, 4) * 30)[..., None] * np.array([1.0, 0.85, 0.55], np.float32)
     worn = np.clip((fbm(w, h, 55, 55, 107, 4) - 0.18) * 3.2, 0, 1)
-    img = asphalt + (stripe * (1 - 0.85 * worn))[..., None] * (paint - asphalt)
+    img = asphalt + (stripe * (1 - 0.55 * worn))[..., None] * (paint - asphalt)
     del asphalt, paint, grit, wear
     # crossing edges: nothing painted beyond the stop line, pavement with a tactile strip past the kerb
-    stop = along < -470
+    stop = along < -665
     img[stop & (stripe > 0)] = img[stop & (stripe > 0)] * 0.35 + np.array(rgb('#1d252d'), np.float32) * 0.65
-    line = np.clip((11 - np.abs(along + 505)) / 2, 0, 1) * (s < 330) * (s > -520)
+    line = np.clip((11 - np.abs(along + 700)) / 2, 0, 1) * (s < 400) * (s > -400)
     img += line[..., None] * (np.array(rgb('#8d8f8c'), np.float32) - img) * 0.85
-    kerb = s - 760 - 0.16 * along
+    kerb = s - 878
     pave = kerb > 0
-    tx, ty = ((s - along * 0.1) % 46), ((along + s * 0.1) % 30)
+    tx, ty = (s % 46), (along % 30)
     tiles = np.where((tx < 2.5) | (ty < 2.5), 26, 52).astype(np.float32) + speck * 8
     img[pave] = (tiles[..., None] * np.array([1.12, 0.94, 0.82], np.float32))[pave]
     img[(kerb > 0) & (kerb < 16)] = rgb('#6c6a62')
@@ -80,9 +86,10 @@ def ground():
     img += (glint * (0.25 + pool))[..., None] * np.array([9, 19, 29], np.float32)
     img *= (1 - 0.22 * np.clip(1 - glint * 2.5, 0, 1) * pool)[..., None]
 
-    sparkle = 0.45 + 1.1 * np.clip(noise(w, h, 9, 13, 133) + 0.55 * noise(w, h, 4, 5, 134), -0.4, 0.8)
+    sparkle = 0.7 + 0.6 * np.clip(noise(w, h, 22, 34, 133) + 0.5 * noise(w, h, 9, 11, 134), -0.4, 0.8)
 
     def light(cx, cy, rx, ry, ang, color, strength):
+        cx, cy = cx - drift(9.5) * N[0], cy - drift(9.5) * N[1]
         ca, sa = np.cos(ang), np.sin(ang)
         u = (wx - cx) * ca + (wy - cy) * sa
         v = -(wx - cx) * sa + (wy - cy) * ca
@@ -94,15 +101,15 @@ def ground():
     light(150, -120, 620, 80, ang, '#426f94', 0.75)
     light(60, -260, 260, 45, ang, '#8fb0c8', 0.5)
     light(330, 260, 330, 60, ang, '#5f93bd', 0.55)
-    light(-470, -40, 230, 170, ang, '#ffb45c', 1.4)
+    light(-470, -40, 230, 170, ang, '#f4a648', 1.1)
     light(-420, 200, 170, 130, ang, '#ffcf7a', 0.8)
-    light(-520, 100, 140, 110, ang, '#d8788a', 0.75)
+    light(-520, 100, 140, 110, ang, '#b8685c', 0.55)
     light(-760, -330, 300, 180, ang, '#b4603c', 0.5)
     light(-560, 420, 260, 200, ang, '#c8742f', 0.55)
     img += (np.clip((noise(w, h, 4, 4, 110) - 0.78) * 9, 0, 1) * (0.3 + pool) * 70)[..., None]
     out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(out, 'RGBA')
-    for cx, cy, r in [(-212, 8, 74), (60, -660, 62), (520, 560, 58)]:
+    for cx, cy, r in [(-436, 126, 58), (60, -660, 62), (520, 560, 58)]:
         P = lambda dx, dy: ((cx + dx + EXT_X) * K, (cy + dy + EXT_Y) * K)
         d.ellipse([P(-r, -r), P(r, r)], fill=(48, 52, 56, 120), outline=(20, 22, 26, 170), width=4 * K)
         d.ellipse([P(-r + 9, -r + 9), P(r - 9, r - 9)], outline=(92, 98, 104, 110), width=2 * K)
@@ -148,7 +155,7 @@ def umbrella(color, seed, clear=False, radius=300, sheen=1.0):
     creases = noise(1024, 128, 9, 40, seed + 13)[np.clip(rr * 100, 0, 127).astype(np.int32),
                                                   ((theta / (2 * np.pi)) % 1 * 1023).astype(np.int32)]
     shade = dome + folds * 0.2 + (billow - 0.6) * 0.13 * np.clip(rr * 1.6, 0, 1) + creases * 0.11 * np.clip(rr * 2, 0, 1)
-    arr[..., :3] = arr[..., :3] * shade[..., None] + (hl * 30 * sheen)[..., None]
+    arr[..., :3] = arr[..., :3] * shade[..., None] + (hl * 18 * sheen)[..., None]
     wet = np.clip((fbm(size, size, radius / 3, radius / 7, seed + 17, 4) - 0.12) * 2.2, 0, 1) * np.clip(1.1 - rr, 0, 1)
     arr[..., :3] += wet[..., None] * np.array([26, 32, 40], np.float32) * (0.4 + 0.6 * hl[..., None])
     drops = np.clip((noise(size, size, 5, 5, seed + 9) - 0.72) * 6, 0, 1) * (rr < 1)
@@ -167,19 +174,19 @@ def screen_to_world(sx, sy, t):
     return dx * np.cos(a) - dy * np.sin(a), dx * np.sin(a) + dy * np.cos(a)
 
 
-DARK, NAVY, TEAL, PALE, PLUM, BROWN, GREY = '#20252c', '#2a3550', '#2b4a50', '#aeb0a4', '#4a2c38', '#3a302c', '#59646c'
-# near ring, measured at 9.5 s: screen position, radius, colour
-NEAR = [(250, 50, 108, PALE), (490, 156, 108, GREY), (752, 55, 96, PLUM), (1040, 140, 82, TEAL), (156, 274, 88, PALE),
-        (292, 466, 108, BROWN), (1084, 402, 106, PALE), (866, 478, 116, DARK), (594, 604, 104, DARK), (-4, 200, 80, NAVY),
-        (1246, 486, 84, NAVY), (950, -8, 88, NAVY), (1236, 36, 90, TEAL), (318, 668, 94, TEAL), (812, 668, 90, GREY),
-        (18, 562, 92, DARK)]
-# outer ring, measured at 13.4 s on a half-size frame
-FAR = [(105, 30, DARK), (160, 15, BROWN), (230, 83, GREY), (305, 120, NAVY), (440, 88, TEAL), (432, 20, PALE),
-       (350, 8, PALE), (500, 35, TEAL), (535, 83, DARK), (585, 135, DARK), (622, 170, PALE), (495, 205, DARK),
-       (435, 225, GREY), (482, 280, PALE), (540, 235, DARK), (565, 288, DARK), (32, 92, TEAL), (115, 115, GREY),
-       (180, 148, DARK), (20, 185, PALE), (115, 190, NAVY), (160, 218, GREY), (253, 228, BROWN), (300, 262, NAVY),
-       (45, 235, TEAL), (108, 245, DARK), (175, 262, DARK), (50, 295, PLUM), (130, 300, PALE), (240, 302, DARK),
-       (70, 20, NAVY), (600, 60, NAVY), (612, 250, BROWN), (370, 305, NAVY), (15, 130, DARK), (280, 40, DARK)]
+DARK, NAVY, TEAL, PALE, PLUM, BROWN, GREY = '#20252c', '#28344c', '#2b4a50', '#9a9684', '#4a2c38', '#3a302c', '#505c66'
+# read off the reference on a half-size frame: x, y, radius, colour. Frame 320 (10.67 s) near the red umbrella...
+NEAR = [(228, 48, 37, TEAL), (378, 40, 32, GREY), (565, 35, 38, TEAL), (113, 95, 33, DARK), (313, 88, 40, GREY),
+        (470, 80, 33, TEAL), (580, 110, 30, NAVY), (40, 153, 42, PALE), (135, 177, 40, GREY), (228, 132, 37, PLUM),
+        (480, 185, 35, DARK), (18, 232, 32, PALE), (200, 252, 40, BROWN), (295, 283, 42, DARK), (375, 255, 40, PALE),
+        (527, 258, 33, PLUM), (76, 293, 40, DARK), (432, 290, 40, NAVY), (610, 285, 30, GREY), (140, 322, 36, DARK)]
+# ...and frame 400 (13.33 s) for the outer ring
+FAR = [(105, 28, DARK), (155, 15, BROWN), (357, 8, PALE), (435, 18, PALE), (500, 38, NAVY), (585, 25, DARK),
+       (33, 93, TEAL), (113, 117, GREY), (232, 78, GREY), (183, 145, NAVY), (307, 112, NAVY), (437, 90, TEAL),
+       (537, 80, DARK), (595, 90, DARK), (310, 132, DARK), (20, 200, GREY), (120, 185, NAVY), (160, 218, NAVY),
+       (250, 228, BROWN), (47, 240, TEAL), (107, 243, DARK), (180, 272, NAVY), (302, 257, NAVY), (440, 215, TEAL),
+       (497, 203, DARK), (540, 240, BROWN), (52, 302, PLUM), (128, 300, PALE), (238, 302, DARK), (478, 293, TEAL),
+       (620, 185, GREY), (590, 135, DARK)]
 
 
 class Umbrellas:
@@ -192,19 +199,19 @@ class Umbrellas:
         r = np.random.default_rng(77)
         people = []
         for sx, sy, rad, col in NEAR:
-            x, y = screen_to_world(sx, sy, 9.5)
-            people.append((x, y, rad, col, 9.5))
+            x, y = screen_to_world(sx * 2, sy * 2, 10.67)
+            people.append((x, y, rad * 2 / catmull(10.67, 1), col, 10.67))
         for sx, sy, col in FAR:
-            x, y = screen_to_world(sx * 2, sy * 2, 13.4)
+            x, y = screen_to_world(sx * 2, sy * 2, 13.33)
             if np.hypot(x, y) > 330 and all(np.hypot(x - p[0], y - p[1]) > 135 for p in people):
-                people.append((x, y, r.uniform(74, 96), col, 13.4))
+                people.append((x, y, r.uniform(78, 92), col, 13.33))
         cache = {}
         self.people = []
         for i, (x, y, rad, col, at) in enumerate(people):
             clear = col == GREY and i % 2 == 1
             if (col, clear, i % 3) not in cache:
                 cache[(col, clear, i % 3)] = umbrella(col, 200 + len(cache), clear, sheen=0.8)
-            speed = r.choice([-1, 1]) * r.uniform(8, 30)
+            speed = r.choice([-1, 1]) * r.uniform(4, 16)
             self.people.append((x, y, rad, cache[(col, clear, i % 3)], speed, at, r.uniform(0, 6.28)))
         self.red = umbrella('#c21a0d', 5, sheen=1.0)
         self.drops = r.uniform(0, 1, (520, 4))
@@ -236,7 +243,7 @@ class Umbrellas:
         a = np.deg2rad(-th)
         k = 2.0 if z > 0.9 else 1.0
         ca, sa = np.cos(a) / z * k, np.sin(a) / z * k
-        data = (ca, -sa, EXT_X * k - ca * rx + sa * ry, sa, ca, EXT_Y * k - sa * rx - ca * ry)
+        data = (ca, -sa, (EXT_X - drift(t) * N[0]) * k - ca * rx + sa * ry, sa, ca, (EXT_Y - drift(t) * N[1]) * k - sa * rx - ca * ry)
         im = self.mips[k].transform((W, H), Image.AFFINE, data, Image.BICUBIC).convert('RGB')
         b = np.deg2rad(th)
 
@@ -246,7 +253,7 @@ class Umbrellas:
         d = ImageDraw.Draw(im, 'RGBA')
         for u, v, w, q in self.drops[:260]:          # rain rings on the road
             age = (t * 1.6 + q) % 1.0
-            x, y = (u - 0.5) * 2200, (v - 0.5) * 1300
+            x, y = (u - 0.5) * 2200 + drift(t) * N[0], (v - 0.5) * 1300 + drift(t) * N[1]
             sx, sy = place(x, y)
             rr = z * (3 + 17 * age)
             d.ellipse([sx - rr, sy - rr * 0.82, sx + rr, sy + rr * 0.82], outline=(178, 205, 225, int(90 * (1 - age))), width=1)

@@ -100,6 +100,27 @@ def buildings():
         box(d, (0, y, WIDE, y + 7), (8, 12, 14, 220))
     for y in (44, 66, 96, 150):
         d.line([(880 * S, y * S), (WIDE * S, (y + 90) * S)], fill=(5, 8, 10, 220), width=3)
+    q = np.random.default_rng(71)
+    for x0 in range(330, 1540, 96):
+        for row, y in enumerate((64, 150, 248, 344)):
+            if q.random() < 0.28:
+                continue
+            x = x0 + int(q.integers(-14, 15))
+            wide = int(q.integers(48, 84))
+            if q.random() < 0.55:                                  # a small lit or dark room behind the railing
+                glow = [(150, 90, 46), (170, 112, 60), (60, 104, 104), (34, 52, 60), (24, 36, 44)][q.integers(5)]
+                box(d, (x + 8, y - 56, x + wide - 8, y - 4), glow + (235,))
+                for k in range(x + 8, x + wide - 8, 13):
+                    box(d, (k, y - 56, k + 2, y - 4), (10, 14, 17, 255))
+            box(d, (x - 4, y - 2, x + wide + 4, y + 4), (8, 12, 14, 255))
+            box(d, (x - 4, y + 4, x + wide + 4, y + 6), (62, 82, 84, 170))
+            box(d, (x, y - 30, x + wide, y - 28), (12, 18, 20, 255))
+            for k in range(x, x + wide, 7):
+                box(d, (k, y - 30, k + 1.6, y - 2), (9, 14, 16, 255))
+            if q.random() < 0.3:
+                ax = x + q.uniform(0, wide - 26)
+                box(d, (ax, y + 10, ax + 26, y + 28), (38, 50, 54, 255))
+                box(d, (ax + 3, y + 13, ax + 17, y + 25), (16, 24, 28, 255))
     # lamp post
     box(d, (884, 130, 890, 560), (44, 40, 32, 255))
     d.line([(887 * S, 208 * S), (950 * S, 176 * S), (1012 * S, 170 * S)], fill=(44, 40, 32, 255), width=4 * S)
@@ -144,7 +165,7 @@ def left_signs():
     box(d, (647, 282, 707, 328), (24, 92, 62, 255))
     text(d, (653, 293, 701, 318), 'KWONG FAT', (190, 255, 210, 255))
     box(d, (424, 366, 778, 430), (26, 22, 16, 240))
-    text(d, (434, 372, 686, 424), '廣發辦館', (226, 176, 84, 255), False)
+    text(d, (434, 372, 686, 424), '廣發辦館', (196, 148, 70, 255), False)
     text(d, (689, 385, 766, 400), 'KWONG FAT', (232, 190, 100, 255))
     box(d, (296, 378, 418, 436), (44, 20, 12, 240))
     text(d, (312, 394, 408, 416), 'TAI SHING', (255, 168, 70, 255))
@@ -209,29 +230,53 @@ def figure():
     mask = Image.new('L', im.size, 0)
     ImageDraw.Draw(mask).polygon(P(HEAD), fill=1)
     m = np.asarray(mask)
-    crown = np.array([110.0 + PAD, 104.0])
+    crown = np.array([150.0 + PAD, 92.0])
+
+    def silver(x, y):
+        lit = np.clip((x - PAD - 90) / 250, 0, 1) * np.clip((390 - y) / 250, 0, 1)
+        top = np.exp(-(((x - PAD - 215) / 130) ** 2 + ((y - 130) / 85) ** 2))
+        rim = np.exp(-((x - PAD - np.interp(y, [70, 170, 270, 330, 400, 470], [230, 325, 345, 325, 285, 240])) / 34) ** 2)
+        return 44 + 92 * lit + 62 * top + 82 * rim * np.clip((380 - y) / 200, 0, 1) - 22 * np.clip((y - 330) / 130, 0, 1)
+
+    gy, gx = np.mgrid[0:h * S, 0:w * S].astype(np.float32) / S
+    under = Image.fromarray(np.clip(silver(gx, gy) * 0.78, 0, 255).astype(np.uint8)).convert('RGBA')
+    im.paste(under, (0, 0), mask.point(lambda v: v * 255).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(7)))
     hair = Image.new('RGBA', im.size, (0, 0, 0, 0))
     hd = ImageDraw.Draw(hair)
     locks = 0
-    while locks < 620:
-        x, y = r.uniform(0, 380), r.uniform(56, 480)
+    while locks < 430:
+        x, y = r.uniform(0, 380), r.uniform(56, 470)
         if not m[int(y * S), int(x * S)] or (286 + PAD < x < 326 + PAD and 298 < y < 364):
             continue
         locks += 1
         away = np.array([x, y]) - crown
-        flow = 0.7 * away / (np.linalg.norm(away) + 1e-6) + np.array([0.35, 0.75]) + r.normal(0, 0.16, 2)
-        bend = np.array([-0.07, 0.07]) + r.normal(0, 0.04, 2)
-        rim = np.clip((x - PAD - 130) / 190, 0, 1) * np.clip((340 - y) / 210, 0, 1) + np.clip((160 - y) / 110, 0, 1) * 0.8
-        tone = 80 + 100 * min(1, rim) - 36 * np.clip((y - 320) / 150, 0, 1) + r.normal(0, 20)
+        away /= np.linalg.norm(away) + 1e-6
+        flow = 0.75 * away + np.array([0.1, 0.8]) + r.normal(0, 0.07, 2)
+        bend = np.array([0.07 if x < crown[0] else -0.09, 0.08]) + r.normal(0, 0.02, 2)
+        tone = silver(x, y) + r.normal(0, 24) + (48 if r.random() < 0.12 else 0)
         for _ in range(9):
-            p0 = np.array([x, y]) + r.normal(0, 4.5, 2)
+            p0 = np.array([x, y]) + r.normal(0, 3.2, 2)
             d0, pts = flow.copy(), [tuple(p0 * S)]
-            for _ in range(5):
-                d0 = d0 + bend + r.normal(0, 0.05, 2)
-                p0 = p0 + d0 / np.linalg.norm(d0) * 8
+            for _ in range(8):
+                d0 = d0 + bend
+                p0 = p0 + d0 / np.linalg.norm(d0) * 9
                 pts.append(tuple(p0 * S))
-            v = int(np.clip(tone + r.normal(0, 17), 24, 228))
-            hd.line(pts, fill=(v, v, int(min(255, v * 1.03)), int(r.uniform(90, 185))), width=int(r.choice([1, 1, 2])), joint='curve')
+            v = int(np.clip(tone + r.normal(0, 11), 22, 232))
+            hd.line(pts, fill=(v, v, int(min(255, v * 1.04)), int(r.uniform(70, 160))), width=1, joint='curve')
+    for _ in range(260):                                     # loose hairs that break the outline
+        i = int(r.integers(1, 17))
+        (ax, ay), (bx, by) = HEAD[i], HEAD[i + 1]
+        q = r.random()
+        p0 = np.array([ax + (bx - ax) * q + PAD, ay + (by - ay) * q])
+        away = p0 - crown
+        d0 = away / np.linalg.norm(away) * 0.5 + np.array([0.1, 0.7]) + r.normal(0, 0.2, 2)
+        pts = [tuple(p0 * S)]
+        for _ in range(4):
+            d0 = d0 + np.array([-0.05, 0.09])
+            p0 = p0 + d0 / np.linalg.norm(d0) * 7
+            pts.append(tuple(p0 * S))
+        v = int(np.clip(silver(p0[0], p0[1]) + r.normal(0, 25), 30, 215))
+        d.line(pts, fill=(v, v, int(min(255, v * 1.04)), int(r.uniform(90, 190))), width=1, joint='curve')
     edge = np.asarray(mask.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(4)), np.float32)
     ha = np.asarray(hair).astype(np.float32)
     ha[..., 3] *= np.clip(edge, 0, 1)
@@ -295,6 +340,7 @@ class Street:
         self.figure = figure()
         self.streak, self.drops = glass()
         self.yy, self.xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        self.ripples = np.clip(0.5 + noise(W, 190, 26, 4, 407) + 0.6 * noise(W, 190, 9, 24, 408), 0, 1.4)
 
     def frame(self, f):
         def pan(a, speed):
@@ -307,8 +353,12 @@ class Street:
         out = pan(self.far, 6.4)
         for layer, speed in ((self.left, 7.7), (self.right, 5.0)):
             out = over(out, pan(layer, speed))
-        out = bloom(out, 150, 9, 0.42)
-        for x0, y0, rx, ry, col, v in ((1100, 190, 130, 250, (86, 10, 4), 5.0), (676, 130, 110, 230, (14, 46, 34), 7.7),
+        lit = np.clip(out[250:450] - 120, 0, 255)[::-1]
+        soft = Image.fromarray(lit[:190].astype(np.uint8)).resize((W // 2, 12), Image.BOX).resize((W, 190), Image.BICUBIC)
+        lit = np.asarray(soft, np.float32) * np.linspace(0.6, 0, 190)[:, None, None] * self.ripples[:, :, None]
+        out[450:640] += lit
+        out = bloom(out, 140, 10, 0.55)
+        for x0, y0, rx, ry, col, v in ((1100, 190, 130, 250, (122, 18, 6), 5.0), (676, 130, 110, 230, (14, 46, 34), 7.7),
                                        (900, 400, 190, 90, (52, 34, 14), 7.7)):
             out += np.exp(-(((self.xx - x0 + f * v) / rx) ** 2 + ((self.yy - y0) / ry) ** 2))[..., None] * np.array(col, np.float32)
         out += pan(self.streak, 1.5)[..., None] * np.array([0.55, 0.85, 0.85], np.float32)
