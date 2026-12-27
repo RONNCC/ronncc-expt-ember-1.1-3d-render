@@ -21,12 +21,12 @@ const TW = 32, TH = 58, COLS = 24, ROWS = 32;
 const WARM = [255, 190, 112], ORANGE = [255, 138, 66], WHITE = [255, 236, 206], COOL = [178, 222, 244];
 const pick = (r, set) => { let v = r; for (const [c, w] of set) { if (v < w) return c; v -= w; } return set[set.length - 1][0]; };
 const STYLES = {
-  flats: { wall: [15, 19, 24], lit: 0.28, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.45], [ORANGE, 0.2], [WHITE, 0.25], [COOL, 0.1]] },
+  flats: { wall: [20, 26, 32], lit: 0.28, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.45], [ORANGE, 0.2], [WHITE, 0.25], [COOL, 0.1]] },
   homes: { wall: [15, 19, 24], lit: 0.24, run: 1, w: [0.1, 0.8], h: [0.2, 0.84], mix: [[WARM, 0.3], [ORANGE, 0.1], [WHITE, 0.4], [COOL, 0.2]] },   // hillside flats, read through the mist
-  bands: { wall: [18, 21, 25], lit: 0.5, run: 4, w: [0, 0.94], h: [0.34, 0.74], mix: [[WARM, 0.36], [ORANGE, 0.34], [WHITE, 0.22], [COOL, 0.08]] },
-  glass: { wall: [18, 28, 36], lit: 0.42, run: 3, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
+  bands: { wall: [23, 28, 34], lit: 0.5, run: 4, w: [0, 0.94], h: [0.34, 0.74], mix: [[WARM, 0.36], [ORANGE, 0.34], [WHITE, 0.22], [COOL, 0.08]] },
+  glass: { wall: [24, 36, 45], lit: 0.42, run: 3, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
   crown: { wall: [34, 54, 66], lit: 0.72, run: 2, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
-  shops: { wall: [22, 22, 25], lit: 0.55, run: 5, w: [0, 0.96], h: [0.22, 0.8], mix: [[WARM, 0.34], [ORANGE, 0.26], [WHITE, 0.24], [COOL, 0.16]] },
+  shops: { wall: [27, 28, 31], lit: 0.55, run: 5, w: [0, 0.96], h: [0.22, 0.8], mix: [[WARM, 0.34], [ORANGE, 0.26], [WHITE, 0.24], [COOL, 0.16]] },
 };
 function facadeTex(THREE, rng, st) {
   const cw = 16, ch = 16, W = COLS * cw, H = ROWS * ch, px = new Uint8Array(W * H * 4);
@@ -94,7 +94,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   const rng = rng32(seed + 7), B = batcher(THREE);
   const F = Object.fromEntries(Object.entries(STYLES).map(([k, st]) => [k, new THREE.MeshStandardMaterial({
     name: 'city.' + k, color: 0x161c22, roughness: 0.75, metalness: 0, emissive: 0xffffff, emissiveMap: facadeTex(THREE, rng, st), emissiveIntensity: 0.5 })]));
-  F.crown.emissiveIntensity = 0.36; F.shops.emissiveIntensity = 0.7; F.homes.emissiveIntensity = 0.6;
+  F.crown.emissiveIntensity = 0.46; F.shops.emissiveIntensity = 0.7; F.homes.emissiveIntensity = 0.45;
   const roof = new THREE.MeshStandardMaterial({ name: 'city.roof', color: 0x14181c, roughness: 0.9 });
   const glow = (name, hex, k) => new THREE.MeshStandardMaterial({ name: 'city.light.' + name, color: 0x101418, emissive: hex, emissiveIntensity: k });
   const L = { cool: glow('cool', 0xd6ecf6, 0.45), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff1c14, 0.8), trim: glow('trim', 0xa9cbdc, 0.1) };

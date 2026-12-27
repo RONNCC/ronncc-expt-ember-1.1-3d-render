@@ -10,7 +10,7 @@ const BX0 = -40, BX1 = 80;             // promenade x span = crossing bounds
 export const QUAY_Z = -34, PROM_Z1 = -20, SHORE_Z = -438;
 // Pier decks [x0, x1, z0, z1] (z0 north end). Near pier from quay; far pier from far shore.
 export const PIERS = {
-  near: [-39, -31, -120, QUAY_Z],
+  near: [-39, -31, -129, QUAY_Z],
   far: [20, 28, SHORE_Z, -330],
 };
 // Ferry berths: centre [x, z] and heading yaw (forward local +x). Hull 41 x 8.4 m; 4.5 m clear of each pier head.

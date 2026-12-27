@@ -244,7 +244,7 @@ def point_lamps(scene):
     few-sample render must not also hit them at random, which gives confetti instead of streaks."""
     obs = [o for o in scene.objects if o.type == "MESH" and any(
         s.material and s.material.name in (
-            "city.light.white", "city.light.amber", "city.light.red", "ferry.lamp", "harbour.pole.lamp") for s in o.material_slots)]
+            "city.light.white", "city.light.amber", "city.light.red", "ferry.lamp", "ferry.lamp.lighter", "harbour.pole.lamp") for s in o.material_slots)]
     for o in obs:
         o.visible_glossy = False
     # Lamps and saloons light their surroundings through real lights, so a bounce that finds one by chance is noise.

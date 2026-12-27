@@ -6,8 +6,8 @@ import { survey } from '../district/city.js';
 import { fbm } from '../district/sky.js';
 
 const ID = 'ferry.0';
-export const DWELL = 6, LEG = 60, PERIOD = 2 * (DWELL + LEG);   // 132 s loop
-const T0 = DWELL + LEG * 0.115;  // t=0: just off the west berth, eastbound, crossing the opening frame left to right
+export const DWELL = 6, LEG = 72, PERIOD = 2 * (DWELL + LEG);   // 156 s loop
+const T0 = DWELL + LEG * 0.124;  // t=0: just off the west berth, eastbound, crossing the opening frame left to right
 const REACH = 320;              // Bezier handle length: wide swing so the hull clears both piers
 
 const A = BERTHS.A, B = BERTHS.B;
@@ -86,7 +86,7 @@ export function buildBoat(THREE, rng) {
   const g = new THREE.Group(); g.name = 'ferry.model';
   const mat = (name, color, o) => new THREE.MeshStandardMaterial({ name: 'ferry.' + name, color, roughness: 0.6, metalness: 0, ...o });
   const M = {
-    hull: mat('hull', 0x3a6452, { roughness: 0.42 }), belt: mat('belt', 0x14281f), white: mat('white', 0xdfeae6), pale: mat('pale', 0x9db6b2),
+    hull: mat('hull', 0x4a7d66, { roughness: 0.42 }), belt: mat('belt', 0x14281f), white: mat('white', 0xdfeae6), pale: mat('pale', 0x9db6b2),
     deck: mat('deck', 0x3b4440, { roughness: 0.35 }), rail: mat('rail', 0x74827f), wood: mat('wood', 0x3f2219), people: mat('people', 0x0d0e11, { roughness: 0.9 }),
     lamp: mat('lamp', 0x202020, { emissive: 0xfff0d0, emissiveIntensity: 5 }), green: mat('green', 0x062014, { emissive: 0x2cb890, emissiveIntensity: 0.05 }),
   };
@@ -189,7 +189,7 @@ export function createView(THREE, district, tapeMeta) {
   // Quiet traffic by the far shore: a sister boat lying off and a dark lighter with one lamp.
   const [fx] = survey(1060, 433, -384), far = model.clone(); far.name = 'ferry.moored'; far.scale.setScalar(0.6); far.position.set(fx, 0, -384); group.add(far);
   const [lx] = survey(160, 431, -396), lighter = new THREE.Group(); lighter.name = 'lighter'; lighter.position.set(lx, 0, -396); group.add(lighter);
-  const dark = std(0x15191b, { roughness: 0.8 }), lamp = std(0x101010, { emissive: 0xffc890, emissiveIntensity: 2.5 });
+  const dark = std(0x15191b, { roughness: 0.8 }), lamp = std(0x101010, { name: 'ferry.lamp.lighter', emissive: 0xffc890, emissiveIntensity: 2.5 });
   for (const [m, x, y, z, sx, sy, sz] of [[dark, 0, 0.8, 0, 34, 2.8, 8], [dark, 11, 3.6, 0, 7, 3.4, 5], [lamp, 11, 4.4, 2.6, 5, 0.8, 0.1], [lamp, -14, 3.4, 0, 0.5, 0.5, 0.5]]) { const b = new THREE.Mesh(box, m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); lighter.add(b); }
   // Wake: tapered foam trail behind the stern plus two bow waves; opacity/length from a0.
   const foamMap = dataTex(THREE, 512, 96, (u, v) => {
