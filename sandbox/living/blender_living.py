@@ -223,13 +223,19 @@ def mist_group(a):
     sock = {x.identifier: x for x in (*mix.inputs, *mix.outputs)}
     N.feed(sock["Factor_Float"], N.ramp(hp, a["colorHeights"][0], a["colorHeights"][1]))
     sock["A_Color"].default_value, sock["B_Color"].default_value = (*a["low"], 1), (*a["high"], 1)
+    # the open air over the water is darker than the bank, which the city lights from below
+    mix2 = N.new("ShaderNodeMix", data_type="RGBA")
+    sock2 = {x.identifier: x for x in (*mix2.inputs, *mix2.outputs)}
+    N.feed(sock2["Factor_Float"], m("DIVIDE", bank, m("MAXIMUM", m("ADD", air, bank), 1e-5)))
+    sock2["A_Color"].default_value = (*a["air"], 1)
+    N.feed(sock2["B_Color"], sock["Result_Color"])
     out = N.new("NodeGroupOutput")
     N.feed(out.inputs["Fac"], fac)
-    N.feed(out.inputs["Color"], sock["Result_Color"])
+    N.feed(out.inputs["Color"], sock2["Result_Color"])
     return g
 
 
-MIST = {"density": 0.0005, "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
+MIST = {"density": 0.0008, "air": [0.030, 0.042, 0.052], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
         "drift": [0.35, 2.0], "low": [0.056, 0.086, 0.105], "high": [0.026, 0.046, 0.065], "colorHeights": [50.0, 260.0]}
 
 
@@ -309,6 +315,8 @@ def atmosphere(cfg, scene):
         group = mist_group({**MIST, **a["mist"]})
         rep["misted"] = sum(bool(setup_scene.add_fog(mat, group)) for mat in bpy.data.materials
                             if mat.use_nodes and mat.name != "sky.dome")
+    if a.get("clamp"):  # a mirrored window caught by one sample in four is confetti, not light
+        scene.cycles.sample_clamp_indirect = a["clamp"]
     if a.get("glow"):
         rep["glow"] = light_halos(scene, a["glow"])
     return rep

@@ -3,6 +3,7 @@
   "fog": null,
   "atmosphere": {
     "mist": {},
-    "glow": {"threshold": 0.25, "size": 7, "mix": -0.25}
+    "clamp": 0.25,
+    "glow": {"threshold": 0.25, "size": 7, "mix": -0.1}
   }
 }

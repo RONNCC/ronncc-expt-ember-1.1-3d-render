@@ -122,11 +122,11 @@ export function buildBoat(THREE, rng) {
   const glow = (name, w, bays, set) => {
     const N = bays * 16, px = new Uint8Array(N * 16 * 4);
     for (let i = 0; i < N; i++) for (let j = 0; j < 16; j++) {
-      const bay = Math.floor(i / 16), c = set[(bay * 5 + (bay >> 2)) % set.length], f = 0.55 + 0.45 * (j / 15), post = i % 16 < 1 ? 0.35 : 1;
+      const bay = Math.floor(i / 16), c = set[(bay * 5 + (bay >> 2)) % set.length], f = 0.55 + 0.45 * (j / 15), post = i % 16 < 2 ? 0.25 : 1;
       px.set([c[0] * f * post, c[1] * f * post, c[2] * f * post, 255], (j * N + i) * 4);
     }
     const t = new THREE.DataTexture(px, N, 16); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-    return mat(name, 0x201a14, { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.5 });
+    return mat(name, 0x201a14, { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3 });
   };
   const lower = glow('saloon.lower', 29, 20, [[255, 236, 196], [250, 226, 176], [206, 240, 232], [196, 238, 236], [255, 240, 210]]);
   const upper = glow('saloon.upper', 25, 17, [[240, 190, 120], [226, 168, 96], [244, 206, 146], [196, 140, 82]]);
@@ -171,7 +171,7 @@ export function buildBoat(THREE, rng) {
     const off = ((u + 0.25) % 0.5) - 0.25;   // turns from the nearest side face
     return inStar(off * 2 * Math.PI * 1.6, (v - 0.55) * 4.4) ? [228, 232, 230, 255] : [20, 22, 24, 255];
   });
-  const side = mat('funnel', 0xffffff, { map: starMap, emissive: 0xffffff, emissiveMap: starMap, emissiveIntensity: 0.22 }), cap = mat('cap', 0x0c0e10);
+  const side = mat('funnel', 0xffffff, { map: starMap, emissive: 0xffffff, emissiveMap: starMap, emissiveIntensity: 0.1 }), cap = mat('cap', 0x0c0e10);
   const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.75, 4.4, 28), [side, cap, cap]); funnel.name = 'ferry.funnel';
   funnel.position.set(-0.6, 11.3, 0); g.add(funnel);
   g.scale.setScalar(FERRY.len / 44);   // drawn at 44 m

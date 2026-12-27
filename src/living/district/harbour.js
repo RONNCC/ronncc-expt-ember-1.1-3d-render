@@ -164,7 +164,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     timber: std(0x4a3b2c, { roughness: 0.9 }),
     rail: std(0x17191c, { roughness: 0.6, metalness: 0.5 }),
     shore: std(0x2c3236, { roughness: 0.95 }),
-    poleLamp: std(0x3a2008, { emissive: 0xff9a2e, emissiveIntensity: 1.6 }),
+    poleLamp: std(0x3a2008, { emissive: 0xff9a2e, emissiveIntensity: 0.9 }),
     lamp: std(0x3a2f14, { emissive: 0xf5e67d, emissiveIntensity: 3 }),
   };
 
@@ -188,16 +188,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // Old timber signal mast on the promenade, seaward of the walkable: cross-arms, brace, lamp and stay wires. Tall
   // enough that its lamp hangs level with the lookout the opening shot films from.
-  const POLE = [35.6, SW, QUAY_Z + 0.25], HEAD = [POLE[0] + 0.62, 21.0, POLE[2] + 0.35], TOP = 27;
-  const tarred = std(0x2a1d14, { roughness: 0.95 }), strut = (x0, y0, x1, y1, z, t) => { const m = add(box, tarred, (x0 + x1) / 2, (y0 + y1) / 2, z, Math.hypot(x1 - x0, y1 - y0), t, t); m.rotation.z = Math.atan2(y1 - y0, x1 - x0); m.updateMatrix(); return m; };
-  add(new THREE.CylinderGeometry(0.62, 0.78, TOP, 14), tarred, POLE[0], SW + TOP / 2, POLE[2]).name = 'harbour.pole';
-  for (const y of [15.2, 18.4, 22.6]) add(new THREE.CylinderGeometry(0.74, 0.74, 0.22, 14), M.rail, POLE[0], y, POLE[2]);   // iron bands
-  strut(POLE[0] - 3.4, 20.2, POLE[0] - 0.4, 23.1, POLE[2] + 0.4, 0.42); strut(POLE[0] - 7, 25.2, POLE[0] + 3, 25.2, POLE[2] + 0.3, 0.4);
+  const POLE = [32.3, SW, QUAY_Z + 0.25], HEAD = [POLE[0] + 0.62, 21.4, POLE[2] + 0.85], TOP = 27;
+  const tarred = std(0x3a2c22, { roughness: 0.95 }), strut = (x0, y0, x1, y1, z, t) => { const m = add(box, tarred, (x0 + x1) / 2, (y0 + y1) / 2, z, Math.hypot(x1 - x0, y1 - y0), t, t); m.rotation.z = Math.atan2(y1 - y0, x1 - x0); m.updateMatrix(); return m; };
+  add(new THREE.CylinderGeometry(0.8, 0.94, TOP, 16), tarred, POLE[0], SW + TOP / 2, POLE[2]).name = 'harbour.pole';
+  for (const y of [15.2, 18.4, 22.6]) add(new THREE.CylinderGeometry(0.93, 0.93, 0.22, 16), M.rail, POLE[0], y, POLE[2]);   // iron bands
+  strut(POLE[0] - 3.6, 20.4, POLE[0] - 0.4, 23.6, POLE[2] + 0.6, 0.6); strut(POLE[0] - 7, 25.2, POLE[0] + 0.6, 26, POLE[2] + 0.7, 0.45);
   for (const [dx, y0, y1] of [[-20, 24.6, 16], [26, 25.2, 31], [26, 24.7, 29]]) { const w = strut(POLE[0], y0, POLE[0] + dx, y1, POLE[2], 0.05); w.name = 'harbour.pole.wire'; }
   add(box, M.rail, HEAD[0] - 0.1, HEAD[1] + 0.62, HEAD[2], 0.5, 0.1, 0.1);                       // lamp arm
-  add(new THREE.CylinderGeometry(0.2, 0.17, 0.62, 10), M.poleLamp, ...HEAD).name = 'harbour.pole.lamp';
-  add(new THREE.CylinderGeometry(0.1, 0.27, 0.16, 10), M.rail, HEAD[0], HEAD[1] + 0.4, HEAD[2]);
-  const poleLight = new THREE.PointLight(0xffa040, 9, 30, 1.8); poleLight.name = 'harbour.pole.light';
+  add(new THREE.CylinderGeometry(0.29, 0.25, 0.85, 12), M.poleLamp, ...HEAD).name = 'harbour.pole.lamp';
+  add(new THREE.CylinderGeometry(0.14, 0.36, 0.2, 12), M.rail, HEAD[0], HEAD[1] + 0.5, HEAD[2]);
+  const poleLight = new THREE.PointLight(0xffa040, 5, 30, 1.8); poleLight.name = 'harbour.pole.light';
   poleLight.position.set(HEAD[0] + 0.1, HEAD[1], HEAD[2] + 0.6); group.add(poleLight);
   collide(POLE[0], SW + TOP / 2, POLE[2], 0.8, TOP / 2, 0.8);
 
@@ -220,7 +220,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   waterGeo.rotateX(-Math.PI / 2); waterGeo.translate((WX0 + WX1) / 2, 0, (WZ0 + WZ1) / 2);
   const ripple = rippleNormal(THREE); ripple.repeat.set(24, 8);   // 63 x 51 m tile
   const water = new THREE.Mesh(waterGeo, std(0x0b1218, {
-    roughness: 0.16, metalness: 0.1, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), emissive: 0x141f28,
+    roughness: 0.16, metalness: 0.1, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), emissive: 0x111b22,
   }));
   water.name = 'harbour.water'; group.add(water);
   const wpos = waterGeo.attributes.position;

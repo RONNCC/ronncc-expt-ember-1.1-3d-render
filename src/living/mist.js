@@ -1,7 +1,7 @@
 // Harbour mist for the live view: the same analytic height mist the Blender render uses (mist_group in
 // sandbox/living/blender_living.py), patched into three's fog chunks so every fogged material gets it on top of the
 // scene's linear fog, which it takes over from beyond 400 m. air: thin everywhere, denser low down. bank: the cloud sitting on the hills north of the city.
-export const MIST = { density: 0.0005, height: 150, bank: 0.0075, bankFrom: -500, bankHeight: 85, low: [0.056, 0.086, 0.105], high: [0.026, 0.046, 0.065] };
+export const MIST = { density: 0.0008, height: 150, air: [0.030, 0.042, 0.052], bank: 0.0075, bankFrom: -500, bankHeight: 85, low: [0.056, 0.086, 0.105], high: [0.026, 0.046, 0.065] };
 
 const f = (v) => Number(v).toFixed(6), v3 = (c) => `vec3(${c.map(f).join(', ')})`;
 export function installMist(THREE, m = MIST) {
@@ -16,9 +16,11 @@ export function installMist(THREE, m = MIST) {
 	{
 		float mL = distance( vMistPos, cameraPosition ), h1 = max( vMistPos.y, 0.0 ), h0 = max( cameraPosition.y, 0.0 );
 		float t0 = clamp( ( cameraPosition.z - ( ${f(m.bankFrom)} ) ) / max( cameraPosition.z - vMistPos.z, 0.1 ), 0.0, 1.0 );
-		float tau = mL * ${f(m.density)} * mistMean( h0, h1, ${f(m.height)} )
-			+ mL * ( 1.0 - t0 ) * ${f(m.bank)} * mistMean( mix( h0, h1, t0 ), h1, ${f(m.bankHeight)} ) * ( 0.4 + 1.4 * mistNoise( vMistPos * vec3( 0.012, 0.03, 0.008 ) ) );
+		float air = mL * ${f(m.density)} * mistMean( h0, h1, ${f(m.height)} );
+		float bank = mL * ( 1.0 - t0 ) * ${f(m.bank)} * mistMean( mix( h0, h1, t0 ), h1, ${f(m.bankHeight)} ) * ( 0.4 + 1.4 * mistNoise( vMistPos * vec3( 0.012, 0.03, 0.008 ) ) );
 		vec3 mistC = mix( ${v3(m.low)}, ${v3(m.high)}, smoothstep( 50.0, 260.0, h1 ) );
+		float tau = air + bank;
+		mistC = mix( ${v3(m.air)}, mistC, bank / max( tau, 1e-5 ) );
 		#ifdef TONE_MAPPING
 			mistC = toneMapping( mistC );
 		#endif
