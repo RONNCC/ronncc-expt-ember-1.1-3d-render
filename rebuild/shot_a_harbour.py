@@ -3,6 +3,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from common import W, H, rgb, noise, fbm, vgrad, bloom, over
 from city import city
+from weather import Curtains, scatter
 
 S = 2                      # supersampling for static art
 OX, OY = 90, 40            # margin around the frame for camera motion
@@ -268,6 +269,8 @@ class Harbour:
         fa[..., :3] += (noise(ww, hh, 9, 4, 75) * 10)[..., None]
         self.ferry = Image.fromarray(np.clip(fa, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.3))
         self.post, self.glow = post_sprite()
+        # air in front of the camera: most across the far shore and hills, little near the water at the bottom
+        self.rain_air = Curtains(W, H, [(0, .04), (140, .12), (240, .2), (330, .17), (410, .08), (450, .03), (640, 0)], 81)
         self.drops = r.uniform(0, 1, (900, 4))
 
     # ---- per frame ----
@@ -371,6 +374,9 @@ class Harbour:
         data = (1 / z, 0, OX + px + 640 * (1 - 1 / z), 0, 1 / z, OY + py + 320 * (1 - 1 / z))
         im = Image.fromarray(np.clip(world, 0, 255).astype(np.uint8))
         out = np.asarray(im.transform((W, H), Image.AFFINE, data, Image.BICUBIC), np.float32).copy()
+        out = self.rain_air.apply(out, t)
+        out = scatter(out, 0.5, 120.0)
+        lit_air = out.copy()
         # fine rain
         rain = Image.new('L', (W, H), 0)
         rd = ImageDraw.Draw(rain)
@@ -380,7 +386,9 @@ class Harbour:
             length = 6 + 10 * c
             rd.line([(x, y), (x - length * 0.16, y + length)], fill=int(14 + 34 * e), width=1)
         ra = np.asarray(rain, np.float32)[..., None] / 255
-        out += ra * (np.array([190, 208, 222], np.float32) - out) * 0.9
+        near = Image.fromarray(np.clip(lit_air, 0, 255).astype(np.uint8)).resize((W // 8, H // 8), Image.BOX).resize((W, H), Image.BILINEAR)
+        behind = np.asarray(near, np.float32)                  # a falling drop carries the light around it
+        out += ra * (np.clip(behind * 1.5 + 46, 0, 255) - out) * 0.95
         out = bloom(out, 196, 6, 0.38)
         # foreground post slides out to the left
         dx = int(round(-172 * (t - 0.5)))

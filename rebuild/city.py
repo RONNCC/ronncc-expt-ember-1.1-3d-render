@@ -3,6 +3,7 @@ broken, uneven window light, and it sinks further into the mist the farther back
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from common import noise, fbm, rgb
+from weather import scatter
 
 K = 3                                   # supersampling
 TOP = 90                                # nothing in the city reaches above this frame row
@@ -190,6 +191,9 @@ def city(world, ox, oy, waterline):
         thick = np.clip(fog * (1 + 0.55 * patch) * np.clip(1.25 - (ys - 250) / 330, 0.6, 1.4), 0, 0.85)[..., None]
         c = c + (mist - c) * thick
         region[:] = region * (1 - a) + c * a
+        lamps = np.where(a > 0.3, c, 0)
+        halo = scatter(lamps, 1.0, 96.0) - lamps * 1.0
+        region[:] += np.clip(halo, 0, 255) * (0.25 + fog * 1.5)
         if depth < 3:
             veil = np.clip(fbm(cw, height, 190, 30, 340 + depth, 4) * 1.5 + 0.1, 0, 1) * np.clip((ys - 262) / 30, 0, 1)
             region[:] += (veil * 0.2)[..., None] * (mist - region)

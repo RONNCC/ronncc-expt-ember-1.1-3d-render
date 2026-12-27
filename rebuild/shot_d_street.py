@@ -6,6 +6,7 @@ import glob
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from common import W, H, noise, fbm, vgrad, bloom, over
+from weather import Curtains, WetGlass, scatter
 
 WIDE = 1560
 PAD = 24
@@ -354,6 +355,8 @@ class Street:
         self.ghost = [soft(layer, 2.2) for layer in (self.left, self.right)]
         self.figure = figure()
         self.streak, self.drops = glass()
+        self.rain_air = Curtains(W, H, [(0, .2), (320, .16), (440, .1), (640, .06)], 83, (86, 116, 124), (104, 92, 82))
+        self.pane = WetGlass(W, H, (250, W), 430, 85)
         self.yy, self.xx = np.mgrid[0:H, 0:W].astype(np.float32)
         self.ripples = np.clip(0.5 + noise(W, 190, 26, 4, 407) + 0.6 * noise(W, 190, 9, 24, 408), 0, 1.4)
 
@@ -376,7 +379,10 @@ class Street:
             twin = pan(layer, speed)
             twin = np.roll(np.roll(twin, 34, 1), 13, 0)
             out += twin[..., :3] * (twin[..., 3:4] / 255) * 0.13
-        out = bloom(out, 140, 10, 0.55)
+        out = self.rain_air.apply(out, f / 30.0, 90.0)          # rain between the window and the buildings
+        out = scatter(out, 0.55, 115.0)                          # signs bleeding into the wet air
+        out = self.pane.apply(out.astype(np.float32), f / 30.0)  # then the drops on the pane itself
+        out = bloom(out, 150, 10, 0.4)
         for x0, y0, rx, ry, col, v in ((1100, 190, 130, 250, (122, 18, 6), 5.0), (676, 130, 110, 230, (14, 46, 34), 7.7),
                                        (900, 400, 190, 90, (52, 34, 14), 7.7)):
             out += np.exp(-(((self.xx - x0 + f * v) / rx) ** 2 + ((self.yy - y0) / ry) ** 2))[..., None] * np.array(col, np.float32)
