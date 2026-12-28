@@ -125,7 +125,7 @@ def setup(scene, cfg):
         r = p[:, None, :] - near[None, :, :3]
         r2 = (r ** 2).sum(2)
         g = np.maximum(0, 0.5 + 0.5 * (r * e[:, None, :]).sum(2) / np.sqrt(r2 + 1e-4)) ** 6
-        return amb * F["sky"] + ((F["back"] + F["forward"] * g) / (r2 + soft)) @ near[:, 3:]
+        return amb * (F["sky"][0] + (F["sky"][1] - F["sky"][0]) * np.maximum(e[:, 1:2], 0)) + ((F["back"] + F["forward"] * g) / (r2 + soft)) @ near[:, 3:]
 
     def update(frame):
         t = frame / cfg["fps"]
@@ -151,30 +151,31 @@ def setup(scene, cfg):
         for u, c, box, post in sets:
             D = 0.0015 + 0.0025 * u[:, 3] ** 2
             fall = 9.65 - 10.3 * np.exp(-600 * D)
-            q = u[:, :3] * box + np.stack([np.full(len(u), drift[0]), -fall * t, np.full(len(u), drift[1])], 1)
+            q = u[:, :3] * box + np.stack([np.full(len(u), drift[0] * F["lee"]), -fall * t, np.full(len(u), drift[1] * F["lee"])], 1)
             p = c + (((q - c) / box + 0.5) % 1 - 0.5) * box
             g = gust(p[:, 0] - drift[0], p[:, 2] - drift[1], t)
             to = P - p
             d = np.linalg.norm(to, axis=1)
             f = -(to @ Fw)
-            ok = ((u[:, 3] * 97.31) % 1 <= air * (F["thin"] + (1 - F["thin"]) * g)) & (d > F["near"]) & (p[:, 1] > 0.05) & (f > 0.1) & (np.abs(to @ Rt) < f * tx + 0.5) & (np.abs(to @ Up) < f * ty + 0.5) & (post | (d < F["fade"][1]))
+            ok = ((u[:, 3] * 97.31) % 1 <= air * (F["thin"] + (1 - F["thin"]) * g)) & (d > F["near"][0]) & (p[:, 1] > 0.05) & (f > 0.1) & (np.abs(to @ Rt) < f * tx + 0.5) & (np.abs(to @ Up) < f * ty + 0.5) & (post | (d < F["fade"][1]))
             p, D, fall, to, d, h = p[ok], D[ok], fall[ok], to[ok], d[ok], (u[ok, 3:] * [431.7, 773.1, 1291.3]) % 1
             ok = (cover(p[:, 0], p[:, 2]) <= p[:, 1]) & moving.above(p)
             p, D, fall, e, d, h = p[ok], D[ok], fall[ok], to[ok] / d[ok][:, None], d[ok], h[ok]
             if not len(p):
                 continue
-            run = (np.stack([np.full(len(p), wx), -fall, np.full(len(p), wz)], 1) - ride) * F["shutter"] * (0.6 + 0.7 * h[:, 1:2])
+            run = (np.stack([np.full(len(p), wx * F["lee"]), -fall, np.full(len(p), wz * F["lee"])], 1) - ride) * F["shutter"] * (0.6 + 0.7 * h[:, 1:2])
             side = np.cross(run, e)
-            side /= np.maximum(np.linalg.norm(side, axis=1), 1e-5)[:, None]
-            w = np.maximum(D + F["aperture"] * np.abs(1 - d / F["focus"]), F["minPx"] * px * H / 640 * d) * (1 + 0.7 * h[:, 2])
+            ln = np.maximum(np.linalg.norm(side, axis=1), 1e-5)
+            side /= ln[:, None]
+            w = np.maximum(D + F["aperture"] * np.abs(1 - d / F["focus"]), F["minPx"] * px * H / 640 * d) * (1 + 0.4 * h[:, 2])
             edge = smooth(*F["fade"], d)
-            k = F["gain"] * D / w * D / np.linalg.norm(run, axis=1) * (edge if post else 1 - edge) * smooth(F["near"], F["near"] * 3, d) * (F["faint"] + F["bright"] * h[:, 0] ** 4)
-            col = light_at(p, e, near, 0.3)
+            k = F["gain"] * D / w * D / np.maximum(ln, w) * (edge if post else 1 - edge) * smooth(*F["near"], d) * (1 - smooth(*F["dash"], ln / d)) * (F["faint"] + F["bright"] * h[:, 0] ** 4)
+            col = light_at(p, e, near, 1.0)
             ax = np.cross(e, side)
             along = run * 0.5 + ax * (w * 0.5 * np.sign((ax * run).sum(1) + 1e-6))[:, None]
             s = side * w[:, None]
             quads.append(np.stack([p - s - along, p + s - along, p + s + along, p - s + along], 1))
-            light.append(np.column_stack([col, np.minimum(k, 1)]))
+            light.append(np.column_stack([col, np.minimum(k, F["most"])]))
         rain.set_quads(drops, flip(np.concatenate(quads)) if quads else [], np.concatenate(light) if light else [])
 
         mid, half = (rods[:, :3] + rods[:, 3:6]) / 2, (rods[:, 3:6] - rods[:, :3]) / 2
