@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { loadPeople, createPerson, poseWalk, umbrellaGeometry, UMBRELLA_R } from './actors/people.js';
 
+import { WALKING } from './district/walking.js';
+import { periodClothes } from './district/clothes-walk.js';
+
 const HERO_ID = 'ped_hero';
 const VIEW_SEP = 0.92, CANOPY_R = UMBRELLA_R, RADIUS = 0.3, PROP_CLEAR = 0.2; // as in actors/pedestrians.js
 const PROP_R = [0.18, 0.3, 0.25, 0.3, 0.02, 0.12];
@@ -29,6 +32,19 @@ const WARDROBE = {
 const DRY = ['hoodie', 'office', 'raincoat', 'cardigan', 'elder', 'raincoat', 'auntie', 'hoodie', 'cook', 'trench', 'raincoat', 'pupil', 'office'];
 const UNDER = ['trench', 'office', 'hoodie', 'cardigan', 'elder', 'hero', 'auntie', 'hoodie', 'trench', 'office', 'pupil', 'cardigan', 'hero', 'hoodie'];
 
+// On foot, close up: a street of the 1960s. Coats, padded jackets, shirts and waistcoats; one windcheater; whoever has no umbrella wears something for the rain.
+const DRY_WALK = ['raincoat', 'trench', 'elder', 'raincoat', 'office', 'auntie', 'raincoat', 'trench', 'cook', 'elder', 'raincoat', 'hero', 'hoodie'];
+const UNDER_WALK = ['trench', 'office', 'cardigan', 'elder', 'office', 'auntie', 'hero', 'cardigan', 'office', 'trench', 'auntie', 'pupil', 'office', 'elder', 'cardigan', 'hoodie'];
+const WEAR_WALK = {
+  hoodie: { coat: [0x4a4a3c, 0x3a4048, 0x55483a], legs: [0x2a2b2f, 0x33302c] },
+  trench: { coat: [0xa08a68, 0x7d6f5c, 0x4a4f55, 0x8c7f6a, 0x5a6058, 0x6e4a3c], legs: [0x222222] },
+  office: { coat: [0xc9ccc8, 0x8fa0b0, 0xd5cdb8, 0xb9b6a6, 0x9aa79e], legs: [0x1c1f26, 0x2a2b2f, 0x33302c, 0x45423a] },
+  cardigan: { coat: [0x6b3f48, 0x46595a, 0x8b7a66, 0x3e4660, 0x5c6b4e, 0x9a8a70], legs: [0x2a2a30, 0x4a3d36, 0x353b48] },
+  raincoat: { coat: [0x6f6c4d, 0x5b5040, 0x4e5a4a, 0x7a7566, 0x3c464c], legs: [0x222222] },
+  auntie: { coat: [0x5a2f3c, 0x34445a, 0x5b4b60, 0x3f5d58, 0x6a5c44], legs: [0x232327, 0x2d2a2c] },
+  child: { coat: [0x7a3b38, 0x3f5a52, 0xa08350, 0x4a5a78], legs: [0x2a3040, 0x4a3d36] },
+};
+
 const idHash = (id, salt) => {
   let h = 2166136261 ^ salt;
   for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -52,6 +68,7 @@ function spread(entries, props) {
     for (let i = 0; i < entries.length; i++) {
       const a = entries[i].pos, au = entries[i].umb;
       for (let j = i + 1; j < entries.length; j++) {
+        if (entries[i].party && entries[i].party === entries[j].party) continue; // out together: they keep their own distance
         const b = entries[j].pos, bu = entries[j].umb;
         const sep = au && bu ? CANOPY_R * 2 : au || bu ? Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15) : VIEW_SEP;
         let dx = b.x - a.x, dz = b.z - a.z;
@@ -116,20 +133,22 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   const canopy = inst(cloth, 'ped_umbrella', clothMat);
   const sticks = inst(frame, 'ped_umbrella_frame', new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }));
 
-  const first = reader.at(0);
+  const first = reader.at(0), people = new Map((WALKING && reader._peds || []).map((q) => [q.id, q])); // of the live world: who is out with whom, in what
+  if (WALKING) periodClothes(pack);
+  const dry = WALKING ? DRY_WALK : DRY, under = WALKING ? UNDER_WALK : UNDER, mine = (id, k) => people.get(id)?.[k];
   let iDry = 0, iUnder = 0;
   const peds = ids.map((id, i) => {
     const hero = id === HERO_ID, st = first.get(id), umb = (st?.a[2] ?? 0) > 0.5;
-    const look = hero ? 'hero' : umb ? UNDER[(iUnder++ * 5) % UNDER.length] : DRY[(iDry++ * 5) % DRY.length];
-    const w = WARDROBE[look], k = (((Math.round(st?.a[3] ?? 0)) % 7) + 7) % 7;
-    const own = look === 'hoodie' || look === 'auntie' || look === 'raincoat';
+    const look = hero ? 'hero' : mine(id, 'wear') ?? (umb ? under[(iUnder++ * 5) % under.length] : dry[(iDry++ * 5) % dry.length]);
+    const w = (WALKING && WEAR_WALK[look]) || WARDROBE[look], k = (((Math.round(st?.a[3] ?? 0)) % 7) + 7) % 7;
+    const own = !WALKING && (look === 'hoodie' || look === 'auntie' || look === 'raincoat');
     const coat = hero ? COAT[6] : own && idHash(id, 21) < 0.35 ? COAT[k] : w.coat[Math.floor(idHash(id, 22) * w.coat.length)];
     const legs = own && idHash(id, 23) < 0.4 ? LEGS[k] : w.legs[Math.floor(idHash(id, 24) * w.legs.length)];
     const p = createPerson(pack, { look, seed: idHash(id, 25), coat, legs, name: `ped_${id.replace(/^ped_/, '')}` });
     p.group.scale.setScalar(0.97 + 0.06 * idHash(id, 26));
     p.group.visible = false;
     group.add(p.group);
-    return { id, i, p, drawn: new THREE.Vector3(), side: hero || idHash(id, 27) < 0.88 ? 1 : -1, size: hero ? 1.16 : 1.10 + idHash(id, 7) * 0.18, variant: -1 };
+    return { id, i, p, drawn: new THREE.Vector3(), side: mine(id, 'hand') ?? (hero || idHash(id, 27) < 0.88 ? 1 : -1), size: mine(id, 'canopy') ?? (hero ? 1.16 : 1.10 + idHash(id, 7) * 0.18), party: mine(id, 'party'), variant: -1 };
   });
 
   const walk = district?.walkable?.positions;
@@ -153,7 +172,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
         props.push({ x: isDoorCone ? 20.9 : st.pos[0], y: st.pos[1], z: st.pos[2], r: PROP_R[Math.round(st.a[0])] ?? 0.2 });
       }
     }
-    for (const d of peds) { const st = state.get(d.id); if (st) live.push({ pos: d.drawn.fromArray(st.pos), umb: st.a[2] > 0.5 }); }
+    for (const d of peds) { const st = state.get(d.id); if (st) live.push({ pos: d.drawn.fromArray(st.pos), umb: st.a[2] > 0.5, party: d.party }); }
     spread(live, props);
     if (camera) { camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     blobs.visible = !bake; // the film has real shadows

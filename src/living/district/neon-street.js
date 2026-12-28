@@ -3,6 +3,7 @@
 // This is what the tram passes at 19.5 s. Real geometry, visible from anywhere on the street. No Light objects:
 // everything that glows is emissive or additive. Same interface as crossing.js (MERGE.md).
 import { textMat, signText } from './crossing.js';
+import { WALKING } from './walking.js';
 
 const Z = 52.0;        // building line of the south block
 const CX = -17.4;      // centre of the composed stretch (abreast of the tram window at 19.7 s)
@@ -22,6 +23,18 @@ function haloTex(THREE) {
   }
   const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
+
+// On foot, in place of the shapes under umbrellas that the tram passes: people with something to do, clear of the way along the kerb.
+const WARM = [0.2, 0.13, 0.07], SHOPPERS = [
+  { pos: [-12.75, 0.15, 53.28], yaw: Math.PI, act: 'choose', table: 0.74, warm: WARM, look: { sex: 'f', wear: 'shirt', style: 'bun', coat: 0x5b4b60 } },       // over the fruit
+  { pos: [-11.55, 0.15, 53.0], yaw: -1.75, act: 'talk', warm: WARM, look: { sex: 'm', wear: 'singlet', apron: 0x4a6470 } },                                     // the fruit seller
+  { pos: [-9.75, 0.15, 54.35], yaw: 1.35, act: 'talk', look: { sex: 'm', wear: 'shirt', coat: 0xd5cdb8, umbrella: 0x35353a } },                                  // two who met
+  { pos: [-8.55, 0.15, 54.6], yaw: -1.8, act: 'talk', look: { sex: 'f', wear: 'dress', coat: 0x7a5a63, style: 'bob', umbrella: 0x66404a } },
+  { pos: [-22.75, 0.15, 53.0], yaw: 0.25, act: 'phone', warm: [0.1, 0.12, 0.11], look: { sex: 'm', wear: 'shirt', coat: 0x8b949c } },                            // under the awning, out of the rain
+  { pos: [-19.35, 0.15, 54.5], yaw: 2.9, act: 'umbrella', look: { sex: 'f', wear: 'shirt', style: 'bun', coat: 0x46595a, umbrella: 0xaba38c } },                 // mother and child, looking in
+  { pos: [-18.85, 0.15, 54.36], yaw: 3.05, act: 'stand', look: { h: 0.74 } },
+  { pos: [-24.6, 0.15, 55.25], yaw: Math.PI / 2, act: 'carry', load: 'box', path: [[-24.6, 55.25], [-6.4, 55.25]], look: { sex: 'm', headwear: 'cap' } },        // a delivery
+];
 
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.neonStreet';
@@ -132,7 +145,18 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const cyl = (mat, x, y, z, r0, r1, h) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10), mat); m.position.set(x, y, z); group.add(m); return m; };
   const coats = [0x14201f, 0x23262c, 0x2a1c18, 0x173028, 0x30302a].map((c) => std(c));
   const skin = std(0x6a4a38), canopy = [0x10181c, 0x1a2226, 0x25282e, 0x122420].map((c) => std(c, { roughness: 0.35, metalness: 0.2 }));
-  for (let i = 0; i < 26; i++) {
+  if (WALKING) { // a fruit stall under the hardware shop's awning (nothing below draws from r)
+    const wood = std(0x5a4028), pale = std(0x8a6c44), fruit = [0xc8721e, 0x7f9a45, 0xb03a24].map((c) => std(c, { roughness: 0.5, emissive: c, emissiveIntensity: 0.1 })), ball = new THREE.IcosahedronGeometry(0.043, 2);
+    for (const e of [-0.72, 0.72]) for (const z of [0.42, 0.86]) box(wood, -12.75 + e, 0.48, Z + z, 0.05, 0.66, 0.05);
+    box(wood, -12.75, 0.82, Z + 0.64, 1.56, 0.04, 0.54);
+    fruit.forEach((m, k) => {
+      const x = -13.26 + k * 0.51;
+      for (const z of [0.41, 0.87]) box(pale, x, 0.885, Z + z, 0.47, 0.09, 0.014);
+      for (const e of [-0.235, 0.235]) box(pale, x + e, 0.885, Z + 0.64, 0.014, 0.09, 0.46);
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(ball, m); s.position.set(x - 0.17 + i * 0.085, 0.89 + 0.012 * ((i * 3 + j * 5 + k) % 4), Z + 0.47 + j * 0.085); group.add(s); }
+    });
+    box(pale, -13.75, 0.27, Z + 0.62, 0.4, 0.24, 0.4); box(wood, -11.72, 0.27, Z + 0.55, 0.36, 0.24, 0.42);
+  } else for (let i = 0; i < 26; i++) {
     const x = CX - 4.5 + (i % 17) * 0.6 + (r() - 0.5) * 0.4, z = Z + 1.2 + r() * 1.9, h = 0.9 + r() * 0.1, coat = coats[Math.floor(r() * coats.length)];
     for (const s of [-0.08, 0.08]) cyl(coat, x + s, 0.33, z, 0.065, 0.055, 0.66);
     cyl(coat, x, 0.66 + h * 0.32, z, 0.13, 0.19, h * 0.66);
@@ -152,5 +176,5 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   for (const [y, z, tilt] of [[4.9, Z + 2.4, 0.03], [5.35, Z + 1.9, -0.045], [3.95, Z + 2.9, 0.015]]) box(iron, CX, y, z, 17, 0.012, 0.012).rotation.z = tilt;
   for (const x of [-3.05, 3.85]) cyl(iron, CX + x, 4.6, Z + 0.42, 0.045, 0.045, 9.2);
 
-  return { group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders: [], anchors: {} };
+  return { group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders: [], anchors: {}, locals: WALKING ? SHOPPERS : [] };
 }

@@ -296,7 +296,7 @@ export function createSystem({ count = 80 } = {}) {
     const origRandom = Math.random;
     Math.random = yrng; // yuka's MathUtils/uuid use Math.random; keep them on a seeded stream
     try {
-      for (let i = 0; i < count; i++) {
+      for (let i = 0, n = plan?.count ?? count; i < n; i++) {
         const hero = i === 0;
         const v = new Vehicle();
         v.boundingRadius = RADIUS;
@@ -404,6 +404,7 @@ export function createSystem({ count = 80 } = {}) {
           const b = plan ? a.pairs[j] : peds[j];
           if (b.off) continue;
           if ((a.escort && (b.escort || b.hero)) || (b.escort && a.hero)) continue; // the group holds its own spacing
+          if (a.party && a.party === b.party) continue; // live: people out together, likewise
           // canopies only clash umbrella-to-umbrella; an umbrella beside a body keeps a canopy radius
           let gap = a.umbrella && b.umbrella ? CANOPY_R * 2 : a.umbrella || b.umbrella ? CANOPY_R + RADIUS : MIN_SEP;
           let dx = b.v.position.x - a.v.position.x, dz = b.v.position.z - a.v.position.z;
@@ -469,10 +470,22 @@ export function createSystem({ count = 80 } = {}) {
     if (cw >= 0 && cw !== wasCw && !cwOpen(sim, cw)) { p.v.position.x = ox; p.v.position.z = oz; }
   }
 
+  // Live: someone out with somebody. sim/live-plan.js says where they would like to be; the same ground, walls and red lights hold them.
+  function stepBeside(sim, p, dt) {
+    const pos = p.v.position, px = pos.x, pz = pos.z, was = cwAt(px, pz);
+    plan.beside(sim, p, dt);
+    const q = clamp([pos.x, p.y, pos.z]); pos.x = q[0]; pos.z = q[2]; p.y = q[1] ?? p.y;
+    pushOut(p.v);
+    if (was < 0) { const now = cwAt(pos.x, pos.z); if (now >= 0 && !cwOpen(sim, now)) { pos.x = px; pos.z = pz; p.v.velocity.set(0, 0, 0); } }
+    p.actual = Math.hypot(pos.x - px, pos.z - pz) / dt;
+    p.phase = (p.phase + (p.actual * dt * Math.PI * 2) / STRIDE) % PHASE_WRAP;
+  }
+
   function stepPed(sim, p, dt) {
     const v = p.v, pos = v.position;
     if (p.escort && stepEscort(sim, p, dt)) return;
     if (p.off) return plan.stepOff(sim, p, dt);
+    if (p.lead) return stepBeside(sim, p, dt);
     p.actual = 0;
     if (p.mode === 'idle') {
       if (p.face) turn(p, p.face[0] - v.position.x, p.face[1] - v.position.z, dt, 2.5);

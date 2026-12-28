@@ -8,6 +8,8 @@
 // the mouth is where locals.js thinks it is (bowls and cigarettes meet it), shoulders give and short arms grow a little to reach.
 import * as THREE from 'three';
 import { createPerson } from '../actors/people.js';
+import { WALKING } from './walking.js';
+import { periodClothes } from './clothes-walk.js';
 
 const { sin, cos, sqrt, abs, min, max, atan2, PI } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -24,15 +26,17 @@ const WEAR = {
   trench: { coat: [0x8c7f6a, 0x2b2e38, 0x4a4f55], legs: [0x222222] },
   hero: { coat: [0x3a3640, 0x4b3f3a, 0x2f4a50], legs: [0x222222] },
   pupil: { coat: [0x222b44], legs: [0x222b44] },
+  child: { coat: [0x7a3b38, 0x3f5a52, 0xa08350, 0x4a5a78], legs: [0x2a3040, 0x4a3d36] },
 };
+const CHILD = WALKING ? 'child' : 'pupil', YOUTH = WALKING ? 'office' : 'hoodie'; // on foot: no rucksacks, no hooded tops (clothes-walk.js)
 const WORKS = new Set(['cook', 'serve', 'carry', 'push_cart', 'sweep', 'mend', 'crouch', 'choose']);
 export function dress(q) { // look and colours from what locals.js already decided about the person
   const u = q.r5, white = q.hair >= 0x600000 && !q.child;
-  const look = q.child ? 'pupil'
+  const look = q.child ? CHILD
     : q.female ? (WORKS.has(q.act) || white ? 'auntie' : q.skirt > 0 ? (q.seated ? 'cardigan' : u < 0.4 ? 'cardigan' : u < 0.7 ? 'trench' : 'hero') : u < 0.6 ? 'auntie' : 'cardigan')
       : q.act === 'cook' || (q.act === 'serve' && u < 0.75) || q.apron >= 0 ? 'cook' : white ? 'elder' : q.wear === 'raincoat' ? 'raincoat'
         : WORKS.has(q.act) || q.wear === 'singlet' ? (u < (q.seated && q.act !== 'eat' ? 0 : 0.7) ? 'cook' : u < 0.85 ? 'office' : 'elder') : q.act === 'fish' ? (u < 0.7 ? 'raincoat' : 'elder')
-          : q.wear === 'shirt' ? 'office' : u < 0.2 && !q.seated ? 'hoodie' : u < 0.35 && !q.seated ? 'raincoat' : u < 0.82 ? 'office' : 'elder';
+          : q.wear === 'shirt' ? 'office' : u < 0.2 && !q.seated ? YOUTH : u < 0.35 && !q.seated ? 'raincoat' : u < 0.82 ? 'office' : 'elder';
   const w = WEAR[look], want = new THREE.Color(look === 'cook' ? (q.apron >= 0 ? q.apron : 0x4a6470) : q.coat), c = new THREE.Color();
   let coat = w.coat[0], bd = 9;
   for (const h of w.coat) { c.setHex(h); const d = (c.r - want.r) ** 2 + (c.g - want.g) ** 2 + (c.b - want.b) ** 2; if (d < bd) { bd = d; coat = h; } }
@@ -42,7 +46,7 @@ export function dress(q) { // look and colours from what locals.js already decid
 
 // how far the fingers close (first joint, second joint, thumb) per act for open hands: [left, right]
 const REST = [0.36, 0.5, 0.24], PINCH = [0.72, 0.85, 0.5], CUP = [0.42, 0.5, 0.3], FIST = [1.25, 1.5, 0.75];
-const CURL = { eat: [CUP, PINCH], mend: [CUP, PINCH], play_board: [REST, [0.5, 0.6, 0.45]], smoke: [REST, [0.25, 0.5, 0.35]], serve: [CUP, CUP], choose: [CUP, CUP], phone: [PINCH, CUP], sit_read: [PINCH, PINCH],
+const CURL = { eat: [CUP, PINCH], draw: [[0.2, 0.3, 0.14], [0.55, 0.55, 0.3]], mend: [CUP, PINCH], play_board: [REST, [0.5, 0.6, 0.45]], smoke: [REST, [0.25, 0.5, 0.35]], serve: [CUP, CUP], choose: [CUP, CUP], phone: [PINCH, CUP], sit_read: [PINCH, PINCH],
   wave: [REST, [0.06, 0.1, 0.05]], taichi: [[0.12, 0.2, 0.1], [0.12, 0.2, 0.1]], lean: [CUP, CUP], sit: [CUP, CUP], cook: [FIST, FIST] };
 
 const e1 = new THREE.Euler(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qy = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
@@ -76,6 +80,7 @@ function localMaterial(pack, warm) { // the crowd's material plus the lamp light
 }
 
 export function createLocalPeople(pack, { max: size = 16 } = {}) {
+  if (WALKING) periodClothes(pack);
   const group = new THREE.Group(); group.name = 'local_people';
   const materials = new Map();
   // Everybody's clothes are settled at once, in list order: nobody within 5 m wears the same thing, where there is a choice.

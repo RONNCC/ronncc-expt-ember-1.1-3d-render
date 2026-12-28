@@ -7,11 +7,20 @@ import { groundAt } from '../camera/walk.js';
 const TAU = Math.PI * 2;
 // [people wanted, x0, x1, z0, z1]; first match wins.
 const AREAS = {
-  pier: [5, -40, -14, -130, -33.4], harbour: [18, -41, 81, -33.4, -10], alley: [2, 35.5, 40.5, -10, 22], side: [11, 53.5, 74.5, -10, 22],
-  road: [17, -41, 81, 22, 42], plaza: [7, 26, 44, 42, 52], tram: [11, -41, 81, 52, 70.5], market: [11, -41, 81, 70.5, 81],
+  pier: [5, -40, -14, -130, -33.4], harbour: [36, -41, 81, -33.4, -10], alley: [1, 35.5, 40.5, -10, 22], side: [8, 53.5, 74.5, -10, 22],
+  road: [22, -41, 81, 22, 42], plaza: [7, 26, 44, 42, 52], tram: [15, -41, 81, 52, 70.5], market: [8, -41, 81, 70.5, 81],
 };
 const areaOf = (x, z) => Object.keys(AREAS).find((k) => { const a = AREAS[k]; return x >= a[1] && x <= a[2] && z >= a[3] && z <= a[4]; });
 // Where the tram takes people: local x of its door, side of the body, floor height; actors/traffic.js opens it on the north side.
+// Who is out together: [how many such groups, the first one's clothes, then for each companion: clothes, place beside the first
+// (metres to the left, metres ahead) and whether they have an umbrella of their own]. The first holds one, in the left hand.
+const PARTIES = [
+  [4, ['office', 'office', 'hero', 'raincoat'], [['trench', 'cardigan', 'office', 'auntie'], 0.52, 0, 0]],           // a couple under one umbrella
+  [3, ['trench', 'office', 'auntie'], [['hero', 'elder', 'auntie'], -1.14, 0.05, 1]],                                // two friends, one each
+  [4, ['cardigan', 'auntie', 'trench', 'office'], [['child', 'pupil', 'child', 'child'], 0.45, 0.04, 0]],            // with a child
+  [2, ['office', 'trench'], [['trench', 'child'], 0.5, 0, 0], [['office', 'cardigan'], -1.14, -0.1, 1]],             // three
+];
+const COUNT = 92; // 80 in the tapes
 const DOOR = { x: 3.6, side: 1.55, floor: 0.55 }, KERB = 55.1, OFF = -60;
 
 export function createPlan({ district, navmesh, walkable, solids, rng }) {
@@ -62,6 +71,11 @@ export function createPlan({ district, navmesh, walkable, solids, rng }) {
   for (const [x, z, fx, fz] of [[-24.5, -36.5, -26, -60], [-27.6, -42, -26, -60], [-26, -58, -23, -60], [-27.4, -66, -29, -70], [-25, -77, -26, -95], [-36, -48, -45, -52], [-36, -72, -45, -70]]) add('pier', x, z, [fx, fz], [10, 30]);
   for (const [x, z, fx, fz] of [[32, 44, 41, 48], [35.5, 48.5, 40, 49.4], [30.5, 50.5, 28, 48], [39.2, 47, 40, 49.4], [42.3, 48, 40, 49.4]]) add('plaza', x, z, [fx, fz], [6, 18]);
 
+  // Someone waiting for somebody: back to a wall or by the kerb, looking up and down the street.
+  for (const [x, z, fx, fz] of [[-30, 23.4, -20, 30], [-9.5, 23.4, 0, 30], [8, 23.4, 16, 30], [46, 23.4, 38, 30], [-24, 40.8, -30, 34], [-3, 40.8, 6, 34], [32, 40.8, 24, 34], [50, 40.8, 44, 34],
+    [-32, -22.5, -20, -27], [-12, -22.5, -4, -30], [6, -23, 0, -30], [22, -22.5, 30, -30], [41, -21, 41, -30], [60, -21.5, 50, -30], [74, -22, 62, -28],
+    [-24, 54.9, -14, 58], [-6, 54.6, 4, 58], [6, 54.8, 14, 58], [30, 54.6, 22, 58], [48, 54.8, 40, 58], [-10, 68, 0, 62], [40, 68, 30, 62]]) add('wait', x, z, [fx, fz], [12, 34]);
+
   const free = (s) => !taken.has(s.id), count = {};
   const passengers = { waiting: [], riding: [], out: [], moving: [], want: 2, open: false };
   let api = null, tram = null, dwell = 0;
@@ -96,7 +110,7 @@ export function createPlan({ district, navmesh, walkable, solids, rng }) {
     leave(p);
     const x = p.v.position.x, z = p.v.position.z, w = passengers;
     if (w.waiting.includes(p)) w.waiting.splice(w.waiting.indexOf(p), 1);
-    if (tram && w.waiting.length < w.want && tram.mode !== 'dwell' && z > 38 && Math.hypot(x - 22, z - 55) < 45 && p.id !== 'ped_hero') {
+    if (tram && !p.party && w.waiting.length < w.want && tram.mode !== 'dwell' && z > 38 && Math.hypot(x - 22, z - 55) < 45 && p.id !== 'ped_hero') {
       w.waiting.push(p); const k = [0, 1, 2, 3].find((n) => !w.waiting.some((q) => q !== p && q.berth === n)) ?? 0; p.berth = k;
       return api.setGoal(p, 'tram', navmesh.closestPoint([23.4 + 1.15 * k, 0.15, KERB - 0.3 - 0.5 * (k % 2)]));
     }
@@ -134,6 +148,66 @@ export function createPlan({ district, navmesh, walkable, solids, rng }) {
     const here = spots.filter((s) => s.area === k), s = here[Math.floor(rng() * here.length)] ?? spots[0];
     return navmesh.closestPoint([s.x + (rng() - 0.5) * 6, 0.15, s.z + (rng() - 0.5) * 2]);
   };
+
+  // ---------- people out together ----------
+  const parties = [];
+  function pair() { // called once, when everybody has a place: companions join their first
+    const free_ = api.peds.slice(1, -3), n = PARTIES.reduce((s, [k, , ...rest]) => s + k * rest.length, 0), extra = free_.splice(-n);
+    let g = 0;
+    for (const [k, first, ...rest] of PARTIES) for (let i = 0; i < k; i++) {
+      const l = free_[(g++ * 5 + 2) % free_.length], id = `party${g}`; if (!l || l.party) continue;
+      Object.assign(l, { party: id, wear: first[i % first.length], umbrella: 1, hand: 1, canopy: 1.27, dir: l.yaw ?? 0, trail: [] });
+      l.speed = l.pace = rest.some(([w]) => /child|pupil/.test(w[i % w.length])) ? 0.95 : 1.02 + 0.14 * rng();
+      const mates = rest.map(([wear, left, ahead, own]) => {
+        const p = extra.pop(); leave(p);
+        Object.assign(p, { party: id, lead: l, wear: wear[i % wear.length], umbrella: own, hand: own ? -1 : 1, left, ahead, lag: 1, clear: false, mode: 'walk', path: l.path, tick: g % 6 });
+        p.v.position.copy(l.v.position); p.y = l.y; return p;
+      });
+      parties.push({ lead: l, mates });
+    }
+    for (const p of extra) p.umbrella = 1;
+    for (const p of api.peds) if (!p.party && !p.hero) p.umbrella = rng() < 0.64 ? 1 : 0;
+  }
+  const near2 = (a, x, z) => (a[0] - x) ** 2 + (a[1] - z) ** 2;
+  function beside(sim, p, dt) {
+    const l = p.lead, o = l.v.position, pos = p.v.position, V = p.v.velocity, tr = l.trail;
+    if (l.partyT !== sim.t) { // once a step: which way the group faces, and where it came along
+      l.partyT = sim.t;
+      const lv = l.v.velocity, to = l.actual > 0.3 ? Math.atan2(lv.x, lv.z) : l.mode === 'idle' && l.face ? Math.atan2(l.face[0] - o.x, l.face[1] - o.z) : l.dir;
+      let d = (to - l.dir) % TAU; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU;
+      l.dir += Math.max(-1.7 * dt, Math.min(1.7 * dt, d));
+      if (!tr.length || near2(tr.at(-1), o.x, o.z) > 0.09) { tr.push([o.x, o.z]); if (tr.length > 40) tr.shift(); }
+      l.far = 0;
+    }
+    const s = Math.sin(l.dir), c = Math.cos(l.dir), x = o.x + c * p.left + s * p.ahead, z = o.z - s * p.left + c * p.ahead;
+    if (!(++p.tick % 6)) { // is there room beside? a clear way there from the first, and not into a wall
+      p.clear = false;
+      if (solids.sample(x, z) > 0.32 && Math.hypot(x - sim.visitor[0], z - sim.visitor[2]) > 0.95) {
+        const a = query.findNearestPoly(vec(o.x, o.z));
+        if (a.success && a.nearestRef) { const r = query.raycast(a.nearestRef, vec(o.x, o.z), vec(x, z)); p.clear = r.success && r.t >= 1; }
+      }
+    }
+    p.lag = Math.max(0, Math.min(1, p.lag + (p.clear ? -1 : 1) * 0.9 * dt));
+    // behind: on the first one's own trail, a step and a half back (the second companion further)
+    const back = (0.95 + (p.left < 0 ? 0.9 : 0)) ** 2; let k = tr.length - 1; while (k > 0 && near2(tr[k], o.x, o.z) < back) k--;
+    let tx = x + (tr[k][0] - x) * p.lag, tz = z + (tr[k][1] - z) * p.lag, dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz);
+    if (d > 2) { // left behind: along the trail, not through the corner
+      let b = 0, m = Infinity; for (let i = 0; i <= k; i++) { const q = near2(tr[i], pos.x, pos.z); if (q < m) { m = q; b = i; } }
+      const q = tr[Math.min(k, b + 3)]; dx = q[0] - pos.x; dz = q[1] - pos.z; d = Math.hypot(dx, dz) || 1; dx *= 1.2 / d; dz *= 1.2 / d;
+    }
+    l.far = Math.max(l.far, Math.hypot(o.x - pos.x, o.z - pos.z)); l.speed = l.pace * (l.far > 2.6 ? 0.55 : 1);
+    const still = l.actual < 0.1, lv = l.v.velocity; let vx = 2.2 * dx + (still ? 0 : lv.x), vz = 2.2 * dz + (still ? 0 : lv.z); const v = Math.hypot(vx, vz), most = 1.75;
+    if (still && d < 0.14) vx = vz = 0; else if (v > most) { vx *= most / v; vz *= most / v; }
+    const u = Math.min(1, 7 * dt); V.x += (vx - V.x) * u; V.z += (vz - V.z) * u; V.y = 0;
+    if (still && d < 0.14 && Math.hypot(V.x, V.z) < 0.08) V.set(0, 0, 0);
+    const ox = pos.x - sim.visitor[0], oz = pos.z - sim.visitor[2], od = Math.hypot(ox, oz) || 1; // never into the visitor: slide round
+    if (od < 0.85) { const into = Math.min(0, (V.x * ox + V.z * oz) / od), out = Math.max(0, 0.6 - od) * 3; V.x += (out - into) * ox / od; V.z += (out - into) * oz / od; }
+    pos.x += V.x * dt; pos.z += V.z * dt;
+    p.mode = l.mode === 'idle' && V.x === 0 && V.z === 0 ? 'idle' : 'walk'; p.waitCw = l.waitCw;
+    if (Math.hypot(V.x, V.z) > 0.3) api.turn(p, V.x, V.z, dt);
+    else if (l.mode === 'idle' && l.face && p.left > 0) api.turn(p, l.face[0] - pos.x, l.face[1] - pos.z, dt, 2.5);
+    else if (still) api.turn(p, o.x + 0.7 * s - pos.x, o.z + 0.7 * c - pos.z, dt, 2);
+  }
 
   // ---------- tram ----------
   const rail = (p, mode, pts, wait) => { leave(p); p.off = { mode, pts, i: 0, wait, held: 0 }; p.v.velocity.set(0, 0, 0); };
@@ -184,14 +258,15 @@ export function createPlan({ district, navmesh, walkable, solids, rng }) {
   // Round things nobody walks through, as pedestrians.js takes props: the visitor, the walking locals and a cart in front of them.
   const round = Array.from({ length: 1 + movers.length * 2 }, () => ({ pos: [0, 99, 0], a: [2] }));
   const bodies = (sim) => {
-    const v = sim.visitor; round[0].pos = [v[0], 0, v[2]]; let n = 1;
+    const v = sim.visitor, [wx, wz] = sim.visitorV ?? [0, 0]; // of a walking visitor, the place a third of a second ahead and a hand to the left: people met head on give way early, to their own left
+    round[0].pos = [v[0] + 0.32 * wx + 0.09 * wz, 0, v[2] + 0.32 * wz - 0.09 * wx]; let n = 1;
     for (const m of movers) { const q = moverAt(m, sim.t); round[n++].pos = [q.x, 0, q.z]; if (m.cart) round[n++].pos = [q.x + q.dx * 1.25, 0, q.z + q.dz * 1.25]; }
     return round.slice(0, n);
   };
 
   return {
-    _peds: () => api.peds, spots, taken, passengers, movers, moverAt, areaOf, next, arrive, start, path, bodies, stuck, step, stepOff, solids,
+    count: COUNT, parties, beside, _peds: () => api.peds, spots, taken, passengers, movers, moverAt, areaOf, next, arrive, start, path, bodies, stuck, step, stepOff, solids,
     bind(a, traffic) { api = a; tram = traffic; dwell = tram?.dwell; },
-    ready() { for (const p of api.peds.slice(-3)) { leave(p); off(p); passengers.riding.push(p); } }, // already on the first tram
+    ready() { pair(); for (const p of api.peds.slice(-3)) { leave(p); off(p); passengers.riding.push(p); } }, // already on the first tram
   };
 }
