@@ -57,7 +57,7 @@ jobs:
       - uses: ./.github/actions/good-setup
       # 4 samples with the denoiser look like 8, but the hair in the tram shot needs more, or its shine crawls
       - run: tools/ci/render-good.sh out/frames ${{ matrix.part }}
-        env: { SAMPLES: "${{ startsWith(matrix.part, 'tram') && 12 || 4 }}" }
+        env: { SAMPLES: "${{ startsWith(matrix.part, 'tram') && 20 || 4 }}" }
       - id: name
         run: echo "name=frames-$(echo '${{ matrix.part }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
