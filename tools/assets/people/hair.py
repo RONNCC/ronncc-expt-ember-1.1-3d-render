@@ -203,14 +203,14 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
                 u, q = S.uq(p)
                 strand(p, (0.034 + 0.02 * ss(0.5, 0.8, q)) * length * trim(u, q) * rng.uniform(0.8, 1.2), 0.015, 0.002 + 0.002 * lay, (0.005 + 0.004 * lay) * vol, 4)
         for lay in range(1 if thin else 2):
-            for p in roots(N(34 if thin else 74), 0.001, 1, lambda X, u, q: q > 0.76):
+            for p in roots(N(34 if thin else 64), 0.001, 1, lambda X, u, q: q > 0.76):
                 u, q = S.uq(p)
                 L = 0.085 if not thin else 0.06
                 strand(p, L * length * rng.uniform(0.75, 1.15), 0.017, 0.003 + 0.003 * lay, (0.010 + 0.004 * lay) * vol, 6, jit=0.14, fall=0.25)
         if not thin:
             lo = P.mid[1] + (0.021 if fringe is None else fringe) * k
-            for p in roots(N(30), 0.0, 0.022, lambda X, u, q: (u > 0.45)):
-                strand(p, 0.075, rng.uniform(0.010, 0.017), 0.003, 0.010 * vol, 5, fall=0.5, jit=0.16, stop=lo + rng.uniform(-0.004, 0.010) * k)
+            for p in roots(N(52), 0.0, 0.022, lambda X, u, q: (u > 0.45)):  # many thin locks that stand a little off the forehead: a few wide ones look wet and stuck on
+                strand(p, 0.072, rng.uniform(0.006, 0.010), 0.004, 0.014 * vol, 5, fall=0.35, jit=0.10, stop=lo + rng.uniform(0.0, 0.012) * k, taper=0.5)
         edge(N(50), 0.028)
     elif style in ("bob", "long"):
         yend = chin + (0.02 if style == "bob" else -0.42) * hh if end is None else chin + end * hh

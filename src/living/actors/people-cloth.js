@@ -220,7 +220,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0022 + (s2 - 0.5) * 0.0017 + (s3 - 0.5) * 0.0006);
         float pt = cG(f.x - cB[2].x - 0.004 * sin(f.z * 90.0), 0.0016 + px * 0.5) * smoothstep(0.055, 0.075, f.y) * smoothstep(-0.055, -0.03, f.z); c = mix(c, vec3(0.16, 0.085, 0.055) * cA[0].rgb, near * pt * 0.12 * step(cB[2].w, 1.5)); cBump -= near * pt * 0.0012; }
       cRough = 0.74 + 0.2 * s2; cShine = 0.22 + 0.10 * cA[3].x; c *= 0.35 + 0.65 * ao;
-      if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z); if (mix(0.5, smoothstep(0.18, 0.82, 0.40 * cN3(vec3(an * 18.0, p.y * 3.0, seed)) + 0.40 * mix(0.5, cN3(vec3(an * 46.0, p.y * 4.0, seed)), mid) + 0.20 * mix(0.5, cN3(vec3(an * 125.0, p.y * 6.0, seed + 5.0)), fine)), near) < cClo.y * 0.90) discard; } // the neckline ends in single locks
+      if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z); if (mix(0.5, smoothstep(0.18, 0.82, 0.40 * cN3(vec3(an * 18.0, p.y * 3.0, seed)) + 0.40 * mix(0.5, cN3(vec3(an * 46.0, p.y * 4.0, seed)), mid) + 0.20 * mix(0.5, cN3(vec3(an * 125.0, p.y * 6.0, seed + 5.0)), fine)), near) < cClo.y * cClo.y * 0.95) discard; } // the neckline ends in single locks
     } else if (k == 7.0 || k == 8.0 || k == 9.0 || k == 1.0) { float m = near > 0.01 ? cN3(p * 60.0 + seed) : 0.5; c *= (0.88 + 0.24 * m) * (0.45 + 0.55 * ao); cRough = k == 7.0 ? 0.34 + 0.25 * m : k == 9.0 ? 0.35 : 0.8; // leather, soles, metal
     } else { // cloth
       float arm = cClo.z, leg = cClo.w * (1.0 - arm), trunk = max(0.0, 1.0 - arm - leg), cr = cClo.y, stiff = k == 6.0 ? 1.0 : 0.0, soft = k == 4.0 ? 0.6 : 1.0, h = 0.0, y = p.y / H;

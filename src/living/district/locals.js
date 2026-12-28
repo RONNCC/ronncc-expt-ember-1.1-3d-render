@@ -428,7 +428,7 @@ export function createLocals(THREE, list) {
       hand(0, false, bx + 0.012, by - 0.052, bz, -0.75, 0.15, 0.6, 0.6, -0.1, 0.75, 0.0, -0.095, 0.022);
       const stir = (1 - a) * smooth(0, 0.05, u), tx = mix(bx - 0.012 + 0.016 * sin(t * 7) * stir, mx - 0.004, a), ty = mix(by - 0.005 + 0.008 * sin(t * 9) * stir, my - 0.002, a), tz = mix(bz, mz + 0.004, a); // chopstick tips
       hand(1, false, tx, ty, tz, mix(0.72, 0.8, a), mix(-0.62, -0.08, a), mix(-0.12, -0.5, a), mix(0.45, 0.1, a), mix(0.75, 1, a), mix(0.35, 0.1, a), 0.020, -0.235, 0.075);
-      for (let k = -1; k <= 1; k += 2) { inHand(1, 0.062, 0.015 + 0.004 * k, -0.017 + 0.005 * k); const x = ox, y = oy, z = oz; inHand(1, 0.020 + 0.002 * k, -0.235, 0.075); rod(0x9c8256, x, y, z, ox, oy, oz, 0.0028); }
+      for (let k = -1; k <= 1; k += 2) { inHand(1, 0.040 + 0.003 * k, 0.034, 0.018 + 0.005 * k); const x = ox, y = oy, z = oz; inHand(1, 0.020 + 0.002 * k, -0.235, 0.075); rod(0x9c8256, x, y, z, ox, oy, oz, 0.0028); }
     },
     cook() {
       stance(0.5); const u = fract(t / 6.5 + p.r2), toss = pulse(u, 0.7, 0.76, 0.8, 0.9), a = t * 3.4 + p.r1 * 9; cpitch = 0.17; hp = 0.42; hy = mix(0, 0.45 * slow(0.2, 1), 0.4); visitor = 0.6; cyaw = 0.05 * sin(a) * (1 - toss); body();
@@ -540,7 +540,7 @@ export function createLocals(THREE, list) {
       if (boxed) {
         const x = wx, y = 1.05 + (py - 0.88) + b * 0.5, z = 0.33; rot(M, pyaw + cyaw, -0.05, 0); box(0x7a6244, M, x, y, z, 0.42, 0.25, 0.3);
         for (let k = -1; k <= 1; k += 2) for (let j = -1; j <= 1; j += 2) box(0x5c4830, M, x + 0.16 * k, y, z + 0.153 * j, 0.045, 0.256, 0.01); box(0x9a8a62, M, x, y + 0.127, z, 0.3, 0.004, 0.2);
-        for (let s = 0; s < 2; s++) { const g = s ? -1 : 1; pole(s, 0.7 * g, -1, -0.5); hand(s, false, x + 0.212 * g, y - 0.1, z + 0.06, -0.12 * g, -0.12, 1, 0.12 * g, 1, 0.1, 0, -0.09, 0.012); }
+        for (let s = 0; s < 2; s++) { const g = s ? -1 : 1; pole(s, 0.7 * g, -1, -0.5); hand(s, false, x + 0.165 * g, y - 0.128, z + 0.085, -0.30 * g, -0.05, 1, 1 * g, 0.12, 0.3 * g, 0, -0.09, 0.012); }
       } else { // shoulder pole, a basket fore and aft
         const x = SX[1] + 0.015, y = SY[1] + 0.072, z = SZ[1], e = 0.8; let qx = x, qy = y + 0.012;
         for (let g = -1; g <= 1; g += 2) {
