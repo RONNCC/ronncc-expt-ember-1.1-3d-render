@@ -76,6 +76,7 @@ export function buildRoom(K, S, R) {
     if (y1 > 1.31) S.add([o[0], Math.max(1.31, y0), o[2]], u, [0, y1 - Math.max(1.31, y0), 0], n, Math.max(1, Math.round(len / 0.45)), Math.max(1, Math.round((y1 - Math.max(1.31, y0)) / 0.4)), () => CREAM);
   };
   wall([W - 0.125, 0, 0.1], [0, 0, B - 0.1], [-1, 0, 0], B - 0.1); // east, the mirror wall
+  wall([0.115, 0, 3.0], [0, 0, B - 3.0], [1, 0, 0], B - 3.0, 0, 0.78); wall([0.115, 0, 0.1], [0, 0, 1.4], [1, 0, 0], 1.4, 0, 0.78);
   // kitchen wall with the hatch (x 5..6.9, y 1.02..2.05)
   const HX = [5.0, 6.9], HY = [1.02, 2.06];
   wall([0.12, 0, B - 0.07], [HX[0] - 0.12, 0, 0], [0, 0, -1], HX[0] - 0.12); wall([HX[1], 0, B - 0.07], [W - 0.12 - HX[1], 0, 0], [0, 0, -1], W - 0.12 - HX[1]);
@@ -87,12 +88,12 @@ export function buildRoom(K, S, R) {
   S.turn = false;
   K.at(1.0, 0, 0.14, 0, () => booth(K, S, LEN, [[-1, 0.62, 'sit_talk', L(0x4d6f78, 0x2f3338, { sex: 'f' })], [1, 0.62, 'sit_talk', L(0x8d8468, 0x2a3036, { sex: 'm' })]], (x, y) => { cup(K, x - 0.12, y, 0.6); cup(K, x + 0.13, y, 0.52); plate(K, x, y, 0.82, 'tart'); }));
   K.at(2.94, 0, 0.14, 0, () => booth(K, S, LEN, [[1, 0.6, 'sit_read', L(0x6b6e6c, 0x2d3139, { sex: 'm', hair: 0x8f8c86 })]], (x, y) => { glass(K, x + 0.12, y, 0.45); plate(K, x + 0.02, y, 0.75, 'toast'); }));
-  K.at(4.88, 0, 0.14, 0, () => booth(K, S, LEN, [[-1, 0.36, 'eat', L(0x5b4838, 0x2a3036, { sex: 'm' })], [1, 0.34, 'sit_talk', L(0x74414a, 0x2f3338, { sex: 'f' })], [1, 0.84, 'eat', L(0xb99a4a, 0x3a4450, { h: 0.74 }), { seat: 0.465 }]], (x, y) => { glass(K, x + 0.14, y, 0.5, 0x8a2a24); glass(K, x + 0.15, y, 0.92); plate(K, x + 0.02, y, 0.72, 'bun'); plate(K, x - 0.1, y, 0.95, 'rice'); cup(K, x - 0.14, y, 0.62); }));
+  K.at(4.88, 0, 0.14, 0, () => booth(K, S, LEN, [[-1, 0.36, 'eat', L(0x6e5a48, 0x2a3036, { sex: 'm', wear: 'jacket' })], [1, 0.34, 'sit_talk', L(0x74414a, 0x2f3338, { sex: 'f' })], [1, 0.84, 'eat', L(0xb99a4a, 0x3a4450, { h: 0.74 }), { seat: 0.465 }]], (x, y) => { glass(K, x + 0.14, y, 0.5, 0x8a2a24); glass(K, x + 0.15, y, 0.92); plate(K, x + 0.02, y, 0.72, 'bun'); plate(K, x - 0.1, y, 0.95, 'rice'); cup(K, x - 0.14, y, 0.62); }));
   S.turn = true;
-  K.at(W - 0.15, 0, 1.72, -Math.PI / 2, () => booth(K, S, LEN, [[-1, 0.58, 'eat', L(0x3d4c55, 0x23272e, { sex: 'm' })], [1, 0.55, 'sit_talk', L(0xa9a89c, 0x2a3338, { sex: 'm', hair: 0x54514e })]], (x, y) => { plate(K, x - 0.08, y, 0.8, 'rice'); cup(K, x + 0.14, y, 0.5, COFFEE); glass(K, x - 0.14, y, 0.42); }));
+  K.at(W - 0.15, 0, 1.72, -Math.PI / 2, () => booth(K, S, LEN, [[-1, 0.58, 'eat', L(0x54636b, 0x23272e, { sex: 'm', wear: 'shirt' })], [1, 0.55, 'sit_talk', L(0xa9a89c, 0x2a3338, { sex: 'm', hair: 0x54514e })]], (x, y) => { plate(K, x - 0.08, y, 0.8, 'rice'); cup(K, x + 0.14, y, 0.5, COFFEE); glass(K, x - 0.14, y, 0.42); }));
   K.at(W - 0.15, 0, 3.66, -Math.PI / 2, () => booth(K, S, LEN, [[-1, 0.6, 'sit', L(0x5a4d68, 0x2f3338, { sex: 'f' })]], (x, y) => { cup(K, x - 0.13, y, 0.6); plate(K, x + 0.06, y, 0.66, 'bun'); }));
   // ---- round tables in the middle
-  round(K, S, 2.2, 3.55, [[Math.PI / 2, 'sit_read', L(0x2c3d50, 0x23272e, { sex: 'm', hat: 0x4a463c })], [-Math.PI / 2 + 0.25, 'eat', L(0x7690a0, 0x3b362f, { sex: 'm' })], [2.6, null]], (x, z, y) => { glass(K, x + 0.27, y, z + 0.13); plate(K, x - 0.24, y, z - 0.14, 'toast'); cup(K, x - 0.2, y, z + 0.18); });
+  round(K, S, 2.2, 3.55, [[Math.PI / 2, 'sit_read', L(0x6d7680, 0x23272e, { sex: 'm', hat: 0x4a463c, wear: 'jacket' })], [-Math.PI / 2 + 0.25, 'eat', L(0x7690a0, 0x3b362f, { sex: 'm' })], [2.6, null]], (x, z, y) => { glass(K, x + 0.27, y, z + 0.13); plate(K, x - 0.24, y, z - 0.14, 'toast'); cup(K, x - 0.2, y, z + 0.18); });
   round(K, S, 4.75, 3.55, [[Math.PI / 2 - 0.2, 'sit_talk', L(0x50523c, 0x2a3036, { sex: 'm', hair: 0x6b6965 })], [-Math.PI / 2, 'sit_talk', L(0x3f5d6e, 0x33302c, { sex: 'm' })], [Math.PI + 0.1, null]], (x, z, y) => { cup(K, x + 0.24, y, z + 0.12, COFFEE); cup(K, x - 0.24, y, z - 0.1); plate(K, x + 0.02, y, z + 0.25, 'tart'); });
   counter(K, S, R, wallMenus(K, B - 0.085));
   kitchen(K, S, R, HX, HY);
@@ -100,12 +101,12 @@ export function buildRoom(K, S, R) {
   const M = MIRROR; for (const y of [M.y0 - 0.03, M.y1 + 0.03]) K.box(WOOD, W - 0.13, y, (M.z0 + M.z1) / 2, 0.05, 0.06, M.z1 - M.z0 + 0.12, { m: 'gloss' }); for (const z of [M.z0 - 0.03, M.z1 + 0.03]) K.box(WOOD, W - 0.13, (M.y0 + M.y1) / 2, z, 0.05, M.y1 - M.y0 + 0.12, 0.06, { m: 'gloss' });
   K.picture(K.cell('ir-clock', 128, 128, (c, w) => { c.fillStyle = '#5a3a20'; c.fillRect(0, 0, w, w); c.fillStyle = '#f0e8d0'; c.beginPath(); c.arc(64, 64, 55, 0, 7); c.fill(); c.fillStyle = c.strokeStyle = '#1c1a16'; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(64 + Math.cos(a) * 45, 64 + Math.sin(a) * 45, k % 3 ? 2.5 : 5, 0, 7); c.fill(); } c.lineCap = 'round'; c.lineWidth = 6; c.beginPath(); c.moveTo(64, 64); c.lineTo(45, 45); c.stroke(); c.lineWidth = 4; c.beginPath(); c.moveTo(64, 64); c.lineTo(64, 24); c.stroke(); }), W - 0.13, 2.68, 3.68, 0.36, 0.36, { ry: -Math.PI / 2, glow: 0.12 });
   K.box(0x4a2e18, W - 0.13, 2.68, 3.68, 0.03, 0.42, 0.42);
-  K.box(0x4a2e18, W - 0.14, 1.95, 1.05, 0.03, 0.62, 0.9); K.picture(K.cell('ir-hills', 220, 144, (c, w, h) => { // harbour hills at dusk, framed
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#4f7f8a'); g.addColorStop(0.6, '#e6c48c'); g.addColorStop(1, '#c89a68'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (const [col, b, a, f] of [['#5a7a78', 78, 16, 0.03], ['#35564f', 96, 14, 0.05]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 4) c.lineTo(x, b - Math.sin(x * f + b) * a - Math.sin(x * f * 2.3) * a * 0.4); c.lineTo(w, h); c.fill(); } c.fillStyle = '#6d8f8c'; c.fillRect(0, 112, w, 32); c.fillStyle = '#7a3a22'; c.beginPath(); c.moveTo(150, 118); c.lineTo(156, 74); c.lineTo(180, 116); c.fill(); c.fillRect(140, 118, 46, 6); }), W - 0.158, 1.95, 1.05, 0.82, 0.54, { ry: -Math.PI / 2, glow: 0.08 });
-  K.at(7.65, F, 0.62, 0, () => { // glass-doored cold cabinet with bottles
-    K.box(0xc9cdc0, 0, 0.18, 0, 0.9, 0.36, 0.6, { m: 'gloss' }); K.box(0xc9cdc0, 0, 1.75, 0, 0.9, 0.14, 0.6, { m: 'gloss' }); K.box(0xb8d8d4, 0, 1.02, -0.27, 0.86, 1.34, 0.03, { glow: 0.5 }); for (const e of [-1, 1]) K.box(0xc9cdc0, e * 0.43, 1.02, 0, 0.05, 1.36, 0.6, { m: 'gloss' }); K.box(0xc9cdc0, 0, 1.02, 0.29, 0.03, 1.36, 0.03, { m: 'gloss' });
+  K.box(0x4a2e18, W - 0.14, 2.3, 1.0, 0.03, 0.62, 0.9); K.picture(K.cell('ir-hills', 220, 144, (c, w, h) => { // harbour hills at dusk, framed
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#4f7f8a'); g.addColorStop(0.6, '#e6c48c'); g.addColorStop(1, '#c89a68'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (const [col, b, a, f] of [['#5a7a78', 78, 16, 0.03], ['#35564f', 96, 14, 0.05]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 4) c.lineTo(x, b - Math.sin(x * f + b) * a - Math.sin(x * f * 2.3) * a * 0.4); c.lineTo(w, h); c.fill(); } c.fillStyle = '#6d8f8c'; c.fillRect(0, 112, w, 32); c.fillStyle = '#7a3a22'; c.beginPath(); c.moveTo(150, 118); c.lineTo(156, 74); c.lineTo(180, 116); c.fill(); c.fillRect(140, 118, 46, 6); }), W - 0.158, 2.3, 1.0, 0.82, 0.54, { ry: -Math.PI / 2, glow: 0.08 });
+  K.at(7.95, F, 0.64, -Math.PI / 2, () => { // glass-doored cold cabinet with bottles
+    K.box(0x4d8270, 0, 0.18, 0, 0.9, 0.36, 0.6, { m: 'gloss' }); K.box(0x4d8270, 0, 1.75, 0, 0.9, 0.14, 0.6, { m: 'gloss' }); K.box(0xb8d8d4, 0, 1.02, -0.27, 0.86, 1.34, 0.03, { glow: 0.5 }); for (const e of [-1, 1]) K.box(0x4d8270, e * 0.43, 1.02, 0, 0.05, 1.36, 0.6, { m: 'gloss' }); K.box(0x4d8270, 0, 1.02, 0.29, 0.03, 1.36, 0.03, { m: 'gloss' });
     for (let r = 0; r < 4; r++) { K.box(STEEL, 0, 0.4 + r * 0.33, 0, 0.82, 0.015, 0.5); for (let k = 0; k < 8; k++) { const x = -0.36 + k * 0.103, y = 0.41 + r * 0.33, c = [0xc8702c, 0x3f7a4a, 0xe0c060, 0x7a2f24][(r + (k >> 2)) % 4]; K.cyl(c, x, y + 0.08, 0.14, 0.03, 0.032, 0.16, { m: 'gloss', seg: 8, glow: 0.18 }); K.cyl(c, x, y + 0.2, 0.14, 0.012, 0.026, 0.08, { m: 'gloss', seg: 8, glow: 0.18 }); } }
-    K.box(0xcfe0dc, 0, 1.02, 0.3, 0.84, 1.34, 0.008, { m: 'glass', fine: 0 }); K.light(0, 1.1, 0.5, { color: 0xcfeee6, i: 0.22, r: 2.4 }); S.ao.push([...(({ x, z }) => [x, z])(K.world(0, 0, 0)), 0.45, 0.3, 0.8]);
+    K.box(0xcfe0dc, 0, 1.02, 0.3, 0.84, 1.34, 0.008, { m: 'glass', fine: 0 }); K.light(0, 1.1, 0.5, { color: 0xcfeee6, i: 0.22, r: 2.4 }); const p = K.world(0, 0, 0); S.ao.push([p.x, p.z, 0.3, 0.45, 0.8]);
   });
   // ---- the waiter's round: hatch, along the booths, to the door end and back
   K.who('carry', 6.0, 5.2, 0, L(0xe0dccc, 0x23272e, { sex: 'm', hair: 0x15120f, apron: 0xd8d4c4, headwear: 'none' }), { load: 'box', path: [[5.75, 5.35], [6.2, 4.6], [6.2, 2.5], [5.6, 1.95], [1.5, 1.95]] });
@@ -192,13 +193,13 @@ export function createMirror(THREE, R) {
           float win = south ? 0.0 : step(0.8, p.y) * step(p.y, 2.55) * step(0.06, abs(fract(s / 0.93) - 0.5) * -1.0 + 0.5);
           vec3 night = vec3(0.015, 0.035, 0.04) + vec3(0.30, 0.17, 0.06) * smoothstep(0.75, 1.0, h1(floor(s * 2.3))) * smoothstep(1.9, 1.2, p.y);
           c = mix(wall, night, win);
-          if (south) { float n = h1(floor(s / 0.375)); if (p.y > 2.0 && p.y < 2.9 && s < 4.8) c = mix(vec3(0.5, 0.36, 0.17), vec3(0.09, 0.2, 0.14), step(0.6, n)) * step(0.14, fract(s / 0.375)); else if (p.y > 1.3 && p.y < 2.0 && s < 4.3) c = vec3(0.24, 0.13, 0.06) * (0.6 + h1(floor(s / 0.13) + floor(p.y / 0.32) * 7.0)); }
+          if (south) { float n = h1(floor(s / 0.375)); if (p.y > 2.0 && p.y < 2.9 && s < 4.8) c = mix(vec3(0.40, 0.29, 0.14), vec3(0.06, 0.13, 0.09), step(0.6, n)) * step(0.14, fract(s / 0.375)); else if (p.y > 1.3 && p.y < 2.0 && s < 4.3) c = vec3(0.24, 0.13, 0.06) * (0.6 + h1(floor(s / 0.13) + floor(p.y / 0.32) * 7.0)); }
         }
         // people and bench backs between here and there, as soft dark shapes
         for (int i = 0; i < 9; i++) { float e = float(i); vec3 o = lo + vec3(1.3 + mod(e * 2.37, 5.2), 1.12, e < 5.0 ? 0.75 : 3.5); float d = dot(o - vP, r); if (d < 0.5) continue; vec3 w = vP + r * d - o; float head = smoothstep(0.13, 0.10, length(w - vec3(0.0, 0.13, 0.0))), body = smoothstep(0.03, 0.0, length(vec2(w.x + w.z, max(0.0, w.y + 0.0)) ) - 0.2) * step(w.y, 0.0); vec3 coat = mix(vec3(0.05, 0.08, 0.09), vec3(0.16, 0.12, 0.08), h1(e)); c = mix(c, coat, max(body, 0.0)); c = mix(c, w.y > 0.17 ? vec3(0.02) : vec3(0.32, 0.18, 0.1), head); }
         for (int i = 0; i < ${GLOBES.length}; i++) { vec3 o = globes[i] - vP; float d = dot(o, r); if (d > 0.0) { float e = length(o - r * d); c += vec3(1.9, 1.35, 0.72) * smoothstep(0.135, 0.12, e) + vec3(0.5, 0.3, 0.12) * exp(-e * e * 22.0) * 0.5; } }
         vec2 u = min(vU, 1.0 - vU) * vec2(${sz.toFixed(3)}, ${sy.toFixed(3)}); float ed = min(u.x, u.y);
-        c = c * vec3(0.80, 0.86, 0.82) + vec3(0.12, 0.13, 0.11) * smoothstep(0.016, 0.012, ed) * smoothstep(0.003, 0.006, ed); c *= smoothstep(0.0015, 0.004, ed);
+        c = c * vec3(0.66, 0.71, 0.67) + vec3(0.07, 0.075, 0.065) * smoothstep(0.016, 0.012, ed) * smoothstep(0.003, 0.006, ed); c *= smoothstep(0.0015, 0.004, ed);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

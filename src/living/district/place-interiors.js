@@ -46,7 +46,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   K.at(R.x0, SW, R.z0, 0, () => { buildRoom(K, S, R); buildFront(K, S, R); });
   K.colliders.push({ type: 'box', center: [R.x0 + R.w / 2, 1.9, R.z0 + R.d / 2], half: [R.w / 2, 1.9, R.d / 2], rotY: 0 });
   for (const l of K.locals) l.pos[1] = SW + (l.pos[0] > R.x0 && l.pos[2] > R.z0 ? R.floor : R.road);
-  const kit = K.finish(group, { grounds: [[38, R.x0, -20, -12.5, 0.026], [R.x0, 53, -20, R.z0, 0.026], [38, 53, -22, -20, SW + 0.018]] });
+  const kit = K.finish(group, { grounds: [[37, R.x0, -20, -12.5, 0.034], [R.x0, 53, -20, R.z0, 0.034], [37, 54, -23, -20, SW + 0.022]] });
   const solid = group.children.find((m) => m.name === 'interiors.room.solid').material;
   group.children.find((m) => m.name === 'interiors.all.glass').userData.solid = true;
   const surfaces = S.build(solid, 'interiors.surfaces'), fans = createFans(THREE, solid, R), mirror = createMirror(THREE, R);
