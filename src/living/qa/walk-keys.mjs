@@ -30,6 +30,11 @@ let n = await sound(); want(n.buttons === 2 && n.state === 'none' && !n.on, `a S
 await page.keyboard.press('m'); for (let i = 0; i < 200 && !(n = await sound()).loaded; i++) await wait(500);
 want(n.on && n.awake && !n.broken && n.loaded && n.state === 'running' && n.pressed === 'true', `M switches the sound on (${JSON.stringify(n)})`);
 const heard = await page.evaluate(() => window.__sound.ear.slots.filter((s) => s.gain > 0.01).map((s) => s.kind)); want(heard.includes('rain'), `the rain is heard (${heard.join(' ')})`);
+const level = await page.evaluate(async () => { // three seconds of what goes to the loudspeaker, before the ceiling
+  const { master } = window.__sound.graph, a = master.context.createAnalyser(), b = new Float32Array(a.fftSize = 8192); master.connect(a); let peak = 0, sum = 0, n = 0;
+  for (let i = 0; i < 15; i++) { await new Promise((r) => setTimeout(r, 200)); a.getFloatTimeDomainData(b); for (const v of b) { peak = Math.max(peak, Math.abs(v)); sum += v * v; n++; } } master.disconnect(a); return { peak, db: 10 * Math.log10(sum / n + 1e-12) };
+});
+want(level.db > -50 && level.peak < 0.9, `it is quiet, not silent (mean ${level.db.toFixed(1)} dB, peak ${level.peak.toFixed(2)})`);
 await page.evaluate(() => document.querySelector('#fly button[data-sound]').click()); await wait(3000); n = await sound(); want(!n.on && n.state === 'suspended', `the button switches it off (${n.state})`);
 await page.screenshot({ path: path.join(out, 'market.jpg'), type: 'jpeg', quality: 85 });
 const ms = await page.evaluate(() => { // processor time of one frame without the picture itself (SwiftShader's drawing says nothing about a real card)

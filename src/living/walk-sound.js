@@ -211,7 +211,7 @@ export function installSound({ scene, camera, walk, fly, reader, now, tell, star
     if (!row) return; const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Sound'; b.title = 'M'; b.dataset.sound = '';
     b.addEventListener('click', (e) => { e.stopPropagation(); set(!on); b.blur(); }); b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); buttons.push(b); row.append(b);
   };
-  const cell = (id) => { const row = document.getElementById(id); if (!row) return null; const d = document.createElement(id === 'fly' ? 'div' : 'span'); row.append(d); return d; };
+  const cell = (id) => { const row = document.getElementById(id); if (!row) return null; if (id === 'fly' && row.lastElementChild) return row.lastElementChild; const d = document.createElement(id === 'fly' ? 'div' : 'span'); row.append(d); return d; };
   button(cell('quality')); button(cell('fly')); show();
   addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) set(!on); });
   document.addEventListener('visibilitychange', settle);
@@ -220,7 +220,7 @@ export function installSound({ scene, camera, walk, fly, reader, now, tell, star
   addEventListener('pointerup', first); addEventListener('keydown', first);
 
   const api = {
-    set, loaded: false, get on() { return on; }, get awake() { return awake; }, get state() { return ctx?.state ?? 'none'; }, get broken() { return broken; }, get ear() { return ear; },
+    set, loaded: false, get on() { return on; }, get awake() { return awake; }, get state() { return ctx?.state ?? 'none'; }, get broken() { return broken; }, get ear() { return ear; }, get graph() { return graph; }, // graph and ear: for the tests
     // Once a frame, after the world has been put in place.
     tick(dt) {
       if (!on || !ctx) return;
