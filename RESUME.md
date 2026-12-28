@@ -128,16 +128,10 @@ Never label the file in `reference/` or a still that is still to be scored.
 | Rain landing, dry places under roofs | `rain-splash.js`, `rain-cover.js`, `sandbox/living/rain_splash.py` | |
 | Blender look of the living world (wet ground, rain) | `sandbox/living/blender_living.py` | |
 
-## Backlog (biggest first, from the baseline sheet)
+## Backlog
 
-1. **Harbour:** mountains are pale and washed out; they should be dark and hazy. The fog is a hard white
-   band. The sky is flat black; the original is cloudy. The skyline is sparse, with little city glow.
-2. **Crossing:** the road needs wet reflections and warm light. Umbrellas are flat discs: add ribs and
-   sheen, and more pale ones. The white line and red car at top right are not in the original.
-3. **Tram:** too bright. The head is a smooth ball; it needs hair. The street outside needs depth and
-   red and green vertical neon signs.
-4. **Map:** too bright. The paper fills less of the frame and is flatter than the original; lettering and
-   drawings should look hand-drawn.
+The critic keeps it: `tram-film/critique/scores.md` in the shared project folder has the score of each shot, and the newest `round*/`
+beside it has the faults, worst first. Take the top one of your part.
 
 ## Rules
 
