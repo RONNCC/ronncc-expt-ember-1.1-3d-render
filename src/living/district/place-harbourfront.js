@@ -13,6 +13,7 @@
 // the sky and the far city, and mirrored in the wet ground as streaks (see place-lanes-kit.js).
 // Static geometry is merged per material with vertex colours; motion (boats, steam, bulbs) is closed form in t.
 import { waveHeight } from './harbour.js';
+import { MOORED } from './harbour-water-walk.js';
 import { signText } from './crossing.js';
 import { WALKING, SHADED, SHRINK, GLARE, glowBlend, onQuayShop } from './walking.js';
 import { wetSurface } from './ground.js';
@@ -782,7 +783,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   BO.add('tub', M.matte, C.basket, 2.1, 0.3, -0.35, 0.4, 0.26, 0.4); BO.add('ball', M.glow, 0xffc070, 1.12, 1.02, 0.1, 0.13, 0.17, 0.13, 0, 0, 0, 2.4); BO.add('ring', M.matte, C.rope, -2.0, 0.2, 0, 0.5, 0.5, 0.7, 0, Math.PI / 2);
   }
   const sampanGeo = BO.geometry(M.matte), sampanGlow = BO.geometry(M.glow);
-  const SAMPANS = [[41.6, -36.6, 0.1], [50.4, -36.4, Math.PI - 0.06], [57.6, -36.9, 0.05], [71.4, -36.5, Math.PI], [20.4, -36.4, 0.08], [-9.6, -36.6, Math.PI + 0.05]];
+  const SAMPANS = MOORED;
   const sampans = [new THREE.InstancedMesh(sampanGeo, M.matte.clone(), SAMPANS.length), new THREE.InstancedMesh(sampanGlow, M.glow, SAMPANS.length)];
   sampans[0].material.side = THREE.DoubleSide;
   sampans.forEach((s, i) => { s.name = `harbourfront.sampans.${i ? 'glow' : 'hull'}`; s.frustumCulled = WALKING; s.boundingSphere = new THREE.Sphere(new THREE.Vector3(31, 0, -36.5), 46); s.userData.moving = true; group.add(s); });
@@ -809,10 +810,14 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   }
   const JUNK = [4.2, -38.6, Math.PI];
   // mooring lines are slack enough not to follow the bob
-  const L2 = makeBatch(THREE, rnd, false);
+  const L2 = makeBatch(THREE, rnd, false), ropes = []; // ropes: on foot their far ends ride with the boats: [y array, rest y, share of the lift, x, z]
   { const lines = [[[-0.6, 0.75, -33.1], [-1.6, 1.9, -36.9]], [[9.4, 0.75, -33.1], [10.0, 2.0, -36.9]], [[24.8, 0.75, -33.1], [22.8, 0.6, -36.3]], [[43, 0.75, -33.1], [44, 0.6, -36.6]], [[51, 0.75, -33.1], [52.8, 0.6, -36.4]], [[60, 0.75, -33.1], [60, 0.6, -36.9]], [[74, 0.75, -33.1], [73.8, 0.6, -36.5]]];
     for (const [a, b] of lines) { let p = a; for (let i = 1; i <= 6; i++) { const u = i / 6, q = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 1.2 * u * (1 - u), a[2] + (b[2] - a[2]) * u]; L2.bar(M.matte, C.rope, p, q, 0.022); p = q; } } }
   L2.flush(group, 'harbourfront.lines');
+  if (SHADED) { const m = group.children.at(-1), P = m.geometry.attributes.position, ends = [-1.6, 10, 22.8, 44, 52.8, 60, 73.8]; m.userData.moving = true; // which line a point is on: the one whose way it lies on
+    const from = [-0.6, 9.4, 24.8, 43, 51, 60, 74], back = [-36.9, -36.9, -36.3, -36.6, -36.4, -36.9, -36.5];
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); let k = 0; for (let j = 1; j < 7; j++) if (Math.abs(x - (from[j] + ends[j]) / 2) < Math.abs(x - (from[k] + ends[k]) / 2)) k = j; ropes.push([P.getY(i), k, Math.min(1, Math.max(0, (z + 33.1) / (back[k] + 33.1)))]); }
+    ropes.move = (t) => { const lift = ends.map((x, k) => waveHeight(x, back[k], t)); ropes.forEach(([y, k, u], i) => P.setY(i, y + u * lift[k])); P.needsUpdate = true; }; }
 
   // ================= lights, glow and steam =================
   for (const [x, y, z, col, i, r] of [[13, 3.0, -21.6, 0xffb060, 34, 15], [-26, 2.3, -33.2, 0xffc27a, 17, 14], [-26, 2.2, -62, 0xffc27a, 13, 14]]) { const l = new THREE.PointLight(col, i, r, 2); l.position.set(x, y, z); l.name = 'harbourfront.light'; group.add(l); }
@@ -834,13 +839,14 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     const c = Math.cos(yaw), s = Math.sin(yaw), w = (a, b) => waveHeight(x + c * a + s * b, z - s * a + c * b, t);
     const a = w(len / 2, 0), b = w(-len / 2, 0), l = w(0, 0.8), r = w(0, -0.8);
     e.set(-(l - r) / 1.6 * 0.5 * damp + 0.02 * Math.sin(1.1 * t + x), yaw, (a - b) / len * damp, 'YXZ'); q.setFromEuler(e); pv.set(x, (a + b) / 2, z);
-    if (WALKING && len < 10) { pv.y += 0.035 * Math.sin(1.25 * t + x) + 0.02 * Math.sin(2.1 * t + 2.0 * x); q.multiply(sway.setFromEuler(e.set(0.05 * Math.sin(1.45 * t + 1.7 * x), 0.03 * Math.sin(0.37 * t + x), 0.022 * Math.sin(1.05 * t + x)))); } // by the wall the chop slaps back: a moored boat is never still
+    if (SHADED) { if (len < 10) q.multiply(sway.setFromEuler(e.set(0.03 * Math.sin(1.45 * t + 1.7 * x), 0.02 * Math.sin(0.37 * t + x), 0.01 * Math.sin(1.05 * t + x)))); } // on the drawn water, and rolling a little of its own
+    else if (WALKING && len < 10) { pv.y += 0.035 * Math.sin(1.25 * t + x) + 0.02 * Math.sin(2.1 * t + 2.0 * x); q.multiply(sway.setFromEuler(e.set(0.05 * Math.sin(1.45 * t + 1.7 * x), 0.03 * Math.sin(0.37 * t + x), 0.022 * Math.sin(1.05 * t + x)))); } // by the wall the chop slaps back: a moored boat is never still
     return mat4.compose(pv, q, one);
   };
   function update(t) {
     SAMPANS.forEach(([x, z, yaw], i) => { ride(x, z + 0.06 * Math.sin(0.5 * t + i), yaw, 5.6, t, 1); sampans[0].setMatrixAt(i, mat4); sampans[1].setMatrixAt(i, mat4); });
     sampans.forEach((s) => { s.instanceMatrix.needsUpdate = true; });
-    ride(...JUNK, 13, t, 0.7); junk.position.setFromMatrixPosition(mat4); junk.quaternion.setFromRotationMatrix(mat4);
+    ropes.move?.(t); ride(...JUNK, 13, t, 0.7); junk.position.setFromMatrixPosition(mat4); junk.quaternion.setFromRotationMatrix(mat4);
     const P = steamGeo.attributes.position, K = steamGeo.attributes.color, S = steamGeo.attributes.aSize;
     puffs.forEach(([x, y, z, h, g], i) => { for (let k = 0; k < PUFF; k++) { const j = i * PUFF + k, u = ((t * 0.32 + k / PUFF + i * 0.137) % 1 + 1) % 1, a = g * 0.085 * Math.sin(Math.PI * Math.sqrt(u)); P.setXYZ(j, x + 0.22 * u * Math.sin(2.1 * t + k * 2.4 + i) * h + 0.25 * u * h, y + u * 1.7 * h, z + 0.12 * u * Math.cos(1.7 * t + k * 1.9) * h); K.setXYZ(j, a, a * 0.95, a * 0.86); S.setX(j, (0.25 + 0.95 * u) * h); } });
     for (const k of ['position', 'color', 'aSize']) steamGeo.attributes[k].needsUpdate = true;
