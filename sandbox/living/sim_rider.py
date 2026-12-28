@@ -25,7 +25,7 @@ from mathutils import Matrix, Vector
 HEAD = np.array([0.010, 0.0, 0.580])
 FACE, BODY = math.radians(50), math.radians(17)  # how far head and shoulders turn to the right of straight out
 SKULL = np.array([0.067, 0.084, 0.099])          # half width, half depth, height over the centre
-LOW = 0.140                                      # the hair hangs: its shell closes slower below the centre
+LOW = 0.132                                      # the hair hangs: its shell closes slower below the centre
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "ember-local", "sim")
 
 
@@ -178,9 +178,9 @@ def shell(p, lift):
     return (d * r + n * lift[..., None]) @ H.T, n @ H.T
 
 
-WHORL = unit(np.array([-0.26, -0.02, 0.95]))  # crown the hair falls away from, a little left as the shot's camera sees it
+WHORL = unit(np.array([-0.50, -0.05, 0.86]))  # crown the hair falls away from, a little left as the shot's camera sees it
 NP = 14
-N_GUIDES, N_STRANDS, N_LOCKS, N_NAPE = 420, 54000, 900, 5000
+N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 58000, 6000, 900, 5000
 RADIUS = 0.00008
 
 
@@ -211,6 +211,12 @@ def spread(rng, n):
     return d[keep]
 
 
+def cut_line(p):
+    """Height at which the scissors went round: up at the nape, longest over and before the ear, short again beside the face."""
+    ahead = (p @ H)[..., 1] / SKULL[1]
+    return -0.080 - 0.030 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead)
+
+
 def comb(rng):
     """Guide strands: each leaves the scalp away from the crown and to the side it is combed, keeps some of its own direction, and
     bends over under its weight as it gets longer. Traced on the scalp itself; groom() lifts it off."""
@@ -219,26 +225,26 @@ def comb(rng):
     p, n = shell(d * SKULL.mean(), flat)
     f = d @ H
     front = fringe(d)
-    right = smooth(-0.50, 0.0, d[:, 0]) * smooth(-0.05, 0.5, d[:, 2])
+    right = smooth(-0.62, -0.25, d[:, 0]) * smooth(-0.05, 0.45, d[:, 2])
     whole = 0.225 * rng.uniform(0.85, 1.1, N_GUIDES)
     layer = rng.uniform(0.080, 0.165, N_GUIDES)                         # the cut is layered: some of the top is shorter
     length = np.where(rng.uniform(size=N_GUIDES) < 0.55 * smooth(0.1, 0.5, d[:, 2]), layer, whole)
     length = length * (1 - front) + 0.105 * rng.uniform(0.85, 1.15, N_GUIDES) * front
-    # one cut line round the head: nape high, longest beside the chin
-    tip = -0.056 - 0.040 * smooth(-0.45, 0.30, f[:, 1]) + rng.normal(0, 0.009, N_GUIDES)
+    ragged = rng.normal(0, 0.008, N_GUIDES) + 0.105 * front * rng.uniform(0.85, 1.1, N_GUIDES)   # the fringe ends above the brow
     away = unit(unit(p) - WHORL)
-    v = unit(away * 0.9 + np.array([2.2, -0.15, 0.0]) * right[:, None] + np.array([0, 0, -0.25]))
+    swirl = np.cross(WHORL, away) * np.exp(-((1 - d @ WHORL) / 0.10))[:, None]
+    v = unit(away * 0.9 + 1.2 * swirl + np.array([2.2, -0.15, 0.0]) * right[:, None] + np.array([0, 0, -0.25]))
     own = rng.normal(0, 0.14, N_GUIDES)
     phase = 5 * d[:, 0] + 3 * np.sin(4 * d[:, 1] + 2 * d[:, 2]) + rng.normal(0, 0.5, N_GUIDES)   # neighbours bend together
     step = 0.225 * 1.1 / (3 * NP)
     pts, go, s = [p], np.ones(N_GUIDES, bool), np.zeros(N_GUIDES)
     for _ in range(3 * NP):
         steep = np.clip(1 - p[:, 2] / SKULL[2], 0, 1)
-        g = smooth(0.03, 0.150, s + 0.060 * steep)[:, None]
-        want = (1 - g) * v + g * np.array([0.0, 0.0, -1.0]) + np.cross(n, v) * (own * (1 - g[:, 0]) + 0.34 * np.sin(s * 52 + phase))[:, None]
+        g = (smooth(0.03, 0.150, s + 0.060 * steep) * (1 - 0.55 * front))[:, None]
+        want = (1 - g) * v + g * np.array([0.0, 0.0, -1.0]) + np.cross(n, v) * (own * (1 - g[:, 0]) + 0.50 * np.sin(s * 48 + phase))[:, None]
         v = unit(0.62 * v + 0.38 * unit(want))
         v = unit(v - n * (v * n).sum(1, keepdims=True))
-        go = go & (s < length) & (p[:, 2] > tip)
+        go = go & (s < length) & (p[:, 2] > cut_line(p) + ragged)
         s = s + step * go
         q, n = shell(p + v * (step * go)[:, None], flat)
         p = np.where(go[:, None], q, p)
@@ -280,6 +286,7 @@ def groom():
     u = np.linspace(0, 1, NP)[None]
     gd, G = comb(rng)
     d = scalp_roots(rng, N_STRANDS)
+    d[:N_CROWN] = unit(WHORL + rng.normal(0, 0.16, (N_CROWN, 3)))         # hair leaves the crown on all sides: more of it grows there
     P, _ = between(d, gd, G)
     n = len(P)
     # hair gathers a little toward its neighbours: many small locks, loose at the root
@@ -292,11 +299,14 @@ def groom():
     # every strand has its own depth in the hair, a slight wave and its own end
     deep = rng.uniform(0, 1, n)
     s = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
-    lift = 0.0015 + (0.006 + 0.009 * deep[:, None] + 0.0025 * rng.normal(size=N_LOCKS)[li][:, None]) * smooth(0, 0.11, s)  # further out, the more hair is under it
+    lift = 0.0015 + (0.006 + 0.009 * deep[:, None] + 0.0035 * rng.normal(size=N_LOCKS)[li][:, None]) * smooth(0, 0.11, s)  # further out, the more hair is under it
     top = smooth(0.35, 0.80, d[:, 2])[:, None]
-    lift = lift + 0.011 * top * smooth(0, 0.020, s) * (1 - 0.6 * smooth(0.06, 0.16, s))    # the crown stands up from the root
-    lift = lift + 0.005 * fringe(d)[:, None] * smooth(0.4, 1.0, u)
-    lift = lift - 0.006 * smooth(0.75, 1.0, u) * smooth(0.10, 0.19, s)    # ends turn in
+    lift = lift + 0.002 * top * smooth(0, 0.020, s) * (1 - 0.6 * smooth(0.06, 0.16, s))    # the crown stands up from the root
+    lift = lift + 0.011 * np.exp(-((1 - d @ WHORL) / 0.14))[:, None] * (1 - smooth(0.02, 0.12, s))  # and has no hollow where hair parts
+    ahead = (P @ H)[..., 1] / SKULL[1]
+    lift = lift * (1 - 0.75 * smooth(0.35, 0.85, ahead) * smooth(0.065, 0.02, P[..., 2]))   # beside the face it lies close, under the fringe
+    lift = lift + 0.017 * fringe(d)[:, None] * smooth(0.45, 1.0, u)
+    lift = lift * (1 - 0.72 * smooth(0.0, -0.095, P[..., 2]))             # its own weight lays it close from the ear down, ends in
     Q, N = shell(P, np.maximum(lift, 0.001))
     T = unit(np.gradient(Q, axis=1))
     S = np.cross(N, T)
@@ -304,7 +314,7 @@ def groom():
     fr = 0.0007 * am * smooth(0, 0.06, s)
     ax = fr * np.sin(75 * s + ph[0])
     az = 0.5 * fr * np.sin(60 * s + ph[1])
-    wild = (rng.uniform(0, 1, n) < 0.013)[:, None]                        # single hairs that stand off the rest
+    wild = (rng.uniform(0, 1, n) < 0.016)[:, None]                        # single hairs that stand off the rest
     az = az + wild * rng.uniform(0.002, 0.013, (n, 1)) * u ** 1.6
     ax = ax + wild * rng.normal(0, 0.012, (n, 1)) * u ** 1.4
     Q = Q + S * ax[..., None] + N * az[..., None]
@@ -313,7 +323,7 @@ def groom():
     k = (cut - i0)[..., None]
     Q = np.take_along_axis(Q, i0[..., None], 1) * (1 - k) + np.take_along_axis(Q, i0[..., None] + 1, 1) * k
     R = RADIUS * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.7 * u ** 3) * np.where(wild, 0.8, 1)
-    tone = np.clip(0.5 + rng.normal(0, 0.06, N_LOCKS)[li] + rng.normal(0, 0.26, n), 0, 1)
+    tone = np.clip(0.5 + rng.normal(0, 0.10, N_LOCKS)[li] + rng.normal(0, 0.26, n), 0, 1)
     sets = [("length", Q, R, tone)]
     # the nape: short, fine and thinning out downward, so the hairline has no edge
     d = scalp_roots(rng, 60000, -0.86)
