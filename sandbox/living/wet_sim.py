@@ -9,7 +9,7 @@ import numpy as np
 
 SIM = {"tile": 1.28, "px": 512, "cells": 128, "radius": (0.0032, 0.0078), "dome": 0.36, "bed": 0.0011, "worn": 0.0028,
        "sway": ((3, 0.0040), (7, 0.0026), (16, 0.0016), (34, 0.0026), (70, 0.0017)), "wear": ((6, 1.0), (15, 0.9), (33, 0.8), (70, 0.6)), "fill": 0.4,  # m; share of the relief that paint takes away
-       "rain": 0.0004, "steps": 160, "dt": 0.01, "nu": 1e-6, "cap": 0.0027, "skin": 0.00008, "relax": 40,
+       "rain": 0.0004, "steps": 64, "dt": 0.01, "nu": 1e-6, "cap": 0.0027, "skin": 0.00008, "relax": 40,
        "fine": (0.0035, 0.0006, 0.0009), "loop": 2, "fps": 30, "sub": 4, "wavePx": 256, "drops": 260, "speed": 0.23, "damp": 5.0, "hit": 0.0007}
 
 

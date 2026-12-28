@@ -7,7 +7,7 @@ export const SIM = {
   tile: 1.28, px: 512, cells: 128, radius: [0.0032, 0.0078], dome: 0.36, bed: 0.0011, worn: 0.0028, // m, texels, stones a side, m; height of a dome against its radius; m
   sway: [[3, 0.0040], [7, 0.0026], [16, 0.0016], [34, 0.0026], [70, 0.0017]], wear: [[6, 1], [15, 0.9], [33, 0.8], [70, 0.6]], // lattice cells per tile, m or weight
   fill: 0.4,                                                    // share of the relief that paint takes away
-  rain: 0.0004, steps: 160, dt: 0.01, nu: 1e-6,                // m of water, s, m2/s
+  rain: 0.0004, steps: 64, dt: 0.01, nu: 1e-6,                // m of water, s, m2/s
   cap: 0.0027, skin: 0.00008, relax: 40,                        // m: capillary length, film that clings to a stone
   fine: [0.0035, 0.0006, 0.0009],                                // slope variance finer than a texel: of a thin film, of deep water, m between them
   loop: 2, fps: 30, sub: 4, wavePx: 256, drops: 260, speed: 0.23, damp: 5, hit: 0.0007, // s; m/s: the slowest waves on water; 1/s; m: deepest crater
