@@ -196,6 +196,10 @@ export async function dressTram(THREE, it, pack = null) {
   const { tris } = K.finish(add, { exposure: 1.3 });
   add.getObjectByName('tram.wet')?.removeFromParent(); // lamp streaks are drawn for lamps that stand still
   it.g.add(add, plain); it.stats = { tris };
-  const ours = it.g.children.filter((o) => !o.isLight && o !== plain && o.visible); // a light switched off would have every shader built again
-  it.g.userData.filmTram = (on) => { plain.visible = on; for (const o of ours) o.visible = !on; };
+  let ours = []; // what is put away meanwhile; lights stay, since switching one off has every shader built again
+  it.g.userData.filmTram = (on) => {
+    if (on === plain.visible) return;
+    if (on) ours = it.g.children.filter((o) => !o.isLight && o !== plain && o.visible);
+    plain.visible = on; for (const o of ours) o.visible = !on;
+  };
 }
