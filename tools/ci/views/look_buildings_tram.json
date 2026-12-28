@@ -1,0 +1,28 @@
+{
+ "name": "look_buildings_tram",
+ "like": "opening_crossing",
+ "t0": 9.5,
+ "t1": 9.833333333333334,
+ "fps": 30,
+ "res": [
+  1280,
+  640
+ ],
+ "interp": "linear",
+ "keys": [
+  {
+   "t": 9.5,
+   "pos": [
+    24,
+    1.7,
+    64
+   ],
+   "target": [
+    2,
+    4.2,
+    79
+   ],
+   "fov": 58
+  }
+ ]
+}
