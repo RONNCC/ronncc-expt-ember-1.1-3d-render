@@ -661,12 +661,13 @@ def umbrella_cloth():
         if not red:
             shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.34)))
         if dark:
-            shade = m("MULTIPLY", shade, 0.45)
+            shade = m("MULTIPLY", shade, 0.68)
         tint(mat, N, p, shade)
         N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
         p.inputs["Specular IOR Level"].default_value = 0.16 if dark else 0.25  # wet cloth, not lacquer
+        p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.12, 0.4
         bump = N.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.35, 0.01
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.55, 0.012
         N.feed(bump.inputs["Height"], m("ADD", crease, m("MULTIPLY", weave, 0.12)))
         look.feed(mat, "Normal", bump.outputs["Normal"])
         mat["look_people"] = 1  # look_people.py leaves this one alone

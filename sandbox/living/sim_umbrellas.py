@@ -33,7 +33,7 @@ def rib_point(v, k, u):
 
 
 def straight():
-    return dict(length=[1.0] * RIBS, drop=[1.0] * RIBS, turn=[0.0] * RIBS, crown=(0.0, 0.0), slack=[0.035] * RIBS,
+    return dict(length=[1.0] * RIBS, drop=[1.0] * RIBS, turn=[0.0] * RIBS, crown=(0.0, 0.0), slack=[0.035] * RIBS, hem=[0.04] * RIBS,
                 seam=[0.0] * RIBS, tilt=Matrix.Identity(3))
 
 
@@ -51,6 +51,7 @@ def variants():
         a, d = rng.uniform(0, 2 * math.pi), rng.uniform(0.02, 0.06)
         v["crown"] = (d * math.cos(a), d * math.sin(a))
         v["slack"] = [rng.uniform(0.012, 0.06) for _ in range(RIBS)]
+        v["hem"] = [rng.uniform(0.015, 0.075) for _ in range(RIBS)]
         v["seam"] = [rng.choice((0.0, 0.0, 0.35, 0.6, 1.0)) for _ in range(RIBS)]
         lean = (i * 0.381966 + rng.uniform(-0.05, 0.05)) * 2 * math.pi  # spread round the circle
         to = Vector((math.cos(lean), math.sin(lean), 0.0))  # the side that hangs lower
@@ -76,7 +77,10 @@ def cloth_grid(v, sub, rings):
             k, f = divmod(j, sub)
             if f == 0:
                 pins.append(len(verts))
-            verts.append(rib_point(v, k, u).lerp(rib_point(v, (k + 1) % RIBS, u), f / sub))
+            p = rib_point(v, k, u).lerp(rib_point(v, (k + 1) % RIBS, u), f / sub)
+            cut = v["hem"][k] * math.sin(math.pi * f / sub) ** 0.8 * u ** 4  # the hem runs in a curve from tip to tip
+            p.x, p.y = p.x * (1 - cut), p.y * (1 - cut)
+            verts.append(p)
             at.append((j, i))
     ring = lambda i, j: 1 + (i - 1) * m + j % m  # noqa: E731
     faces += [(0, ring(1, j), ring(1, j + 1)) for j in range(m)]
@@ -230,7 +234,7 @@ def swap(sub=8, rings=12):
     return dict(variants=VARIANTS, umbrellas=len(tops), verts=len(shapes[0][0]), seconds=round(time.time() - t, 1))
 
 
-def browser_shape(path, sub=4, rings=6):
+def browser_shape(path, sub=6, rings=8):
     """The light shape for the walk view, in three.js axes (y up)."""
     v = straight()
     verts, faces, _ = simulate([v], sub, rings)[0]
