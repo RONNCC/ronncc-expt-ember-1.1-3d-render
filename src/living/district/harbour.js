@@ -7,6 +7,7 @@ import { buildCity, buildHills, survey } from './city.js';
 import { WALKING, SHADED } from './walking.js';
 import { walkWater, seaWall } from './harbour-water-walk.js';
 import { cityNight } from './city-night-walk.js';
+import { fineTowers } from './city-towers-walk.js';
 import { seaAt, seaGeometry } from './sea.js';
 
 const SW = 0.15;                       // walk surface top (matches crossing sidewalks)
@@ -290,11 +291,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   for (const s of [-1, 1]) { const leg = new THREE.Mesh(box, M.rail); leg.scale.set(0.35, 16, 0.35); leg.position.set(s * 3.5, -7.5, -1); leg.rotation.z = s * 0.22; ferris.add(leg); }
 
   if (SHADED) { // seen from the rail: a brighter shore, and water that moves and mirrors it
-    for (const [k, v] of Object.entries({ flats: 1.4, homes: 1.1, bands: 1.45, glass: 1.25, crown: 0.9, shops: 2.4 })) city.material[k].emissiveIntensity = v;
+    const walls = fineTowers(THREE, group, city.material, { seed }).material;
     for (const [k, v] of Object.entries({ cool: 1.1, red: 2.2, trim: 0.5, amber: 7 })) city.glow[k].emissiveIntensity = v;
     fMat.emissiveIntensity = 2.6;
-    const shore = cityNight(THREE, group, { ...city, seed, shoreZ: SHORE_Z, wheel: { at: FER, r: fR }, time: glitterT });
-    water.material = walkWater(THREE, { ripple, time: glitterT, shoreZ: SHORE_Z, shore }); water.userData.moving = true; // moving: walk-merge.js leaves it whole
+    const shore = cityNight(THREE, group, { ...city, seed, shoreZ: SHORE_Z, wheel: { at: FER, r: fR }, time: glitterT, walls });
+    water.material = walkWater(THREE, { time: glitterT, shoreZ: SHORE_Z, shore }); water.userData.moving = true; // moving: walk-merge.js leaves it whole
     group.add(seaWall(THREE, { time: glitterT, spans: [[BX0 - 30, nx0], [nx1, BX1 + 30]] }));
   }
 

@@ -2,7 +2,7 @@
 // Same interface as far.js (MERGE.md): a static group, nothing walkable. The cloud is a flat ceiling seen in
 // perspective (noise sampled where the view ray meets a plane), so it is large overhead and bunches into
 // streaks toward the horizon, where a pale band of lit haze shows under it. Unlit; writes no depth.
-import { WALKING } from './walking.js';
+import { WALKING, SHADED } from './walking.js';
 export const DOME = { r: 2400, centre: [20, 0, 20], uMax: 3072, vMax: 640, elMin: -0.06 };
 const GAIN = 2.6;   // texture stores radiance x GAIN, so the dark cloud keeps enough 8-bit steps
 
@@ -86,6 +86,8 @@ export function buildDistrict(THREE) {
   const map = skyTex(THREE);
   const mat = new THREE.MeshBasicMaterial({ name: 'sky.dome', map, side: THREE.DoubleSide, fog: false, depthWrite: false });
   if (map) mat.color.setRGB(1 / GAIN, 1 / GAIN, 1 / GAIN, THREE.LinearSRGBColorSpace); else mat.color.setHex(0x0e161b);
+  // At the harbour the cloud hangs darker over the open water, as in the film, and the lit band over the hills stays; between the houses nothing changes.
+  if (SHADED) { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n{ float quay = smoothstep(-15.0, -25.0, cameraPosition.z) * (1.0 - smoothstep(8.0, 30.0, cameraPosition.y)); diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.80, 0.74, 0.72), vec3(0.60, 0.57, 0.56), smoothstep(0.24, 0.42, vMapUv.y)), quay); }`); }; mat.customProgramCacheKey = () => 'sky.dome.walk'; }
   const m = new THREE.Mesh(geo, mat); m.name = 'sky.dome'; m.renderOrder = -10; m.frustumCulled = false;
   m.position.set(...DOME.centre); m.matrixAutoUpdate = false; m.updateMatrix(); group.add(m);
   return { group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) } };

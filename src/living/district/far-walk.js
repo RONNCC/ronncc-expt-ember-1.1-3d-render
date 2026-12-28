@@ -41,6 +41,8 @@ export const FAR_HEAD = `
     // haze: thin over the roofs, thick low down, and a faint warmth where the street lamps are
     float low = exp(-max(P.y, 0.0) / 45.0), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low);
     vec3 air = mix(vec3(0.044, 0.060, 0.072), vec3(0.054, 0.068, 0.078), low) + vec3(0.012, 0.006, 0.001) * low;
+    if (W.w > 3.5) air *= mix(vec3(1.0), vec3(0.60, 0.65, 0.70), smoothstep(-15.0, -25.0, E.z)); // the hills beside the harbour, for eyes on the quay: as dark as those behind the city,
+    if (W.w > 3.5) { float bank = exp(-max(P.y, 0.0) / 55.0) * (0.3 + 1.2 * fn(P.xz * 0.004 + P.y * 0.012)); tau *= 0.62; air += vec3(0.016, 0.021, 0.023) * bank; } // with mist lying at their feet
     float wet = pow(D / 95.0, 1.5) * exp(-max(P.y, 0.0) / 9.0) * (1.0 - smoothstep(4.0, 10.0, E.y)) * smoothstep(0.0, 20.0, P.z); // the rain in the streets, for eyes down there (mist.js)
     return mix(mix(c, air, 1.0 - exp(-tau)), vec3(0.040, 0.054, 0.063), 1.0 - exp(-wet)); }`;
 
