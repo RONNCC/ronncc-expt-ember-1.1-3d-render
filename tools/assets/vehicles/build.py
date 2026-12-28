@@ -164,8 +164,8 @@ def lamp_unit(S, cx, y0, y1, z0, z1, depth, lit=True, bowls=1):
         o.append(lathe(prof, 16, "veh.reflector", "x", (x - 0.012, yc, zc), angle=60))
         o.append(ellipsoid((0.030, 0.026, 0.026), (x - depth * 0.55, yc, zc), "veh.bulb", 8, 5))
         o.append(lathe([(r * 0.30, -depth * 0.33), (r * 0.26, -depth * 0.28), (0.001, -depth * 0.27)], 10, "veh.reflector", "x", (x - 0.012, yc, zc)))  # bulb shield
-    # chrome surround filling the box between the bowls and the lens
-    n = 20
+    o.append(rbox((0.004, y1 - y0, z1 - z0), (x - depth * 0.80, 0.5 * (y0 + y1), 0.5 * (z0 + z1)), "veh.reflector", 0))  # bright back plate in the corners
+    # chrome surround at the lens
     fr = rounded([(y0, z0), (y1, z0), (y1, z1), (y0, z1)], 0.012, 2)
     o.append(sweep([Vector((x - 0.012, a, b)) for a, b in fr], [Vector((1, 0, 0))] * len(fr), [(-0.006, -0.02), (-0.006, 0.0), (0.006, 0.0), (0.006, -0.02)], "veh.chrome", True))
     return o
@@ -348,7 +348,7 @@ def taxi():
         z = S.hit("top", -0.42, 0)[0].z
         o = [rbox((0.16, 0.50, 0.028), (-0.42, 0, z + 0.012), "veh.plastic", 0.01, 1), rbox((0.145, 0.60, 0.135), (-0.42, 0, z + 0.093), "veh.sign", 0.028, 3)]
         for face, d in (("front", 1), ("rear", -1)):
-            o.append(text("TAXI", 0.075, (-0.42 + d * 0.0735, 0, z + 0.092), "veh.signText", face, 0.40, 0.02))
+            o.append(text("TAXI", 0.075, (-0.42 + d * 0.0755, 0, z + 0.092), "veh.signText", face, 0.40, 0.02))
         o.append(tube([(-1.02, 0.45, z - 0.03), (-1.22, 0.45, z + 0.40)], 0.0035, "veh.steel", 5))  # radio aerial
         # for-hire flag behind the windscreen, meter on the dash, LPG and seat-count marks
         o += [rbox((0.02, 0.13, 0.055), (0.47, 0.34, 1.02), "veh.hire", 0.006, 1), rbox((0.09, 0.17, 0.06), (0.50, 0.02, 1.0), "veh.trim", 0.01, 1),
@@ -356,8 +356,8 @@ def taxi():
         o.append(patch(S, "rear", circle(-0.52, 0.86, 0.045, 16), 0.002, "veh.greenmark", 0.2))
         for y in (0.0,):
             p, n = S.hit("left", 0.55, 0.70)
-            o.append(text("TAXI", 0.075, (0.40, p.y + 0.0035, 0.70), "veh.white", "left", 0.30, 0.01))
-            o.append(text("TAXI", 0.075, (0.40, -p.y - 0.0035, 0.70), "veh.white", "right", 0.30, 0.01))
+            o.append(text("TAXI", 0.075, (0.40, p.y + 0.007, 0.70), "veh.white", "left", 0.30, 0.01))
+            o.append(text("TAXI", 0.075, (0.40, -p.y - 0.007, 0.70), "veh.white", "right", 0.30, 0.01))
         return o
 
     side1 = rounded([(0.515, 0.965), (0.02, 1.385), (-0.255, 1.395), (-0.255, 0.965)], (0.03, 0.05, 0.03, 0.02), 3)
@@ -574,7 +574,7 @@ def minibus():
     near.append(text("16 SEATS   JORDAN ROAD", 0.036, (2.1412, 0, zs + 0.068), "veh.signText", "front", 0.80, 0.01))
     p = S.hit("left", -1.6, 0.86)[0]
     for face, k in (("left", 1), ("right", -1)):
-        near.append(text("PUBLIC LIGHT BUS", 0.075, (0.0 if k > 0 else -0.1, k * (p.y + 0.0035), 0.80), "veh.text", face, 0.95, 0.0))
+        near.append(text("PUBLIC LIGHT BUS", 0.075, (0.0 if k > 0 else -0.1, k * (p.y + 0.008), 0.80), "veh.text", face, 0.95, 0.0))
     q = S.hit("rear", 0, 1.16)[0]
     near.append(text("16", 0.13, (S.hit("rear", 0.55, 1.20)[0].x - 0.004, 0.55, 1.205), "veh.signText", "rear", None, 0.02))
     # saloon

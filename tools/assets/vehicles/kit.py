@@ -298,7 +298,7 @@ def on_surface(S, view, pts2, closed=True, step=0.06, off=0.0):
     P, N = [], []
     for a, b in refine(pts2, step, closed):
         c, n = S.hit(view, a, b)
-        if c is None or n.dot(axis) < 0.05 or (view in ("left", "right") and c.dot(axis) < 0.3):
+        if c is None or n.dot(axis) < (0.5 if view in ("left", "right") else 0.05) or (view in ("left", "right") and c.dot(axis) < 0.3):
             continue
         P.append(c + n * off)
         N.append(n)

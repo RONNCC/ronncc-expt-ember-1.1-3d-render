@@ -143,7 +143,7 @@ def body_light(T):
     """Less sky low down, where road and neighbouring cars stand in front of it, and under overhangs."""
     s = T.new("ShaderNodeSeparateXYZ")
     T.put(s.inputs[0], T.new("ShaderNodeNewGeometry").outputs["Normal"])
-    return T.m("MULTIPLY", T.ramp(T.z, 0.15, 1.0, 0.30, 1.0), T.ramp(s.outputs[2], -0.7, 0.25, 0.25, 1.0))
+    return T.m("MULTIPLY", T.ramp(T.z, 0.15, 1.0, 0.30, 1.0), T.ramp(s.outputs[2], -0.7, 1.0, 0.22, 1.0))
 
 
 def paint(mat, p, roof=False):
@@ -191,6 +191,16 @@ def glass(mat, tint=0.72, wet=True, flute=False, floor=0.05):
     mat.surface_render_method = "BLENDED"
 
 
+def ground_shadow(mat):
+    """Under the car: dims what the road sends back, softly at the edges (unit square in object space)."""
+    T = Tree(mat)
+    f = T.m("MULTIPLY", T.ramp(T.m("ABSOLUTE", T.x), 0.5, 0.38), T.ramp(T.m("ABSOLUTE", T.y), 0.5, 0.27))
+    tr = T.new("ShaderNodeBsdfTransparent")
+    T.put(tr.inputs["Color"], T.mix(f, (1, 1, 1, 1), (0.10, 0.10, 0.11, 1)))
+    T.t.links.new(tr.outputs[0], final(mat))
+    mat.surface_render_method = "BLENDED"
+
+
 def beam(T, power):
     """How squarely the eye looks into a lamp that shines forward."""
     v = T.new("ShaderNodeVectorTransform", vector_type="VECTOR", convert_from="OBJECT", convert_to="WORLD")
@@ -207,7 +217,7 @@ def lamp_bowl(mat, p):
     T = Tree(mat)
     p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = 1.0, 0.12
     p.inputs["Emission Color"].default_value = (1.0, 0.83, 0.55, 1)
-    T.put(p.inputs["Emission Strength"], T.m("ADD", 0.05, T.m("MULTIPLY", beam(T, 5.0), 1.5)))
+    T.put(p.inputs["Emission Strength"], T.m("ADD", 0.05, T.m("MULTIPLY", beam(T, 5.0), 2.6)))
     T.put(p.inputs["Normal"], T.bump(T.m("SINE", T.m("MULTIPLY", T.y, 420.0)), 0.002, 0.5))
 
 
@@ -234,9 +244,9 @@ def tyre(mat, p):
     sipe = T.ramp(T.m("ABSOLUTE", T.m("SINE", T.m("ADD", a, T.m("MULTIPLY", T.y, 60.0)))), 0.06, 0.22)
     wall = T.m("ADD", T.m("MULTIPLY", T.ramp(T.m("ABSOLUTE", T.m("SINE", T.m("MULTIPLY", r, 210.0))), 0.1, 0.4), 0.25), 0.6)
     h = T.m("ADD", T.m("MULTIPLY", tread, T.m("MULTIPLY", rib, sipe)), T.m("MULTIPLY", T.m("SUBTRACT", 1.0, tread), wall))
-    c = T.mix(T.m("MULTIPLY", T.ramp(T.noise((14.0, 14.0, 14.0), 4.0), 0.4, 0.75), 0.5), (0.010, 0.010, 0.0105, 1), (0.034, 0.030, 0.026, 1))
+    c = T.mix(T.m("MULTIPLY", T.ramp(T.noise((14.0, 14.0, 14.0), 4.0), 0.4, 0.75), 0.5), (0.010, 0.010, 0.0105, 1), (0.024, 0.022, 0.020, 1))
     T.put(p.inputs["Base Color"], c)
-    shade_sky(mat, T, c, 0.6)
+    shade_sky(mat, T, c, 0.5)
     T.put(p.inputs["Normal"], T.bump(h, 0.005, 0.8))
     p.inputs["Roughness"].default_value = 0.42
 
@@ -273,6 +283,9 @@ def apply(cfg, scene):
         if not hit or not mat.use_nodes:
             continue
         kind, p = hit.group(1), principled(mat)
+        if kind == "shadow":
+            ground_shadow(mat)
+            continue
         if p is None:
             continue
         if kind in ("paint", "roof"):

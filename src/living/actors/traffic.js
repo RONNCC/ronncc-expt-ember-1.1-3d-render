@@ -397,7 +397,7 @@ export function createView(THREE, district, meta) {
   // Vehicle bodies modelled in Blender (tools/assets/vehicles/build.py). Node tests stay synchronous on the plain fallback body.
   // Paint and roof colours are set here per variant; every other material is shared by all cars, under its name in the file (veh.*).
   const CAR_GLB = {
-    taxiRed: { url: './assets/veh-taxi.glb', paint: 0x9c0f14, roof: 0xb6babb },
+    taxiRed: { url: './assets/veh-taxi.glb', paint: 0x9c0f14, roof: 0x9a9ea0 },
     minibus: { url: './assets/veh-minibus.glb', paint: 0xcfc5a2, roof: 0x8f1318 },
     sedanGrey: { url: './assets/veh-saloon.glb', paint: 0x2c3136, roof: 0x2c3136 },
     sedanSilver: { url: './assets/veh-estate.glb', paint: 0x8d9296, roof: 0x8d9296 },
@@ -525,6 +525,10 @@ export function createView(THREE, district, meta) {
     }
     return out;
   }
+  // The road light has no shadows of its own, so each car carries its own: dark under the floor, soft at the edges.
+  const shadowMat = new THREE.MeshBasicMaterial({ name: 'veh.shadow', color: 0x000000, transparent: true, opacity: 0.8, depthWrite: false,
+    alphaMap: maskTex(64, (u, v) => Math.min(1, Math.min(u, 1 - u) / 0.12) * Math.min(1, Math.min(v, 1 - v) / 0.24)) });
+  const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   function modelCar(g, model, vname, idx, brakeMat, wheels) {
     const put = (parent, parts) => { for (const [geo, src] of parts) {
       const m = new THREE.Mesh(geo, src.name === 'veh.brake' ? brakeMat : vehMat(src, vname));
@@ -541,7 +545,9 @@ export function createView(THREE, district, meta) {
       put(w, model.wheel); pivot.add(w); near.add(pivot); wheels.push(pivot);
     }
     far.visible = false;
-    g.add(near, far);
+    const V = VARIANTS.find((x) => x.name === vname), sh = new THREE.Mesh(shadowGeo, shadowMat);
+    sh.name = 'car.shadow'; sh.position.y = 0.024; sh.scale.set(V.len * 1.09, 1, V.wid * 1.22); // between the 2 cm road paint and the lamp pools
+    g.add(near, far, sh);
     return { near, far };
   }
 
