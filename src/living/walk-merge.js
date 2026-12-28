@@ -325,6 +325,7 @@ function mergeActors(THREE, views) {
     }
   }
   for (const g of signals?.children ?? []) { if (!g.isGroup) continue; paintUnder(THREE, g, { moving: new Set(g.children.filter((c) => c.material?.emissive?.getHex())) }); follow.push([g, 0.6, 4]); }
+  follow.panes = []; for (const v of views) v.view.group?.traverse((o) => { if (o.userData.seenFrom) follow.panes.push(o); });
   return follow;
 }
 export function mergeForWalk(THREE, { district, views }) {
@@ -421,6 +422,7 @@ export function mergeForWalk(THREE, { district, views }) {
       follow.sync?.();
       see.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       v.setFromMatrixPosition(camera.matrixWorld); hider.from(v.x, v.y, v.z);
+      for (const p of follow.panes) p.userData.seenFrom(v); // water on the windows of trams and vans, only close by
       for (const [o, r, h] of follow) { const p = o.children.length && o.children[0].isGroup ? o.children[0].position : null, q = o.position.lengthSq() ? o.position : p ?? o.position; o.visible = !hider.hidden(q.x - r, q.y - 1, q.z - r, q.x + r, q.y + h, q.z + r); }
       q.setFromRotationMatrix(camera.matrixWorld);
       const anew = !lp.equals(camera.projectionMatrix); let ready = false; if (anew) lp.copy(camera.projectionMatrix);
