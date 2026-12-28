@@ -42,7 +42,7 @@ const METRES = 'uniform vec2 uClip; float metres( float z ) { return uClip.x * u
 // display values of the finished picture, so glow cards stay glow and never show their squares (a floor in the tone curve of each material would show them).
 // The film's night: no black, shadows teal at about 30, more to see in the middle; lamplight (warm) keeps its depth, its brightest parts go paler.
 // uNight: 1 out of doors, 0 in the tea house, which has light enough of its own.
-export const NIGHT = { mid: 0.34, keep: 0.8, lift: [0.042, 0.052, 0.052], fall: 6, pale: 0.45, corners: 0.18 };
+export const NIGHT = { mid: 0.32, keep: 0.85, lift: [0.036, 0.047, 0.048], fall: 6, pale: 0.45, corners: 0.18 };
 const g3 = (a) => `vec3( ${a.map((v) => v.toFixed(4)).join(', ')} )`;
 export const GRADE = `uniform float uNight;
     vec3 grade( vec3 c, vec2 uv, float aspect ) {

@@ -29,7 +29,7 @@ const elev = (v) => DOME.elMin + (Math.PI / 2 - DOME.elMin) * (0.42 * v + 0.58 *
 // Linear radiance toward (azimuth, elevation). Cloud belly, torn edges, and the lit haze under it.
 // On foot the cloud is 2 to 3 times lighter and greyer: the roofs stand before it, not cut out of black, and a band of mist lies over the hills.
 const [BELLY, BODY, TORN, HAZE] = WALKING
-  ? [[0.0215, 0.0320, 0.0420], [0.0350, 0.0500, 0.0630], [0.058, 0.077, 0.092], [0.086, 0.110, 0.124]]
+  ? [[0.0190, 0.0275, 0.0340], [0.0325, 0.0450, 0.0545], [0.057, 0.075, 0.087], [0.086, 0.110, 0.123]]
   : [[0.0082, 0.0140, 0.0230], [0.0138, 0.0218, 0.0318], [0.035, 0.048, 0.060], [0.070, 0.091, 0.103]];
 export function skyRadiance(az, el) {
   const e = Math.max(el, 0.02), d = 1 / Math.tan(e), x = Math.cos(az) * d, y = Math.sin(az) * d;
