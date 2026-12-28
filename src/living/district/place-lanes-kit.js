@@ -313,6 +313,12 @@ export function makeKit(THREE, seed) {
       o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix();
       emit({ p: P, n: [n, n, n, n, n, n].flatMap((k) => [k.x, k.y, k.z]), uv: [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1] }, mat, c, uv);
     },
+    // walking: a smooth sheet from fn(u, v) -> [x, y, z], lighter and darker by shade(u, v)
+    skin(mat, c, nu, nv, fn, shade) {
+      const e = 0.004, g = [], P = [], N = [], U = [], b = bucket(mat); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, w = j / nv; q0.fromArray(fn(u + e, w)).sub(v.fromArray(fn(u - e, w))); q1.fromArray(fn(u, w + e)).sub(v.fromArray(fn(u, w - e))); const n = q0.clone().cross(q1).normalize(); g.push([fn(u, w), n.toArray(), [u, w], shade ? shade(u, w) : 1]); }
+      const at = b.c.length, S = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; for (const k of [a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1]) { P.push(...g[k][0]); N.push(...g[k][1]); U.push(...g[k][2]); S.push(g[k][3]); } }
+      o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); emit({ p: P, n: N, uv: U }, mat, c); for (let i = 0; i < S.length * 3; i++) b.c[at + i] *= S[(i / 3) | 0];
+    },
     // an upright sheet cut into cells, so baked light has vertices to live on
     sheet(mat, c, x, y, z, w, h, ry, rx, cell = 0.45) {
       const nx = Math.max(1, Math.round(w / cell)), ny = Math.max(1, Math.round(h / cell));

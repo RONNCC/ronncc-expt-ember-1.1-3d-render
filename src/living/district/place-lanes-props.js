@@ -1,6 +1,8 @@
 // place-lanes-props: things that stand, hang or lie in the lanes, built with the kit (place-lanes-kit.js).
 // Local frames: +z away from the wall, +x along it, y 0 on the ground.
 import { PICS } from './place-lanes-kit.js';
+import { garment } from './washing-walk.js';
+import { WALKING } from './walking.js';
 
 const PI = Math.PI;
 export function makeProps(K) {
@@ -119,7 +121,11 @@ export function makeProps(K) {
       const t = (u, v, w = 0) => along ? [x + w, y + v, z + u] : [x + u, y + v, z + w], q = (a, b, cc, d) => K.quad(M.cloth, c, a, b, cc, d);
       const j = () => (rnd() - 0.5) * 0.09;
       K.hung(y, () => {
-      if (kind === 'shirt') { const a = t(-0.27, -0.75, j()), b = t(0.27, -0.75, j()), m = t(-0.24, -0.4, j()), n = t(0.24, -0.4, j()), e = t(-0.24, -0.04), f = t(0.24, -0.04); q(a, b, n, m); q(m, n, f, e); q(t(-0.52, -0.5, j()), t(-0.38, -0.56, j()), t(-0.24, -0.24), e); q(t(0.38, -0.56, j()), t(0.52, -0.5, j()), f, t(0.24, -0.24)); K.rod(M.matte, 0x2a2420, t(-0.5, 0), t(0.5, 0), 0.01); }
+      if (WALKING) { // on foot: sewn and folded (washing-walk.js), pegged or with the pole through the sleeves
+        for (let i = { shirt: 6, trousers: 8 }[kind] ?? 0; i > 0; i--) j();
+        const g = garment(kind, x * 3.7 + y * 1.3 + z * 0.9, 1); for (const p of g.parts) K.skin(M.cloth, c, p.nu, p.nv, (u, v) => { const [a, d, e] = p.at(u, v); return t(a, -d, e); }, p.shade);
+        for (const a of g.pegs) { const [px, py, pz] = t(a, -0.015); K.box(M.cloth, 0x9a8052, px, py, pz, along ? 0.034 : 0.015, 0.07, along ? 0.015 : 0.034); }
+      } else if (kind === 'shirt') { const a = t(-0.27, -0.75, j()), b = t(0.27, -0.75, j()), m = t(-0.24, -0.4, j()), n = t(0.24, -0.4, j()), e = t(-0.24, -0.04), f = t(0.24, -0.04); q(a, b, n, m); q(m, n, f, e); q(t(-0.52, -0.5, j()), t(-0.38, -0.56, j()), t(-0.24, -0.24), e); q(t(0.38, -0.56, j()), t(0.52, -0.5, j()), f, t(0.24, -0.24)); K.rod(M.matte, 0x2a2420, t(-0.5, 0), t(0.5, 0), 0.01); }
       else if (kind === 'trousers') { for (const e of [-1, 1]) q(t(e * 0.05 - 0.09, -0.95 + j(), j()), t(e * 0.12 + 0.07, -0.95 + j(), j()), t(e > 0 ? 0.2 : 0.0, -0.05), t(e > 0 ? 0 : -0.2, -0.05)); }
       else { const n = 5, w = 1.2; for (let i = 0; i < n; i++) q(t(-w / 2 + i * w / n, -1.15, 0.06 * Math.sin(i * 2)), t(-w / 2 + (i + 1) * w / n, -1.15, 0.06 * Math.sin(i * 2 + 2)), t(-w / 2 + (i + 1) * w / n, 0.02), t(-w / 2 + i * w / n, 0.02)); }
       });
