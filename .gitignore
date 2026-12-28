@@ -7,7 +7,7 @@ stills/
 ref/
 __pycache__/
 *.pyc
-node_modules/
+node_modules
 .DS_Store
 stills*/
 !archive/tools/archive-intermediates/**

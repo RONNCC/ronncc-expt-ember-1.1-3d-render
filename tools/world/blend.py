@@ -151,6 +151,22 @@ def one_crowd(scene):
     return len(obs)
 
 
+def fill(scene):
+    """The page's amber light from the south stood in for the lamps, on walls up to the roofs: the lamps are real here. The glow on
+    the horizon is seen, not a wall of light, and as grey-blue as the cloud over it."""
+    for ob in scene.objects:
+        if ob.type == "LIGHT" and ob.data.type == "SUN" and ob.data.color[0] > 2 * ob.data.color[2]:
+            ob.data.energy *= 0.12
+        elif ob.type == "MESH" and any(s.material and s.material.name == "sky.glow" for s in ob.material_slots):
+            ob.visible_diffuse = False
+    m = bpy.data.materials.get("sky.glow")
+    for em in [n for n in m.node_tree.nodes if n.type == "EMISSION" and n.inputs["Color"].is_linked] if m else ():
+        cool = m.node_tree.nodes.new("ShaderNodeVectorMath")
+        cool.operation, cool.inputs[1].default_value = "MULTIPLY", (0.20, 0.42, 0.72)
+        m.node_tree.links.new(em.inputs["Color"].links[0].from_socket, cool.inputs[0])
+        m.node_tree.links.new(cool.outputs[0], em.inputs["Color"])
+
+
 SPILL = 1.0  # how much of their light shop fronts and signs throw on the street
 
 
@@ -177,8 +193,8 @@ def lamps(scene, most=110):
     n = {}
     for _, watts, tint, s in todo[:most]:
         at, w = Vector(s["at"]), watts * rig["gain"]
-        if s["kind"] == "globe":
-            ob = L.add_light(scene, "lamp.street", "SPOT", w * 5, tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
+        if s["kind"] == "globe":  # the wide roads are nearly black and swallow most of it
+            ob = L.add_light(scene, "lamp.street", "SPOT", w * (12 if at.y < -60 else 7 if at.y < -30 else 5), tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
         elif s["kind"] == "panel":
             ob = L.add_light(scene, "lamp.shop", "AREA", w * 2, tint, L.facing(at + Vector(s["normal"]) * 0.4, tuple(s["normal"])), shape="RECTANGLE", size=float(max(s["size"][0], s["size"][1], 0.5)), size_y=float(max(s["size"][2], 0.4)))
         else:
@@ -209,6 +225,7 @@ def lamps(scene, most=110):
         scene.collection.objects.unlink(ob)
         col.objects.link(ob)
     n["bulbs"] = [min(len(bulbs), 90), len(bulbs)]
+    fill(scene)
     L.sky_light(rig)
     # The other shop fronts, light boxes, hanging signs and bulbs, some hundreds: their light is summed once on a grid over the
     # district and looked up by the materials, so it costs no lamps and the viewport stays quick.
