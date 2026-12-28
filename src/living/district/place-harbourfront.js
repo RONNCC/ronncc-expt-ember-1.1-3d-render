@@ -19,6 +19,7 @@ import { WALKING, SHADED, SHRINK, GLARE, glowBlend, onQuayShop, signFont } from 
 import { hang } from '../actors/cloth-wind.js';
 import { signScale } from '../quality.js';
 import { wetSurface } from './ground.js';
+import { PUDDLE_GLSL, WET_NOW } from './wet-streaks.js';
 import { buildMast } from './place-harbourfront-mast.js';
 import { COAT, coatFace, coatMaps, coatOf, lampSide, shadeGrid, wearCoat } from './place-coats.js';
 import { dressPierHall } from './place-harbourfront-hall.js';
@@ -238,12 +239,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     let T = null; // textures are made on the first drawn frame, as in ground.js
     m.userData.dress = () => { if (T) return; T = wetSurface(THREE, kind); Object.assign(m, { map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap, envMap: T.env, needsUpdate: true }); };
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uMacro = { value: T?.macro ?? null };
+      sh.uniforms.uMacro = { value: T?.macro ?? null }; sh.uniforms.uLow = WET_NOW.uLow;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit; vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLit;\nvarying vec3 vWp;\nuniform sampler2D uMacro;\n${NOISE}`)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLit;\nvarying vec3 vWp;\nuniform sampler2D uMacro;\n${NOISE}${PUDDLE_GLSL}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 gA = texture2D(uMacro, vWp.xz / 21.0).rgb, gB = texture2D(uMacro, vWp.zx / 6.7 + 0.37).rgb;
-          float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), lie = 1.0 - (gA.r * 0.7 + gB.r * 0.3), wetAt = smoothstep(0.52, 0.68, lie) * 0.8 * (1.0 - indoor), gWater = wetAt, damp = smoothstep(0.46, 0.565, lie);
+          float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), wetAt = 0.0, damp = 0.0; { vec2 pool = puddle(vWp.xz, 0.0) * (1.0 - indoor); wetAt = pool.x; damp = pool.y; } float gWater = wetAt;
           float eyeD = distance(cameraPosition, vWp), nearG = 1.0 - smoothstep(9.0, 32.0, eyeD);
           #ifdef USE_MAP
           { vec2 pv = vMapUv * vec2(${kind === 'setts' ? '8.0' : '6.0'}, 12.0); pv.x += mod(floor(pv.y), 2.0) * 0.5; vec2 id = floor(pv), fp = fract(pv); float h1 = vh(id), h2 = vh(id + 17.0); // every paver its own tone, some replaced
@@ -253,8 +254,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
           #endif
           ${kind === 'setts' ? '' : `{ float w1 = -24.7 + 0.8 * sin(vWp.x * 0.09) + 0.25 * sin(vWp.x * 0.31), w2 = w1 - 1.45, tr = min(abs(vWp.z - w1), abs(vWp.z - w2)); // where the delivery carts and the lorry roll
             diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
-          diffuseColor.rgb *= (0.88 + 0.24 * gB.g) * (0.9 + 0.2 * gA.g) * (1.0 - 0.10 * damp) * (1.0 - 0.06 * wetAt) * 0.36; diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.92, 0.78, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55)); // damp shows by what it mirrors, hardly by its tone`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.16, wetAt);')
+          diffuseColor.rgb *= (0.88 + 0.24 * gB.g) * (0.9 + 0.2 * gA.g) * mix(1.0, 0.85 - 0.30 * damp, 1.0 - indoor) * (1.0 - 0.45 * wetAt) * 0.36; diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.92, 0.78, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55)); // soaked stone is dark, and standing water darker still but for what it mirrors`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.07, wetAt);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * wetAt));')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { float lk = max(vLit.r, max(vLit.g, vLit.b)); totalEmissiveRadiance += diffuseColor.rgb * vLit * (0.45 + 2.0 * smoothstep(0.12, 0.7, lk)); vec3 V = normalize(cameraPosition - vWp), Nw = inverseTransformDirection(normal, viewMatrix);
@@ -262,7 +263,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
             vec3 R = normalize(vec3(-V.x + rip.x, V.y, -V.z + rip.y)); float el = max(R.y, 0.0), az = R.x / max(-R.z, 0.08), north = smoothstep(0.02, 0.3, -R.z) * (1.0 - indoor);
             float col = vn(vec2(az * 26.0, 2.0)) * 0.6 + vn(vec2(az * 71.0, 5.0)) * 0.4, k = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, Nw), 0.0, 1.0), 5.0);
             vec3 city = mix(vec3(1.0, 0.66, 0.34), vec3(0.42, 0.66, 0.8), smoothstep(0.35, 0.65, vn(vec2(az * 9.0, 9.0)))) * smoothstep(0.5, 0.85, col) * exp(-5.5 * el) * north * 0.9;
-            totalEmissiveRadiance += (city + vec3(0.05, 0.062, 0.076) * (0.5 + 0.7 * exp(-4.0 * el) * north) + vLit * 0.25) * k * (0.1 + 0.9 * wetAt * smoothstep(0.3, 0.62, vn(vWp.xz * vec2(0.8, 1.3) + 3.0) * 0.65 + vn(vWp.xz * 4.1) * 0.35)); }`); // only where water stands, and broken by the stones: not one pale sheet
+            totalEmissiveRadiance += (city + vec3(0.05, 0.062, 0.076) * (0.5 + 0.7 * exp(-4.0 * el) * north) + vLit * 0.25) * k * (0.07 + 0.45 * wetAt); }`); // only where water stands, and dim: no pale sheet
     };
     m.customProgramCacheKey = () => `harbourfront.ground.walk.${kind}`; return m;
   };
