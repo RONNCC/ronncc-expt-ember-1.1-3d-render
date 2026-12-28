@@ -618,8 +618,8 @@ CLEAR_VINYL = (0.238, 0.270, 0.254)  # linear 0x868e8a, the look 3 in actors/ped
 
 def umbrella_cloth():
     """Umbrella cloth in the rain: matte, wet in patches that carry a soft sheen, a fine weave with creases, a stitched
-    line on the ribs (the "seam" attribute of sim_umbrellas.py). The dark ones are close to black. No two are alike
-    (Object Info > Random). One look is clear vinyl."""
+    line on the ribs (the "seam" attribute of sim_umbrellas.py). The dark ones are charcoal and slate with a soft
+    sheen. No two are alike (Object Info > Random). One look is clear vinyl on thin dark ribs."""
     done = 0
     for mat in bpy.data.materials:
         p = principled(mat)
@@ -658,28 +658,32 @@ def umbrella_cloth():
         open_ = N.ramp(far, 0.05, 0.3)  # they fade towards the crown
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", N.ramp(pull, 0.5, 0.72), m("MULTIPLY", open_, 0.3))))
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", m("POWER", seam.outputs["Fac"], 4.0), 0.55)))
+        if clear:  # an even film: no soaked patches, only the pull of the folds and the rib under it
+            rib = N.ramp(seam.outputs["Fac"], 0.5, 0.72)
+            fold = N.ramp(pull, 0.35, 0.7)
+            shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.96, 1.04), m("SUBTRACT", 1.0, m("MULTIPLY", rib, 0.93)))
         if not red:
             shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.34)))
         if dark or not red and max(base[:3]) > 0.22:  # soaked: the pale ones go grey
-            shade = m("MULTIPLY", shade, 0.68 if dark else 0.65)
+            shade = m("MULTIPLY", shade, 1.0 if dark else 0.65)
         if base[0] > 2 * base[1]:  # wet cloth is a deeper red
             shade = m("MULTIPLY", shade, 0.72 if red else 0.7)
         tint(mat, N, p, shade)
         N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
-        p.inputs["Specular IOR Level"].default_value = 0.16 if dark else 0.25  # wet cloth, not lacquer
-        p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.12, 0.4
+        p.inputs["Specular IOR Level"].default_value = 0.3 if dark else 0.25  # wet cloth, not lacquer
+        p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.35 if dark else 0.12, 0.4
         bump = N.new("ShaderNodeBump")
         bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.55, 0.012
         N.feed(bump.inputs["Height"], m("ADD", m("ADD", crease, m("MULTIPLY", m("MULTIPLY", pull, open_), 1.6)), m("MULTIPLY", weave, 0.12)))
         look.feed(mat, "Normal", bump.outputs["Normal"])
         mat["look_people"] = 1  # look_people.py leaves this one alone
         mat["glow"] = 0.05 if red else 0.006 if dark else 0.02
-        if clear:  # see-through where the water is thin, milky where drops and folds gather
+        if clear:  # see-through, a little milkier along the folds; the ribs are not
             out, lk = setup_scene.surface_link(mat)
             nt = mat.node_tree
             mix, tr = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfTransparent")
             tr.inputs[0].default_value = (0.8, 0.86, 0.86, 1)
-            nt.links.new(N.ramp(dirt, 0.35, 0.65, 0.3, 0.72), mix.inputs[0])
+            nt.links.new(m("MAXIMUM", m("ADD", 0.3, m("MULTIPLY", fold, 0.2)), rib), mix.inputs[0])
             src = lk.from_socket
             nt.links.new(tr.outputs[0], mix.inputs[1])
             nt.links.new(src, mix.inputs[2])

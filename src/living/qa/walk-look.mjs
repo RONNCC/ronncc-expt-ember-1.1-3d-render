@@ -1,5 +1,5 @@
 // Pictures from a walker's eye in the real page. Usage: node qa/walk-look.mjs --spots qa/spots/tour.json --out out/look [--res 1280x720] [--file walk.html]
-// "strip": 12 (or { "n": 12, "step": 0.12 }) in a spot: that many small pictures one after the other on one sheet, to see things move. "turn": degrees the visitor turns from one to the next.
+// "strip": 12 (or { "n": 12, "step": 0.12 }) in a spot: that many small pictures one after the other on one sheet, to see things move. "turn": degrees the visitor turns from one to the next. "walk": metres a second straight on.
 // Each spot: { name, pos: [x, z], look: [x, y, z], eye: height above the ground (default: a walker's 1.65 m) } plus the file's t (world seconds) and optional "query" for the URL; a spot may have its own later t.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +19,7 @@ for (const [i, s] of file.spots.entries()) {
       const sheet = Object.assign(document.createElement('canvas'), { width: W * across, height: H * Math.ceil(n / across) }), c = sheet.getContext('2d'), cv = document.querySelector('canvas');
       window.__walk.place(...s.pos, s.look); for (let u = window.__reader.t; u < t - 0.6; u += 0.5) window.__reader.at(u);
       for (let u = t - 0.6; u < t; u += 0.1) window.__setTime(u); // what swings is swinging
-      for (let k = 0; k < n; k++) { if (s.strip.turn) { const a = k * s.strip.turn * Math.PI / 180, dx = s.look[0] - s.pos[0], dz = s.look[2] - s.pos[1]; window.__walk.place(...s.pos, [s.pos[0] + dx * Math.cos(a) - dz * Math.sin(a), s.look[1], s.pos[1] + dx * Math.sin(a) + dz * Math.cos(a)]); } window.__setTime(t + k * step); const x = (k % across) * W, y = Math.floor(k / across) * H; c.drawImage(cv, x, y, W, H); c.font = '14px sans-serif'; c.fillStyle = '#fff'; c.fillText((k * step).toFixed(2), x + 6, y + 18); }
+      for (let k = 0; k < n; k++) { if (s.strip.walk) { const dx = s.look[0] - s.pos[0], dz = s.look[2] - s.pos[1], m = k * step * s.strip.walk / Math.hypot(dx, dz); window.__walk.place(s.pos[0] + dx * m, s.pos[1] + dz * m, [s.look[0] + dx * m, s.look[1], s.look[2] + dz * m]); } if (s.strip.turn) { const a = k * s.strip.turn * Math.PI / 180, dx = s.look[0] - s.pos[0], dz = s.look[2] - s.pos[1]; window.__walk.place(...s.pos, [s.pos[0] + dx * Math.cos(a) - dz * Math.sin(a), s.look[1], s.pos[1] + dx * Math.sin(a) + dz * Math.cos(a)]); } window.__setTime(t + k * step); const x = (k % across) * W, y = Math.floor(k / across) * H; c.drawImage(cv, x, y, W, H); c.font = '14px sans-serif'; c.fillStyle = '#fff'; c.fillText((k * step).toFixed(2), x + 6, y + 18); }
       return sheet.toDataURL('image/jpeg', 0.9);
     }, s, s.t ?? file.t ?? 10);
     const name = `${String(i + 1).padStart(2, '0')}-${s.name.replace(/[^\w]+/g, '-')}.jpg`; fs.writeFileSync(path.join(out, name), Buffer.from(url.split(',')[1], 'base64'));

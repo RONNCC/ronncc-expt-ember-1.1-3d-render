@@ -5,6 +5,7 @@
 // lamps, one of printed panels (a 1024 atlas of our own labels, posters and signs), no Light objects.
 // Frames: +z out of the wall, y 0 on the pavement; the wall face is at z 0.25, the back of the shops at z 0.03.
 import { createKit, SW } from './place-tramstreet-kit.js';
+import { lampTone } from './room-light.js';
 import { COAT } from './place-coats.js';
 import { lyingDog } from './animals-walk.js';
 import { makeGoods, write, grime, chance } from './place-shops-goods.js';
@@ -197,7 +198,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   bay(-8.72, () => { K.rod(0x3a4644, [0.0, 0.1, 0.72], [0.0, 2.55, 0.72], 0.04, { seg: 9 }); for (const y of [0.5, 1.5, 2.3]) K.cyl(0x2e3836, 0, y, 0.72, 0.052, 0.052, 0.05, { seg: 9 }); });
   K.at(0, SW, Z, 0, () => K.who('sweep', -24.2, 1.75, 2.6, { coat: 0x5c5a4c, pants: 0x33363a, hair: 0x9a968c }));
 
-  const kit = K.finish(group, { grounds: [[-25, -8.5, Z, 56]], exposure: 1.4, cell: 0.07, within: [[-25.4, 0.05, 51.8], [-8.2, 3.4, 54.4]] });
+  const kit = K.finish(group, { grounds: [[-25, -8.5, Z, 56]], exposure: 1.4, cell: 0.07, within: [[-25.4, 0.05, 51.8], [-8.2, 3.4, 54.4]], mood: (e, open, x, y, z) => y < 3 && !!lampTone(e, open, { full: 0.42, lid: 0.6 }) });
   return { group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], tramTrack: null, crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders: K.colliders, anchors: {}, locals: K.locals,
     stats: { triangles: kit.tris, lamps: kit.lamps }, update: kit.update };
 }

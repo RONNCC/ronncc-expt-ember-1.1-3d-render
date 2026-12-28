@@ -15,7 +15,7 @@ import wet_sim
 
 WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.3)),
        "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.15, "still": 0.5, "ragged": 2.4, "soft": 0.8, "rest": 0.4,
-       "pools": ((14.81, 32.13, 0.55, 0.7, 2.6), (15.12, 33.12, 0.5, 0.55, 2.8), (15.75, 31.2, 0.6, 0.35, 3.4), (12.7, 32.12, 0.55, 0.55, 10), (14.1, 34.48, 0.62, 0.55, 2.4), (17.9, 28.4, 1.0, 0.95, 4), (16.24, 27.9, 0.7, 0.5, 4.2), (15.4, 28, 0.75, 0.42, 4.5), (14.7, 28, 0.55, 0.42, 4.5)), "crisp": (0.4, 0.25), "wind": ((0.052, 0.9, 0.36), (0.033, 0.92, 0.6)), "gust": 0.17, "warp": 5.5,
+       "pools": ((14.81, 32.13, 0.55, 0.7, 2.6), (15.12, 33.12, 0.5, 0.55, 2.8), (15.75, 31.2, 0.6, 0.35, 3.4), (12.7, 32.12, 0.55, 0.55, 10), (15.5, 35.4, 0.45, 0.8, 3), (14.1, 34.48, 0.62, 0.55, 2.4), (17.9, 28.4, 1.0, 0.95, 4), (16.24, 27.9, 0.7, 0.5, 4.2), (15.4, 28, 0.75, 0.42, 4.5), (14.7, 28, 0.55, 0.42, 4.5)), "crisp": (0.4, 0.25), "wind": ((0.058, 0.9, 0.3), (0.034, 0.9, 0.75)), "gust": 0.17, "warp": 8.0,
        "steep": 1.0, "grain": 0.9, "sharp": 0.3, "fine": 0.0006, "discs": 8}
 LAYER2 = 0.8, 0.6, 0.83
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
@@ -213,7 +213,7 @@ def _surface(kind):
             for (L, kx, kz), n in zip(WET["wind"], (n1, n2)):
                 q = math.hypot(kx, kz)
                 u = 2 * math.pi * ((x * (kx / q) + z * (kz / q)) / L + WET["warp"] * n) - 2 * math.pi / L * 0.25 * now
-                high, near = WET["gust"] * wp * (n * 5.0 + 0.5).max(0.0), (2.0 - 4.0 / L * px).op("MINIMUM", (2.0 - 4.0 / L * px).max(0.0), 1.0)
+                high, near = WET["gust"] * wp * (n * 5.0 + 0.5).max(0.0), (2.0 - 3.0 / L * px).op("MINIMUM", (2.0 - 3.0 / L * px).max(0.0), 1.0)
                 v, blur = u.op("SINE", u) * high * near, high * high * (1.0 - near * near) + blur  # finer than the pixel: only a wider image
                 wx, wz = v * (kx / q) + wx, v * (kz / q) + wz
         for s, i in zip((m[0] * steep + m[3] + wx, m[1] * steep + m[4] + wz, var + blur, film), out.inputs):
