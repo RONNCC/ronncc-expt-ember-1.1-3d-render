@@ -12,13 +12,13 @@ export const WET = {
   tile: 16, px: 1024,                                            // m, texels: the map of low places
   octaves: [[8, 1], [16, 0.75], [32, 0.5], [64, 0.3], [128, 0.18], [256, 0.14], [512, 0.3]], // lattice cells per tile, weight
   level: 0.505, edge: 0.018, paint: 0.02,                        // water stands where the map is above level; paint lies higher
-  rippleTile: 0.8, ripplePx: 256, waves: 28, slope: [0.08, 0.035], // m, texels, waves, rms slope of the short and the long waves
+  rippleTile: 0.4, ripplePx: 256, waves: 28, slope: [0.09, 0.02], // m, texels, waves, rms slope of the short and the long waves
   fine: [0.014, 0.002],                                          // variance of what is finer still: where the film is dull, glossy
   gloss: [0.45, 0.56, 2.3], film: 0.6,                           // threshold from, to; m: size of the tile of glossy places; share of the image the film shows
   drift: [0.11, 0.17],                                           // m/s
   discs: 8,
 };
-export const LAYER2 = [0.8, 0.6, 0.15]; // cos, sin, scale of the second ripple layer: waves of 0.3 to 1 m that chop the far images
+export const LAYER2 = [0.8, 0.6, 0.2]; // cos, sin, scale of the second ripple layer: waves of 0.3 to 1 m that chop the far images
 
 // Height of the ground in the tile, 0..1 with mean 0.5.
 export function lowPlaces(size = WET.px) {
@@ -83,7 +83,7 @@ uniform sampler2D uLow, uRipple; uniform vec4 uDisc[${WET.discs}]; uniform vec3 
 float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.0 - uWetness); return smoothstep(l - ${WET.edge}, l + ${WET.edge}, texture2D(uLow, p / ${WET.tile.toFixed(1)}).r); }
 // where the film is smooth (1) and where the stones break it (0): places a few decimetres across
 float gloss(vec2 p) { return smoothstep(${WET.gloss[0]}, ${WET.gloss[1]}, texture2D(uLow, p.yx / ${WET.gloss[2]} + 0.31).r); }
-float blurred(vec3 toEye) { float f = dot(toEye, toEye) * uPix / max(toEye.y, 0.05 * length(toEye)) / 0.043; return f * f; } // a pixel on the road against the short waves
+float blurred(vec3 toEye) { float f = dot(toEye, toEye) * uPix / max(toEye.y, 0.05 * length(toEye)) / 0.022; return f * f; } // a pixel on the road against the short waves
 vec2 rippleAt(vec2 p) {
   float f = blurred(cameraPosition - vec3(p.x, 0.0, p.y));
   vec2 a = texture2D(uRipple, (p - uTime * vec2(${WET.drift})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;

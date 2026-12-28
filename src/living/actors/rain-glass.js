@@ -76,7 +76,7 @@ export function strandSpec(seed, bands, lean) {
   const r = rng(seed ^ 0x7e11), out = [];
   for (let i = 0; i < bands.length; i += BAND) for (let n = 5 + Math.floor(9 * r()); n > 0; n--) {
     const off = (r() + r() - 1) * 1.7 * bands[i + 3];
-    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.35 + 0.7 * r()), 0.0006 + 0.0016 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2), 0.05 * (r() - 0.5)].map(r4));
+    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.35 + 0.7 * r()), 0.002 + 0.005 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2), 0.05 * (r() - 0.5)].map(r4));
   }
   return out;
 }
@@ -137,7 +137,7 @@ void main() {
   vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), 0.5 * film).rgb);
   float veil = (1.0 - smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet; // veilAt
   if (veil > 0.0) col += veil * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb));
-  float fan = 0.3 * max(0.0, film - 0.03) + 1.4 * thread;
+  float fan = 0.75 * max(0.0, film - 0.03) + 0.45 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
     vec2 d = normalize(vec2(1.0 - 0.2 * cos(c1) + 0.036 * cos(c2), k + 0.068 * cos(c1) + 0.0516 * cos(c2))); // fanAt
     vec4 along = (d.x * vCx + d.y * vCy) * vD;

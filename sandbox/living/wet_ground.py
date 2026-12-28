@@ -12,9 +12,9 @@ import rain
 import setup_scene
 
 WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.3)),
-       "level": 0.505, "edge": 0.018, "paint": 0.02, "rippleTile": 0.8, "ripplePx": 256, "waves": 28, "slope": (0.08, 0.035), "fine": (0.014, 0.002),
+       "level": 0.505, "edge": 0.018, "paint": 0.02, "rippleTile": 0.4, "ripplePx": 256, "waves": 28, "slope": (0.09, 0.02), "fine": (0.014, 0.002),
        "drift": (0.11, 0.17), "discs": 8, "gloss": (0.45, 0.56, 2.3), "film": 0.6}
-C2, S2, K2 = 0.8, 0.6, 0.15
+C2, S2, K2 = 0.8, 0.6, 0.2
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
 CLOTH = 5.0  # W-ish radiance of light coming down through the wet cloth of a coloured umbrella under the crossing's lamps
 
@@ -177,7 +177,7 @@ def _mirror(rings):
         qx, qz = C2 * x + S2 * zz, C2 * zz - S2 * x
         b = split(g, sample(g, img, (qx * K2 - t * tile[1]) / T, (qz * K2 - t * tile[0]) / T))
         cam, (ka, kb) = g.nodes.new("ShaderNodeCameraData"), WET["slope"]
-        foot = S(g, cam.outputs["View Distance"]) * value(g, "Pixel", 0.001) / vz / 0.043
+        foot = S(g, cam.outputs["View Distance"]) * value(g, "Pixel", 0.001) / vz / 0.022
         am, bm = 1.0 / (1.0 + foot * foot), 1.0 / (1.0 + K2 * K2 * foot * foot)
         sx, sz = ka * am * a[0] + kb * bm * (C2 * b[0] - S2 * b[1]), ka * am * a[1] + kb * bm * (S2 * b[0] + C2 * b[1])
         gloss = S(g, group_node(g, "wet.gloss", _gloss).outputs[0])

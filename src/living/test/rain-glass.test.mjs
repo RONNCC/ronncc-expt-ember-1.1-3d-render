@@ -51,12 +51,12 @@ test('the smear runs along the lines of equal psi', () => {
   }
 });
 
-test('threads: hair-fine, and most of the pane is clear of them', () => {
+test('threads: soft ridges a few mm wide, and most of the pane is clear of them', () => {
   const s = strandSpec(3, bandSpec(3, 10, 0.8), -0.2), m = strandMap(s, 10, 0.8);
   assert.equal(s.length % STRAND, 0);
-  for (let i = 0; i < s.length; i += STRAND) assert.ok(s[i + 3] <= 0.0022);
+  for (let i = 0; i < s.length; i += STRAND) assert.ok(s[i + 3] >= 0.002 && s[i + 3] <= 0.007);
   assert.ok(m.period > 0.8 && m.data.every((v) => v >= 0 && v <= 1));
-  assert.ok(m.data.filter((v) => v > 0.1).length < 0.15 * m.data.length && Math.max(...m.data.subarray(0, 1e5)) > 0.2);
+  assert.ok(m.data.filter((v) => v > 0.1).length < 0.4 * m.data.length && Math.max(...m.data.subarray(0, 1e5)) > 0.2);
 });
 
 test('condensation lies low on the pane', () => {
