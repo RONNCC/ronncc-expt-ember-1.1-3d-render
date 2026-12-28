@@ -2,7 +2,7 @@
  "t": 18,
  "spots": [
   {
-   "name": "base",
+   "name": "main road west",
    "pos": [
     2,
     40
@@ -14,134 +14,16 @@
    ]
   },
   {
-   "name": "no discs",
+   "name": "under the white sign",
    "pos": [
-    2,
+    -22,
     40
    ],
    "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__quality.LIVE_U.discs.value=0"
-  },
-  {
-   "name": "no film",
-   "pos": [
-    2,
-    40
-   ],
-   "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__quality.LIVE_U.discs.value=16;__quality.LIVE_U.film.value=0"
-  },
-  {
-   "name": "no halos",
-   "pos": [
-    2,
-    40
-   ],
-   "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__quality.LIVE_U.film.value=1;__scene.traverse(o=>{if(/rain.fall|halo|cone/i.test(o.name)||/rain.fall|halo|cone/i.test(o.material?.name??''))o.visible=false,o.layers.set(5)})"
-  },
-  {
-   "name": "no splash",
-   "pos": [
-    2,
-    40
-   ],
-   "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__scene.traverse(o=>{if(/splash|ring|glint/i.test(o.name)||/splash|ring|glint/i.test(o.material?.name??''))o.visible=false,o.layers.set(5)})"
-  },
-  {
-   "name": "no wash pool",
-   "pos": [
-    2,
-    40
-   ],
-   "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__scene.traverse(o=>{if(/wash|pool|above/i.test(o.name)||/wash|pool|above/i.test(o.material?.name??''))o.visible=false,o.layers.set(5)})"
-  },
-  {
-   "name": "no env",
-   "pos": [
-    2,
-    40
-   ],
-   "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__scene.environmentIntensity=0"
-  },
-  {
-   "name": "no spots",
-   "pos": [
-    2,
-    40
-   ],
-   "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__scene.traverse(o=>{if(o.isSpotLight)o.color.setRGB(0,0,0)})"
-  },
-  {
-   "name": "no points",
-   "pos": [
-    2,
-    40
-   ],
-   "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__scene.traverse(o=>{if(o.isPointLight)o.color.setRGB(0,0,0)})"
-  },
-  {
-   "name": "no moon hemi",
-   "pos": [
-    2,
-    40
-   ],
-   "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__scene.traverse(o=>{if(o.isLight)o.color.setRGB(0,0,0)})"
-  },
-  {
-   "name": "no transparent",
-   "pos": [
-    2,
-    40
-   ],
-   "look": [
-    -36,
-    2.5,
-    31
-   ],
-   "js": "__scene.traverse(o=>{if(o.isMesh&&[].concat(o.material)[0]?.transparent)o.layers.set(5)})"
+    -34,
+    1.4,
+    38
+   ]
   }
  ]
 }
