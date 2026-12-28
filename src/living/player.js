@@ -2,6 +2,7 @@
 // URL: ?t=<sec>&shot=<name>&free=1&tape=<base>&res=WxH
 //   shot  -> ./shots/<name>.json evaluated by camera/shot.js (catmull keys, follow actor, DoF)
 //   tape  -> <base>.tape.json + <base>.tape.bin (default ./out/m1; ./out/opening20 for opening_* shots)
+//   quality=low|medium|high|off -> real lamps around the walker (free mode only; steps down by itself when slow)
 //   free=1 -> OrbitControls + time scrubber + "Copy shot key" for scouting new shots + walk mode (WASD/arrows, drag to look)
 // Window API: __ready (Promise), __setTime(t) (sync render), __shot (shot JSON or null), __cam(t).
 import * as THREE from 'three';
@@ -15,7 +16,7 @@ import { groundAt, walkStep } from './camera/walk.js';
 // keep both
 import { parseTodStart, lightingAt } from './sim/time-of-day.js';
 import { addShotKey, shotFromCamera, shotKeyFromCamera } from './camera/shot-authoring.js';
-import { PAL, HEMI_I, MOON_I, STREET_I, FOG_NEAR, FOG_FAR, FOG_MIN_FAR } from './lighting.js';
+import { PAL, HEMI_I, MOON_I, STREET_I, FOG_NEAR, FOG_FAR, FOG_MIN_FAR, createWalkLights, makeGovernor } from './lighting.js';
 
 import { installMist } from './mist.js';
 installMist(THREE); // before any material compiles
@@ -130,6 +131,15 @@ if (!PROCEDURAL && reader) {
   }
 }
 
+// Real lamps, one shadow map and a night to reflect, for walking only (time of day drives its own lights).
+let walkLights = null;
+const QUALITY_ASKED = params.get('quality');
+if (FREE && !TOD && QUALITY_ASKED !== 'off' && lampsMod?.lampSites) {
+  walkLights = createWalkLights(THREE, { scene, renderer, sites: lampsMod.lampSites(), hemi, moon, street,
+    casters: [...views.filter((v) => ['traffic', 'pedestrians', 'props'].includes(v.name)).map((v) => v.view.group), ...(skinnedPeds ? [skinnedPeds.group] : [])],
+    quality: QUALITY_ASKED ?? 'medium' });
+}
+
 // DoF preview: three's BokehPass (approximate thin-lens), only when the shot asks for it.
 let composer = null, bokeh = null;
 if (shot?.dof) {
@@ -193,7 +203,7 @@ function setTime(t) {
   return cam;
 }
 // Walking skips DoF: the shot's focus distance means nothing from a walker's eye.
-const render = () => (composer && !walking ? composer.render() : renderer.render(scene, camera));
+const render = () => (walkLights?.update(camera.position), composer && !walking ? composer.render() : renderer.render(scene, camera));
 
 // Free-cam scouting: user orbit wins once they drag; scrubber/play drive world time only.
 let controls = null, userCam = false, walking = false, scrub = null, tlabel = null;
@@ -210,10 +220,13 @@ if (FREE) {
   let playing = false, last = 0;
   const playBtn = document.getElementById('play');
   playBtn.onclick = () => { playing = !playing; playBtn.textContent = playing ? 'pause' : 'play'; last = performance.now(); };
-  let prev = performance.now();
+  let prev = performance.now(), wasMoving = false;
+  const govern = walkLights && !QUALITY_ASKED ? makeGovernor(walkLights.quality) : null; // an asked-for quality is kept
   const tick = (now) => {
     requestAnimationFrame(tick);
-    const moved = walking && stepWalk(Math.min(0.05, (now - prev) / 1000));
+    const steady = wasMoving ? (now - prev) / 1000 : 0; // seconds per drawn frame while walking
+    const moved = wasMoving = walking && stepWalk(Math.min(0.05, (now - prev) / 1000));
+    if (moved && steady) { const q = govern?.(steady); if (q) walkLights.setQuality(q); }
     prev = now;
     if (playing) {
       const nt = curT + (now - last) / 1000; last = now;

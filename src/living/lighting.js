@@ -37,3 +37,103 @@ export function lightingSeparation() {
     wall: litLuma(wall, 0, 0.66, 0.5),
   };
 }
+
+// ---------------------------------------------------------------------------- walking view
+// Real lamps around the walker. The film gets its lights in Blender (sandbox/living/look_lights.py); here a small pool of
+// spot lights is lent to the nearest street lamps, one of them with a shadow map, and a painted night is reflected in
+// wet and metal surfaces. Only free/walk mode uses it, so shots and the film export never see these lights.
+// The number of lights is fixed per quality level: changing it makes three.js recompile every material.
+export const QUALITY = {
+  low: { lamps: 2, shadow: 0, env: true },
+  medium: { lamps: 3, shadow: 1024, env: true },
+  high: { lamps: 5, shadow: 2048, env: true },
+};
+export const LAMP_REACH = 32; // m from the walker at which a lamp's light has faded to nothing
+const LAMP_CD = 85, LAMP_Y = 4.8;
+
+// Nearest sites first, each with a strength 0..1 that is 0 at the pool's edge, so a lamp never pops when it is swapped.
+export function nearestLamps(sites, x, z, n, reach = LAMP_REACH) {
+  const d = sites.map(([sx, sz], i) => ({ i, x: sx, z: sz, d: Math.hypot(sx - x, sz - z) })).sort((a, b) => a.d - b.d || a.i - b.i);
+  const edge = Math.min(reach, d[n]?.d ?? reach); // the first lamp left out: the pool must be dark there
+  return d.slice(0, n).map((s) => { const u = Math.min(1, Math.max(0, (edge - s.d) / (0.35 * edge || 1))); return { ...s, k: u * u * (3 - 2 * u) }; });
+}
+
+// One step down when the walk drops below about 33 frames a second for a second or so; never back up (no flicker).
+export function makeGovernor(level, order = ['low', 'medium', 'high']) {
+  let n = 0, sum = 0;
+  return (dt) => {
+    if (dt > 0.25) return null; // a background tab, not a slow frame
+    n++; sum += dt;
+    if (n < 45) return null;
+    const slow = sum / n > 0.030, at = order.indexOf(level);
+    n = sum = 0;
+    return slow && at > 0 ? (level = order[at - 1]) : null;
+  };
+}
+
+// A few glowing cards in a teal night: enough for paint, glass and water to have something to mirror.
+function nightRoom(THREE) {
+  const room = new THREE.Scene();
+  const card = (color, k, w, h, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
+  };
+  room.background = new THREE.Color(0x0b1a22);
+  card(0x23485a, 1, 60, 30, 0, 26, 0);                                   // cloud lit by the city
+  card(0x05090b, 1, 60, 60, 0, -8, 0);                                   // the road
+  for (const s of [-1, 1]) {
+    card(0xffb468, 5, 9, 2.2, s * 6, 0.5, 12); card(0xffc98a, 4, 8, 2, s * 7, 0.3, -12); // shop fronts
+    card(PAL.sodium, 22, 1.1, 1.1, s * 9, 7, 4);                          // street lamps
+  }
+  card(0xff2a30, 7, 1.4, 6, -13, 5, 6); card(0x2affa8, 6, 1.4, 6, 13, 5, -5); card(0xd8f4ff, 5, 1.2, 5, 13, 6, 7); // signs
+  return room;
+}
+
+export function createWalkLights(THREE, { scene, renderer, sites, casters = [], hemi, moon, street, quality = 'medium' }) {
+  const group = new THREE.Group(); group.name = 'walk.lights'; scene.add(group);
+  let level = null, lamps = [];
+  const setQuality = (q) => {
+    const Q = QUALITY[q] ?? QUALITY.medium;
+    level = QUALITY[q] ? q : 'medium';
+    for (const l of lamps) { group.remove(l, l.target); l.shadow.dispose?.(); l.dispose(); }
+    lamps = Array.from({ length: Q.lamps }, (_, i) => {
+      const l = new THREE.SpotLight(PAL.sodium, 0, LAMP_REACH, i || !Q.shadow ? 1.35 : 1.12, 0.9, 1.8);
+      l.name = `walk.lamp${i}`;
+      if (i === 0 && Q.shadow) {
+        l.castShadow = true;
+        l.shadow.mapSize.set(Q.shadow, Q.shadow);
+        l.shadow.camera.near = 0.4; l.shadow.camera.far = 16;
+        l.shadow.bias = -0.0008; l.shadow.normalBias = 0.03; l.shadow.radius = 4;
+      }
+      group.add(l, l.target);
+      return l;
+    });
+    renderer.shadowMap.enabled = !!Q.shadow;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  };
+  if (THREE.PMREMGenerator && QUALITY[quality]?.env !== false) {
+    const gen = new THREE.PMREMGenerator(renderer), room = nightRoom(THREE);
+    scene.environment = gen.fromScene(room, 0.03).texture;
+    scene.environmentIntensity = 0.55;
+    room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    gen.dispose();
+  }
+  // People and vehicles cast; the ground and walls only receive (the merged street is too heavy to draw twice).
+  for (const c of casters) c.traverse((o) => { if (o.isMesh && ![].concat(o.material).some((m) => m.transparent || m.isMeshBasicMaterial)) o.castShadow = o.receiveShadow = true; });
+  scene.traverse((o) => { if (o.isMesh && /asphalt|zebra|paint|sidewalk|pavement|paving|kerb|road|ground/i.test(`${o.name} ${[].concat(o.material)[0]?.name}`)) o.receiveShadow = true; });
+  // The lamps and the reflections now do part of the work of the flat fill.
+  hemi.intensity *= 0.55; moon.intensity *= 0.7; street.intensity = 0;
+  setQuality(quality);
+  return {
+    group,
+    get quality() { return level; },
+    setQuality,
+    update(pos) {
+      nearestLamps(sites, pos.x, pos.z, lamps.length).forEach((s, i) => {
+        const l = lamps[i];
+        l.position.set(s.x, LAMP_Y, s.z); l.target.position.set(s.x, 0, s.z);
+        l.intensity = LAMP_CD * s.k;
+      });
+    },
+  };
+}
