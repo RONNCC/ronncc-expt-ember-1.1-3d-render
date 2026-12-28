@@ -5,6 +5,7 @@
 // +z south, ground y=0. Left-hand traffic (Hong Kong). Layout map: ./README.md.
 
 import { buildChildMap } from './child-map.js';
+import { createGround } from './ground.js';
 
 const SW = 0.15;              // sidewalk / plaza top
 const CW = 0.02;              // crosswalk walk-surface height (the paint itself is flat, at PAINT_Y)
@@ -127,43 +128,11 @@ export function signText(text, fg, bg, vertical, sub) {
   };
 }
 
-const PAINT_Y = 0.006;       // road-marking paint plane (on the asphalt at y=0)
-
-// Zebra paint alpha map: a stripe with worn, chipped edges, so it reads as paint on wet asphalt, not a solid slab.
-// 128x32 canvas, stripe across the full width; null in node (record.mjs builds the district headless).
-function zebraPaintTex(THREE, rng) {
-  if (typeof document === 'undefined') return null;
-  const W = 128, H = 32;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-  c.globalCompositeOperation = 'destination-out'; // holes in the paint, not darker paint
-  // feathered rim: paint thins to ~55% alpha at the very edge instead of ending on a hard line
-  for (const [x, y, w, h, vertical] of [[0, 0, W, 3, 1], [0, H - 3, W, 3, 1], [0, 0, 3, H, 0], [W - 3, 0, 3, H, 0]]) {
-    const g = vertical ? c.createLinearGradient(0, y, 0, y + h) : c.createLinearGradient(x, 0, x + w, 0);
-    const out = (y === 0 && vertical) || (x === 0 && !vertical);
-    g.addColorStop(out ? 0 : 1, 'rgba(0,0,0,0.45)'); g.addColorStop(out ? 1 : 0, 'rgba(0,0,0,0)');
-    c.globalAlpha = 1; c.fillStyle = g; c.fillRect(x, y, w, h);
-  }
-  for (let i = 0; i < 44; i++) { // sparse chips along the two long edges
-    const top = rng() < 0.5, r = 0.5 + rng() * 1.3;
-    c.globalAlpha = 0.3 + rng() * 0.35;
-    c.beginPath(); c.arc(rng() * W, top ? rng() * 3 : H - rng() * 3, r, 0, Math.PI * 2); c.fill();
-  }
-  for (let i = 0; i < 40; i++) { // faint speckle over the middle
-    c.globalAlpha = 0.1 + rng() * 0.15;
-    c.beginPath(); c.arc(rng() * W, rng() * H, 0.4 + rng() * 0.7, 0, Math.PI * 2); c.fill();
-  }
-  const t = new THREE.CanvasTexture(cv);
-  t.anisotropy = 16;
-  return t;
-}
-
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.crossing';
   const B = makeBatcher(THREE);
   const rnd = rngFor(seed, 'district');
-  const zebraPaint = zebraPaintTex(THREE, rngFor(seed, 'zebra'));
+  const G = createGround(THREE, { seed }); // road, paving, kerbs, paint, ironwork, litter
   // window interior: blind over the top third, a curtain edge on one side, a warm lamp glow low-centre.
   // White base so the material colour still tints it; used as both map and emissiveMap.
   const winTex = (() => {
@@ -225,29 +194,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     return tex;
   };
   const std = (name, color, o) => new THREE.MeshStandardMaterial(Object.assign({ name, color, roughness: 0.9, metalness: 0.05 }, o));
-  const asphaltRough = (() => {
-    const S = 256, data = new Uint8Array(S * S);
-    let s = 4242 >>> 0;
-    const nxt = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-    for (let i = 0; i < data.length; i++) data[i] = Math.round((0.72 + nxt() * 0.56) * 255);
-    if (typeof document === 'undefined') { const t = new THREE.DataTexture(data, S, S, THREE.RedFormat); t.needsUpdate = true; return t; }
-    const cv = document.createElement('canvas'); cv.width = cv.height = S;
-    const c = cv.getContext('2d'), img = c.createImageData(S, S);
-    for (let i = 0; i < data.length; i++) img.data.set([255, 255, 255, data[i]], i * 4);
-    c.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(8, 8); return t;
-  })();
   const M = {
-    asphalt: std('asphalt', 0x4a545e, { roughness: 0.55, metalness: 0.15, roughnessMap: asphaltRough }),
-    sidewalk: std('sidewalk', 0x6b6e68, { roughness: 0.8 }),
-    kerb: std('kerb', 0x8f8f88, { roughness: 0.7 }),
-    plaza: std('plaza', 0x7d7466, { roughness: 0.75 }),
-    trackBed: std('trackBed', 0x4d4f4c, { roughness: 0.7 }),
+    planter: std('planter', 0x8f8f88, { roughness: 0.7 }),
     rail: std('rail', 0x9aa0a6, { roughness: 0.3, metalness: 0.85 }),
-    // wet ochre (film S2 palette); flat paint: no side faces, offset off the asphalt plane, worn alpha map
-    zebra: std('zebra', 0x96753c, { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, map: zebraPaint, transparent: !!zebraPaint, depthWrite: !zebraPaint }),
-    paint: std('paint', 0xbfc2bc, { roughness: 0.5 }),
     roof: std('roof', 0x4b5450),
     tank: std('tank', 0x4a504c, { metalness: 0.3 }),
     // curtain map: a lit window is an interior, not a glowing rectangle. One canvas shared by lit and dim:
@@ -283,23 +232,6 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     trim: std('trim', 0x3a443f, { roughness: 0.85 }),               // painted fascia band / dentils
     poster: std('poster', 0xc8ab7a, { roughness: 0.8 }),            // shop poster panels
   };
-  // paving: slab joints on a 2 m tile, plus speckle. Grey base so the material colour still shows through.
-  const pavingTex = (() => {
-    if (typeof document === 'undefined') return null;
-    const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
-    const c = cv.getContext('2d');
-    c.fillStyle = '#d8d8d8'; c.fillRect(0, 0, S, S);
-    let s = 777;
-    const r2 = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-    for (let k = 0; k < 260; k++) { const g = 180 + Math.floor(r2() * 60); c.fillStyle = `rgba(${g},${g},${g},0.35)`; c.fillRect(r2() * S, r2() * S, 2, 2); }
-    c.strokeStyle = 'rgba(40,38,34,0.85)'; c.lineWidth = 2;
-    c.strokeRect(0, 0, S / 2, S / 2); c.strokeRect(S / 2, S / 2, S / 2, S / 2); // quarter-offset joint pattern
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 16;
-    return tex;
-  })();
-  if (pavingTex) M.sidewalk.map = pavingTex; // M is built above; the map only needs to exist before first flush
-
   // shared grime map: flat wall colours read as plastic; one canvas of weather streaks and blotches, multiplied
   // under every wall colour. Deterministic LCG, so every render is identical.
   const grimeTex = (() => {
@@ -360,11 +292,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const collide = (cx, cy, cz, hx, hy, hz) => colliders.push({ type: 'box', center: [cx, cy, cz], half: [hx, hy, hz], rotY: 0 });
 
   // ---------- ground, roads, sidewalks ----------
-  B.plane(M.asphalt, (VX0 + VX1) / 2, 0, 45, VX1 - VX0, 130, 0, -Math.PI / 2); // z -20..110
-  // uv 1 per 2 m on each axis: scalar uvScale squished the 4 m Z axis to 6.25 cm tiles on 128 m slabs, aliasing into a seam.
-  const slab = (x0, x1, z0, z1, mat = M.sidewalk) => {
-    B.box(mat, (x0 + x1) / 2, SW / 2, (z0 + z1) / 2, x1 - x0, SW, z1 - z0, 0, 0, 0, [(x1 - x0) / 2, (z1 - z0) / 2]);
-  };
+  G.asphalt(VX0, VX1, -20, 110);
+  const slab = G.slab;
   // walkable rects [x0,x1,z0,z1,y]; sidewalks also drawn as slabs.
   const walkRects = [];
   const walk = (x0, x1, z0, z1, y = SW) => walkRects.push([x0, x1, z0, z1, y]);
@@ -376,35 +305,31 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   slab(36, 40, -20, 22); walk(36, 40, -20, 22);
   slab(VX0, VX1, 38, 42); walk(BX0, BX1, 38, 42);                                           // south of main road
   // plaza x 26..44 z 42..52 keeps a sightline zebra -> tram street; tree planter in the NE corner (40..44, 42..46) is not walkable
-  slab(26, 44, 42, 52, M.plaza);
+  slab(26, 44, 42, 52, 'plaza');
   walk(26, 40, 42, 46); walk(26, 44, 46, 52);
   slab(VX0, VX1, 52, 56); walk(BX0, BX1, 52, 56);                                           // shop frontage
   slab(VX0, VX1, 66, 80); walk(BX0, BX1, 66, 76);                                           // day row (stalls/sign zone z 76..80 not walkable)
-  // kerb edges (light strips on the road-facing sides)
-  const kerbX = (x0, x1, z) => B.box(M.kerb, (x0 + x1) / 2, SW / 2 + 0.015, z, x1 - x0, SW + 0.03, 0.3);
-  kerbX(VX0, 58, 25.9); kerbX(70, VX1, 25.9); kerbX(VX0, VX1, 38.1); kerbX(VX0, VX1, 55.9); kerbX(VX0, VX1, 66.1);
-  B.box(M.kerb, 57.9, SW / 2 + 0.015, 1, 0.2, SW + 0.03, 42); B.box(M.kerb, 70.1, SW / 2 + 0.015, 1, 0.2, SW + 0.03, 42);
 
   // ---------- road markings ----------
-  const paintY = PAINT_Y;
-  const dashes = (z, x0, x1, skip) => { for (let x = x0; x < x1; x += 6) if (!skip.some(([a, b]) => x + 3 > a && x < b)) B.plane(M.paint, x + 1.5, paintY, z, 3, 0.15, 0, -Math.PI / 2); };
+  const paint = (x, z, sx, sz) => G.paint('paint', x, z, sx, sz);
+  const dashes = (z, x0, x1, skip) => { for (let x = x0; x < x1; x += 6) if (!skip.some(([a, b]) => x + 3 > a && x < b)) paint(x + 1.5, z, 3, 0.15); };
   const cwSkip = [[8.6, 19.4], [34, 42], [58, 70]];
   dashes(29, VX0, VX1, cwSkip); dashes(35, VX0, VX1, cwSkip);
-  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 8.6], [19.4, 34], [42, 58], [70, VX1]]) B.plane(M.paint, (a + b) / 2, paintY, 32 + dz, b - a, 0.12, 0, -Math.PI / 2);
+  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 8.6], [19.4, 34], [42, 58], [70, VX1]]) paint((a + b) / 2, 32 + dz, b - a, 0.12);
   // stop lines (LHT: eastbound north half, westbound south half)
-  B.plane(M.paint, 8.6, paintY, 29, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 34, paintY, 29, 0.4, 6, 0, -Math.PI / 2);
-  B.plane(M.paint, 19.4, paintY, 35, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 42, paintY, 35, 0.4, 6, 0, -Math.PI / 2);
-  B.plane(M.paint, 67, paintY, 15, 6, 0.4, 0, -Math.PI / 2);
-  for (let z = -20; z < 14; z += 6) B.plane(M.paint, 64, paintY, z + 1.5, 0.15, 3, 0, -Math.PI / 2);
+  paint(8.6, 29, 0.4, 6); paint(34, 29, 0.4, 6);
+  paint(19.4, 35, 0.4, 6); paint(42, 35, 0.4, 6);
+  paint(67, 15, 6, 0.4);
+  for (let z = -20; z < 14; z += 6) paint(64, z + 1.5, 0.15, 3);
 
   // ---------- crosswalks (zebra stripes parallel to traffic) ----------
   const crosswalks = [];
   const mainLanes = ['main.eb.1', 'main.eb.2', 'main.wb.2', 'main.wb.1'];
   function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes, stripe = 0.5, period = 1.0) {
     const alongZ = z1 - z0 > x1 - x0; // walking direction = long axis
-    // flat paint on the asphalt plane (a 2 cm box showed its dark side faces as raised planks)
-    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += period) B.plane(M.zebra, (x0 + x1) / 2, PAINT_Y, z, x1 - x0 - 0.4, stripe, 0, -Math.PI / 2);
-    else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) B.plane(M.zebra, x, PAINT_Y, (z0 + z1) / 2, 0.5, z1 - z0 - 0.4, 0, -Math.PI / 2);
+    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += period) G.paint('zebra', (x0 + x1) / 2, z, x1 - x0 - 0.4, stripe);
+    else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) G.paint('zebra', x, (z0 + z1) / 2, 0.5, z1 - z0 - 0.4);
+    G.drop(x0, x1, z0, z1);
     walk(x0, x1, z0, z1, CW);
     crosswalks.push({ id, polygon: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], signalId, crossesLanes });
   }
@@ -413,26 +338,13 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   crosswalk('cw.side', 58, 70, 16, 20, 'sig.side.ped', ['side.sb', 'main.eb.1']);
   crosswalk('cw.tram', 33, 37, 56, 66, 'sig.tram.ped', ['tram']);
 
-  // Cast-iron manhole on the hero zebra, inside the stripe gap on the eb.1/eb.2 seam (z 28.75..29.25): flush, no collider.
-  // DataTexture, not canvas: same pixels headless, and GLTFExporter writes it.
-  {
-    const S = 128, px = new Uint8Array(S * S * 4), tick = Math.PI / 6;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1, r = Math.hypot(u, v), a = Math.round(Math.atan2(v, u) / tick) * tick;
-      const hole = Math.hypot(u - 0.62 * Math.cos(a), v - 0.62 * Math.sin(a)) < 0.085;
-      const g = hole ? 10 : r > 0.82 && r < 0.92 ? 150 : r > 0.36 && r < 0.42 ? 120 : ((x >> 3) ^ (y >> 3)) & 1 ? 76 : 58;
-      px.set([g, g, g + 4, 255], (y * S + x) * 4);
-    }
-    const map = new THREE.DataTexture(px, S, S);
-    map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16; map.generateMipmaps = true;
-    map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.needsUpdate = true;
-    const lid = new THREE.Mesh(new THREE.CircleGeometry(0.25, 32).rotateX(-Math.PI / 2), std('castIron', 0xffffff, { map, roughness: 0.45, metalness: 0.5 }));
-    lid.name = 'crossing.manhole'; lid.position.set(11.6, PAINT_Y + 0.002, 29); group.add(lid);
-  }
+  // kerb stones along every road edge, lowered at the crossings above
+  for (const [x0, x1, z] of [[VX0, 58, 25.9], [70, VX1, 25.9], [VX0, VX1, 38.1], [VX0, VX1, 55.9], [VX0, VX1, 66.1]]) G.kerb(x0, x1, z, 0.3);
+  G.kerb(-20, 22, 57.9, 0.2, false); G.kerb(-20, 22, 70.1, 0.2, false);
 
   // ---------- tram: embedded track z=60.6, portals at both ends, hidden underground loop-back ----------
   const TZ = 60.6, TX0 = -36, TX1 = 76;
-  B.box(M.trackBed, (VX0 + VX1) / 2, 0.005, TZ, VX1 - VX0, 0.01, 2.6);
+  G.trackBed(VX0, VX1, TZ, 2.6);
   for (const dz of [-0.7175, 0.7175]) B.box(M.rail, (VX0 + VX1) / 2, 0.025, TZ + dz, VX1 - VX0, 0.04, 0.08);
   B.box(M.pole, (TX0 + TX1) / 2, 6.0, TZ, TX1 - TX0, 0.03, 0.03); // overhead contact wire
   // x=38 clears cw.tram (33..37); the pole that would stand at x=22 stands at 27.5 instead, past the 專修各國鐘錶 blade
@@ -861,7 +773,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // ---------- plaza tree, fruit stalls ----------
   const TRX = 42, TRZ = 44;
-  B.box(M.kerb, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); // soil below the planter rim
+  B.box(M.planter, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); // soil below the planter rim
   B.cyl(M.trunk, TRX, 3.35, TRZ, 0.45, 6.2); collide(TRX, 0.4, TRZ, 2, 0.4, 2); // base 0.25 below the planter top, so the trunk seats in it
   // Canopy of overlapping lobes in three close greens: one smooth ellipsoid read as a flat lollipop disc at night.
   // Every lobe stays inside x <= 43.9 (the block fronting the plaza starts at x = 44) and z 42.2..45.8, so none of
@@ -936,6 +848,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   signal('sig.tram.ped', 'ped', [[32.4, 2.6, 66.4], [37.6, 2.6, 55.6]], [{ state: 'dont', dur: 17 }, { state: 'walk', dur: 11 }, { state: 'dont', dur: 2 }]);
 
   B.flush(group, 'district');
+  const ground = G.finish(group);
 
   // ---------- lanes (LHT: eastbound north half, westbound south half; side street sb east half) ----------
   // No two lanes share a stretch: the eastbound kerb lane turns left up the side street (x=61), and the
@@ -958,6 +871,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   return {
     group,
+    ground, // { triangles, drawCalls } of ground.js
     walkable: { positions, indices },
     lanes,
     tramTrack,

@@ -435,12 +435,16 @@ export function createView(THREE, district, meta) {
   const haloMat = new THREE.SpriteMaterial({ color: 0xffe6b8, transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending, opacity: 0.55, fog: true,
     map: maskTex(64, (u, v) => { const r2 = Math.min(1, ((u - 0.5) ** 2 + (v - 0.5) ** 2) * 4); return Math.exp(-3.5 * r2) * (1 - r2) ** 2; }) });
-  // Pool on the wet road ahead of each lamp: warm white, soft ellipse, stretched 5 m forward.
-  // Same additive, unlit, no-Light approach as the streetlamp pools (district/streetlights.js).
-  const POOL_LEN = 5, POOL_HW = 1.5;
+  // Pool on the wet road ahead of each lamp: a dipped beam grazing the asphalt. It lands about a metre ahead, is brightest
+  // near 2 m, widens with distance and dies away; every edge of the quad is black. Dim, because the picture is exposed at
+  // 4: a stronger pool clips to a hard white rectangle. Additive, unlit, no Light (as in district/streetlights.js).
+  const POOL_LEN = 9, POOL_HW = 2.4;
   const poolMat = new THREE.MeshBasicMaterial({ color: 0xffdfae, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.4, fog: true,
-    map: maskTex(64, (u, v) => Math.max(0, 1 - u) ** 1.6 * Math.max(0, 1 - Math.abs(v - 0.5) * 2) ** 2) }); // u: nose -> far end
+    blending: THREE.AdditiveBlending, opacity: 0.13, fog: true,
+    map: maskTex(128, (u, v) => { // u: nose -> far end
+      const d = u * POOL_LEN, w = 0.4 + 0.17 * d, side = (v - 0.5) * 2 * POOL_HW, rim = (1 - Math.abs(v - 0.5) * 2);
+      return Math.min(1, d / 1.7) ** 1.3 / (1 + (d / 3.6) ** 2) * (1 - u) ** 0.7 * Math.exp(-0.5 * (side / w) ** 2) * Math.min(1, rim * 3);
+    }) });
   const poolGeo = new THREE.PlaneGeometry(POOL_LEN, POOL_HW * 2);
   const lensGeo = new THREE.CircleGeometry(0.1, 20);
   const wheel = (parent, r, w, x, y, z, list) => {
