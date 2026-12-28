@@ -27,6 +27,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   buildMarket(K); buildDayRow(K); buildStop(K); buildFrontage(K); buildPlaza(K);
   const kit = K.finish(group, { grounds: [[-40, 80, 66, 80], [26, 44, 46, 52], [-40, 80, 52, 56]] });
   const birds = createPigeons(THREE, rngFor(seed, 'pigeons')), fish = createFish(THREE, rngFor(seed, 'fish'), tanks);
+  for (const m of [...birds.meshes, fish.mesh]) m.userData.passThrough = true;
   group.add(...birds.meshes, fish.mesh);
   const [x0, x1, z0, z1] = LANE;
   return {
