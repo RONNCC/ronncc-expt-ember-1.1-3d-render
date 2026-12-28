@@ -348,7 +348,8 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     if (hdr.has(m)) return hdr.get(m);
     const kk = Math.max(m.color.r, m.color.g, m.color.b);
     const s = m.isMeshStandardMaterial ? m.clone() : new THREE.MeshStandardMaterial({ map: m.map || null, transparent: m.transparent, opacity: m.opacity, side: m.side, roughness: 1, metalness: 0 });
-    s.name = m.name; s.color.copy(m.color).multiplyScalar(1 / kk); s.emissive.copy(s.color); s.emissiveMap = m.map || null; s.emissiveIntensity = kk;
+    s.name = m.name; s.color.copy(m.color).multiplyScalar(1 / kk); if (m.isMeshStandardMaterial && kk < 1.5) { hdr.set(m, s); return s; } // a lit thing a shade too pale (a pigeon) is not a lamp
+    s.emissive.copy(s.color); s.emissiveMap = m.map || null; s.emissiveIntensity = kk;
     hdr.set(m, s); hdrNames.push(`${m.name} x${kk.toFixed(2)}`);
     return s;
   };
