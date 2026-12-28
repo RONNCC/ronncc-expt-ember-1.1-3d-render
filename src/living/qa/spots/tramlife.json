@@ -3,7 +3,7 @@
   { "name": "tram rear", "pos": [6, 66.4], "look": [12, 2.2, 61.4] },
   { "name": "banyan", "pos": [33.5, 48.6], "look": [41.5, 3.6, 44.5] },
   { "name": "under the banyan", "pos": [37.6, 47.4], "look": [41.4, 2.6, 44.2] },
-  { "name": "tram street west", "pos": [30, 54.5], "look": [0, 4, 60] },
+  { "name": "tram street west", "pos": [28.5, 55.2], "look": [14, 2.6, 53] },
   { "name": "tram street east", "pos": [40, 67], "look": [66, 4, 56] },
   { "name": "day row", "pos": [40, 67.5], "look": [28, 3.6, 80] },
   { "name": "street end", "pos": [66, 68], "look": [80, 2.4, 71.5] }

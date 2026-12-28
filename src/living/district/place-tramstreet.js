@@ -6,6 +6,7 @@ import { createKit, rngFor, SW } from './place-tramstreet-kit.js';
 import { buildMarket, buildDayRow, tanks } from './place-tramstreet-market.js';
 import { buildStop, buildFrontage } from './place-tramstreet-stop.js';
 import { buildBanyan } from './place-tramstreet-banyan.js';
+import { buildWalls } from './place-tramstreet-walls.js';
 import { buildPlaza, createPigeons } from './place-tramstreet-plaza.js';
 
 // Lane between the stalls and the day row fronts. crossing.js is walkable up to z 76; the shop glazing is at z 79.9.
@@ -26,7 +27,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'place.tramstreet';
   const K = createKit(THREE, { seed, name: 'tramstreet' });
   buildMarket(K); buildDayRow(K); buildStop(K); buildFrontage(K); buildPlaza(K);
-  if (globalThis.__walkPage) buildBanyan(K); // crossing.js draws a plain tree here for the shots
+  if (globalThis.__walkPage) { buildBanyan(K); buildWalls(K); } // crossing.js draws a plain tree and bare walls here for the shots
   const kit = K.finish(group, { grounds: [[-40, 80, 66, 80], [26, 44, 46, 52], [-40, 80, 52, 56]] });
   const birds = createPigeons(THREE, rngFor(seed, 'pigeons')), fish = createFish(THREE, rngFor(seed, 'fish'), tanks);
   for (const m of [...birds.meshes, fish.mesh]) m.userData.passThrough = true;

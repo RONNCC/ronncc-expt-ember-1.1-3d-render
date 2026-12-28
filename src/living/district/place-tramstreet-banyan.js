@@ -1,5 +1,7 @@
 // The plaza's banyan, for walkers only (crossing.js keeps its plain tree for the shots): a bundle of strands grown together,
 // roots over the planter, aerial roots down from the limbs, and a crown of single leaves lit from below by the bulbs hung in it.
+import { plant } from './place-tramstreet-market.js';
+
 const TAU = Math.PI * 2;
 
 // One tapering, slightly knotted strand along a smooth curve. r(t) is its radius.
@@ -8,7 +10,7 @@ function strand(THREE, pts, r, seg = 6, steps = 10, knot = 0.12, ph = 0) {
   for (let j = 0; j <= steps; j++) {
     const t = j / steps, c = curve.getPoint(t), n = fr.normals[j], b = fr.binormals[j];
     for (let i = 0; i < seg; i++) {
-      const a = i / seg * TAU, k = r(t) * (1 + knot * Math.sin(a * 3 + ph + t * 5) + knot * 0.6 * Math.sin(t * 17 + ph));
+      const a = i / seg * TAU, k = r(t) * (1 + (seg > 6 ? (i % 2 ? 0.1 : -0.1) : 0) + knot * Math.sin(a * 3 + ph + t * 5) + knot * 0.6 * Math.sin(t * 17 + ph));
       const nx = n.x * Math.cos(a) + b.x * Math.sin(a), ny = n.y * Math.cos(a) + b.y * Math.sin(a), nz = n.z * Math.cos(a) + b.z * Math.sin(a);
       pos.push(c.x + nx * k, c.y + ny * k, c.z + nz * k); nor.push(nx, ny, nz);
     }
@@ -21,21 +23,23 @@ function strand(THREE, pts, r, seg = 6, steps = 10, knot = 0.12, ph = 0) {
 export function buildBanyan(K) {
   const { THREE, rnd } = K, X = 41.7, Z = 44.1, Y = 0.64, EAST = 42.95; // the house front stands at x 44, its balconies reach 1 m out
   K.region('banyan');
-  const bark = (moss) => (i, x, y, z) => { const v = 0.8 + 0.28 * Math.sin(x * 23 + z * 19 + y * 3) * Math.sin(y * 11 + x * 9), m = moss * Math.max(0, 1 - (y - Y) / 1.6); return tint.setRGB((0.125 * (1 - m) + 0.04 * m) * v, (0.105 * (1 - m) + 0.07 * m) * v, (0.082 * (1 - m) + 0.04 * m) * v); };
+  const bark = (moss, seg = 0) => (i, x, y, z) => { const v = (seg ? (i % seg % 2 ? 1.12 : 0.62) + 0.3 * Math.sin((i % seg) * 5.1 + y * 1.7) : 1) * (0.85 + 0.3 * Math.sin(x * 23 + z * 19 + y * 3) * Math.sin(y * 11 + x * 9)), m = moss * Math.max(0, 1 - (y - Y) / 1.6); return tint.setRGB((0.125 * (1 - m) + 0.04 * m) * v, (0.105 * (1 - m) + 0.07 * m) * v, (0.082 * (1 - m) + 0.04 * m) * v); };
   const tint = new THREE.Color(), B = { vary: 0.12, glow: 0.035 };
   const top = [X - 0.35, 3.1, Z + 0.15];
   // trunk: strands wound round each other, each running out into a root on the soil
   for (let k = 0; k < 11; k++) {
     const a = k / 11 * TAU + 0.3 * rnd(), out = 1.05 + rnd() * 0.5, tw = a + 0.9;
     const at = (q, r, y) => [Math.min(43.6, X + Math.cos(q) * r + (y - Y) * -0.12), y, Z + Math.sin(q) * r + (y - Y) * 0.05];
-    K.mesh(strand(THREE, [at(a - 0.25, out, Y - 0.04), at(a - 0.1, out * 0.6, Y + 0.12), at(a, 0.4, Y + 0.6), at(a + 0.35, 0.27, 1.9), at(tw, 0.25, 2.7), [top[0] + Math.cos(tw) * 0.3, top[1] + 0.25, top[2] + Math.sin(tw) * 0.3]], (t) => 0.07 + 0.14 * Math.min(1, t * 3), 7, 12, 0.16, k), bark(0.8), B);
+    K.mesh(strand(THREE, [at(a - 0.25, out, Y - 0.04), at(a - 0.1, out * 0.6, Y + 0.12), at(a, 0.4, Y + 0.6), at(a + 0.35, 0.27, 1.9), at(tw, 0.25, 2.7), [top[0] + Math.cos(tw) * 0.3, top[1] + 0.25, top[2] + Math.sin(tw) * 0.3]], (t) => 0.07 + 0.14 * Math.min(1, t * 3) * (1 - 0.5 * Math.max(0, t * 4 - 3)), 10, 14, 0.16, k), bark(0.8, 10), B);
   }
   K.cyl(0x4a3d30, X - 0.12, 1.9, Z + 0.05, 0.2, 0.36, 2.6, { seg: 8, ...B });
+  K.box((i, x, y, z) => (Math.sin(x * 31 + z * 17) > 0 ? 0x3c2c1c : 0x2c2618), X + 0.3, Y + 0.012, 44, 3.56, 0.02, 3.56); // soil, ferns along the rim
+  for (const [x, z, h] of [[40.6, 45.55, 0.42], [41.9, 45.65, 0.5], [43.1, 45.5, 0.45], [43.4, 42.8, 0.4], [40.7, 42.4, 0.36]]) K.at(x + 0.25, Y - 0.2, z, x, () => plant(K, 0, 0, h));
   // limbs, forking once; the crown hangs on their ends
   const limbs = [[-4.6, 6.1, 1.2], [-3.4, 6.8, -2.0], [-1.6, 6.3, 4.3], [-0.6, 7.6, 1.2], [0.6, 6.7, 2.9], [0.4, 7.2, -1.9], [-2.4, 7.9, 0.1], [-3.7, 6.0, 3.2]], tips = [];
   limbs.forEach(([dx, y, dz], k) => {
-    const e = [Math.min(EAST - 0.5, X + dx), y, Z + dz], m = [(top[0] + e[0]) / 2 + 0.2 * (rnd() - 0.5), 3.1 + (y - 3.1) * 0.62, (top[2] + e[2]) / 2 + 0.4 * (rnd() - 0.5)], s = [top[0] + (e[0] - top[0]) * 0.06, 2.7, top[2] + (e[2] - top[2]) * 0.06];
-    K.mesh(strand(THREE, [s, [s[0] + (m[0] - s[0]) * 0.4, 3.75, s[2] + (m[2] - s[2]) * 0.4], m, e], (t) => 0.2 * (1 - t) + 0.045, 7, 10, 0.12, k), bark(0), B); tips.push([e, 1]);
+    const e = [Math.min(EAST - 0.5, X + dx), y, Z + dz], m = [(top[0] + e[0]) / 2 + 0.2 * (rnd() - 0.5), 3.1 + (y - 3.1) * 0.62, (top[2] + e[2]) / 2 + 0.4 * (rnd() - 0.5)], s = [top[0] + (e[0] - top[0]) * 0.02 + 0.1, 1.7, top[2] + (e[2] - top[2]) * 0.02];
+    K.mesh(strand(THREE, [s, [s[0] + (m[0] - s[0]) * 0.16, 2.9, s[2] + (m[2] - s[2]) * 0.16], [s[0] + (m[0] - s[0]) * 0.45, 3.85, s[2] + (m[2] - s[2]) * 0.45], m, e], (t) => (0.19 * (1 - t) + 0.045) * Math.min(1, 0.3 + t * 4), 8, 14, 0.12, k), bark(0, 8), B); tips.push([e, 1]);
     for (const q of [-1, 1]) { const f = [Math.min(EAST - 0.4, m[0] + dx * 0.3 - q * dz * 0.28), y + 0.5 * rnd() - 0.5, m[2] + dz * 0.3 + q * dx * 0.28]; K.mesh(strand(THREE, [m, [(m[0] + f[0]) / 2, (m[1] + f[1]) / 2 + 0.2, (m[2] + f[2]) / 2], f], (t) => 0.085 * (1 - t) + 0.02, 5, 6, 0.1, k), bark(0), B); tips.push([f, 0.8]); }
     // aerial roots: beards of thin ones from every limb, never lower than head height outside the planter
     for (let j = 0; j < 9; j++) {
