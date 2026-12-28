@@ -52,8 +52,8 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         // the ferry: churned water behind the screw, two arms of the bow wave, white water along her sides
         vec2 q = p - uShip.xy; float along = q.x * uShip.z + q.y * uShip.w, across = abs(q.y * uShip.z - q.x * uShip.w), aft = -20.0 - along, run = uRun[0];
         if (run > 0.01 && along < 26.0 && aft < 190.0) {
-          float arm = (24.0 - along) * 0.30 + 2.0, fade = exp(-max(aft, 0.0) / 85.0), x = (across - arm) / (1.4 + 0.02 * (24.0 - along));
-          float arms = exp(-x * x) * fade * run, trail = step(0.0, aft) * smoothstep(1.0, 0.2, across / (3.6 + 0.055 * aft)) * exp(-aft / 60.0) * run, side = step(-20.0, along) * step(along, 21.0) * smoothstep(1.5, 0.0, across - 4.0) * run;
+          float arm = (24.0 - along) * 0.30 + 2.0, fade = exp(-max(aft, 0.0) / 85.0) * (1.0 - smoothstep(120.0, 185.0, aft)), x = (across - arm) / (1.4 + 0.02 * (24.0 - along));
+          float arms = exp(-x * x) * fade * run, trail = step(0.0, aft) * smoothstep(1.0, 0.2, across / (3.6 + 0.055 * aft)) * exp(-aft / 60.0) * (1.0 - smoothstep(120.0, 185.0, aft)) * run, side = step(-20.0, along) * step(along, 21.0) * smoothstep(1.5, 0.0, across - 4.0) * run;
           s += vec2(uShip.w, -uShip.z) * -sin(x * 2.6 - uT * 2.0) * arms * 0.20; rough += 0.006 * trail;
           churn = min((trail * 1.2 + side + arms * 0.7) * (0.30 + 0.7 * wn(vec2(along * 0.55 + uT * 2.6 * run, q.y * 0.9)) + lace(vec2(along * 0.42 + uT * 2.6 * run, across * 0.7))), 1.0);
         }
@@ -78,7 +78,7 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         deep += vec3(0.020, 0.019, 0.013) * quay * quay * (0.5 + 0.5 * wn(p * vec2(0.8, 2.0) + uT * 0.2)) * step(-41.0, vW.x);
         // it laps at the stones: a line of foam that comes and goes with the waves, threads of it drifting off; the same round piles and boats
         float breath = 0.5 + 0.5 * sin(uT * 1.5 + vW.x * 0.35 + 2.0 * wn(vec2(vW.x * 0.3, uT * 0.2))), wall = -34.0 - vW.z, reach = 0.10 + 0.30 * breath;
-        float lap = smoothstep(reach, reach * 0.3, wall) * (0.45 + 0.55 * wn(vec2(vW.x * 6.0 + uT * 0.3, vW.z * 9.0))) + smoothstep(1.7, 0.2, wall) * lace(vec2(vW.x * 3.7 + uT * 0.12 + s.x * 3.0, vW.z * 5.2 - uT * 0.3 + s.y * 3.0)) * (0.10 + 0.28 * breath) * smoothstep(0.35, 0.75, wn(vec2(vW.x * 0.5 - uT * 0.05, vW.z * 0.8)));
+        float lap = smoothstep(reach, reach * 0.3, wall) * (0.15 + 0.45 * wn(vec2(vW.x * 13.0 + uT * 0.4, vW.z * 21.0)) + 0.6 * lace(vec2(vW.x * 7.0 + uT * 0.2, vW.z * 9.0))) + smoothstep(1.7, 0.2, wall) * lace(vec2(vW.x * 3.7 + uT * 0.12 + s.x * 3.0, vW.z * 5.2 - uT * 0.3 + s.y * 3.0)) * (0.10 + 0.28 * breath) * smoothstep(0.35, 0.75, wn(vec2(vW.x * 0.5 - uT * 0.05, vW.z * 0.8)));
         lap += smoothstep(0.10 + 0.08 * breath, 0.0, edge) * 0.6;
         if (vW.x > -41.0 && vW.x < -29.0 && vW.z > -130.0) { vec2 c = vec2(min(abs(vW.x + 38.4), abs(vW.x + 31.6)), mod(vW.z + 130.0, 6.0) - 3.0); lap += smoothstep(0.16 + 0.16 * breath, 0.0, length(c) - 0.3) * 0.8; }
         foam = min(foam + lap, 1.0);

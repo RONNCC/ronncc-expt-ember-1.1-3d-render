@@ -30,11 +30,11 @@ export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ
     if (r < 0.40) { // a name along the parapet, letter by letter
       const c = NEON[Math.floor(rng() * NEON.length)], n = 3 + Math.floor(rng() * 4), s = Math.min(3.6, (w - 1) / n / 1.25), y = base + h + s * 0.8; if (s < 1) continue;
       for (let i = 0; i < n; i++) { const u = cx + (i - (n - 1) / 2) * s * 1.25; board(u, y + s * 0.32, front, s * 0.9, s * 0.2, c, 11); board(u, y - s * 0.34, front, s * 0.9, s * 0.18, c, 11); board(u - s * 0.28 * (i % 2 ? 1 : -1), y, front, s * 0.2, s * 0.95, c, 11); }
-      note(low, cx, n * s, c, rng() < 0.4 ? 0.35 : 0.08); point(cx, y, front + 0.3, 9 + n * s * 1.1, c, 0.30, -2);
+      note(low, cx, n * s, c, rng() < 0.4 ? 0.35 : 0.08); point(cx, y, front + 0.3, 9 + n * s * 1.1, c, 0.18, -2);
     } else if (r < 0.62) { // an upright sign down one corner
       const c = NEON[Math.floor(rng() * NEON.length)], n = 3 + Math.floor(rng() * 3), s = Math.min(3.2, h * 0.6 / n), u = x + (rng() < 0.5 ? 1.8 : w - 1.8), top = base + h * 0.92; if (s < 1) continue;
       for (let i = 0; i < n; i++) { const y = top - (i + 0.5) * s * 1.2; board(u, y + s * 0.3, front, s * 0.85, s * 0.2, c, 10); board(u, y - s * 0.3, front, s * 0.85, s * 0.2, c, 10); board(u + s * 0.1 * (i % 2 ? 1 : -1), y, front, s * 0.22, s * 0.85, c, 10); }
-      note(low, u, 2.2, c, rng() < 0.4 ? 0.55 : 0.12); point(u, top - n * s * 0.6, front + 0.3, 9 + n * s * 0.9, c, 0.30, -2);
+      note(low, u, 2.2, c, rng() < 0.4 ? 0.55 : 0.12); point(u, top - n * s * 0.6, front + 0.3, 9 + n * s * 0.9, c, 0.18, -2);
     }
   }
   // ---------- towers: red lamps that flash; the wheel: bulbs round the rim and along the spokes ----------
