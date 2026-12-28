@@ -185,7 +185,7 @@ def shell(p, lift):
 
 WHORL = unit(np.array([-0.50, -0.05, 0.86]))  # crown the hair falls away from, a little left as the shot's camera sees it
 NP = 14
-N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 2500
+N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
@@ -221,7 +221,7 @@ def cut_line(p):
     """Height at which the scissors went round: up at the nape, longest over and before the ear, short again beside the face."""
     ahead = (p @ H)[..., 1] / SKULL[1]
     ear = np.exp(-((ahead + 0.18) / 0.17) ** 2) * smooth(0.0, 0.03, (p @ H)[..., 0])           # tucked up over the lobe of the near ear
-    return -0.084 - 0.026 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead) + 0.022 * ear
+    return -0.064 - 0.040 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead) + 0.045 * ear
 
 
 def comb(rng):
@@ -237,7 +237,7 @@ def comb(rng):
     layer = rng.uniform(0.080, 0.165, N_GUIDES)                         # the cut is layered: some of the top is shorter
     length = np.where(rng.uniform(size=N_GUIDES) < 0.55 * smooth(0.1, 0.5, d[:, 2]), layer, whole)
     length = length * (1 - front) + 0.105 * rng.uniform(0.85, 1.15, N_GUIDES) * front
-    ragged = rng.normal(0, 0.008, N_GUIDES) + 0.105 * front * rng.uniform(0.85, 1.1, N_GUIDES)   # the fringe ends above the brow
+    ragged = rng.normal(0, 0.012, N_GUIDES) + 0.105 * front * rng.uniform(0.85, 1.1, N_GUIDES)   # the fringe ends above the brow
     away = unit(unit(p) - WHORL)
     swirl = np.cross(WHORL, away) * np.exp(-((1 - d @ WHORL) / 0.10))[:, None]
     v = unit(away * 0.9 + 1.2 * swirl + np.array([2.2, -0.15, 0.0]) * right[:, None] + np.array([0, 0, -0.25]))
@@ -294,17 +294,19 @@ EYE = np.array([0.2600, -0.4537, 0.5660])
 VIEW = np.array([[0.99968, 0.00036, -0.02549], [-0.02549, 0.01402, -0.99958], [0.0, 0.99990, 0.01402]])  # columns: right, up, back
 FOCAL = 792.0
 STROKES = [
-    [(52, 96), (124, 73), (204, 82), (264, 106), (308, 130), (333, 150)],
-    [(60, 100), (128, 82), (200, 92), (260, 116), (306, 141), (333, 158)],
-    [(66, 104), (132, 92), (198, 102), (256, 126), (304, 152), (331, 176)],
-    [(72, 104), (136, 98), (200, 104), (262, 134), (304, 178), (316, 232), (304, 304)],
-    [(86, 88), (138, 98), (194, 116), (252, 152), (292, 212), (306, 284), (308, 356), (298, 414)],
-    [(86, 88), (130, 106), (182, 130), (234, 176), (270, 246), (284, 326), (290, 402), (272, 460)],
-    [(86, 88), (116, 114), (160, 150), (204, 208), (232, 284), (242, 360), (254, 424), (248, 474)],
-    [(86, 88), (98, 122), (130, 172), (164, 242), (178, 324), (188, 396), (192, 456)],
-    [(98, 84), (74, 122), (84, 204), (108, 286), (120, 370), (126, 462)],
-    [(110, 82), (50, 120), (40, 210), (54, 298), (62, 380), (68, 462)],
-    [(120, 78), (32, 108), (10, 200), (8, 290), (16, 370), (30, 456)],
+    [(60, 92), (124, 72), (204, 80), (264, 102), (308, 126), (333, 150)],
+    [(64, 98), (128, 82), (200, 92), (260, 113), (306, 137), (333, 157)],
+    [(70, 102), (132, 92), (200, 102), (262, 124), (308, 150), (332, 172)],
+    [(76, 102), (138, 97), (208, 108), (272, 138), (316, 186), (336, 246), (330, 320)],
+    [(84, 92), (138, 98), (200, 114), (262, 152), (302, 214), (318, 290), (312, 360), (296, 410)],
+    [(86, 88), (134, 104), (190, 128), (244, 174), (280, 240), (296, 320), (292, 396), (270, 458)],
+    [(86, 88), (122, 110), (172, 142), (218, 198), (250, 274), (262, 350), (264, 424), (253, 500)],
+    [(86, 88), (104, 120), (142, 168), (180, 236), (206, 310), (226, 372), (238, 428), (244, 486)],
+    [(86, 88), (94, 124), (126, 188), (158, 264), (188, 340), (206, 394), (214, 428)],         # stops above the lobe of the ear
+    [(86, 88), (92, 126), (118, 190), (146, 266), (170, 340), (186, 394), (194, 430)],
+    [(98, 84), (74, 122), (88, 208), (112, 290), (134, 376), (146, 508)],
+    [(110, 82), (50, 120), (40, 210), (56, 300), (70, 390), (80, 516)],
+    [(120, 78), (32, 108), (10, 200), (10, 290), (20, 370), (36, 478)],
     [(124, 74), (24, 98), (-8, 186), (-18, 290), (-10, 370), (4, 446)],
 ]
 FACE_STROKES = [  # beside the face: short wisps, the window's light goes right through them
@@ -334,6 +336,20 @@ def onto_head(px, lift):
     return o + ray * np.where(D.min(-1) < 1, b, mid)[..., None]
 
 
+def off_neck(P, gap):
+    """Hair lower than the skull lies on the neck, not in it."""
+    lo, hi = np.array([0.0, -0.004, 0.45]) - HEAD, H @ np.array([0, -0.018, 0]) + [0, 0, -0.03]     # the neck in head()
+    k = np.clip((P[..., 2:] - lo[2]) / (hi[2] - lo[2]), 0, 1)
+    mid = lo * (1 - k) + hi * k
+    way = P[..., :2] - mid[..., :2]
+    far = np.maximum(np.linalg.norm(way, axis=-1, keepdims=True), 1e-6)
+    r = 0.0515 * (1 + 0.25 * (1 - k) ** 2) + gap[..., None]
+    on = smooth(-0.055, -0.085, P[..., 2])[..., None]
+    out = P.copy()
+    out[..., :2] += way / far * np.maximum(r - far, 0) * on
+    return out
+
+
 def along(strokes, v, t):
     """Point at share t of the way (n, NP) down the stroke at place v, (n,) or (n, NP), between the drawn ones."""
     fine = np.linspace(0, 1, 65)
@@ -355,7 +371,7 @@ def along(strokes, v, t):
     return at(i) * (1 - k) + at(i + 1) * k
 
 
-def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
+def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under, locks=0, layers=0.0, thick=1.0):
     """Strands between strokes: each joins from inside the hair somewhere along the way, wanders a little and ends on its own."""
     u = np.linspace(0, 1, NP)[None]
     gap = np.array([np.linalg.norm(np.array(a)[-1] - np.array(b)[-1]) + np.linalg.norm(np.array(a)[2] - np.array(b)[2]) for a, b in zip(strokes, strokes[1:])])
@@ -365,6 +381,16 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     c = np.clip(np.searchsorted(vc, v), 0, clumps - 1)
     t0 = 0.80 * rng.uniform(0, 1, (n, 1)) ** 1.1 - 0.06
     end = 1 - short * rng.uniform(0, 1, clumps)[c][:, None] ** 1.5 - 0.6 * short * rng.uniform(0, 1, (n, 1))
+    over = np.zeros((n, 1))
+    if locks:                                                           # cut in layers: broad locks, each with its own length, narrowing to a tip
+        lc = np.sort(np.interp((np.arange(locks) + rng.uniform(0.1, 0.9, locks)) / locks, edge, np.arange(len(strokes))))
+        k = np.clip(np.searchsorted((lc[1:] + lc[:-1]) / 2, v + rng.normal(0, 0.03, n)), 0, locks - 1)
+        back = smooth(7.0, 9.5, lc)
+        end = end - ((0.02 + 0.17 * back) * rng.uniform(0, 1, locks) ** 1.3)[k][:, None]
+        upper = (rng.uniform(size=n) < layers * smooth(2.5, 4.5, v))[:, None]
+        over = upper * rng.uniform(0.5, 1, (n, 1))
+        end = np.where(upper, rng.uniform(0.50, 0.92, locks)[k][:, None] + rng.normal(0, 0.025, (n, 1)), end)
+    t0 = np.minimum(t0, end - 0.16)
     t = np.maximum(t0 + (np.maximum(end, t0 + 0.14) - t0) * u, 0)
     # tufts take their own course across the sweep, over and under their neighbours; small locks lean together toward their ends
     tuft = rng.integers(0, clumps // 3, n)
@@ -372,28 +398,33 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     course = rng.normal(0, 0.10 * tousle, m)[tuft][:, None] * (t - t0)
     bend = rng.uniform(2.5, 6, m)[tuft][:, None] * t + rng.uniform(0, 6.28, m)[tuft][:, None]
     big = 0.5 * np.sin(2.1 * v[:, None] + 7 * t) + 0.5 * np.sin(1.3 * v[:, None] - 9 * t + 2)
-    go = v[:, None] + course + 0.045 * tousle * np.sin(bend) * smooth(0, 0.3, t) + 0.035 * tousle * big * smooth(0, 0.3, t)
+    go = v[:, None] + course + 0.045 * tousle * np.sin(bend) * smooth(0, 0.3, t) + 0.055 * tousle * big * smooth(0, 0.3, t)
     pull = rng.uniform(0.0, 0.5, clumps)[c][:, None] * smooth(0.3, 1.0, t)
     go = go + (vc[c] - v)[:, None] * pull * np.exp(-((vc[c] - v) / 0.15) ** 2)[:, None]
+    if locks:
+        tip = smooth(0.62, 1.0, u) * rng.uniform(0.35, 0.95, (n, 1))
+        go = go + (lc[k][:, None] - go) * tip * (0.35 + 0.5 * smooth(2.0, 5.0, v))[:, None]
     px = along(strokes, go, t) + rng.normal(0, 1, (n, 1, 2)) * [9.0, 3.5] * (1 - smooth(0, 0.35, t))[..., None]
     way = unit(np.gradient(px, axis=1))
     side = np.stack([-way[..., 1], way[..., 0]], -1)
-    curl = np.sin(10.5 * t + 0.8 * v[:, None] + rng.normal(0, 0.9, m)[tuft][:, None]) * rng.uniform(0.3, 1.5, m)[tuft][:, None]
-    px = px + side * (1.5 * tousle * curl * smooth(0.02, 0.25, t) * (1 - 0.6 * smooth(260, 400, px[..., 1])))[..., None]
+    curl = np.sin(9.0 * t + 0.8 * v[:, None] + rng.normal(0, 0.9, m)[tuft][:, None]) * rng.uniform(0.3, 1.5, m)[tuft][:, None]
+    px = px + side * (2.1 * tousle * curl * smooth(0.02, 0.25, t) * (1 - 0.6 * smooth(260, 400, px[..., 1])))[..., None]
     fly = (rng.uniform(size=n) < loose)[:, None]
-    own = rng.normal(0, 1.1 * tousle, (n, 1)) * (t - t0) + fly * rng.normal(0, 4 * tousle, (n, 1)) * (t - t0) ** 2
+    own = rng.normal(0, 1.1 * tousle, (n, 1)) * (t - t0) + fly * 2.5 * tousle * np.clip(rng.normal(0, 1, (n, 1)), -1.4, 1.4) * (t - t0) ** 2
     own = own + 0.25 * tousle * np.sin(rng.uniform(5, 14, (n, 1)) * t + rng.uniform(0, 6.28, (n, 1)))
     px = px + side * own[..., None]
-    deep = np.clip(0.6 * rng.uniform(0, 1, (n, 1)) + 0.4 * rng.uniform(0, 1, m)[tuft][:, None], 0, 1)
+    deep = 0.35 * rng.uniform(0, 1, (n, 1)) + 0.25 * rng.uniform(0, 1, m)[tuft][:, None] + 0.40 * rng.uniform(0, 1, clumps)[c][:, None]
     lift = rise[0] + (rise[1] - rise[0]) * deep * smooth(0, 0.35, u) + fly * rng.uniform(0, 0.006, (n, 1)) * u ** 2
     lift = lift + 0.0035 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go))   # soft hills and hollows
-    lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.012 * np.exp(-((px - [178, 375]) ** 2).sum(-1) / 45 ** 2)   # and out over the ear
+    lift = lift + 0.0025 * over * smooth(0.0, 0.5, u)
+    lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.007 * np.exp(-((px - [166, 385]) ** 2).sum(-1) / 32 ** 2)   # and out over the back of the ear
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
-    R = RADIUS * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.75 * u ** 3) * np.where(fly, 0.7, 1)
-    tone = np.clip(0.62 + rng.normal(0, 0.05, clumps)[c] + rng.normal(0, 0.12, n), 0, 1)[:, None]
-    return P, R, tone * (1 - under * smooth(150, 285, px[..., 1]))   # darker underneath, toward the nape
+    P = off_neck(P, 0.0015 + 0.35 * lift)
+    R = RADIUS * thick * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.75 * u ** 3) * np.where(fly, 0.7, 1)
+    tone = np.clip(0.66 + rng.normal(0, 0.15, clumps)[c] + rng.normal(0, 0.08, n), 0, 1)[:, None]
+    return P, R, tone * np.maximum(0, 1 - under * (1 + 0.25 * smooth(4.0, 5.0, v) * smooth(9.0, 8.0, v))[:, None] * smooth(150, 360, px[..., 1]))   # darker underneath, toward the nape
 
 
 def halo(rng, n):
@@ -406,6 +437,8 @@ def halo(rng, n):
     b = along(FACE_STROKES, np.full(n, 1.99), t + reach * u)
     px = np.where(top[:, None, None], a, b)
     out = unit(px - np.array([170.0, 300.0]))
+    side = np.stack([-out[..., 1], out[..., 0]], -1)
+    px = px + side * (rng.normal(0, 3.0, (n, 1)) * np.sin(rng.uniform(2, 6, (n, 1)) * u + rng.uniform(0, 6.28, (n, 1))) * u)[..., None]
     px = px - out * 3 + out * ((3 + np.minimum(rng.exponential(4.0, (n, 1)), 15)) * u ** rng.uniform(0.8, 1.8, (n, 1)))[..., None]
     P = onto_head(px, np.full((n, NP), 0.012)) + np.array([0, 1.0, 0]) * rng.uniform(-0.015, 0.015, (n, 1))[..., None]
     return P, RADIUS * 0.55 * rng.uniform(0.7, 1.2, (n, 1)) * (1 - 0.7 * u ** 2), rng.uniform(0.3, 0.7, n)
@@ -460,17 +493,18 @@ def groom():
     d = scalp_roots(rng, 60000, -0.86)
     f = d @ H
     low = smooth(-0.50, -0.60, f[:, 2]) * (1 - 0.92 * smooth(-0.58, -0.84, f[:, 2]))
-    d = d[(rng.uniform(size=len(d)) < low) & (f[:, 1] < 0.1)][:N_NAPE]
+    d = d[(rng.uniform(size=len(d)) < low) & (f[:, 1] < 0.1) & (f[:, 0] < 0.30)][:N_NAPE]   # bare skin under the lobe of the ear
     m = len(d)
     p, nn = shell(d * SKULL.mean(), np.full(m, 0.0))
     v = unit(np.array([0, 0, -1.0]) + rng.normal(0, 0.28, (m, 3)))
     v = unit(v - nn * (v * nn).sum(1, keepdims=True))
-    a = (u * rng.uniform(0.010, 0.030, (m, 1)))[..., None]
+    a = (u * rng.uniform(0.012, 0.045, (m, 1)))[..., None]
     q, _ = shell(p[:, None] + v[:, None] * a, 0.0005 + 0.14 * a[..., 0] * rng.uniform(0.2, 1, (m, 1)))
     sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.2, m)))
-    sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.009, 0.015), 0.16, 8.0, 0.035, 0.94)))
-    sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
-    sets.append(("cut.halo", *halo(rng, 700)))
+    sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.009, 0.015), 0.10, 9.0, 0.035, 0.80, 46, 0.40, 1.25)))
+    sets.append(("cut.loose", *laid(rng, STROKES[:11], 3000, 130, (0.0140, 0.0180), 0.55, 13.0, 0.06, 0.85, thick=1.4)))   # loose waves on top, each its own way
+    sets.append(("cut.face", *laid(rng, FACE_STROKES, 4200, 40, (0.003, 0.012), 0.50, 6.0, 0.20, 0.05)))
+    sets.append(("cut.halo", *halo(rng, 1500)))
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
@@ -506,7 +540,7 @@ def hair_material():
     mat, node, surface = material("rider.hair.strand")
     tone = node("ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]
     ramp = node("ShaderNodeValToRGB", {0: tone})
-    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.110, 0.140, 0.172, 1), (0.60, 0.68, 0.72, 1)
+    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.105, 0.130, 0.155, 1), (0.68, 0.76, 0.80, 1)
     b = node("ShaderNodeBsdfHairPrincipled", model="CHIANG", parametrization="COLOR")
     b.inputs["Roughness"].default_value = 0.55
     b.inputs["Radial Roughness"].default_value = 0.75
@@ -520,7 +554,7 @@ def hair_material():
     soft = node("ShaderNodeBsdfDiffuse", {"Color": node("ShaderNodeVectorMath", {0: ramp.outputs[0], 1: (0.62, 0.62, 0.62)}, operation="MULTIPLY").outputs[0], "Normal": mass.outputs[0]})
     both = node("ShaderNodeMixShader", {0: node("ShaderNodeAttribute", attribute_name="soft").outputs["Fac"], 1: b.outputs[0], 2: soft.outputs[0]})
     ray = node("ShaderNodeLightPath").outputs["Is Shadow Ray"]
-    through = node("ShaderNodeMath", {0: ray, 1: THROUGH}, operation="MULTIPLY").outputs[0]
+    through = node("ShaderNodeMath", {0: ray, 1: node("ShaderNodeAttribute", attribute_name="through").outputs["Fac"]}, operation="MULTIPLY").outputs[0]
     surface(node("ShaderNodeMixShader", {0: through, 1: both.outputs[0], 2: node("ShaderNodeBsdfTransparent").outputs[0]}).outputs[0])
     return mat
 
@@ -581,7 +615,7 @@ def lathe(name, rings, n, mat, col, parent):
 
 
 def head(col, parent):
-    skin = plain("rider.skin.sim", (0.19, 0.12, 0.095), 0.5, 0.0, 0.25)
+    skin = plain("rider.skin.sim", (0.34, 0.20, 0.15), 0.5, 0.0, 0.25)
     wire = plain("rider.wire", (0.05, 0.04, 0.035), 0.3, 0.9)
     dark = plain("rider.scalp", (0.035, 0.040, 0.050), 0.9)
     f = H @ np.array([0, 1.0, 0])
@@ -591,7 +625,7 @@ def head(col, parent):
         z = math.sin(t * math.pi / 2)
         w = math.cos(t * math.pi / 2)
         jaw = max(0.0, -z)
-        c = f * (0.026 * jaw)
+        c = f * (0.010 * jaw)
         rings.append((HEAD[0] + c[0], HEAD[1] + c[1], HEAD[2] + z * (0.100 if z > 0 else 0.118), SKULL[0] * w ** (1 - 0.3 * jaw) + 1e-4, SKULL[1] * (1 - 0.18 * jaw) * w ** (1 - 0.2 * jaw) + 1e-4, FACE))
     lathe("rider.head", rings, 64, skin, col, parent)
     nb, nt = np.array([0.0, -0.004, 0.45]), HEAD - f * 0.018 + [0, 0, -0.03]
@@ -672,6 +706,9 @@ def hair(col, parent):
         hc.attributes.new("tone", "FLOAT", "POINT").data.foreach_set("value", tone.astype(np.float32).ravel())
         out = unit((P @ H) / (SKULL[0] ** 2, SKULL[1] ** 2, LOW ** 2)) @ H.T
         hc.attributes.new("mass", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", out.astype(np.float32).ravel())
+        eye = (P + HEAD - EYE) @ VIEW
+        ends = smooth(268, 325, 640 - FOCAL * eye[..., 0] / eye[..., 2])   # the hair is thin beside the face: light gets through it
+        hc.attributes.new("through", "FLOAT", "POINT").data.foreach_set("value", (THROUGH + (0.85 - THROUGH) * ends).astype(np.float32).ravel())
         hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", np.full(n, MASS * (0.2 if name in ("cut.face", "cut.halo") else 1), np.float32))
         mesh_object(hc.name, hc, mat, col, parent)
         total += n
@@ -682,9 +719,9 @@ LAMPS = [  # place, aim, size, watts, colour
     ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (1.0, 0.90, 0.79)),
     ("rider.rim", (0.40, 0.62, 0.80), (0.08, 0.02, 0.62), (0.12, 0.4), 2.0, (1.0, 0.85, 0.66)),  # the bright signs: they only graze her outline
     ("rider.sky", (0.16, 0.02, 1.12), (0.02, 0.0, 0.62), (0.5, 0.4), 2.6, (0.76, 0.82, 0.88)),  # what little of it the ceiling gives back
-    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 3.0, (0.58, 0.72, 0.86)),  # the dim car behind her
-    ("rider.seats", (0.05, -1.20, 0.25), (0.0, 0.0, 0.52), (1.6, 0.6), 2.4, (0.50, 0.64, 0.84)),  # and what its floor and seats give back from below
-    ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.18, (1.0, 0.55, 0.26)),
+    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 6.5, (0.58, 0.72, 0.86)),  # the dim car behind her
+    ("rider.seats", (0.05, -1.20, 0.25), (0.0, 0.0, 0.52), (1.6, 0.6), 5.0, (0.50, 0.64, 0.84)),  # and what its floor and seats give back from below
+    ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.40, (1.0, 0.55, 0.26)),
 ]
 
 
