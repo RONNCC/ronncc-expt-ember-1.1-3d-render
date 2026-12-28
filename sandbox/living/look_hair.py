@@ -260,22 +260,26 @@ def sky_group(tree):
 
 
 def round_normals():
-    """A strand has no side to speak of: light it from the sky by where it sits on the head. Once, after look_lights."""
+    """A strand has no side to speak of: light it from the sky by where it sits on the head. look_lights adds its nodes to
+    the group after look_people has run, so this looks again at every frame and changes only what is new."""
     g = bpy.data.node_groups.get("Ember3dHemi_hair")
-    if g is None or g.get("round"):
+    if g is None:
         return
-    g["round"] = 1
-    a = g.nodes.new("ShaderNodeAttribute")
-    a.attribute_name = "out"
-    for n in [n for n in g.nodes if n.type == "NEW_GEOMETRY"]:
-        for l in list(n.outputs["Normal"].links):
-            g.links.new(a.outputs["Vector"], l.to_socket)
+    todo = [l for n in g.nodes if n.type == "NEW_GEOMETRY" for l in n.outputs["Normal"].links]
+    if todo:
+        a = g.nodes.get("strand_out") or g.nodes.new("ShaderNodeAttribute")
+        a.name = a.attribute_name = "strand_out"
+        a.attribute_name = "out"
+        for sock in [l.to_socket for l in todo]:
+            g.links.new(a.outputs["Vector"], sock)
     # look_lights shuts the sky out of corners by ambient occlusion. Among strands every point is a corner: that made the
     # hair a black cap. Keep only what the umbrella and the shoulders take away.
     for n in [n for n in g.nodes if n.type == "AMBIENT_OCCLUSION"]:
-        for l in list(n.outputs["AO"].links):
-            if l.to_node.type == "MATH" and l.to_node.operation == "POWER":
-                l.to_node.inputs[1].default_value *= AO
+        for l in n.outputs["AO"].links:
+            p = l.to_node
+            if p.type == "MATH" and p.operation == "POWER" and not p.get("soft"):
+                p["soft"] = 1
+                p.inputs[1].default_value *= AO
 
 
 def material(people, wet):
