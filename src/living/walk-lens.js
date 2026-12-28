@@ -45,6 +45,8 @@ const METRES = 'uniform vec2 uClip; float metres( float z ) { return uClip.x * u
 export const NIGHT = { mid: 0.32, keep: 0.85, lift: [0.036, 0.047, 0.048], fall: 6, pale: 0.45, corners: 0.18 };
 // The film's contrast on top: shadows a little deeper and blue-green (also under warm shop lamps), what is bright up to nearly white without losing its colour.
 export const DEEP = { cool: 0.58, teal: [0.86, 1.03, 1.12], dark: 0.15, floor: 0.014, light: 0.52, amber: 0.45, from: 0.4, to: 0.72, knee: 0.8, top: 0.98 }; // floor: keeps the deepest from going to nothing; amber: how much less of the push lamplight gets, it is bright enough
+// Last, once ground, haze and contrast all pull down together: the middle comes back up (street film: middle half about 68, darkest quarter about 33), deep shadow and signs stay.
+export const MIDDLE = { k: 0.44, from: [0.04, 0.16], to: [0.3, 0.62], amber: 0.6 };
 const g3 = (a) => `vec3( ${a.map((v) => v.toFixed(4)).join(', ')} )`;
 export const GRADE = `uniform float uNight;
     vec3 grade( vec3 c, vec2 uv, float aspect ) {
@@ -61,6 +63,8 @@ export const GRADE = `uniform float uNight;
       vec3 d = mix( c, l * ${g3(DEEP.teal)}, ${DEEP.cool.toFixed(3)} * ( 1.0 - smoothstep( 0.05, 0.3, l ) ) * ( 1.0 - 0.15 * smoothstep( 0.55, 0.85, amber ) ) );
       d *= ( 1.0 - ${DEEP.dark.toFixed(3)} * smoothstep( 0.07, 0.16, l ) * ( 1.0 - smoothstep( 0.22, 0.42, l ) ) ) * ( 1.0 + ${DEEP.light.toFixed(3)} * ( 1.0 - ${DEEP.amber.toFixed(3)} * smoothstep( 0.35, 0.75, amber ) ) * smoothstep( ${DEEP.from.toFixed(3)}, ${DEEP.to.toFixed(3)}, l ) );
       d += ${g3(DEEP.teal.map((v) => v * DEEP.floor))} * ( 1.0 - smoothstep( 0.05, 0.13, l ) );
+      l = dot( d, vec3( 0.2126, 0.7152, 0.0722 ) );
+      d *= 1.0 + ${MIDDLE.k.toFixed(3)} * smoothstep( ${MIDDLE.from.map((v) => v.toFixed(3)).join(', ')}, l ) * ( 1.0 - smoothstep( ${MIDDLE.to.map((v) => v.toFixed(3)).join(', ')}, l ) ) * ( 1.0 - ${MIDDLE.amber.toFixed(3)} * smoothstep( 0.35, 0.75, amber ) );
       top = max( d.r, max( d.g, d.b ) );
       if ( top > ${DEEP.knee.toFixed(3)} ) d *= ( ${DEEP.knee.toFixed(3)} + ${(DEEP.top - DEEP.knee).toFixed(3)} * ( 1.0 - exp( ( ${DEEP.knee.toFixed(3)} - top ) / ${(DEEP.top - DEEP.knee).toFixed(3)} ) ) ) / top;
       return mix( c, d, uNight );
