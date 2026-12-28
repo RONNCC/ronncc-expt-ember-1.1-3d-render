@@ -411,6 +411,42 @@ export function createSystem({ count = 80 } = {}) {
     return true;
   }
 
+  // Two streams through each other on one crossing: each walker comes along the pavement, turns the corner and keeps a line
+  // of its own over the road, as a pure function of time: at z when t = at, dir +1 | -1 along z. wait: stands until then.
+  const PAVE = { 1: 23.6, [-1]: 40.4 }, ROOM = 1.24, REACH = 2.6; // where each stream turns; canopy to canopy; how early they give way
+  const wave = (p, k) => Math.sin(k + p.stream.n * 2.399); // small differences between people, so no two walk in step
+  function along(w, t) { // metres past z, signed by dir; a waiting walker sets off over the first 0.6 s
+    if (w.wait === undefined) return w.speed * (t - w.at);
+    const u = t - w.wait, ease = 0.6, go = (v) => (v <= 0 ? 0 : v < ease ? (v * v) / (2 * ease) : v - ease / 2);
+    return w.speed * (go(u) - go(w.at - w.wait)) - Math.max(0, w.speed * (w.come - t)); // come: when it arrived where it waits
+  }
+  function streamAt(p, t) {
+    const w = p.stream, line = PAVE[w.dir] - w.dir * w.row;
+    const z = w.z + w.dir * along(w, t) + (w.wait === undefined ? 0.06 * wave(p, t * 0.9) : 0), short = (line - z) * w.dir;
+    return short > 0 ? [w.x + w.side * short, line] : [w.x, z];
+  }
+  function stepStream(sim, p, dt) {
+    const w = p.stream, pos = p.v.position, px = pos.x, pz = pos.z, t = sim.t;
+    let [x, z] = streamAt(p, t), left = 0, right = 0;
+    if (t >= w.until || (PAVE[-w.dir] + w.dir * 0.4 - z) * w.dir < 0) { p.stream = null; chooseGoal(p); return false; }
+    // give way: both step aside by half of what is missing, smoothly, as they come up to each other
+    for (const o of peds) {
+      if (!o.stream || o.stream.dir === w.dir) continue;
+      const [ox, oz] = streamAt(o, t), dx = x - ox, near = 1 - ((z - oz) / REACH) ** 2;
+      if (near <= 0 || Math.abs(dx) >= ROOM) continue;
+      const push = (ROOM - Math.abs(dx)) * Math.min(1, near * 1.35) ** 2 * (w.lead ? 0 : o.stream.lead ? 1 : 0.5);
+      if (dx >= 0) right = Math.max(right, push); else left = Math.max(left, push);
+    }
+    x += right - left;
+    pos.set(x, 0, z); p.y = z > 26 && z < 38 ? 0 : 0.15;
+    const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz), placed = d > 1;
+    p.actual = placed ? w.speed : d / dt;
+    p.v.velocity.set(placed ? 0 : dx / dt, 0, placed ? w.dir * w.speed : dz / dt);
+    if (p.actual > 0.15) turn(p, p.v.velocity.x, p.v.velocity.z, placed ? 10 : dt, 4);
+    p.phase = (p.phase + (p.actual * dt * Math.PI * 2) / STRIDE) % PHASE_WRAP;
+    return true;
+  }
+
   function resolveCrowd(sim, props) {
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < peds.length; i++) {
@@ -420,6 +456,7 @@ export function createSystem({ count = 80 } = {}) {
           const b = plan ? a.pairs[j] : peds[j];
           if (b.off) continue;
           if ((a.escort && (b.escort || b.hero)) || (b.escort && a.hero)) continue; // the group holds its own spacing
+          if (a.stream && b.stream) continue; // these give way by themselves
           if (a.party && a.party === b.party) continue; // live: people out together, likewise
           // canopies only clash umbrella-to-umbrella; an umbrella beside a body keeps a canopy radius
           let gap = a.umbrella && b.umbrella ? CANOPY_R * 2 : a.umbrella || b.umbrella ? CANOPY_R + RADIUS : MIN_SEP;
@@ -453,10 +490,11 @@ export function createSystem({ count = 80 } = {}) {
           const hA = clearRed(sim, a), hB = clearRed(sim, b);
           if (hA !== hB) { shift(sim, hA ? b : a, hA ? dx * 2 * push : -dx * 2 * push, hA ? dz * 2 * push : -dz * 2 * push); continue; }
           // the stander yields 3/4 of the gap: it has nowhere to walk back to, the walker has a path to keep
-          const wa = a.escort ? 0 : b.escort ? 1 : stand ? (aStill ? 0.75 : 0.25) : 0.5;
+          const wa = a.escort || a.stream ? 0 : b.escort || b.stream ? 1 : stand ? (aStill ? 0.75 : 0.25) : 0.5;
           shift(sim, a, -dx * push * 2 * wa, -dz * push * 2 * wa);
           shift(sim, b, dx * push * 2 * (1 - wa), dz * push * 2 * (1 - wa));
         }
+        if (a.stream) continue;
         for (const q of plan ? a.props : props) { // static furniture: move the ped, never the physics prop
           if (q.pos[1] > 1.5) continue; // hanging signs and awnings pass overhead
           const r = a.squeeze > sim.t && q.pos[1] !== 0 ? 0.4 : RADIUS + (PROP_R[q.a[0]] ?? 0.2) + PROP_CLEAR; // 0: a person or cart of the live walk
@@ -481,6 +519,7 @@ export function createSystem({ count = 80 } = {}) {
 
   // Move one ped by (mx, mz), then keep it walkable and off a red crosswalk (undo when it lands there).
   function shift(sim, p, mx, mz) {
+    if (p.stream) return; // keeps its line
     const ox = p.v.position.x, oz = p.v.position.z, oy = p.y, wasCw = cwAt(ox, oz);
     p.v.position.x = ox + mx;
     p.v.position.z = oz + mz;
@@ -506,6 +545,7 @@ export function createSystem({ count = 80 } = {}) {
   function stepPed(sim, p, dt) {
     const v = p.v, pos = v.position;
     if (p.escort && stepEscort(sim, p, dt)) return;
+    if (p.stream && stepStream(sim, p, dt)) return;
     if (p.off) return plan.stepOff(sim, p, dt);
     if (p.lead) return stepBeside(sim, p, dt);
     p.actual = 0;
@@ -610,6 +650,16 @@ export function createSystem({ count = 80 } = {}) {
       if (p && lead) p.escort = { of: lead, off, until };
       if (p && look !== undefined) p.variant = look; // coat and umbrella colour
       return !!(p && lead);
+    },
+    // one of two streams on the crossing, see stepStream
+    stream: (id, w, look) => {
+      const p = byId(id);
+      if (!p) return false;
+      p.stream = { row: 0, side: w.x < 14 ? -1 : 1, until: Infinity, ...w, n: peds.indexOf(p) };
+      p.umbrella = 1; p.goalKind = 'stream'; p.waitCw = -1; p.mode = 'walk';
+      if (look !== undefined) p.variant = look;
+      const [x, z] = streamAt(p, 0); place(p, [x, z > 26 && z < 38 ? 0 : 0.15, z]);
+      return true;
     },
     // last n non-hero ids: stable pool the director draws passengers from
     pool: (n) => peds.filter((q) => !q.hero).slice(-n).map((q) => q.id),
