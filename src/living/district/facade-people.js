@@ -8,15 +8,16 @@ import { WALKING } from './walking.js';
 
 // Full figures (12k triangles each) only where a film export runs (node's stand-in renderer, or a driven browser); 1.6k in every live view.
 const FULL = !WALKING && (!!globalThis.__FakeRenderer || globalThis.navigator?.webdriver === true);
-const MAX = 16, H = (a, b, c) => { const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return x - Math.floor(x); };
+const MAX = 20, BUSY = [13, 38], // so many people, in the shops nearest to this point by the crossing [x, z]
+  H = (a, b, c) => { const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return x - Math.floor(x); };
 const COATS = [0x6f86a6, 0xb8ab90, 0x5b4b60, 0x3f5d58, 0x7a4a3e, 0xc3cbd4, 0x55614c], LEGS = [0x2a2b2f, 0x33302c, 0x2c3444], KEEP = ['auntie', 'elder', 'cardigan', 'office'], SHOP = ['office', 'cardigan', 'trench', 'auntie', 'office'];
 
 export function shopCrew(THREE, mat, white) {
   const list = [], V = (x, y, z) => new THREE.Vector3(x, y, z);
   // room: { u, w, F (floor), d1 (back wall), counter: [u, d, width], side (wall with the longer shelves), table: [u, d], rail: [u0, u1], sh }
   function add(f, trade, room) {
-    if (list.length >= MAX || -room.d1 < 2.2) return;
-    const h = (k) => H(f.x + room.u * f.nz, f.z - room.u * f.nx, k), put = (act, u, d, yaw, look, o = {}) => list.length < MAX && list.push({ f: { ...f }, act, u, d, yaw, look, F: room.F, sh: room.sh, s: h(list.length + 9), ...o });
+    if (-room.d1 < 2.2) return;
+    const h = (k) => H(f.x + room.u * f.nz, f.z - room.u * f.nx, k), put = (act, u, d, yaw, look, o = {}) => list.push({ f: { ...f }, far: Math.hypot(f.x + u * f.nz - BUSY[0], f.z - u * f.nx - BUSY[1]), act, u, d, yaw, look, F: room.F, sh: room.sh, s: h(Math.round(u * 50) + 9), ...o });
     if (trade === 'food') {
       put('hands', (room.rail[0] + room.rail[1]) / 2 + (h(1) - 0.5) * 0.5, -1.02, (h(2) - 0.5) * 0.3, 'cook', { top: 0.94, coat: 0x9d9b8e });
       put('sit', room.table[0] - 0.42, room.table[1], Math.PI / 2, 'office', { hip: 0.53 }); if (h(3) < 0.6) put('sit', room.table[0] + 0.42, room.table[1], -Math.PI / 2, 'cardigan', { hip: 0.53 });
@@ -38,7 +39,7 @@ export function shopCrew(THREE, mat, white) {
     p.flush();
   }
   function fill(parent, name) { // now if there is a pack to read; the shops stand empty without one (tests, or a file that did not load)
-    const crew = list.splice(0); if (!crew.length || typeof document === 'undefined') return;
+    const crew = list.splice(0).sort((a, b) => a.far - b.far).slice(0, MAX); if (!crew.length || typeof document === 'undefined') return;
     const work = (pack) => {
       const P = [], N = [], T = [], K = [], I = [], v = V(), w = V(), o = V(), m = V();
       for (const q of crew) {
@@ -55,7 +56,7 @@ export function shopCrew(THREE, mat, white) {
       }
       const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['normal', N, 3], ['uv', T, 2], ['color', K, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
       g.setIndex(P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
-      const mesh = new THREE.Mesh(g, mat); mesh.name = `${name}.people`; mesh.userData = { passThrough: true, people: crew.length, tris: I.length / 3 }; parent.add(mesh);
+      const mesh = new THREE.Mesh(g, mat); mesh.name = `${name}.people`; mesh.userData = { passThrough: true, people: crew.length, who: crew.map((q) => `${q.act} ${q.look} ${(q.f.x + q.u * q.f.nz + q.d * q.f.nx).toFixed(1)} ${(q.f.z - q.u * q.f.nx + q.d * q.f.nz).toFixed(1)}`).join('; '), tris: I.length / 3 }; parent.add(mesh);
     };
     loadPeople().then(work).catch((e) => console.warn('shops stay empty:', e.message));
   }
