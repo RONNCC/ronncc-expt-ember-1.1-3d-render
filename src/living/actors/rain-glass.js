@@ -11,6 +11,7 @@
 // userData (extras in the glTF) in sandbox/living/rain_glass.py: keep dropsAt, onPane, capTilt, filmAt, psiAt, strandMap, veilAt and RAYS equal there.
 
 import { HANG, SEG, SIM, simulateGlass } from './glass-sim.js';
+import { WALKING } from '../district/walking.js';
 
 export const BAND = 5; // numbers per film patch: x, y, half length, half height, amount
 export const STRAND = 6; // numbers per thread of film: psi, x, half length, half width, amount, slope against its neighbours
@@ -36,7 +37,7 @@ export const runLean = (lean) => -0.45 * lean;
 const sims = new Map();
 export function glassDrops(seed, w, h, lean, density) {
   const key = [w, h, Math.abs(lean), density].map((v) => v.toFixed(4)).join();
-  if (!sims.has(key)) sims.set(key, simulateGlass(29, w, h, lean, density));
+  if (!sims.has(key)) sims.set(key, simulateGlass(29, w, h, lean, density, density > 400 ? 0.7e-3 : SIM.least));
   const { tile, copies, loop, fade, seg } = sims.get(key);
   return { tile, copies, loop, fade, seg, off: r4(rng(seed ^ 0x2f1d)() * tile), mirror: lean > 0 ? -1 : 1, hang: r4(HANG) };
 }
@@ -146,7 +147,7 @@ void main() {
     float px = length(toUv(vClip + along * 0.01) * uRes - uv * uRes) * 100.0, s = 0.02; // pixels per radian
     vec3 glare = vec3(0.0);
     for (int i = 0; i < 7; i++) {
-      float w = s * (1.4 * exp(-s / 0.07) + 0.3 * exp(-s / 0.2)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
+      float w = s * (0.84 * exp(-s / 0.08) + 0.56 * exp(-s / 0.3)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
       for (float g = -1.0; g < 2.0; g += 2.0) {
         vec2 q = toUv(vClip + along * (s * g));
         vec2 in2 = smoothstep(vec2(0.0), vec2(0.06), q) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - q);
@@ -261,7 +262,7 @@ function grab(THREE, renderer, u) {
 
 // Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls
 // towards +x, which is right when the vehicle drives towards +x).
-export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 170, front = false }) {
+export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 600 }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';
   const drops = glassDrops(seed, w, h, lean, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
   g.userData.wetGlass = { w, h, lean, drops, bands, strands };

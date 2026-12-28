@@ -33,7 +33,7 @@ export const CAP = (() => { const c = cosd(SIM.contact), s = Math.sqrt(1 - c * c
 export const HANG = Math.sqrt(SIM.tension * 2 * (cosd(SIM.receding) - cosd(SIM.advancing)) / (SIM.weight * CAP)); // m: a cap wider than this slides on average glass
 
 // lean: slope of the smears (rain-glass.js); the air drags the runs back by 0.45 of it. density: drops that stand on a square metre, about.
-export function simulateGlass(seed, w, h, lean = 0.2, density = 170) {
+export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM.least) {
   const S = SIM, r = rng(seed), n = Math.max(1, Math.round(w / S.tile)), W = w / n, end = S.loop + S.fade, back = 0.45 * Math.abs(lean);
   const X = [], Y = [], A2 = [], T = [], VX = [], V = [], RUN = [], KEEP = [], ROW = [], next = [], cell = [], live = [], moving = [], seg = [];
   const book = { landed: 0, film: 0, dried: 0, left: 0, held: 0, merges: 0, runs: 0 }; // m3 of water, and counts
@@ -76,7 +76,7 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170) {
         if (o === i) continue;
         let dx = X[o] - X[i]; dx -= W * Math.round(dx / W);
         const dy = Y[o] - Y[i], b = Math.sqrt(a2(o, t));
-        if (b < S.least) { remove(o, t); book.dried += CAP * A2[o] ** 1.5; again = true; break; }
+        if (b < least) { remove(o, t); book.dried += CAP * A2[o] ** 1.5; again = true; break; }
         if (dx * dx + dy * dy > (reach * (a + b)) ** 2) continue;
         const [big, small] = V[i] > 0 || (a >= b && !(V[o] > 0)) ? [i, o] : [o, i];
         close(big, t); remove(small, t); settle(big, t);
@@ -97,13 +97,13 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170) {
     let D; do D = S.size[0] - Math.log(1 - r()) / S.rain; while (D > S.size[1] || r() > D * D / (D * D + S.carried ** 2));
     const x = r() * W, y = (r() - 0.5) * (h - 0.01), vol = Math.PI / 6 * D ** 3, wet = greasy(x, y), hit = 0.4 + 1.2 * gust(x, y);
     const a = Math.sqrt(Math.max(0, (vol / CAP) ** (2 / 3) - S.dry * age));
-    if (a < S.least || r() * 1.6 > hit) return;
+    if (a < least || r() * 1.6 > hit) return;
     book.landed += CAP * a ** 3;
     if (wet < 0.51 + 0.14 * (r() - 0.5)) { book.film += CAP * a ** 3; return; }
     let rest = CAP * a ** 3;
     if (D > 1.3e-3) for (let k = Math.floor(1 + 4 * r() ** 2); k > 0; k--) { // splash
       const b = a * (0.24 + 0.2 * r()), q = 6.283 * r(), far = a * (2.5 + 12 * r() ** 2), yy = y + far * Math.sin(q);
-      if (b < S.least || Math.abs(yy) > h / 2 - 0.004) continue;
+      if (b < least || Math.abs(yy) > h / 2 - 0.004) continue;
       rest -= CAP * b ** 3; add(x + far * Math.cos(q) + back * far, yy, b, t);
     }
     add(x, y, (rest / CAP) ** (1 / 3), t);
@@ -126,7 +126,7 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170) {
       if (Y[i] < -h / 2) { const v = CAP * A2[i] ** 1.5; V[i] = 1e-9; remove(i, t); book.left += v; continue; }
       // the far end of the run breaks up: Rayleigh and Plateau's nine radii of thread to a bead, more or less
       const b = a * (0.2 + 0.2 * Math.min(1, V[i] / 0.12)) * (0.8 + 0.5 * r()), yy = Y[i] + RUN[i];
-      if (RUN[i] >= KEEP[i] && b > S.least && r() < s / (11 * b)) {
+      if (RUN[i] >= KEEP[i] && b > least && r() < s / (11 * b)) {
         close(i, t); A2[i] = (A2[i] ** 1.5 - b ** 3) ** (2 / 3); open(i, t);
         if (yy < h / 2 - 0.004) add(X[i] + f * RUN[i] + (r() - 0.5) * 0.0012, yy, b, t); else book.left += CAP * b ** 3;
       }
@@ -136,8 +136,8 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170) {
     }
   }
   for (let i = 0; i < X.length; i++) if (live[i]) {
-    const dead = T[i] + (A2[i] - S.least ** 2) / S.dry;
-    if (dead < end) close(i, dead, S.least); else close(i, end);
+    const dead = T[i] + (A2[i] - least ** 2) / S.dry;
+    if (dead < end) close(i, dead, least); else close(i, end);
     settle(i, end); book.held += CAP * A2[i] ** 1.5;
   }
   return { tile: W, copies: n, loop: S.loop, fade: S.fade, seg, book };

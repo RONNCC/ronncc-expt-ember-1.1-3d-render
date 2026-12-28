@@ -4,7 +4,7 @@
 // glow softly so that they do not burn out in the picture.
 const AMBER = [1, 0.52, 0.14], PINK = [1, 0.17, 0.12], COOL = [0.36, 0.76, 1];
 const down = (x, y, z, r, half, c, k) => ({ p: [x, y, z], n: [0, -1, 0], r, t: [half, 0], e: c.map((v) => v * k) });
-export const OVERHEAD = [down(19.7, 8, 25.4, 0.7, 1.5, AMBER, 48), down(16.8, 8, 25.1, 0.6, 0.2, PINK, 34), down(16.9, 12.5, 33.1, 0.9, 0.9, COOL, 17)];
+export const OVERHEAD = [down(19.7, 8, 25.4, 0.7, 1.5, AMBER, 48), down(16.8, 8, 25.1, 0.6, 0.2, PINK, 34), down(16.9, 12.5, 33.1, 0.9, 0.9, COOL, 28)];
 
 export function buildOverhead(THREE) {
   const group = new THREE.Group(); group.name = 'overhead';

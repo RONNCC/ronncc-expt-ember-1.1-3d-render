@@ -14,7 +14,9 @@ import setup_scene
 import wet_sim
 
 WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.3)),
-       "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.4, "still": 0.5, "steep": 1.8, "grain": 0.4, "sharp": 0.3, "fine": 0.0006, "discs": 8}
+       "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.15, "still": 0.5, "ragged": 2.4, "soft": 0.45, "rest": 0.6,
+       "pools": ((14.81, 32.13, 0.45, 0.6, 3.6), (15.12, 33.12, 0.45, 0.48, 2.4), (12.7, 32.12, 0.45, 0.45, 4), (14.1, 34.48, 0.5, 0.42, 1.6), (18.16, 28.12, 0.62, 0.72, 2), (16.24, 27.73, 0.55, 0.36, 2.1), (15.4, 27.8, 0.6, 0.3, 2.3), (14.77, 27.88, 0.42, 0.34, 2.6)), "crisp": (1.7, 0.35),
+       "steep": 1.0, "grain": 0.9, "sharp": 0.3, "fine": 0.0006, "discs": 8}
 LAYER2 = 0.8, 0.6, 0.83
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
 CLOTH = 5.0  # W-ish radiance of light coming down through the wet cloth of a coloured umbrella under the crossing's lamps
@@ -187,12 +189,24 @@ def _surface(kind):
         m = [p + (q - p) * w for p, q in zip(a, b)]
         still = 1.0 - (1.0 - WET["still"]) * water  # deep water covers the stones: only the waves are left
         out = g.nodes.new("NodeGroupOutput")
-        var = (m[2] - (m[0] * m[0] + m[1] * m[1])).max(0.0) * still * WET["grain"] + WET["fine"]
+        stones = (m[2] - (m[0] * m[0] + m[1] * m[1])).max(0.0) * still
         lo, hi, L = WET["drain"]  # high places have shed their film, and there the stones stand bare first
         n = split(g, sample(g, picture("wet.low", low_places()[..., None]), y / -L + 0.31, x / L + 0.31))[0] + 0.02 - m[2]
         u = (n - lo).op("DIVIDE", n - lo, hi - lo, clamp=True)
         film = WET["bare"] + (1.0 - WET["bare"]) * (u * u * (3.0 - 2.0 * u)).max(water)
-        for s, i in zip((m[0] * still * WET["steep"] + m[3], m[1] * still * WET["steep"] + m[4], var, film), out.inputs):
+        rag = WET["ragged"] * (split(g, sample(g, picture("wet.low", low_places()[..., None]), x / 1.7, z / 1.7))[0] - 0.5)
+        pool = None
+        for px, pz, a, b, k in WET["pools"]:
+            u, v = (x - px) / a, (z - pz) / b
+            q = (1.0 - (u * u + v * v) ** 0.5 + rag) / WET["soft"]
+            q = q.max(0.0).op("MINIMUM", q.max(0.0), 1.0)
+            q = q * q * (3.0 - 2.0 * q) * k
+            pool = q if pool is None else pool.max(q)
+        film = (film * WET["rest"]).max(pool)
+        wp = pool.op("MINIMUM", pool, 1.0)
+        var = stones * (WET["grain"] + (WET["crisp"][1] - WET["grain"]) * wp) + WET["fine"]
+        steep = still * (WET["steep"] + (WET["crisp"][0] - WET["steep"]) * wp)
+        for s, i in zip((m[0] * steep + m[3], m[1] * steep + m[4], var, film), out.inputs):
             g.links.new(s.sock, i)
     return build
 

@@ -18,7 +18,8 @@ export const FALL = {
   shutter: 1 / 48, aperture: 0.004, focus: 11, // s; m: lens opening, distance in focus
   minPx: 0.7, near: [0.6, 1.8], fade: [3.5, 7.9], // px; m: close drops are too far out of focus to see; m: drops merge into the mist
   dash: [0.03, 0.055],                     // rad: a drop that runs further across the view while the shutter is open leaves no trace
-  lee: 0.3, most: WALKING ? 0.3 : 0.09, hides: 0.3, glare: WALKING ? 0.7 : 0.4,          // share of the wind that gets down between the houses; strength and light of the clearest streak; water is clear: how much of what is behind a streak it takes away
+  aloft: [4, 14],                          // m: above the street the streaks lean with the whole wind
+  lee: 0.3, most: WALKING ? 0.3 : 0.12, hides: 0.3, glare: WALKING ? 0.7 : 0.4,          // share of the wind that gets down between the houses; strength and light of the clearest streak; water is clear: how much of what is behind a streak it takes away
   lens: 0.364, ahead: 8,                    // tan of half the angle of the lens these distances are for (40 degrees); a longer lens sees as many drops as much further off, so the box (m) moves ahead
   gain: WALKING ? 27 : 20, sky: [0.45, WALKING ? 3 : 1.2], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
                                              // from a lamp behind the eye .. behind the drop
@@ -113,7 +114,7 @@ void main() {
 		vec2 q = p.xz - uCar[ i ].xy;
 		if ( p.y < uCarSize[ i ].z && abs( dot( q, uCar[ i ].zw ) ) < uCarSize[ i ].x && abs( q.x * uCar[ i ].w - q.y * uCar[ i ].z ) < uCarSize[ i ].y ) return;
 	}
-	vec3 e = eye / d, run = vec3( uWind.x * ${FALL.lee.toFixed(2)}, - v, uWind.y * ${FALL.lee.toFixed(2)} ) * uShutter * ( 0.6 + 0.7 * h.y );
+	vec3 e = eye / d, run = vec3( uWind * mix( ${FALL.lee.toFixed(2)}, 1.0, smoothstep( ${FALL.aloft[0].toFixed(1)}, ${FALL.aloft[1].toFixed(1)}, p.y ) ), - v ).xzy * uShutter * ( 0.6 + 0.7 * h.y );
 	vec3 side = cross( run, e ); float l = max( length( side ), 1e-5 ); side /= l;
 	float w = D + ${FALL.aperture.toFixed(4)} * abs( 1.0 - d / ${FALL.focus.toFixed(1)} ); w = max( w, ${FALL.minPx.toFixed(2)} * uPx * d ) * ( 1.0 + 0.4 * h.z );
 	float k = ${FALL.gain.toFixed(2)} * D / w * D / max( l, 2.0 * w ) * ( ${FALL.faint.toFixed(2)} + ${FALL.bright.toFixed(2)} * h.x * h.x * h.x * h.x );

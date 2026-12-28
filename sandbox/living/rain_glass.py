@@ -38,7 +38,7 @@ PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small 
 SIGN = 14.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
-SPREAD, NARROW = 0.55, 0.014  # radians: how far off the pane a light still counts, half width of the fan near it
+SPREAD, NARROW = 0.55, 0.01  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
 RAYCASTS = 60  # and how many looks at whether they can be seen
 REACH = 90.0  # m
@@ -627,7 +627,7 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
 
 def fade(a):
     """How the fan dies out with the angle from its light: most of it close by, a faint rest far out"""
-    return 0.7 * np.exp(-a / 0.07) + 0.15 * np.exp(-a / 0.2)
+    return 0.42 * np.exp(-a / 0.08) + 0.28 * np.exp(-a / 0.3)
 
 
 def glare(P, fan, eye, S, col):
@@ -639,7 +639,7 @@ def glare(P, fan, eye, S, col):
     for k in range(0, len(S), 64):
         dx, dy = (S[None, k:k + 64, 0] - P[:, :1]) / eye, (S[None, k:k + 64, 1] - P[:, 1:]) / eye
         a, b = np.abs(dx * ca + dy * sa), dy * ca - dx * sa
-        w = NARROW + 0.05 * a
+        w = NARROW + 0.035 * a
         out += (np.exp(-(b / w) ** 2) / (w * 1.77) * fade(a) * 5.0) @ col[k:k + 64]
     return SCATTER * HEADROOM * out
 

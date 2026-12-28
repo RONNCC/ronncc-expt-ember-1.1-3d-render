@@ -13,8 +13,11 @@ export { lowPlaces, mirrorDiscs, pickDiscs };
 export const WET = {
   ...LOW,
   patch: [0.44, 0.56, 3.1],                                      // where the second scale of the tile takes over: map from, to, m: size of the map there
-  drain: [0.38, 0.66, 2.3], bare: 0.4,                          // high places have shed their film: map from, to, m; share of the image that is left there
-  steep: 1.8, grain: 0.4,                                        // the unevenness that is seen, exaggerated; share of the finest stones' spread that the film leaves: light breaks into dabs and does not wash out
+  drain: [0.38, 0.66, 2.3], bare: 0.15,                          // high places have shed their film: map from, to, m; share of the image that is left there
+  steep: 1, grain: 0.9,                                        // the unevenness that is seen, exaggerated; share of the finest stones' spread that the film leaves: light breaks into dabs and does not wash out
+  // Where feet and wheels have worn the crossing hollow a smooth film stands, broken by the finest stones: x, z, half sizes (m), how much it shows. rest: what the road round them shows
+  pools: [[14.81, 32.13, 0.45, 0.6, 3.6], [15.12, 33.12, 0.45, 0.48, 2.4], [12.7, 32.12, 0.45, 0.45, 4], [14.1, 34.48, 0.5, 0.42, 1.6], [18.16, 28.12, 0.62, 0.72, 2], [16.24, 27.73, 0.55, 0.36, 2.1], [15.4, 27.8, 0.6, 0.3, 2.3], [14.77, 27.88, 0.42, 0.34, 2.6]],
+  ragged: 2.4, soft: 0.45, rest: 0.6, crisp: [1.7, 0.35], // steep and grain in the pools: light breaks into fine grain there, and washes out on the road round them
   still: 0.5,  fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
 };
 export const LAYER2 = [0.8, 0.6, 0.83]; // cos, sin, scale of the second layer of the tile
@@ -32,9 +35,13 @@ vec2 wetSurface(vec2 p, float water) {
   vec2 a = p / ${SIM.tile}, b = (vec2(${LAYER2[0]} * p.x + ${LAYER2[1]} * p.y, ${LAYER2[0]} * p.y - ${LAYER2[1]} * p.x) * ${LAYER2[2]} + vec2(0.37, 0.0)) / ${SIM.tile};
   vec3 s = texture2D(uSim, a).rgb, t = texture2D(uSim, b).rgb; t.xy = turn * t.xy; s = mix(s, t, w);
   vec2 r = mix(texture2D(uWaves, a).rg, turn * texture2D(uWaves, b).rg, w) * ${WAVE_RANGE.toFixed(1)} - ${WAVE_RANGE.toFixed(1)} * 0.50196;
-  wetVar = max(s.z - dot(s.xy, s.xy), 0.0) * still * ${WET.grain} + ${WET.fine};
+  float stones = max(s.z - dot(s.xy, s.xy), 0.0) * still;
   wetFilm = mix(${WET.bare}, 1.0, max(water, smoothstep(${WET.drain[0]}, ${WET.drain[1]}, lowAt(p.yx / ${WET.drain[2]} + 0.31) + 0.02 - s.z))); // where stones stand bare first
-  return s.xy * still * ${WET.steep.toFixed(2)} + r;
+  float pool = 0.0, rag = ${WET.ragged.toFixed(2)} * (lowAt(p / 1.7) - 0.5);
+  ${WET.pools.map(([x, z, a, b, k]) => `pool = max(pool, ${k.toFixed(2)} * smoothstep(0.0, ${WET.soft.toFixed(2)}, 1.0 - length((p - vec2(${x.toFixed(2)}, ${z.toFixed(2)})) / vec2(${a.toFixed(2)}, ${b.toFixed(2)})) + rag));`).join('\n  ')}
+  wetFilm = max(wetFilm * ${WET.rest.toFixed(2)}, pool); pool = min(pool, 1.0);
+  wetVar = stones * mix(${WET.grain.toFixed(2)}, ${WET.crisp[1].toFixed(2)}, pool) + ${WET.fine};
+  return s.xy * still * mix(${WET.steep.toFixed(2)}, ${WET.crisp[0].toFixed(2)}, pool) + r;
 }
 vec2 rippleAt(vec2 p) { return wetSurface(p, 1.0); } // for the rings of rain-splash.js, which are drawn on standing water
 // mirrored light at w seen along v (to the eye), surface tilted by s; extra: further tilt
