@@ -103,8 +103,10 @@ let browser;
 try {
   browser = await launch();
   const pages = await Promise.all(PAGES.map(async (p) => {
-    try { const page = await open(browser, p); await shoot(page, p); return page; } catch (e) { errors.add(`${p.q}: ${e.message}`); return null; }
+    try { return await open(browser, p); } catch (e) { errors.add(`${p.q}: ${e.message}`); return null; }
   }));
+  // pictures only once every page is up: the pages share a thread, and one that draws keeps the others from opening in time
+  for (const [i, p] of PAGES.entries()) if (pages[i]) try { await shoot(pages[i], p); } catch (e) { errors.add(`${p.q}: ${e.message}`); pages[i] = null; }
   for (const [i, p] of PAGES.entries()) { // one at a time: they share the runner's cores
     if (!pages[i]) continue; // the other pages still show their pictures
     for (const v of p.views) {
