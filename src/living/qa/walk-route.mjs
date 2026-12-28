@@ -99,6 +99,6 @@ export function walkRoute(district, stops) {
 
 export const ROUTE = [
   [14, 40, 'crossing south kerb'], [14, 24, 'crossing north kerb'], [38, 24, 'alley mouth'], [38, 0, 'alley'], [38, -26, 'promenade'],
-  [-26, -40, 'pier'], [-26, -100, 'pier end'], [38, -26, 'promenade again'], [38, 0, 'alley again'], [38, 24, 'alley mouth again'],
+  [-26, -40, 'pier'], [-26, -87, 'pier end'], [38, -26, 'promenade again'], [38, 0, 'alley again'], [38, 24, 'alley mouth again'],
   [38, 32, 'cw.east'], [34, 44, 'plaza'], [37, 45, "child's map"], [30, 54, 'tram stop frontage'], [35, 61, 'cw.tram'], [35, 70, 'day row'], [18, 74, 'fruit stall'],
 ];

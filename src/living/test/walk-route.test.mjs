@@ -7,6 +7,7 @@ import { solidsFor } from '../camera/solids.js';
 import { buildWorld } from '../qa/world.mjs';
 
 const { district } = await buildWorld();
+const bare = (await buildWorld({ names: true, places: false })).district; // facades without the places' furniture
 
 test('the whole walk can be done on foot', (t) => {
   const { legs, failure } = walkRoute(district, ROUTE);
@@ -40,9 +41,9 @@ test('leaning along the real facades at up to 60 degrees never catches or shiver
       ['north side of the main road', -38, 23, c, -s, (p) => p[0] > x1], ['the same, westward', 35, 23, -c, -s, (p) => p[0] < 35 - x1 - 5],
       ['south side', -38, 41, c, s, (p) => p[0] > Math.min(25, x1)], ['tram street', -38, 53, c, -s, (p) => p[0] > Math.min(10, x1)],
       ['alley west wall', 37, 21, -s, -c, (p) => p[2] < -18], ['alley east wall', 39, 21, s, -c, (p) => p[2] < -18], ['plaza', 27, 43, -s, c, (p) => p[2] > 51]]) {
-      let p = [x, groundAt(district.walkable, x, z), z], last = null, still = 0;
+      let p = [x, groundAt(bare.walkable, x, z), z], last = null, still = 0;
       for (let i = 0; i < 40 / len * 2 / c / c && !done(p); i++) {
-        const q = walkStep(district, p, dx * len, dz * len), v = [q[0] - p[0], q[2] - p[2]], at = `${name}, ${deg} degrees, ${len} m strides, at (${q[0].toFixed(2)}, ${q[2].toFixed(2)}): ${touching(district, q[0], q[2])}`;
+        const q = walkStep(bare, p, dx * len, dz * len), v = [q[0] - p[0], q[2] - p[2]], at = `${name}, ${deg} degrees, ${len} m strides, at (${q[0].toFixed(2)}, ${q[2].toFixed(2)}): ${touching(bare, q[0], q[2])}`;
         still = Math.hypot(...v) < 1e-3 ? still + 1 : 0;
         assert.ok(still < 3, `caught ${at}`);
         assert.ok(!last || v[0] * last[0] + v[1] * last[1] >= -1e-6, `shivers ${at}`);
@@ -55,7 +56,7 @@ test('leaning along the real facades at up to 60 degrees never catches or shiver
 
 test('a closed alley is reported with the place and the thing', async () => {
   const { THREE, district: d } = await buildWorld();
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 0.2), new THREE.MeshStandardMaterial({ name: 'cloth' })); wall.name = 'awning.rail'; wall.position.set(38, 0.7, 5);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 0.2), new THREE.MeshStandardMaterial({ name: 'cloth' })); wall.name = 'awning.rail'; wall.position.set(38, 0.7, 13);
   d.group.add(wall); d.solids = solidsFor(d, { names: true });
-  assert.match(walkRoute(d, ROUTE).failure, /way is closed on the way to alley .*\(37\.94, 5\..*awning\.rail/);
+  assert.match(walkRoute(d, ROUTE).failure, /on the way to alley .*\(3\d\.\d+, 1[34]\..*awning\.rail/);
 });

@@ -1,9 +1,9 @@
-// harbourfront: the waterfront as a place, z -46..-10 (pier deck to z -110), x -40..80, with closed ends beyond.
+// harbourfront: the waterfront as a place, z -46..-10 (landing stage to z -90), x -40..80, with closed ends beyond.
 //
 //   z -12.5..-10   back pavement along the north row (doors, bins, pipes, wall lamps)
 //   z -20..-12.5   waterfront road at road level (setts, parked lorry, handcarts, the backs of the food stalls)
 //   z -34..-20     promenade (slab, railing and lamp posts are harbour.js): food stall tables, benches, trees, cargo
-//   x -38..-14     ferry pier building over the quay end of the near pier, open hall x -30..-22
+//   x -38..-14     ferry pier building; its landing stage lies beside the long pier of harbour.js, where the ferry berths, open hall x -30..-22
 //   z -80..-50     roofed waiting shed on the pier deck
 //   x < -40 / > 80 godown and goods yard / boatyard: the ends of the walkable ground, both with something behind
 //
@@ -476,7 +476,16 @@ suitcase(-28.6, SW, -43.3, 1.3); bundle(-28.6, SW, -41.4, 0x4a6a72);
   }
 
   // ================= pier deck =================
-  slab(M.plank, 0x7d6d58, -29.85, -22.15, -84.2, -46, SW + 0.014); slab(M.plank, 0x7d6d58, -29.85, -22.15, -110, -84.2, SW + 0.014);
+  slab(M.plank, 0x7d6d58, -29.85, -22.15, -84.2, -46, SW + 0.014); slab(M.plank, 0x7d6d58, -29.85, -22.15, -90, -84.2, SW + 0.014);
+  { // the stage itself: deck on piles, rails, a chain across the head
+    const [a, b, z0] = [-30, -22, -90];
+    walk(a + 0.3, b - 0.3, z0 + 0.3, -33.38, SW);
+    box(M.matte, 0x4a3b2c, -26, SW - 0.2, (z0 - 34) / 2, b - a, 0.4, -34 - z0);
+    for (let z = z0 + 1; z < -46; z += 6) for (const x of [a + 0.6, b - 0.6]) post(M.matte, 0x3a332a, x, -3, -0.2, z, 0.26);
+    for (const x of [a + 0.1, b - 0.1]) { for (const y of [0.55, 1.05]) box(M.metal, C.iron, x, SW + y, (z0 - 46) / 2, 0.06, 0.06, -46 - z0); for (let z = z0 + 0.1; z <= -46; z += 2) post(M.metal, C.iron, x, SW, SW + 1.05, z, 0.03); block(x, (z0 - 46) / 2, 0.05, (-46 - z0) / 2, 1.1); }
+    for (const y of [0.6, 1.0]) for (const [x0, x1] of [[a, -26], [-26, b]]) sag(M.metal, 0x6a7072, [x0 + 0.1, SW + y, z0 + 0.12], [x1 - 0.1, SW + y, z0 + 0.12], 0.12, 0.022, 8);
+    post(M.metal, C.iron, -26, SW, SW + 1.1, z0 + 0.12, 0.05); block(-26, z0 + 0.12, 4, 0.05, 1.1);
+  }
   { // waiting shed: posts both sides, low gable, bulbs down the middle
     const z0 = -80, z1 = -50, P = 6;
     for (let z = z0; z <= z1; z += P) { for (const x of [-29.4, -22.6]) { box(M.matte, trim, x, 1.75, z, 0.18, 3.2, 0.18); block(x, z, 0.1, 0.1, 3); B.bar(M.matte, trim, [x, 2.7, z], [x + (x < -26 ? 0.7 : -0.7), 3.32, z], 0.05); } box(M.matte, trim, -26, 3.36, z, 7.4, 0.16, 0.16); box(M.matte, trim, -26, 3.75, z, 0.12, 0.7, 0.12); }
@@ -488,11 +497,10 @@ suitcase(-28.6, SW, -43.3, 1.3); bundle(-28.6, SW, -41.4, 0x4a6a72);
     person(-23.0, -53.1, -Math.PI / 2, 'sit_talk', { y: SW, look: { coat: 0x8a5a4a, pants: 0x2a2c30 } }); person(-23.0, -54.0, -Math.PI / 2 - 0.3, 'sit', { y: SW, look: { coat: 0x4a5a66, pants: 0x23262a } });
     suitcase(-23.7, SW, -55.1, 0.2); suitcase(-23.7, SW, -55.45, 0.1, 0x3c4a44, 0.8);
     person(-28.4, -72.4, 1.2, 'crouch', { y: SW, h: 0.68, look: { coat: 0x9a4a3c, pants: 0x2a3440 } }); person(-28.9, -71.5, 1.57, 'sit', { y: SW, look: { coat: 0x5a6a72, pants: 0x25282c } }); bundle(-28.7, SW, -70.4, 0x7a6a3a);
-    // open head of the pier: low things only (the far end is at the very edge of the opening frame)
-    for (const [x, z] of [[-28.9, -88], [-23.1, -88], [-28.9, -98], [-23.1, -98], [-28.9, -108], [-23.1, -108]]) bollard(x, z);
-    bench(-29.05, -93, Math.PI / 2, SW, 2.2); bench(-29.05, -102.4, Math.PI / 2, SW, 2.2); bench(-22.95, -92.4, -Math.PI / 2, SW, 2.2); suitcase(-28.5, SW, -94.6, 0.5, 0x3c4a44);
-    coil(-28.7, SW, -90); coil(-23.4, SW, -96.6); coil(-23.0, SW, -106.4, 0.4); crate(-29.1, SW, -84.2, 0.8, 0.5, 0.6, 1.5); crate(-29.1, SW, -85.2, 0.8, 0.5, 0.6, 1.6, C.wood); block(-29.1, -84.7, 0.36, 0.95, 0.6);
-    box(M.plank, C.woodPale, -22.86, SW + 0.5, -102.6, 1.1, 0.08, 5.0); for (const s of [-1, 1]) { box(M.matte, C.woodDark, -22.86 + s * 0.52, SW + 0.56, -102.6, 0.06, 0.2, 5.0); box(M.matte, C.woodDark, -22.86, SW + 0.23, -102.6 + s * 1.7, 1.2, 0.46, 0.12); } block(-22.86, -102.6, 0.58, 2.5, 0.8); // gangplank laid up on trestles
+    // open head of the pier: low things only 
+    for (const [x, z] of [[-28.9, -88.6], [-23.1, -88.6]]) bollard(x, z);
+bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3c4a44);
+    coil(-28.7, SW, -87.2); crate(-29.1, SW, -84.2, 0.8, 0.5, 0.6, 1.5); crate(-29.1, SW, -85.2, 0.8, 0.5, 0.6, 1.6, C.wood); block(-29.1, -84.7, 0.36, 0.95, 0.6);
   }
 
   // ================= east promenade: quay steps, fishing, cargo =================

@@ -101,7 +101,7 @@ test('the real world: quick to build and to walk, every hand collider has a body
   assert.ok(buildMs < 1500, `solids took ${buildMs.toFixed(0)} ms (about 160 on a quiet machine)`); // generous: CI shares its cores
   const r = auditSolids(d), at = (v) => v.map((n) => n.toFixed(1)).join(', ');
   assert.ok(r.areas[0].area > 5000, `main walkable area only ${r.areas[0].area.toFixed(0)} m2`);
-  const pockets = r.areas.slice(1).filter((a) => a.area > 6); // smaller ones are the insides of stalls and counters
+  const pockets = r.areas.slice(1).filter((a) => a.area > 6 && a.x0 < 77 && a.x1 > -37); // past the closed street ends nobody can go; smaller ones are the insides of stalls and counters
   assert.deepEqual(pockets.map((a) => `${a.area.toFixed(1)} m2 cut off at x ${at([a.x0, a.x1])} z ${at([a.z0, a.z1])}`), []);
   assert.deepEqual(r.trapped.map(at), [], 'spots a walker cannot leave');
   assert.deepEqual(r.invisible.filter((b) => !b.seen).map((b) => at(b.center)), [], 'hand colliders with nothing to see');

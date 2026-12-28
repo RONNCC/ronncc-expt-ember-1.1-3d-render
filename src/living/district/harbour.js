@@ -13,6 +13,7 @@ export const PIERS = {
   near: [-39, -31, -129, QUAY_Z],
   far: [20, 28, SHORE_Z, -330],
 };
+export const LANDING_X1 = -22; // east side of the ferry landing stage
 // Ferry berths: centre [x, z] and heading yaw (forward local +x). Hull 41 x 8.4 m; 4.5 m clear of each pier head.
 export const FERRY = { len: 41, beam: 8.4 };
 export const BERTHS = {
@@ -27,10 +28,12 @@ function rng32(seed) {
 }
 
 // Closed-form water height: sum of 3 travelling sines (view-side, seekable from t).
+// Calm by the sea wall: full height would wash over the pier decks.
 export function waveHeight(x, z, t) {
-  return 0.18 * Math.sin(0.11 * x + 0.07 * z + 1.3 * t)
+  const u = Math.min(1, Math.max(0, (-130 - z) / 90)), k = 0.35 + 0.65 * u * u * (3 - 2 * u);
+  return k * (0.18 * Math.sin(0.11 * x + 0.07 * z + 1.3 * t)
     + 0.10 * Math.sin(-0.05 * x + 0.16 * z + 1.9 * t + 1.7)
-    + 0.05 * Math.sin(0.31 * x - 0.23 * z + 2.7 * t + 0.4);
+    + 0.05 * Math.sin(0.31 * x - 0.23 * z + 2.7 * t + 0.4));
 }
 
 // Lit-window canvas texture in the browser; null in node (record.mjs builds headless).
@@ -172,8 +175,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   add(box, M.paving, (BX0 + BX1) / 2, SW / 2, (QUAY_Z + PROM_Z1) / 2, BX1 - BX0, SW, PROM_Z1 - QUAY_Z);
   walkRects.push([BX0, BX1, QUAY_Z + 0.6, PROM_Z1, SW]);
   add(box, M.quay, (BX0 + BX1) / 2, -1.5, QUAY_Z + 0.5, BX1 - BX0, 3.3, 1);           // quay wall face into water
-  // Railing along the quay edge, broken at the pier gangway.
-  const [nx0, nx1] = PIERS.near;
+  // Railing along the quay edge, broken at the pier gangway and the landing stage beside it (place-harbourfront.js).
+  const nx0 = PIERS.near[0], nx1 = LANDING_X1;
   for (const [a, b] of [[BX0, nx0], [nx1, BX1]]) {
     add(box, M.rail, (a + b) / 2, SW + 1.05, QUAY_Z + 0.3, b - a, 0.08, 0.08);
     collide((a + b) / 2, SW + 0.55, QUAY_Z + 0.3, (b - a) / 2, 0.55, 0.1);
@@ -274,7 +277,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       'harbour.quay': [20, SW, QUAY_Z],
       'harbour.pole': POLE,
       'harbour.water': [0, 0, -250],
-      'harbour.pier.near': [(nx0 + nx1) / 2, SW, PIERS.near[2]],
+      'harbour.pier.near': [(PIERS.near[0] + PIERS.near[1]) / 2, SW, PIERS.near[2]],
       'harbour.pier.far': [(PIERS.far[0] + PIERS.far[1]) / 2, SW, PIERS.far[3]],
       'harbour.berth.A': [BERTHS.A.pos[0], 0, BERTHS.A.pos[1]],
       'harbour.berth.B': [BERTHS.B.pos[0], 0, BERTHS.B.pos[1]],
