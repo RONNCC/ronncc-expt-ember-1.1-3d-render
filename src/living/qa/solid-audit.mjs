@@ -87,22 +87,23 @@ export function auditSolids(district) {
   }
   areas.sort((a, b) => b.cells - a.cells);
   const main = areas[0]?.id, trapped = [], step = Math.round(0.5 / cell);
-  const inMain = ([x, , z]) => {
+  const reaches = ([x, , z], where) => {
     const i = Math.floor((x - x0) / cell), k = Math.floor((z - z0) / cell);
-    for (let b = k - 1; b <= k + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (comp[b * nx + a] === main) return true;
+    for (let b = k - 1; b <= k + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (where(comp[b * nx + a])) return true;
     return false;
   };
-  let blockedSpots = 0;
+  let blockedSpots = 0, pocketed = 0;
   for (let k = 0; k < nz; k += step) for (let i = 0; i < nx; i += step) {
     const c = k * nx + i;
     if (ground[c] !== ground[c] || comp[c] === main) continue;
     blockedSpots++;
-    let out = false;
+    let out = false, pocket = false;
     for (let a = 0; a < 8 && !out; a++) {
       let p = [X(i), ground[c], Z(k)];
-      for (let t = 0; t < 32 && !out; t++) { p = walkStep(district, p, 0.125 * Math.cos(a * Math.PI / 4), 0.125 * Math.sin(a * Math.PI / 4)); out = inMain(p) && bodyOverlap(district, p) < 0.01; }
+      for (let t = 0; t < 32 && !out; t++) { p = walkStep(district, p, 0.125 * Math.cos(a * Math.PI / 4), 0.125 * Math.sin(a * Math.PI / 4)); const ok = bodyOverlap(district, p) < 0.01; out = ok && reaches(p, (id) => id === main); pocket ||= ok && reaches(p, (id) => id > 0); }
     }
-    if (!out) trapped.push([X(i), ground[c], Z(k)]);
+    if (!out && pocket) pocketed++; // led into a corner cut off from the rest, such as the inside of a stall
+    else if (!out) trapped.push([X(i), ground[c], Z(k)]);
   }
   // (d) free ground that ends in the open: the walker stops though nothing is there to stop them
   const open = new Uint8Array(N), edges = [], seenEdge = new Int32Array(N);
@@ -120,7 +121,7 @@ export function auditSolids(district) {
     e.metres = e.cells * cell; edges.push(e);
   }
   edges.sort((a, b) => b.metres - a.metres);
-  return { clusters, invisible, areas, trapped, blockedSpots, edges };
+  return { clusters, invisible, areas, trapped, pocketed, blockedSpots, edges };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
@@ -137,7 +138,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   list(r.invisible.map((b) => `  centre ${b.center.map(f).join(', ')}  half ${b.half.map(f).join(', ')}  ${b.seen ? 'partly empty' : 'nothing visible'}, ${f(b.area)} m2 of open ground${b.low ? ', lower than a step over' : ''}`));
   console.log(`\n(c) free ground: main area ${r.areas[0]?.area.toFixed(0)} m2; ${r.areas.length - 1} pockets cut off from it`);
   list(r.areas.slice(1).filter((a) => a.area >= 0.05).map((a) => `  ${f(a.area)} m2  x ${f(a.x0)}..${f(a.x1)}  z ${f(a.z0)}..${f(a.z1)}  beside ${district.solids.what((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2, 1) ?? '?'}`));
-  console.log(`spots walkStep cannot leave: ${r.trapped.length} of ${r.blockedSpots} blocked ones tried`);
+  console.log(`spots walkStep cannot leave: ${r.trapped.length} of ${r.blockedSpots} blocked ones tried; ${r.pocketed} more lead only into a pocket`);
   list(r.trapped.map((p) => `  ${p.map(f).join(', ')}`));
   const edges = r.edges.filter((e) => e.metres >= 1);
   console.log(`\n(d) ground that ends in the open: ${edges.reduce((n, e) => n + e.metres, 0).toFixed(0)} m in ${edges.length} runs`);
