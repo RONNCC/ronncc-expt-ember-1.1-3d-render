@@ -1,6 +1,6 @@
 {
   "name": "look_pavement",
-  "like": "opening_crossing",
+  "like": "street",
   "t0": 9.5,
   "t1": 9.833333333333334,
   "fps": 30,

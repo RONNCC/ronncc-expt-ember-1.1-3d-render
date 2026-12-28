@@ -494,6 +494,22 @@ def light_halos(scene, g):
     return g
 
 
+def warm_lamps(cfg, scene):
+    """Sodium light from real places beside the road (shop fronts, lamp posts): area lights listed per shot as
+    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b]}]
+    in Blender coordinates (x east, y north, z up)."""
+    for i, spec in enumerate(cfg.get("warmLamps") or []):
+        light = bpy.data.lights.new("warm.%d" % i, "AREA")
+        light.shape = "RECTANGLE"
+        light.size, light.size_y = spec["size"]
+        light.energy, light.color = spec["power"], spec["color"]
+        ob = bpy.data.objects.new(light.name, light)
+        ob.location = spec["pos"]
+        ob.rotation_euler = (mathutils.Vector(spec["aim"]) - ob.location).to_track_quat("-Z", "Y").to_euler()
+        scene.collection.objects.link(ob)
+    return len(cfg.get("warmLamps") or [])
+
+
 def cull_backfaces():
     """three draws single-sided materials front faces only (EEVEE honours use_backface_culling); Cycles ignores
     the flag, so a camera inside or behind a one-sided mesh (building block, sign) would see its back faces.
@@ -563,6 +579,8 @@ def main():
     scene, cfg = setup_scene.setup(glb)
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
+    rep["warmLamps"] = warm_lamps(cfg, scene)
+    rep["rainParts"] = rain.setup(scene, cfg)
     rep["look"] = look.apply(cfg, scene)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
