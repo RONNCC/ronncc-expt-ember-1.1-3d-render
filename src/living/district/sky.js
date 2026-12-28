@@ -42,7 +42,10 @@ export function skyRadiance(az, el) {
   const glow = mix(TORN, HAZE, smooth(0.30, 0.72, wisp * 0.6 + n * 0.4));
   c = mix(c, glow, under);
   const puff = 1 + 0.6 * lump * smooth(0.04, 0.16, el) * (1 - 0.6 * smooth(0.45, 0.8, el));
-  c = c.map((v) => v * puff);
+  // Soft masses above that: paler heads and darker bellies, twice the size of the lumps.
+  const mass = fbm(az * 7 + 2.2 * wy, el * 15 + 2.0 * wx, 71, 4) - 0.5;
+  const heap = 1 + 0.75 * mass * smooth(0.07, 0.2, el) * (1 - smooth(0.5, 0.9, el));
+  c = c.map((v) => v * puff * heap);
   return mix(c, TORN, 0.35 * (1 - smooth(0.0, 0.10, el)));            // thicker air low down
 }
 
