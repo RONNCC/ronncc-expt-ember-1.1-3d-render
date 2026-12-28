@@ -8,10 +8,12 @@ import { mergeDistricts } from '../district/merge.js';
 import { buildDistrict } from '../district/place-harbourfront.js';
 import { evalShot } from '../camera/shot.js';
 import { groundAt, walkStep } from '../camera/walk.js';
+import { solidsFor } from '../camera/solids.js';
 
 const place = buildDistrict(THREE, { seed: 1723 });
 place.group.updateMatrixWorld(true);
 const world = mergeDistricts(THREE, crossing.buildDistrict(THREE, { seed: 1723 }), harbour.buildDistrict(THREE, { seed: 1723 }), buildDistrict(THREE, { seed: 1723 }));
+world.solids = solidsFor(world); // as the walk has it
 
 // every triangle of the place in world space (instances expanded), one flat array per mesh
 function* meshes() {
