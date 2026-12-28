@@ -62,7 +62,7 @@ RIG = {
     "moon": 0.35, "clamp": 1.5, "share": 0.95, "soft": 0.75, "shine": 0.15, "minimum": 0.004, "needed": 0.3,
     # shop fronts, light boxes and hanging signs: watts each (before gain); how many get a real lamp with shadows (the
     # others only the noise-free share). "high": the sky light left above the street (its tint from 4 m up to 14 m)
-    "front": 20.0, "board": 8.0, "blade": 9.0, "spill": 0.6, "hardFronts": 9, "high": [0.30, 0.42, 0.62],
+    "front": 20.0, "board": 8.0, "blade": 9.0, "spill": 0.6, "hardFronts": 9, "high": [0.20, 0.33, 0.52],
     "globe": 1.5, "halo": 0.45, "haloR": [1.6, 0.07],  # glow of a lamp globe itself; glow of the wet air round it (rain_fall.py)
     "real": True,  # False: only the noise-free share ("soft"), for a shot lit by its own few "warmLamps"
 }
@@ -361,7 +361,7 @@ def vehicles(scene, eye, rig):
         heads = sorted(heads, key=lambda p: p[1])
         for p in (heads[0], heads[-1]):
             q = Vector((max(p[0], hi[0]) + 0.06, p[1], p[2]))
-            add_light(scene, "light.head", "SPOT", rig["headlamp"] * rig["gain"], (1.0, 0.86, 0.66), facing(q, (1, 0, -0.11)), r,
+            add_light(scene, "light.head", "SPOT", rig["headlamp"] * rig["gain"], (1.0, 0.78, 0.52), facing(q, (1, 0, -0.11)), r,
                       spot_size=math.radians(62), spot_blend=0.85, shadow_soft_size=0.07, specular_factor=rig["shine"])
         tails = [p for p in lamp_boxes(r, TAILLAMPS) if p[0] < 0]
         z = float(np.mean([p[2] for p in tails])) if tails else lo[2] + 0.75
@@ -584,7 +584,7 @@ def floors():
             p.inputs["Emission Strength"].default_value = 0.0
 
 
-GLINT = {"asphalt": 1.0, "asphalt.patch": 1.0, "asphalt.tar": 1.0, "gutter": 1.0, "zebra": 0.3, "paint": 0.25, "sidewalk": 0.5}
+GLINT = {"asphalt": 1.0, "asphalt.patch": 1.0, "asphalt.tar": 1.0, "gutter": 1.0, "zebra": 0.3, "paint": 0.25, "sidewalk": 0.2}
 
 
 def glints(cfg):
@@ -621,7 +621,7 @@ def glints(cfg):
             return x.outputs
 
         geo = nt.nodes.new("ShaderNodeNewGeometry")
-        slope = vm("MULTIPLY", vm("SUBTRACT", noise(9.0, 4.0, 1.2)["Color"], (0.5, 0.5, 0.5)), (2.0, 2.0, 0.0))
+        slope = vm("MULTIPLY", vm("SUBTRACT", noise(12.0, 6.0, 1.8)["Color"], (0.5, 0.5, 0.5)), (2.0, 2.0, 0.0))
         pools = nt.nodes.new("ShaderNodeMapRange")
         pools.interpolation_type = "SMOOTHSTEP"
         nt.links.new(noise(1.1, 4.0, 0.4)[0], pools.inputs[0])
@@ -634,8 +634,8 @@ def glints(cfg):
             nt.links.new(half, z.inputs[0])
             want = vm("MULTIPLY", vm("SCALE", half, m("DIVIDE", 1.0, z.outputs[2])), (1.0, 1.0, 0.0))
             off = vm("LENGTH", vm("SUBTRACT", want, slope))
-            core = m("EXPONENT", m("MULTIPLY", m("MULTIPLY", off, off), -90.0))
-            wide = m("MULTIPLY", m("EXPONENT", m("MULTIPLY", m("MULTIPLY", off, off), -14.0)), 0.10)
+            core = m("EXPONENT", m("MULTIPLY", m("MULTIPLY", off, off), -80.0))
+            wide = m("MULTIPLY", m("EXPONENT", m("MULTIPLY", m("MULTIPLY", off, off), -11.0)), 0.17)
             k = m("MULTIPLY", m("ADD", core, wide), m("DIVIDE", 20.0 * w["glint"] * much, m("ADD", vm("DOT_PRODUCT", to, to), 8.0)))
             one = vm("SCALE", tuple(w["color"]), k)
             total = one if total is None else vm("ADD", total, one)

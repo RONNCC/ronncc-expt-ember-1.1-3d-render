@@ -1,6 +1,6 @@
 {"exposure": 4.0, "fog": null,
  "atmosphere": {"mist": {}, "glow": {"threshold": 0.4, "size": 6, "mix": -0.75}},
  "lens": {"filter": 1.7},
- "warmLamps": [{"pos": [17.2, -24.2, 3.4], "aim": [16.0, -30.0, 0.0], "size": [5.0, 1.2], "power": 330, "color": [1.0, 0.46, 0.14], "glint": 1.6},
-               {"pos": [13.6, -38.6, 4.2], "aim": [14.8, -33.5, 0.0], "size": [3.0, 1.5], "power": 90, "color": [0.32, 0.62, 1.0], "glint": 1.1}],
+ "warmLamps": [{"pos": [17.4, -23.6, 4.6], "aim": [16.0, -30.0, 0.0], "size": [5.0, 1.2], "power": 290, "color": [1.0, 0.46, 0.14], "glint": 2.8},
+               {"pos": [12.4, -40.2, 4.6], "aim": [14.8, -34.0, 0.0], "size": [3.0, 1.5], "power": 75, "color": [0.32, 0.62, 1.0], "glint": 1.2}],
  "streetLights": {"gain": 2.4, "sky": 1.0, "soft": 0.7, "shine": 0.05, "front": 9, "real": false}}
