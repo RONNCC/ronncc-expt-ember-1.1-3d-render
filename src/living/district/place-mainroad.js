@@ -9,6 +9,7 @@
 // start at z 2.75, so the way between them stays at least 1.8 m wide apart from people.
 import { makeKit, PICS, SW } from './place-lanes-kit.js';
 import { makeProps } from './place-lanes-props.js';
+import { WALKING } from './walking.js';
 
 const PI = Math.PI, WARM = 0xffc078, FAM = '"WingKeeSign","Noto Sans CJK TC",Arial,sans-serif';
 
@@ -161,7 +162,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.lamp(-1.2, 2.2, 2.0, WARM, 0.5, 3);
   });
   N(-9.7, () => { // wine shop: jars with red paper seals, bottles, a zinc counter
-    booth(3.5, 1.02, 0x4a352a, { back: 'jars', tone: 61, light: 0xffb868, i: 1.2 });
+    booth(3.5, 1.02, 0x4a352a, { back: WALKING ? null : 'jars', /* on foot place-shops.js puts real shelves there */ tone: 61, light: 0xffb868, i: 1.2 });
     K.box(M.matte, 0x3c2216, 0.55, 0.45, 0.8, 2.1, 0.9, 0.36); K.box(M.metal, 0xa8a698, 0.55, 0.92, 0.8, 2.2, 0.05, 0.46); for (let i = 0; i < 4; i++) K.box(M.matte, 0x5c3420, -0.22 + i * 0.52, 0.46, 0.985, 0.44, 0.66, 0.015);
     for (let i = 0; i < 7; i++) P.bottle(1.55 - (i % 4) * 0.13, 0.945, 0.7 + (i > 3 ? 0.14 : 0), [0x2c5a3a, 0x7a4a20, 0x8a9a90][i % 3], 0.28); for (let i = 0; i < 3; i++) P.bowl(-0.25 + i * 0.2, 0.945, 0.86, 0xc8ccc0, 0.055);
     const jar = (x, y, z, r) => { K.ball(M.metal, 0x5c3a22, x, y + r * 1.05, z, r, r * 1.1, r); K.cyl(M.metal, 0x4a2e1a, x, y + r * 2.05, z, r * 0.5, r * 0.3); K.box(M.matte, 0xa8341f, x, y + r * 1.15, z + r * 0.93, r * 0.8, r * 0.8, 0.02, 0, -0.1, PI / 4); K.cyl(M.matte, 0xa8482a, x, y + r * 2.25, z, r * 0.62, 0.05); };

@@ -18,6 +18,7 @@ import { GOODS, drawGoods, uvIn } from './facade-goods.js';
 import { shopParts } from './facade-shop.js';
 import { GLYPHS } from './facade-glyphs.js';
 import { shopCrew } from './facade-people.js';
+import { WALKING } from './walking.js';
 
 function rngOf(seed) {
   let a = seed >>> 0;

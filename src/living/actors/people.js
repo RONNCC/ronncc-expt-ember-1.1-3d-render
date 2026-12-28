@@ -14,6 +14,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { WALKING } from '../district/walking.js';
+import { wear, dressGeometry, person as traits, SLOT } from './people-cloth.js';
 
 const TAU = Math.PI * 2, NEAR_DIST = 13;
 const { sin, cos, sqrt, max, min, atan2, abs, exp, floor, PI } = Math;
@@ -56,7 +58,7 @@ async function readPeople(url) {
   });
   const parent = x.bones.map(([, p]) => (p ? x.bones.findIndex(([b]) => b === p) : -1));
   const looks = Object.fromEntries(x.looks.map((l) => [l.name, l]));
-  return { names: x.bones.map(([b]) => b), index: Object.fromEntries(x.bones.map(([b], i) => [b, i])), parent, looks, geo, tinted: new Map(), shapes: new Map(), material: peopleMaterial(), kinds: x.kinds };
+  return { names: x.bones.map(([b]) => b), index: Object.fromEntries(x.bones.map(([b], i) => [b, i])), parent, looks, geo, tinted: new Map(), shapes: new Map(), material: peopleMaterial(), kinds: x.kinds, draped: !!looks.office?.hairs, BufferAttribute: THREE.BufferAttribute };
 }
 
 // Wet cloth, skin, hair and leather in one material: the surface kind sits in uv.x (see KIND in build_people.py).
@@ -66,7 +68,8 @@ function peopleMaterial() {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vKind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = uv.x * 15.94;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vKind;').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       { float k = floor(vKind + 0.5);
-        roughnessFactor = k < 0.5 ? 0.55 : k < 1.5 ? 0.08 : k < 2.5 ? 0.46 : k == 6.0 ? 0.46 : k == 7.0 ? 0.38 : k == 9.0 ? 0.35 : 0.86; }`);
+        roughnessFactor = k < 0.5 ? 0.52 : k < 1.5 ? 0.08 : k < 2.5 ? 0.42 : k == 6.0 ? 0.36 : k == 7.0 ? 0.30 : k == 9.0 ? 0.35 : 0.78; }`);
+    if (WALKING) wear(s); // folds, strands, faces: seen from close by
     // a hair card is cut into strands: thin at the hairline and the tips, dense between
     s.vertexShader = s.vertexShader.replace('varying float vKind;', 'varying float vKind;\nattribute vec2 uv1;\nvarying vec2 vStrand;').replace('vKind = uv.x * 15.94;', 'vKind = uv.x * 15.94; vStrand = uv1;');
     s.fragmentShader = s.fragmentShader.replace('varying float vKind;', `varying float vKind;
@@ -112,6 +115,14 @@ function shape(pack, look, hair, face) {
   return g;
 }
 
+// The walk's soft shade and folds (people-cloth.js), worked out once per body; a haircut hangs free, so it is simply open to the light.
+function clothOf(pack, name, src) {
+  const body = pack.geo[name].userData.clothed ??= dressGeometry(pack, name, pack.looks[name.replace(/_(near|far)$/, '')]), n = src.attributes.position.count;
+  if (body.count === n) return body;
+  const a = new Uint8Array(4 * n); a.set(body.array); for (let i = body.count; i < n; i++) a[4 * i] = 215;
+  return new THREE.BufferAttribute(a, 4, true);
+}
+
 function tinted(pack, name, coat, legs, src = pack.geo[name], variant = '', skin = 0xffffff, hairTint = 0xffffff, dry = false) {
   const key = `${name}${variant}|${coat}|${legs}|${skin}|${hairTint}|${dry}`;
   if (pack.tinted.has(key)) return pack.tinted.get(key);
@@ -128,6 +139,7 @@ function tinted(pack, name, coat, legs, src = pack.geo[name], variant = '', skin
     const u = src.attributes.uv1.array.slice(); for (let i = 0; i < u.length; i += 2) if (u[i + 1] < 0.01) u[i] = 1;
     g.setAttribute('uv1', new THREE.BufferAttribute(u, 2));
   }
+  if (WALKING) g.setAttribute('clo', src.userData.clo ??= clothOf(pack, name, src));
   g.name = key;
   pack.tinted.set(key, g);
   return g;
@@ -149,13 +161,14 @@ export function createPerson(pack, { look = 'office', seed = 0.5, coat = 0x3a465
   mesh.frustumCulled = false; // culled as a whole by whoever owns the group
   group.add(mesh);
   mesh.bind(new THREE.Skeleton(bones, rest.map((r) => new THREE.Matrix4().makeTranslation(-r.x, -r.y, -r.z))), new THREE.Matrix4());
+  if (WALKING) { mesh.skeleton.computeBoneTexture(); mesh.skeleton.boneMatrices.set(traits(pack, look, seed), SLOT * 16); } // what is this person's own rides at the end of the bone texture
   const R = rest.map(() => new THREE.Quaternion()); // turn of every bone from the rest pose, in the group's frame
   const at = rest.map((r) => r.clone()); // joint positions in the group's frame
   const hips = new THREE.Vector3();
   const len = (a, b) => rest[I[a]].distanceTo(rest[I[b]]);
   const p = {
     group, mesh, bones: Object.fromEntries(pack.names.map((b, i) => [b, bones[i]])), rest: Object.fromEntries(pack.names.map((b, i) => [b, rest[i]])),
-    look, height: L.height, seed, R, at, I, hips, k: L.height / 1.7,
+    look, height: L.height, seed, R, wet(v) { if (WALKING) mesh.skeleton.boneMatrices[SLOT * 16 + 12] = v; return p; } /* 0 dry .. 1 rained on */, at, I, hips, k: L.height / 1.7,
     legLen: len('thighL', 'shinL') + len('shinL', 'footL'),
     // stride: metres per full cycle, a whole number of 1/256 of the tape's phase so the wrap stays seamless
     cadence: Math.round(256 * clamp(1.4 / (0.835 * L.height), 1, 1.6)) / 256,
@@ -207,7 +220,10 @@ function curl(p, sd, a, b, th) { // fingers close about the thumb axis
   p.R[p.I[`curlA${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, a));
   p.R[p.I[`curlB${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, a + b));
   p.R[p.I[`thumb${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, th));
+  if (WALKING && a < 1) thumbIn(p.R[p.I[`thumb${sd}`]], h, 0.62);
 }
+// An open hand at ease: the thumb lies along the fingers instead of standing off like a claw.
+export const thumbIn = (R, h, a) => R.multiply(q2.setFromAxisAngle(v3.copy(h.t).cross(h.f).normalize(), a));
 
 // Put a fist round a point with the held thing running along `up` (thumb side) and the knuckles towards `fwd`.
 export function grip(p, sd, point, up, fwd, pole) {
@@ -291,8 +307,10 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
   // under an umbrella the head is up; in the open rain it goes down and in. Now and then a look to the side, a pure function of t
   const nod = g.nod * 0.6 + (hold ? -0.03 : 0.10 * w + 0.03);
   const look = w * (0.42 * (hash(seed, 26) - 0.5) + 0.40 * sin(t * 0.43 + seed * 31) * smooth(0.35, 0.9, sin(t * 0.27 + seed * 17)));
-  p.world('neck', nod * 0.5 + 0.10 + 0.12 * old, yawC * 0.4 + glance * 0.4 * idle, -0.02 * ws * idle);
-  p.world('head', nod + 0.012 * cos(2 * a) * w, glance * idle + (hash(seed, 12) - 0.5) * 0.3 * w + look, 0.03 * ws * idle + 0.05 * (hash(seed, 21) - 0.5));
+  const wet = WALKING ? (hold ? 0.05 : 0.17) : 0; // on foot, in the rain: heads down, more so without an umbrella
+  if (wet) p.world('chest', g.lean * 1.5 * w + 0.17 * old - 0.012 * breathe + wet * 0.45, yawC, -0.022 * sin(a) * w - 0.075 * ws * idle);
+  p.world('neck', wet * 0.9 + nod * 0.5 + 0.10 + 0.12 * old, yawC * 0.4 + glance * 0.4 * idle, -0.02 * ws * idle);
+  p.world('head', wet * (1.35 - 0.6 * idle * smooth(0.1, 0.6, sin(it * 0.19 + 2))) + nod + 0.012 * cos(2 * a) * w, glance * idle + (hash(seed, 12) - 0.5) * 0.3 * w + look, 0.03 * ws * idle + 0.05 * (hash(seed, 21) - 0.5));
   const free = (s) => { // what the hand without the umbrella does: strap, pocket or just swinging
     const act = hash(seed, 22 + (s > 0 ? 1 : 0)), bag = BAG[p.look];
     if (PACK[p.look] && act < 0.42) return 'strap';
@@ -322,15 +340,21 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
     p.aim(`uarm${sd}`, `farm${sd}`, v1.set(s * abd, -cos(fwd), sin(fwd)));
     p.aim(`farm${sd}`, `hand${sd}`, v1.set(s * (abd * 0.35 - 0.05), -cos(fwd + el), sin(fwd + el)));
     R[I[`hand${sd}`]].copy(R[I[`farm${sd}`]]).premultiply(q2.setFromAxisAngle(X, -0.08));
+    if (WALKING) { // the palm turns to the thigh, the thumb ahead; forearm and hand share the turn
+      const h = p.hand[sd], H = R[I[`hand${sd}`]], f = v1.copy(h.f).applyQuaternion(H), th = v2.copy(h.t).applyQuaternion(H), to = v3.set(-s * 0.25, 0, 1); to.addScaledVector(f, -to.dot(f)).normalize();
+      const tw = clamp(atan2(v4.crossVectors(th, to).dot(f), th.dot(to)), -1.5, 1.5) * 0.85; q2.setFromAxisAngle(f, tw * 0.45); R[I[`farm${sd}`]].premultiply(q2); H.premultiply(q2.setFromAxisAngle(f, tw));
+      curl(p, sd, 0.04 + 0.16 * hash(seed, 14 + s), 0.24, 0.04); continue;
+    }
     curl(p, sd, 0.20 + 0.22 * hash(seed, 14 + s), 0.32 + 0.2 * hash(seed, 28 + s), 0.12);
   }
   const um = p.umbrella ??= { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
   if (hold) {
     const sd = hold > 0 ? 'L' : 'R', H = p.height;
     const ch = p.joint('neck', new THREE.Vector3()).sub(p.rest.neck); // travels with the chest
-    um.pos.set(hold * (0.215 + 0.025 * hash(seed, 16)) * k, (0.640 + 0.03 * hash(seed, 17)) * H, 0.205 * k).add(ch);
+    if (WALKING) um.pos.set(hold * (0.175 + 0.03 * hash(seed, 16)) * k, (0.622 + 0.02 * hash(seed, 17)) * H, 0.225 * k).add(ch); else um.pos.set(hold * (0.215 + 0.025 * hash(seed, 16)) * k, (0.640 + 0.03 * hash(seed, 17)) * H, 0.205 * k).add(ch);
     // the shaft goes up beside the cheek and back over the shoulder, never across the face; some tip it into the rain
-    const up = new THREE.Vector3(-hold * (0.05 + 0.07 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, -0.20 + 0.16 * hash(seed, 19) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize();
+    const up = WALKING ? new THREE.Vector3(-hold * (0.035 + 0.06 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, 0.05 - 0.03 * hash(seed, 19) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize()
+      : new THREE.Vector3(-hold * (0.05 + 0.07 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, -0.20 + 0.16 * hash(seed, 19) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize();
     um.quat.setFromUnitVectors(v5.set(0, 1, 0), up);
     um.scale = clamp(k, 0.86, 1);
     grip(p, sd, um.pos, up, v5.set(-hold * 0.35, 0.05, 1).clone(), pole.set(hold * 0.55, -1, -0.35).clone());
@@ -379,7 +403,7 @@ export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome =
     tube([on(0.02, -0.007), on(0.35, -0.006), on(0.7, -0.005), on(1.0, -0.003), on(1.022, -0.006)], [0.002, 0.002, 0.0017, 0.0016, 0.0022], steel, 4);
     tube([pt(s * 0.009, run, c * 0.009), on(0.47, -0.008)], 0.0017, steel, 4); // stretcher
     const b0 = V.length / 3; // sewn seam on top of the cloth
-    for (let i = 0; i <= 6; i++) for (const w of [-1, 1]) { const u = 0.03 + 0.965 * (i / 6), q = on(u, 0.0025); V.push(q.x + c * w * 0.0042, q.y, q.z - s * w * 0.0042); C.push(...black); }
+    for (let i = 0; i <= 6; i++) for (const w of [-1, 1]) { const u = 0.03 + 0.965 * (i / 6), q = on(u, 0.0025); V.push(q.x + c * w * 0.0022, q.y, q.z - s * w * 0.0022); C.push(...black); }
     for (let i = 0; i < 6; i++) { const b = b0 + 2 * i; Q.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
   }
   const frame = new THREE.BufferGeometry();

@@ -30,7 +30,7 @@ const WARM = [0.2, 0.13, 0.07], SHOPPERS = [
   { pos: [-11.55, 0.15, 53.0], yaw: -1.75, act: 'talk', warm: WARM, look: { sex: 'm', wear: 'singlet', apron: 0x4a6470 } },                                     // the fruit seller
   { pos: [-9.75, 0.15, 54.35], yaw: 1.35, act: 'talk', look: { sex: 'm', wear: 'shirt', coat: 0xd5cdb8, umbrella: 0x35353a } },                                  // two who met
   { pos: [-8.55, 0.15, 54.6], yaw: -1.8, act: 'talk', look: { sex: 'f', wear: 'dress', coat: 0x7a5a63, style: 'bob', umbrella: 0x66404a } },
-  { pos: [-22.75, 0.15, 53.0], yaw: 0.25, act: 'phone', warm: [0.1, 0.12, 0.11], look: { sex: 'm', wear: 'shirt', coat: 0x8b949c } },                            // under the awning, out of the rain
+  { pos: [-13.0, 0.15, 54.35], yaw: 2.3, act: 'phone', warm: [0.1, 0.12, 0.11], look: { sex: 'm', wear: 'shirt', coat: 0x8b949c } },                            // waiting for the second house
   { pos: [-19.35, 0.15, 54.5], yaw: 2.9, act: 'umbrella', look: { sex: 'f', wear: 'shirt', style: 'bun', coat: 0x46595a, umbrella: 0xaba38c } },                 // mother and child, looking in
   { pos: [-18.85, 0.15, 54.36], yaw: 3.05, act: 'stand', look: { h: 0.74 } },
   { pos: [-24.6, 0.15, 55.25], yaw: Math.PI / 2, act: 'carry', load: 'box', path: [[-24.6, 55.25], [-6.4, 55.25]], look: { sex: 'm', headwear: 'cap' } },        // a delivery
@@ -46,10 +46,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const dim = glow(0x2b4448, 1.0), teal = glow(0x4f9a90, 0.55), warm = glow(0xd68a3a, 0.55), amber = glow(0xffb14a, 1.4), off = std(0x0a1214, { roughness: 0.3 });
 
   // ---------- facade wall: two slightly different bays so it does not read as one slab ----------
-  box(wallA, CX - 3.8, 5.0, Z + 0.1, 7.6, 10, 0.3);
-  box(wallB, CX + 4.4, 5.0, Z + 0.1, 8.8, 10, 0.3);
+  const low = WALKING ? 2.6 : 0; // on foot the ground floors are place-shops.js's, with depth behind them
+  box(wallA, CX - 3.8, (10 + low) / 2, Z + 0.1, 7.6, 10 - low, 0.3);
+  box(wallB, CX + 4.4, (10 + low) / 2, Z + 0.1, 8.8, 10 - low, 0.3);
   for (const y of [3.02, 5.05, 7.15]) box(ledge, CX + 0.3, y, Z + 0.32, 16.2, 0.09, 0.16);
-  for (const x of [-7.5, -3.2, -0.05, 2.55, 5.85, 8.7]) box(wallB, CX + x, 5.2, Z + 0.33, 0.16, 9.6, 0.18);
+  for (const x of [-7.5, -3.2, -0.05, 2.55, 5.85, 8.7]) box(wallB, CX + x, WALKING ? 6.5 : 5.2, Z + 0.33, 0.16, WALKING ? 7 : 9.6, 0.18);
 
   // ---------- upper windows: frames + mullions; lit ones teal or warm, some with blinds ----------
   const zw = Z + 0.26;
@@ -101,19 +102,20 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); group.add(m);
     if (hc !== undefined) bloom(x, y, z + 0.06, w * 1.6 + 1.2, h * 1.25 + 1.0, hc, ho);
   };
-  const up = WALKING ? 0.32 : 0, over = WALKING ? 2.72 : 0; // on foot the awnings hang above people's heads, and the boards above the awnings
+  const up = 0, over = WALKING ? 2.72 : 0; // on foot the awnings hang above people's heads, and the boards above the awnings
   // grocer fascia: amber characters on a dark board
-  sign('廣發辦館', CX - 1.2, over || 2.45, Z + 0.5, 2.75, 0.56, '#f4b84a', '#15130e', { k: 1.0, halo: 0xffa030, ho: 0.08 });
-  sign('KWONG FAT', CX + 0.62, over || 2.45, Z + 0.5, 0.86, 0.3, '#f4b84a', '#15130e', { k: 1.0 });
+  sign('廣發辦館', CX - (WALKING ? 1.95 : 1.2), over || 2.45, Z + 0.5, 2.75, 0.56, '#f4b84a', '#15130e', { k: 1.0, halo: 0xffa030, ho: 0.08 });
+  if (!WALKING) sign('KWONG FAT', CX + 0.62, 2.45, Z + 0.5, 0.86, 0.3, '#f4b84a', '#15130e', { k: 1.0 });
   // cinema: cream lightbox with a row of bulbs under it
-  sign('星輝戲院', CX + 2.03, 2.52, Z + 0.95, 1.55, 0.42, '#8c2a12', '#fff0cc', { k: 1.25, halo: 0xffc070, ho: 0.22 });
-  sign('CINEMA', CX + 3.12, 2.52, Z + 0.95, 0.6, 0.42, '#8c2a12', '#fff0cc', { k: 1.25 });
-  for (let x = 1.3; x < 3.45; x += 0.17) box(amber, CX + x, 2.24, Z + 1.0, 0.055, 0.055, 0.055);
+  const cy = WALKING ? 2.63 : 2.52, cz = WALKING ? 1.58 : 0.95; // on foot they hang on the edge of a real canopy
+  sign('星輝戲院', CX + (WALKING ? 2.9 : 2.03), cy, Z + cz, 1.55, 0.42, '#8c2a12', '#fff0cc', { k: 1.25, halo: 0xffc070, ho: 0.22 });
+  if (!WALKING) sign('CINEMA', CX + 3.12, 2.52, Z + 0.95, 0.6, 0.42, '#8c2a12', '#fff0cc', { k: 1.25 });
+  if (!WALKING) for (let x = 1.3; x < 3.45; x += 0.17) box(amber, CX + x, 2.24, Z + 1.0, 0.055, 0.055, 0.055);
   // tall blade: white lightbox, green characters, English foot board
   sign('廣發辦館', CX - 0.1, 4.75, Z + 1.05, 0.55, 2.55, '#0f6a3c', '#e9f6ea', { vertical: true, k: 1.15, halo: 0xbfffdc, ho: 0.3 });
   sign('KWONG FAT', CX - 0.1, 3.28, Z + 1.05, 0.55, 0.3, '#e9f6ea', '#0f5a36', { k: 0.9 });
   // red neon blade
-  sign('星輝戲院', CX + 4.1, 4.5, Z + 1.1, 0.74, 2.8, '#ff2c14', '#3c0302', { vertical: true, k: 1.6, halo: 0xff1a06, ho: 0.7 });
+  sign('星輝戲院', CX + 4.1, 4.5, Z + 1.1, 0.74, 2.8, '#ff2c14', '#3c0302', { vertical: true, k: 2.1, halo: 0xff1a06, ho: 0.85 });
   sign('CINEMA', CX + 4.1, 2.92, Z + 1.12, 0.74, 0.26, '#ffffff', '#8a0f06', { k: 1.1 });
   // white hardware blade and green foot
   sign('日昌五金', CX + 4.86, 4.15, Z + 0.95, 0.4, 2.0, '#8c1f10', '#efeee2', { vertical: true, k: 1.0, halo: 0xfff6e0, ho: 0.07 });
@@ -124,30 +126,25 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // ---------- ground floor: awnings, dim shop mouths, door lights ----------
   const awn = std(0x17302e, { roughness: 0.9 });
-  for (const [x, w, y, m] of [[-4.9, 3.2, 1.98, awn], [-1.25, 3.3, 1.96, awn], [5.2, 2.6, 2.0, std(0x2c2420)]]) {
+  if (!WALKING) for (const [x, w, y, m] of [[-4.9, 3.2, 1.98, awn], [-1.25, 3.3, 1.96, awn], [5.2, 2.6, 2.0, std(0x2c2420)]]) {
     const a = box(m, CX + x, y + up, Z + 0.8, w, 0.06, 1.05); a.rotation.x = 0.28;
     box(m, CX + x, y + up - 0.24, Z + 1.3, w, 0.18, 0.03);
   }
   const mouth = glow(0x8a5a2a, 0.6), mouthCool = glow(0x2e5456, 0.7);
   for (const [x, w, m] of [[-5.2, 2.2, mouthCool], [-2.5, 1.9, mouth], [-0.45, 1.7, mouthCool], [2.2, 2.3, mouth], [5.0, 2.1, mouthCool], [7.4, 1.8, mouth]]) {
+    if (WALKING) { for (let i = 0; i < 6; i++) { r(); r(); r(); r(); } continue; }
     box(m, CX + x, 0.95, Z + 0.27, w, 1.9, 0.03);
     for (let i = 0; i < 6; i++) box(std(0x141a1a), CX + x - w / 2 + 0.2 + r() * (w - 0.4), 0.25 + r() * 0.9, Z + 0.34, 0.12 + r() * 0.22, 0.2 + r() * 0.5, 0.1); // stock
   }
-  if (WALKING) { // shelves of tins, bottles and packets in the shop mouths, on a random stream of their own
-    const q = rng32(seed ^ 0x51f3), board = std(0x3a2a1c), goods = [0xa8782c, 0x7a3028, 0x3a5f50, 0xb8a880, 0x46606c, 0x6a4a30].map((c) => glow(c, 0.42, c));
-    for (const [x, w] of [[-5.2, 2.2], [-2.5, 1.9], [-0.45, 1.7], [2.2, 2.3], [5.0, 2.1], [7.4, 1.8]]) if (x !== 2.2) for (let y = 0.62; y < 1.75; y += 0.36) {
-      box(board, CX + x, y, Z + 0.36, w - 0.06, 0.03, 0.16);
-      for (let u = -w / 2 + 0.08; u < w / 2 - 0.1;) { const n = 1 + Math.floor(q() * 5), a = 0.05 + q() * 0.07, h = 0.1 + q() * 0.17, m = goods[Math.floor(q() * goods.length)]; for (let i = 0; i < n && u < w / 2 - 0.1; i++, u += a + 0.012) box(m, CX + x + u + a / 2, y + 0.015 + h / 2, Z + 0.36, a, h, 0.1); u += 0.03 + q() * 0.08; }
-    }
-  }
+  if (!WALKING) {
   for (const x of [0.72, 3.62]) box(amber, CX + x, 1.35, Z + 0.55, 0.075, 1.2, 0.06);
   sign('售票處', CX + 2.1, 1.82, Z + 0.45, 0.6, 0.2, '#ffd0b0', '#7a1408', { k: 0.9 });
   for (const x of [1.45, 2.95]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), amber); m.position.set(CX + x, 1.55, Z + 0.4); group.add(m); }
-
   for (const x of [-6.3, -3.55, -1.4, 0.45, 3.95, 6.45]) box(wallB, CX + x, 1.15, Z + 0.5, 0.3, 2.3, 0.3); // piers between shops
   for (const [x, y, c] of [[-2.9, 1.5, 0xffb060], [-1.9, 1.62, 0x7fe0c8], [0.1, 1.45, 0xffd9a0], [4.5, 1.55, 0x9fe8d8], [5.7, 1.4, 0xff9a50], [-5.6, 1.5, 0xffc070]]) {
     box(glow(c, 0.9), CX + x, y, Z + 0.36, 0.5 + r() * 0.4, 0.1, 0.03); // shop strip lights
   }
+  } else for (let i = 0; i < 6; i++) r();
 
   // ---------- shoppers under umbrellas on the pavement ----------
   const cyl = (mat, x, y, z, r0, r1, h) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10), mat); m.position.set(x, y, z); group.add(m); return m; };

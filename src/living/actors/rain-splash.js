@@ -6,6 +6,7 @@ import { lampSites } from '../district/streetlights.js';
 import { WET_GLSL } from './wet-ground.js';
 import { lampSites as quayLamps } from '../district/harbour.js';
 import { WALKING } from '../district/walking.js';
+import { createFastSplashes } from './rain-splash-walk.js';
 
 export const RAIN = {
   cell: 0.25, slots: 3,         // m; one big drop (slot 0, leaves a ring) and two small ones per cell and period
@@ -37,9 +38,11 @@ export function impact(i, j, k, t, rain, out = []) {
 // ---------- light on the ground: what makes a splash visible ----------
 
 // Mean linear colour of a canvas texture: a neon sign lights the road with its own colour.
+const means = new WeakMap();
 function meanColour(THREE, tex) {
   const cv = tex?.image;
   if (!cv?.getContext) return [1, 1, 1];
+  if (means.has(tex)) return means.get(tex); // reading a picture back is slow, and many signs share one
   const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, c = new THREE.Color(), s = [0, 0, 0];
   const step = 4 * Math.max(1, Math.floor(d.length / 6000));
   let n = 0;
@@ -47,7 +50,7 @@ function meanColour(THREE, tex) {
     c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace);
     s[0] += c.r; s[1] += c.g; s[2] += c.b;
   }
-  return s.map((v) => v / n);
+  means.set(tex, s.map((v) => v / n)); return means.get(tex);
 }
 // Everything emissive in the fixed world, gathered into 2 m clumps, plus its point lights:
 // [{p, n: facing or null (all round), e: rgb radiance x m2, lo, hi: the box it fills}]
@@ -126,7 +129,7 @@ export function lightAt(g, x, z, out) {
 // lit(x, z, out): irradiance there; open(x, z): false under an umbrella or a car. Shape 0 = soft blob, 1..2 = crown
 // from the side .. from above.
 // typed: plain arrays start out as whole numbers each frame, and writing fractions into them is slow
-const SCRATCH_E = new Float64Array(3), KEPT = new Float64Array(3), SCRATCH_Q = new Float64Array(5);
+const SCRATCH_E = new Float64Array(3), SCRATCH_Q = new Float64Array(5);
 export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) {
   const { cell, slots, near, far, end, ringLife, ringR, crownLife, dropV, shutter } = RAIN;
   const e = SCRATCH_E, q = SCRATCH_Q;
@@ -331,24 +334,10 @@ export function createSplashes(THREE, district, cover) {
   const U = { uP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uE: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uSky: { value: new THREE.Vector3() } };
   const quads = mesh('splashes', QUAD_VS, QUAD_FS, {}, { iPos: dyn(B.pos, 3), iU: dyn(B.u, 3), iV: dyn(B.v, 3), iCol: dyn(B.col, 4) });
   const rings = mesh('ripples', RING_VS, ringFS(), {}, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3), iL: new THREE.InterleavedBufferAttribute(ringBuf, 3, 5) });
-  let fine = null, canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
+  let canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
   const amb = new Float64Array(3), camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
-  let last = -1; const kept = KEPT, cars = [], brollies = []; // one pair of functions for all frames, so that they can be inlined
-  const lit = WALKING ? (x, z, out) => { // the same light, looked up by quarter metres (worked out once each): it only changes over metres
-    const i = Math.floor((x - LIGHT.x0) * 4), j = Math.floor((z - LIGHT.z0) * 4);
-    if (i < 0 || j < 0 || i >= LIGHT.nx * 4 || j >= LIGHT.nz * 4) { lightAt(light, x, z, out); last = -1; }
-    else {
-      fine ??= new Float32Array(LIGHT.nx * LIGHT.nz * 48).fill(-1); const o = (j * LIGHT.nx * 4 + i) * 3;
-      if (o === last) { out[0] = kept[0]; out[1] = kept[1]; out[2] = kept[2]; return out; } // the drops of one cell come one after the other
-      last = o;
-      if (fine[o] < 0) { lightAt(light, LIGHT.x0 + (i + 0.5) / 4, LIGHT.z0 + (j + 0.5) / 4, out); fine[o] = out[0]; fine[o + 1] = out[1]; fine[o + 2] = out[2]; }
-      out[0] = fine[o]; out[1] = fine[o + 1]; out[2] = fine[o + 2];
-    }
-    for (let c = 0; c < cars.length; c++) beamAt(cars[c], x, z, out);
-    out[0] = (out[0] + amb[0]) * 0.13; out[1] = (out[1] + amb[1]) * 0.13; out[2] = (out[2] + amb[2]) * 0.13;
-    kept[0] = out[0]; kept[1] = out[1]; kept[2] = out[2];
-    return out;
-  } : (x, z, out) => {
+  const top = [], spare = [], cars = [], brollies = [], fast = WALKING ? createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR }) : null;
+  const lit = (x, z, out) => {
     lightAt(light, x, z, out);
     for (const c of cars) beamAt(c, x, z, out);
     for (let i = 0; i < 3; i++) out[i] = (out[i] + amb[i]) * 0.13; // share of the light a sheet of spray throws back
@@ -373,29 +362,31 @@ export function createSplashes(THREE, district, cover) {
         camAt.r = [e[0], e[1], e[2]]; camAt.u = [e[4], e[5], e[6]]; camAt.f = [-e[8], -e[9], -e[10]]; camAt.p = [e[12], e[13], e[14]];
         camAt.ty = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / cam.zoom; camAt.tx = camAt.ty * cam.aspect; camAt.px = 2 * camAt.ty / 640;
       }
-      cars.length = brollies.length = 0;
+      cars.length = brollies.length = 0; fast?.clear();
       for (const s of stateMap?.values?.() ?? []) {
         if (s.kind !== 'car' && s.kind !== 'tram' && !(s.kind === 'ped' && s.a[2] > 0.5)) continue;
         const [x, , z] = s.pos, [qx, qy, qz, qw] = s.quat;
-        if (WALKING && (x - camAt.p[0]) ** 2 + (z - camAt.p[2]) ** 2 > 7744) continue; // 88 m: neither roof nor beam reaches the splashes
-        if (s.kind === 'ped') brollies.push(x, z);
+        if (fast) { // 95 m: neither roof nor beam reaches the splashes
+          if ((x - camAt.p[0]) ** 2 + (z - camAt.p[2]) ** 2 > 9025) continue;
+          if (s.kind === 'ped') fast.brolly(x, z); else fast.car(x, z, 1 - 2 * (qy * qy + qz * qz), 2 * (qx * qz - qw * qy), s.kind === 'tram' ? 11 : 4.7, s.kind === 'tram' ? 2.4 : 1.8);
+        } else if (s.kind === 'ped') brollies.push(x, z);
         else cars.push({ x, z, dx: 1 - 2 * (qy * qy + qz * qz), dz: 2 * (qx * qz - qw * qy), len: s.kind === 'tram' ? 11 : 4.7, wid: s.kind === 'tram' ? 2.4 : 1.8 });
       }
-      last = -1;
       if (canopy === undefined || (canopy && !canopy.parent)) {
         canopy = root.getObjectByName('ped_umbrella') ?? null;
         cloth = canopy && { shape: canopyShape(canopy.geometry) };
       }
       if (cloth) { cloth.matrices = canopy.instanceMatrix.array; cloth.count = canopy.count; }
-      buildSplashes(B, camAt, t, rain, cover, lit, open, cloth);
+      if (fast) fast.build(camAt, t, rain, amb, cloth, cam?.userData.hidden); else buildSplashes(B, camAt, t, rain, cover, lit, open, cloth);
       quads.geometry.instanceCount = B.n; rings.geometry.instanceCount = B.rings;
       for (const k of ['iPos', 'iU', 'iV', 'iCol']) { const a = quads.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, B.n * a.itemSize); a.needsUpdate = true; }
       ringBuf.clearUpdateRanges(); ringBuf.addUpdateRange(0, B.rings * 8); ringBuf.needsUpdate = true;
       // the lamps that matter most to the ground ahead
       const fx = camAt.p[0] + camAt.f[0] * 5, fz = camAt.p[2] + camAt.f[2] * 5;
       const w = ({ p, e }) => (e[0] + e[1] + e[2]) / ((p[0] - fx) ** 2 + p[1] ** 2 + (p[2] - fz) ** 2 + 1);
-      const top = []; // short insertion sort: no garbage per frame worth naming
-      for (const l of list) { const s = w(l); let i = top.length; if (i === LAMPS && s <= top[i - 1][0]) continue; if (i < LAMPS) top.push(null); else i--; for (; i > 0 && top[i - 1][0] < s; i--) top[i] = top[i - 1]; top[i] = [s, l]; }
+      top.length = 0; // short insertion sort in place
+      for (const l of list) { const s = w(l); let i = top.length; if (i === LAMPS && s <= top[i - 1][0]) continue; const o = i < LAMPS ? (spare[i] ??= [0, null]) : top[--i]; o[0] = s; o[1] = l; for (; i > 0 && top[i - 1][0] < s; i--) top[i] = top[i - 1]; top[i] = o; }
+      for (let i = 0; i < top.length; i++) spare[i] = top[i];
       for (let i = 0; i < LAMPS; i++) { const l = top[i]?.[1]; U.uP.value[i].set(...(l ? l.p : [0, 1e3, 0]), 0); U.uE.value[i].set(...(l ? l.e : [0, 0, 0])); }
       U.uSky.value.set(...amb).multiplyScalar(1 / Math.PI);
     },

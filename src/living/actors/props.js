@@ -4,7 +4,7 @@
 // own kinematic colliders in sim.physics (L4); no proxies needed.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { textMat, signText } from '../district/crossing.js';
-import { WALKING } from '../district/walking.js';
+import { SHADED } from '../district/walking.js';
 import { paintUnder } from '../walk-merge.js';
 
 export const TYPES = ['cone', 'bin', 'box', 'crate', 'sign', 'sheet'];
@@ -206,7 +206,7 @@ function createStock(THREE, group) {
 
 export function createView(THREE) {
   const group = new THREE.Group(); group.name = 'props';
-  const meshes = new Map(), stock = WALKING ? createStock(THREE, group) : null, put = new Map();
+  const meshes = new Map(), stock = SHADED ? createStock(THREE, group) : null, put = new Map();
   return {
     group, meshes,
     apply(stateMap, t = 0, cam = null) {
