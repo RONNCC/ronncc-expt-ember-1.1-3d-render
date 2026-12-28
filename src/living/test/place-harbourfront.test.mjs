@@ -18,7 +18,8 @@ world.solids = solidsFor(world); // as the walk has it
 // every triangle of the place in world space (instances expanded), one flat array per mesh
 function* meshes() {
   const m = new THREE.Matrix4(), v = new THREE.Vector3();
-  const list = []; place.group.traverse((o) => { if (o.isMesh) list.push(o); });
+  // the wet-ground streaks are placed by their shader, flat on the paving, and are gone above eye height
+  const list = []; place.group.traverse((o) => { if (o.isMesh && !o.name.endsWith('.streaks')) list.push(o); });
   for (const o of list) for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
     if (o.isInstancedMesh) { o.getMatrixAt(i, m); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
     const p = o.geometry.attributes.position, out = new Float32Array(p.count * 3);

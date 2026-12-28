@@ -6,19 +6,28 @@ import { PICS, SW } from './place-lanes-kit.js';
 const PI = Math.PI;
 export function buildAlley(K, P) {
   const { M, rnd, C } = K;
-  // Skins over the two building sides (their own doors and windows are flat); 0.2 m proud, up to the string course.
+  // Skins over the two building sides (their own doors and windows are flat); 0.2 m proud, up to the string course. Each side is
+  // four or five house fronts, each limewashed its own colour over a painted dado, with real doorways let into the skin.
   const W = 36.2, E = 39.8;
-  for (const [x, ry, c] of [[W, PI / 2, 0xb8b09a], [E, -PI / 2, 0x8f9c90]]) {
-    K.sheet(M.plaster, c, x, SW + 1.68, 6, 32, 3.36, ry);
-    const s = Math.sign(Math.sin(ry));
+  const FRONTS = [[22, 0xa9a08a, 0x5c6a5e], [17.55, 0xb3ab98, 0x6a5a48], [10.2, 0x95a094, 0x4e5f5c], [1.0, 0xaa9478, 0x6b5a4c], [-5.6, 0xa3a290, 0x55605a], [-10, 0, 0]];
+  const FRONTE = [[22, 0x8d9a90, 0x4c5c58], [17.4, 0xa8a48c, 0x5f6a5c], [12.2, 0x9c9282, 0x5a4c42], [8.0, 0x8b9890, 0x475855], [-2.1, 0xa39a80, 0x64584a], [-10, 0, 0]];
+  const HOLEW = [[13.6, 0.95], [4.42, 0.86], [-3.6, 1.0]], HOLEE = [[18.1, 0.9], [12.75, 0.84], [8.78, 0.86], [4.7, 0.85]]; // z of the doorway, its width
+  for (const [x, ry, fronts, holes] of [[W, PI / 2, FRONTS, HOLEW], [E, -PI / 2, FRONTE, HOLEE]]) {
+    const s = Math.sign(Math.sin(ry)), H = 3.36, DADO = 1.18, DOOR = 2.27;
+    const skin = (c, z0, z1, y0, y1) => { if (z0 - z1 > 0.02) K.sheet(M.plaster, c, x, SW + (y0 + y1) / 2, (z0 + z1) / 2, z0 - z1, y1 - y0, ry, 0, 0.4); };
+    for (let i = 0; i + 1 < fronts.length; i++) {
+      const [z0, wall, dado] = fronts[i], z1 = fronts[i + 1][0], cut = holes.filter(([z]) => z < z0 && z > z1).sort((a, b) => b[0] - a[0]);
+      let z = z0; for (const [hz, hw] of [...cut, [null, 0]]) { const e = hz === null ? z1 : hz + hw / 2; skin(dado, z, e, 0, DADO); K.box(M.matte, 0x2c332e, x + s * 0.002, SW + DADO, (z + e) / 2, 0.006, 0.035, z - e); skin(wall, z, e, DADO, hz === null && !cut.length ? H : DOOR); if (hz !== null) z = hz - hw / 2; }
+      if (cut.length) skin(wall, z0, z1, DOOR, H);
+      if (i) K.box(M.stone, 0x7a786c, x + s * 0.03, SW + 1.68, z0, 0.1, 3.36, 0.2);           // party wall
+    }
     K.box(M.stone, 0x8a887c, x - s * 0.1, SW + 3.42, 6, 0.3, 0.14, 32);              // ledge closing the top of the skin
+    K.box(M.stone, 0x5f5e54, x + s * 0.02, SW + 0.07, 6, 0.06, 0.14, 32);           // kerb at the foot
     for (const z of [22, -10]) K.box(M.stone, 0x9a988a, x - s * 0.08, 1.75, z + (z > 0 ? -0.12 : 0.12), 0.34, 3.5, 0.3);
     K.colliders.push({ type: 'box', center: [x - s * 0.1, 1.7, 6], half: [0.1, 1.7, 16], rotY: 0 });
   }
   K.sheet(M.setts, 0x7c8488, 38, SW + 0.008, 1, 3.98, 42, 0, -PI / 2, 0.5);           // wet setts, end to end
   K.box(M.metal, 0x2c3234, 38.0, SW + 0.012, 1, 0.09, 0.006, 41.6);                   // gutter down the middle
-  for (const [x, z, a, b] of [[37.3, 18.3, 0.5, 0.9], [38.2, 12.2, 0.6, 0.5], [37.1, 7.6, 0.45, 0.8], [37.7, 0.4, 0.6, 1.0], [37.2, -6.2, 0.5, 0.8], [38.4, -8.8, 0.7, 0.6], [37.8, -15, 0.8, 1.2]])
-    P.puddle(x, SW + 0.016, z, a, b);
 
   const west = (z, fn) => K.frame(W, z, PI / 2, fn), east = (z, fn) => K.frame(E, z, -PI / 2, fn);
 
@@ -32,17 +41,18 @@ export function buildAlley(K, P) {
   // ---- west wall, south to north ----
   west(19.4, () => { P.shutter(0, 0, 1.9, 2.2, 0x55706a); P.posters(1.35, 1.6, 0, 2); K.sign('押店', { x: -1.5, y: 2.75, z: 0.55, w: 0.6, h: 1.1, ry: PI / 2, kind: 'neon', fg: '#ff6a4a', both: true }); K.rod(M.metal, 0x22282a, [-1.5, 3.35, 0], [-1.5, 3.35, 0.9], 0.02); });
   west(16.4, () => { P.meters(0.9, 1.75, 0); P.pipe(1.75, 0, 3.3); P.pot(-0.2, 0, 0.2); P.pot(-0.55, 0, 0.2, 0.1, 0x5a7a40); P.pot(0.15, 0, 0.18, 0.1); P.bucket(-1.0, 0, 0.22); });
-  west(13.6, () => { P.litDoor(0, 0, { id: 0, bead: true }); K.solid(0, 0.22, 0.62, 0.22, 0.13); });
+  west(13.6, () => { P.litDoor(0, 0, { id: 0, bead: true, deep: 0.17 }); K.solid(0, 0.22, 0.62, 0.22, 0.13); });
   west(11.2, () => { // household shrine: a small red glow at the foot of the wall
     K.box(M.matte, 0x7a2018, 0, 0.3, 0.12, 0.42, 0.56, 0.24); K.box(M.glow, C(0xff7a40).multiplyScalar(0.8), 0, 0.3, 0.235, 0.3, 0.36, 0.012); K.sign('平安', { x: 0, y: 0.72, z: 0.1, w: 0.44, h: 0.2, fg: '#f0c860', bg: '#7e1d18', d: 0.03 });
     for (const e of [-0.06, 0, 0.06]) K.rod(M.matte, 0xb87848, [e, 0.12, 0.27], [e, 0.32, 0.27], 0.004); K.steam(0, 0.32, 0.27, 3, 0.12, 0.9, 0x9a968c, 0.16);
     K.lamp(0, 0.3, 0.45, 0xff5a30, 0.6, 2.4); K.pool(0, 0.03, 0.5, 1.3, 1.1, 0xff5a30, 0.3); P.pipe(1.0, 0, 3.3, 0.08, 0.04, 0x5c4c40); P.hpipe(-1.4, 1.0, 2.6);
   });
   west(8.3, () => { P.window(0, 1.75, 0, 1.1, 1.1, { id: 1, lit: 0.75 }); P.crate(0.15, 0, 0.26, 0.6, 0.34, 0.4); P.crate(0.1, 0.34, 0.25, 0.56, 0.32, 0.38, 0.1); K.solid(0.12, 0.25, 0.34, 0.24, 0.7); });
-  west(5.6, () => { P.posters(-0.7, 1.55, 0, 3); P.hpipe(-2, 2, 2.75, 0.09, 0.045, 0x4a5450); P.hpipe(-2, 2, 2.62, 0.09, 0.03, 0x6a5040); P.pipe(1.6, 0, 3.3, 0.09, 0.07, 0x2e3634); });
+  west(5.6, () => { P.posters(-0.7, 1.55, 0, 3); P.hpipe(-2, 2, 2.75, 0.09, 0.045, 0x4a5450); P.hpipe(-2, 2, 2.62, 0.09, 0.03, 0x6a5040); P.pipe(1.82, 0, 3.3, 0.09, 0.07, 0x2e3634); });
+  west(4.42, () => { P.recess(0, 0.86, 2.15, 0x4a3a2c); K.sign('五', { x: 0.62, y: 1.75, z: 0.03, w: 0.18, h: 0.2, fg: '#e8dcc0', bg: '#2c4a40', d: 0.02 }); });
   west(2.6, () => { P.shutter(0, 0, 1.7, 2.2, 0x6c6a58, 0.0); K.sign('廣生米酒', { x: 0, y: 2.72, z: 0.14, w: 1.8, h: 0.44, fg: '#e8dcc0', bg: '#2c4a40' }); K.bulb(0, 3.05, 0.4, { i: 0.7 }); K.rod(M.metal, 0x22282a, [0, 3.15, 0], [0, 3.15, 0.4], 0.012); });
   west(-0.6, () => { for (let i = 0; i < 3; i++) P.basket(-0.5 + i * 0.5, 0, 0.27, 0.22, 0.26); P.basket(-0.25, 0.27, 0.27, 0.2, 0.24); K.rod(M.matte, 0x8a7448, [0.95, 0, 0.3], [1.0, 1.5, 0.03], 0.014); K.cyl(M.matte, 0x9a8450, 0.94, 0.14, 0.3, 0.11, 0.3, 0.1, 0, 'cone'); P.window(0, 2.0, 0, 0.9, 0.8, { id: 2, lit: 0.45 }); K.solid(0, 0.26, 0.75, 0.24, 0.5); });
-  west(-3.6, () => { P.litDoor(0, 0, { id: 1, w: 1.0, c: 0xffa850 }); K.solid(0, 0.22, 0.65, 0.22, 0.13); P.cat(0.62, 0.0, 0.5, 0.5, 0x2a2622); K.person(-0.22, 0.42, 0, 'sit', { coat: 0x7a8a78, pants: 0x2c2c30, hair: 0x8a8a88, h: 0.93 }, { seat: 0.16 }); K.solid(-0.22, 0.45, 0.25, 0.28, 0.9); P.pot(1.0, 0, 0.25, 0.14); });
+  west(-3.6, () => { P.litDoor(0, 0, { id: 1, w: 1.0, c: 0xffa850, deep: 0.17, bead: true }); K.solid(0, 0.22, 0.65, 0.22, 0.13); P.cat(0.62, 0.0, 0.5, 0.5, 0x2a2622); K.person(-0.22, 0.42, 0, 'sit', { coat: 0x7a8a78, pants: 0x2c2c30, hair: 0x8a8a88, h: 0.93 }, { seat: 0.16 }); K.solid(-0.22, 0.45, 0.25, 0.28, 0.9); P.pot(1.0, 0, 0.25, 0.14); });
   west(-6.4, () => { P.meters(-0.4, 1.6, 0); P.pipe(0.6, 0, 3.3, 0.09, 0.06); P.pipe(0.78, 0, 3.3, 0.07, 0.035, 0x6a4a38); P.sack(-0.5, 0, 0.28); P.sack(-0.95, 0, 0.27, 0x8c8468); P.sack(-0.7, 0.34, 0.26, 0x9a8e70, 0.2); K.solid(-0.72, 0.27, 0.45, 0.25, 0.7); });
   west(-8.8, () => { K.sign('海記', { x: 0, y: 2.5, z: 0.5, w: 0.55, h: 1.0, ry: PI / 2, kind: 'neon', fg: '#58c8dc', both: true }); K.rod(M.metal, 0x22282a, [0, 3.05, 0], [0, 3.05, 0.85], 0.02); P.window(-0.2, 1.65, 0, 0.8, 0.9, { id: 3, lit: 0.6 }); });
 
@@ -79,9 +89,12 @@ export function buildAlley(K, P) {
     K.rod(M.metal, 0x22282a, [0.1, 2.35, 0], [0.1, 2.35, 0.55], 0.014); K.bulb(0.1, 2.2, 0.55, { shade: 0x2f4a42, i: 1.0 }); K.pool(0.1, 0.03, 0.7, 2.4, 2.0, 0xffb860, 0.3); K.pool(0.1, 1.5, 0.09, 2.6, 2.0, 0xffc080, 0.12, 0, 0);
   });
 
+  east(12.75, () => { P.recess(0, 0.84, 2.15, 0x5a2e24); K.sign('陳', { x: -0.6, y: 1.75, z: 0.03, w: 0.18, h: 0.22, fg: '#f0d890', bg: '#7e1d18', d: 0.02 }); });
+  east(8.78, () => { P.recess(0, 0.86, 2.15, 0x33505a); P.pipe(-0.66, 0, 3.3, 0.07, 0.045, 0x54483c); });
+
   // ---- mahjong under a lamp ----
   east(6.4, () => {
-    P.tinRoof(0, 2.95, 0, 3.0, 1.5, 0x6a5a4c); P.litDoor(-1.7, 0, { id: 2, w: 0.85, lamp: false, bead: true });
+    P.tinRoof(0, 2.95, 0, 3.0, 1.5, 0x6a5a4c); P.litDoor(-1.7, 0, { id: 2, w: 0.85, lamp: false, bead: true, deep: 0.17 });
     const x = 0.25, z = 0.93; P.table(x, z, 0.78, 0.78, 0.7, 0x5a3c24, 0x2f6a4c);
     for (let k = 0; k < 4; k++) K.frame(x, z, k * PI / 2, () => { for (let i = 0; i < 8; i++) if (rnd() < 0.9) K.box(M.metal, 0xe8e2cc, -0.2 + i * 0.05, 0.725, 0.3, 0.04, 0.05, 0.028); for (let i = 0; i < 7; i++) K.box(M.metal, i % 3 ? 0xe8e2cc : 0x3c7a5c, -0.18 + rnd() * 0.36, 0.71, 0.02 + rnd() * 0.17, 0.045, 0.02, 0.034, rnd() * 3); }, 0);
     P.bowl(x + 0.3, 0.7, z - 0.3); P.bowl(x - 0.31, 0.7, z + 0.3);
@@ -119,7 +132,7 @@ export function buildAlley(K, P) {
     P.window(0, 2.15, 0, 1.2, 0.8, { id: 0, lit: 0.55, cage: false });
   });
   east(-6.6, () => { P.shutter(0.1, 0, 1.9, 2.25, 0x4c5c66, 0.55); K.pic('shelves1', PICS.shelves(41), 200, 200, 0.1, 0.62, 0.03, 1.8, 1.0, 0, { dim: 0.8, flat: 0xc08a50 }); K.lamp(0.1, 0.7, 0.6, 0xffb060, 0.8, 3.6); K.pool(0.1, 0.03, 0.8, 2.8, 2.2, 0xffb060, 0.3); K.streak(0.1, 0.8, 0.1, 0xffb060, 1.2, 0.3); P.bicycle(-0.5, 0.42, 0.08, 0x243c38); K.solid(-0.5, 0.42, 0.85, 0.24, 1); K.sign('永泰行', { x: 0.1, y: 2.86, z: 0.14, w: 1.7, h: 0.42, fg: '#efe3c8', bg: '#2a3a4a' }); K.person(1.25, 0.5, 0.6, 'crouch', { coat: 0x5a6058, pants: 0x2a2826, hair: 0x181614 }); K.solid(1.25, 0.5, 0.26, 0.26, 1); P.sack(1.65, 0, 0.32, 0xa89a78, 0.26); });
-  east(18.3, () => { P.litDoor(-0.2, 0, { id: 3, w: 0.9, c: 0xffc080 }); P.pipe(1.0, 0, 3.3, 0.09, 0.07); P.pot(0.75, 0, 0.3); K.person(-0.9, 0.42, 0.5, 'smoke', { coat: 0x46524e, pants: 0x26282c, hair: 0x1a1816 }); K.solid(-0.9, 0.42, 0.22, 0.22, 1.6); K.sign('茶樓', { x: 1.3, y: 2.55, z: 0.55, w: 0.55, h: 1.05, ry: PI / 2, kind: 'neon', fg: '#ffc850', both: true }); K.rod(M.metal, 0x22282a, [1.3, 3.12, 0], [1.3, 3.12, 0.9], 0.02); });
+  east(18.3, () => { P.litDoor(-0.2, 0, { id: 3, w: 0.9, c: 0xffc080, deep: 0.17, bead: true }); P.pipe(1.0, 0, 3.3, 0.09, 0.07); P.pot(0.75, 0, 0.3); K.person(-0.9, 0.42, 0.5, 'smoke', { coat: 0x46524e, pants: 0x26282c, hair: 0x1a1816 }); K.solid(-0.9, 0.42, 0.22, 0.22, 1.6); K.sign('茶樓', { x: 1.3, y: 2.55, z: 0.55, w: 0.55, h: 1.05, ry: PI / 2, kind: 'neon', fg: '#ffc850', both: true }); K.rod(M.metal, 0x22282a, [1.3, 3.12, 0], [1.3, 3.12, 0.9], 0.02); });
   east(20.8, () => P.posters(-0.8, 1.6, 0, 3));
 
   // ---- overhead: air conditioners, pipes, cables, washing, bulbs strung across ----
