@@ -943,18 +943,19 @@ export function createView(THREE, district, meta) {
     const { nu, nv, xyz } = JACKET, idx = [];
     for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) { const a = i * nv + j; idx.push(a, a + nv, a + nv + 1, a, a + nv + 1, a + 1); }
     mesh(surface(triples(xyz), idx), std(0x27484f, { roughness: 0.88, metalness: 0, emissive: 0x08161c, emissiveIntensity: 0.7, side: THREE.DoubleSide }), 'rider.jacket');
-    // every guide strand as one flat lock lying on the head, two triangles a step, narrow at the tip
-    const P = triples(LOCKS.xyz), M = LOCKS.points, tones = [0x3a4352, 0x5a6677, 0x7d899b].map((c) => std(c, { roughness: 0.55, metalness: 0.08, side: THREE.DoubleSide })), out = tones.map(() => ({ pos: [], idx: [] }));
+    // every guide strand carries seven thin locks that lie beside and over one another and close towards the tip, two triangles a step
+    const P = triples(LOCKS.xyz), M = LOCKS.points, tones = [0x4b5563, 0x616c7b, 0x7a8696].map((c) => std(c, { roughness: 0.55, metalness: 0.08, side: THREE.DoubleSide })), out = tones.map(() => ({ pos: [], idx: [] }));
     const p = new THREE.Vector3(), q = new THREE.Vector3(), n = new THREE.Vector3(), mid = new THREE.Vector3(0.01, 0.57, 0);
     for (let l = 0; l < LOCKS.n; l++) {
       const tip = (l * M + M - 1) * 3; if (P[tip + 1] < 0.575 && P[tip] * 0.77 - P[tip + 2] * 0.64 > 0.055) continue; // keeps her eyes free
-      const layer = +LOCKS.layers[l], b = out[Math.min(2, (layer > 2 ? 1 : 0) + ((l * 7) % 3 === 0 ? 1 : 0))];
-      for (let k = 0; k < 2; k++) { // two thin locks a guide, a little apart
-        const base = b.pos.length / 3, side = (k - 0.5) * 0.011;
+      const under = +LOCKS.layers[l] > 2 ? 0 : 0.0025;
+      for (let k = 0; k < 7; k++) {
+        const h = Math.sin(l * 12.9898 + k * 78.233) * 43758.5453, u = h - Math.floor(h), v = (u * 97.31) % 1; // two numbers of its own
+        const b = out[u < 0.3 ? 0 : u < 0.75 ? 1 : 2], base = b.pos.length / 3, side = (k - 3 + (v - 0.5) * 0.9) * 0.0032, lift = (u - 0.3) * 0.005 - under;
         for (let i = 0; i < M; i++) {
           const at = (l * M + i) * 3, e = (l * M + Math.min(M - 1, i + 1)) * 3, f = (l * M + Math.max(0, i - 1)) * 3;
-          p.fromArray(P, at); q.set(P[e] - P[f], P[e + 1] - P[f + 1], P[e + 2] - P[f + 2]).normalize(); n.copy(p).sub(mid).normalize().cross(q).normalize();
-          const w = 0.0062 * (1 - 0.8 * (i / (M - 1)) ** 2), o = side * (1 - 0.4 * i / (M - 1));
+          p.fromArray(P, at); q.set(P[e] - P[f], P[e + 1] - P[f + 1], P[e + 2] - P[f + 2]).normalize(); n.copy(p).sub(mid).normalize(); p.addScaledVector(n, lift); n.cross(q).normalize();
+          const down = i / (M - 1), w = 0.0023 * (1 - 0.75 * down ** 2), o = side * (1 - 0.55 * down) + Math.sin(down * 5 + v * 6.3) * 0.0012;
           for (const s of [-1, 1]) b.pos.push(p.x + n.x * (o + s * w), p.y + n.y * (o + s * w), p.z + n.z * (o + s * w));
         }
         for (let i = 0; i < M - 1; i++) { const a = base + i * 2; b.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -1324,9 +1325,9 @@ export function createView(THREE, district, meta) {
         if (it.cab) it.cab.visible = inside;
         // Modelled cars: the full body near the camera, the plain one beyond LOD_NEAR, none around an eye in the cockpit.
         if (it.lod) {
-          const d = cam ? cam.position.distanceTo(it.g.position) * Math.tan((cam.fov || 50) * Math.PI / 360) : 0;
-          it.lod.near.visible = (!cam || !inside) && d < LOD_NEAR;
-          it.lod.far.visible = !!cam && !inside && d >= LOD_NEAR;
+          const d = cam ? cam.position.distanceTo(it.g.position) * Math.tan((cam.fov || 50) * Math.PI / 360) : 0, full = d < LOD_NEAR || (WALKING && !SHADED); // the world as a file: all of them in full
+          it.lod.near.visible = (!cam || !inside) && full;
+          it.lod.far.visible = !!cam && !inside && !full;
         }
         // Headlight pools only while the car is stopped or braking (a1 holds the brake), and
         // never from inside its own cabin: there the pools are under the eye and read as glare.
