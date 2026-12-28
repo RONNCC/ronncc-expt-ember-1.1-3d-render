@@ -32,9 +32,10 @@ BIG = 3.0  # radius in pixels from which Cycles has samples enough to find the s
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.5  # share of the light that thick film throws into its fan
 SMOOTH, THREAD = 0.75, 0.45  # of that, by the patches as a whole and by their threads
-VEIL = (0.014, 0.036, 0.038)  # share of the light on the pane that the condensation passes on; old window glass is green
+VEIL = (0.022, 0.055, 0.058)  # share of the light on the pane that the condensation passes on; old window glass is green
 GAIN = 1.0  # of the light through a drop
-PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small strong light is on film
+HIDE = 0.45  # share of the view that the thickest condensation hides
+PALE = 0.35  # the bright spot in a drop is burnt towards white, as every small strong light is on film
 SIGN = 14.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
@@ -128,7 +129,8 @@ def see_through_water():
 
 def real_signs():
     """Painted signs burn out to white in the picture; what a drop gathers is their real light: deeper in colour and SIGN times
-    as strong. A ray through a drop is a transmission ray that is not singular (bead_material), one through the film is singular."""
+    as strong. A ray through a drop is a transmission ray that is not singular (bead_material), one through the film is singular.
+    So is a ray through a hair, so it also has to start at the pane or beyond it: "at" and "out" (setup) say where that is."""
     g = bpy.data.node_groups.new("wetGlass.real", "ShaderNodeTree")
     for name, io in (("Color", "INPUT"), ("Strength", "INPUT"), ("Color", "OUTPUT"), ("Strength", "OUTPUT")):
         g.interface.new_socket(name, in_out=io, socket_type="NodeSocketColor" if name == "Color" else "NodeSocketFloat")
@@ -136,6 +138,11 @@ def real_signs():
     a, z = g.nodes.new("NodeGroupInput"), g.nodes.new("NodeGroupOutput")
     path = g.nodes.new("ShaderNodeLightPath")
     drop = N.m("MULTIPLY", path.outputs["Is Transmission Ray"], N.m("SUBTRACT", 1.0, path.outputs["Is Singular Ray"]))
+    at, out = (g.nodes.new("ShaderNodeCombineXYZ") for _ in range(2))
+    at.name, out.name = "at", "out"
+    here = g.nodes.new("ShaderNodeNewGeometry")
+    start = N.v("ADD", here.outputs["Position"], N.scale(here.outputs["Incoming"], path.outputs["Ray Length"]))
+    drop = N.m("MULTIPLY", drop, N.m("GREATER_THAN", N.v("DOT_PRODUCT", N.v("SUBTRACT", start, at.outputs[0]), out.outputs[0]), -0.012))
     sep = g.nodes.new("ShaderNodeSeparateColor")
     g.links.new(a.outputs["Color"], sep.inputs[0])
     top = N.m("MAXIMUM", N.m("MAXIMUM", sep.outputs[0], sep.outputs[1]), sep.outputs[2])
@@ -292,7 +299,7 @@ def film_material(strands):
         n.inputs["Detail"].default_value = 1.0
         N.nt.links.new(mp, n.inputs["Vector"])
         return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.0018))
-    bent = N.bent(ripple((0.0, 0.0, 0.0)), ripple((7.3, 2.1, 0.0)), (1, 1, 1, 1), N.m("MULTIPLY", film, 0.003))  # low enough to stay singular, see real_signs()
+    bent = N.bent(ripple((0.0, 0.0, 0.0)), ripple((7.3, 2.1, 0.0)), N.attr("clear", "Color"), N.m("MULTIPLY", film, 0.003))  # low enough to stay singular, see real_signs()
     ny, nx = strands.shape
     img = bpy.data.images.new("wetGlass.strands", nx, ny, float_buffer=True, is_data=True)
     img.pixels.foreach_set(np.repeat(strands[:, :, None], 4, 2).astype(np.float32).ravel())
@@ -746,7 +753,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     i = np.arange(nx * ny).reshape(ny, nx)
     quads = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     fill(ob, np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1), quads, P,
-         {"film": film, "wet": np.full(len(P), wet), "Col": col, "Veil": veil_at(h, P[:, 0], P[:, 1])[:, None] * wet * VEIL * air},
+         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": veil_at(h, P[:, 0], P[:, 1])[:, None] * wet * VEIL * air},
          np.stack([P[:, 0] / w + 0.5, psi_at(lean, P[:, 0], P[:, 1]) / pane["period"]], 1))
     return used
 
@@ -793,6 +800,7 @@ def setup(scene, cfg):
         drawn[0] = now
         fr = cam.data.view_frame(scene=sc)
         focal = sc.render.resolution_x * sc.render.resolution_percentage / 100 * -fr[0].z / (max(c.x for c in fr) - min(c.x for c in fr))
+        nearest = FAR
         for g, beads, film, rays in panes:
             mw = beads.evaluated_get(dg).matrix_world.copy()
             e = mw.inverted() @ cam.matrix_world.translation
@@ -803,6 +811,11 @@ def setup(scene, cfg):
                 drops = drops_at(g["drops"], f / cfg["fps"])
                 drops[:, 2] *= wet
                 draw_beads(beads, drops, g, side, abs(eye[2]), focal, seen)
+                if abs(eye[2]) < nearest:
+                    nearest, away = abs(eye[2]), (mw.to_3x3() @ Vector((0.0, -math.copysign(1.0, e.y), 0.0))).normalized()
+                    for node, v in (("at", mw.translation), ("out", away)):
+                        for i in range(3):
+                            bpy.data.node_groups["wetGlass.real"].nodes[node].inputs[i].default_value = v[i]
             else:
                 beads.data.clear_geometry()
             n = len(seen[0])

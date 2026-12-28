@@ -16,8 +16,8 @@ export const WET = {
   drain: [0.38, 0.66, 2.3], bare: 0.15,                          // high places have shed their film: map from, to, m; share of the image that is left there
   steep: 1, grain: 0.9,                                        // the unevenness that is seen, exaggerated; share of the finest stones' spread that the film leaves: light breaks into dabs and does not wash out
   // Where feet and wheels have worn the crossing hollow a smooth film stands, broken by the finest stones: x, z, half sizes (m), how much it shows. rest: what the road round them shows
-  pools: [[14.81, 32.13, 0.45, 0.6, 3.6], [15.12, 33.12, 0.45, 0.48, 2.4], [12.7, 32.12, 0.45, 0.45, 4], [14.1, 34.48, 0.5, 0.42, 1.6], [18.16, 28.12, 0.62, 0.72, 2], [16.24, 27.73, 0.55, 0.36, 2.1], [15.4, 27.8, 0.6, 0.3, 2.3], [14.77, 27.88, 0.42, 0.34, 2.6]],
-  ragged: 2.4, soft: 0.45, rest: 0.6, crisp: [1.7, 0.35], // steep and grain in the pools: light breaks into fine grain there, and washes out on the road round them
+  pools: [[14.81, 32.13, 0.58, 0.75, 4.2], [15.12, 33.12, 0.58, 0.62, 2.8], [12.7, 32.12, 0.55, 0.55, 10], [14.1, 34.48, 0.62, 0.55, 2.4], [18.16, 28.12, 0.75, 0.85, 2.4], [16.24, 27.73, 0.66, 0.46, 2.4], [15.4, 27.8, 0.72, 0.4, 2.6], [14.77, 27.88, 0.54, 0.44, 3]],
+  ragged: 2.4, soft: 0.8, rest: 0.6, crisp: [0.9, 0.5], // steep and grain in the pools: light breaks into fine grain there, and washes out on the road round them
   still: 0.5,  fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
 };
 export const LAYER2 = [0.8, 0.6, 0.83]; // cos, sin, scale of the second layer of the tile

@@ -18,7 +18,7 @@ export const STRAND = 6; // numbers per thread of film: psi, x, half length, hal
 export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: glassLamps()
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[0.02, 1], [Math.PI + 0.05, 1], [Math.PI - 0.13, 0.7], [Math.PI + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [Math.PI + 0.95, 0.35], [-0.9, 0.25]];
-const VEIL = [0.014, 0.036, 0.038]; // share the veil passes on; old window glass is green
+const VEIL = [0.022, 0.055, 0.058], DIM = 0.45; // share the veil passes on; old window glass is green
 const LAMPS = 6; // lamps that get rays
 
 const rng = (seed) => () => { // mulberry32
@@ -139,7 +139,7 @@ void main() {
   vec2 bend = film * vec2(sin(vP.x * 210.0 + 9.0 * sin(vP.y * 23.0)), 0.5 * sin(vP.y * 160.0 + 7.0 * sin(vP.x * 31.0))) * 0.0006;
   vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), 0.5 * film).rgb);
   float veil = (1.0 - smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet; // veilAt
-  if (veil > 0.0) col += veil * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb));
+  if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb));
   float fan = 0.75 * max(0.0, film - 0.03) + 0.45 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
     vec2 d = normalize(vec2(1.0 - 0.2 * cos(c1) + 0.036 * cos(c2), k + 0.068 * cos(c1) + 0.0516 * cos(c2))); // fanAt

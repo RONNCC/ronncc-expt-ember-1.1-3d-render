@@ -124,11 +124,11 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM
       if (V[i] < 0.002) { V[i] = 0; settle(i, t); V[i] = 1e-9; close(i, t); V[i] = 0; open(i, t); moving.splice(m, 1); continue; }
       const s = V[i] * S.dt; unlink(i); Y[i] -= s; X[i] += s * (-f + VX[i]); link(i); RUN[i] = Math.min(KEEP[i], RUN[i] + s);
       if (Y[i] < -h / 2) { const v = CAP * A2[i] ** 1.5; V[i] = 1e-9; remove(i, t); book.left += v; continue; }
-      // the far end of the run breaks up: Rayleigh and Plateau's nine radii of thread to a bead, more or less
+      // the far end of the run breaks up: Rayleigh and Plateau's nine radii of thread to a bead; most of them run on into the film
       const b = a * (0.2 + 0.2 * Math.min(1, V[i] / 0.12)) * (0.8 + 0.5 * r()), yy = Y[i] + RUN[i];
-      if (RUN[i] >= KEEP[i] && b > least && r() < s / (11 * b)) {
+      if (RUN[i] >= KEEP[i] && b > least && r() < s / (24 * b)) {
         close(i, t); A2[i] = (A2[i] ** 1.5 - b ** 3) ** (2 / 3); open(i, t);
-        if (yy < h / 2 - 0.004) add(X[i] + f * RUN[i] + (r() - 0.5) * 0.0012, yy, b, t); else book.left += CAP * b ** 3;
+        if (yy < h / 2 - 0.004) add(X[i] + f * RUN[i] + (r() - 0.5) * 0.003, yy, b, t); else book.left += CAP * b ** 3;
       }
       touch(i, t, 0.85);
       const [t0, x0, y0] = ROW[i], dt = t + S.dt - t0; // a new piece when a straight one no longer fits
