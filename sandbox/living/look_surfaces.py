@@ -246,7 +246,7 @@ def road(t, paint=None, patch=False, gutter=False):
         blotch = t.add(0.42, t.mul(t.noise(p, 3.1, 6.0, 0.72), 0.75), t.mul(t.noise(p, 260.0, 2.0, 0.6), 0.36))  # damp patches, and grain
         pc = t.mix(t.mul(grime(t, p, 1.6), 0.55), t.tint(paint, blotch), t.tint((0.050, 0.044, 0.030), blotch))
         # at eye level a painted stripe is dim olive, half lost under the reflections; from above it keeps its colour
-        pc = t.mix(t.graze(), pc, t.mix(1.0, pc, (0.27, 0.30, 0.34), "MULTIPLY"))
+        pc = t.mix(t.graze(), pc, t.mix(1.0, pc, (0.38, 0.42, 0.40), "MULTIPLY"))
         c = t.mix(laid, c, pc)
         h = t.lerp(laid, h, t.add(0.0022, t.mul(h, 0.7)))  # a skin that follows the stones under it
         rough = t.lerp(laid, rough, t.lerp(near, 0.19, 0.34))
