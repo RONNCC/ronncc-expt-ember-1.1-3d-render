@@ -1089,11 +1089,10 @@ export function createView(THREE, district, meta) {
           if (openView) { // a slim dark post
             if (i === 10) continue;
             box(g, 0.022, h + 0.04, 0.04, woodDark, x, y, sd * (W / 2 + 0.012));
-            box(g, 0.02, h + 0.04, 0.008, darkTrim, x, y, sd * (W / 2 + 0.056));
           } else box(g, 0.09, h + 0.04, 0.08, cream, x, y, sd * (W / 2 + 0.015));
         }
         if (openView) { // sash head and sill rail, seen from inside
-          const brass = std(0x6a5a3c, { roughness: 0.35, metalness: 0.5 }), zi = -(W / 2 - 0.03);
+          const brass = std(0x6a5a3c, { roughness: 0.35, metalness: 0.5, emissive: 0x3a2210, emissiveIntensity: 0.6 }), zi = -(W / 2 - 0.085);
           box(g, L - 0.3, 0.16, 0.05, woodDark, 0, 3.91, zi); // lining up to the ceiling and down to the floor: no livery shows past the frame
           box(g, L - 0.3, 0.34, 0.05, woodDark, 0, 2.825, zi);
           box(g, L - 0.3, 0.01, 0.054, brass, 0, 3.826, zi); box(g, L - 0.3, 0.01, 0.054, brass, 0, 2.999, zi);
@@ -1112,14 +1111,15 @@ export function createView(THREE, district, meta) {
     for (const x of [-1.59, -0.53, 0.53, 1.59]) {
       box(g, 0.06, 0.12, 0.5, darkTrim, x, 2.72, -1.1);
       box(g, 0.46, 0.08, 0.64, benchMat, x, SEAT_Y - 0.04, -1.1);
-      box(g, 0.07, 0.2, 0.64, benchMat, x + 0.25, SEAT_Y + 0.06, -1.1); // low back: below the window view
+      box(g, 0.07, 0.12, 0.64, benchMat, x + 0.25, SEAT_Y + 0.01, -1.1); // low back: below the window view
     }
     for (const x of [-2.12, 0.53]) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.31, 8), poleMat); pole.position.set(x, 3.315, -0.72); g.add(pole);
     }
     const rider = windowRider(); rider.position.set(-0.5, SEAT_Y - 0.026, -1.02); g.add(rider);
     { // the film looks 20 degrees forward along the street, so that it comes towards us: the seat turns with the view, about the camera (shots/opening_tram.json)
-      const turn = -Math.PI / 9, up = new THREE.Vector3(0, 1, 0), was = new THREE.Vector3(-0.23, 0, -0.55), now = new THREE.Vector3(-0.41, 0, -0.635);
+      const turn = -18.6 * Math.PI / 180, // it looked 1.4 degrees that way before
+        up = new THREE.Vector3(0, 1, 0), was = new THREE.Vector3(-0.23, 0, -0.55), now = new THREE.Vector3(-0.41, 0, -0.635);
       rider.position.sub(was).applyAxisAngle(up, turn).add(now); rider.rotation.y += turn;
     }
     for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W - 0.18, cream, x, 2.5, 0);

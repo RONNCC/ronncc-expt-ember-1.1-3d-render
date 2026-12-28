@@ -46,9 +46,9 @@ export function buildFront(THREE, { group, halo, rnd }) {
   };
   const pipe = (mat, x, y0, y1, z, r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, 10), mat); m.position.set(x, (y0 + y1) / 2, z); parts.add(m); };
 
-  const wallA = std(0x1d2c2f), wallB = std(0x182528), trim = std(0x26363a), soot = std(0x0c1416), iron = std(0x0b1012, { roughness: 0.55, metalness: 0.3 }), rust = std(0x2e1d14, { roughness: 0.7 }), cloths = [0x46555a, 0x5a3b30, 0x33454e, 0x5d5a50].map((c) => std(c));
-  const teal = glow(0x3f8f88, 0.5), tealDim = glow(0x2a6462, 0.36), orange = glow(0xc2602a, 0.5), amber = glow(0xe08a48, 0.62), pale = glow(0xa8c4b8, 0.5), dark = std(0x070c0e, { roughness: 0.25 });
-  const haze = glow(0x52677c, 0.42), hazeHi = glow(0x8398ae, 0.55), hazeLo = glow(0x2f4152, 0.34), tubes = glow(0xffa040, 2.2), bulb = glow(0xffc070, 2.4);
+  const wallA = std(0x1d2c2f, { emissive: 0x060e11, emissiveIntensity: 1 }), wallB = std(0x182528, { emissive: 0x050c0f, emissiveIntensity: 1 }), trim = std(0x26363a), soot = std(0x0c1416), iron = std(0x0b1012, { roughness: 0.55, metalness: 0.3 }), rust = std(0x2e1d14, { roughness: 0.7 }), cloths = [0x46555a, 0x5a3b30, 0x33454e, 0x5d5a50].map((c) => std(c));
+  const teal = glow(0x4a8f8a, 0.42), tealShade = glow(0x376f70, 0.4), tealDim = glow(0x2a6462, 0.36), orange = glow(0xc2602a, 0.5), amber = glow(0xe08a48, 0.62), pale = glow(0xa8c4b8, 0.5), dark = std(0x070c0e, { roughness: 0.25 });
+  const haze = glow(0x566c80, 0.62), hazeHi = glow(0x8a9fb2, 0.85), hazeLo = glow(0x34485a, 0.5), tubes = glow(0xffa040, 2.2), bulb = glow(0xffc070, 2.4);
   const F = 52.9, B = 52.12; // face of the upper floors over the pavement, and of the wall behind
 
   // ---------- walls ----------
@@ -69,7 +69,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   const win = (x0, x1, y0, y1, mat, { cols = 3, rows = [0.36], z = F, blind = 0, open = -1, sill = true } = {}) => {
     slab(iron, x0 - 0.05, x1 + 0.05, y0 - 0.05, y1 + 0.05, z - 0.02, z + 0.02);
     const w = (x1 - x0) / cols;
-    for (let i = 0; i < cols; i++) { slab(i === open ? dark : mat, x0 + w * i, x0 + w * (i + 1), y0, y1, z + 0.005, z + 0.03); if (i) slab(iron, x0 + w * i - 0.016, x0 + w * i + 0.016, y0, y1, z + 0.02, z + 0.06); }
+    for (let i = 0; i < cols; i++) { for (let j = 0; j <= rows.length; j++) slab(i === open ? dark : mat === teal && (i * 2 + j) % 3 === 1 ? tealShade : mat, x0 + w * i, x0 + w * (i + 1), y1 - (y1 - y0) * (rows[j] ?? 1), y1 - (y1 - y0) * (j ? rows[j - 1] : 0), z + 0.005, z + 0.03); if (i) slab(iron, x0 + w * i - 0.016, x0 + w * i + 0.016, y0, y1, z + 0.02, z + 0.06); }
     for (const q of rows) slab(iron, x0, x1, y1 - (y1 - y0) * q - 0.014, y1 - (y1 - y0) * q + 0.014, z + 0.02, z + 0.055);
     if (blind) for (let y = y1; y > y1 - (y1 - y0) * blind; y -= 0.045) slab(iron, x0, x1, y - 0.007, y + 0.007, z + 0.03, z + 0.045);
     if (sill) slab(trim, x0 - 0.1, x1 + 0.1, y0 - 0.1, y0 - 0.05, z, z + 0.12);
@@ -136,10 +136,10 @@ export function buildFront(THREE, { group, halo, rnd }) {
   };
   // grocer: gilt characters on one long dark board, plain English beside them
   slab(soot, -21.62, -18.03, 2.2, 2.88, 52.3, 52.58);
-  sign('廣發辦館', -21.5, -18.98, 2.25, 2.83, 52.6, '#c98d34', '#0b0f0d', { k: 0.75 }); sign('KWONG FAT', -18.93, -18.06, 2.34, 2.72, 52.6, '#ffc860', '#0b0f0d', { k: 1.3, latin: true, pad: 0.02 });
+  sign('廣發辦館', -21.5, -18.98, 2.25, 2.83, 52.6, '#b88434', '#0b0f0d', { k: 0.55 }); sign('KWONG FAT', -18.93, -18.06, 2.34, 2.72, 52.6, '#ffc860', '#0b0f0d', { k: 1.3, latin: true, pad: 0.02 });
   sign('明興金行', -25.4, -23.3, 2.25, 2.8, 52.6, '#ff9a4a', '#2a0b06', { k: 0.9 }); sign('KING SHING', -23.2, -21.75, 2.32, 2.72, 52.6, '#ffc070', '#3a0f08', { k: 1.2, latin: true, pad: 0.05 });
   // white blade of the grocer, hung from the first loggia post
-  sign('廣發辦館', -19.7, -19.22, 3.62, 6.72, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 1.15, shade: 0.12, halo: 0xa8ffe4, ho: 0.26, wall: F, pad: 0.07 });
+  sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.26, wall: F, pad: 0.07 });
   sign('KWONG FAT', -19.7, -19.22, 3.23, 3.6, 53.6, '#a8f4d8', '#0c3f34', { k: 0.8, latin: true, pad: 0.06 });
   // picture house: cream light box with bulbs along its lower edge, tubes down both sides of the door
   sign('星輝戲院', -18.0, -16.0, 2.3, 2.78, 52.97, '#5a3626', '#fff0d0', { k: 1.3, halo: 0xffb868, ho: 0.2, pad: 0.04 }); sign('CINEMA', -16.0, -14.85, 2.3, 2.78, 52.97, '#c08a60', '#fff0d0', { k: 1.3, latin: true, pad: 0.12 });
@@ -148,7 +148,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const [x, a] of [[-18.27, 0.9], [-15.35, 1.0]]) { slab(tubes, x - 0.028, x + 0.028, a, 1.42, 52.68, 52.72); slab(tubes, x - 0.028, x + 0.028, 1.5, 2.12, 52.68, 52.72); slab(iron, x - 0.07, x + 0.07, 0, 2.2, 52.4, 52.67); }
   sign('明星', -16.85, -16.27, 1.92, 2.1, 52.7, '#ffb080', '#8a1208', { k: 0.9 });
   // red neon blade: bent tube round every stroke
-  sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff5a34', '#4a0503', { vertical: true, tube: true, rail: true, k: 1.9, halo: 0xff2010, ho: 0.62, wall: B, pad: 0.13 });
+  sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff8a5c', '#a01009', { vertical: true, tube: true, rail: true, k: 1.7, halo: 0xff2010, ho: 0.62, wall: B, pad: 0.13 });
   sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06 });
   // hardware shop
   sign('日昌五金', -12.98, -12.44, 3.33, 5.72, 53.2, '#33443e', '#e6f6ee', { vertical: true, k: 1.0, shade: 0.12, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09 }); sign('WO KEE', -12.98, -12.44, 2.96, 3.27, 53.2, '#b8f0cc', '#0e3324', { k: 0.8, latin: true, pad: 0.08 });
@@ -167,18 +167,18 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (let i = 0; i < 60; i++) { const x = -23 + rnd() * 14; if (x > -18.3 && x < -15.2) continue; const w = 0.08 + rnd() * 0.16, y = 0.15 + Math.floor(rnd() * 4) * 0.36; slab(cloths[i % 4], x, x + w, y, y + 0.1 + rnd() * 0.2, 52.2, 52.3 + rnd() * 0.3); } // goods on shelves and crates
 
   // ---------- people under umbrellas, kept as dark shapes by the lights behind them ----------
-  const coats = [0x0d1414, 0x12161a, 0x171212, 0x0e1a17].map((c) => std(c)), silk = [0x0b1114, 0x11181b, 0x161a20, 0x0c1816].map((c) => std(c, { roughness: 0.4, side: THREE.DoubleSide }));
+  const coats = [0x0d1414, 0x12161a, 0x171212, 0x0e1a17].map((c) => std(c)), silk = [0x0b1114, 0x11181b, 0x161a20, 0x0c1816].map((c) => std(c, { roughness: 1, metalness: 0, side: THREE.DoubleSide }));
   const dome = new THREE.SphereGeometry(0.4, 8, 5, 0, Math.PI * 2, 0, 1.0), ball = new THREE.SphereGeometry(0.1, 12, 9), trunk = new THREE.CylinderGeometry(0.1, 0.17, 1, 9), leg = new THREE.CylinderGeometry(0.06, 0.05, 1, 7);
   const put = (geo, mat, x, y, z, s = [1, 1, 1], ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); m.rotation.y = ry; parts.add(m); };
-  for (let i = 0; i < 24; i++) {
-    const x = -20.6 + (i % 12) * 0.98 + (rnd() - 0.5) * 0.7, z = 53.1 + rnd() * 1.5, h = 1.3 + rnd() * 0.2, c = coats[Math.floor(rnd() * 4)];
+  for (let i = 0; i < 16; i++) {
+    const x = -20.6 + (i % 12) * 0.98 + (rnd() - 0.5) * 0.7, z = 52.9 + rnd() * 1.3, h = 1.3 + rnd() * 0.2, c = coats[Math.floor(rnd() * 4)];
     for (const s of [-1, 1]) put(leg, c, x + s * 0.075, 0.15 + 0.32, z + s * 0.09, [1, 0.64, 1]);
     put(trunk, c, x, 0.15 + h * 0.62, z, [1, h * 0.46, 0.75]); put(ball, c, x, 0.15 + h * 0.95, z, [0.9, 1.1, 1]);
-    if (rnd() < 0.7) { put(dome, silk[Math.floor(rnd() * 4)], x + 0.06, 0.15 + h * 0.98 - 0.16, z, [1, 0.85, 1], rnd() * 3); rod(iron, [x + 0.1, 0.15 + h * 0.6, z + 0.1], [x + 0.06, 0.15 + h + 0.2, z], 0.007); }
+    if (rnd() < 0.7) { put(dome, silk[Math.floor(rnd() * 4)], x + 0.06, 0.15 + h * 0.98 - 0.02, z, [1, 0.5, 1], rnd() * 3); rod(iron, [x + 0.1, 0.15 + h * 0.6, z + 0.1], [x + 0.06, 0.15 + h + 0.2, z], 0.007); }
   }
 
   // ---------- street lamp and wires ----------
-  const LX = -17.5, LZ = 54, bronze = std(0x3a2414, { roughness: 0.45, metalness: 0.3 });
+  const LX = -17.5, LZ = 54, bronze = std(0x3a2414, { roughness: 0.45, metalness: 0.3, emissive: 0x2c1408, emissiveIntensity: 1 });
   pipe(bronze, LX, 0, 4.95, LZ, 0.032); pipe(bronze, LX, 0, 0.7, LZ, 0.06); rod(bronze, [LX, 4.45, LZ], [-15.95, 4.8, LZ], 0.014); rod(bronze, [LX, 4.9, LZ], [-16.6, 4.68, LZ], 0.008);
   slab(glow(0xd08038, 0.5), LX - 0.045, LX + 0.045, 4.02, 4.34, LZ + 0.03, LZ + 0.05);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 12), glow(0xffb050, 6)); head.scale.set(2.2, 0.62, 1); head.position.set(-15.75, 4.77, LZ); group.add(head);
