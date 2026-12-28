@@ -8,7 +8,7 @@ import { batchStatic } from './district/batch.js';
 
 const CELL = 24, WIDE = 180, SPLIT = 500; // m on foot's ground, m over the water and the far city; triangles from which a mesh is worth cutting
 const cellOf = (x, z) => (x > -84 && x < 132 && z > -96 && z < 120 ? Math.floor(x / CELL) * 4096 + Math.floor(z / CELL) : 1e7 + Math.floor(x / WIDE) * 4096 + Math.floor(z / WIDE));
-const FINE = [[30, 0.012], [50, 0.024], [80, 0.045], [130, 0.09]]; // beyond [m], facets thinner than [m] are left out: 0.4 to 0.7 mrad
+const FINE = [[27, 0.014], [36, 0.02], [50, 0.028], [66, 0.038], [90, 0.052], [130, 0.075], [200, 0.115]]; // beyond [m], facets thinner than [m] are left out: about 0.55 mrad
 const PLAIN = ['side', 'fog', 'toneMapped', 'depthTest', 'depthWrite', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'envMapIntensity', 'colorWrite'];
 const MAPS = ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'envMap', 'lightMap', 'aoMap', 'displacementMap'];
 const free = (m, names = ['onBeforeCompile', 'customProgramCacheKey']) => !names.some((k) => Object.hasOwn(m, k));
@@ -94,6 +94,37 @@ export function paintUnder(THREE, root, { moving = new Set(), into = root } = {}
   return made;
 }
 
+// A box with a material for each side is a draw call for each side: one mesh for each different material instead.
+function unstack(THREE, root, moving) {
+  const list = []; root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && Array.isArray(o.material) && o.geometry.index && !o.children.length && !moving.has(o) && !Object.hasOwn(o, 'onBeforeRender')) list.push(o); });
+  for (const o of list) {
+    for (const mat of new Set(o.material)) {
+      const I = o.geometry.groups.filter((g) => o.material[g.materialIndex] === mat).flatMap((g) => Array.from(o.geometry.index.array.subarray(g.start, g.start + g.count))); if (!I.length) continue;
+      const used = [...new Set(I)], at = new Map(used.map((v, k) => [v, k])), g = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(o.geometry.attributes)) { const n = a.itemSize, A = new Float32Array(used.length * n); used.forEach((v, q) => { for (let c = 0; c < n; c++) A[q * n + c] = a.array[v * n + c]; }); g.setAttribute(k, new THREE.BufferAttribute(A, n)); }
+      g.setIndex(I.map((v) => at.get(v)));
+      const m = new THREE.Mesh(g, mat); for (const k of ['name', 'castShadow', 'receiveShadow', 'renderOrder', 'visible', 'userData']) m[k] = o[k];
+      m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.updateMatrix(); o.parent.add(m);
+    }
+    o.removeFromParent();
+  }
+}
+
+// The same shape in fewer triangles, for far away: corners that share a cube of `size` metres (and face the same way) become one.
+export function coarse(THREE, g, size) {
+  const P = g.attributes.position, N = g.attributes.normal, ids = new Map(), to = new Uint32Array(P.count), I = [], n = g.index ? g.index.count : P.count;
+  for (let i = 0; i < P.count; i++) {
+    const key = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => Math.round(v / size)).join() + (N ? [N.getX(i), N.getY(i), N.getZ(i)].map((v) => Math.sign(Math.round(v * 0.8))).join() : '');
+    if (!ids.has(key)) ids.set(key, i); to[i] = ids.get(key);
+  }
+  for (let i = 0; i < n; i += 3) {
+    const t = [0, 1, 2].map((k) => to[g.index ? g.index.getX(i + k) : i + k]), c = t.map((v) => [P.getX(v), P.getY(v), P.getZ(v)].join());
+    if (c[0] !== c[1] && c[1] !== c[2] && c[0] !== c[2]) I.push(...t);
+  }
+  const out = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a);
+  out.setIndex(I); return out;
+}
+
 // What the district's own clock moves or recolours: seen by letting it run.
 function movers(THREE, district) {
   const objs = [], mats = new Map(), moving = new Set();
@@ -112,13 +143,14 @@ function movers(THREE, district) {
 
 // Cut a mesh into pieces by the cell its triangles lie in; the pieces share its vertices. Thin facets go to the end of each.
 function cut(THREE, mesh) {
-  const g = mesh.geometry, P = g.attributes.position.array, ix = g.index?.array ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i), n = ix.length / 3, cells = new Map(), thin = new Float32Array(n);
+  const g = mesh.geometry, P = g.attributes.position.array, ix = g.index?.array ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i), n = ix.length / 3, cells = new Map(), thin = new Float32Array(n), E = mesh.matrixWorld.elements;
   for (let f = 0; f < n; f++) {
     const a = ix[f * 3] * 3, b = ix[f * 3 + 1] * 3, c = ix[f * 3 + 2] * 3;
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
     const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
     thin[f] = long ? area / long : 0;
-    const key = n < SPLIT ? 0 : cellOf((P[a] + P[b] + P[c]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3);
+    const mx = (P[a] + P[b] + P[c]) / 3, my = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, mz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
+    const key = n < SPLIT ? 0 : cellOf(E[0] * mx + E[4] * my + E[8] * mz + E[12], E[2] * mx + E[6] * my + E[10] * mz + E[14]);
     let l = cells.get(key); if (!l) cells.set(key, l = []); l.push(f);
   }
   const out = [];
@@ -191,13 +223,28 @@ function mergeActors(THREE, views) {
   const by = (n) => views.find((v) => v.name === n)?.view, follow = [];
   const boats = by('ferry')?.group;
   for (const o of boats?.children ?? []) { paintUnder(THREE, o.children[0]?.children[0]?.children.length ? o.children[0].children[0] : o); follow.push([o, 30, 16]); }
-  for (const g of by('signals')?.group.children ?? []) { paintUnder(THREE, g, { moving: new Set(g.children.filter((c) => c.material?.emissive?.getHex())) }); follow.push([g, 0.6, 4]); }
+  const signals = by('signals')?.group, lamps = [];
+  for (const g of signals?.children ?? []) for (const c of g.children) if (c.material?.emissive?.getHex()) lamps.push(c.material);
+  if (lamps.length) { // every lamp of every signal in one mesh whose glow is rewritten when a light changes
+    signals.updateMatrixWorld(true);
+    const list = [], span = []; let n = 0;
+    signals.traverse((c) => { if (c.isMesh && lamps.includes(c.material)) { c.material.emissiveIntensity ||= 1e-6; list.push([c, c.matrixWorld.clone()]); span.push([n, n += c.geometry.attributes.position.count, c.material, -1]); } });
+    const [mesh, ...more] = paintMerge(THREE, list);
+    if (!more.length && mesh.geometry.attributes.aGlow) {
+      for (const [c] of list) c.removeFromParent();
+      const a = mesh.geometry.attributes.aGlow; signals.add(mesh);
+      follow.sync = () => { for (const s of span) { const m = s[2], k = m.emissiveIntensity; if (k === s[3]) continue; s[3] = k; for (let i = s[0]; i < s[1]; i++) a.setXYZ(i, m.emissive.r * k, m.emissive.g * k, m.emissive.b * k); a.needsUpdate = true; } };
+    }
+  }
+  for (const g of signals?.children ?? []) { if (!g.isGroup) continue; paintUnder(THREE, g, { moving: new Set(g.children.filter((c) => c.material?.emissive?.getHex())) }); follow.push([g, 0.6, 4]); }
   return follow;
 }
 export function mergeForWalk(THREE, { district, views }) {
-  const follow = mergeActors(THREE, views);
+  const follow = mergeActors(THREE, views), wheel = district.group.getObjectByName('harbour.ferris')?.children[0];
+  if (wheel) paintUnder(THREE, wheel);
   const world = district.group; world.updateMatrixWorld(true);
   const moving = movers(THREE, district), before = { meshes: 0 }; world.traverse((o) => { if (o.isMesh) before.meshes++; });
+  unstack(THREE, world, moving);
   // see-through and special materials stay within their own part of town, so that they are sorted as before
   for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: (o) => moving.has(o) || /ferris|water/.test(o.name) || (o.isMesh && !Array.isArray(o.material) && paintable(o.material)) });
   paintUnder(THREE, world, { moving });
@@ -215,6 +262,9 @@ export function mergeForWalk(THREE, { district, views }) {
     for (const c of [...o.children]) visit(c);
   };
   for (const c of [...world.children]) visit(c);
+  // The water is one wide moving sheet: it is drawn when any strip of it can be seen, and only then does harbour.js make waves.
+  const water = world.getObjectByName('harbour.water'), strips = [], see = new THREE.Frustum(), pv = new THREE.Matrix4();
+  if (water) { water.geometry.computeBoundingBox(); box.copy(water.geometry.boundingBox).applyMatrix4(water.matrixWorld); const w = (box.max.x - box.min.x) / 48; for (let i = 0; i < 48; i++) strips.push(new THREE.Box3(new THREE.Vector3(box.min.x + i * w, box.min.y - 1.5, box.min.z), new THREE.Vector3(box.min.x + (i + 1) * w, box.max.y + 1.5, box.max.z))); }
   // nothing in here moves: three.js need not walk through it every frame
   const calm = (o) => { if (moving.has(o)) return false; let all = true; for (const c of o.children) if (!calm(c)) all = false; if (all) o.updateMatrixWorld = still; else if (o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; } return all; };
   world.updateMatrixWorld(true); calm(world);
@@ -226,6 +276,11 @@ export function mergeForWalk(THREE, { district, views }) {
     from(camera) { v.setFromMatrixPosition(camera.matrixWorld); hider.from(v.x, v.y, v.z); },
     // Once a frame, after the camera has moved: which pieces to draw, and how finely. Free while the eye stands still.
     cull(camera) {
+      follow.sync?.();
+      if (water) {
+        see.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        water.visible = strips.some((b) => see.intersectsBox(b) && !hider.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z));
+      }
       v.setFromMatrixPosition(camera.matrixWorld); if (v.x === lx && v.y === ly && v.z === lz) return; lx = v.x; ly = v.y; lz = v.z;
       hider.from(lx, ly, lz);
       for (const [o, r, h] of follow) { const p = o.children.length && o.children[0].isGroup ? o.children[0].position : null, q = o.position.lengthSq() ? o.position : p ?? o.position; o.visible = !hider.hidden(q.x - r, q.y - 1, q.z - r, q.x + r, q.y + h, q.z + r); }

@@ -159,7 +159,7 @@ export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) 
         && s * ringR * Math.sqrt(age / ringLife) * (c.p[1] - g) > 0.7 * d * d * c.px && open(x, z)) { // not once it is flatter than a pixel or so
         B.ring.set([x, g + 0.008, z, s * ringR * Math.sqrt(age / ringLife), (1 - age / ringLife) ** 1.5 * Math.min(1, s), ...lit(x, z, e)], B.rings++ * 8);
       }
-      if (age > 0.25 || !open(x, z)) continue;
+      if (age > 0.25 || (d > near && age >= 1.6 * crownLife) || !open(x, z)) continue; // over, or too far to see the last of it
       lit(x, z, e);
       const h = 0.03 * s, w = 0.022 * s;
       if (d > near) { // the whole splash as one tuft
@@ -269,7 +269,8 @@ function wetCanopies({ shape, matrices, count }, c, t, rain, lit, e, blob, quad)
 // Low beams on the road ahead of a car; car: {x, z, dx, dz: heading, len, wid}
 export const BEAM = { e: [5, 4.2, 3], len: 0.5 };
 export function beamAt(car, x, z, out) {
-  const X = x - car.x, Z = z - car.z, a = X * car.dx + Z * car.dz - car.len / 2, b = Math.abs(X * car.dz - Z * car.dx);
+  const X = x - car.x, Z = z - car.z; if (X * X + Z * Z > 784) return out; // 28 m: past the end of the beam
+  const a = X * car.dx + Z * car.dz - car.len / 2, b = Math.abs(X * car.dz - Z * car.dx);
   if (a < 0 || a > 25 || b > 1 + 0.45 * a) return out;
   const k = Math.min(1, a / 1.2) / (1 + (a / 3.5) ** 2) * (1 - b / (1 + 0.45 * a)) ** 1.5 * (1 - a / 25);
   for (let i = 0; i < 3; i++) out[i] += BEAM.e[i] * k;
@@ -329,7 +330,7 @@ export function createSplashes(THREE, district, cover) {
   const U = { uP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uE: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uSky: { value: new THREE.Vector3() }, uWet: { value: 0 } };
   const quads = mesh('splashes', QUAD_VS, QUAD_FS, {}, { iPos: dyn(B.pos, 3), iU: dyn(B.u, 3), iV: dyn(B.v, 3), iCol: dyn(B.col, 4) });
   const rings = mesh('ripples', RING_VS, RING_FS, U, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3), iL: new THREE.InterleavedBufferAttribute(ringBuf, 3, 5) });
-  let canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
+  let fine = null, canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
   const amb = [0, 0, 0], camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
   return {
     group, quads, rings, buffers: B, light, ambient: amb, lamps: list, near: { uP: U.uP, uE: U.uE, uSky: U.uSky }, get eye() { return camAt.p; },
@@ -348,10 +349,22 @@ export function createSplashes(THREE, district, cover) {
       for (const s of stateMap?.values?.() ?? []) {
         if (s.kind !== 'car' && s.kind !== 'tram' && !(s.kind === 'ped' && s.a[2] > 0.5)) continue;
         const [x, , z] = s.pos, [qx, qy, qz, qw] = s.quat;
+        if (WALKING && (x - camAt.p[0]) ** 2 + (z - camAt.p[2]) ** 2 > 7744) continue; // 88 m: neither roof nor beam reaches the splashes
         if (s.kind === 'ped') brollies.push(x, z);
         else cars.push({ x, z, dx: 1 - 2 * (qy * qy + qz * qz), dz: 2 * (qx * qz - qw * qy), len: s.kind === 'tram' ? 11 : 4.7, wid: s.kind === 'tram' ? 2.4 : 1.8 });
       }
-      const lit = (x, z, out) => {
+      const lit = WALKING ? (x, z, out) => { // the same light, looked up by quarter metres (worked out once each): it only changes over metres
+        const i = Math.floor((x - LIGHT.x0) * 4), j = Math.floor((z - LIGHT.z0) * 4);
+        if (i < 0 || j < 0 || i >= LIGHT.nx * 4 || j >= LIGHT.nz * 4) lightAt(light, x, z, out);
+        else {
+          fine ??= new Float32Array(LIGHT.nx * LIGHT.nz * 48).fill(-1); const o = (j * LIGHT.nx * 4 + i) * 3;
+          if (fine[o] < 0) { lightAt(light, LIGHT.x0 + (i + 0.5) / 4, LIGHT.z0 + (j + 0.5) / 4, out); fine[o] = out[0]; fine[o + 1] = out[1]; fine[o + 2] = out[2]; }
+          out[0] = fine[o]; out[1] = fine[o + 1]; out[2] = fine[o + 2];
+        }
+        for (let c = 0; c < cars.length; c++) beamAt(cars[c], x, z, out);
+        out[0] = (out[0] + amb[0]) * 0.13; out[1] = (out[1] + amb[1]) * 0.13; out[2] = (out[2] + amb[2]) * 0.13;
+        return out;
+      } : (x, z, out) => {
         lightAt(light, x, z, out);
         for (const c of cars) beamAt(c, x, z, out);
         for (let i = 0; i < 3; i++) out[i] = (out[i] + amb[i]) * 0.13; // share of the light a sheet of spray throws back

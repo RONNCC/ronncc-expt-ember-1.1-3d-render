@@ -119,7 +119,7 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
     gen.dispose();
   }
   // People and vehicles cast; the ground and walls only receive (the merged street is too heavy to draw twice).
-  for (const c of casters) c.traverse((o) => { if (o.isMesh && ![].concat(o.material).some((m) => m.transparent || m.isMeshBasicMaterial)) o.castShadow = o.receiveShadow = true; });
+  for (const c of casters) c.traverse((o) => { if (o.isMesh && !o.userData.noShadow && ![].concat(o.material).some((m) => m.transparent || m.isMeshBasicMaterial)) o.castShadow = o.receiveShadow = true; });
   scene.traverse((o) => { if (o.isMesh && /asphalt|zebra|paint|sidewalk|pavement|paving|kerb|road|ground/i.test(`${o.name} ${[].concat(o.material)[0]?.name}`)) o.receiveShadow = true; });
   // The lamps and the reflections now do part of the work of the flat fill.
   hemi.intensity *= 0.55; moon.intensity *= 0.7; street.intensity = 0;

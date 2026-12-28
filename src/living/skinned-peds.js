@@ -56,6 +56,7 @@ function spread(entries, props) {
         const b = entries[j].pos, bu = entries[j].umb;
         const sep = au && bu ? CANOPY_R * 2 : au || bu ? Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15) : VIEW_SEP;
         let dx = b.x - a.x, dz = b.z - a.z;
+        if (dx >= sep || dx <= -sep || dz >= sep || dz <= -sep) continue; // most pairs are far apart
         const d = Math.hypot(dx, dz);
         if (d >= sep - 0.005 || Math.abs(a.y - b.y) > 1) continue;
         if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
@@ -68,6 +69,7 @@ function spread(entries, props) {
       for (const q of props) {
         const r = RADIUS + q.r + PROP_CLEAR;
         let dx = a.x - q.x, dz = a.z - q.z;
+        if (dx >= r || dx <= -r || dz >= r || dz <= -r) continue;
         const d = Math.hypot(dx, dz);
         if (d >= r - 0.005 || Math.abs(a.y - q.y) > 1.2) continue;
         if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
@@ -143,6 +145,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   };
   // Walking: umbrellas and contact shadows of the people in view only, packed at the front. A person keeps the place while in
   // view, so the beads of rain on the cloth (rain-splash.js counts them by place) stay put.
+  let turn = 0;
   const slots = WALKING ? new Int16Array(n).fill(-1) : null, taken = [];
   const slotOf = (i) => { if (!slots) return i; if (slots[i] < 0) { let s = 0; while (taken[s]) s++; taken[s] = true; slots[i] = s; peds[i].variant = -1; } return slots[i]; };
   const zero = new THREE.Matrix4().makeScale(0, 0, 0), local = new THREE.Matrix4(), out = new THREE.Matrix4(), vp = new THREE.Matrix4();
@@ -152,7 +155,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   // seek-safe: a pure function of tape time and the camera (which only decides who is worth drawing)
   function apply(t, camera) {
     const state = reader.at(t), bake = !!globalThis.__exportReady;
-    const live = [], props = [];
+    const live = [], props = []; turn++;
     for (const [id, st] of state) {
       if ((st.kind === 'prop' || String(id).startsWith('prop:')) && st.pos[1] < 1.5) {
         const isDoorCone = st.a[0] === 0 && st.pos[0] > 18.0 && st.pos[0] < 20.0 && st.pos[2] > 54.0 && st.pos[2] < 56.0;
@@ -170,6 +173,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
       const seen = !!st && !(behind && behind(d.drawn.x - 1.5, d.drawn.y - 0.5, d.drawn.z - 1.5, d.drawn.x + 1.5, d.drawn.y + 2.6, d.drawn.z + 1.5)) && (!camera || frustum.intersectsSphere((ball.center.set(d.drawn.x, d.drawn.y + 0.9, d.drawn.z), ball.radius = bake ? 2.6 : 1.7, ball)));
       p.group.visible = seen;
       if (!seen) {
+        d.posed = false;
         const s = slots ? slots[i] : i; if (s < 0) continue;
         blobs.setMatrixAt(s, zero); canopy.setMatrixAt(s, zero); sticks.setMatrixAt(s, zero); if (slots) { slots[i] = -1; taken[s] = false; } continue;
       }
@@ -184,7 +188,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
         const at = (dz) => { foot.set(x, 0, z + dz).applyMatrix4(g.matrix); return groundAt(foot.x, foot.z); };
         return (Math.max(at(-0.05), at(0.13)) - d.drawn.y) / g.scale.y;
       } : null;
-      poseWalk(p, { phase, speed, t, hold, rise });
+      if (slots && dist > 25 && d.posed && (turn + i) % 2) { /* walking: far people move their limbs in every other frame */ } else { poseWalk(p, { phase, speed, t, hold, rise }); d.posed = true; }
       if (hold) {
         const um = p.umbrella, v = ((Math.round(variantF) % UMBRELLA.length) + UMBRELLA.length) % UMBRELLA.length;
         if (d.variant !== v) { d.variant = v; canopy.setColorAt(slot, col.setHex(UMBRELLA[v])); canopy.instanceColor.needsUpdate = true; }

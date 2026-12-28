@@ -178,13 +178,21 @@ function makeMesh(THREE, type, variant, faceZ = false) {
 function createStock(THREE, group) {
   const kinds = new Map();
   return {
+    look(cam) { // a whole kind is left out when none of it is in sight; shadows only for what stands by the lamp that casts them
+      const hidden = cam?.userData.hidden, lamp = cam?.userData.lamp; if (!hidden) return;
+      for (const k of kinds.values()) {
+        const on = k.at.some((p) => !hidden(p.x - 0.8, p.y - 1.2, p.z - 1.3, p.x + 0.8, p.y + 1.2, p.z + 0.8)), cast = !lamp || k.at.some((p) => (p.x - lamp.x) ** 2 + (p.z - lamp.z) ** 2 < 150);
+        for (const i of k.parts) { i.visible = on; i.castShadow = cast; }
+      }
+    },
     add(key, m, count) { // m: a finished prop; from now on only its position, quaternion and visible matter
       if (!kinds.has(key)) {
         const g = new THREE.Group(); g.add(m); paintUnder(THREE, g); paintUnder(THREE, g); g.updateMatrixWorld(true); // twice: a body is free to join once its trim is gone
         const parts = []; g.traverse((o) => { if (o.isMesh && o.geometry.attributes.position) parts.push(o); });
-        kinds.set(key, { n: 0, parts: parts.map((o) => { const i = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material, count); i.name = `prop-${key}`; i.count = 0; i.castShadow = true; i.frustumCulled = false; group.add(i); return i; }) });
+        kinds.set(key, { n: 0, at: [], parts: parts.map((o) => { const i = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material, count); i.name = `prop-${key}`; i.count = 0; i.castShadow = true; i.frustumCulled = false; group.add(i); return i; }) });
       }
       const k = kinds.get(key), slot = k.n++, was = new Float32Array(7).fill(NaN), mat = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+      k.at.push(m.position);
       for (const i of k.parts) i.count = k.n;
       return () => {
         const p = m.position, q = m.quaternion;
@@ -201,7 +209,8 @@ export function createView(THREE) {
   const meshes = new Map(), stock = WALKING ? createStock(THREE, group) : null, put = new Map();
   return {
     group, meshes,
-    apply(stateMap) {
+    apply(stateMap, t = 0, cam = null) {
+      stock?.look(cam);
       for (const [id, e] of stateMap) {
         if (e.kind !== 'prop' && !String(id).startsWith('prop:')) continue;
         let m = meshes.get(id);

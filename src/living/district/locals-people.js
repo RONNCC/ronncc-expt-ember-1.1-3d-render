@@ -96,6 +96,7 @@ export function createLocalPeople(pack, { max: size = 16 } = {}) {
     const mk = q.warm ? q.warm.join() : ''; if (!materials.has(mk)) materials.set(mk, localMaterial(pack, q.warm));
     p.mesh.material = materials.get(mk); p.mesh.castShadow = p.mesh.receiveShadow = true;
     p.group.visible = false; group.add(p.group);
+    const up = p.group.updateMatrixWorld; p.group.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); }; // no bones to work out for the unseen
     const k = p.height / ADULT, rest = p.rest, R = Object.fromEntries(pack.names.map((n, i) => [n, p.R[i]])), B = p.bones, face = faceOf(pack, w.look, p);
     const off = (a, b) => rest[b].clone().sub(rest[a]), O = { spine: off('hips', 'spine'), chest: off('spine', 'chest'), neck: off('chest', 'neck'), head: off('neck', 'head') };
     const side = ['L', 'R'].map((sd, s) => {
@@ -175,6 +176,7 @@ export function createLocalPeople(pack, { max: size = 16 } = {}) {
         p.group.position.set(x, y, z); p.group.quaternion.setFromAxisAngle(Y, atan2(yawS, yawC)); p.group.scale.setScalar(h / k); p.group.visible = true;
       },
       lod(d) { p.lod(d * 1.5); }, // the full figure within about 8.5 m
+      shade(on) { p.mesh.castShadow = on; },
       hide() { p.group.visible = false; },
     };
     return fig;
