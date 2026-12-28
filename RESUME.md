@@ -82,6 +82,19 @@ tools/ci/fetch.sh climb/<topic>             # exit 3 = still going, ask again la
 - If the view of a free camera is blocked by something new, move the camera in `tools/ci/views/`. They are
   not scored.
 
+## See the live WebGL view
+
+Blender is only one of the two views. `.github/workflows/live-views.yml` opens `living.html` in Chrome on GitHub (about
+2 minutes, on pushes to `climb/**` that touch `src/living/`): the four shots, the walk button's view and two street
+spots, each at two moments 1/3 s apart, with the cost of a frame and any page errors.
+
+```sh
+tools/ci/fetch-live.sh climb/<topic>        # exit 3 = still going; exit 1 = page errors, listed
+```
+
+It saves `out/ci-fetch/<branch>/live/generated_live_sheet.jpg` and every picture at full size. Rain streaks are about a
+pixel wide: judge them in the full-size pictures. The spots are in `PAGES` in `tools/ci/live-views.mjs`.
+
 ## Labels
 
 Everything shown to Ronnie carries a corner label, "Original" or "Generated", and says so in its file name.
@@ -103,7 +116,10 @@ Never label the file in `reference/` or a still that is still to be scored.
 | Camera | `src/living/shots/opening_<shot>.json` (`pos`, `target`, `fov`) | cheap |
 | Harbour, skyline, streets, map | `src/living/district/` (`harbour.js`, `far.js`, `crossing.js`, `child-map.js`, `streetlights.js`) | |
 | People, umbrellas, ferry, traffic, rain | `src/living/actors/` | |
+| Water on window glass (tram, windscreens) | `src/living/actors/rain-glass.js`, `sandbox/living/rain_glass.py` | |
 | Night lighting | `src/living/lighting.js` | |
+| Rain: falling drops, glow round lights | `src/living/actors/rain-fall.js` (constants and live view), `sandbox/living/rain_fall.py` (the same drops in Blender) | |
+| Rain landing, dry places under roofs | `rain-splash.js`, `rain-cover.js`, `sandbox/living/rain_splash.py` | |
 | Blender look of the living world (wet ground, rain) | `sandbox/living/blender_living.py` | |
 
 ## Backlog (biggest first, from the baseline sheet)
@@ -131,15 +147,22 @@ Never label the file in `reference/` or a still that is still to be scored.
 
 ## Walk the world
 
-After one `tools/climb.sh` run (it builds the image):
+`src/living/walk.html` is the world on foot: WASD or arrows, mouse to look, Shift to hurry, 1 to 7 to jump to a place. It
+runs the simulation live (`sim/live.js`), so it needs no tape and never loops; people go round the visitor and cars stop.
 
-```sh
-docker run --rm --name ember-walk -p 127.0.0.1:8931:8931 -v "$PWD/src/living:/src:ro" ember3d-climb-living \
-  sh -c 'cp -r /src/. . && node record.mjs --story story/opening20.json --out out/opening20 && npx -y http-server -p 8931 -c-1'
-```
+- **To open it:** `cd src/living && npm install && npx -y http-server -p 8931 -c-1`, then `http://localhost:8931/walk.html`
+  (`?at=harbour`, `pier`, `alley`, `plaza`, `tram`, `market` starts there).
+- **As one file to double-click:** `tools/walk/bundle.mjs` (needs esbuild) writes a single HTML file of about 5 MB.
+- **Pictures:** every push to `walk/**` or `climb/walk*` photographs the spots in `src/living/qa/spots/` in Chrome;
+  `tools/walk/look.sh <branch>` fetches them, with the checks of keys, mouse and frame time.
+- **Places between the shots:** `district/places.js` lists them (`place-harbourfront.js`, `place-lanes.js`,
+  `place-tramstreet.js`), and `district/locals.js` draws the people who have something to do there. The recorder does not load
+  them, so the shots' walkers stay the same.
+- **What blocks a walker** is read from the visible geometry (`camera/solids.js`): no boxes to write by hand. Transparent
+  things and `userData.passThrough` do not block. `node qa/solid-audit.mjs` lists traps and open edges.
 
-Open `http://localhost:8931/living.html?free=1&tape=./out/opening20` (WASD or arrows, drag to look).
-`?shot=opening_harbour` (and so on) shows a shot camera.
+The recorded world with a time slider is still at `living.html?free=1&tape=./out/opening20` (`node record.mjs --story
+story/opening20.json --out out/opening20` first). `?shot=opening_harbour` (and so on) shows a shot camera.
 
 ## Full film (after real gains)
 

@@ -14,6 +14,7 @@
 // extras.ember3d follows the legacy schema read by sandbox/blender/setup_scene.py (fps, frame0/1, background,
 // toneMapping, exposure, fog, hemiLights, lightTracks, lightProps, opacityTracks, emissiveTracks, additive, post) plus
 // living keys read by sandbox/living/blender_living.py: camera {name, fovTrack, sensorHeight, dof}, fogDensityTrack,
+// rain (weather.userData.film: what sandbox/living/rain.py needs to build its own rain; meshes with userData.liveOnly are skipped),
 // roughnessTracks, weather {a: [[rain, wetness, windX, windZ] per frame], roughnessMul, colorMul}, staticSnapshots.
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
@@ -64,6 +65,7 @@ const flipTo = (buf, off, prev) => { // keep quaternion hemisphere continuous so
   if (buf[off] * prev[0] + buf[off + 1] * prev[1] + buf[off + 2] * prev[2] + buf[off + 3] * prev[3] < 0) for (let c = 0; c < 4; c++) buf[off + c] = -buf[off + c];
 };
 
+const GLTF_ATTR = new Set(['position', 'normal', 'uv', 'uv1', 'color', 'tangent']);
 window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ?? 0, t1 = shot?.t1 ?? 60, fps = shot?.fps || 30, snapshotMax = 6000 } = {}) => {
   const tag = name;
   const f0 = Math.round(t0 * fps), N = Math.round((t1 - t0) * fps); // frames f0 .. f0+N-1 (shot.js frameCount)
@@ -71,14 +73,20 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
   const report = { converted: [], dropped: [], renamedLights: 0, renamedMaterials: 0 };
 
   // ---- prep: names, exportable materials ------------------------------------------------------------
-  const objs = [];
+  const objs = [], inPlace = (o) => { for (let p = o; p; p = p.parent) if (p.name?.startsWith('place.') || p.name === 'locals') return true; return false; };
   scene.traverse((o) => {
     if (o === scene) return;
     const p = o.parent;
     if (!o.name) o.name = `${p === scene ? '' : p.name + '/'}${o.type}_${p.children.indexOf(o)}`;
     objs.push(o);
+    if (o.userData.liveOnly) { o.visible = false; report.dropped.push(`${o.name} (live view only: Blender builds its own)`); }
     if (o.isSprite || o.isPoints) report.dropped.push(`${o.name} (${o.type}: no glTF form)`);
     if (!o.material) return;
+    if (inPlace(o) && Object.keys(o.geometry.attributes).some((k) => !GLTF_ATTR.has(k))) { // baked light and per-person data for the live shaders
+      const g = o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!GLTF_ATTR.has(k)) g.deleteAttribute(k);
+      o.geometry = g;
+    }
+    if (o.material.isShaderMaterial && inPlace(o)) { o.visible = false; report.dropped.push(`${o.name} (glow and wet shine of a place: live view only)`); return; }
     // GLTFExporter writes only Standard/Physical (PBR) and Basic (unlit); Lambert/Phong/Shader become Standard
     const conv = (m) => {
       if (EXPORTABLE_MAT(m)) return m;
@@ -240,6 +248,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     if (snapSet.has(o) || instanceNodes[o.name] !== undefined || !o.instanceColor || Array.isArray(o.material) || !o.material.color) continue;
     const matOf = colourMats(o), groups = new Map();
     for (let a = 0; a < o.count; a++) { const m = matOf(a); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(a); }
+    if (!groups.size) continue; // nobody in view
     const list = [...groups], mtx = new THREE.Matrix4();
     const mk = (m, at) => { const x = new THREE.InstancedMesh(o.geometry, m, at.length); at.forEach((a, i) => x.setMatrixAt(i, o.getMatrixAt(a, mtx))); return x; };
     list.slice(1).forEach(([m, at], i) => { const ch = mk(m, at); ch.name = `${o.name}_c${i + 1}`; o.add(ch); });
@@ -365,7 +374,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     fog: !fog ? null : fog.isFogExp2 ? { type: 'exp2', color: rgb(fog.color), density: r5(fogD[0]) } : { type: 'linear', color: rgb(fog.color), near: fog.near, far: fog.far },
     ...(fog?.isFogExp2 && varies(fogD) ? { fogDensityTrack: arr(fogD) } : {}),
     hemiLights, lightTracks, lightProps, opacityTracks, emissiveTracks, uvTracks: {}, additive, post: null,
-    roughnessTracks, weather: wx, staticSnapshots,
+    roughnessTracks, weather: wx, rain: scene.getObjectByName('weather')?.userData.film ?? null, staticSnapshots,
     camera: { name: camNode.name, sensorHeight: 0.024, fovTrack: arr(fov), dof: shot?.dof ? { fstop: shot.dof.fstop ?? 2.8, focusTrack: arr(focus) } : null },
     living: { shot: shot?.name ?? null, t0, t1, tapeSeed: reader?.tape?.meta?.seed ?? null, tapeFrames: reader?.tape?.meta?.frames ?? null },
   };

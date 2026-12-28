@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rebuild wk-sign.woff2: Noto Sans HK (OFL) pinned to Bold 700 and subset to the glyphs the district signs draw.
-# The glyph set is every non-ASCII character in ../district/crossing.js and neon-street.js plus printable ASCII (Latin foot lines, "63"),
+# The glyph set is every non-ASCII character in ../district/crossing.js, neon-street.js and place-*.js plus printable ASCII (Latin foot lines, "63"),
 # so it cannot drift from the sign text. Needs fontTools + brotli and the variable Noto Sans HK:
 #   docker run --rm -v "$PWD:/work" -w /work ember3d-pil sh -c 'pip install -q fonttools brotli &&
 #     node -e "fetch(\"https://github.com/google/fonts/raw/main/ofl/notosanshk/NotoSansHK%5Bwght%5D.ttf\").then(async r=>require(\"fs\").writeFileSync(\"NotoSansHK.ttf\", Buffer.from(await r.arrayBuffer())))" &&
@@ -9,7 +9,7 @@
 set -e
 SRC=${1:?variable Noto Sans HK ttf}
 OUT=${2:-wk-sign.woff2}
-python3 - "$SRC" "$OUT" "$(dirname "$0")/../../district/crossing.js" "$(dirname "$0")/../../district/neon-street.js" <<'EOF'
+python3 - "$SRC" "$OUT" "$(dirname "$0")/../../district/crossing.js" "$(dirname "$0")/../../district/neon-street.js" "$(dirname "$0")"/../../district/place-*.js <<'EOF'
 import sys
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont

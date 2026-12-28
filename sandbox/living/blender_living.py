@@ -34,6 +34,8 @@ sys.path.insert(0, os.environ.get("LEGACY_DIR", os.path.join(HERE, "..", "blende
 import bpy  # noqa: E402
 import mathutils  # noqa: E402
 
+sys.path.insert(0, HERE)
+import rain  # noqa: E402
 import setup_scene  # noqa: E402
 
 ROAD_GLOBS = ("*road*", "*asphalt*", "*street*", "*sidewalk*", "*pavement*", "*kerb*", "*curb*", "*zebra*", "*crossing*", "*ground*")
@@ -297,7 +299,10 @@ def mist_group(a):
     s.inputs["Scale"].default_value = (0.0045, 0.0028, 0.016)
     drift = N.ramp(N.noise(s.outputs[0], 1.0, 4.0), 0.34, 0.66, a["drift"][0], a["drift"][1])
     bank = m("MULTIPLY", m("MULTIPLY", m("MULTIPLY", L, m("SUBTRACT", 1.0, t0)), a["bank"]), m("MULTIPLY", mean_exp(hin, hp, a["bankHeight"]), drift))
-    fac = m("SUBTRACT", 1.0, m("EXPONENT", m("MULTIPLY", m("ADD", air, bank), -1.0)))
+    # between the houses the rain itself fills the air, lit by the signs: a teal veil over everything a few metres off
+    street = m("MULTIPLY", m("MULTIPLY", L, a["street"]), N.ramp(p.outputs["Y"], -a["streetFrom"][1], -a["streetFrom"][0], 1.0, 0.0))
+    air_all = m("ADD", air, street)
+    fac = m("SUBTRACT", 1.0, m("EXPONENT", m("MULTIPLY", m("ADD", air_all, bank), -1.0)))
 
     mix = N.new("ShaderNodeMix", data_type="RGBA")
     sock = {x.identifier: x for x in (*mix.inputs, *mix.outputs)}
@@ -306,8 +311,12 @@ def mist_group(a):
     # the open air over the water is darker than the bank, which the city lights from below
     mix2 = N.new("ShaderNodeMix", data_type="RGBA")
     sock2 = {x.identifier: x for x in (*mix2.inputs, *mix2.outputs)}
-    N.feed(sock2["Factor_Float"], m("DIVIDE", bank, m("MAXIMUM", m("ADD", air, bank), 1e-5)))
-    sock2["A_Color"].default_value = (*a["air"], 1)
+    N.feed(sock2["Factor_Float"], m("DIVIDE", bank, m("MAXIMUM", m("ADD", air_all, bank), 1e-5)))
+    mix3 = N.new("ShaderNodeMix", data_type="RGBA")
+    sock3 = {x.identifier: x for x in (*mix3.inputs, *mix3.outputs)}
+    N.feed(sock3["Factor_Float"], m("DIVIDE", street, m("MAXIMUM", air_all, 1e-5)))
+    sock3["A_Color"].default_value, sock3["B_Color"].default_value = (*a["air"], 1), (*a["streetAir"], 1)
+    N.feed(sock2["A_Color"], sock3["Result_Color"])
     N.feed(sock2["B_Color"], sock["Result_Color"])
     color = sock2["Result_Color"]
     # cloud that lies in the valleys between the ridges: thin sheets standing at fixed distances north, so each
@@ -339,6 +348,7 @@ def mist_group(a):
 
 
 MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
+        "street": 0.006, "streetFrom": [0.0, 20.0], "streetAir": [0.022, 0.046, 0.050],  # three z: from the quay to the first houses
         "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0],
         "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147]}
 
@@ -621,6 +631,7 @@ def main():
     rep["atmosphere"] = atmosphere(cfg, scene)
     wet_road()
     rep["warmLamps"] = warm_lamps(cfg, scene)
+    rep["rainParts"] = rain.setup(scene, cfg)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
     if bad:
