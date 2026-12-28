@@ -1,0 +1,10 @@
+{ "t": 12, "spots": [
+  { "name": "from the alley mouth", "pos": [38.2, -19.6], "look": [45, 2.2, -16] },
+  { "name": "harbour front side", "pos": [45.5, -24], "look": [47.8, 2.0, -18] },
+  { "name": "from the promenade east", "pos": [56, -26], "look": [47, 2.4, -17] },
+  { "name": "at the door", "pos": [42.6, -15.85], "look": [49.5, 1.35, -13.9] },
+  { "name": "counter", "pos": [47.0, -16.1], "look": [45.2, 1.45, -11.9] },
+  { "name": "hatch and mirror", "pos": [44.7, -15.9], "look": [50.4, 1.4, -12.7] },
+  { "name": "the mirror wall", "pos": [48.9, -14.6], "look": [51.4, 1.6, -13.9] },
+  { "name": "from the hatch to the door", "pos": [48.6, -13.3], "look": [44, 1.4, -16.7] }
+] }

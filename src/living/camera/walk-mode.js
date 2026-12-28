@@ -17,9 +17,10 @@ export const PLACES = [
   { id: 'plaza', name: 'The plaza', pos: [31.5, 45], look: [41, 1.3, 48.5] },
   { id: 'tram', name: 'The tram stop', pos: [26, 69.5], look: [15, 1.7, 64] },
   { id: 'market', name: 'The night market', pos: [36, 71.5], look: [54, 1.5, 76] },
+  { id: 'teahouse', name: 'The tea house', pos: [42.4, -15.85], look: [49.5, 1.35, -13.9] },
 ];
 const AREAS = [ // [name, x0, x1, z0, z1], first match wins
-  ['The ferry pier', -38, -14, -111, -30], ['The harbour front', -41, 81, -34, -10], ['The alley', 35.5, 40.5, -10, 22], ['The side street', 53.5, 74.5, -10, 22],
+  ['The tea house', 43.3, 51.7, -18.1, -10.4], ['The ferry pier', -38, -14, -111, -30], ['The harbour front', -41, 81, -34, -10], ['The alley', 35.5, 40.5, -10, 22], ['The side street', 53.5, 74.5, -10, 22],
   ['The plaza', 26, 44, 42, 52], ['The main road', -41, 81, 22, 42], ['The tram street', -41, 81, 52, 70.5], ['The night market', -41, 81, 70.5, 81],
 ];
 export const areaAt = (x, z) => AREAS.find(([, x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1)?.[0] ?? '';
