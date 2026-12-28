@@ -22,10 +22,10 @@ export function createSystem(story) {
       const peds = sys(sim, 'pedestrians');
       if (b.from) peds.place(b.actor, point(sim, b.from), b.umbrella, b.speed);
       peds.setGoal(b.actor, point(sim, b.to), b.as ?? (b.actor === 'ped_hero' ? 'hero' : 'wander'));
-      if (b.stream) peds.stream(b.actor, b.stream, b.look);
+      if (b.stream && peds.stream(b.actor, b.stream, b.stream.look)) return; // on the tape; live they go to the goal
       if (b.with) peds.escort(b.actor, b.with, b.off, b.until, b.look);
     },
-    // One of two streams on the crossing: x, z at time `at`, dir along z, speed (actors/pedestrians.js stepStream).
+    // One of two streams on the crossing: x, z at time `at`, dir along z, speed (actors/pedestrians.js stepStream). Tape only.
     walk(sim, b) { sys(sim, 'pedestrians').stream(b.actor, b, b.look); },
     // Needs open tram doors: waits (returns false) until the tram dwells with doors fully open.
     alight(sim, b) {

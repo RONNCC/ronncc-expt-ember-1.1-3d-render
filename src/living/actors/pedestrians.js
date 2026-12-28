@@ -654,10 +654,11 @@ export function createSystem({ count = 80 } = {}) {
     // one of two streams on the crossing, see stepStream
     stream: (id, w, look) => {
       const p = byId(id);
-      if (!p) return false;
-      p.stream = { row: 0, side: w.x < 14 ? -1 : 1, until: Infinity, ...w, n: peds.indexOf(p) };
-      p.umbrella = 1; p.goalKind = 'stream'; p.waitCw = -1; p.mode = 'walk';
+      if (!p || plan) return false; // the live walk: they find their own way, round cars, posts and the visitor
       if (look !== undefined) p.variant = look;
+      p.umbrella = 1;
+      p.stream = { row: 0, side: w.x < 14 ? -1 : 1, until: Infinity, ...w, n: peds.indexOf(p) };
+      p.goalKind = 'stream'; p.waitCw = -1; p.mode = 'walk';
       const [x, z] = streamAt(p, 0); place(p, [x, z > 26 && z < 38 ? 0 : 0.15, z]);
       return true;
     },
