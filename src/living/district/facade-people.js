@@ -8,7 +8,7 @@ import { WALKING } from './walking.js';
 
 // Full figures (12k triangles each) only where a film export runs (node's stand-in renderer, or a driven browser); 1.6k in every live view.
 const FULL = !WALKING && (!!globalThis.__FakeRenderer || globalThis.navigator?.webdriver === true);
-const MAX = 20, BUSY = [13, 38], // so many people, in the shops nearest to this point by the crossing [x, z]
+const MAX = WALKING ? 25 : 20, BUSY = [13, 38], // so many people, in the shops nearest to this point by the crossing [x, z]
   H = (a, b, c) => { const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return x - Math.floor(x); };
 const COATS = [0x6f86a6, 0xb8ab90, 0x5b4b60, 0x3f5d58, 0x7a4a3e, 0xc3cbd4, 0x55614c], LEGS = [0x2a2b2f, 0x33302c, 0x2c3444], KEEP = ['auntie', 'elder', 'cardigan', 'office'], SHOP = ['office', 'cardigan', 'trench', 'auntie', 'office'];
 
@@ -29,6 +29,8 @@ export function shopCrew(THREE, mat, white) {
       if (h(10) < 0.55) put('shelf', room.u + room.side * (room.w / 2 - 0.82), -0.75 - h(11) * 0.5, room.side * (Math.PI / 2 - 0.35 * h(12)), SHOP[Math.floor(h(13) * 5)]);
     }
   }
+  // one person in a place of their own (facade-nooks.js), always there
+  const one = (f, act, u, d, yaw, look, o) => list.push({ f: { ...f }, far: 0, act, u, d, yaw, look, s: H(f.x + u * f.nz, f.z - u * f.nx, 21), ...o });
   const legs = (p, x, z, turn = 0) => { for (const [s, sd] of [[1, 'L'], [-1, 'R']]) { p.reach(`thigh${sd}`, `shin${sd}`, `foot${sd}`, V(s * x, p.rest.footL.y, z + 0.03 * s), V(s * 0.2, 0, 1)); p.world(`foot${sd}`, 0, s * 0.12 + turn); p.follow(`toe${sd}`); } };
   const arms = (p, L, R) => { for (const [s, sd, at] of [[1, 'L', L], [-1, 'R', R]]) { p.follow(`clav${sd}`); p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, at, V(s * 0.8, -1, -0.4)); p.aim(`hand${sd}`, `curlA${sd}`, V(-s * 0.25, -0.25, 1)); p.follow(`curlA${sd}`, `curlB${sd}`, `thumb${sd}`); } };
   function pose(p, q) {
@@ -60,5 +62,5 @@ export function shopCrew(THREE, mat, white) {
     };
     loadPeople().then(work).catch((e) => console.warn('shops stay empty:', e.message));
   }
-  return { add, fill };
+  return { add, one, fill };
 }

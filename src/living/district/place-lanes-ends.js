@@ -88,7 +88,20 @@ export function buildEnds(K, P) {
     for (const y of [8.6, 11.7, 14.8]) slab(M.stone, 0x7a776a, X - 0.08, X + 0.1, y - 0.07, y + 0.07, 21.9, 42.1);
     K.frame(X + 0.02, 32, -PI / 2, () => windows(19.5, 7.0, 18, 2.4, 3.1, 1), 0);
     }
-    K.frame(77.4, 32, -PI / 2, () => K.pic('street', PICS.street, WALKING ? 1024 : 640, WALKING ? 480 : 300, 0, 2.4, 0, 11.6, 4.9, 0, { flat: 0x46544f }), 0);
+    if (!WALKING) K.frame(77.4, 32, -PI / 2, () => K.pic('street', PICS.street, 640, 300, 0, 2.4, 0, 11.6, 4.9, 0, { flat: 0x46544f }), 0);
+    else { // on foot the road goes on: ground, kerbs and houses of crossing.js to x 110, the blocks of far-walk.js after that. Here: the underside of the houses, what carries it, lamps down both kerbs
+      slab(M.stone, 0x6f6c62, 80.4, 89.2, 5.18, 5.5, 21.8, 42.2);
+      for (const x of [84.6, 88.8]) { slab(M.stone, 0x77746a, x - 0.25, x + 0.25, 4.72, 5.2, 21.9, 42.1); for (const z of [25.6, 38.4]) { slab(M.plaster, W, x - 0.32, x + 0.32, 0.1, 4.75, z - 0.32, z + 0.32); slab(M.stone, 0x86826f, x - 0.38, x + 0.38, 0.1, 0.9, z - 0.38, z + 0.38); } }
+      for (const z of [28.6, 35.4]) { K.bulb(86.6, 4.55, z, { i: 1.3, range: 5.5, halo: 1.2 }); K.pool(86.4, 0.03, z, 5, 4.4, 0xffb868, 0.2); }
+      const LAMP = 0xdfe8dc; [[93, 1], [103, -1], [113, 1], [125, -1], [139, 1], [155, -1]].forEach(([x, s], i) => { // staggered, the far ones only a light in the haze
+        const z = s > 0 ? 38.6 : 25.4, arm = -s * 1.7, k = 1 / (1 + i * 0.28); K.cyl(M.metal, 0x232a2a, x, 3.3, z, 0.07, 6.6); K.rod(M.metal, 0x232a2a, [x, 6.55, z], [x, 6.7, z + arm], 0.045);
+        K.ball(M.glow, C(LAMP).multiplyScalar(1.7), x, 6.58, z + arm, 0.34, 0.12, 0.2); K.halo(x, 6.55, z + arm, 3.2, LAMP, 0.5 * k); if (i < 3) { K.streak(x, 6.5, z + arm, LAMP, 0.7, 0.5); K.lamp(x, 6.2, z + arm, LAMP, 1.2, 6); K.pool(x, 0.03, z + arm, 9, 6.5, LAMP, 0.16); }
+      });
+      K.frame(91.6, 23.3, -PI / 2, () => K.sign('押店', { x: 0, y: 4.5, z: 0, w: 1.0, h: 2.1, kind: 'neon', fg: '#ffd268', both: true, light: 0.6 }), 0); K.frame(97.5, 40.7, -PI / 2, () => K.sign('海景旅館', { x: 0, y: 5.0, z: 0, w: 1.05, h: 4.6, kind: 'neon', fg: '#6ad0e8', both: true, light: 0.8 }), 0);
+      for (const [x, y, z, e] of [[91.6, 5.3, 23.3, 22], [97.5, 6.6, 40.7, 42]]) K.rod(M.metal, 0x22282a, [x, y, z], [x, y, e], 0.03);
+      K.frame(93.4, 25.2, 0.06, () => { for (const [u, h] of [[-0.6, 0.3], [0, 0.42], [0.55, 0.3]]) K.ball(M.cloth, 0x8a7c5c, u, 0.72 + h * 0.4, 0, 0.36, 0.24, 0.4); K.box(M.matte, 0x5a4228, 0, 0.62, 0, 2.0, 0.1, 0.95); for (const e of [-1, 1]) { K.ring(M.metal, 0x1c1e1e, -0.1, 0.42, e * 0.54, 0.42); K.ring(M.metal, 0x1c1e1e, -0.1, 0.42, e * 0.54, 0.36); for (let i = 0; i < 4; i++) { const a = i * PI / 4; K.rod(M.matte, 0x6a4c2c, [-0.1 - Math.cos(a) * 0.4, 0.42 - Math.sin(a) * 0.4, e * 0.54], [-0.1 + Math.cos(a) * 0.4, 0.42 + Math.sin(a) * 0.4, e * 0.54], 0.016); } K.rod(M.matte, 0x5a4228, [0.9, 0.6, e * 0.4], [2.2, 0.2, e * 0.36], 0.03); } }); // a loaded handcart left at the kerb
+      K.halo(150, 4, 32, 30, 0xc8b898, 0.05); // the glow of the town at the end of the street
+    }
     for (const z of [26.32, 37.68]) K.frame(76.8, z, z < 32 ? 0 : PI, () => { K.sheet(M.plaster, 0xa8a290, 0, 2.3, 0, 1.5, 4.6, 0, 0, 0.5); K.box(M.glow, C(0xffc070).multiplyScalar(1.4), 0, 3.3, 0.06, 0.16, 0.3, 0.08); K.lamp(0, 3.2, 0.5, 0xffb860, 1.2, 4); K.streak(0, 3.2, 0.1, 0xffb060, 0.35, 0.6); }, 0);
     for (const z of [28.6, 32, 35.4]) { K.bulb(75.7, 4.4, z, { i: 1.3, range: 5, halo: 1.3 }); K.pool(74.6, 0.02, z, 4.4, 3.6, 0xffb868, 0.22); }
     K.frame(X, 32, -PI / 2, () => {
