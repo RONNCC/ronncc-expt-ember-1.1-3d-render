@@ -42,18 +42,24 @@ export function makeProps(K) {
       for (let i = 0; i < 5; i++) K.box(M.matte, 0x2a302e, x + 0.28, y - 0.18 + i * 0.09, z + 0.362, 0.14, 0.02, 0.01);
       for (const e of [-1, 1]) K.rod(M.matte, IRON, [x + e * 0.3, y - 0.27, z + 0.34], [x + e * 0.3, y - 0.55, z], 0.015);
       K.rod(M.matte, 0x3a3c38, [x + 0.36, y - 0.2, z + 0.1], [x + 0.36, y - 1.1, z + 0.04], 0.018);
-      if (drip) K.drip(x + 0.2, y - 0.28, z + 0.3);
+      if (drip) K.drip(x + 0.2, y - 0.28, z + 0.3); K.stain(x + 0.36, Math.min(y - 0.9, 3.4), z + 0.2, 0.6, 2.6, 1, 0.5);
     },
-    pipe(x, y0, y1, z = 0.08, r = 0.055, c = 0x3a4240) { K.cyl(M.metal, c, x, (y0 + y1) / 2, z, r, y1 - y0, 0, 0, 'tube'); for (let y = y0 + 0.5; y < y1; y += 1.5) { K.cyl(M.metal, c, x, y, z, r * 1.35, 0.09); K.box(M.matte, IRON, x, y - 0.2, z / 2, r * 3, 0.04, z); } },
+    pipe(x, y0, y1, z = 0.08, r = 0.055, c = 0x3a4240) { K.cyl(M.metal, c, x, (y0 + y1) / 2, z, r, y1 - y0, 0, 0, 'tube'); for (let y = y0 + 0.5; y < y1; y += 1.5) { K.cyl(M.metal, c, x, y, z, r * 1.35, 0.09); K.box(M.matte, IRON, x, y - 0.2, z / 2, r * 3, 0.04, z); if (y < 4 && z > 0) K.stain(x, y - 0.1, 0, 0.45, 1.4, 0.7, 0.55); } if (y0 === 0 && z > 0) { K.stain(x, 0.6, 0, 0.6, 0.6, 1, 0.2); P.gully(x, z + 0.12); } },
     hpipe(x0, x1, y, z = 0.09, r = 0.035, c = 0x54504a) { K.rod(M.metal, c, [x0, y, z], [x1, y, z], r); for (let x = x0 + 0.3; x < x1; x += 1.7) K.box(M.matte, IRON, x, y, z / 2, 0.04, r * 3, z); },
-    meters(x, y, z) { K.box(M.matte, 0x4a4438, x, y, z + 0.03, 0.9, 0.6, 0.05); for (let i = 0; i < 3; i++) { K.box(M.metal, 0x2c3230, x - 0.28 + i * 0.28, y + 0.08, z + 0.1, 0.2, 0.26, 0.12); K.cyl(M.matte, 0xb8b4a0, x - 0.28 + i * 0.28, y + 0.12, z + 0.165, 0.065, 0.01, PI / 2); K.rod(M.matte, 0x18181a, [x - 0.28 + i * 0.28, y - 0.05, z + 0.08], [x - 0.2 + i * 0.2, y - 0.9, z + 0.04], 0.012); } },
-    window(x, y, z, w = 1, h = 1.1, { lit = 0.8, id = 0, cage = true } = {}) {
-      K.box(M.matte, 0x2a2a24, x, y, z + 0.03, w + 0.14, h + 0.14, 0.06);
-      if (lit) { K.pic(`shelves${id}`, PICS.shelves(40 + id), 180, 180, x, y, z + 0.065, w, h, 0, { dim: lit * 0.75, flat: 0xd09a58 }); K.lamp(x, y, z + 0.5, 0xffb870, 0.4 * lit, 3); K.streak(x, y, z + 0.1, 0xffb060, 0.5, 0.22 * lit); }
-      else K.plane(M.metal, 0x141c20, x, y, z + 0.065, w, h);
-      K.box(M.matte, 0x35322a, x, y, z + 0.08, 0.05, h, 0.03); K.box(M.matte, 0x35322a, x, y + h * 0.18, z + 0.08, w, 0.05, 0.03);
-      K.box(M.stone, 0x9a9688, x, y - h / 2 - 0.09, z + 0.09, w + 0.24, 0.08, 0.2);
-      if (cage) { const d = 0.3; for (let i = 0; i <= 7; i++) K.rod(M.metal, IRON, [x - w / 2 - 0.05 + i * (w + 0.1) / 7, y - h / 2, z + d], [x - w / 2 - 0.05 + i * (w + 0.1) / 7, y + h / 2, z + d], 0.009); for (const k of [-0.5, 0, 0.5]) K.rod(M.metal, IRON, [x - w / 2 - 0.05, y + k * h, z + d], [x + w / 2 + 0.05, y + k * h, z + d], 0.012); if (rnd() < 0.8) P.pot(x - w * 0.25, y - h / 2, z + 0.18, 0.08); P.pot(x + w * 0.2, y - h / 2, z + 0.18, 0.07, 0x5a7a40); }
+    meters(x, y, z) { K.box(M.matte, 0x4a4438, x, y, z + 0.03, 0.9, 0.6, 0.05); K.stain(x, y - 0.3, z, 0.7, 1.3, 0.7, 0.3); for (let i = 0; i < 3; i++) { K.box(M.metal, 0x2c3230, x - 0.28 + i * 0.28, y + 0.08, z + 0.1, 0.2, 0.26, 0.12); K.cyl(M.matte, 0xb8b4a0, x - 0.28 + i * 0.28, y + 0.12, z + 0.165, 0.065, 0.01, PI / 2); K.rod(M.matte, 0x18181a, [x - 0.28 + i * 0.28, y - 0.05, z + 0.08], [x - 0.2 + i * 0.2, y - 0.9, z + 0.04], 0.012); } },
+    window(x, y, z, w = 1, h = 1.1, { lit = 0.8, id = 0, cage = true } = {}) { // stone surround, a timber casement set back in it, small panes
+      const f = 0.1, t = 0.09, wood = 0x3d4a42, iron = 0x2c302e;
+      if (lit) { K.pic(`shelves${id}`, PICS.shelves(40 + id), 180, 180, x, y, z + 0.012, w, h, 0, { dim: lit * 0.7, flat: 0xd09a58 }); K.lamp(x, y, z + 0.5, 0xffb870, 0.4 * lit, 3); K.streak(x, y, z + 0.1, 0xffb060, 0.5, 0.22 * lit); }
+      else K.plane(M.metal, 0x141c20, x, y, z + 0.012, w, h);
+      for (const e of [-1, 1]) for (const k of [-1, 1]) K.box(M.stone, 0x8d897c, x + e * (w / 2 + f / 2), y + k * h / 4, z + t / 2 + 0.01, f, h / 2, t + 0.02);
+      for (const e of [-1, 1]) K.box(M.stone, 0x99958a, x + e * (w / 4 + 0.05), y + h / 2 + 0.07, z + 0.065, w / 2 + 0.1, 0.14, 0.13); // lintel
+      for (const e of [-1, 1]) { K.box(M.stone, 0x99958a, x + e * (w / 4 + 0.06), y - h / 2 - 0.045, z + 0.09, w / 2 + 0.12, 0.09, 0.18); K.box(M.matte, wood, x + e * (w / 2 - 0.022), y, z + 0.035, 0.044, h, 0.045); K.box(M.matte, wood, x, y + e * (h / 2 - 0.022), z + 0.035, w, 0.044, 0.045); }
+      K.box(M.matte, wood, x, y, z + 0.037, 0.055, h, 0.05); K.box(M.matte, wood, x, y + h * 0.2, z + 0.033, w, 0.035, 0.035); for (const e of [-1, 1]) { K.box(M.matte, wood, x + e * w * 0.25, y - h * 0.15, z + 0.028, 0.02, h * 0.7, 0.022); K.box(M.matte, wood, x, y - h * 0.15 , z + 0.028, w, 0.02, 0.022); }
+      K.stain(x - w / 2, y - h / 2 - 0.05, z, 0.5, 1.5, 0.75); K.stain(x + w / 2, y - h / 2 - 0.05, z, 0.5, 1.5, 0.75, cage ? 0.35 : 0);
+      if (cage) { const d = 0.26, W2 = w / 2 + 0.06, y0 = y - h / 2 + 0.01, y1 = y + h / 2 + 0.02;
+        for (let i = 0; i <= 8; i++) K.rod(M.metal, iron, [x - W2 + i * W2 / 4, y0, z + d], [x - W2 + i * W2 / 4, y1, z + d], 0.007);
+        for (const v of [y0, y0 + (y1 - y0) * 0.36, y1]) { K.box(M.metal, iron, x, v, z + d, W2 * 2, 0.022, 0.008); for (const e of [-1, 1]) K.box(M.metal, iron, x + e * W2, v, z + d / 2 + 0.04, 0.008, 0.022, d - 0.08); }
+        if (rnd() < 0.8) P.pot(x - w * 0.25, y - h / 2, z + 0.17, 0.065); P.pot(x + w * 0.2, y - h / 2, z + 0.17, 0.06, 0x5a7a40); }
     },
     // open doorway with a lit room behind it, a step and a lamp; the light falls out on the ground
     litDoor(x, z, { w = 0.95, h = 2.1, id = 0, c = 0xffb060, bead = false, lamp = true, deep = 0 } = {}) {
@@ -68,12 +74,20 @@ export function makeProps(K) {
       if (lamp) { K.rod(M.matte, IRON, [x, h + 0.55, z], [x, h + 0.55, z + 0.3], 0.014); K.cyl(M.metal, 0x2c4038, x, h + 0.52, z + 0.3, 0.17, 0.12, 0, 0, 'cone'); K.bulb(x, h + 0.42, z + 0.3, { i: 0.7, range: 4 }); }
     },
     shutter(x, z, w, h = 2.3, c = 0x5e6c68, open = 0) { const h2 = h * (1 - open); K.box(M.metal, C(c).multiplyScalar(0.6), x, h - h2 / 2, z + 0.03, w, h2, 0.04); for (let y = h - h2 + 0.06; y < h; y += 0.115) K.box(M.metal, C(c).multiplyScalar(0.85 + rnd() * 0.25), x, y, z + 0.055, w, 0.075, 0.03); K.box(M.metal, IRON, x, h + 0.12, z + 0.1, w + 0.16, 0.26, 0.22); for (const e of [-1, 1]) K.box(M.metal, IRON, x + e * (w / 2 + 0.04), h / 2, z + 0.06, 0.08, h, 0.1); },
-    // n bills side by side over the remains of older ones
+    // years of bills: torn remains, older sheets half covered, n newer ones hung anyhow, corners loose
     posters(x, y, z, n = 3) {
-      const w = n * 0.5 + 0.35, k = Math.floor(rnd() * 3); K.pic(`scraps${k}`, PICS.scraps(k), 300, 230, x + (n - 1) * 0.25, y - 0.04, z + 0.008, w, w * 0.767 > 1.1 ? 1.1 : w * 0.767, 0, { lit: false, flat: 0x9a8f78, rz: (rnd() - 0.5) * 0.05 });
-      for (let i = 0; i < n; i++) if (rnd() < 0.8) { const q = Math.floor(rnd() * 4); K.pic(`poster${q}`, PICS.poster(q), 180, 252, x + i * 0.5 + (rnd() - 0.5) * 0.14, y + (rnd() - 0.5) * 0.3, z + 0.014 + i * 0.002, 0.42, 0.59, 0, { lit: false, flat: 0xb09468, rz: (rnd() - 0.5) * 0.09 }); }
+      const m = Math.floor(rnd() * 8), W2 = n * 0.42;
+      for (let i = 0; i <= n; i++) K.bill(8 + (i + m) % 4, x - 0.35 + i * W2 / n * 1.15 + rnd() * 0.12, y - 0.18 + (rnd() - 0.5) * 0.7, z + 0.004 + i * 0.0006, 0.5 + rnd() * 0.3, 0.46 + rnd() * 0.3, (rnd() - 0.5) * 0.16);
+      for (let i = 0; i < n; i++) K.bill((m + i * 3 + 5) % 8, x - 0.2 + i * 0.42 + (rnd() - 0.5) * 0.2, y - 0.34 + (rnd() - 0.5) * 0.3, z + 0.009 + i * 0.0012, 0.34 + rnd() * 0.05, 0.51 + rnd() * 0.07, (rnd() - 0.5) * 0.12);
+      for (let i = 0; i < n; i++) if (rnd() < 0.85) K.bill((m + i * 3) % 8, x + i * 0.44 + (rnd() - 0.5) * 0.12, y + 0.08 + (rnd() - 0.5) * 0.22, z + 0.015 + i * 0.0015, 0.38 + rnd() * 0.08, 0.57 + rnd() * 0.12, (rnd() - 0.5) * 0.07, rnd() < 0.6 ? 0.05 + rnd() * 0.06 : 0);
     },
-    patch(x, y, z, w, h, i, rz = 0) { K.pic(`patch${i}`, PICS.patch(i), 230, 170, x, y, z + 0.008, w, h, 0, { lit: false, flat: 0x8f887a, tint: 0xb4aea4, rz }); },
+    patch(x, y, z, w, h) { K.bare(x, y, w * 1.1, h * 1.1, 0.9); },
+    // louvred kitchen vent breathing steam, grease below it
+    vent(x, y, z, steam = 5) { K.box(M.metal, 0x5a5e58, x, y, z + 0.03, 0.42, 0.32, 0.06); for (let i = 0; i < 5; i++) K.box(M.metal, 0x767a72, x, y - 0.11 + i * 0.055, z + 0.075, 0.36, 0.012, 0.05, 0, 0.6); K.stain(x, y - 0.1, z, 0.55, 1.7, 1, 0.3); K.steam(x, y, z + 0.18, steam, 0.6, 1.3, 0xa8a296, 0.14); },
+    // iron gully at the foot of the wall under a spout
+    gully(x, z = 0.2) { K.box(M.metal, 0x23282a, x, 0.012, z, 0.36, 0.024, 0.3); for (let i = 0; i < 6; i++) K.box(M.matte, 0x050606, x - 0.125 + i * 0.05, 0.026, z, 0.022, 0.004, 0.22); },
+    // conduit pinned along the wall with a junction box and a drop
+    conduit(x0, x1, y, drop = 1.2) { K.rod(M.matte, 0x2f3230, [x0, y, 0.025], [x1, y, 0.025], 0.0145); K.rod(M.matte, 0x26292a, [x0, y - 0.05, 0.02], [x1, y - 0.045, 0.02], 0.009); for (let x = x0 + 0.2; x < x1; x += 0.7) K.box(M.metal, 0x6a6c66, x, y - 0.02, 0.022, 0.025, 0.1, 0.04); K.box(M.metal, 0x5c605a, x1, y - 0.03, 0.045, 0.15, 0.19, 0.09); K.rod(M.matte, 0x2f3230, [x1, y - 0.1, 0.025], [x1, y - drop, 0.025], 0.0125); K.box(M.metal, 0x3a3d3a, x1, y - drop, 0.03, 0.09, 0.12, 0.06); K.stain(x1, y - 0.1, 0, 0.45, 1.3, 0.5, 0.4); },
     // doorway let into a wall skin 0.2 m thick: reveals, a dark lintel, a panelled door at the back, a worn step
     recess(x, w = 0.95, h = 2.15, c = 0x3a4a44, wall = 0x8a867a) {
       const d = 0.2, y0 = 0.12;
@@ -86,6 +100,7 @@ export function makeProps(K) {
       K.ball(M.metal, 0xb89858, x + w * 0.08, y0 + h * 0.44, -d + 0.1, 0.028); K.box(M.metal, 0x8a7a50, x - w * 0.23, y0 + h * 0.5, -d + 0.09, 0.2, 0.05, 0.01);
     },
     tinRoof(x, y, z, w, d = 1.1, c = TIN, slope = 0.22) { // corrugated sheet on two brackets
+      for (const e of [-1, 1]) K.stain(x + e * w / 2, y, z, 0.6, 2.2, 0.9, 0.7);
       const n = Math.round(w / 0.16);
       for (let i = 0; i < n; i++) K.box(M.metal, C(c).multiplyScalar((i % 2 ? 0.8 : 1.05) * (0.9 + rnd() * 0.2)), x - w / 2 + (i + 0.5) * w / n, y - d * slope / 2 + (i % 2) * 0.018, z + d / 2, w / n + 0.01, 0.015, d, 0, Math.atan(slope));
       for (const e of [-1, 1]) { K.rod(M.matte, IRON, [x + e * (w / 2 - 0.15), y, z], [x + e * (w / 2 - 0.15), y - d * slope - 0.03, z + d], 0.02); K.rod(M.matte, IRON, [x + e * (w / 2 - 0.15), y - 0.7, z], [x + e * (w / 2 - 0.15), y - d * slope * 0.8, z + d * 0.8], 0.016); }
