@@ -19,13 +19,13 @@ test('presets: the same switches in each, and never more in a lower one', () => 
 });
 
 test('the film and the tools get everything', () => {
-  assert.equal(Q.name, 'high'); assert.equal(texSize(1024), 1024); assert.equal(LIVE.discs, 12);
+  assert.equal(Q.name, 'high'); assert.equal(texSize(1024), 1024); assert.equal(LIVE.discs, 16);
 });
 
 test('stepping changes the shared uniforms in place', () => {
   const u = LIVE_U.discs; setLive('low');
   assert.equal(LIVE.discs, PRESETS.low.live.discs); assert.ok(LIVE_U.discs === u && u.value === LIVE.discs);
-  setLive('nonsense'); assert.equal(LIVE.name, 'low'); setLive('high'); assert.equal(u.value, 12);
+  setLive('nonsense'); assert.equal(LIVE.name, 'low'); setLive('high'); assert.equal(u.value, 16);
 });
 
 test('the guess: names, speed, and the rest of the computer', () => {

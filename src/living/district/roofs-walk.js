@@ -60,7 +60,7 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
     }
     { const z = z0 + d * (0.3 + 0.4 * rng()); box(x0 + 0.3, x1 - 0.3, y + 0.1, y + 0.2, z, z + 0.1, hex(0x5a5e58)); } // a pipe across
     // the street's light at its feet
-    const fronts = z0 < 0 ? [[z1, 1, 1], [z0, -1, 0.55]] : z0 < 60 ? [[z0, -1, 0.9], [z1, 1, 1]] : [[z0, -1, 0.8]];
+    const fronts = z0 < 0 ? [[z1, 1, 1], [z0, -1, 0.55]] : z0 < 60 ? [[z0, -1, 0.9], [z1, 1, 1]] : [[z0, -1, 0.8], [z1, 1, 0.3]]; // the last: back doors on the lane behind the market
     for (const [z, s, k] of fronts) for (let x = x0; x < x1 - 1;) { // shop by shop
       const L = Math.min(3 + rng() * 3, x1 - x), c = pick([[1, 0.6, 0.26], [1, 0.66, 0.34], [1, 0.52, 0.2], [0.95, 0.88, 0.7], [0.35, 0.85, 0.72], [0.95, 0.3, 0.2]]), g = k * (rng() < 0.22 ? 0.12 : 0.55 + 0.45 * rng()), m = x + L / 2;
       pool(m, 0.24, z + s * 2.2, L * 0.85, 3.4, c.map((v) => v * 0.2 * g)); const f = z + s * 0.45, a = m - s * L * 0.6, b = m + s * L * 0.6;
@@ -71,6 +71,7 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
   for (const [x, z] of lampSites()) pool(x, 0.26, z, 13, 9, lamp.map((v) => v * 0.115));
   for (let z = -6; z < 22; z += 7) pool(38, 0.26, z, 3, 5, [0.3, 0.17, 0.07]); // the alley
   for (let z = -8; z < 80; z += 12) if (z < 22 || z > 40) pool(64, 0.26, z, 9, 8.5, [0.125, 0.076, 0.032]); // the side street
+  for (let x = -64; x < 112; x += 24) pool(x + 3 * Math.sin(x), 0.26, 101.5, 10, 6.5, lamp.map((v) => v * 0.1)); // the lane behind the market, as the far streets go on (far-walk.js farStreet)
   for (let x = -34; x < 82; x += 16) pool(x, 0.26, -21.2, 9.5, 7.5, lamp.map((v) => v * 0.13)); // the quay
 
   const group = new THREE.Group(); group.name = 'district.above';
@@ -78,10 +79,13 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
   const roofs = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: 'above.roofs', color: 0xffffff, vertexColors: true, roughness: 0.62, metalness: 0 })); roofs.name = 'above.roofs'; roofs.receiveShadow = true; roofs.matrixAutoUpdate = false; group.add(roofs);
   const lg = new THREE.BufferGeometry(), buf = new THREE.InterleavedBuffer(new Float32Array(G), 8); lg.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0)); lg.setAttribute('at', new THREE.InterleavedBufferAttribute(buf, 2, 3)); lg.setAttribute('tint', new THREE.InterleavedBufferAttribute(buf, 3, 5));
   const light = new THREE.Mesh(lg, new THREE.ShaderMaterial({ name: 'above.light', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide, // like slides on one screen: pools that overlap never burn out to white
-    vertexShader: `attribute vec2 at; attribute vec3 tint; varying vec2 vA; varying vec3 vT;
-void main() { float h = ${HIGH}; vA = at; vT = tint * h * mix( 1.0, 2.3, smoothstep( 20.0, 38.0, cameraPosition.y ) ) * exp( - distance( position, cameraPosition ) / 420.0 ); gl_Position = h > 0.0 ? projectionMatrix * viewMatrix * vec4( position, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 ); }`,
-    fragmentShader: `varying vec2 vA; varying vec3 vT;
-void main() { float r = min( dot( vA, vA ), 1.0 ); float f = ( 1.0 - r ) * ( 1.0 - r ) * exp( - 1.2 * r ); gl_FragColor = vec4( vT * 0.36 * f * f, 1.0 ); // squared: the picture's own curve lifts faint light, and a pool that ends evenly in light ends in an edge on the screen
+    vertexShader: `attribute vec2 at; attribute vec3 tint; varying vec2 vA; varying vec3 vT; varying vec2 vP;
+void main() { vP = position.xz; float h = ${HIGH}; vA = at; vT = tint * h * mix( 1.0, 2.3, smoothstep( 20.0, 38.0, cameraPosition.y ) ) * exp( - distance( position, cameraPosition ) / 420.0 ); gl_Position = h > 0.0 ? projectionMatrix * viewMatrix * vec4( position, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 ); }`,
+    fragmentShader: `varying vec2 vA; varying vec3 vT; varying vec2 vP;
+float nh( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 43.7 ); }
+float nn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( nh( i ), nh( i + vec2( 1.0, 0.0 ) ), f.x ), mix( nh( i + vec2( 0.0, 1.0 ) ), nh( i + 1.0 ), f.x ), f.y ); }
+void main() { // bright under the lamp and thinning out all the way, broken by the wet and the worn places of the road: no disc
+	float n = 0.6 * nn( vP * 0.42 ) + 0.4 * nn( vP * 1.7 + 7.0 ), r = min( length( vA ) * ( 0.86 + 0.32 * nn( vP * 0.21 + 3.0 ) ), 1.0 ), g = ( 1.0 - r ) * ( 1.0 - r ) / ( 1.0 + 2.6 * r ) * ( 0.62 + 0.76 * n ), f = pow( g, 1.1 ); gl_FragColor = vec4( vT * 0.62 * f * f, 1.0 ); // squared: the picture's own curve lifts faint light, and a pool that ends evenly in light ends in an edge on the screen
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }));

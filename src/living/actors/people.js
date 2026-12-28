@@ -235,10 +235,10 @@ export function grip(p, sd, point, up, fwd, pole) {
   const h = p.hand[sd];
   const t = v1.copy(up).normalize(), f = v2.copy(fwd).addScaledVector(t, -t.dot(fwd)).normalize(), pl = v3.copy(f).cross(t).multiplyScalar(h.s);
   m1.makeBasis(f, t, pl).multiply(m2.copy(h.basis).transpose());
-  const wrist = new THREE.Vector3().copy(point).addScaledVector(f, -(h.len + 0.004)).addScaledVector(pl, -0.030 * p.k);
+  const wrist = new THREE.Vector3().copy(point).addScaledVector(f, -0.84 * h.len).addScaledVector(pl, -0.021 * p.k);
   p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, wrist, pole);
   p.R[p.I[`hand${sd}`]].setFromRotationMatrix(m1);
-  curl(p, sd, 1.24, 1.05, 0.55); thumbIn(p.R[p.I[`thumb${sd}`]], p.hand[sd], 0.75);
+  curl(p, sd, 1.25, 1.30, 0.15); thumbIn(p.R[p.I[`thumb${sd}`]], p.hand[sd], 1.0);
 }
 
 const FOOT = { S: 0.61, LEAD: 0.245 };
@@ -302,12 +302,15 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
       ground[i] = plant.plant(i, cc, F, o, rise && ((z, x) => rise(s, z, x))); F.y += ground[i];
     }
   } else for (const q of fs) q[3].turn = 0;
-  p.hips.y += min(ground[0], ground[1]) * 0.85 + 0.15 * max(ground[0], ground[1]);
+  // The body goes over a kerb in the course of a stride. Following the feet's ground, it dropped by a whole kerb in one frame.
+  const over = !plant && rise?.under ? rise.under() : null;
+  p.hips.y += over ?? min(ground[0], ground[1]) * 0.85 + 0.15 * max(ground[0], ground[1]);
   R[0].setFromEuler(e1.set(0.02 * w, yawP, rollP));
-  if (plant) { // hips sink, softly, until both legs reach their feet
+  if (plant || over != null) { // hips sink, softly, until both legs reach their feet
     let need = 0; const u = 0.012;
-    for (const [, sd, , F] of fs) { const A = p.joint(`thigh${sd}`, tgt), dx = A.x - F.x, dz = A.z - F.z, lim = F.y + sqrt(max(0.01, (p.legLen * 0.995) ** 2 - dx * dx - dz * dz)) - A.y; need = max(need, lim > u ? 0 : lim < -u ? -lim : (u - lim) ** 2 / (4 * u)); }
-    p.hips.y -= plant.settle(need);
+    const soft = (s, F) => { let y = 0; for (let j = 0; j < 8; j++) for (let i = -2; i < 3; i++) y += rise(s, F.z - 0.28 + 0.08 * j, F.x + 0.09 * i); return y / 40 - ground[s > 0 ? 0 : 1]; }; // the edge under a foot, blurred, or the body still falls with it
+    for (const [s, sd, cc, F] of fs) { const A = p.joint(`thigh${sd}`, tgt), dx = A.x - F.x, dz = A.z - F.z, lim = F.y + (over != null ? soft(s, F) : 0) + sqrt(max(0.01, (p.legLen * 0.995) ** 2 - dx * dx - dz * dz)) - A.y; const on = plant || cc < FOOT.S ? 1 : 1 - w * smooth(FOOT.S, FOOT.S + 0.12, cc) * (1 - smooth(0.78, 1, cc)); need = max(need, on * (lim > u ? 0 : lim < -u ? -lim : (u - lim) ** 2 / (4 * u))); } // a foot in the air pulls nobody down
+    p.hips.y -= plant ? plant.settle(need) : need;
   }
   for (const [s, sd, , F] of fs) {
     tgt.set(F.x, F.y, F.z);

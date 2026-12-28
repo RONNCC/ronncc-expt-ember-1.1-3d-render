@@ -159,6 +159,15 @@ class Body:
             f = G.unit(r["curlA" + s] - r["hand" + s])
             t = r["thumb" + s] - r["hand" + s]
             t = G.unit(t - f * (t @ f))
+            # the base hand has its fingers spread: together at rest, or a fist fans out
+            lie = {}
+            for k in (2, 3, 4, 5):
+                d = A[self.base.finger[s, k, 3][1]].mean(0) - A[self.base.finger[s, k, 1][1]].mean(0)
+                lie[k] = np.arctan2(d @ t, d @ f)
+            for k in (2, 4, 5):
+                w, jv = self.base.finger[s, k, 1]
+                o = A[jv].mean(0)
+                A = A + ((A - o) @ rot(np.cross(f, t), -0.85 * (lie[k] - lie[3])).T + o - A) * w[:, None]
             for k, c in ((2, 0.02), (3, 0.13), (4, 0.24), (5, 0.36)):
                 for seg, more in ((1, 1.0), (2, 0.8), (3, 0.5)):
                     w, jv = self.base.finger[s, k, seg]
