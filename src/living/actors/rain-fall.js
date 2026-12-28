@@ -147,7 +147,7 @@ void main() {
 	vec3 e = to / d, ax = ( iB - iA ) * 0.5; ax -= e * dot( ax, e ); // the rod as the eye sees it
 	float h = length( ax ); ax = h > 0.05 ? ax / h : normalize( cross( e, vec3( 0.3, 0.1, 0.9 ) ) );
 	vH = max( h / R, 0.02 ); vP = position.xy * vec2( 1.0, 1.0 + vH );
-	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) ) * up * up * up * smoothstep( 2.5, 13.0, d )' : ''};
+	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) ) * up * up * up * smoothstep( 2.5, 13.0, d ) * mix( 1.0, 0.8 * smoothstep( 0.22, 0.75, abs( e.x ) ), vBig )' : ''};
 	${WALKING ? `vLamp = step( iE.b * 1.3, iE.r ) * step( iE.r * 0.55, iE.g ) * step( iE.r * 0.25, iE.b ); // a warm lamp, not a red or yellow tube. Pale amber: the brightest of each channel is kept (glowBlend), so deeper amber over grey-blue mist came out brick red
 	if ( vLamp > 0.5 ) vCol *= vec3( 0.36, 0.43, 0.52 ); else if ( vCol.r > vCol.b * 1.3 ) vCol *= vec3( 1.0, 0.76, 0.72 );` : ''}
 	// drawn nearer and smaller by as much: the lit air reaches towards the eye, so the wall beside a sign must not cut it
@@ -244,7 +244,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps: all, near, distri
   let seen = '';
   const posts = lamps.filter((l) => l.p[1] > 4 && l.n && l.n[1] < -0.9 && l.e[0] + l.e[1] + l.e[2] > 8);
   const rods = glowRods(WALKING ? lamps.filter((l) => !l.bare) : lamps).map((r) => ({ r, p: [0, 1, 2].map((k) => (r[k] + r[k + 3]) / 2), w: r[6] + r[7] + r[8] }));
-  // on foot the few very large signs (district/facade-signs.js) colour the wet air a good way round them
+  // on foot the few very large signs (district/facade-signs.js) colour the wet air a good way round them; all look along the main roads (x), and from the side they light no air
   if (WALKING) district?.group?.traverse((o) => { for (const l of o.userData.panels ?? []) if (l.air) rods.push({ r: l.air, p: l.p, w: 60 }); });
   return {
     group, drops, halos, cones, sheets, rods, uniforms: U,

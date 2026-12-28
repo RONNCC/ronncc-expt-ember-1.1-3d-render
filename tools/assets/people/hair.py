@@ -112,6 +112,8 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
         pts, nrm, dirs = [], [], []
         st = L / (n - 1)
         h0, rise = h0 * k, rise * k
+        # what grows at the temples of a bob is swept behind the cheek, or the face is lost from the side
+        fallen = unit(np.array([0, -1.0, -0.62 * ss(0.20, 0.55, S.uq(p)[0])])) if style in ("bob", "long") and d0 is None else down
         for i in range(n):
             t = i / (n - 1)
             s, nn, dist = S.near(p)
@@ -132,7 +134,7 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
                 break  # nor does it hang below a sideburn
             d = flow(p, nn, u, q_) if d0 is None else np.asarray(d0, float)
             free = fall * ss(0.0, 0.3, t) * ss(0.95, 0.70, q_)
-            d = unit(d) * (1 - free) + down * free
+            d = unit(d) * (1 - free) + fallen * free
             side = np.cross(nn, unit(d))
             d = unit(d) + side * ju
             if free < 0.5:
@@ -216,7 +218,7 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
             for p in roots(N(34), 0.0, 0.03, lambda X, u, q: (u > 0.45) & (np.abs(X[:, 0]) < 0.75 * hw)):
                 strand(p, 0.09, rng.uniform(0.012, 0.018), 0.005, 0.013, 6, fall=0.6, jit=0.08, d0=(p[0] * 3, -0.35, 1.0), stop=P.mid[1] + (fringe + rng.uniform(-0.004, 0.008)) * k)
         for sx in (1, -1):  # locks before the ears
-            for p in roots(N(7), 0.0, 0.03, lambda X, u, q: (u > 0.10) & (u < 0.62) & (q > 0.55) & (X[:, 0] * sx > 0)):
+            for p in roots(N(7), 0.0, 0.03, lambda X, u, q: (u > 0.10) & (u < 0.40) & (q > 0.55) & (X[:, 0] * sx > 0)):
                 strand(p, p[1] - yend + 0.03, rng.uniform(0.008, 0.016), 0.004, 0.010, n, fall=0.95, jit=0.05, stop=yend + 0.02 + rng.uniform(-0.01, 0.04))
         edge(N(40), 0.045)
     elif style in ("pony", "bun"):
