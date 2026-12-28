@@ -244,9 +244,10 @@ def farther(scene):
     return n
 
 
-def from_above(scene, fronts, k=1.0):
+def from_above(scene, fronts, k=0.4):
     """The streets seen from over the roofs: wet asphalt throws the lamps' light away from there and the roads lay grey. Soft discs
     of light on the ground, one under each lamp and shop, that only show from farther than a street's width (roofs-walk.js does the same)."""
+    bpy.context.view_layer.update()  # the lamps were hung a moment ago
     spots = []
     for ob in scene.objects:
         if ob.type == "LIGHT" and ob.name.startswith("lamp.street"):
