@@ -72,6 +72,7 @@ def add_map_lamp(cfg, scene):
     axis = (aim - at).normalized()
     tint = tuple(opts.get("color", (1.0, 0.78, 0.52)))
     n_mats = 0
+    frames = cfg.get("renderFrames") or range(cfg["frame0"], cfg["frame1"] + 1)
     for mat in bpy.data.materials:
         if not mat.use_nodes or not mat.name.startswith("childMap.") or mat.name.startswith("childMap.glow"):
             continue
@@ -106,6 +107,7 @@ def add_map_lamp(cfg, scene):
         facing = m("MAXIMUM", vm("DOT_PRODUCT", normal, unit), 0.0)
         off_axis = m("SUBTRACT", 1.0, m("MULTIPLY", vm("DOT_PRODUCT", unit, tuple(axis)), -1.0))
         cone = m("POWER", math.e, m("MULTIPLY", off_axis, -1.0 / opts.get("spread", 0.12)))
+        tinted = tint
         power = m("MULTIPLY", m("DIVIDE", m("MULTIPLY", facing, cone), m("MULTIPLY", dist, dist)), opts.get("power", 0.4))
         dapple = opts.get("dapple", 0.0)
         if dapple:  # the light reaches the table through the leaves of the plaza tree: broad soft patches
@@ -119,20 +121,42 @@ def add_map_lamp(cfg, scene):
                 shade.inputs[k].default_value = v
             nt.links.new(nz.outputs["Fac"], shade.inputs["Value"])
             power = m("MULTIPLY", power, shade.outputs["Result"])
-        band = opts.get("band")
-        if band:  # one broad soft shadow lying diagonally across the sheet, and a darker left side
-            right = scene.camera.matrix_world.col[0].xyz.normalized()
-            up = Vector((-right.y, right.x, 0.0)).normalized()
-            rel = vm("SUBTRACT", geo.outputs["Position"], tuple(aim))
-            u, v = vm("DOT_PRODUCT", rel, tuple(right)), vm("DOT_PRODUCT", rel, tuple(up))
-            s = m("DIVIDE", m("SUBTRACT", m("ADD", u, m("MULTIPLY", v, band.get("slant", 0.55))), band["at"]), band["width"])
-            dark = m("MULTIPLY", m("POWER", math.e, m("MULTIPLY", m("MULTIPLY", s, s), -1.0)), band["depth"])
-            side = m("MINIMUM", m("MAXIMUM", m("MULTIPLY", m("SUBTRACT", band["left"], u), 4.0), 0.0), 1.0)
-            power = m("MULTIPLY", power, m("MULTIPLY", m("SUBTRACT", 1.0, dark), m("SUBTRACT", 1.0, m("MULTIPLY", side, band.get("leftDepth", band["depth"])))))
+        move = opts.get("move")
+        if move:  # a broad soft shadow travels across the table; the light is cool and low before it and warm after it
+            def track(points, name):  # value by film frame, straight between the points
+                val = nt.nodes.new("ShaderNodeValue")
+                val.name = name
+                for f in frames:
+                    i = max(1, next((k for k, q in enumerate(points) if q[0] >= f), len(points) - 1))
+                    (fa, va), (fb, vb) = points[i - 1], points[i]
+                    val.outputs[0].default_value = va + (vb - va) * min(1.0, max(0.0, (f - fa) / (fb - fa)))
+                    val.outputs[0].keyframe_insert("default_value", frame=f)
+                return val.outputs[0]
+
+            def gauss(x, width):
+                q = m("DIVIDE", x, width)
+                return m("POWER", math.e, m("MULTIPLY", m("MULTIPLY", q, q), -1.0))
+
+            rel = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(vm("SUBTRACT", geo.outputs["Position"], tuple(paper.matrix_world.translation)), rel.inputs[0])
+            # metres ahead of the middle of the shadow, measured along the table; the shadow lies at a slant
+            d = m("SUBTRACT", m("ADD", rel.outputs[0], m("MULTIPLY", rel.outputs[1], move["slant"])), track(move["at"], "ShadowAt"))
+            power = m("MULTIPLY", power, m("SUBTRACT", 1.0, m("MULTIPLY", gauss(d, move["width"]), move["depth"])))
+            ahead = nt.nodes.new("ShaderNodeMapRange")
+            ahead.interpolation_type = "SMOOTHSTEP"
+            ahead.inputs["From Min"].default_value, ahead.inputs["From Max"].default_value = -move["width"], move["width"]
+            nt.links.new(d, ahead.inputs["Value"])
+            trail = m("MULTIPLY", gauss(m("ADD", d, move["trailBehind"]), move["trailWidth"]), track(move["trail"], "TrailAmount"))
+            rgb = nt.nodes.new("ShaderNodeCombineXYZ")
+            for c in range(3):
+                before = track([[f, v[c]] for f, v in move["ahead"]], "AheadColor%d" % c)
+                g = m("ADD", 1.0, m("MULTIPLY", ahead.outputs["Result"], m("SUBTRACT", before, 1.0)))
+                nt.links.new(m("MULTIPLY", g, m("ADD", 1.0, m("MULTIPLY", trail, move["trailColor"][c]))), rgb.inputs[c])
+            tinted = vm("MULTIPLY", rgb.outputs[0], tint)
         em = nt.nodes.new("ShaderNodeEmission")
         base = p.inputs["Base Color"]
         src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
-        nt.links.new(vm("MULTIPLY", src, tint), em.inputs["Color"])
+        nt.links.new(vm("MULTIPLY", src, tinted), em.inputs["Color"])
         nt.links.new(power, em.inputs["Strength"])
         add = nt.nodes.new("ShaderNodeAddShader")
         nt.links.new(out.inputs["Surface"].links[0].from_socket, add.inputs[0])
@@ -594,8 +618,8 @@ CLEAR_VINYL = (0.238, 0.270, 0.254)  # linear 0x868e8a, the look 3 in actors/ped
 
 def umbrella_cloth():
     """Umbrella cloth in the rain: matte, wet in patches that carry a soft sheen, a fine weave with creases, a stitched
-    line on the ribs (the "seam" attribute of sim_umbrellas.py). The dark ones are close to black. No two are alike
-    (Object Info > Random). One look is clear vinyl."""
+    line on the ribs (the "seam" attribute of sim_umbrellas.py). The dark ones are charcoal and slate with a soft
+    sheen. No two are alike (Object Info > Random). One look is clear vinyl on thin dark ribs."""
     done = 0
     for mat in bpy.data.materials:
         p = principled(mat)
@@ -634,28 +658,32 @@ def umbrella_cloth():
         open_ = N.ramp(far, 0.05, 0.3)  # they fade towards the crown
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", N.ramp(pull, 0.5, 0.72), m("MULTIPLY", open_, 0.3))))
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", m("POWER", seam.outputs["Fac"], 4.0), 0.55)))
+        if clear:  # an even film: no soaked patches, only the pull of the folds and the rib under it
+            rib = N.ramp(seam.outputs["Fac"], 0.5, 0.72)
+            fold = N.ramp(pull, 0.35, 0.7)
+            shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.96, 1.04), m("SUBTRACT", 1.0, m("MULTIPLY", rib, 0.93)))
         if not red:
             shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.34)))
         if dark or not red and max(base[:3]) > 0.22:  # soaked: the pale ones go grey
-            shade = m("MULTIPLY", shade, 0.68 if dark else 0.65)
+            shade = m("MULTIPLY", shade, 1.0 if dark else 0.65)
         if base[0] > 2 * base[1]:  # wet cloth is a deeper red
             shade = m("MULTIPLY", shade, 0.72 if red else 0.7)
         tint(mat, N, p, shade)
         N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
-        p.inputs["Specular IOR Level"].default_value = 0.16 if dark else 0.25  # wet cloth, not lacquer
-        p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.12, 0.4
+        p.inputs["Specular IOR Level"].default_value = 0.3 if dark else 0.25  # wet cloth, not lacquer
+        p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.35 if dark else 0.12, 0.4
         bump = N.new("ShaderNodeBump")
         bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.55, 0.012
         N.feed(bump.inputs["Height"], m("ADD", m("ADD", crease, m("MULTIPLY", m("MULTIPLY", pull, open_), 1.6)), m("MULTIPLY", weave, 0.12)))
         look.feed(mat, "Normal", bump.outputs["Normal"])
         mat["look_people"] = 1  # look_people.py leaves this one alone
         mat["glow"] = 0.05 if red else 0.006 if dark else 0.02
-        if clear:  # see-through where the water is thin, milky where drops and folds gather
+        if clear:  # see-through, a little milkier along the folds; the ribs are not
             out, lk = setup_scene.surface_link(mat)
             nt = mat.node_tree
             mix, tr = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfTransparent")
             tr.inputs[0].default_value = (0.8, 0.86, 0.86, 1)
-            nt.links.new(N.ramp(dirt, 0.35, 0.65, 0.3, 0.72), mix.inputs[0])
+            nt.links.new(m("MAXIMUM", m("ADD", 0.3, m("MULTIPLY", fold, 0.2)), rib), mix.inputs[0])
             src = lk.from_socket
             nt.links.new(tr.outputs[0], mix.inputs[1])
             nt.links.new(src, mix.inputs[2])

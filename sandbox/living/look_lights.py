@@ -1025,11 +1025,11 @@ def canopies(cfg):
             gloss.inputs["Roughness"].default_value = 0.05
             t.put(gloss.inputs["Color"], (0.9, 0.95, 0.95))
             t.put(gloss.inputs["Normal"], b.outputs[0])
-            t.put(mix.inputs[0], t.m("MINIMUM", t.add(0.05, t.mul(edge, edge, 0.30), t.mul(t.ramp(drops, 0.05, 0.4), 0.30), t.mul(hem, 0.2)), 0.7))
+            t.put(mix.inputs[0], t.m("MINIMUM", t.add(0.08, t.mul(edge, edge, 0.36), t.mul(t.ramp(drops, 0.05, 0.4), 0.34), t.mul(hem, 0.3)), 0.7))
             t.put(mix.inputs[1], clear.outputs[0])
             t.put(mix.inputs[2], gloss.outputs[0])
             em, add = t.new("ShaderNodeEmission"), t.new("ShaderNodeAddShader")  # each drop is a lens full of street light
-            t.put(em.inputs["Color"], t.tint((0.75, 0.95, 1.0), t.add(t.mul(t.ramp(drops, 0.55, 0.95), 0.045), t.mul(hem, 0.012), t.mul(seam, 0.006))))
+            t.put(em.inputs["Color"], t.tint((0.75, 0.95, 1.0), t.add(t.mul(t.ramp(drops, 0.55, 0.95), 0.045), t.mul(hem, 0.045), t.mul(seam, 0.022))))
             t.put(add.inputs[0], mix.outputs[0])
             t.put(add.inputs[1], em.outputs[0])
             t.put(out.inputs["Surface"], add.outputs[0])

@@ -46,8 +46,8 @@ test('threads: soft ridges a few mm wide, and most of the pane is clear of them'
 });
 
 test('condensation lies low on the pane', () => {
-  assert.equal(veilAt(0.8, 1, 0.4), 0);
-  assert.ok(veilAt(0.8, 1, -0.39) > 0.6);
+  assert.ok(veilAt(0.8, 1, 0.4) > 0.4); // mist all over the pane
+  assert.ok(veilAt(0.8, 1, -0.39) > 1.3 * veilAt(0.8, 1, 0.4)); // thickest near the sill
 });
 
 test('lamps: small strong lights count, big or dim ones do not; the nearest come first', () => {

@@ -45,7 +45,7 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM
       return (v[j * nx + i0] * (1 - a) + v[j * nx + i1] * a) * (1 - b) + (v[(j + 1) * nx + i0] * (1 - a) + v[(j + 1) * nx + i1] * a) * b;
     };
   };
-  const greasy = lattice(0.05, r), gust = lattice(0.5, r), dirt = lattice(0.006, () => 0.62 + 0.9 * r() ** 1.5);
+  const fine = least < S.least, greasy = lattice(fine ? 0.08 : 0.05, r), gust = lattice(0.5, r), dirt = lattice(0.006, () => 0.62 + 0.9 * r() ** 1.5);
   const nx = Math.ceil(W / 0.009), ny = Math.ceil(h / 0.009), head = new Int32Array(nx * ny).fill(-1);
   const at = (x, y) => Math.max(0, Math.min(ny - 1, Math.floor((y / h + 0.5) * ny))) * nx + Math.floor(((x / W % 1) + 1) % 1 * nx) % nx;
   const link = (i) => { const c = cell[i] = at(X[i], Y[i]); next[i] = head[c]; head[c] = i; };
@@ -88,9 +88,9 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM
     }
     return i;
   };
-  const add = (x, y, a, t) => {
+  const add = (x, y, a, t, run = 0) => {
     const i = X.length;
-    X.push(((x % W) + W) % W); Y.push(y); A2.push(a * a); T.push(t); V.push(0); VX.push(0); RUN.push(0); KEEP.push(0); live.push(true); cell.push(0); next.push(-1); ROW.push(null);
+    X.push(((x % W) + W) % W); Y.push(y); A2.push(a * a); T.push(t); V.push(0); VX.push(0); RUN.push(run); KEEP.push(0); live.push(true); cell.push(0); next.push(-1); ROW.push(null);
     link(i); open(i, t); wake(touch(i, t, 0.92), t);
   };
   const land = (t, age) => {
@@ -99,14 +99,15 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM
     const a = Math.sqrt(Math.max(0, (vol / CAP) ** (2 / 3) - S.dry * age));
     if (a < least || r() * 1.6 > hit) return;
     book.landed += CAP * a ** 3;
-    if (wet < 0.51 + 0.14 * (r() - 0.5)) { book.film += CAP * a ** 3; return; }
+    if (wet < (fine ? 0.57 : 0.51) + 0.14 * (r() - 0.5)) { book.film += CAP * a ** 3; return; }
     let rest = CAP * a ** 3;
     if (D > 1.3e-3) for (let k = Math.floor(1 + 4 * r() ** 2); k > 0; k--) { // splash
       const b = a * (0.24 + 0.2 * r()), q = 6.283 * r(), far = a * (2.5 + 12 * r() ** 2), yy = y + far * Math.sin(q);
       if (b < least || Math.abs(yy) > h / 2 - 0.004) continue;
       rest -= CAP * b ** 3; add(x + far * Math.cos(q) + back * far, yy, b, t);
     }
-    add(x, y, (rest / CAP) ** (1 / 3), t);
+    // a drop that strikes an upright pane slides a little before its edge holds, and leaves a trickle above it
+    add(x, y, (rest / CAP) ** (1 / 3), t, fine && r() < 0.7 ? 0.004 + 0.03 * r() ** 2 : 0);
   };
   const rate = density * W * h * 0.022; // tries a second: a drop stands about 40 s, and most tries miss
   for (let i = Math.round(rate * 60); i > 0; i--) land(-S.warm, 110 * r() ** 1.5);

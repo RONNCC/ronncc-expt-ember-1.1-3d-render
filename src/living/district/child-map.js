@@ -12,10 +12,12 @@ const local = (px, py) => [(px - 640) * M, (py - 320) * M];
 function seededRand(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 // Torn outline of the sheet, each side listed from left to right or from top to bottom.
-const TOP = [[108, 14], [200, 9], [300, 7], [400, 9], [480, 10], [560, 15], [640, 17], [700, 24], [760, 27], [830, 24], [890, 27], [950, 30], [1000, 35], [1080, 44]];
-const RIGHT = [[1080, 44], [1094, 70], [1128, 98], [1172, 142], [1177, 250], [1183, 380], [1188, 500], [1186, 640]];
-const BOTTOM = [[38, 572], [52, 588], [80, 596], [150, 598], [250, 599], [450, 613], [620, 619], [800, 628], [900, 626], [1050, 634], [1186, 640]];
-const LEFT = [[108, 14], [101, 100], [86, 160], [76, 220], [62, 290], [56, 340], [49, 420], [37, 510], [33, 550], [38, 572]];
+const TOP = [[104, 7], [120, 3], [200, 1], [300, 1], [400, 3], [480, 6], [560, 9], [626, 12], [650, 14], [700, 15], [750, 18], [800, 21], [850, 24], [930, 27], [980, 31], [1030, 37], [1076, 44]];
+const RIGHT = [[1076, 44], [1125, 96], [1175, 148], [1171, 164], [1177, 208], [1181, 252], [1184, 328], [1186, 370], [1183, 432], [1184, 478], [1188, 508], [1190, 568], [1194, 612], [1192, 652]];
+const BOTTOM = [[26, 577], [33, 591], [43, 606], [71, 611], [109, 619], [150, 619], [200, 624], [250, 625], [305, 629], [390, 633], [520, 637], [700, 642], [900, 646], [1100, 650], [1192, 652]];
+const LEFT = [[104, 7], [95, 20], [94, 50], [85, 80], [87, 109], [81, 149], [76, 194], [74, 229], [67, 251], [67, 283], [61, 294], [57, 330], [56, 391], [46, 434], [40, 480], [37, 517], [31, 542], [26, 577]];
+// The top right corner is folded over: the torn edge of the flap, from one end of the fold to the other.
+const FLAP = [[1076, 44], [1078, 64], [1083, 92], [1089, 110], [1101, 125], [1112, 132], [1128, 135], [1150, 139], [1175, 148]];
 // Fold lines: [points, height (m), width (page units)]
 const FOLDS = [[[1188, 120], [1300, 330], [1420, 420]], [[20, 200], [-90, 380], [-60, 640]], [[1190, 470], [1330, 520]], [[300, -40], [520, -90], [760, -60]],
   [[1150, -30], [1290, 80]], [[-80, 60], [40, -20]], [[200, 690], [600, 720], [900, 700]]];
@@ -26,8 +28,8 @@ const FOLDED = [
   [[[884, 22], [886, 35], [896, 185], [903, 321], [910, 429], [914, 534], [919, 634]], 0.0022],
   [[[58, 291], [199, 306], [346, 313], [510, 321], [629, 327], [744, 334], [903, 346], [1009, 354], [1071, 363], [1192, 374]], 0.0018],
   [[[150, 60], [145, 232], [133, 418]], 0.00040],
-  [[[983, 462], [1048, 545], [1098, 604]], 0.00055],
-  [[[86, 217], [150, 140], [210, 53]], -0.00030],
+  [[[985, 476], [1003, 497], [1046, 552], [1084, 598], [1128, 650]], -0.0016],
+  [[[93, 209], [112, 180], [160, 130], [184, 100], [226, 40]], -0.00045],
   [[[640, 30], [672, 82], [715, 148]], -0.00028],
 ];
 const HOLE = [629, 327]; // worn through where two folds cross
@@ -107,6 +109,9 @@ function normalTexture(THREE, height, x0, y0, w, h, cell) {
   return tex;
 }
 
+// What the drawing (child-map-art.js) needs to know of the sheet.
+export const SHAPE = { TOP, RIGHT, BOTTOM, LEFT, FLAP, CREASES };
+
 // Value of a polyline at u along axis k (0: x from py, 1: y from px), held flat beyond its ends.
 function crossing(path, v, k) {
   const o = 1 - k;
@@ -122,11 +127,11 @@ function crossing(path, v, k) {
 // each fold is a real ridge a few millimetres wide, and each panel between them leans its own way.
 function sheetGeometry(THREE) {
   const rnd = seededRand(41);
-  const top = (px) => (px <= 1080 ? crossing(TOP, px, 1) : Math.min(150, 44 + (px - 1080) * 1.07));
-  const rightEdge = [[1080, 44], ...RIGHT.slice(1)];
-  const across = [(py) => crossing(LEFT, py, 0), (py) => crossing(CREASES[0].path, py, 0), (py) => crossing(CREASES[1].path, py, 0),
-    (py) => crossing(CREASES[2].path, py, 0), (py) => crossing(rightEdge, py, 0)];
-  const down = [top, (px) => crossing(CREASES[3].path, px, 1), (px) => crossing(BOTTOM, px, 1)];
+  const IN = 3; // the sheet stops this far inside its outline: the torn fringe (fringeGeometry) covers the rest
+  const top = (px) => (px <= 1076 ? crossing(TOP, px, 1) + IN : Math.min(148, 44 + (px - 1076) * 1.05) + IN / 2);
+  const across = [(py) => crossing(LEFT, py, 0) + IN, (py) => crossing(CREASES[0].path, py, 0), (py) => crossing(CREASES[1].path, py, 0),
+    (py) => crossing(CREASES[2].path, py, 0), (py) => crossing(RIGHT, py, 0) - (py > 148 ? IN : 0)];
+  const down = [top, (px) => crossing(CREASES[3].path, px, 1), (px) => crossing(BOTTOM, px, 1) - IN];
   const near = WALKING ? [0, 3, 8] : [0, 1.5, 3.5, 6, 11]; // page units either side of a fold: fewer for the browser's walk view
   const lines = (n, step) => { // [segment, offset from its start or end, or a fraction between]
     const out = [];
@@ -164,19 +169,21 @@ function sheetGeometry(THREE) {
     }
     return h;
   };
+  const heightAt = (px, py) => {
+    let h = knots(px, [across[0](py), across[1](py), across[2](py), across[3](py), across[4](py)], [0.0004, 0.0046, 0.0008, 0.0042, 0.001])
+      + knots(py, [down[0](px), down[1](px), down[2](px)], [0.0004, 0.0030, 0]);
+    h += ridge(px, py) + 0.0012 * Math.sin(px * 0.0115 + 0.6) * Math.sin(py * 0.0103 + 1.9);
+    const edge = Math.max(0, Math.min(px - across[0](py), across[4](py) - px, py - down[0](px), down[2](px) - py)) / 60;
+    h += 0.004 * Math.max(0, 1 - edge) ** 2;                                                  // edges lift
+    h += 0.008 * Math.max(0, 1 - Math.hypot(px - 1130, py - 95) / 130) ** 2;                  // pulled up by the flap
+    return h + 0.014 * Math.max(0, 1 - Math.hypot(px - 40, py - 570) / 170) ** 2;
+  };
   const pos = [], uv = [], idx = [], at = [];
   for (let j = 0; j <= nv; j++) {
     for (let i = 0; i <= nu; i++) {
       let px = 640, py = place(down, rows[j], 640);
       for (let n = 0; n < 4; n++) { px = place(across, cols[i], py); py = place(down, rows[j], px); }
-      if (i === 0 || i === nu || j === 0 || j === nv) { px += (rnd() - 0.5) * 4.2; py += (rnd() - 0.5) * 4.2; } // torn
-      let h = knots(px, [across[0](py), across[1](py), across[2](py), across[3](py), across[4](py)], [0.0004, 0.0046, 0.0008, 0.0042, 0.001])
-        + knots(py, [down[0](px), down[1](px), down[2](px)], [0.0004, 0.0030, 0]);
-      h += ridge(px, py) + 0.0012 * Math.sin(px * 0.0115 + 0.6) * Math.sin(py * 0.0103 + 1.9);
-      const edge = Math.min(px - across[0](py), across[4](py) - px, py - down[0](px), down[2](px) - py) / 60;
-      h += 0.006 * Math.max(0, 1 - edge) ** 2;                                                  // edges lift
-      h += 0.026 * Math.max(0, 1 - Math.hypot(px - 1150, py - 90) / 150) ** 2;                  // curled top-right corner
-      h += 0.014 * Math.max(0, 1 - Math.hypot(px - 40, py - 570) / 170) ** 2;
+      const h = heightAt(px, py);
       const [x, z] = local(px, py);
       pos.push(x, 0.006 + h, z); at.push([px, py]);
       uv.push((px - PAGE.x0) / PAGE.w, 1 - (py - PAGE.y0) / PAGE.h);
@@ -192,7 +199,61 @@ function sheetGeometry(THREE) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
+  return { sheet: g, heightAt };
+}
+
+// Geometry from rows of [page x, page y, height, texture x, texture y].
+function stripGeometry(THREE, rows) {
+  const pos = [], uv = [], idx = [], n = rows[0].length;
+  for (const row of rows) for (const [px, py, h, tx, ty] of row) {
+    const [x, z] = local(px, py);
+    pos.push(x, 0.006 + h, z); uv.push((tx - PAGE.x0) / PAGE.w, 1 - (ty - PAGE.y0) / PAGE.h);
+  }
+  for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
   return g;
+}
+
+// The torn edge: a narrow band lying on the border of the sheet whose outer side is ragged, down to a couple of millimetres.
+function fringeGeometry(THREE, heightAt) {
+  const rim = [...LEFT.slice().reverse(), ...TOP.slice(1)], rest = [...BOTTOM, ...RIGHT.slice(2).reverse().slice(1)], step = WALKING ? 9 : 3.4;
+  return [[rim, 1], [rest, -1]].map(([path, side], n) => {
+    let len = 0;
+    for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+    const rnd = seededRand(77 + n), count = Math.round(len / step), rows = [];
+    for (let i = 0; i <= count; i++) {
+      const s = i * step, p = along(path, i / count), a = along(path, Math.max(0, i / count - 7 / len)), b = along(path, Math.min(1, i / count + 7 / len));
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l * side, ny = -(b[0] - a[0]) / l * side; // outwards
+      const bite = Math.max(0, lumps(s / 21 + 5, n) - 0.72) * 9, ends = Math.min(1, i / 6, (count - i) / 6);
+      const out = ((lumps(s / 37, 3 + n) - 0.5) * 4 + (lumps(s / 8, 9 + n) - 0.45) * 4.4 + (rnd() - 0.5) * 2.6 - bite) * ends;
+      rows.push([-12, -4, out].map((d, k) => {
+        const px = p[0] + nx * d, py = p[1] + ny * d;
+        const inside = Math.min(d, -4), h = heightAt(p[0] + nx * inside, p[1] + ny * inside);
+        return [px, py, h + [-0.0004, 0.0004, 0][k], px, py];
+      }));
+    }
+    return stripGeometry(THREE, rows);
+  });
+}
+
+// The folded-over corner. Its underside is painted beyond the fold, where the corner would lie if it were opened again.
+function flapGeometry(THREE, heightAt) {
+  const [a, b] = [FLAP[0], FLAP[FLAP.length - 1]], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, rnd = seededRand(9), rows = [];
+  const nu = WALKING ? 14 : 32, nv = 5;
+  for (let i = 0; i <= nu; i++) {
+    const u = i / nu, f = [a[0] + dx * u, a[1] + dy * u], e = along(FLAP, u), rag = i && i < nu ? (rnd() - 0.5) * 2.4 : 0, row = [];
+    for (let j = 0; j <= nv; j++) {
+      const v = j / nv, px = f[0] + (e[0] + rag - f[0]) * v + 0.8 * (1 - v), py = f[1] + (e[1] + rag - f[1]) * v - 0.8 * (1 - v);
+      const reach = Math.min(1, Math.hypot(e[0] - f[0], e[1] - f[1]) / 30);
+      const k = 2 * ((px - a[0]) * dy - (py - a[1]) * dx) / q;                                 // mirrored over the fold
+      row.push([px, py, heightAt(px, py) + 0.0006 + reach * (0.0055 * Math.sin(Math.PI * Math.min(1, v * 0.8)) + 0.001 * v), px - k * dy, py + k * dx]);
+    }
+    rows.push(row);
+  }
+  return stripGeometry(THREE, rows);
 }
 
 // The cloth over the table top: a flat sheet (its folds are in the normal map) that drops over the edges.
@@ -238,14 +299,17 @@ export function buildChildMap(THREE) {
   const paper = std('paper', 0xcfc7b4, { roughness: 0.82, side: THREE.DoubleSide });
   if (typeof document !== 'undefined') {
     const cv = document.createElement('canvas'), k = WALKING ? 1.5 : 2; cv.width = PAGE.w * k; cv.height = PAGE.h * k;
-    drawMap(cv.getContext('2d', { willReadFrequently: true }), k, { TOP, RIGHT, BOTTOM, LEFT, CREASES });
+    drawMap(cv.getContext('2d', { willReadFrequently: true }), k, SHAPE);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
     // shortcut: a faint warm self-glow keeps it readable in the walk view, which has no lamp light
     Object.assign(paper, { map: tex, emissiveMap: tex });
     paper.color.set(0xffffff); paper.emissive.set(0xffd9a0); paper.emissiveIntensity = 0.12;
     paper.normalMap = normalTexture(THREE, paperHeight, PAGE.x0, PAGE.y0, PAGE.w, PAGE.h, 1.5);
   }
-  add(sheetGeometry(THREE), paper);
+  const { sheet, heightAt } = sheetGeometry(THREE);
+  add(sheet, paper);
+  for (const g of fringeGeometry(THREE, heightAt)) add(g, paper);
+  add(flapGeometry(THREE, heightAt), paper);
 
   // table with its cloth, and two rows of stitching along one hem
   const TW = 1.3, TD = 0.78;

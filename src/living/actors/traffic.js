@@ -243,7 +243,8 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
       const bag = variantBag(carCount, rng);
       for (let i = 0; i < carCount && vehLanes.length; i++) {
         const variant = bag[i], V = VARIANTS[variant];
-        cars.push({ id: `car${i}`, idx: i, variant, len: V.len, wid: V.wid, h: V.h, aMax: V.aMax, vFrac: 0.85 + rng() * 0.15,
+        // car7 waits in the corner of the crossing film, where a red roof would compete with the red umbrella: it is painted grey (size and drive unchanged)
+        cars.push({ id: `car${i}`, idx: i, variant: i === 7 ? 2 : variant, len: V.len, wid: V.wid, h: V.h, aMax: V.aMax, vFrac: 0.85 + rng() * 0.15,
           lane: vehLanes[i % vehLanes.length], s: 0, v: 0, a: 0, dist: rng() * 6, waitT: 0, stopFor: new Set(), phys: null });
       }
       for (const li of new Set(cars.map((c) => c.lane))) {
