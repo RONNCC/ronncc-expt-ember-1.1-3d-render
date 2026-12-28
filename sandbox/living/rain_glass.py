@@ -617,7 +617,7 @@ def setup(scene, cfg):
     if not panes:
         return None
     see_through_water()
-    lights = Lights()
+    lights, drawn = Lights(), [None]
 
     @persistent
     def after(sc, dg=None):  # after the frame change: camera and pane are where they belong
@@ -625,6 +625,10 @@ def setup(scene, cfg):
         f = sc.frame_current
         wet = rain.weather(cfg, f)[1]
         cam = sc.camera.evaluated_get(dg)
+        now = (f, cam.matrix_world.copy(), [p[1].evaluated_get(dg).matrix_world.copy() for p in panes])
+        if now == drawn[0]:  # a render sets the same frame again
+            return
+        drawn[0] = now
         for g, beads, film, rays in panes:
             mw = beads.evaluated_get(dg).matrix_world.copy()
             e = mw.inverted() @ cam.matrix_world.translation
