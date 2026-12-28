@@ -9,7 +9,7 @@ const L = 11, W = 3, FLOOR = 0.74, DECK = 2.66, CREAM = 0xe2d6b8, GREEN = 0x2c6a
 
 // ---------- people ----------
 const COATS = [0x5a6a78, 0x7a4a3e, 0x4a5a48, 0xb8b09a, 0x3c4660, 0x8a7a5c, 0x6a5060, 0x94a0a4, 0x4e4038, 0xa87e5a], LEGS = [0x24272e, 0x33302c, 0x2c3444, 0x3e3a34];
-const LOOKS = ['office', 'cardigan', 'auntie', 'elder', 'office', 'trench', 'pupil', 'hoodie', 'cardigan', 'hero'];
+const LOOKS = ['office', 'cardigan', 'auntie', 'elder', 'office', 'trench', 'pupil', 'office', 'cardigan', 'hero'];
 
 function bake(THREE, p) { // the posed far figure as plain geometry, feet frame
   p.lod(99); p.flush(); p.group.updateMatrixWorld(true);
@@ -62,7 +62,7 @@ function riders(K, pack) {
   for (const [x, z, o, look] of [[-4.2, 1, { turn: 0.5 }], [-3.55, 1, { hands: 'paper', nod: 0.25 }, 'office'], [-2.2, 1, { turn: -0.6, hands: 'bag' }, 'auntie'], [-1.65, 1, { turn: 0.55, tilt: 0.06 }, 'cardigan'], [0.3, 1, { nod: 0.42, tilt: 0.2, lean: 0.06 }, 'elder'], [1.9, 1, { turn: 0.2, hands: 'bag' }],
     [-3.9, -1, { turn: -0.4 }, 'trench'], [-2.7, -1, { nod: 0.3, tilt: -0.15 }], [-0.9, -1, { hands: 'paper', nod: 0.22 }, 'hero'], [0.1, -1, { turn: 0.6 }, 'pupil'], [0.62, -1, { turn: -0.5, hands: 'bag' }, 'auntie'], [2.1, -1, { turn: 0.3, hands: 'chin' }, 'office']])
     put(sit, o, x, FLOOR, z * 1.08, z > 0 ? Math.PI : 0, look, look === 'pupil' ? 0.85 : 1);
-  for (const [x, z, a, side, look] of [[-0.54, 0.25, 0, 1, 'office'], [0.86, -0.25, Math.PI, -1, 'hoodie'], [2.26, 0.25, 0, 1, 'cardigan']]) put(stand, { side, turn: K.jit(0.5) }, x, FLOOR, z, a, look, 0.97);
+  for (const [x, z, a, side, look] of [[-0.54, 0.25, 0, 1, 'office'], [0.86, -0.25, Math.PI, -1, 'auntie'], [2.26, 0.25, 0, 1, 'cardigan']]) put(stand, { side, turn: K.jit(0.5) }, x, FLOOR, z, a, look, 0.97);
   // above: pairs of seats facing forward, and the grey-haired rider of the tram shot on her seat facing back
   const up = { hip: 0.29, reach: 0.68 }, F = Math.PI / 2;
   for (const [x, z, o, look] of [[-4.4, 1.12, { turn: 0.5 }], [-3.45, 1.12, { turn: -0.6, hands: 'chin' }, 'cardigan'], [-3.45, 0.62, { turn: 0.7 }, 'office'], [-1.55, 1.12, { hands: 'paper', nod: 0.25 }, 'office'], [0.35, 1.12, { turn: 0.9, tilt: 0.1 }, 'pupil'], [0.35, 0.64, { turn: 0.5, hands: 'bag' }, 'auntie'], [2.25, 1.12, { nod: 0.4, tilt: 0.18 }, 'elder'], [4.15, 1.12, { turn: 0.3 }, 'trench'],
