@@ -318,6 +318,7 @@ export function makeKit(THREE, seed) {
       const e = 0.004, g = [], P = [], N = [], U = [], b = bucket(mat); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, w = j / nv; q0.fromArray(fn(u + e, w)).sub(v.fromArray(fn(u - e, w))); q1.fromArray(fn(u, w + e)).sub(v.fromArray(fn(u, w - e))); const n = q0.clone().cross(q1).normalize(); g.push([fn(u, w), n.toArray(), [u, w], shade ? shade(u, w) : 1]); }
       const at = b.c.length, S = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; for (const k of [a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1]) { P.push(...g[k][0]); N.push(...g[k][1]); U.push(...g[k][2]); S.push(g[k][3]); } }
       o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); emit({ p: P, n: N, uv: U }, mat, c); for (let i = 0; i < S.length * 3; i++) b.c[at + i] *= S[(i / 3) | 0];
+    },
     // Turned things as a walker sees them: round without facets, sharp only where the profile bends (or nowhere: soft). paint(turn 0..1, height, colour) may shade the glaze.
     turned(mat, c, x, y, z, prof, { seg = 18, soft = false, paint = null } = {}) {
       const col = c?.isColor ? c : C(c), N = prof.slice(1).map(([r, h], j) => { const a = h - prof[j][1], b = prof[j][0] - r, l = Math.hypot(a, b) || 1; return [a / l, b / l]; });
