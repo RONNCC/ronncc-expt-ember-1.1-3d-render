@@ -19,6 +19,7 @@ export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: 
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
 const VEIL = [0.15, 0.2, 0.24], DIM = 0.45, HALO = 0.014, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+export const RIDING = { value: false }; // the page's tram camera looks out past the passenger: through a pane this close the street came out black, so its water is left out
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
 
@@ -304,6 +305,7 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = fal
   // On foot every pane in sight costs a copy of the whole picture and up to 20 000 triangles, and from some way off its water cannot be made out:
   // it fades and is then left out. eye: Vector3 in the world; the pane's matrix must be up to date
   if (SHADED) g.userData.seenFrom = (at) => {
+    if (RIDING.value) { g.visible = false; return; }
     g.worldToLocal(eye.copy(at)); const d = Math.hypot(Math.max(0, Math.abs(eye.x) - w / 2), Math.max(0, Math.abs(eye.y) - h / 2), eye.z), k = 1 - smooth(NEAR[0], NEAR[1], d);
     beads.visible = d < 6; // farther off even a large drop is thinner than a point and fades (vFade)
     uniforms.uWet.value = glassClock.wet.value * k; g.visible = k > 0 && glassClock.wet.value > 0 && (!front || eye.z > 0);
