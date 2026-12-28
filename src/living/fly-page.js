@@ -39,8 +39,8 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   const page = { fly, started: false, active: false, paused: false, bright: false, 
     // The world's time for the next picture, called once per frame before tick.
     time(dt) {
-      alive = (alive ?? clock()) + dt;
-      if (film.t === null) return alive;
+      alive ??= clock();
+      if (film.t === null) return alive += dt; // it waits while the film's moment is on
       film.t += dt;
       const end = film.tape.tape.meta.frames / film.tape.tape.meta.fps - 0.1, s = film.shot;
       if (s && film.t > Math.min(end, s.t1 + HOLD)) film.t = s.t0;

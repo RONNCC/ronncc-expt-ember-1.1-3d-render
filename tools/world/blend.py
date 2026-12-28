@@ -73,6 +73,58 @@ def follow_view():
         t.driver_add("default_value").driver.expression = "frame/30"
 
 
+def one_crowd(scene):
+    """The people at their jobs arrive as thousands of limbs, each colour a material: make them one object that carries its colours."""
+    def under(ob):
+        while ob:
+            if ob.name.split(".")[0] == "locals":
+                return True
+            ob = ob.parent
+        return False
+    obs, first = [], None
+    for ob in scene.objects:
+        if ob.type != "MESH" or not ob.name.startswith("local_") or not under(ob) or ob.animation_data or len(ob.material_slots) != 1:
+            continue
+        p = look.principled(ob.material_slots[0].material)
+        if p is None or p.inputs["Alpha"].is_linked or p.inputs["Alpha"].default_value < 1 or p.inputs["Emission Strength"].default_value > 0 and max(p.inputs["Emission Color"].default_value[:3]) > 0:
+            continue
+        obs.append((ob, np.array(p.inputs["Base Color"].default_value[:3]) if not p.inputs["Base Color"].is_linked else np.ones(3), p.inputs["Roughness"].default_value))
+    if not obs:
+        return 0
+    mat = bpy.data.materials.new("locals")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    p = look.principled(mat)
+    c = nt.nodes.new("ShaderNodeVertexColor")
+    c.layer_name = "Col"
+    nt.links.new(c.outputs["Color"], p.inputs["Base Color"])
+    p.inputs["Roughness"].default_value = 0.8
+    for ob, rgb, _ in obs:
+        ob.data = ob.data.copy()
+        n = len(ob.data.loops)
+        tint = np.ones((n, 4), np.float32)
+        old = ob.data.color_attributes[0] if len(ob.data.color_attributes) else None
+        if old is not None and old.domain == "CORNER":
+            buf = np.empty(n * 4, np.float32)
+            old.data.foreach_get("color", buf)
+            tint = buf.reshape(-1, 4)
+        tint[:, :3] *= rgb
+        while len(ob.data.color_attributes):
+            ob.data.color_attributes.remove(ob.data.color_attributes[0])
+        ob.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER").data.foreach_set("color", tint.ravel())
+        while ob.data.uv_layers:
+            ob.data.uv_layers.remove(ob.data.uv_layers[0])
+        ob.data.materials.clear()
+        ob.data.materials.append(mat)
+    bpy.context.view_layer.update()
+    first = obs[0][0]
+    with bpy.context.temp_override(active_object=first, object=first, selected_objects=[o for o, _, _ in obs], selected_editable_objects=[o for o, _, _ in obs]):
+        bpy.ops.object.join()
+    first.name = "people.at.work"
+    bpy.ops.outliner.orphans_purge(do_recursive=True)
+    return len(obs)
+
+
 def lamps(scene, most=110):
     """look_lights.py for a free eye: every street lamp, and the strongest shop fronts and signs, as real lights."""
     import look_lights as L
@@ -193,7 +245,7 @@ def film_cameras(scene, cams):
 
 def tidy(scene):
     """Top-level things go into named collections, so a kind can be hidden with one click."""
-    groups = {"People": ("pedestrians", "locals"), "Traffic": ("living.traffic", "traffic.", "living.signals", "signal."), "Harbour and far shore": ("harbour", "ferries", "far", "sky"),
+    groups = {"People": ("pedestrians", "skinned_peds", "locals"), "Traffic": ("living.traffic", "traffic.", "living.signals", "signal."), "Harbour and far shore": ("harbour", "ferries", "far", "sky"),
               "Places": ("place.",), "Rain puddles": ("weather",)}
     root = next((c for c in scene.collection.children if c.name.startswith("Collection")), None) or scene.collection
     made = {}
@@ -306,6 +358,13 @@ def main():
         raw.update(load(path, g))
         return raw
     setup_scene.load_config = config
+    fetch = setup_scene.import_glb
+
+    def bring(path, fps):
+        scene = fetch(path, fps)
+        print("CROWD", one_crowd(scene), flush=True)
+        return scene
+    setup_scene.import_glb = bring
 
     def view(cfg, scene):  # no compositor: the viewport must show what a render gives
         vs = scene.view_settings
