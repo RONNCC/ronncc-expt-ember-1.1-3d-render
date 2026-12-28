@@ -660,6 +660,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const u = (u0 + u1) / 2, w = u1 - u0, F = 0.16, trade = board < 0 ? 'shut' : BOARDS[board][4], dep = Math.min(near, D > 1 ? 3.2 : 2), d1 = -dep, H = top - 0.02, detail = D;
     const cool = trade === 'pharmacy' || trade === 'hardware' || (trade === 'paper' && r() < 0.5), lampC = cool ? TUBE : trade === 'food' ? DAYL : signs && trade === 'barber' ? [1, 0.9, 0.7] : WARM;
     if (trade === 'shut') { quad(M.stone, [u0, F, -0.3], [u1, F, -0.3], [u1, F, 0.02], [u0, F, 0.02], st.trim); shutter(u, w, F, H, -0.12, true); return; }
+    if (WALKING && D < 1) { aside(u, 6, () => { const was = D; D = 1; shop(u0, u1, top, board, st, near); D = was; }); return; } // a pane of light will do for the film; whoever walks up to it finds a shop
     shine(0, u, (F + H) / 2, 0.02, w, H - F, lampC);
     if (D < 1) { quad(M.room, [u0, F, 0.01], [u1, F, 0.01], [u1, H, 0.01], [u0, H, 0.01], null, { cols: [[0.06, 0.04, 0.02], [0.06, 0.04, 0.02], lampC.map((v) => v * 0.3), lampC.map((v) => v * 0.3)] }); return; }
     const pw = cool ? 0.72 : 0.8, L = [[u - w * 0.18, H - 0.24, -dep * 0.3, lampC, pw], [u + w * 0.14, H - 0.24, -dep * 0.74, lampC, pw * 0.62]];
