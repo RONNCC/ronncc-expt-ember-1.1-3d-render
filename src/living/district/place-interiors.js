@@ -1,5 +1,6 @@
-// interiors: rooms the walker can go into. One so far, the Silver Star tea house (銀星冰室), a glass-fronted corner room
-// at the east end of the night market (x 74.3..82.7, z 71..78.7), door open on the west side at z 72.5..74.
+// interiors: rooms the walker can go into. One so far, the Silver Star tea house (銀星冰室), a glass-fronted room built
+// against the backs of the north row on the waterfront road, just east of the alley mouth: x 43.3..51.7, z -18.1..-10.4,
+// glass to the harbour and to the alley, the door open on the west side at z -16.6..-15.1.
 // Same method as the tram street: place-tramstreet-kit.js merges the solids and bakes the lamps into the vertices, so
 // there is no Light object. The large lit surfaces (floor tiles, walls, ceiling) are grids of their own, with contact
 // shade under the furniture. What a walker bumps into is read from the visible geometry (camera/solids.js); the one
@@ -8,7 +9,7 @@ import { createKit, SW } from './place-tramstreet-kit.js';
 import { buildFront } from './place-interiors-front.js';
 import { buildRoom, createFans, createMirror } from './place-interiors-room.js';
 
-export const ROOM = { x0: 74.3, z0: 71, w: 8.4, d: 7.7, h: 3.0, floor: 0.03, door: [1.5, 3.0], back: 6.4 }; // local x east, z south; back: the kitchen wall
+export const ROOM = { x0: 43.3, z0: -18.1, w: 8.4, d: 7.7, h: 3.0, floor: 0.03, road: -0.13, door: [1.5, 3.0], back: 6.4 }; // local x east, z south; y 0 is the pavement height, the road outside is at `road`; back: the kitchen wall
 
 const rect = (x0, x1, z0, z1, y) => [x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0];
 
@@ -43,17 +44,17 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const K = createKit(THREE, { seed, name: 'interiors' }), S = createSurfaces(THREE, K), R = ROOM;
   K.region('room');
   K.at(R.x0, SW, R.z0, 0, () => { buildRoom(K, S, R); buildFront(K, S, R); });
-  K.collide(R.x0 + R.w / 2, 1.9, R.z0 + R.d / 2, R.w / 2, 1.9, R.d / 2);
-  for (const l of K.locals) if (l.pos[0] > R.x0 && l.pos[2] > R.z0) l.pos[1] = SW + R.floor;
-  const kit = K.finish(group, { grounds: [[69, R.x0, 67, 80], [R.x0, 84, 67, R.z0]] });
+  K.colliders.push({ type: 'box', center: [R.x0 + R.w / 2, 1.9, R.z0 + R.d / 2], half: [R.w / 2, 1.9, R.d / 2], rotY: 0 });
+  for (const l of K.locals) l.pos[1] = SW + (l.pos[0] > R.x0 && l.pos[2] > R.z0 ? R.floor : R.road);
+  const kit = K.finish(group, { grounds: [[38, R.x0, -20, -12.5, 0.026], [R.x0, 53, -20, R.z0, 0.026], [38, 53, -22, -20, SW + 0.018]] });
   const solid = group.children.find((m) => m.name === 'interiors.room.solid').material;
   group.children.find((m) => m.name === 'interiors.all.glass').userData.solid = true;
   const surfaces = S.build(solid, 'interiors.surfaces'), fans = createFans(THREE, solid, R), mirror = createMirror(THREE, R);
   group.add(surfaces, fans.mesh, mirror);
-  const w = [...rect(80, R.x0 + R.w, R.z0, R.z0 + R.d, SW), ...rect(R.x0, R.x0 + R.w, R.z0, R.z0 + R.d, SW + R.floor)];
+  const w = rect(R.x0, R.x0 + R.w, R.z0, R.z0 + R.d, SW + R.floor);
   return {
     group,
-    walkable: { positions: new Float32Array(w), indices: new Uint32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]) },
+    walkable: { positions: new Float32Array(w), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) },
     lanes: [], tramTrack: null, crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] },
     colliders: K.colliders, anchors: { 'interiors.teahouse': [R.x0 + 1.2, SW + R.floor, R.z0 + 2.25] },
     locals: K.locals,

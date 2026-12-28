@@ -24,7 +24,8 @@ export function buildFront(K, S, R) {
   K.box(CREAM, 0.06, SILL / 2, (D1 + B) / 2, 0.1, SILL, B - D1); plinth([0, 0, D1], [0, 0, B - D1], [-1, 0, 0], B - D1);
   K.box(CREAM, 0.06, H / 2, (B + D) / 2, 0.12, H, D - B); K.box(CREAM, W - 0.06, H / 2, D / 2, 0.12, H, D); K.box(0x8f866e, W / 2, H / 2, D - 0.05, W, H, 0.1);
   K.box(CREAM, 0.06, (H + 2.8) / 2, B, 0.12, H, 0.02);
-  K.box(0x5c5546, 0.05, 1.42, D + 0.6, 0.1, 2.8, 1.18); // closes the gap to the row behind
+  for (const x of [0.05, W - 0.05]) K.box(0x5c5546, x, 1.42, D + 0.2, 0.1, 2.8, 0.4); // closes the gap to the row behind
+  K.box(0x4c4f4a, W / 2, R.road / 2, (B - 0.2) / 2, W + 0.06, -R.road + 0.02, B - 0.2 + 0.06, { fine: 0 }); // base, down to the road
   const run = (at, len, panes, skip) => { // windows: sill, posts, transom, head
     for (const [y, h, t] of [[SILL + 0.03, 0.06, 0.2], [2.08, 0.05, 0.07], [HEAD, 0.08, 0.12]]) K.at(...at, () => { if (skip) for (const [a, b] of skip) K.box(FRAME, (a + b) / 2, y, 0, b - a, h, t); else K.box(FRAME, len / 2, y, 0, len, h, t); });
     K.at(...at, () => { for (const x of panes) K.box(FRAME, x, (SILL + HEAD) / 2, 0, 0.055, HEAD - SILL, 0.08, { fine: 0 }); });
@@ -55,13 +56,13 @@ export function buildFront(K, S, R) {
   K.cloth(0x3f7a68, (u, v) => [-0.98, 2.5 - v * (0.13 + 0.04 * Math.sin(u * 22 * Math.PI) ** 2), 0.1 + u * (B - 0.1)], 22, 1, { stripe: 0xd2c7a6, glow: 0.05 });
   for (const z of [0.12, D0 - 0.05, D1 + 0.05, B - 0.05]) K.rod(STEEL, [-0.02, 2.3, z], [-0.95, 2.5, z], 0.012);
   // ---- open double door: glazed leaves folded back into the room, brass bars, step
-  K.box(0x6f7470, -0.12, 0.015, (D0 + D1) / 2, 0.3, 0.03, D1 - D0 + 0.2, { fine: 0 });
+  K.box(0x6f7470, -0.16, R.road + 0.04, (D0 + D1) / 2, 0.36, 0.08, D1 - D0 + 0.3); K.box(0xb79a5a, 0.03, 0.032, (D0 + D1) / 2, 0.12, 0.008, D1 - D0, { fine: 0, m: 'gloss' });
   for (const [z, e] of [[D0 - 0.03, 1], [D1 + 0.03, -1]]) K.at(0.12, 0.03, z, e * 0.06, () => {
     K.box(FRAME, 0.36, 0.2, 0, 0.72, 0.4, 0.04); K.box(FRAME, 0.36, 2.0, 0, 0.72, 0.1, 0.04); for (const x of [0.03, 0.69]) K.box(FRAME, x, 1.02, 0, 0.07, 2.04, 0.04, { fine: 0 }); K.box(FRAME, 0.36, 1.18, 0, 0.66, 0.05, 0.03);
     K.box(glass, 0.36, 1.2, 0, 0.62, 1.55, 0.01, { m: 'glass', fine: 0 }); K.rod(0xc9a04a, [0.12, 1.05, e * 0.05], [0.6, 1.05, e * 0.05], 0.014, { m: 'gloss' });
   });
   K.picture(K.cell('ih-push', 120, 60, text('歡迎', '#f4e2a8', '#8a3a24', { border: false })), 0.09, 2.34, (D0 + D1) / 2, 0.62, 0.3, { ry: -Math.PI / 2, glow: 0.35 });
-  K.box(DARK, 0.1, 2.34, (D0 + D1) / 2, 0.02, 0.36, D1 - D0); K.box(FRAME, 0.07, 2.12, (D0 + D1) / 2, 0.1, 0.07, D1 - D0);
+  K.box(DARK, 0.11, 2.34, (D0 + D1) / 2, 0.02, 0.36, D1 - D0); K.box(FRAME, 0.07, 2.12, (D0 + D1) / 2, 0.1, 0.07, D1 - D0);
   // ---- paper strips pasted inside the glass, read from the street
   const strip = (s, fg, bg) => K.cell(`ih-s${s}`, 60, 40 + s.length * 46, text(s, fg, bg, { vertical: true, border: false }));
   [['奶茶', '#8a2a1c', '#e9dcb4'], ['咖啡', '#2a3a34', '#d9c48c'], ['蛋撻', '#8a2a1c', '#e9dcb4'], ['菠蘿包', '#f2e4bc', '#33685a'], ['紅豆冰', '#8a2a1c', '#e9dcb4'], ['多士', '#2a3a34', '#d9c48c']].forEach(([s, fg, bg], i) => {
@@ -69,7 +70,7 @@ export function buildFront(K, S, R) {
     if (i < 3) K.picture(strip(s, fg, bg), 0.056, 2.52 - h / 2, 3.35 + i * 0.86, 0.17, h, { ry: -Math.PI / 2, glow: 0.42 });
   });
   // ---- street furniture by the door: menu board, plant pots, bicycle-high stack of drink crates; people
-  K.at(-0.42, 0, 0.78, -Math.PI / 2 + 0.12, () => { for (const e of [-1, 1]) { K.box(0x5a3a22, e * 0.3, 0.55, 0, 0.05, 1.1, 0.05, { rx: -0.1 }); } K.box(0x20302b, 0, 0.62, 0.0, 0.58, 0.88, 0.03, { rx: -0.1 });
+  K.at(-0.42, R.road, 0.78, -Math.PI / 2 + 0.12, () => { for (const e of [-1, 1]) { K.box(0x5a3a22, e * 0.3, 0.55, 0, 0.05, 1.1, 0.05, { rx: -0.1 }); } K.box(0x20302b, 0, 0.62, 0.0, 0.58, 0.88, 0.03, { rx: -0.1 });
     K.picture(K.cell('ih-aboard', 180, 260, (c, w, h) => { c.fillStyle = '#1b2a26'; c.fillRect(0, 0, w, h); c.fillStyle = '#f2ead2'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 40px ${FONT}`; c.fillText('常餐', w / 2, 32); c.font = `700 27px ${FONT}`; ['火腿通粉', '煎蛋多士', '奶茶咖啡'].forEach((s, i) => c.fillText(s, w / 2, 86 + i * 42)); c.fillStyle = '#f0c060'; c.font = `700 38px ${FONT}`; c.fillText('一元二角', w / 2, 226); }), 0, 0.62, 0.022, 0.52, 0.8, { rx: -0.1, glow: 0.12 }); });
   K.light(-0.55, 2.35, 2.25, { i: 0.9, r: 5 }); K.light(-0.5, 2.3, 4.8, { i: 0.6, r: 4.5 }); K.ball(0xffe6b8, -0.5, 2.3, 2.25, 0.07, 0.07, 0.07, { m: 'glow', glow: 2.2, seg: 8 }); K.rod(DARK, [-0.5, 2.36, 2.25], [-0.5, 2.66, 2.25], 0.008); K.halo(-0.5, 2.3, 2.25, 0.8);
   K.who('smoke', -0.5, 3.75, -Math.PI / 2 - 0.3, { coat: 0x5d6a62, pants: 0x2a3036, sex: 'm', hair: 0x15120f });
