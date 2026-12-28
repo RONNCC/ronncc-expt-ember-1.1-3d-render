@@ -101,6 +101,21 @@ export function filmAt(bands, lean, x, y) {
   return Math.min(1, f);
 }
 
+export function bytes(a, k, c) { const d = new Uint8Array(a.length); for (let i = 0; i < d.length; i++) d[i] = a[i] * k + c; return d; } // many times quicker than Uint8Array.from(a, f)
+// 255 * filmAt() over a whole pane: each patch only touches the points it reaches.
+function filmInto(data, nx, ny, bands, lean, w, h) {
+  const f = new Float64Array(nx * ny).fill(0.02), c = Math.cos(lean), s = Math.sin(lean), X = Float64Array.from({ length: nx }, (_, i) => ((i + 0.5) / nx - 0.5) * w);
+  for (let k = 0; k < bands.length; k += BAND) {
+    const bx = bands[k], by = bands[k + 1], L = bands[k + 2], H = bands[k + 3], amount = bands[k + 4], rx = 3 * Math.hypot(L * c, H * s) + 1e-6, ry = 3 * Math.hypot(L * s, H * c) + 1e-6;
+    const i0 = Math.max(0, Math.floor(((bx - rx) / w + 0.5) * nx - 0.5)), i1 = Math.min(nx - 1, Math.ceil(((bx + rx) / w + 0.5) * nx - 0.5)), j0 = Math.max(0, Math.floor(((by - ry) / h + 0.5) * ny - 0.5)), j1 = Math.min(ny - 1, Math.ceil(((by + ry) / h + 0.5) * ny - 0.5));
+    for (let j = j0; j <= j1; j++) {
+      const dy = ((j + 0.5) / ny - 0.5) * h - by;
+      for (let i = i0; i <= i1; i++) { const dx = X[i] - bx, a = (dx * c + dy * s) / L, b = (dy * c - dx * s) / H, q = a * a + b * b; if (q < 9) f[j * nx + i] += amount * Math.exp(-q); }
+    }
+  }
+  for (let i = 0; i < f.length; i++) data[i] = 255 * Math.min(1, f[i]);
+}
+
 // ---------- live view ----------
 
 const COMMON = `
@@ -242,10 +257,10 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 1
   const beads = beadSpec(seed, w, h, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
   g.userData.wetGlass = { w, h, lean, beads, bands, strands };
   const nx = Math.min(1024, Math.round(w * 100)), ny = Math.max(8, Math.round(h * 100)), data = new Uint8Array(nx * ny);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = 255 * filmAt(bands, lean, ((i + 0.5) / nx - 0.5) * w, ((j + 0.5) / ny - 0.5) * h);
+  filmInto(data, nx, ny, bands, lean, w, h);
   const tFilm = new THREE.DataTexture(data, nx, ny, THREE.RedFormat);
   Object.assign(tFilm, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
-  const tStrand = new THREE.DataTexture(Uint8Array.from(map.data, (v) => 255 * v), map.nx, map.ny, THREE.RedFormat);
+  const tStrand = new THREE.DataTexture(bytes(map.data, 255, 0), map.nx, map.ny, THREE.RedFormat);
   Object.assign(tStrand, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapT: THREE.RepeatWrapping, anisotropy: 4, unpackAlignment: 1, needsUpdate: true });
   const lamp = Array.from({ length: LAMPS }, () => new THREE.Vector4()), glow = Array.from({ length: LAMPS }, () => new THREE.Vector3());
   const uniforms = { tStrand: { value: tStrand }, uPeriod: { value: map.period }, uH: { value: h }, uSky: glassClock.sky, uSize: { value: new THREE.Vector2(w, h) }, uLamp: { value: lamp }, uGlow: { value: glow }, tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLinear: { value: 0 }, tFilm: { value: tFilm }, uLean: { value: lean }, uT: glassClock.t, uWet: glassClock.wet };

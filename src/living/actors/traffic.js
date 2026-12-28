@@ -62,20 +62,20 @@ export class Path {
 export function pointInPoly(x, z, poly) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    const a = poly[i], b = poly[j], xi = a[0], zi = a[1], xj = b[0], zj = b[1];
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
 }
 function distToPoly(x, z, poly) {
-  let d = Infinity;
+  let d = Infinity, dx = Infinity, dz = 0;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [ax, az] = poly[j], [bx, bz] = poly[i];
+    const a = poly[j], b = poly[i], ax = a[0], az = a[1], bx = b[0], bz = b[1];
     const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1;
     const u = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2));
-    d = Math.min(d, Math.hypot(x - ax - ex * u, z - az - ez * u));
+    const qx = x - ax - ex * u, qz = z - az - ez * u, q = qx * qx + qz * qz; if (q < d) { d = q; dx = qx; dz = qz; }
   }
-  return d;
+  return Math.hypot(dx, dz);
 }
 // Ped counts as "on" a crosswalk inside it or within 0.4 m of its edge (stepping in).
 export const onCrosswalk = (x, z, poly) => pointInPoly(x, z, poly) || distToPoly(x, z, poly) < 0.4;

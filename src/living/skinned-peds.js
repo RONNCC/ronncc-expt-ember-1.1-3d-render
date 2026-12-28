@@ -60,42 +60,49 @@ const keepOutOfDoorway = (v) => {
   if (dz <= dx) v.z = z1; else v.x = v.x - x0 < x1 - v.x ? x0 : x1;
 };
 
+let XS = new Float64Array(64), YS = new Float64Array(64), ZS = new Float64Array(64);
 // Same crowd separation as the old view: a pure function of this frame's state, the tape is untouched.
 function spread(entries, props) {
   for (const it of entries) keepOutOfDoorway(it.pos);
+  const n = entries.length; if (n > XS.length) { XS = new Float64Array(n * 2); YS = new Float64Array(n * 2); ZS = new Float64Array(n * 2); }
+  const X = XS, Y = YS, Z = ZS; for (let i = 0; i < n; i++) { const p = entries[i].pos; X[i] = p.x; Y[i] = p.y; Z[i] = p.z; } // worked on side by side: far quicker to go through
+  const door = (i) => { const p = entries[i].pos; p.x = X[i]; p.z = Z[i]; keepOutOfDoorway(p); X[i] = p.x; Z[i] = p.z; };
+  const one = VIEW_SEP, mixed = Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15), both = CANOPY_R * 2, most = Math.max(one, mixed, both);
   for (let pass = 0; pass < 24; pass++) {
     let moved = false;
-    for (let i = 0; i < entries.length; i++) {
-      const a = entries[i].pos, au = entries[i].umb;
-      for (let j = i + 1; j < entries.length; j++) {
-        if (entries[i].party && entries[i].party === entries[j].party) continue; // out together: they keep their own distance
-        const b = entries[j].pos, bu = entries[j].umb;
-        const sep = au && bu ? CANOPY_R * 2 : au || bu ? Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15) : VIEW_SEP;
-        let dx = b.x - a.x, dz = b.z - a.z;
-        if (dx >= sep || dx <= -sep || dz >= sep || dz <= -sep) continue; // most pairs are far apart
+    for (let i = 0; i < n; i++) {
+      const A = entries[i], au = A.umb;
+      for (let j = i + 1; j < n; j++) {
+        let dx = X[j] - X[i], dz = Z[j] - Z[i];
+        if (dx >= most || dx <= -most || dz >= most || dz <= -most) continue; // most pairs are far apart
+        const B = entries[j], bu = B.umb;
+        if (A.party && A.party === B.party) continue; // out together: they keep their own distance
+        const sep = au && bu ? both : au || bu ? mixed : one;
+        if (dx >= sep || dx <= -sep || dz >= sep || dz <= -sep) continue;
         const d = Math.hypot(dx, dz);
-        if (d >= sep - 0.005 || Math.abs(a.y - b.y) > 1) continue;
+        if (d >= sep - 0.005 || Math.abs(Y[i] - Y[j]) > 1) continue;
         if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
         const push = (sep - d) / 2;
-        a.x -= dx * push; a.z -= dz * push;
-        b.x += dx * push; b.z += dz * push;
-        keepOutOfDoorway(a); keepOutOfDoorway(b);
+        X[i] -= dx * push; Z[i] -= dz * push;
+        X[j] += dx * push; Z[j] += dz * push;
+        door(i); door(j);
         moved = true;
       }
-      for (const q of props) {
-        const r = RADIUS + q.r + PROP_CLEAR;
-        let dx = a.x - q.x, dz = a.z - q.z;
+      for (let k = 0; k < props.length; k++) {
+        const q = props[k], r = RADIUS + q.r + PROP_CLEAR;
+        let dx = X[i] - q.x, dz = Z[i] - q.z;
         if (dx >= r || dx <= -r || dz >= r || dz <= -r) continue;
         const d = Math.hypot(dx, dz);
-        if (d >= r - 0.005 || Math.abs(a.y - q.y) > 1.2) continue;
+        if (d >= r - 0.005 || Math.abs(Y[i] - q.y) > 1.2) continue;
         if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
-        a.x += dx * (r - d); a.z += dz * (r - d);
-        keepOutOfDoorway(a);
+        X[i] += dx * (r - d); Z[i] += dz * (r - d);
+        door(i);
         moved = true;
       }
     }
     if (!moved) break;
   }
+  for (let i = 0; i < n; i++) { const p = entries[i].pos; p.x = X[i]; p.z = Z[i]; }
 }
 
 function blobMesh(count) {

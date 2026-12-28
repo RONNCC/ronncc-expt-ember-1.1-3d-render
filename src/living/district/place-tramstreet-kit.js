@@ -175,14 +175,16 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
   };
 
   // the same, with the shade of the solids and the mean direction the light comes from (its length: how much the lamps agree)
+  const E6 = new Float64Array(6);
   function lampsAt(px, py, pz, nx, ny, nz, near, grid) {
     let r = 0, g = 0, b = 0, ax = 0, ay = 0, az = 0, sum = 0, fr = 0, fg = 0, fb = 0; const down = 0.09 + 0.07 * Math.max(0, -ny) + 0.05 * (1 - Math.abs(ny)); // what floor and walls throw back
     for (const l of near) {
       const dx = l.p.x - px, dy = l.p.y - py, dz = l.p.z - pz, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.r * l.r) continue;
-      const d = Math.sqrt(d2) + 1e-4, nl = ((nx * dx + ny * dy + nz * dz) / d + 0.25) / 1.25, w = 1 - (d / l.r) ** 4, far = down * w * w / (0.8 + d2); fr += l.c[0] * far; fg += l.c[1] * far * 0.86; fb += l.c[2] * far * 0.72; if (nl <= 0) continue; let a = nl * w * w / (0.22 + d2); if (grid && a * l.c[0] > 0.012) a *= grid.lit(px, py, pz, nx, ny, nz, l.p.x, l.p.y, l.p.z);
+      const d = Math.sqrt(d2) + 1e-4, nl = ((nx * dx + ny * dy + nz * dz) / d + 0.25) / 1.25, e2 = (d / l.r) * (d / l.r), w = 1 - e2 * e2, far = down * w * w / (0.8 + d2); fr += l.c[0] * far; fg += l.c[1] * far * 0.86; fb += l.c[2] * far * 0.72; if (nl <= 0) continue; let a = nl * w * w / (0.22 + d2); if (grid && a * l.c[0] > 0.012) a *= grid.lit(px, py, pz, nx, ny, nz, l.p.x, l.p.y, l.p.z);
       r += l.c[0] * a; g += l.c[1] * a; b += l.c[2] * a; const q = a * (l.c[0] + l.c[1]); ax += dx / d * q; ay += dy / d * q; az += dz / d * q; sum += q;
     }
-    return sum > 0 ? [r + fr, g + fg, b + fb, ax / sum, ay / sum, az / sum] : [fr, fg, fb, 0, 0, 0];
+    if (sum > 0) { E6[0] = r + fr; E6[1] = g + fg; E6[2] = b + fb; E6[3] = ax / sum; E6[4] = ay / sum; E6[5] = az / sum; } else { E6[0] = fr; E6[1] = fg; E6[2] = fb; E6[3] = E6[4] = E6[5] = 0; }
+    return E6;
   }
 
   const cells = new Map(), shelf = { x: 0, y: 0, h: 0 };
@@ -245,7 +247,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
         const g = b.glow[i];
         if (g < 0) { bake.fill(-g, i * 3, i * 3 + 3); continue; } // a lamp: light of its own only
         if (dir) {
-          const at = [b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2], b.nor[i * 3], b.nor[i * 3 + 1], b.nor[i * 3 + 2]], e = lampsAt(...at, near(at[0]), grid), k = 0.28 + 0.72 * Math.min(1, grid.open(...at) * 1.12);
+          const x = b.pos[i * 3], y = b.pos[i * 3 + 1], z = b.pos[i * 3 + 2], u = b.nor[i * 3], v = b.nor[i * 3 + 1], w = b.nor[i * 3 + 2], e = lampsAt(x, y, z, u, v, w, near(x), grid), k = 0.28 + 0.72 * Math.min(1, grid.open(x, y, z, u, v, w) * 1.12);
           for (let q = 0; q < 3; q++) { bake[i * 3 + q] = e[q] * exposure + g; dir[i * 3 + q] = e[3 + q]; if (g < 0.5) col[i * 3 + q] *= k; } continue;
         }
         const e = irradiance(b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2], b.nor[i * 3], b.nor[i * 3 + 1], b.nor[i * 3 + 2], 0.25, near(b.pos[i * 3]));
