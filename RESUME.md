@@ -181,5 +181,12 @@ It writes `opening20_generated.mp4` and `opening20_original-top_generated-bottom
 samples are in `tools/ci/good.env`. One film runs at a time, on at most 10 jobs, so the helpers' renders keep room.
 Watch it move: flicker, popping and jumps at the cuts do not show in the check frames.
 
+That film is the draft. `.github/workflows/high-res.yml` renders one shot at 3840x1920 for people to watch, on at most 12 jobs:
+
+```sh
+git push origin HEAD:refs/heads/high-res/tram          # or harbour, crossing, map, film; high-res/tram@590-592 for a few frames
+tools/ci/fetch.sh --high-res high-res/tram
+```
+
 The last full draft (before per-shot exposure, brightened in the video) is on the pre-release
 [`opening20-2026-12-27`](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/opening20-2026-12-27).

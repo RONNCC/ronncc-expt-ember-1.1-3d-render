@@ -6,7 +6,7 @@ import json
 import re
 import sys
 
-# first frame, last frame, frames per job: a job takes about an hour at 3840x1920 on 2 CPUs (a tram frame about 10 minutes)
+# first frame, last frame, frames per job: a job takes 1 to 2 hours at 3840x1920 on 2 CPUs (a harbour frame 6 minutes)
 SHOTS = {'harbour': (0, 187, 14), 'crossing': (188, 404, 7), 'map': (405, 584, 13), 'tram': (585, 599, 3)}
 
 
