@@ -547,29 +547,20 @@ class Person:
     def neck_ring(self, profile, gap=0.35, col=WHITE, kind="cloth", tint=1.0, base=0.0, slope=0.55, back=0.0, n=30, taper=None, far=0.6, W=None, leaf=()):
         """Collar: profile = [(out, up), ...] swept round the neck with an opening of +-gap rad at the front."""
         B, nk = self.B, self.B.rest["neck"]
-        m = (np.abs(B.V[:, 1] - (nk[1] + 0.045)) < 0.02) & (B.w("neck", "head") > 0.5)
+        # the neck where the collar goes round it: a slice along the slope, low at the throat. (A level slice also cuts the chin, and
+        # a collar cut to that stands a hand's breadth off the throat.)
+        m = (np.abs(self.neck_plane(B.V, 0.014, slope * 0.9)) < 0.011) & (np.abs(B.V[:, 0]) < 0.08) & (np.abs(B.V[:, 2] - nk[2]) < 0.09) & (B.w("neck", "head", "chest") > 0.8)
         P = B.V[m]
-        rx, zc = np.abs(P[:, 0]).max(), (P[:, 2].max() + P[:, 2].min()) / 2
-        rz = (P[:, 2].max() - P[:, 2].min()) / 2
+        rx, zc = np.abs(P[:, 0]).max() + 0.002, (P[:, 2].max() + P[:, 2].min()) / 2
+        rz = (P[:, 2].max() - P[:, 2].min()) / 2 + 0.002
         full = gap <= 0
         A = np.linspace(gap, 2 * np.pi - gap, n, endpoint=not full)
-        # the ellipse is the neck's widest slice: a collar cut to it stands off everywhere else, so each step comes in to the skin it faces
-        skin, near_ = getattr(self, "_skin", None) or G.bvh(B.V, B.T), np.ones(n)
-        self._skin = skin
-        for i, a in enumerate(A):
-            z0 = zc + np.cos(a) * rz
-            e = np.hypot(np.sin(a) * rx, np.cos(a) * rz)
-            d = np.array([np.sin(a) * rx, 0, np.cos(a) * rz]) / e
-            hit = [skin.ray_cast((0, nk[1] + 0.012 + base + up - slope * (z0 - nk[2]) * 0.9, zc), tuple(d), 0.3)[3] for up in (0.012, 0.024)]
-            near_[i] = np.clip(max((h for h in hit if h), default=e) / e, 0.80, 1.0)
-        wide = np.concatenate([near_, near_, near_]) if full else np.pad(near_, n, mode="edge")
-        near_ = np.convolve(wide, np.ones(5) / 5, "same")[n:2 * n]
         rings = []
         for i, a in enumerate(A):
             u = abs(a - np.pi) / (np.pi - max(gap, 0))  # 0 back .. 1 front ends
             d = np.array([np.sin(a), 0, np.cos(a)])
-            z0 = zc + d[2] * (rz * near_[i] + 0.003)
-            c = np.array([d[0] * (rx * near_[i] + 0.003), nk[1] + 0.012 + base - slope * (z0 - nk[2]) * 0.9, z0])
+            z0 = zc + d[2] * (rz + 0.003)
+            c = np.array([d[0] * (rx + 0.003), nk[1] + 0.012 + base - slope * (z0 - nk[2]) * 0.9, z0])
             k = taper(u) if taper else (1, 1)
             rings.append(np.array([c + d * o * k[0] + np.array([0, h * (k[2] if len(k) > 2 and h < 0.01 else k[1]), 0]) for o, h in profile]))
         for R in rings:  # the leaf lies on the coat, not in it
@@ -612,10 +603,10 @@ class Person:
             col = col * (1 - w) + np.asarray(c, float) * w
         red = tone * (1.0, 0.76, 0.72)
         for sx in (1, -1):
-            spot((sx * 0.036, mid[1] - 0.036, mid[2] + 0.005), 0.021, 0.5, red)
-            spot((sx * 0.072, mid[1] - 0.012, mid[2] - 0.085), 0.02, 0.45, red)  # ears
+            spot((sx * 0.036, mid[1] - 0.036, mid[2] + 0.005), 0.021, 0.26, red)
+            spot((sx * 0.072, mid[1] - 0.012, mid[2] - 0.085), 0.02, 0.30, red)  # ears
         nose = V[np.argmax(np.where(head > 0.5, V[:, 2] - np.abs(V[:, 0]) * 3 - np.abs(V[:, 1] - mid[1] + 0.035), -9))]
-        spot(nose, 0.016, 0.45, red)
+        spot(nose, 0.016, 0.22, red)
         for c in (el, er):  # lids: darker crease and lash line
             d = np.linalg.norm(V - c, axis=1) / r
             up = V[:, 1] > c[1] - r * 0.28
@@ -769,8 +760,8 @@ class Person:
         if FINE <= 1 and style != "thin":  # the browser: a solid head of hair, on which the cards only draw locks and a broken outline
             self.hair(old, col, seed, near=560, full=0.86)
         V, T = HR.undercap(self, S, style, vol, near, seed)
-        if style != "thin" and FINE > 1:
-            self.add(V, T, np.array(col) * 0.55, "hair", 0, "head", near)
+        if FINE > 1 or style == "thin":  # thin hair shows some scalp, but not a bald gap between two locks
+            self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.62), "hair", 0, "head", near)
         V, N, U, T, C = HR.cards(self, S, style, col, seed, **k)
         W = np.zeros((len(V), len(NAMES)))
         w = ss(S.chin - 0.01, S.chin - 0.13, V[:, 1]) * (0.75 if style in ("long", "bob") else 0.15)
@@ -821,7 +812,7 @@ class Person:
         front = dict(short=0.80, crop=0.83, bob=0.655, long=0.86, bun=0.87, pony=0.80, perm=0.82)[style]
         side = 0.44 if style in ("short", "crop", "perm") else 0.5
         nape = dict(short=0.10, crop=0.14, perm=0.05).get(style, 0.08)
-        line = np.interp(u, [-1.2, -0.52, -0.34, -0.26, 0.10, 0.17, 0.33, 0.62, 0.85, 1.2], [nape, nape + 0.08, 0.44, 0.66, 0.67, side, side + 0.05, front - 0.10, front, front + 0.01])
+        line = np.interp(u, [-1.2, -0.52, -0.36, -0.25, -0.16, 0.0, 0.30, 0.38, 0.47, 0.62, 0.85, 1.2], [nape, nape + 0.05, 0.25, 0.44, 0.57, 0.605, 0.61, side + 0.04, side + 0.05, front - 0.10, front, front + 0.01])
         s = (q - line) * hh
         if style in ("bob", "long"):
             wall = np.where((u < 0.34) & (np.abs(V[:, 0]) > hw * 0.72) | (u < -0.1), (q - low) * hh, -0.01)

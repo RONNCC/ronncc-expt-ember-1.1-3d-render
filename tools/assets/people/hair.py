@@ -33,8 +33,9 @@ class Scalp:
         f = FRONT[style]
         nape = 0.10 if style in ("part", "fringe", "thin", "crop") else 0.03
         side = 0.47 if style in ("part", "fringe", "thin", "crop") else 0.52
-        ln = np.interp(u, [-1.2, -0.52, -0.34, -0.26, 0.08, 0.14, 0.33, 0.45, 0.66, 0.85, 1.2],
-                       [nape, nape + 0.05, 0.40, 0.655, 0.665, side, side + 0.03, f - 0.11, f - 0.035, f, f + 0.005])
+        # measured on the bodies: the ear stands between u -0.17 and 0.5, its top at q 0.56; the hair runs a finger's breadth round it
+        ln = np.interp(u, [-1.2, -0.52, -0.36, -0.25, -0.16, 0.0, 0.30, 0.38, 0.47, 0.58, 0.69, 0.85, 1.2],
+                       [nape, nape + 0.03, 0.22, 0.42, 0.555, 0.590, 0.595, side + 0.01, side + 0.02, f - 0.13, f - 0.035, f, f + 0.005])
         a = np.arctan2(V[:, 0], V[:, 2] - self.zc)
         return (q - ln) * self.hh + 0.0035 * G.noise(np.stack([a * 14, q * 9, u * 5], 1), seed) + 0.002 * G.noise(np.stack([a * 40, q * 25, u * 9], 1), seed + 1)
 
