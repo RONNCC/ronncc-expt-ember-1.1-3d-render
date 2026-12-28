@@ -64,7 +64,7 @@ export function paintMerge(THREE, list) {
         v.fromBufferAttribute(A.position, i).applyMatrix4(m); P[q] = v.x; P[q + 1] = v.y; P[q + 2] = v.z;
         if (N) { v.fromBufferAttribute(A.normal, i).applyMatrix3(nm).normalize(); N[q] = v.x; N[q + 1] = v.y; N[q + 2] = v.z; }
         C[q] = M.color.r * (col ? col.getX(i) : 1); C[q + 1] = M.color.g * (col ? col.getY(i) : 1); C[q + 2] = M.color.b * (col ? col.getZ(i) : 1);
-        { const s = (av + i) * 4, w = A.sway ? A.sway.getX(i) : 0; if (!basic) { S[s] = Math.round(M.roughness * 255); S[s + 1] = Math.round(M.metalness * 255); } if (w > 0) S[s + 2] = Math.min(255, Math.round(w * 255)); else if (w < 0) S[s + 3] = Math.min(255, Math.round(-w * 255)); }
+        { const s = (av + i) * 4, w = A.sway ? A.sway.getX(i) : 0; if (!basic) { S[s] = Math.round(M.roughness * 255); S[s + 1] = Math.round(M.metalness * 255); } if (w > 1.5) { S[s + 2] = Math.max(1, Math.round((w - 2) * 255)); S[s + 3] = 255; } /* keeps its shape */ else if (w > 0) S[s + 2] = Math.min(255, Math.round(w * 255)); else if (w < 0) S[s + 3] = Math.min(255, Math.round(-w * 255)); }
         if (G) { G[q] = M.emissive.r * M.emissiveIntensity; G[q + 1] = M.emissive.g * M.emissiveIntensity; G[q + 2] = M.emissive.b * M.emissiveIntensity; }
       }
       const k = g.index ? g.index.count : n;

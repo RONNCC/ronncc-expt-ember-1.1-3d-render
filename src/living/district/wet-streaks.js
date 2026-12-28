@@ -36,7 +36,7 @@ export const streakShaders = (attributes, head) => ({
       vec3 p = vec3(e.x + u.x * s, G, e.z + u.y * s) + vec3(-u.y, 0.0, u.x) * corner.x * hw * 3.2 * max(b / m, 1.0);
       float grey = dot(tint, vec3(0.3333)), own = max(smoothstep(0.42, 0.24, tint.g / (tint.r + 1e-5)), smoothstep(1.0, 1.4, max(tint.g, tint.b) / (tint.r + 1e-5)));
       vL = vec3(L.x, h, L.z); vP = p; vK = vec4(a, b, D, wide);
-      vT = max(mix(vec3(grey), tint, mix(1.02, 1.35, own)), 0.0) * mix(0.26, 1.15, own) * gain * low * smoothstep(0.7, 2.6, m) * (1.0 - smoothstep(24.0, 48.0, D));
+      vT = max(mix(vec3(grey), tint, mix(1.0, 1.1, own)), 0.0) * mix(0.26, 0.60, own) * gain * low * smoothstep(0.7, 2.6, m) * (1.0 - smoothstep(24.0, 48.0, D));
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
   fragmentShader: `varying vec3 vL; varying vec3 vT; varying vec3 vP; varying vec4 vK; uniform float uStreakT;
     float sh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -51,7 +51,7 @@ export const streakShaders = (attributes, head) => ({
       float a = exp(-x * x) * exp(-tilt * tilt / 0.030) * smoothstep(vK.x, vK.x * 1.6, s) * smoothstep(vK.y, mix(vK.y, vK.x, 0.6), s) * (1.0 - smoothstep(2.2, 3.1, abs(x)));
       if (vP.z < -34.1 && vP.x > -14.0) a *= 0.3; // on the harbour, beside what its own water mirrors (harbour-water-walk.js)
       a *= (0.34 + 0.8 * smoothstep(0.25, 0.75, r)) * (0.65 + 0.35 * sn(vP.xz * 0.8 + 7.0)) * (0.16 + 0.84 * pow(1.0 - k / length(vec2(k, s)), 1.6));
-      vec3 c = vT * a * 1.25 * folkFree(vP, (r - 0.5) * 0.2); gl_FragColor = vec4(c / (1.0 + 2.6 * max(c.r, max(c.g, c.b))), 1.0); // soft ceiling, so that a streak keeps its colour
+      vec3 c = vT * a * 1.25 * folkFree(vP, (r - 0.5) * 0.2); gl_FragColor = vec4(c / (1.0 + 3.6 * max(c.r, max(c.g, c.b))), 1.0); // soft ceiling, so that a streak keeps its colour
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
     }`,

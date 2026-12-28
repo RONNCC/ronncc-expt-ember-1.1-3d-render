@@ -88,7 +88,7 @@ export function buildEnds(K, P) {
     for (const y of [8.6, 11.7, 14.8]) slab(M.stone, 0x7a776a, X - 0.08, X + 0.1, y - 0.07, y + 0.07, 21.9, 42.1);
     K.frame(X + 0.02, 32, -PI / 2, () => windows(19.5, 7.0, 18, 2.4, 3.1, 1), 0);
     }
-    K.frame(77.4, 32, -PI / 2, () => K.pic('street', PICS.street, 640, 300, 0, 2.4, 0, 11.6, 4.9, 0, { flat: 0x46544f }), 0);
+    K.frame(77.4, 32, -PI / 2, () => K.pic('street', PICS.street, WALKING ? 1024 : 640, WALKING ? 480 : 300, 0, 2.4, 0, 11.6, 4.9, 0, { flat: 0x46544f }), 0);
     for (const z of [26.32, 37.68]) K.frame(76.8, z, z < 32 ? 0 : PI, () => { K.sheet(M.plaster, 0xa8a290, 0, 2.3, 0, 1.5, 4.6, 0, 0, 0.5); K.box(M.glow, C(0xffc070).multiplyScalar(1.4), 0, 3.3, 0.06, 0.16, 0.3, 0.08); K.lamp(0, 3.2, 0.5, 0xffb860, 1.2, 4); K.streak(0, 3.2, 0.1, 0xffb060, 0.35, 0.6); }, 0);
     for (const z of [28.6, 32, 35.4]) { K.bulb(75.7, 4.4, z, { i: 1.3, range: 5, halo: 1.3 }); K.pool(74.6, 0.02, z, 4.4, 3.6, 0xffb868, 0.22); }
     K.frame(X, 32, -PI / 2, () => {

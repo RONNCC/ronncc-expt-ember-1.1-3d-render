@@ -63,7 +63,7 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0); F = min(F, 0.62); // facets in the distance hide one another
         // sky: slate overhead, a little paler over the city
         float north = smoothstep(-0.05, 0.35, -R.z), sig = sqrt(rough);
-        vec3 sky = mix(vec3(0.078, 0.106, 0.124), vec3(0.058, 0.077, 0.090), smoothstep(0.0, 0.6, R.y)) * (0.75 + 0.25 * north);
+        vec3 sky = mix(vec3(0.078, 0.106, 0.124), vec3(0.058, 0.077, 0.090), smoothstep(0.0, 0.6, R.y)) * (0.75 + 0.25 * north) * mix(0.6, 1.0, smoothstep(5.0, 45.0, D));
         // the far shore where the mirrored ray meets it: lamps and signs low down, the lit fronts above them, smeared by what the pixel cannot show
         float way = (vW.z - (${shoreZ.toFixed(1)})) / max(-Rc.z, 0.06), hx = vW.x + Rc.x * way, hy = R.y * way, up = 3.0 + 2.0 * max(sig, 0.035) * way, wide = 1.2 + 2.0 * sig * way * max(V.y, 0.035), lod = log2(max(wide * uShore.y * 2048.0, 1.0));
         vec2 at = vec2((hx - uShore.x) * uShore.y, 0.5); vec3 low = textureLod(uLow, at, lod).rgb, high = textureLod(uHigh, at, lod + 2.0).rgb;
@@ -79,7 +79,7 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         for (int i = 0; i < ${n}; i++) { if (float(i) >= uGlints) break; vec3 L = uLp[i] - vW; float d2 = dot(L, L); vec3 H = normalize(L / sqrt(d2) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; float q = dot(e, e); glit += uLc[i] * (exp(-q / sg) + 0.16 * exp(-q / (sg * 9.0))) / (6.0 + d2 * 0.06); }
         for (int i = -1; i <= 1; i++) { vec3 L = vec3(uShip.x + uShip.z * 9.0 * float(i), 4.6, uShip.y + uShip.w * 9.0 * float(i)) - vW; vec3 H = normalize(normalize(L) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; glit += vec3(0.85, 0.62, 0.36) * exp(-dot(e, e) / (sg * 1.6)) * 14.0 / (14.0 + length(L)); } // her decks
         glit = glit / (1.0 + 0.9 * max(glit.r, max(glit.g, glit.b))); // a soft ceiling: never a white bar
-        vec3 deep = vec3(0.0215, 0.0315, 0.0370) * (0.8 + 0.4 * wn(p * 0.12 + 3.0)) * (1.0 + 0.7 * clamp(vW.y * 4.0, -0.5, 1.0));
+        vec3 deep = vec3(0.0215, 0.0315, 0.0370) * mix(0.34, 1.0, smoothstep(5.0, 45.0, D)) * (0.8 + 0.4 * wn(p * 0.12 + 3.0)) * (1.0 + 0.7 * clamp(vW.y * 4.0, -0.5, 1.0));
         float quay = clamp((vW.z + 38.5) / 4.5, 0.0, 1.0); // under the lit rail the water takes a little of its colour
         deep += vec3(0.020, 0.019, 0.013) * quay * quay * (0.5 + 0.5 * wn(p * vec2(0.8, 2.0) + uT * 0.2)) * step(-41.0, vW.x);
         // it laps at the stones: a line of foam that comes and goes with the waves, threads of it drifting off; the same round piles and boats

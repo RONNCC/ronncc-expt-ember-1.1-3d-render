@@ -123,9 +123,10 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       const C = geo.attributes.color; push(geo, color ?? ((i) => c.setRGB(C.getX(i), C.getY(i), C.getZ(i))), matrix, { vary: 0, ...q }, q.shape ?? null);
     },
     // Cloth: a surface fn(u, v) -> [x, y, z], both sides, optionally striped along u. Thin and translucent under a bulb.
-    hung(y, fn, k = 1) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js); k: how freely
+    dangle(y, fn) { return K.hung(y, fn, 1, 2); }, // the same for a thing that keeps its shape, like a paper lantern
+    hung(y, fn, k = 1, stiff = 0) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js); k: how freely
       if (!SHADED) return fn(); const had = new Map(); for (const [m, b] of buckets) had.set(m, b.pos.length / 3); const top = K.world(0, y, 0).y; fn();
-      for (const [m, b] of buckets) if (m.endsWith('solid')) { b.sway ??= []; for (let i = had.get(m) ?? 0; i < b.pos.length / 3; i++) b.sway[i] = Math.min(1, Math.max(0, top - b.pos[i * 3 + 1])) * k; }
+      for (const [m, b] of buckets) if (m.endsWith('solid')) { b.sway ??= []; for (let i = had.get(m) ?? 0; i < b.pos.length / 3; i++) { const v = Math.min(1, Math.max(0, top - b.pos[i * 3 + 1])) * k; b.sway[i] = v && stiff + v; } }
     },
     // Out of doors a sheet moves by itself: an upright one hangs from its top edge, a roof lifts in the middle, what lies flat lies still.
     cloth(color, fn, nu, nv, q = {}) {
