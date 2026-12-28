@@ -234,6 +234,7 @@ export function buildMarket(K) {
     K.at(x, SW, FRONT, 0, () => {
       if (kind === 'shut') { // packed up: the frame under a roped tarpaulin
         K.cloth(0x3f5560, (u, v) => { const a = Math.abs(u - 0.5) * 2; return [(u - 0.5) * w, v < 0.34 ? (v / 0.34) * 1.35 : v > 0.66 ? (1 - v) / 0.34 * 1.35 : 1.35 + 0.12 * Math.sin((v - 0.34) * 10) - 0.1 * a ** 3 + 0.05 * Math.sin(u * 19), v < 0.34 ? 0 : v > 0.66 ? 1.1 : (v - 0.34) / 0.32 * 1.1]; }, 12, 12);
+        for (const e of [-1, 1]) K.cloth(0x36495a, (u, v) => [e * (w / 2 - 0.02), v * (1.27 + 0.1 * Math.sin(u * Math.PI)), u * 1.1], 3, 3);
         for (const e of [-0.9, 0, 0.9]) K.rod(0xb8a884, [e, 1.0, -0.02], [e + 0.1, 0.1, -0.05], 0.01, { seg: 3 });
         K.collide(0, 0.7, 0.55, w / 2, 0.7, 0.55); crate(K, w / 2 + 0.4, 0, 0.5); return;
       }
