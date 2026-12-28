@@ -376,7 +376,7 @@ def material(people, wet, scalp=False):
     sheen = math_("MULTIPLY", sheen, math_("MULTIPLY_ADD", lock, 1.3, 0.35))
     if crown:
         sheen = math_("MULTIPLY", sheen, crown)
-    link(vec("ADD", body, vec("SCALE", (1.02, 0.86, 0.74) if scalp else (0.66, 0.92, 1.12), sheen)), g.inputs["Base Color"])
+    link(vec("ADD", body, vec("SCALE", (0.92, 0.88, 0.84) if scalp else (0.66, 0.92, 1.12), sheen)), g.inputs["Base Color"])
     if "Metallic" in g.inputs:
         g.inputs["Metallic"].default_value = 0
     add = N("ShaderNodeAddShader")
