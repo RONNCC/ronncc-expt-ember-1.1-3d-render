@@ -142,7 +142,7 @@ class Scalp:
         r[r.sum(1) > 1] = 1 - r[r.sum(1) > 1]
         P = (a[t] + (b - a)[t] * r[:, :1] + (c - a)[t] * r[:, 1:]).astype("f4")
         d = self.inside(P)
-        ok = rng.random(m) < 0.10 + 0.90 * ss(0.0, 0.013, d) if self.edge is not None else rng.random(m) < ss(0.0, 0.014, d)
+        ok = rng.random(m) < 0.25 + 0.75 * ss(0.0, 0.006, d) if self.edge is not None else rng.random(m) < ss(0.0, 0.014, d)
         P, d = P[ok][:n], d[ok][:n]
         if self.edge is not None:                    # a few short ones grow past the line, down the neck and before the ears
             a, b, c = (self.V[self.Ts[:, i]] for i in range(3))
@@ -175,7 +175,7 @@ def paint(me, sc, col):
         if sc.edge is not None:
             out = np.maximum(nearest(sc.V[ids], sc.capv, 1)[1][:, 0] - 0.006, 0)
             f[ids] = np.maximum(f[ids], 0.74 * np.exp(-out / 0.012))
-            f[ids] = np.where(sc.V[ids, 2] > sc.capv[:, 2].max() - 0.10, 0.90 * ss(0.0, 0.012, d), f[ids])
+            f[ids] = np.where(sc.V[ids, 2] > sc.capv[:, 2].max() - 0.10, 0.90 * ss(0.0, 0.007, d), f[ids])
         C[on & (lum < 0.35 * flesh.mean()), :3] = flesh
     f = f[corner][:, None]
     C[:, :3] = C[:, :3] * (1 - f) + np.asarray(col) * f
@@ -254,7 +254,7 @@ class Head(LH.Head):
         P, PL, lead = blend(rng, R, N, (G, GL), None, 5, 0.010, 3)
         # short and thin at the nape and before the ears; the hair of the forehead is as long as the rest
         low = ss(0.45, 0.25, (R[:, 2] - self.V[:, 2].max() + 0.23) / 0.23) if not n_tail else np.ones(n) * 0.3
-        fine = (1 - ss(0.001, 0.012, ins * rng.uniform(0.6, 1.5, n))) * (0.35 + 0.65 * low)
+        fine = (1 - ss(0.0005, 0.008, ins * rng.uniform(0.6, 1.5, n))) * (0.20 + 0.80 * low) * (0.4 if n_tail else 1)  # tied hair is as thick at the temple as anywhere
         cut = np.clip(1 - np.abs(rng.normal(0, 0.13, n)), 0.5, 1) * (1 - 0.38 * fine)
         cut = np.where((ins <= 0) & (low > 0.2), np.minimum(cut, 0.016 * rng.uniform(0.5, 1.4, n) / np.maximum(PL, 1e-3)), cut)
         cut = np.maximum(cut, np.minimum(0.007 / np.maximum(PL, 1e-3), 1))
@@ -294,7 +294,7 @@ class Head(LH.Head):
         cool = base * (1 - 0.7 * fair) + base.mean() * np.array([0.86, 0.98, 1.10]) * 0.7 * fair
         tone = cool * (np.exp(rng.normal(0, 0.24, nl))[lock] * np.exp(rng.normal(0, 0.42, nw))[wisp] * np.exp(rng.normal(0, 0.30 + 0.20 * fair, n)))[:, None]
         tone = np.where(rng.random(n)[:, None] < 0.30 * fair, tone * 0.22, tone)
-        tone = np.minimum(tone * (1 + (1 - fair) * rng.uniform(0, 1, n)[:, None] * np.array([0.30, 0.07, -0.10])), 0.80)
+        tone = np.minimum(tone * (1 + (1 - fair) * rng.uniform(0, 1, n)[:, None] * np.array([0.14, 0.04, -0.05])), 0.80)
         tone = np.where(rng.random(n)[:, None] < 0.012, np.array([0.30, 0.30, 0.31]), tone)
         self.P = P.astype("f4")
         o = unit(P - sc.mid) + 0.0
