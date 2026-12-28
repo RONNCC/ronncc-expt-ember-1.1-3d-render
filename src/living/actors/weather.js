@@ -48,7 +48,7 @@ function alphaTex(THREE, size, fn) {
   }
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const ctx = cv.getContext('2d'), img = ctx.createImageData(size, size);
-  for (let i = 0; i < data.length; i++) img.data.set([255, 255, 255, data[i]], i * 4);
+  for (let i = 0; i < data.length; i++) img.data.set([data[i], data[i], data[i], 255], i * 4); // alphaMap reads green, not alpha
   ctx.putImageData(img, 0, 0);
   return new THREE.CanvasTexture(cv);
 }

@@ -26,10 +26,11 @@ function withLids({ positions, indices }, blockers) {
   return [new Float32Array(p), new Uint32Array(t)];
 }
 
-export async function buildNavMesh(walkable, blockers = null) {
+// `config` overrides CONFIG (the live walk keeps less distance: its blockers already follow what is drawn).
+export async function buildNavMesh(walkable, blockers = null, config = {}) {
   await init();
   const { positions, indices } = walkable;
-  const res = generateSoloNavMesh(...(blockers ? withLids(walkable, blockers) : [positions, indices]), CONFIG);
+  const res = generateSoloNavMesh(...(blockers ? withLids(walkable, blockers) : [positions, indices]), { ...CONFIG, ...config });
   if (!res.success) throw new Error(`navmesh: ${res.error}`);
   const query = new NavMeshQuery(res.navMesh);
   query.defaultQueryHalfExtents = HALF;

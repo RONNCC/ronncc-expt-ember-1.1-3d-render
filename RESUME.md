@@ -33,6 +33,10 @@ No Docker, or no browser? `tools/local/climb.sh` does the same export, render an
 minute (`tools/local/setup.sh` installs Blender 4.3 as a Python module). Scores are within 0.015 per shot of the
 loop above and nothing is logged, so use it to iterate and compare only with its own baseline.
 
+To judge how real things look, use large clean pictures, not the scoring stills (too small and noisy to show it):
+`tools/local/look.sh out/look taxi crowd person shops facade traffic pavement` (cameras: `tools/ci/views/look_*.json`).
+Never score those. Film materials live in `sandbox/living/look_*.py`, one file per part (see `look.py`).
+
 Each turn:
 
 1. Look at the sheet. Pick the biggest visible difference.
@@ -147,16 +151,16 @@ Never label the file in `reference/` or a still that is still to be scored.
 
 ## Walk the world
 
-`src/living/walk.html` is the world on foot: WASD or arrows, mouse to look, Shift to hurry, 1 to 7 to jump to a place. It
+`src/living/walk.html` is the world on foot: WASD or arrows, mouse to look, Shift to hurry, 1 to 8 to jump to a place. It
 runs the simulation live (`sim/live.js`), so it needs no tape and never loops; people go round the visitor and cars stop.
 
 - **To open it:** `cd src/living && npm install && npx -y http-server -p 8931 -c-1`, then `http://localhost:8931/walk.html`
-  (`?at=harbour`, `pier`, `alley`, `plaza`, `tram`, `market` starts there).
+  (`?at=harbour`, `pier`, `alley`, `plaza`, `tram`, `market`, `teahouse` starts there).
 - **As one file to double-click:** `tools/walk/bundle.mjs` (needs esbuild) writes a single HTML file of about 5 MB.
 - **Pictures:** every push to `walk/**` or `climb/walk*` photographs the spots in `src/living/qa/spots/` in Chrome;
   `tools/walk/look.sh <branch>` fetches them, with the checks of keys, mouse and frame time.
 - **Places between the shots:** `district/places.js` lists them (`place-harbourfront.js`, `place-lanes.js`,
-  `place-tramstreet.js`), and `district/locals.js` draws the people who have something to do there. The recorder does not load
+  `place-tramstreet.js`, `place-mainroad.js`, `place-interiors.js`), and `district/locals.js` draws the people who have something to do there. The recorder does not load
   them, so the shots' walkers stay the same.
 - **What blocks a walker** is read from the visible geometry (`camera/solids.js`): no boxes to write by hand. Transparent
   things and `userData.passThrough` do not block. `node qa/solid-audit.mjs` lists traps and open edges.
