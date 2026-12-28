@@ -200,7 +200,7 @@ class Person:
 
     def top(self, col, kind="cloth", ease=0.012, arms=(0.060, 0.051, 0.038), cuff=1.0, hem=0.5, flare=0.0, waist=None, vneck=None, slack=0.06, seed=1,
             tint=1.0, near=3400, smooth=8, neck=0.02, hood=False, long_from=0.72, slope=0.55, bare_arms=False, band=None, stiff=5.0, bend=0.35, gap=0.004,
-            amp=0.0, shoulder=0.008, cinch=0.012, fall=26):
+            amp=0.0, shoulder=0.008, cinch=0.012, fall=26, cell=0.010, calm=0.9):
         """Upper garment as one skin, then hung on the body. hem: height as a share of stature; vneck: depth (m) of an open front;
         arms: sleeve radius at the upper arm, elbow and cuff for a stature of 1.7 m; band: the hem is held (tucked in or ribbed)."""
         B, H = self.B, self.H
@@ -222,7 +222,7 @@ class Person:
             hv = B.V.copy()
             hv[m] += B.N[m] * 0.024
             parts.append((hv, B.T))
-        V, T = G.remesh(parts, (0.0100 if hem > 0.42 else 0.0115) if H > 1.4 else 0.0085)
+        V, T = G.remesh(parts, (cell if hem > 0.42 else cell + 0.0015) if H > 1.4 else 0.0085)
         T = G.outward(V, T)
         V = G.smooth(V, T, smooth)
         W = B.near.take(V, B.W)
@@ -261,7 +261,7 @@ class Person:
         V = self.hang(V, T, pin, slack, stiff, bend, gap, fall)
         if band:  # cloth that piled up on the held hem crumples into itself: calm it down to soft pleats
             u = ss(hem * H + 0.13, hem * H + 0.05, V[:, 1]) * (arm < 0.3)
-            V = V + (G.smooth(V, T, 16) - V) * (0.9 * u)[:, None]
+            V = V + (G.smooth(V, T, 16) - V) * (calm * u)[:, None]
             if hem < 0.5:  # worn over the skirt or trousers, not in them
                 V = V + G.normals(V, T) * (0.011 * u)[:, None]
         if amp:
@@ -286,6 +286,48 @@ class Person:
         self.worn = self.worn + [(V, T)]
         kd = np.where(lin > 0.5, KIND["lining"], KIND[kind]).astype(float)
         return self.add(V, T, c, kd, tint, W, near, keep=self.edges(V, T, lin))
+
+    def seam(self, pts, w=0.004, side=-1, W=None, thick=0.0016, tint=1.0):
+        """A sewn seam lying on the shell: pts = [(x, y), ...], a narrow raised strip."""
+        P = np.array(pts, float)
+        P = np.stack([np.interp(np.linspace(0, 1, 26 if FINE > 1 else 9), np.linspace(0, 1, len(P)), P[:, i]) for i in (0, 1)], 1)
+        d = unit(np.gradient(P, axis=0))
+        n = np.stack([-d[:, 1], d[:, 0]], 1)
+        rows = []
+        for o, l in ((-w, 0.0003), (-w * 0.4, thick), (w * 0.4, thick), (w, 0.0003)):
+            R = []
+            for x, y in P + n * o:
+                q, _ = G.cast(self.shell, (x, y, side * 0.6), (0, 0, -side))
+                R.append(np.array(q) + (0, 0, side * l) if q is not None else (np.nan,) * 3)
+            rows.append(np.array(R))
+        A = np.array(rows)
+        ok = np.isfinite(A).all((0, 2))
+        A = A[:, ok]
+        k = A.shape[1]
+        if k < 3:
+            return
+        V = A.reshape(-1, 3)
+        F = [(i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j) for i in range(3) for j in range(k - 1)]
+        T = G.tris(F)
+        T = T if G.normals(V, T)[:, 2].mean() * side > 0 else T[:, ::-1]
+        self.add(V, T, np.array((0.80, 0.80, 0.80)), "cloth", tint, self.onshell(V), far=0)
+
+    def sock_tops(self, y, col, h=0.030, out=0.0045):
+        """The ribbed top of a knee sock: a band that stands off the calf and bites into it a little."""
+        t = G.bvh(self.B.V, self.B.T)
+        for s in "LR":
+            K, A = self.B.rest["shin" + s], self.B.rest["foot" + s]
+            c = K + (A - K) * ((K[1] - y) / (K[1] - A[1]))
+            rows = []
+            for dy, o in ((0.002, -0.002), (0.003, out * 0.7), (0.0, out), (-h * 0.5, out * 0.75), (-h, out), (-h - 0.003, out * 0.6), (-h - 0.004, -0.002)):
+                R = []
+                for a in np.linspace(0, 2 * np.pi, 28 if FINE > 1 else 12, endpoint=False):
+                    d = np.array([np.sin(a), 0, np.cos(a)])
+                    q, _ = G.cast(t, c + (0, dy, 0), d, 0.2)
+                    R.append((np.array(q) if q is not None else c + (0, dy, 0) + d * 0.045) + d * o)
+                rows.append(np.array(R))
+            V, F = G.loft(rows, cap=False)
+            self.add(V, G.outward(V, G.tris(F)), np.array(col) * 0.96, "knit", 0, self.B.near.take(V, self.B.W), far=0)
 
     def edges(self, V, T, lin):
         """Hems keep their points when the cloth is thinned out, or they look chewed. The browser's few triangles are better spent on folds."""

@@ -11,7 +11,7 @@ import look_hair
 
 # kind: roughness, specular, subsurface | wrinkles, weave, strands | sheen, coat, wetness
 KINDS = [
-    ((0.56, 0.32, 0.14), (0.00, 0.22, 0.0), (0.05, 0.03, 0.0)),   # skin
+    ((0.54, 0.34, 0.10), (0.00, 0.22, 0.0), (0.14, 0.03, 0.0)),   # skin
     ((0.06, 0.60, 0.00), (0.00, 0.00, 0.0), (0.00, 0.90, 0.0)),   # eye
     ((0.48, 0.16, 0.00), (0.00, 0.00, 1.0), (0.00, 0.00, 0.0)),   # hair
     ((0.90, 0.22, 0.00), (0.18, 0.45, 0.0), (0.15, 0.00, 0.7)),   # cloth
@@ -119,9 +119,25 @@ def people(mat):
     ridge = t.math("SMOOTH_MIN", t.math("ABSOLUTE", t.math("SUBTRACT", wr, 0.5)), 0.10, 0.06)  # creases between soft swells
     small = t.noise(t.scaled(at, (1.0, 1.0, 0.7)), 26.0, 1.0)
     h1 = t.math("MULTIPLY", t.math("ADD", t.math("MULTIPLY", ridge, 0.085), t.math("MULTIPLY", small, 0.0045)), wrinkle)
-    quilt = t.math("MULTIPLY", t.math("COMPARE", uv, 10 / 16, 0.02), t.math("POWER", t.math("ABSOLUTE", t.math("SINE", t.math("MULTIPLY", xyz.outputs[2], 66.0))), 0.45))
-    h1 = t.math("ADD", h1, t.math("MULTIPLY", quilt, 0.010))
+    # quilting: diamonds of about 6 cm, sewn by hand-guided machine (not quite straight), the wadding puffed between the seams
+    ax, ay = t.math("SUBTRACT", xyz.outputs[0], 0.775), t.math("SUBTRACT", xyz.outputs[1], 0.21)
+    onarm = t.math("GREATER_THAN", t.math("ABSOLUTE", ax), 0.215)
+    round_ = t.math("ADD", t.math("MULTIPLY", t.math("SUBTRACT", 1.0, onarm), t.math("MULTIPLY", t.math("ARCTAN2", ax, ay), 0.155)), t.math("MULTIPLY", onarm, t.math("MULTIPLY", ay, 1.3)))
+    off = t.math("MULTIPLY", t.math("SUBTRACT", t.noise(at, 11.0, 2.0), 0.5), 0.016)
+    q1 = t.math("ABSOLUTE", t.math("SINE", t.math("MULTIPLY", t.math("ADD", t.math("ADD", round_, t.math("MULTIPLY", xyz.outputs[2], 0.72)), off), 58.0)))
+    q2 = t.math("ABSOLUTE", t.math("SINE", t.math("MULTIPLY", t.math("ADD", t.math("SUBTRACT", round_, t.math("MULTIPLY", xyz.outputs[2], 0.72)), off), 58.0)))
+    seam = t.math("SMOOTH_MIN", q1, q2, 0.25)
+    is_quilt = t.math("COMPARE", uv, 10 / 16, 0.02)
+    pucker = t.math("MULTIPLY", t.math("SUBTRACT", t.noise(at, 70.0, 2.0), 0.5), t.ramp(seam, 0.0, 0.6, 0.0032, 0.0008))
+    quilt = t.math("MULTIPLY", is_quilt, t.math("ADD", t.math("MULTIPLY", t.math("POWER", t.math("MAXIMUM", seam, 0.0), 0.55), 0.0065), pucker))
+    h1 = t.math("ADD", h1, quilt)
     knit = t.math("MULTIPLY", t.math("COMPARE", uv, 4 / 16, 0.02), t.math("SINE", t.math("MULTIPLY", t.math("ADD", xyz.outputs[0], xyz.outputs[1]), 900.0)))
+    # knee socks: the rib runs down the leg, the slack gathers above the shoe
+    is_sock = t.math("MULTIPLY", t.math("COMPARE", uv, 4 / 16, 0.02), t.math("LESS_THAN", xyz.outputs[2], 0.40))
+    rib = t.math("SINE", t.math("MULTIPLY", t.math("ADD", xyz.outputs[0], t.math("MULTIPLY", xyz.outputs[1], 0.8)), 1150.0))
+    slouch = t.noise(t.scaled(at, (6.0, 6.0, 30.0)), 1.0, 2.0, 0.5, 0.8)
+    sock = t.math("ADD", t.math("MULTIPLY", rib, t.math("MULTIPLY", close, 0.0006)), t.math("MULTIPLY", slouch, t.ramp(xyz.outputs[2], 0.08, 0.30, 0.012, 0.003)))
+    h1 = t.math("ADD", h1, t.math("MULTIPLY", is_sock, sock))
     fine = t.math("ADD", t.noise(at, 620.0, 1.0), t.math("MULTIPLY", knit, 0.6))
     h2 = t.math("MULTIPLY", t.math("MULTIPLY", fine, weave), t.math("MULTIPLY", close, 0.0011))
     hair = t.noise(t.scaled(at, (1.0, 1.0, 0.09)), 330.0, 2.0, 0.6)
@@ -148,12 +164,15 @@ def people(mat):
     low = t.ramp(t.math("ADD", xyz.outputs[2], t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 0.35)), 0.10, 0.34, 1.0, 0.0)
     wet = t.math("MULTIPLY", t.math("MAXIMUM", top, t.math("MULTIPLY", low, 0.8)), wetc, clamp=True)
     col = t.tone(base, wet, (0.46, 0.48, 0.52, 1))
-    patch = t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 42.0, 3.0), 0.40, 0.75))
-    col = t.tone(col, patch, (1.0, 0.91, 0.89, 1))
-    col = t.tone(col, is_skin, (0.98, 0.87, 0.78, 1))
-    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 120.0, 3.0, 0.65), 0.42, 0.70)), (0.90, 0.84, 0.80, 1))  # freckled, uneven
+    # skin: less orange than the tone it is painted with, blood in some places, sallow and cool in others
+    col = t.tone(col, is_skin, (0.84, 0.90, 0.97, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 34.0, 3.0), 0.46, 0.74)), (1.05, 0.84, 0.84, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 19.0, 2.0), 0.52, 0.30)), (0.80, 0.90, 0.98, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 120.0, 3.0, 0.65), 0.42, 0.70)), (0.89, 0.85, 0.83, 1))  # freckled, uneven
+    col = t.tone(col, t.math("MULTIPLY", is_quilt, t.ramp(seam, 0.22, 0.0)), (0.55, 0.55, 0.58, 1))  # thread and dirt in the seams
     col = t.tone(col, t.math("MULTIPLY", strand, t.ramp(hair, 0.62, 0.35)), (0.45, 0.42, 0.40, 1))
     col = t.tone(col, t.math("MULTIPLY", is_card, t.ramp(st, 0.75, 0.25)), (0.50, 0.48, 0.46, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_sock, t.ramp(t.math("ADD", xyz.outputs[2], t.math("MULTIPLY", slouch, 0.12)), 0.26, 0.08)), (0.50, 0.50, 0.50, 1))  # splashed
     fibre = t.math("MULTIPLY", weave, t.math("MULTIPLY", close, t.ramp(t.noise(at, 260.0, 2.0), 0.45, 0.65)))
     col = t.tone(col, t.math("MULTIPLY", fibre, t.math("SUBTRACT", 1.0, is_skin)), (0.80, 0.80, 0.80, 1))
     look.feed(mat, "Base Color", col)
@@ -166,10 +185,11 @@ def people(mat):
     t.put(p.inputs["Roughness"], r)
     t.put(p.inputs["Specular IOR Level"], spec)
     t.put(p.inputs["Subsurface Weight"], sss)
-    p.inputs["Subsurface Radius"].default_value = (1.0, 0.36, 0.18)
+    p.inputs["Subsurface Radius"].default_value = (1.0, 0.45, 0.28)
     p.inputs["Subsurface Scale"].default_value = 0.012
     t.put(p.inputs["Sheen Weight"], sheen)
     p.inputs["Sheen Roughness"].default_value = 0.45
+    p.inputs["Sheen Tint"].default_value = (0.78, 0.92, 1.0, 1)  # what brushes along skin and wool comes from the sky
     t.put(p.inputs["Coat Weight"], t.math("ADD", t.math("ADD", coat, shine), t.math("MULTIPLY", wet, 0.25), clamp=True))
     p.inputs["Coat Roughness"].default_value = 0.22
     for k in ("Emission Strength",):  # the live view's night floor is not wanted in the film
