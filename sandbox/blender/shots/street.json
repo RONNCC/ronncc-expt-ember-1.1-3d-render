@@ -1,4 +1,6 @@
 {"exposure": 4.0, "fog": null,
- "atmosphere": {"mist": {"streetAir": [0.013, 0.030, 0.036], "streetFar": [0.028, 0.038, 0.055]}, "glow": {"threshold": 0.35, "size": 7, "mix": -0.68}},
+ "atmosphere": {"mist": {"streetAir": [0.009, 0.026, 0.031], "streetFar": [0.017, 0.032, 0.044]}, "glow": {"threshold": 0.35, "size": 7, "mix": -0.72}},
  "lens": {"filter": 1.8},
- "streetLights": {"gain": 2.6, "sky": 0.4, "soft": 0.55, "shine": 0.05, "headlamp": 85}}
+ "streetLights": {"gain": 2.6, "sky": 0.42, "skyTint": [0.42, 1.0, 1.18], "soft": 0.55, "shine": 0.03, "headlamp": 14, "headTint": [1.0, 0.74, 0.45], "tail": 9,
+  "globeWatts": 0.22, "globeTint": [1.0, 0.47, 0.14], "globe": 1.3, "front": 21, "board": 12, "blade": 20,
+  "mirror": {"gain": 0.55, "most": 1.8, "pure": 1.7}}}

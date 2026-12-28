@@ -6,6 +6,6 @@
   "fps": 30,
   "res": [1280, 640],
   "interp": "linear",
-  "dof": {"focusDist": 10.0, "fstop": 1.6},
-  "keys": [{"t": 9.5, "pos": [24, 1.8, 23.6], "target": [13, 1.6, 34], "fov": 55}]
+  "dof": {"focusDist": 6.0, "fstop": 1.2},
+  "keys": [{"t": 9.5, "pos": [20.4, 1.6, 23.9], "target": [13.6, 1.65, 32.5], "fov": 27}]
 }

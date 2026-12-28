@@ -19,7 +19,7 @@ class Tree:
     """Short expressions over a shader node tree. Every argument may be a socket or a plain value."""
 
     def __init__(self, nt):
-        self.nt, self._pos, self._near = nt, None, None
+        self.nt, self._pos, self._near, self._graze = nt, None, None, None
 
     def new(self, kind, **props):
         n = self.nt.nodes.new(kind)
@@ -126,6 +126,15 @@ class Tree:
         if self._near is None:
             self._near = self.new("ShaderNodeLightPath").outputs["Ray Length"]
         return self.ramp(self._near, b, a)
+
+    def graze(self, a=0.50, b=0.14):
+        """0 looking down on the ground, 1 along it (the eye's slope against world up): there a film of rain hides what lies
+        under it, fills the grain, and gives back the lights beyond instead."""
+        if self._graze is None:
+            self._graze = {}
+        if (a, b) not in self._graze:
+            self._graze[a, b] = self.ramp(self.xyz(self.new("ShaderNodeNewGeometry").outputs["Incoming"])[2], a, b)
+        return self._graze[a, b]
 
     def bump(self, height, strength=1.0, normal=None):
         n = self.new("ShaderNodeBump")
@@ -236,9 +245,12 @@ def road(t, paint=None, patch=False, gutter=False):
         laid = t.mul(rim, solid, t.lerp(t.mul(stone, near), 1.0, 0.72))
         blotch = t.add(0.42, t.mul(t.noise(p, 3.1, 6.0, 0.72), 0.75), t.mul(t.noise(p, 260.0, 2.0, 0.6), 0.36))  # damp patches, and grain
         pc = t.mix(t.mul(grime(t, p, 1.6), 0.55), t.tint(paint, blotch), t.tint((0.050, 0.044, 0.030), blotch))
+        # at eye level a painted stripe is dim olive, half lost under the reflections; from above it keeps its colour
+        pc = t.mix(t.graze(), pc, t.mix(1.0, pc, (0.27, 0.30, 0.34), "MULTIPLY"))
         c = t.mix(laid, c, pc)
         h = t.lerp(laid, h, t.add(0.0022, t.mul(h, 0.7)))  # a skin that follows the stones under it
         rough = t.lerp(laid, rough, t.lerp(near, 0.19, 0.34))
+    rough = t.lerp(t.graze(), rough, t.mul(rough, 0.72))
     water, damp = puddles(t, p, t.add(lie, t.mul(h, 1.2), t.mul(laid, 0.0012)), -0.0065)
     c = t.tint(c, t.mul(t.lerp(damp, 1.18, 0.84), t.lerp(water, 1.0, 0.62)))
     rough = t.lerp(water, t.mul(rough, t.lerp(damp, 1.0, 0.72)), 0.035)
@@ -288,7 +300,8 @@ def paving(t, size=(0.4, 0.2), tones=((0.150, 0.155, 0.150), (0.215, 0.215, 0.20
     water, damp = puddles(t, p, lie, 0.0002, 0.0012)
     film = t.mul(top, t.ramp(t.add(t.noise(p, 3.2, 5.0, 0.68), t.mul(t.sub(k, 0.5), 0.12)), 0.40, 0.56))
     c = t.tint(c, t.mul(t.lerp(damp, 1.1, 0.80), t.lerp(water, 1.0, 0.62), t.lerp(film, 1.0, 0.72)))
-    rough = t.lerp(water, t.lerp(film, t.lerp(k, 0.40, 0.28), 0.13), 0.035)
+    c = t.tint(c, t.lerp(t.graze(), 1.0, 0.55))
+    rough = t.lerp(water, t.mul(t.lerp(film, t.lerp(k, 0.40, 0.28), 0.13), t.lerp(t.graze(), 1.0, 0.7)), 0.035)
     return {"color": c, "rough": rough, "height": t.lerp(water, h, t.add(-0.0002, ripples(t, p, 0.5))), "strength": t.lerp(near, 0.55, 1.0), "water": water}
 
 
@@ -305,6 +318,7 @@ def tactile(t):
     worn = t.mul(dome, t.ramp(t.noise(p, 5.0, 3.0), 0.4, 0.6))
     c = t.tint(s["color"], t.mul(t.add(0.75, t.mul(f["k"], 0.4)), t.lerp(f["top"], 0.25, 1.0), t.lerp(dome, 0.82, 1.1)))
     c = t.mix(t.mul(worn, 0.35), c, (0.16, 0.14, 0.10))
+    c = t.tint(c, t.lerp(t.graze(), 1.0, 0.4))
     return {"color": c, "rough": s["rough"], "height": t.add(f["height"], s["height"], t.mul(dome, 0.005))}
 
 
@@ -368,7 +382,8 @@ def dress(mat, s):
     look.feed(mat, "Roughness", s["rough"])
     if "alpha" in s:
         look.feed(mat, "Alpha", s["alpha"])
-    look.feed(mat, "Specular IOR Level", 0.25)  # a film of water: 2 % straight on, most of the light at a grazing angle
+    # a film of water: 2 % straight on, most of the light at a grazing angle
+    look.feed(mat, "Specular IOR Level", t.lerp(t.graze(), 0.25, 0.5) if mat.name in GROUND else 0.25)
     look.feed(mat, "Normal", t.bump(s["height"], s.get("strength", 1.0)))
     if "water" in s:  # wet_ground.py lays the mirror image of the lamps and signs there
         t.put(t.new("NodeReroute", name="wet.water").inputs[0], s["water"])
