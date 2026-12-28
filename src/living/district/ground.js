@@ -138,7 +138,7 @@ function wetPatch(mat, wet, walkTone = 1.6) {
   vec3 gA = texture2D(uGroundMacro, vGroundXZ / 21.0).rgb;
   vec3 gB = texture2D(uGroundMacro, vGroundXZ.yx / 6.7 + 0.37).rgb;
   float gWater = smoothstep(${(wet[0] - wet[1]).toFixed(3)}, ${(wet[0] + wet[1]).toFixed(3)}, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * ${wet[2].toFixed(2)};
-  diffuseColor.rgb *= (0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater) * ${(WALKING ? walkTone : 1.6).toFixed(2)};`) // 1.6: the tiles average about 0.6
+  diffuseColor.rgb *= ${WALKING ? '(0.82 + 0.36 * gB.g) * (0.88 + 0.24 * gA.g)' : '(0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g)'} * (1.0 - 0.45 * gWater) * ${(WALKING ? walkTone : 1.6).toFixed(2)};`) // 1.6: the tiles average about 0.6
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), ' + (WALKING ? '0.12' : '0.05') + ', gWater);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * gWater));');
   };
@@ -201,8 +201,8 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const B = {};
   for (const k of Object.keys(M)) B[k] = new Mesh(TILE[kind[k]] ?? 1, ['zebra', 'paint', 'paintYellow'].includes(k));
   const W = (film, walk) => (WALKING ? walk : film); // at one's feet a puddle thins out to nothing over a hand or two; from above it has an outline
-  for (const k of ['asphalt', 'patch', 'gutter', 'trackBed']) wetPatch(M[k], W([0.56, 0.035, 1], [0.575, 0.1, 0.9]), 0.95);
-  for (const k of ['zebra', 'paint', 'paintYellow']) wetPatch(M[k], W([0.57, 0.04, 0.8], [0.6, 0.1, 0.6]), 1.35);
+  for (const k of ['asphalt', 'patch', 'gutter', 'trackBed']) wetPatch(M[k], W([0.56, 0.035, 1], [0.59, 0.2, 0.75]), 0.8);
+  for (const k of ['zebra', 'paint', 'paintYellow']) wetPatch(M[k], W([0.57, 0.04, 0.8], [0.62, 0.2, 0.5]), 1.35);
   for (const k of ['sidewalk', 'plaza', 'kerb', 'tactile']) wetPatch(M[k], W([0.6, 0.05, 0.75], [0.62, 0.1, 0.7]), 1.2);
 
   const r = rngFor(seed, 'ground');
