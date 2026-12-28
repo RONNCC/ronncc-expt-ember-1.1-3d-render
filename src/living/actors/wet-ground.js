@@ -8,9 +8,9 @@ import { OVERHEAD } from '../district/overhead.js';
 
 export const WET = {
   tile: 16, px: 1024,                                            // m, texels: the map of low places
-  octaves: [[8, 1], [16, 0.75], [32, 0.5], [64, 0.3], [128, 0.18], [256, 0.14], [512, 0.14]], // lattice cells per tile, weight
-  level: 0.505, edge: 0.012, paint: 0.02,                        // water stands where the map is above level; paint lies higher
-  rippleTile: 2, ripplePx: 256, waves: 28, slope: 0.09, fine: 0.003, // m, texels, waves, rms slope, variance of what is finer
+  octaves: [[8, 1], [16, 0.75], [32, 0.5], [64, 0.3], [128, 0.18], [256, 0.14], [512, 0.3]], // lattice cells per tile, weight
+  level: 0.505, edge: 0.018, paint: 0.02,                        // water stands where the map is above level; paint lies higher
+  rippleTile: 1.3, ripplePx: 256, waves: 28, slope: 0.07, fine: 0.010, // m, texels, waves, rms slope, variance of what is finer
   drift: [0.11, 0.17],                                           // m/s
   discs: 8,
 };

@@ -11,8 +11,8 @@ import numpy as np
 import rain
 import setup_scene
 
-WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.14)),
-       "level": 0.505, "edge": 0.012, "paint": 0.02, "rippleTile": 2, "ripplePx": 256, "waves": 28, "slope": 0.09, "fine": 0.003,
+WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.3)),
+       "level": 0.505, "edge": 0.018, "paint": 0.02, "rippleTile": 1.3, "ripplePx": 256, "waves": 28, "slope": 0.07, "fine": 0.010,
        "drift": (0.11, 0.17), "discs": 8}
 C2, S2, K2 = 0.8, 0.6, 1.37
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05}
