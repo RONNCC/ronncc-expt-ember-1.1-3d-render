@@ -605,7 +605,9 @@ def lenses(scene, frames):
                 continue
             track = strength_track(mat, frames)
             c = principled(mat).inputs["Emission Color"]
-            if track is None or max(track) <= 0 or c.is_linked:
+            if track is None:  # it does not change in this shot
+                track = [principled(mat).inputs["Emission Strength"].default_value] * len(frames)
+            if max(track) <= 0 or c.is_linked:
                 continue
             got = faces(ob, i)
             for g in groups(got[0], 0.4) if got else ():
@@ -618,7 +620,11 @@ def follow(scene, eye, frames):
     """Where the eye, the car lamps, the taxi signs, and the people and cars that stand in the way are, frame by frame."""
     lamps = [o for o in scene.objects if o.type == "LIGHT" and o.name.startswith(("light.tail", "light.head"))]
     cars = sorted({o.parent.name for o in lamps if o.parent})
-    signs = [(bpy.data.objects[c], [p for p in lamp_boxes(bpy.data.objects[c], ("veh.sign*", "*taxi*sign*"))][:1]) for c in cars if "taxi" in c]
+    signs = []  # the lit box on a cab's roof, or the route board of a bus
+    for c in cars:
+        up = [p for p in lamp_boxes(bpy.data.objects[c], ("veh.sign*",)) if p[2] > 1.3]
+        if up:
+            signs.append((bpy.data.objects[c], np.mean(up, axis=0)))
     folk = [o for o in scene.objects if o.type == "MESH" and any(m and m.name.split(".")[0] == "people" for m in o.data.materials)]
     arm = {o: next((m.object for m in o.modifiers if m.type == "ARMATURE"), None) for o in folk}
     out = {"eye": [], "look": [], "lamps": [], "people": {}, "cars": {}}
@@ -634,7 +640,7 @@ def follow(scene, eye, frames):
             m = o.matrix_world
             now.append(("tail" if o.name.startswith("light.tail") else "head", np.array(m.translation), np.array(m.to_3x3() @ Vector((0, 0, -1)))))
         for r, at in signs:
-            now += [("taxi", np.array(r.matrix_world @ Vector(p)), None) for p in at]
+            now.append(("taxi", np.array(r.matrix_world @ Vector(at)), None))
         out["lamps"].append(now)
         for o in folk:
             a = arm[o]
