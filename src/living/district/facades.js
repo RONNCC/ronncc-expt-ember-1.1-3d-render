@@ -344,7 +344,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     if (D > 0) { // fan ring and grille
       const fu = u - w * 0.14, R = h * 0.4, f = cd + t / 2 + 0.004;
       const seg = D > 1 ? 14 : 7, dk = C('#171a1a');
-      for (let i = 0; i < seg; i++) { const a = (i / seg) * 6.2832, b = ((i + 1) / seg) * 6.2832; quad(M.metal, [fu, y, f], [fu + Math.cos(a) * R, y + Math.sin(a) * R, f], [fu + Math.cos(b) * R, y + Math.sin(b) * R, f], [fu, y, f], dk); }
+      if (WALKING) { const n = D > 1 ? 16 : 8, P = (i) => [fu + Math.cos(i / n * 6.2832) * R, y + Math.sin(i / n * 6.2832) * R, f], g = C('#262b2b'); for (let i = 0; i < n; i += 2) quad(M.metal, [fu, y, f], P(i), P(i + 1), P(i + 2), g); for (const e of D > 1 ? [-0.5, 0, 0.5] : [0]) { const c = Math.sqrt(1 - e * e) * R; box(M.metal, fu, y + e * R, f + 0.006, c * 2, 0.014, 0.006, col.map((v) => v * 0.7), { only: 'f' }); } } // on foot: a disc with a true normal (the film's has none and draws as a black hole, haze or not)
+      else for (let i = 0; i < seg; i++) { const a = (i / seg) * 6.2832, b = ((i + 1) / seg) * 6.2832; quad(M.metal, [fu, y, f], [fu + Math.cos(a) * R, y + Math.sin(a) * R, f], [fu + Math.cos(b) * R, y + Math.sin(b) * R, f], [fu, y, f], dk); }
       if (D > 1) { for (const q of [0.55, 1]) tube(M.metal, Array.from({ length: 12 }, (_, i) => [fu + Math.cos((i / 11) * 6.2832) * R * q, y + Math.sin((i / 11) * 6.2832) * R * q, f + 0.012]), 0.007, 3, col); for (let i = 0; i < 6; i++) box(M.metal, u + w * 0.38, y - h * 0.32 + i * h * 0.13, f, w * 0.16, 0.012, 0.012, dk); }
     }
     for (const s of [-0.36, 0.36]) tube(M.metal, [[u + w * s, y - h / 2 - 0.28, d + 0.02], [u + w * s, y - h / 2 - 0.02, cd + t / 2], [u + w * s, y - h / 2 - 0.02, d + 0.02]], 0.014, 3, C('#4a3c30'));
@@ -365,7 +366,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const kind = Math.floor(r() * 4), w = [0.5, 0.34, 0.42, 0.85][kind] * between(0.85, 1.1), h = [0.62, 0.85, 0.7, 0.9][kind], c = jit(pick(CLOTHS), 0.25), ph = r() * 6, sway = (r() - 0.5) * 0.08, X = (a, b, e) => (along ? [u + a, b, d + e] : [u + e, b, d + a]);
     const piece = (a0, a1, y0, y1) => sheet(M.cloth, D > 1 ? 6 : 2, D > 1 ? 4 : 1, (s, t) => { const v = 1 - t; return X(a0 + (a1 - a0) * s, y - y0 - (y1 - y0) * v, Math.sin(s * 5 + ph + v * 2) * 0.03 * (0.3 + v) + sway * v); }, (s, t) => { const f = 0.7 + 0.3 * t + 0.12 * Math.sin(s * 9 + ph); return [c[0] * f, c[1] * f, c[2] * f]; });
     W.soft((_, v) => Math.max(0, y - v)); // hangs from its pole
-    if (WALKING) { const g = sewn(['shirt', 'trousers', 'towel', 'sheet'][kind], ph + sway * 9, D > 1 ? 0.8 : 0.5), k = w / [0.5, 0.36, 0.44, 1.1][kind], pin = C('#8a7048'); // on foot: sewn and folded
+    if (WALKING) { const g = sewn(['shirt', 'trousers', 'towel', 'sheet'][kind], ph + sway * 9, D > 1 ? 0.8 : 0.4), k = w / [0.5, 0.36, 0.44, 1.1][kind], pin = C('#8a7048'); // on foot: sewn and folded
       for (const p of g.parts) sheet(M.cloth, p.nu, p.nv, (s, t) => { const [a, b, e] = p.at(s, 1 - t); return X(a * k, y - b, e); }, (s, t) => { const f = p.shade(s, 1 - t); return [c[0] * f, c[1] * f, c[2] * f]; });
       if (D > 1) for (const a of g.pegs) { const q = X(a * k, y - 0.01, 0); box(M.cloth, q[0], q[1], q[2], along ? 0.016 : 0.034, 0.07, along ? 0.034 : 0.016, pin); }
     } else if (kind === 0) { piece(-w * 0.36, w * 0.36, 0, h); piece(-w * 0.62, -w * 0.36, 0.02, h * 0.42); piece(w * 0.36, w * 0.62, 0.02, h * 0.42); } else if (kind === 1) { piece(-w * 0.5, w * 0.5, 0, h * 0.3); piece(-w * 0.5, -0.02, h * 0.3, h); piece(0.02, w * 0.5, h * 0.3, h); } else piece(-w / 2, w / 2, 0, h);
@@ -405,7 +406,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function closedIn(u, y, w, h, st) {
     const o = 0.8, col = jit(pick(['#b9ad8c', '#8b9c84', '#7f9a94', '#94604c', '#aeb0a6', '#a08c68', '#8a949a', '#8f9a7c']), 0.14), B = y + 0.95, T = y + h - 0.45, F = W.getFrame(), L = u - w / 2, R = u + w / 2, cs = st.sash, rust = () => jit(pick(['#5a2f18', '#6e3c1c', '#43281a']), 0.25), P = M.prop, was = foot; foot = y;
     box(M.stone, u, y - 0.07, o / 2, w + 0.06, 0.14, o + 0.04, st.trim, { ch: D > 1 ? 0.02 : 0, back: true });
-    for (const s of D > 1 ? [-0.36, 0.02, 0.38] : [-0.3, 0.3]) box(M.stone, u + w * s, y - 0.2, o * 0.42, 0.12, 0.14, o * 0.84, st.trim.map((v) => v * 0.7), { back: true }); // the beams that carry it
+    for (const s of D > 1 ? [-0.36, 0.02, 0.38] : y < 8 ? [-0.3, 0.3] : []) box(M.stone, u + w * s, y - 0.2, o * 0.42, 0.12, 0.14, o * 0.84, st.trim.map((v) => v * 0.7), { back: true }); // the beams that carry it
     box(P, u, (y + B) / 2, o / 2, w - 0.02, B - y, o - 0.03, col.map((v) => v * 0.16), { back: true }); // the dark one sees in the seams
     box(P, u, T + 0.11, o / 2, w + 0.16, 0.22, o + 0.12, col.map((v) => v * 0.62), { ch: D > 1 ? 0.02 : 0, back: true });
     for (const s of [-1, 1]) { const x = u + s * (w / 2 - 0.004), a = s > 0 ? o - 0.01 : 0.02, b = s > 0 ? 0.02 : o - 0.01, k = between(0.7, 1), lo = [col[0] * 0.42 * k, col[1] * 0.36 * k, col[2] * 0.3 * k], hi = col.map((v) => v * 0.85 * k); quad(P, [x, y, a], [x, y, b], [x, B, b], [x, B, a], null, { cols: [lo, lo, hi, hi], div: [1, 2] }); box(M.metal, u + s * (w / 2 - 0.03), (B + T) / 2, o / 2, 0.06, T - B, o, cs, { back: true }); }
@@ -419,7 +420,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       if (y1 < B) quad(P, [a, y1, 0.001], [b, y1, 0.001], [b, B, 0.001], [a, B, 0.001], col.map((v) => v * 0.6));
       if (D > 1) { quad(P, [a, y + 0.01, d + 0.001], [a + 0.012, y + 0.01, d + 0.001], [a + 0.012, y1, d + 0.001], [a, y1, d + 0.001], c.map((v) => v * 1.25 * k + 0.01)); if (r() < 0.5) box(P, a + 0.03, y + H * 0.5, d + 0.01, 0.05, H * 0.96, 0.018, c.map((v) => v * 0.62), { only: r() < 2 ? undefined : 'f' }); }
     }
-    for (let k = 0; k < n * (D > 1 ? 1 : 0.34); k++) patch(P, between(L + 0.15, R - 0.15), y + between(0.03, 0.16), 0.0165 + (k % 4) * 0.0006, between(0.06, 0.14), between(0.02, 0.07), rust(), 8);
+    for (let k = 0; k < (D > 1 ? n : 1); k++) patch(P, between(L + 0.15, R - 0.15), y + between(0.03, 0.16), 0.0165 + (k % 4) * 0.0006, between(0.06, 0.14), between(0.02, 0.07), rust(), 8);
     for (let k = 0; k < 2; k++) if (r() < 0.6) patch(P, between(L + 0.25, R - 0.25), y + H * between(0.35, 0.8), 0.0155, between(0.08, 0.22), between(0.06, 0.18), pick([rust(), col.map((v) => v * 1.45 + 0.02), col.map((v) => v * 0.55)]), 12); // where the paint came off
     box(M.stone, u, B - 0.02, 0.03, w + 0.06, 0.07, 0.12, st.trim, { ch: D > 1 ? 0.012 : 0 });
     W.frame({ ...F, x: F.x + F.nx * (o + 0.014), z: F.z + F.nz * (o + 0.014) }); // runs of dirt and rust over the sheets
@@ -429,8 +430,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     windowIn(u, (B + T) / 2, w - 0.06, T - B, { frame: cs, wall: M.stone, tint: col, rec: 0.06, near: o + 1.0, panes: Math.max(3, Math.round(w / 0.6)), lived: 'walk' });
     const what = r(), low = y < 9;
     if (what < 0.26) { const a = w * between(0.7, 1), c2 = jit(pick(['#5c7468', '#8a5a44', '#7d8684', '#a08c5c']), 0.2), m = Math.round(a / (D > 1 ? 0.07 : 0.14)); sheet(M.cloth, m, 1, (s, t) => [u - a / 2 + a * s, T + 0.3 - 0.3 * (1 - t) + Math.sin(s * m * Math.PI * 0.5) * 0.018, 0.66 * (1 - t) + 0.04], (s, t) => { const f = 0.62 + 0.3 * t + 0.13 * Math.sin(s * 40); return c2.map((v) => v * f); }); for (const s of [-0.42, 0.42]) tube(M.metal, [[u + a * s, T - 0.28, 0.04], [u + a * s, T + 0.02, 0.64]], 0.012, 3, C('#3a3632')); }
-    if (what > 0.2 && what < 0.54 && low) { const was = D; if (y > 5.5) D = 1; laundry(u, B + 0.12, w); D = was; } if (what > 0.62 && what < 0.8) aircon(u + (r() - 0.5) * w * 0.5, B - 0.42, -0.16);
-    if (r() < 0.42 && low) { const a = w * between(0.4, 0.8), x0 = u - a / 2 + (r() - 0.5) * (w - a), v = B - 0.16, c2 = C('#4a4038'); for (const e of [0.03, 0.17, 0.3]) tube(M.metal, [[x0, v, e], [x0 + a, v, e]], 0.009, 3, c2); tube(M.metal, [[x0, v + 0.16, 0.02], [x0, v + 0.16, 0.31], [x0 + a, v + 0.16, 0.31], [x0 + a, v + 0.16, 0.02]], 0.008, 3, c2); for (let x = x0 + 0.14; x < x0 + a - 0.08; x += between(0.24, 0.42)) if (r() < 0.8) { const was = D; if (y > 5.5) D = 1; plant(x, v + 0.01, 0.17, between(0.2, 0.4)); D = was; } } // a rack of pots
+    if (what > 0.24 && what < 0.5 && low) { const was = D; if (y > 5.5) D = 1; laundry(u, B + 0.12, w); D = was; } if (what > 0.62 && what < 0.8) aircon(u + (r() - 0.5) * w * 0.5, B - 0.42, -0.16);
+    if (r() < 0.36 && low) { const a = w * between(0.4, 0.8), x0 = u - a / 2 + (r() - 0.5) * (w - a), v = B - 0.16, c2 = C('#4a4038'); for (const e of [0.03, 0.17, 0.3]) tube(M.metal, [[x0, v, e], [x0 + a, v, e]], 0.009, 3, c2); tube(M.metal, [[x0, v + 0.16, 0.02], [x0, v + 0.16, 0.31], [x0 + a, v + 0.16, 0.31], [x0 + a, v + 0.16, 0.02]], 0.008, 3, c2); for (let x = x0 + 0.14; x < x0 + a - 0.08; x += between(0.24, 0.42)) if (r() < 0.8) { const was = D; D = 1; plant(x, v + 0.01, 0.17, between(0.2, 0.4)); D = was; } } // a rack of pots
     foot = was; W.frame(F); streak(L, y - 0.15, 0.7, 1.8); streak(R, y - 0.15, 0.7, 2.0);
   }
   // Bare wall between the windows, on foot: mended, peeling, brick where the render fell, rain down it.
