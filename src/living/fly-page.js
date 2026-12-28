@@ -6,6 +6,7 @@ import { groundAt } from './camera/walk.js';
 import { loadTape, TapeReader } from './sim/tape.js';
 import { CLOSE } from './actors/cloth-wind.js';
 import { SHARP } from './walk-lens.js';
+import { RIDING } from './actors/rain-glass.js';
 
 export const OVERVIEW = { pos: [-32, 44, 98], target: [26, 4, 14] };
 const VIEWS = { crossing: { pos: [28, 4.6, 32], look: [13, 1.2, 31.5] }, teahouse: { pos: [42.4, 1.75, -15.85], look: [49.5, 1.35, -13.9] } }; // places whose spot, seen from higher up, is inside an awning or a roof
@@ -38,7 +39,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   reader.at = (t) => (film.t === null ? liveAt(t) : film.tape.at(t));
   const recorded = async () => { film.tape ??= await Promise.all([fetch('./out/opening20.tape.json').then((r) => r.json()), fetch('./out/opening20.tape.bin').then((r) => r.arrayBuffer())]).then(([m, b]) => new TapeReader(loadTape(m, b))); return film.tape; };
   let ridden = false; // the tram camera sits inside: the film's tram, with its passenger at the window, in place of the walkers' saloon
-  const ride = (on) => { if (on === ridden) return; ridden = on; scene.traverse((o) => o.userData.filmTram?.(on)); };
+  const ride = (on) => { if (on === ridden) return; ridden = RIDING.value = on; scene.traverse((o) => o.userData.filmTram?.(on)); };
   const mirror = scene.environmentIntensity;
   let alive = null; // the live world's own time
   const page = { fly, film, started: false, active: false, paused: false, bright: false, 
