@@ -936,9 +936,9 @@ export function createView(THREE, district, meta) {
     part(ball, std(0x2b313a, { roughness: 1, metalness: 0 }), 0, 0.014, 0.018, 0.0695, 0.092, 0.078); // scalp under the locks
     part(new THREE.CylinderGeometry(0.05, 0.06, 0.15, 16), skin, 0, -0.09, 0.012);
     for (const s of [-1, 1]) {
-      part(new THREE.TorusGeometry(0.02, 0.006, 6, 14), skin, s * 0.071, -0.026, 0.004, 1, 1.35, 1).rotation.y = Math.PI / 2;
-      part(new THREE.TorusGeometry(0.024, 0.0011, 5, 20), std(0x1a1410, { metalness: 0.6, roughness: 0.3 }), s * 0.034, -0.022, -0.095);
-      part(new THREE.BoxGeometry(0.0015, 0.0025, 0.095), std(0x1a1410, { metalness: 0.6, roughness: 0.3 }), s * 0.07, -0.014, -0.045);
+      part(new THREE.TorusGeometry(0.02, 0.006, 6, 14), skin, s * 0.066, -0.05, 0.004, 1, 1.35, 1).rotation.y = Math.PI / 2;
+      part(new THREE.TorusGeometry(0.023, 0.0007, 5, 20), std(0x1a1410, { metalness: 0.6, roughness: 0.3 }), s * 0.034, -0.042, -0.086);
+      part(new THREE.BoxGeometry(0.0012, 0.0014, 0.085), std(0x1a1410, { metalness: 0.6, roughness: 0.3 }), s * 0.062, -0.031, -0.036);
     }
     const { nu, nv, xyz } = JACKET, idx = [];
     for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) { const a = i * nv + j; idx.push(a, a + nv, a + nv + 1, a, a + nv + 1, a + 1); }
