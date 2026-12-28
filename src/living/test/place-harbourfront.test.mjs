@@ -18,7 +18,8 @@ world.solids = solidsFor(world); // as the walk has it
 // every triangle of the place in world space (instances expanded), one flat array per mesh
 function* meshes() {
   const m = new THREE.Matrix4(), v = new THREE.Vector3();
-  const list = []; place.group.traverse((o) => { if (o.isMesh) list.push(o); });
+  // the wet-ground streaks are placed by their shader, flat on the paving, and are gone above eye height
+  const list = []; place.group.traverse((o) => { if (o.isMesh && !o.name.endsWith('.streaks')) list.push(o); });
   for (const o of list) for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
     if (o.isInstancedMesh) { o.getMatrixAt(i, m); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
     const p = o.geometry.attributes.position, out = new Float32Array(p.count * 3);
@@ -39,6 +40,7 @@ test('low in front of the opening harbour shot, nothing tall by its camera path'
   const note = (rule, name, x, y, z) => { const k = `${rule} ${name} x${Math.round(x)} z${Math.round(z)}`; if (!bad.has(k) || bad.get(k) < y) bad.set(k, +y.toFixed(2)); };
   const check = (name, x, y, z) => {
     if (x > 20 && x < 85 && z < -22 && y > 2.8) note('low', name, x, y, z);
+    if (Math.hypot(z + 21.2, ((x + 34) % 16 + 24) % 16 - 8) < 0.25) return; // the enamel on harbour.js' own lamp posts (x -34 + 16 k), which stand there anyway
     if (x > 39.1 && x < 64.9 && z > -24.9 && z < -14.4 && y > 1) note('path', name, x, y, z); // 4 m round x 43.1..60.9, z -18.4..-20.9
   };
   for (const [name, p] of meshes()) for (let i = 0; i < p.length; i += 3) check(name, p[i], p[i + 1], p[i + 2]);
