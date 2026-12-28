@@ -6,6 +6,8 @@ import { loadPeople, createPerson, poseWalk, umbrellaGeometry, UMBRELLA_R } from
 
 import { WALKING } from './district/walking.js';
 import { Swing, airAt, canopyShader, WIND } from './actors/cloth-wind.js';
+import { groundAt as indexedGround } from './camera/walk.js';
+import { Footing } from './actors/footing.js';
 import { LIVE } from './quality.js';
 import { periodClothes } from './district/clothes-walk.js';
 
@@ -206,7 +208,8 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   const walk = district?.walkable?.positions;
   const groundAt = (x, z) => { // pavement, road and the raised kerb strips, as in actors/pedestrians.js
     let y = 0;
-    for (let i = 0; i < walk.length; i += 12) if (x >= walk[i] && x <= walk[i + 6] && z >= walk[i + 2] && z <= walk[i + 8]) y = Math.max(y, walk[i + 1]);
+    if (WALKING) y = Math.max(0, indexedGround(district.walkable, x, z) ?? 0); // the same ground, looked up by its square metre
+    else for (let i = 0; i < walk.length; i += 12) if (x >= walk[i] && x <= walk[i + 6] && z >= walk[i + 2] && z <= walk[i + 8]) y = Math.max(y, walk[i + 1]);
     if ((x < 58 || x > 70) && Math.abs(z - 25.9) < 0.15 || Math.abs(z - 38.1) < 0.15 || Math.abs(z - 55.9) < 0.15 || Math.abs(z - 66.1) < 0.15) y = Math.max(y, 0.18);
     return y;
   };
@@ -243,14 +246,20 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
       const seen = !!st && !(behind && behind(d.drawn.x - 1.5, d.drawn.y - 0.5, d.drawn.z - 1.5, d.drawn.x + 1.5, d.drawn.y + 2.6, d.drawn.z + 1.5)) && (!camera || frustum.intersectsSphere((ball.center.set(d.drawn.x, d.drawn.y + 0.9, d.drawn.z), ball.radius = bake ? 2.6 : 1.7, ball)));
       p.group.visible = seen;
       if (!seen) {
-        d.posed = false;
+        d.posed = false; d.foot?.forget();
         const s = slots ? slots[i] : i; if (s < 0) continue;
         blobs.setMatrixAt(s, zero); canopy.setMatrixAt(s, zero); sticks.setMatrixAt(s, zero); if (slots) { slots[i] = -1; taken[s] = false; } continue;
       }
       const slot = slotOf(i);
       if (lamp) p.mesh.castShadow = (d.drawn.x - lamp.x) ** 2 + (d.drawn.z - lamp.z) ** 2 < 170; // m2: outside its cone
-      const [phase, speed, umbrella, variantF] = st.a, g = p.group;
-      g.position.copy(d.drawn); g.quaternion.fromArray(st.quat); g.updateMatrix();
+      let [phase, speed, umbrella, variantF] = st.a, quat = st.quat; const g = p.group;
+      let f = null;
+      if (WALKING) { // a body with weight, on feet that hold (actors/footing.js); phase and pace are those of what is drawn
+        d.foot ??= new Footing(g.scale.y, p.cadence); d.foot.off = p.gait?.off ?? 0;
+        f = d.foot.follow(t, d.drawn.x, d.drawn.y, d.drawn.z, Math.atan2(2 * (quat[3] * quat[1] + quat[0] * quat[2]), 1 - 2 * (quat[1] ** 2 + quat[0] ** 2)), phase, speed);
+        d.drawn.set(f.x, f.y, f.z); phase = f.phase; speed = Math.max(0, f.v); quat = d.turn ??= [0, 0, 0, 1]; quat[1] = Math.sin(f.yaw / 2); quat[3] = Math.cos(f.yaw / 2);
+      }
+      g.position.copy(d.drawn); g.quaternion.fromArray(quat); g.updateMatrix();
       const dist = camera ? camera.position.distanceTo(d.drawn) : 5;
       p.lod(bake ? 0 : dist / LIVE.near);
       const hold = umbrella > 0.5 ? d.side : 0;
@@ -258,8 +267,8 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
         const at = (dz) => { foot.set(x, 0, z + dz).applyMatrix4(g.matrix); return groundAt(foot.x, foot.z); };
         return (Math.max(at(-0.05), at(0.13)) - d.drawn.y) / g.scale.y;
       } : null;
-      if (slots && dist > 25 && d.posed && (turn + i) % 2) { /* walking: far people move their limbs in every other frame */ } else { let gust = 0; if (dt && dist < 14) { const w = WIND.uBw.value, a = airAt(d.drawn.x, d.drawn.z) / (Math.hypot(w.x, w.y) || 1); gust = a * (2 * (st.quat[0] * st.quat[2] + st.quat[3] * st.quat[1]) * w.x + (1 - 2 * (st.quat[0] ** 2 + st.quat[1] ** 2)) * w.y); }
-        poseWalk(p, { phase, speed, t, hold, rise, dt: dist < 14 ? dt : 0, gust }); d.posed = true; }
+      if (slots && dist > 25 && d.posed && (turn + i) % 2) { /* walking: far people move their limbs in every other frame */ } else { let gust = 0; if (dt && dist < 14) { const w = WIND.uBw.value, a = airAt(d.drawn.x, d.drawn.z) / (Math.hypot(w.x, w.y) || 1); gust = a * (2 * (quat[0] * quat[2] + quat[3] * quat[1]) * w.x + (1 - 2 * (quat[0] ** 2 + quat[1] ** 2)) * w.y); }
+        poseWalk(p, { phase, speed, t, hold, rise, dt: dist < 14 ? dt : 0, gust, plant: dist < 14 ? f : (f?.feet.forEach((q) => { q.set = false; }), null) }); d.posed = true; }
       if (hold) {
         const um = p.umbrella, v = ((Math.round(variantF) % UMBRELLA.length) + UMBRELLA.length) % UMBRELLA.length;
         if (d.variant !== v) { d.variant = v; canopy.setColorAt(slot, col.setHex(UMBRELLA[v])); canopy.instanceColor.needsUpdate = true; }
@@ -273,7 +282,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
         else { sticks.setMatrixAt(slot, out); canopy.setMatrixAt(slot, out); }
       } else { canopy.setMatrixAt(slot, zero); sticks.setMatrixAt(slot, zero); }
       const size = 0.42 + 0.12 * Math.min(1, speed), len = size * (1 + 0.5 * Math.min(1, speed));
-      const yaw = Math.atan2(2 * (st.quat[3] * st.quat[1] + st.quat[0] * st.quat[2]), 1 - 2 * (st.quat[1] ** 2 + st.quat[0] ** 2));
+      const yaw = Math.atan2(2 * (quat[3] * quat[1] + quat[0] * quat[2]), 1 - 2 * (quat[1] ** 2 + quat[0] ** 2));
       blobs.setMatrixAt(slot, local.compose(off.set(d.drawn.x, d.drawn.y + 0.012, d.drawn.z), rq.setFromEuler(e.set(0, yaw, 0)), sv.set(size, 1, len)));
     }
     if (slots) { while (taken.length && !taken[taken.length - 1]) taken.pop(); blobs.count = canopy.count = sticks.count = taken.length; }

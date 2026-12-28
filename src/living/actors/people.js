@@ -263,7 +263,7 @@ const hash = (s, k) => { const x = sin(s * 127.1 + k * 311.7) * 43758.5453; retu
 const F0 = {}, F1 = {}, tgt = new THREE.Vector3(), pole = new THREE.Vector3();
 
 // Walk and stand, a pure function of its arguments. rise(side, zAnkle, x) -> ground height under a foot relative to the person (kerbs).
-export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null, load = 0, dt = 0, gust = 0 } = {}) {
+export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null, load = 0, dt = 0, gust = 0, plant = null /* walking: a Footing (footing.js) that holds the feet */ } = {}) {
   const { seed, k, I, R } = p, g = p.gait ??= {
     off: hash(seed, 1), sway: 0.8 + 0.5 * hash(seed, 2), arm: 0.7 + 0.6 * hash(seed, 3), asym: (hash(seed, 4) - 0.5) * 0.3, lean: 0.015 + 0.05 * hash(seed, 5),
     out: 0.05 + 0.14 * hash(seed, 6), width: 0.36 + 0.20 * hash(seed, 7), stand: 0.55 + 0.25 * hash(seed, 20), hip: hash(seed, 8) < 0.5 ? 1 : -1, nod: 0.03 + 0.12 * hash(seed, 9),
@@ -286,17 +286,30 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
     F.x = p.rest[`foot${sd}`].x * (g.width * w + g.stand * idle);
     const zi = (s * ws > 0 ? -0.01 : 0.045) * k; // the resting leg stands a little ahead
     F.z = p.rest[`foot${sd}`].z * idle + F.z * w + zi * idle + 0.0 * w; F.y = F.y * w + ah * idle; F.th *= w; F.toe *= w;
-    if (rise) { ground[i] = rise(s, F.z, F.x); F.y += ground[i]; }
+    if (rise && !plant) { ground[i] = rise(s, F.z, F.x); F.y += ground[i]; }
   });
+  if (plant) { // the same walk, on soles that stay where they come down
+    const out = 0.6 * (g.out + 0.05 * idle);
+    for (const [i, [s, sd, cc, F]] of fs.entries()) {
+      footPath(cc, L, ah, ballO, heelO, F);
+      const o = { ah, ball: ballO, heel: heelO, w, x: p.rest[`foot${sd}`].x * (g.width * w + 0.92 * idle), z: p.rest[`foot${sd}`].z + (s * g.hip > 0 ? -0.01 : 0.045) * k, out: s * out };
+      ground[i] = plant.plant(i, cc, F, o, rise && ((z, x) => rise(s, z, x))); F.y += ground[i];
+    }
+  } else for (const q of fs) q[3].turn = 0;
   p.hips.y += min(ground[0], ground[1]) * 0.85 + 0.15 * max(ground[0], ground[1]);
   R[0].setFromEuler(e1.set(0.02 * w, yawP, rollP));
+  if (plant) { // hips sink, softly, until both legs reach their feet
+    let need = 0; const u = 0.012;
+    for (const [, sd, , F] of fs) { const A = p.joint(`thigh${sd}`, tgt), dx = A.x - F.x, dz = A.z - F.z, lim = F.y + sqrt(max(0.01, (p.legLen * 0.995) ** 2 - dx * dx - dz * dz)) - A.y; need = max(need, lim > u ? 0 : lim < -u ? -lim : (u - lim) ** 2 / (4 * u)); }
+    p.hips.y -= plant.settle(need);
+  }
   for (const [s, sd, , F] of fs) {
     tgt.set(F.x, F.y, F.z);
-    const out = (s * (g.out + 0.05 * idle));
-    pole.set(out * 0.8, 0, 1);
+    const out = (s * (g.out + 0.05 * idle)) + F.turn;
+    if (plant) pole.set(sin(out * 0.8), 0, cos(out * 0.8)); else pole.set(out * 0.8, 0, 1);
     p.reach(`thigh${sd}`, `shin${sd}`, `foot${sd}`, tgt, pole);
-    R[I[`foot${sd}`]].setFromEuler(e1.set(F.th, out * 0.6, 0, 'YXZ'));
-    R[I[`toe${sd}`]].setFromEuler(e1.set(F.toe, out * 0.6, 0, 'YXZ')); e1.order = 'XYZ';
+    R[I[`foot${sd}`]].setFromEuler(e1.set(F.th, out * 0.6 + 0.4 * F.turn, 0, 'YXZ'));
+    R[I[`toe${sd}`]].setFromEuler(e1.set(F.toe, out * 0.6 + 0.4 * F.turn, 0, 'YXZ')); e1.order = 'XYZ';
     F.pitch = thighPitch(p, sd);
   }
   let hemF = -max(F0.pitch, F1.pitch) * 0.85, hemB = -min(F0.pitch, F1.pitch) * 0.8;
