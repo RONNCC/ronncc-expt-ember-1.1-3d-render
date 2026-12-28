@@ -147,7 +147,7 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     const f = d + t / 2 + 0.004, a = w / 2 - 0.035, b = h / 2 - 0.035, P = [[u - a, y - b, f], [u + a, y - b, f], [u + a, y + b, f], [u - a, y + b, f]];
     box(M.metal, u, y, d, w, h, t, lit ? C('#454a48') : C('#2a2a28'), { ch: 0.02, back: true });
     if (lit) {
-      const [kind] = STYLE[q], c = throws(q), k = 0.9 + 0.25 * hash(u, 1), v = kind === 'box' ? 0.95 * k : kind === 'red' ? 1.75 * k : 1.7 * k; quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
+      const [kind] = STYLE[q], c = throws(q), k = 0.9 + 0.25 * hash(u, 1), v = kind === 'box' ? 1.15 * k : kind === 'red' ? 1.75 * k : 1.7 * k; quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
       halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.55, scale(c, kind === 'box' ? 0.07 : 0.13)); card([u, y + 0.35, 0.035], [w * 0.62, 0, 0], [0, 1.35, 0], scale(c, kind === 'box' ? 0.05 : 0.085)); // on the wall over it
       lamp(u, y, f + 0.05, [0, 1], [w * 0.36, 0], scale(c, w * h * (kind === 'box' ? 1.5 : 3)), 0.32);
     } else {
@@ -164,7 +164,7 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     card([u, y, 0.03], [mid ? 1.7 : 1.2, 0, 0], [0, h * 0.62 + 0.7, 0], scale(c, mid ? 0.13 : 0.06)); // on the wall
     for (const s of [-1, 1]) lamp(u + s * 0.12, y, (d0 + d1) / 2, [s, 0], [0, w * 0.4], scale(c, w * h * (mid ? 3 : 1.2)), Math.min(0.8, 0.3 * h));
   }
-  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i) => (HANG[i][2] ? (i > 11 ? 1.35 : 1.3) : 0.9);
+  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i) => (HANG[i][2] ? (i > 11 ? 1.35 : 1.3) : 1.05);
   // the street on a pane between a and b (u, d), from y0 to y1
   function pane(a, b, y0, y1, k = 0.16) { const s = hash(a[0], y0) * 0.24, t = Math.min(0.26, Math.abs(b[0] - a[0]) * 0.12 + 0.05), U = 0.505 + s, V = [0.02 + (y0 - 0.16) / 3, 0.02 + (y1 - 0.16) / 3]; quad(M.wash, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [k, k, k], { uv: [[U, V[0]], [U + t, V[0]], [U + t, V[1]], [U, V[1]]] }); }
   return { board, blade, bladeUV, bladeTone, card, halo, pane, hash, lamps, uvs };
