@@ -10,8 +10,8 @@ const wrap = (a) => a - TAU * Math.floor((a + PI) / TAU), ease = (u) => u * u * 
 const W = 10, LEAD_IN = 0.35, SPIN = 2.9; // how stiffly a body follows (rad/s), how much it foresees, rad/s of the quickest turn
 
 export class Footing {
-  constructor(scale = 1, cadence = 1, off = 0) {
-    Object.assign(this, { scale, cadence, off, t: -1, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, wy: 0, v: 0, phase: 0, walking: false, dt: 0, tx: 0, ty: 0, tz: 0, tvx: 0, tvz: 0, sure: false, sink: 0 });
+  constructor(scale = 1, cadence = 1, off = 0, tall = scale) { // scale: along the ground; tall: upwards
+    Object.assign(this, { scale, tall, cadence, off, t: -1, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, wy: 0, v: 0, phase: 0, walking: false, dt: 0, tx: 0, ty: 0, tz: 0, tvx: 0, tvz: 0, sure: false, sink: 0 });
     this.feet = [0, 1].map(() => ({ down: true, set: false, x: 0, z: 0, a: 0, ox: 0, oz: 0, oa: 0, rem: 1, u: 0, rest: 0, step: false, lift: 0, l0: 0, g: 0 }));
   }
   forget() { this.sure = false; }
@@ -87,7 +87,7 @@ export class Footing {
     if (this.walking) f.pitch = th;
     F.turn = wrap(a - wa); const p = F.turn + o.out, dx = (x - this.x) / k, dz = (z - this.z) / k, r = roll(th);
     F.x = cy * dx - sy * dz + sin(p) * r; F.z = sy * dx + cy * dz + cos(p) * r; F.y = up(th) + lift / 1; F.th = th; F.toe = toe;
-    const g = this.y + k * (rise ? rise(F.z, F.x) : 0); f.g = f.down || !(f.g > -9) || dt === 0 ? (f.g > -9 && !f.down ? f.g : g) : f.g + (g - f.g) * (1 - exp(-26 * dt)); // up a kerb: on the way, not in one picture
-    return (f.g - this.y) / k;
+    const g = this.y + this.tall * (rise ? rise(F.z, F.x) : 0); f.g = f.down || !(f.g > -9) || dt === 0 ? (f.g > -9 && !f.down ? f.g : g) : f.g + (g - f.g) * (1 - exp(-26 * dt)); // up a kerb: on the way, not in one picture
+    return (f.g - this.y) / this.tall;
   }
 }

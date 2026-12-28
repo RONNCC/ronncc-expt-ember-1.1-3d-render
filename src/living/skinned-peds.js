@@ -255,7 +255,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
       let [phase, speed, umbrella, variantF] = st.a, quat = st.quat; const g = p.group;
       let f = null;
       if (WALKING) { // a body with weight, on feet that hold (actors/footing.js); phase and pace are those of what is drawn
-        d.foot ??= new Footing(g.scale.y, p.cadence); d.foot.off = p.gait?.off ?? 0;
+        d.foot ??= new Footing(g.scale.x, p.cadence, 0, g.scale.y); d.foot.off = p.gait?.off ?? 0;
         f = d.foot.follow(t, d.drawn.x, d.drawn.y, d.drawn.z, Math.atan2(2 * (quat[3] * quat[1] + quat[0] * quat[2]), 1 - 2 * (quat[1] ** 2 + quat[0] ** 2)), phase, speed);
         d.drawn.set(f.x, f.y, f.z); phase = f.phase; speed = Math.max(0, f.v); quat = d.turn ??= [0, 0, 0, 1]; quat[1] = Math.sin(f.yaw / 2); quat[3] = Math.cos(f.yaw / 2);
       }
