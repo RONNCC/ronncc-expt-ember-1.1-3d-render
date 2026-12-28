@@ -72,8 +72,6 @@ It downloads the assets, checks every sha256 against `SHA256SUMS`, joins split z
 the volume (creating it if missing, overwriting existing files). Then regenerate `film/frames` with
 `archive/sandbox/restore-all.sh film` if you need them.
 
-## Checkpoints
+## Which ones exist
 
-| tag | repo sha | contents |
-|---|---|---|
-| [checkpoint-2026-12-15](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/checkpoint-2026-12-15) | 4d7fed2 | blender, blender-next, film (no frames), first10s, gltf, gltf-next, living, pil, tools, v1: 10 zips, about 1.0 GB |
+The [releases page](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases) lists them. Each one's notes name its folders, sizes and commit.
