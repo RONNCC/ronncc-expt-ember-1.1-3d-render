@@ -26,9 +26,16 @@ export const FAR_HEAD = `
     float col = floor(uv.x); uv.y += loose * fh(vec2(col, seed + 3.0)); pane += loose * vec2(0.2 * fh(vec2(col, seed + 6.0)), 0.0);
     vec2 id = floor(uv), f = fract(uv); float on = step(fh(id + seed), lit * 2.6 * fh(vec2(id.y, seed + 2.0)) * smoothstep(0.25, 0.6, fh(vec2(floor(col / 2.0), seed + 8.0)))), g = 0.12 + 1.5 * pow(fh(id * 1.7 + seed + 9.0), 5.0); // whole flats dark, few lamps bright
     vec2 e = smoothstep(pane - soft, pane + soft, f) * (1.0 - smoothstep(1.0 - pane - soft, 1.0 - pane + soft, f + vec2(0.0, 0.3 * step(0.7, fh(id * 1.3 + seed + 4.0))))); return farRoom(id, seed) * on * g * e.x * e.y; } // some shutters half down
-  float farStreet(vec2 p) { // 0..1: lamplight on the streets between the blocks
-    float x = abs(mod(p.x + 76.0 + 24.0, 48.0) - 24.0), z = p.y > 82.0 ? abs(mod(p.y - 103.0 + 21.0, 42.0) - 21.0) : min(abs(p.y - 32.0), min(abs(p.y - 60.0), abs(p.y + 20.0)));
-    float a = exp(-x * x / 22.0) * (0.35 + 0.65 * exp(-pow(abs(fract(p.y / 21.0) - 0.5) * 21.0 / 6.0, 2.0))), b = exp(-z * z / 26.0) * (0.35 + 0.65 * exp(-pow(abs(fract(p.x / 24.0) - 0.5) * 24.0 / 6.5, 2.0)));
+  vec3 farRun(float u, float v, float no, float px) { // one street, u along it, v across: pools under lamps on either kerb with dark between, shop light on the pavements, a few cars
+    float k = floor(u / 13.0), h = fh(vec2(k, no)); vec2 d = vec2(u - (k + 0.36 + 0.28 * fh(vec2(no, k))) * 13.0, v - (mod(k, 2.0) < 0.5 ? 3.9 : -3.9)); float r = 1.0 + dot(d, d) / 5.0;
+    vec3 l = vec3(1.0, 0.62, 0.30) * step(0.14, h) * 1.5 / (r * r) + vec3(0.05, 0.036, 0.024) * exp(-v * v / 26.0);
+    vec2 s = vec2(floor(u / 5.0), v > 0.0 ? 1.0 : 0.0); l += farRoom(s, no) * step(0.55, fh(s + no * 3.1)) * 0.34 * smoothstep(1.5, 5.5, abs(v)) * exp(-pow(max(abs(v) - 5.5, 0.0), 2.0) / 6.0) * smoothstep(0.0, 0.5, 0.5 - abs(fract(u / 5.0) - 0.5));
+    float way = v > 0.0 ? 1.0 : -1.0; vec2 c = vec2(floor(u / 9.0), way + no); if (fh(c * 1.7) < 0.30) { vec2 q = vec2((u - (c.x + 0.5) * 9.0 - 2.0 * (fh(c) - 0.5)) * way, abs(v) - 1.7), e = abs(q) - vec2(2.1, 0.8); float w = max(0.22, px * 0.7), dim = 0.05 / (w * w);
+      l *= 1.0 - 0.75 * (1.0 - smoothstep(-0.1, 0.1 + px, max(e.x, e.y))); vec2 a = vec2(q.x - 2.2, abs(q.y) - 0.55), b = vec2(q.x + 2.1, a.y); l += vec3(3.0, 2.6, 1.9) * dim * exp(-dot(a, a) / (w * w)) + vec3(2.4, 0.16, 0.08) * dim * exp(-dot(b, b) / (w * w)) + vec3(0.42, 0.36, 0.26) * exp(-pow((q.x - 5.0) / 2.2, 2.0) - q.y * q.y / 1.4); }
+    return l; }
+  vec3 farStreet(vec2 p, float px) { // light on the streets between the blocks
+    float x = mod(p.x + 76.0 + 24.0, 48.0) - 24.0, z = p.y > 82.0 ? mod(p.y - 103.0 + 21.0, 42.0) - 21.0 : abs(p.y - 32.0) < min(abs(p.y - 60.0), abs(p.y + 20.0)) ? p.y - 32.0 : abs(p.y - 60.0) < abs(p.y + 20.0) ? p.y - 60.0 : p.y + 20.0;
+    vec3 a = abs(x) < 11.0 ? farRun(p.y, x, floor((p.x + 100.0) / 48.0), px) : vec3(0.0), b = abs(z) < 11.0 ? farRun(p.x, z, 40.0 + floor((p.y - z) / 9.0 + 0.5), px) : vec3(0.0);
     return max(a, b); }
   vec3 farColor(vec3 P, vec3 N, vec3 C, vec4 W, vec3 E) {
     vec3 c = C, L = vec3(0.0); float D = distance(P, E); // L: lamps and windows, which carry farther through the mist than walls do${STREET_GLSL}
@@ -58,7 +65,7 @@ export const FAR_HEAD = `
       L += farRoom(floor(vec2(W.x / 5.0, 1.0)), seed) * step(0.35, fh(vec2(floor(W.x / 5.0), seed))) * shop * 0.09;
       { vec2 q = vec2(fract(W.x / 5.0), W.y); float near = 1.0 - smoothstep(0.3, 2.0, l), in_ = smoothstep(0.07, 0.09, q.x) * (1.0 - smoothstep(0.91, 0.93, q.x)) * smoothstep(0.4, 0.5, q.y) * (1.0 - smoothstep(2.5, 2.6, q.y)); vec2 id = vec2(floor(W.x / 5.0), seed); c = mix(c, step(0.35, fh(id)) * farRoom(id, 5.0) * (0.12 + 0.1 * q.y) * ${SHOP_GLSL} + 0.004 + ${SHUT_GLSL}, 0.9 * in_ * near); } // shop fronts, open or shuttered
     } else if (W.w < 2.5) { float w = fn(P.xz * 0.22); c *= 0.6 + 0.6 * fn(P.xz * 0.9); c = mix(c, vec3(0.03, 0.043, 0.055), 0.5 * smoothstep(0.55, 0.75, w)); // wet decks
-    } else if (W.w < 3.5) { float g = farStreet(P.xz) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); L += vec3(0.21, 0.125, 0.06) * g * (0.35 + 1.3 * fn(P.xz * 0.05));
+    } else if (W.w < 3.5) { vec3 g = farStreet(P.xz, max(fwidth(P.x), fwidth(P.z))) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); L += 0.26 * g * (0.6 + 0.8 * fn(P.xz * 0.05));
     } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); vec2 g = fract(P.xz / 9.0) - 0.5; c += vec3(0.5, 0.3, 0.14) * 0.9 * step(0.972, e) * smoothstep(0.22, 0.04, length(g)) * (1.0 - smoothstep(60.0, 130.0, P.y)); }
     // haze: thin over the roofs, thick low down. Up on the walls it is dark: every row stands before a lighter and bluer one, the last before the sky
     float low = exp(-max(P.y, 0.0) / 45.0), foot = exp(-max(P.y, 0.0) / 9.0), high = smoothstep(8.0, 30.0, E.y), tau = pow(D / mix(165.0, 480.0, high), 1.2) * (0.55 + 0.75 * low) * mix(1.0, 0.25 + 0.75 * smoothstep(50.0, 330.0, D), high); // from above it builds with distance, or it would begin at the first house of the far city
