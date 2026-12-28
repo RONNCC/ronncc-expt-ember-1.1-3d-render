@@ -9,6 +9,7 @@ For other parts:  t = Tree(mat.node_tree); s = wet_concrete(t, t.pos(), (r, g, b
 A surface is a dict: color, rough, height (metres) and optionally metal. Colours are linear.
 """
 import bpy
+from mathutils import Vector
 
 import look
 
@@ -109,6 +110,18 @@ class Tree:
         self.put(n.inputs["Vector"], v)
         for k, x in (("Scale", scale), ("Detail", detail), ("Roughness", rough), ("Distortion", warp)):
             n.inputs[k].default_value = x
+        return n.outputs[0]
+
+    def new_colour(self, v, scale, detail):  # three noises at once
+        n = self.new("ShaderNodeTexNoise")
+        self.put(n.inputs["Vector"], v)
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
+        return n.outputs[1]
+
+    def vadd(self, a, b):
+        n = self.new("ShaderNodeVectorMath", operation="ADD")
+        self.put(n.inputs[0], a)
+        self.put(n.inputs[1], b)
         return n.outputs[0]
 
     def cells(self, v, scale, feature="F1", jitter=1.0):
@@ -236,22 +249,28 @@ def road(t, paint=None, patch=False, gutter=False):
     rough = t.lerp(near, 0.17, t.lerp(t.mul(bare, stone), 0.40, 0.26))
     laid = 0.0
     if paint:
-        edge = t.new("ShaderNodeAttribute", attribute_name="Color").outputs["Alpha"]  # 0 at the rim .. 1 five cm in
-        chew = t.noise(p, 17.0, 5.0, 0.7)
-        rim = t.ramp(t.add(edge, t.mul(t.sub(chew, 0.5), 1.3)), 0.02, 0.52)  # thins out toward the edge, no hard line
+        lay, half = (t.xyz(t.new("ShaderNodeAttribute", attribute_name=k).outputs["Vector"]) for k in ("lay", "lay.half"))
+        side, end = (t.sub(half[i], t.m("ABSOLUTE", lay[i])) for i in (1, 0))  # metres in from the long side and from the end
+        chew, low = t.noise(p, 17.0, 5.0, 0.7), t.graze()
+        above = t.ramp(t.add(t.m("MINIMUM", t.m("DIVIDE", side, half[2]), 1.0), t.mul(t.sub(chew, 0.5), 1.3)), 0.02, 0.52)  # thins out toward the edge
+        # at eye level a straight side reads as a slab: there tyres and years have bitten into it, a hand wide in places
+        bite = t.add(t.mul(t.sub(t.noise(p, 3.4, 3.0, 0.6), 0.5), 0.26), t.mul(t.sub(chew, 0.5), 0.17))
+        k = t.m("MINIMUM", t.m("DIVIDE", half[1], 0.25), 1.0)  # a thin line has less to lose
+        eye = t.ramp(t.sub(t.add(t.m("MINIMUM", side, end), t.mul(bite, k)), t.mul(0.028, k)), -0.012, t.mul(0.05, k))
+        rim = t.lerp(low, above, eye)
         # old paint wears off in soft patches and off the tops of the stones, not in chips
         worn = t.add(t.mul(t.noise(p, 1.6, 5.0, 0.68), 0.75), t.mul(chew, 0.25), t.mul(rut, -0.05))
-        solid = t.lerp(t.ramp(worn, 0.30, 0.52), 0.55, 1.0)
+        solid = t.lerp(low, t.lerp(t.ramp(worn, 0.30, 0.52), 0.55, 1.0), t.lerp(t.ramp(t.sub(worn, t.mul(rut, 0.045)), 0.33, 0.50), 0.22, 1.0))
         laid = t.mul(rim, solid, t.lerp(t.mul(stone, near), 1.0, 0.72))
         blotch = t.add(0.42, t.mul(t.noise(p, 3.1, 6.0, 0.72), 0.75), t.mul(t.noise(p, 260.0, 2.0, 0.6), 0.36))  # damp patches, and grain
         pc = t.mix(t.mul(grime(t, p, 1.6), 0.55), t.tint(paint, blotch), t.tint((0.050, 0.044, 0.030), blotch))
         # at eye level a painted stripe is dim olive, half lost under the reflections; from above it keeps its colour
-        pc = t.mix(t.graze(), pc, t.mix(1.0, pc, (0.38, 0.42, 0.40), "MULTIPLY"))
+        pc = t.mix(t.graze(), pc, t.mix(1.0, pc, (0.80, 0.86, 0.72), "MULTIPLY"))
         c = t.mix(laid, c, pc)
-        h = t.lerp(laid, h, t.add(0.0022, t.mul(h, 0.7)))  # a skin that follows the stones under it
+        h = t.lerp(laid, h, t.add(t.lerp(low, 0.0022, 0.0002), t.mul(h, 0.7)))  # a skin that follows the stones under it
         rough = t.lerp(laid, rough, t.lerp(near, 0.19, 0.34))
     rough = t.lerp(t.graze(), rough, t.mul(rough, 0.72))
-    water, damp = puddles(t, p, t.add(lie, t.mul(h, 1.2), t.mul(laid, 0.0012)), -0.0065)
+    water, damp = puddles(t, p, t.add(lie, t.mul(h, 1.2), t.mul(laid, t.lerp(t.graze(), 0.0012, 0.0))), -0.0065)
     c = t.tint(c, t.mul(t.lerp(damp, 1.18, 0.84), t.lerp(water, 1.0, 0.62)))
     rough = t.lerp(water, t.mul(rough, t.lerp(damp, 1.0, 0.72)), 0.035)
     h = t.lerp(water, h, ripples(t, p))
@@ -400,8 +419,51 @@ GROUND = {
 }
 
 
+LAID = {"zebra": 0.0006, "paint": 0.0006, "paintYellow": 0.0006}  # metres over the asphalt; ground.js keeps 6 mm for depth buffers
+
+
+def lay_flat(scene):
+    """The page's paint hovers 6 mm over the road and a z-buffer needs that. A ray does not: at eye level it looks in under the
+    near edge, and the dark slot there makes a slab of every stripe. So one flat sheet per stripe, on the asphalt itself, that
+    knows how far each point is from its sides ("lay": metres along and across from the middle, "lay.half": half the sizes)."""
+    n = 0
+    for ob in scene.objects:
+        mat = ob.type == "MESH" and ob.material_slots and ob.material_slots[0].material
+        if not mat or mat.name not in LAID or not ob.name.startswith("district."):
+            continue
+        mw, of, boxes = ob.matrix_world.copy(), {}, []
+        at = [mw @ v.co for v in ob.data.vertices]
+        key = [(round(v.x, 3), round(v.y, 3)) for v in at]
+
+        def root(a):
+            while of.setdefault(a, a) != a:
+                a = of[a]
+            return a
+        for f in ob.data.polygons:
+            first = root(key[f.vertices[0]])
+            for v in f.vertices:
+                of[root(key[v])] = first
+        for a in {root(k) for k in key}:
+            mine = [k for k in key if root(k) == a]
+            boxes.append((min(k[0] for k in mine), max(k[0] for k in mine), min(k[1] for k in mine), max(k[1] for k in mine)))
+        me, z, inv = bpy.data.meshes.new(ob.data.name + ".flat"), LAID[mat.name], mw.inverted()
+        me.from_pydata([inv @ Vector((x, y, z)) for x0, x1, y0, y1 in boxes for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], [],
+                       [tuple(range(4 * i, 4 * i + 4)) for i in range(len(boxes))])
+        lay, half = (me.attributes.new(k, "FLOAT_VECTOR", "POINT") for k in ("lay", "lay.half"))
+        for i, (x0, x1, y0, y1) in enumerate(boxes):
+            hx, hy = (x1 - x0) / 2, (y1 - y0) / 2
+            for j, (sx, sy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+                a, b = (sx * hx, sy * hy) if hx > hy else (sy * hy, sx * hx)
+                lay.data[4 * i + j].vector = (a, b, 0)
+                half.data[4 * i + j].vector = (max(hx, hy), min(hx, hy), min(0.05, 0.6 * min(hx, hy)))
+        me.materials.append(mat)
+        ob.data = me
+        n += len(boxes)
+    return n
+
+
 def apply(cfg, scene):
-    done = []
+    done = ["%d stripes" % lay_flat(scene)]
     for name, make in GROUND.items():
         mat = bpy.data.materials.get(name)
         if mat is None or look.principled(mat) is None:
