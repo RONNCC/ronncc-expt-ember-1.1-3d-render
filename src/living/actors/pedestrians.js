@@ -731,7 +731,7 @@ const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x1f1f24, 0x7a2f3a, 0x2326
 const PANTS = [0x22252b, 0x34302a, 0x1b2430, 0x3d3f44, 0x2a2a2a, 0x2c2420, 0x1a1a1f];
 const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bfa3];
 // cream, maroon, blue-grey, clear vinyl, charcoal, teal; the last is the red one
-const UMBRELLA = [0x9d8c70, 0x613a44, 0x3c4350, 0x868e8a, 0x35343a, 0x2b4c4e, 0xb0261d];
+const UMBRELLA = [0x9d8c70, 0x613a44, 0x3c4350, 0x868e8a, 0x35343a, 0x2b4c4e, 0xcf1810];
 const HAIR = [0x1a1410, 0x2a1d12, 0x101014, 0x3a2a1a, 0x1f1a16, 0x14100e, 0x241a14];
 const HAT = [0x1d1a17, 0x2b2b30, 0x3a2f26, 0x14161a, 0x24211c, 0x30241e, 0x191a1f];
 export function createView(THREE, district, tapeMeta) {
@@ -1099,7 +1099,7 @@ export function createView(THREE, district, tapeMeta) {
         seg(meshes.forearm, 2 * i + 1, ex, ey, ez, hx, hy, hz, 0.32);
         part(meshes.hand, 2 * i + 1, hx, hy, hz);
         part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
-        const cs = k === COAT.length - 1 ? 1.09 : CANOPY_SIZE[i]; // umbrellas come in different sizes
+        const cs = k === COAT.length - 1 ? 1.04 : CANOPY_SIZE[i]; // umbrellas come in different sizes
         part(meshes.canopy, i, hx, hy + 0.62, hz, 0, 0, 0, cs);
         // inner shell for the back faces, 1 cm lower: glTF has no BackSide, so in Blender it is drawn from above too, and
         // in the same place as the canopy the two flicker through each other from frame to frame
