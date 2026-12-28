@@ -1,8 +1,7 @@
 // The plaza's banyan, for walkers only (crossing.js keeps its plain tree for the shots): a bundle of strands grown together,
 // roots over the planter, aerial roots down from the limbs, and a crown of single leaves lit from below by the bulbs hung in it.
-import { plant } from './place-tramstreet-market.js';
 import { COAT } from './place-coats.js';
-import { sprays, SPRAY, CUT, BARK_UV } from './plants-walk.js';
+import { plantShape, sprays, SPRAY, CUT, BARK_UV } from './plants-walk.js';
 
 const TAU = Math.PI * 2;
 
@@ -57,7 +56,7 @@ export function buildBanyan(K) {
   }
   K.cyl(0x1c1814, X - 0.12, 1.9, Z + 0.05, 0.2, 0.36, 2.6, { seg: 8 });
   K.box((i, x, y, z) => (Math.sin(x * 31 + z * 17) > 0 ? 0x3c2c1c : 0x2c2618), X + 0.3, Y + 0.012, 44, 3.56, 0.02, 3.56); // soil, ferns along the rim
-  for (const [x, z, h] of [[40.6, 45.55, 0.42], [41.9, 45.65, 0.5], [43.1, 45.5, 0.45], [43.4, 42.8, 0.4], [40.7, 42.4, 0.36]]) K.at(x + 0.25, Y - 0.2, z, x, () => plant(K, 0, 0, h));
+  [[40.85, 45.5, 0.42, 0], [41.9, 45.65, 0.5, 3], [43.3, 45.5, 0.5, 2], [43.45, 42.8, 0.55, 3], [40.95, 42.45, 0.38, 0], [41.9, 42.5, 0.46, 3], [42.7, 42.35, 0.34, 0], [43.5, 44.3, 0.4, 0]].forEach(([x, z, h, kind], i) => K.mesh(plantShape(THREE, i + 40, h, true, kind), null, { coat: 0 }, new THREE.Matrix4().makeTranslation(x, Y + 0.01, z))); // sown in the soil
   // limbs, forking once; the crown hangs on their ends
   const limbs = [[-4.6, 6.1, 1.2], [-3.4, 6.8, -2.0], [-1.6, 6.3, 4.3], [-0.6, 7.6, 1.2], [0.6, 6.7, 2.9], [0.4, 7.2, -1.9], [-2.4, 7.9, 0.1], [-3.7, 6.0, 3.2]], tips = [];
   limbs.forEach(([dx, y, dz], k) => {
@@ -91,7 +90,7 @@ export function buildBanyan(K) {
 // by their own weight; sky between the twigs, dark towards the wood. Lit by the bulbs and by what the planter's lamps and the wet paving
 // throw up, and coloured at the rim by the two signs across the plaza.
 const lampAt = (x, y, z, c, r) => ({ p: { x, y, z }, c, r });
-const BELOW = [[39.4, 3.2, 45.6], [40.6, 3.0, 42.6], [42.3, 3.2, 46.2]].map((p) => lampAt(...p, [1.6, 1.14, 0.62], 8)), SIGNS = [lampAt(43.4, 4.4, 48.6, [0.2, 3.0, 1.7], 7), lampAt(43.2, 6.2, 50.2, [3.6, 0.4, 0.3], 7.5)];
+const BELOW = [[39.4, 3.2, 45.6], [40.6, 3.0, 42.6], [42.3, 3.2, 46.2]].map((p) => lampAt(...p, [1.6, 1.14, 0.62], 8)), SIGNS = [lampAt(43.2, 3.7, 46.9, [0.2, 3.4, 1.9], 6.5), lampAt(43.1, 5.6, 48.0, [5.5, 0.5, 0.4], 6.5)];
 function leaves(K, tips, EAST) {
   const { THREE, rnd } = K, pos = [], nor = [], uv = [], col = [], bake = [], idx = [], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), side = V(), n = V(), p = V(), UP = V(0, 1, 0);
   const vert = (q, N, u, v, c, k) => { // c: tint, k: how open to the light it hangs
@@ -117,8 +116,8 @@ function leaves(K, tips, EAST) {
     }
   }
   // what has seeded itself along the bed's rim and hangs over the stones, away from where people sit
-  for (const [x0, x1, z0, z1, ox, oz] of [[40.12, 40.2, 42.25, 43.55, -1, 0], [43.0, 43.8, 45.8, 45.88, 0, 1], [40.15, 40.95, 45.8, 45.88, 0, 1]]) for (let i = 0; i < 26; i++) {
-    at.set(x0 + (x1 - x0) * rnd(), 0.63 + 0.05 * rnd(), z0 + (z1 - z0) * rnd()); const q = (rnd() - 0.5) * 1.8; d.set(ox + oz * q, 0.15 + 0.5 * rnd(), oz + ox * q).normalize(); away.set(ox, 0.5, oz).normalize(); spray(at, d, 0.2 + 0.2 * rnd(), 0.5 + 0.9 * rnd(), away, hue(0.3), 0.3, 1);
+  for (const [x0, x1, z0, z1, ox, oz] of [[40.12, 40.2, 42.25, 43.55, -1, 0], [43.0, 43.8, 45.8, 45.88, 0, 1], [40.15, 40.95, 45.8, 45.88, 0, 1]]) for (let i = 0; i < 54; i++) { // three tufts to a side
+    const m = (Math.floor(i / 18) + 0.2 + 0.6 * rnd()) / 3; at.set(x0 + (x1 - x0) * m - ox * 0.12, 0.64, z0 + (z1 - z0) * m - oz * 0.12); const q = (rnd() - 0.5) * 2.6, l = 0.17 + 0.2 * rnd(); d.set(ox + oz * q, 0.35 + 0.8 * rnd(), oz + ox * q).normalize(); away.set(ox, 0.9, oz).normalize(); spray(at, d, l, 0.5 + 1.1 * rnd(), away, hue(0.3), 0.35, 0.7 + 0.3 * rnd());
   }
   const geo = new THREE.BufferGeometry(); for (const [k, q, m] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['bake', bake, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(q, m)); geo.setIndex(idx);
   const map = sprays(THREE), mat = new THREE.MeshStandardMaterial({ name: 'tramstreet.leaves', vertexColors: true, roughness: 0.65, metalness: 0, map, alphaTest: map ? CUT : 0, side: THREE.DoubleSide });

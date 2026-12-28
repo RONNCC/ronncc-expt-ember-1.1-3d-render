@@ -58,7 +58,7 @@ export function sprays(THREE) {
   const S = 512, H = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'), r = rowOf(3), rgb = (k, l) => `rgb(${k.map((v) => Math.min(255, v * l) | 0)})`;
   c.fillStyle = 'rgba(58,78,40,0.004)'; c.fillRect(0, 0, S, S);
   const leaf = (x, y, a, l, k) => {
-    const old = r(), hue = old < 0.03 ? [168, 146, 62] : old < 0.14 ? [118, 138, 62] : r() < 0.5 ? [88, 124, 62] : [72, 112, 66], w = l * (0.2 + 0.06 * r()), half = (s, f) => { c.fillStyle = rgb(hue, k * f); c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(l * 0.2, s * w * 1.3, l * 0.62, s * w * 1.15, l, 0); c.closePath(); c.fill(); };
+    const old = r(), hue = old < 0.03 ? [146, 136, 58] : old < 0.14 ? [118, 138, 62] : r() < 0.5 ? [88, 124, 62] : [72, 112, 66], w = l * (0.2 + 0.06 * r()), half = (s, f) => { c.fillStyle = rgb(hue, k * f); c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(l * 0.2, s * w * 1.3, l * 0.62, s * w * 1.15, l, 0); c.closePath(); c.fill(); };
     c.save(); c.translate(x, y); c.rotate(a); const s = r() < 0.5 ? 1 : -1; half(s, 1.12); half(-s, 0.7); // folded along the rib: one half looks at the lamp
     c.strokeStyle = rgb([190, 200, 130], k * 0.8); c.lineWidth = 0.9; c.beginPath(); c.moveTo(0, 0); c.lineTo(l * 0.93, 0); c.stroke();
     if (k > 0.85 && r() < 0.25) { c.strokeStyle = 'rgba(248,252,240,0.95)'; c.lineWidth = 2; c.beginPath(); c.moveTo(l * 0.3, s * w * 0.5); c.quadraticCurveTo(l * 0.5, s * w * 0.66, l * 0.68, s * w * 0.42); c.stroke(); } // wet
