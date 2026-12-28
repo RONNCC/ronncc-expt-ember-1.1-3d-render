@@ -119,6 +119,15 @@ export function createPlan({ district, navmesh, walkable, solids, rng }) {
     if (p.goalKind === 'spot' && p.spot && !p.pass) { api.idle(p, ...p.spot.stay); p.face = p.spot.face; return; }
     next(p);
   }
+  // Held up: no ground won in 1.5 s means squeeze past whoever is there; still none after three tries, go somewhere else.
+  function stuck(sim, p) {
+    const q = p.mark ??= { x: 1e9, z: 0, t: 0, n: 0 }, { x, z } = p.v.position;
+    if (sim.t < q.t) return false;
+    const won = Math.hypot(x - q.x, z - q.z) > 0.6;
+    q.n = won || sim.t - q.t > 0.5 ? 0 : q.n + 1; q.x = x; q.z = z; q.t = sim.t + 1.5;
+    if (q.n) p.squeeze = sim.t + 2.5;
+    return q.n > 3 && !(q.n = 0);
+  }
   const start = () => { // first places: spread by quota
     let r = rng() * Object.values(AREAS).reduce((s, a) => s + a[0], 0), k = 'road';
     for (k in AREAS) if ((r -= AREAS[k][0]) < 0) break;
@@ -181,7 +190,7 @@ export function createPlan({ district, navmesh, walkable, solids, rng }) {
   };
 
   return {
-    spots, taken, passengers, movers, moverAt, areaOf, next, arrive, start, path, bodies, step, stepOff, solids,
+    _peds: () => api.peds, spots, taken, passengers, movers, moverAt, areaOf, next, arrive, start, path, bodies, stuck, step, stepOff, solids,
     bind(a, traffic) { api = a; tram = traffic; dwell = tram?.dwell; },
     ready() { for (const p of api.peds.slice(-3)) { leave(p); off(p); passengers.riding.push(p); } }, // already on the first tram
   };

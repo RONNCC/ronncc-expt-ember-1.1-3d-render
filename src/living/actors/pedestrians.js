@@ -258,7 +258,7 @@ export function createSystem({ count = 80 } = {}) {
 
   function init(sim, dist) {
     plan = sim.live ?? null;
-    plan?.bind({ peds, setGoal, idle, turn }, sim.systems.find((s) => s.name === 'traffic')?.tram ?? null);
+    plan?.bind({ peds, setGoal, idle: (p, lo, hi) => idle(p, sim.t, lo, hi), turn }, sim.systems.find((s) => s.name === 'traffic')?.tram ?? null);
     district = dist ?? sim.district;
     nav = sim.navmesh ?? district?.navmesh;
     peds.length = 0;
@@ -348,9 +348,14 @@ export function createSystem({ count = 80 } = {}) {
       }
       const props = sim.byKind ? sim.byKind('prop') : [];
       if (plan) props.push(...plan.bodies(sim));
+      if (plan) for (const p of peds) { p.x0 = p.v.position.x; p.z0 = p.v.position.z; }
       resolveCrowd(sim, props);
       for (const p of peds) stepPed(sim, p, dt);
       resolveCrowd(sim, props); // steering and clamps can re-enter a resolved pair; settle after the step too
+      if (plan) for (const p of peds) { // nobody is shoved aside faster than they could hop
+        const pos = p.v.position, dx = pos.x - p.x0, dz = pos.z - p.z0, d = Math.hypot(dx, dz), most = 3.2 * dt;
+        if (d > most && d < 3) { pos.x = p.x0 + dx * most / d; pos.z = p.z0 + dz * most / d; }
+      }
     } finally {
       Math.random = origRandom;
     }
@@ -421,7 +426,7 @@ export function createSystem({ count = 80 } = {}) {
         }
         for (const q of props) { // static furniture: move the ped, never the physics prop
           if (q.pos[1] > 1.5) continue; // hanging signs and awnings pass overhead
-          const r = RADIUS + (PROP_R[q.a[0]] ?? 0.2) + PROP_CLEAR;
+          const r = a.squeeze > sim.t && q.pos[1] !== 0 ? 0.4 : RADIUS + (PROP_R[q.a[0]] ?? 0.2) + PROP_CLEAR; // 0: a person or cart of the live walk
           let dx = a.v.position.x - q.pos[0], dz = a.v.position.z - q.pos[2];
           const d = Math.hypot(dx, dz);
           if (d >= r) continue;
@@ -497,7 +502,7 @@ export function createSystem({ count = 80 } = {}) {
     p.actual = Math.hypot(pos.x - px, pos.z - pz) / dt;
     p.phase = (p.phase + (p.actual * dt * Math.PI * 2) / STRIDE) % PHASE_WRAP;
     p.stuckT = p.actual < 0.15 ? p.stuckT + dt : 0;
-    if (plan) { if (p.stuckT > 1.2 && !(p.squeeze > sim.t)) p.squeeze = sim.t + 3; if (p.stuckT > STUCK_S) chooseGoal(p); } else if (p.stuckT > STUCK_S) p.hero ? setGoal(p, 'hero', p.goal) : chooseGoal(p);
+    if (plan) { if (plan.stuck(sim, p)) chooseGoal(p); } else if (p.stuckT > STUCK_S) p.hero ? setGoal(p, 'hero', p.goal) : chooseGoal(p);
     keepLane(sim, p, onCw, tgt);
   }
 

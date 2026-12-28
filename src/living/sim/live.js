@@ -29,14 +29,20 @@ function solidLids(solids, walkable) {
 
 export async function createLive(district, { seed = 1723, story = null, loadSystems } = {}) {
   await initPhysics();
-  // Everyone with a fixed spot is in the way too.
-  const colliders = [...district.colliders, ...(district.locals ?? []).filter((l) => !l.path)
-    .map((l) => ({ type: 'box', center: [l.pos[0], l.pos[1] + 0.8, l.pos[2]], half: [0.28, 0.8, 0.28], rotY: l.yaw ?? 0 }))];
   const solids = district.solids ?? (district.group?.traverse ? solidsFor(district) : null);
+  // What is drawn blocks people here, as it does the visitor (camera/solids.js); the hand-written boxes, some with nothing
+  // to see in them, only stand in when there is no geometry to read. Everyone with a fixed spot is in the way too.
+  const colliders = [...(solids ? [] : district.colliders), ...(district.locals ?? []).filter((l) => !l.path)
+    .map((l) => ({ type: 'box', center: [l.pos[0], l.pos[1] + 0.8, l.pos[2]], half: [0.2, 0.8, 0.2], rotY: l.yaw ?? 0 }))];
   const world = { ...district, colliders, signals: district.signals.map((s) => ({ ...s })), anchors: { ...district.anchors }, lanes: liveLanes(district.lanes) };
   world.spawns = { ...district.spawns, vehicles: world.lanes.map((l) => l.id) };
   if (district.tramTrack) world.tramTrack = { ...district.tramTrack, dwell: 11 };
-  world.navmesh = await buildNavMesh(district.walkable, solids ? [...colliders, ...solidLids(solids, district.walkable)] : colliders);
+  // Cones, bins and crates are placed by their own system: a dry run of it tells where, so that paths lead round them.
+  const props = (await loadSystems(story)).find((s) => s.name === 'props'), dry = createSim({ seed, district: world });
+  if (props && solids) dry.register(props);
+  const things = dry.snapshot().filter((e) => e.kind === 'prop' && e.pos[1] < 1.5 && e.a[0] < 4).map((e) => ({ center: [e.pos[0], 0.7, e.pos[2]], half: [0.3, 0.5, 0.3], rotY: 0 }));
+  dry.physics?.free();
+  world.navmesh = await buildNavMesh(district.walkable, solids ? [...colliders, ...solidLids(solids, district.walkable), ...things] : colliders, solids ? { walkableRadius: 1 } : {});
   if (story) for (const [id, offset] of Object.entries(story.signalOffsets ?? {})) { const s = world.signals.find((x) => x.id === id); if (s) s.offset = offset; }
   const sim = createSim({ seed, district: world });
   sim.visitor = [38, 0.15, 23]; sim.visitorV = [0, 0];
@@ -60,7 +66,7 @@ export async function createLive(district, { seed = 1723, story = null, loadSyst
   const actors = {};
   for (const [id, e] of next) actors[id] = { kind: e.kind, ...(e.static ? { static: e.static } : {}) };
   return {
-    sim,
+    sim, _peds: sim.live?._peds?.(),
     meta: { version: 1, seed, dt: sim.dt, fps: HZ, seconds: Infinity, ids: Object.keys(actors), actors },
     get t() { return (frame - 1) / HZ; },
     at(t) {

@@ -50,8 +50,8 @@ export async function audit({ seconds = 240, tour = TOUR, world = null } = {}) {
       }
       if (e.kind !== 'ped') continue;
       const [x, y, z] = e.pos;
-      if (y < -20 || a.pos[1] < -20) { if (y < -20 && a.pos[1] > -20) R.boarded++; if (y > -20 && a.pos[1] < -20) R.alighted++; continue; }
-      if (d > 0.35) R.pedJumps.push([+t.toFixed(1), id, a.pos.map((q) => +q.toFixed(1)), e.pos.map((q) => +q.toFixed(1))]);
+      if (y < -20 || a.pos[1] < -20) { still.delete(id); if (y < -20 && a.pos[1] > -20) R.boarded++; if (y > -20 && a.pos[1] < -20) R.alighted++; continue; }
+      if (t > 0.1 && d > 0.35) R.pedJumps.push([+t.toFixed(1), id, a.pos.map((q) => +q.toFixed(1)), e.pos.map((q) => +q.toFixed(1))]);
       if (Math.hypot(x - v[0], z - v[2]) < 0.4) R.inVisitor++;
       if (i % 15) continue;
       R.samples++;
