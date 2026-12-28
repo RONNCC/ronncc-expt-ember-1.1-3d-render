@@ -85,7 +85,7 @@ def cardigan(P):
     P.skirt(W, hem=0.265, top=0.60, flare=0.10, ease=0.013, near=1400, under=0.497)
     P.shoes((0.10, 0.06, 0.05), style="pump")
     crew(P, (0.83, 0.80, 0.74))
-    P.top(W, "knit", ease=0.013, arms=(0.056, 0.050, 0.040), hem=0.495, vneck=0.20, seed=12, near=2200, neck=0.005, slack=0.03, stiff=6, bend=1.0)
+    P.top(W, "knit", ease=0.013, arms=(0.056, 0.050, 0.040), hem=0.495, vneck=0.20, seed=12, near=2200, neck=0.005, slack=0.055, stiff=5, bend=0.8, band=True, cinch=0.022, calm=1.0)
     n, H = P.B.rest["neck"], P.H
     for sx in (1, -1):
         P.patch([(n[1] - 0.03, sx * 0.050, sx * 0.075), (n[1] - 0.20, sx * -0.004, sx * 0.022), (0.502 * H, sx * -0.004, sx * 0.022)], (0.84, 0.84, 0.84), "knit", lift=0.004, nx=3, ny=22)
