@@ -237,16 +237,17 @@ class Head(LH.Head):
             pick.append(int(np.argmax(far * (0.7 + 0.3 * rng.random(len(R))))))
         R, N, ins = R[pick], N[pick], ins[pick]
         G, GL, _ = blend(rng, R, N, (S0, L0), None, 9, 0.013, 5)
-        for i in range(len(G)):                          # combed over the skull, not through it
-            for j in range(1, NP):
-                a, b, _, dd = sc.tree.find_nearest(Vector(G[i, j].tolist()), 0.03)
-                if a is None:
-                    continue
-                b = np.array(b) * (1 if (np.array(b) @ (np.array(a) - sc.mid)) > 0 else -1)
-                h = (G[i, j] - np.array(a)) @ b
-                least = 0.0022 + 0.004 * min(1.0, j / 5)
-                if h < least:
-                    G[i, j] += b * (least - h)
+        # combed over the skull, not through it; and nothing on the head stands far above its neighbours like a horn
+        q, b = sc.down(G.reshape(-1, 3))
+        h = ((G.reshape(-1, 3) - q) * b).sum(1)
+        way = np.linalg.norm(G.reshape(-1, 3) - q, axis=1)
+        head = G[..., 2].ravel() > sc.V[:, 2].max() - 0.17
+        most = np.percentile(way[head], 80) * 1.08 if head.any() else 9.0
+        least = np.tile(0.0022 + 0.004 * np.minimum(1.0, np.arange(NP) / 5), len(G))
+        to = np.where(head, np.clip(h, least, most), np.maximum(h, np.where(way < 0.03, least, -9)))
+        G += (b * (to - h)[:, None]).reshape(G.shape).astype("f4") * (U > 0)[None, :, None]
+        far = head & (way > most) & (to >= most - 1e-6)
+        G.reshape(-1, 3)[far] = (q + (G.reshape(-1, 3) - q) * (most / np.maximum(way, 1e-6))[:, None])[far]
         # strands
         R, N, ins = sc.sample(rng, n)
         n = len(R)
@@ -259,6 +260,13 @@ class Head(LH.Head):
         cut = np.maximum(cut, np.minimum(0.007 / np.maximum(PL, 1e-3), 1))
         P = self.trim(P, cut)
         lock = self.locks(rng, P, R, dist, wet, curly)
+        # wisps of some twenty hairs: what the eye takes for a strand from a few steps away. Each has its own shade and shine
+        nw = int(np.clip(n / 22, 300, 1700))
+        c = rng.choice(n, nw, replace=False)
+        feat = np.concatenate([P[:, 3], P[:, NP // 2], P[:, -1] * 0.4], 1)
+        I, D = nearest(feat, feat[c], 1)
+        wisp = I[:, 0]
+        P += (P[c][wisp] - P) * ((rng.uniform(0.35, 0.80, nw)[wisp] * ss(0.030, 0.010, D[:, 0]))[:, None] * ss(0.05, 0.55, U)[None])[..., None]
         if n_tail:
             T, tl = S[tail], L[tail]
             k = rng.integers(0, len(T), n_tail)
@@ -273,6 +281,8 @@ class Head(LH.Head):
             P = np.concatenate([P, B])
             lock = np.concatenate([lock, lock.max() + 1 + k])
             fine = np.concatenate([fine, np.zeros(n_tail)])
+            wisp = np.concatenate([wisp, nw + rng.integers(0, 60, n_tail)])
+            nw += 60
         n = len(P)
         P, wild = self.waves(rng, P, lock, sc.mid, wet, curly)
         px = 0.0012 * dist
@@ -280,15 +290,18 @@ class Head(LH.Head):
         r = r * np.where(wild, 0.65, 1) * (1 - 0.45 * fine)
         rad = r[:, None] * (1 - 0.70 * U[None] ** 2.5) * np.where(U[None] > 0.99, 0.3, 1)
         nl = lock.max() + 1
-        tone = base * (np.exp(rng.normal(0, 0.26, nl))[lock] * np.exp(rng.normal(0, 0.30, n)))[:, None]
-        tone = tone * (1 + rng.uniform(0, 1, n)[:, None] * np.array([0.30, 0.07, -0.10]))
+        fair = ss(0.06, 0.25, float(base.mean()))        # grey and fair heads: every hair its own, a good part still dark
+        cool = base * (1 - 0.7 * fair) + base.mean() * np.array([0.86, 0.98, 1.10]) * 0.7 * fair
+        tone = cool * (np.exp(rng.normal(0, 0.24, nl))[lock] * np.exp(rng.normal(0, 0.42, nw))[wisp] * np.exp(rng.normal(0, 0.30 + 0.20 * fair, n)))[:, None]
+        tone = np.where(rng.random(n)[:, None] < 0.30 * fair, tone * 0.22, tone)
+        tone = np.minimum(tone * (1 + (1 - fair) * rng.uniform(0, 1, n)[:, None] * np.array([0.30, 0.07, -0.10])), 0.80)
         tone = np.where(rng.random(n)[:, None] < 0.012, np.array([0.30, 0.30, 0.31]), tone)
         self.P = P.astype("f4")
         o = unit(P - sc.mid) + 0.0
         self.O = o.astype("f4")
         self.n = n
         self.parts = [dict(k=NP, g=np.empty((n, 1)), ix=np.empty((1, 1)), rad=rad.astype("f4").ravel(), t=np.tile(U, n).astype("f4"), rnd=rng.random(n).astype("f4"),
-                           lock=(0.30 + 0.40 * rng.random(nl))[lock].astype("f4"), col=tone)]
+                           lock=np.clip(rng.beta(1.1, 1.9, nw)[wisp] + 0.1 * rng.random(nl)[lock], 0, 1).astype("f4"), col=tone)]
 
     @staticmethod
     def trim(P, cut):
@@ -300,15 +313,17 @@ class Head(LH.Head):
     def locks(self, rng, P, R, dist, wet, curly):
         """Strands of one lock close up towards the tip, onto a few points round its middle, so that it is round and frayed."""
         n = len(P)
-        m = 260 if curly else 170
+        m = 480 if curly else 170
         c = rng.choice(n, min(m, n), replace=False)
         feat = lambda A, B: np.concatenate([A, B[:, NP // 2] * 0.8, B[:, -1] * 0.35], 1)  # noqa: E731
         I, D = nearest(feat(R, P), feat(R[c], P[c]), 1)
         lock = I[:, 0]
-        tight = (rng.uniform(0.25, 0.60, len(c)) if curly else rng.uniform(0.40, 0.85, len(c)) if wet else rng.uniform(0.25, 0.80, len(c)))[lock]
+        tight = (rng.uniform(0.45, 0.80, len(c)) if curly else rng.uniform(0.40, 0.85, len(c)) if wet else rng.uniform(0.25, 0.80, len(c)))[lock]
         tight = tight * ss(0.035, 0.012, D[:, 0])
+        if not curly:                                                                  # short hair does not hang in locks
+            tight = tight * np.clip(np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1) / 0.13, 0.40, 1)
         sub = rng.integers(0, 7, n)
-        side = rng.normal(0, 0.0065 if curly else 0.0036, (len(c), 7, 3))[lock, sub]
+        side = rng.normal(0, 0.0030 if curly else 0.0036, (len(c), 7, 3))[lock, sub]
         g = (tight[:, None] * ss(0.12, 1.0, U)[None])[..., None]
         P[:] = self.trim(P, rng.uniform(0.80, 1.0, len(c))[lock])                     # cut, but not to one line
         P += (P[c][lock] + side[:, None] - P) * g
@@ -324,7 +339,7 @@ class Head(LH.Head):
         size = np.clip(np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1) / 0.09, 0.12, 1.3)[:, None]
         a, f, p = np.abs(rng.normal(0.0030, 0.0022, (nl, 1)))[lock], rng.uniform(3, 8.5, (nl, 1))[lock], rng.uniform(0, 6.3, (nl, 1))[lock]
         if curly:
-            a, f = rng.uniform(0.003, 0.006, (nl, 1))[lock], rng.uniform(6, 10, (nl, 1))[lock]
+            a, f = rng.uniform(0.002, 0.0045, (nl, 1))[lock], rng.uniform(6, 10, (nl, 1))[lock]
         x = a * np.sin(f * U + p) * ss(0, 0.4, U)
         y = (a * np.cos(f * U + p) if curly else 0.5 * a * np.sin(f * 0.8 * U + p * 2)) * ss(0, 0.4, U)
         y = y + rng.normal(0, 0.0028, (nl, 1))[lock] * ss(0.15, 0.8, U)      # locks lie over and under each other

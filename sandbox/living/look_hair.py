@@ -315,6 +315,13 @@ def material(people, wet, scalp=False):
     hair.model, hair.parametrization = "CHIANG", "MELANIN"
     link(attr("melanin").outputs["Fac"], hair.inputs["Melanin"])
     link(attr("red").outputs["Fac"], hair.inputs["Melanin Redness"])
+    if scalp:  # by colour: grey hair is not blond hair. Darker towards the root, where the light does not get in
+        hair.parametrization = "COLOR"
+        deep = N("ShaderNodeVectorMath")
+        deep.operation = "SCALE"
+        link(attr("tone").outputs["Vector"], deep.inputs[0])
+        link(math_("MULTIPLY_ADD", math_("POWER", attr("along").outputs["Fac"], 0.6), 0.75, 0.30), deep.inputs["Scale"])
+        link(deep.outputs[0], hair.inputs["Color"])
     odd, lock, along = attr("odd").outputs["Fac"], attr("lock").outputs["Fac"], attr("along").outputs["Fac"]
     link(odd, hair.inputs["Random"])
     rough = 0.20 if wet else 0.34
