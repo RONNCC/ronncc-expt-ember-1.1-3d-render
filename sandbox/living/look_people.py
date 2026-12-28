@@ -7,20 +7,21 @@ with distance, which keeps the picture clean at 4 samples.
 """
 import bpy
 import look
+import look_hair
 
 # kind: roughness, specular, subsurface | wrinkles, weave, strands | sheen, coat, wetness
 KINDS = [
-    ((0.52, 0.40, 0.16), (0.00, 0.22, 0.0), (0.05, 0.08, 0.0)),   # skin
+    ((0.56, 0.32, 0.14), (0.00, 0.22, 0.0), (0.05, 0.03, 0.0)),   # skin
     ((0.06, 0.60, 0.00), (0.00, 0.00, 0.0), (0.00, 0.90, 0.0)),   # eye
-    ((0.38, 0.55, 0.00), (0.00, 0.00, 1.0), (0.10, 0.10, 0.2)),   # hair
-    ((0.78, 0.35, 0.00), (0.55, 0.60, 0.0), (0.30, 0.00, 0.8)),   # cloth
-    ((0.88, 0.25, 0.00), (0.25, 1.00, 0.0), (0.50, 0.00, 0.5)),   # knit
-    ((0.80, 0.30, 0.00), (0.65, 0.80, 0.0), (0.20, 0.00, 0.9)),   # denim
-    ((0.42, 0.50, 0.00), (0.90, 0.15, 0.0), (0.05, 0.25, 0.7)),   # shiny
+    ((0.48, 0.16, 0.00), (0.00, 0.00, 1.0), (0.00, 0.00, 0.0)),   # hair
+    ((0.90, 0.22, 0.00), (0.18, 0.45, 0.0), (0.15, 0.00, 0.7)),   # cloth
+    ((0.95, 0.15, 0.00), (0.10, 1.00, 0.0), (0.45, 0.00, 0.4)),   # knit
+    ((0.90, 0.20, 0.00), (0.30, 1.00, 0.0), (0.12, 0.00, 0.8)),   # denim
+    ((0.56, 0.32, 0.00), (0.40, 0.25, 0.0), (0.05, 0.06, 0.6)),   # shiny
     ((0.30, 0.55, 0.00), (0.12, 0.25, 0.0), (0.00, 0.45, 0.2)),   # leather
     ((0.55, 0.40, 0.00), (0.00, 0.10, 0.0), (0.00, 0.10, 0.2)),   # sole
     ((0.30, 0.80, 0.00), (0.00, 0.00, 0.0), (0.00, 0.00, 0.0)),   # metal
-    ((0.50, 0.45, 0.00), (0.75, 0.20, 0.0), (0.10, 0.15, 0.7)),   # quilt
+    ((0.62, 0.30, 0.00), (0.40, 0.30, 0.0), (0.10, 0.04, 0.6)),   # quilt
     ((0.90, 0.10, 0.00), (0.20, 0.20, 0.0), (0.00, 0.00, 0.0)),   # lining
     ((0.50, 0.40, 0.00), (0.00, 0.25, 0.0), (0.35, 0.00, 0.3)),   # tights
 ]
@@ -97,6 +98,22 @@ def people(mat):
     dist = t.node("ShaderNodeCameraData").outputs["View Distance"]
     close = t.ramp(dist, 2.5, 9.0, 1.0, 0.0)
 
+    # ---- hair cards: strands cut out of each card, thin at the hairline and at the tips (second uv, see hair.py)
+    su = t.node("ShaderNodeSeparateXYZ", {0: t.node("ShaderNodeUVMap", uv_map="UVMap.001").outputs[0]})
+    sx, sy = su.outputs[0], t.math("SUBTRACT", 1.0, su.outputs[1])  # Blender's glTF import turns v upside down
+    lay = t.node("ShaderNodeCombineXYZ", {0: t.math("MULTIPLY", sx, 150.0), 1: t.math("ADD", t.math("MULTIPLY", sy, 1.3), t.math("MULTIPLY", t.math("FLOOR", t.math("MULTIPLY", sx, 8.0)), 7.3))})
+    st = t.ramp(t.node("ShaderNodeTexNoise", {"Vector": lay.outputs[0], "Scale": 1.0, "Detail": 1.0, "Roughness": 0.6}, noise_dimensions="2D").outputs[0], 0.26, 0.74)
+    e = t.math("ABSOLUTE", t.math("SUBTRACT", t.math("MULTIPLY", t.math("FRACT", t.math("MULTIPLY", sx, 8.0)), 2.0), 1.0))
+    thr = t.math("ADD", t.math("ADD", 0.10, t.math("MULTIPLY", t.math("POWER", sy, 2.2), 0.78)),
+                 t.math("ADD", t.math("MULTIPLY", t.math("POWER", e, 3.0), 0.45), t.ramp(sy, 0.02, 0.14, 0.35, 0.0)))
+    is_card = t.math("MULTIPLY", t.math("GREATER_THAN", sy, 0.01), t.math("LESS_THAN", sy, 0.9999))  # a mesh without that uv reads 0, so 1 here
+    gap = t.math("MULTIPLY", is_card, t.math("LESS_THAN", st, thr))
+    out = next(n for n in mat.node_tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output)
+    if out.inputs[0].links:
+        solid = out.inputs[0].links[0].from_socket
+        cut = t.node("ShaderNodeMixShader", {0: gap, 1: solid, 2: t.node("ShaderNodeBsdfTransparent").outputs[0]})
+        mat.node_tree.links.new(cut.outputs[0], out.inputs[0])
+
     # ---- relief
     wr = t.noise(t.scaled(at, (1.0, 1.0, 0.45)), 8.5, 1.5, 0.45, 0.5)
     ridge = t.math("SMOOTH_MIN", t.math("ABSOLUTE", t.math("SUBTRACT", wr, 0.5)), 0.10, 0.06)  # creases between soft swells
@@ -109,7 +126,13 @@ def people(mat):
     h2 = t.math("MULTIPLY", t.math("MULTIPLY", fine, weave), t.math("MULTIPLY", close, 0.0011))
     hair = t.noise(t.scaled(at, (1.0, 1.0, 0.09)), 330.0, 2.0, 0.6)
     h3 = t.math("MULTIPLY", t.math("MULTIPLY", hair, strand), t.math("MULTIPLY", t.ramp(dist, 3.0, 14.0, 1.0, 0.25), 0.0052))
-    height = t.math("ADD", t.math("ADD", h1, h2), h3)
+    h3 = t.math("ADD", t.math("MULTIPLY", h3, t.math("SUBTRACT", 1.0, is_card)), t.math("MULTIPLY", t.math("MULTIPLY", st, is_card), 0.0012))
+    is_skin = t.math("LESS_THAN", uv, 0.5 / 16)
+    rained = t.math("MULTIPLY", is_skin, t.math("SUBTRACT", 1.0, sx))  # a bare face in the rain; sx = 1 under an umbrella
+    pores = t.math("ADD", t.math("MULTIPLY", t.noise(at, 340.0, 2.0, 0.6), 0.00055), t.math("MULTIPLY", t.noise(at, 95.0, 2.0), 0.0011))
+    beads = t.ramp(t.node("ShaderNodeTexVoronoi", {"Vector": at, "Scale": 170.0}).outputs[0], 0.12, 0.40, 1.0, 0.0)
+    h4 = t.math("MULTIPLY", t.math("ADD", t.math("MULTIPLY", pores, is_skin), t.math("MULTIPLY", t.math("MULTIPLY", beads, rained), 0.0007)), t.ramp(dist, 2.0, 6.0, 1.0, 0.0))
+    height = t.math("ADD", t.math("ADD", t.math("ADD", h1, h2), h3), h4)
     old = p.inputs["Normal"].links[0].from_socket if p.inputs["Normal"].links else None
     bump = t.node("ShaderNodeBump", {"Height": height, "Strength": 0.85, "Distance": 1.0})
     if old:
@@ -121,19 +144,25 @@ def people(mat):
     # ---- colour: rain on shoulders, thighs and hems; blood under the skin; hair broken into strands
     drip = t.noise(t.scaled(at, (1.0, 1.0, 0.30)), 9.0, 3.0, 0.6)
     top = t.ramp(t.math("ADD", up, t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 1.5)), 0.05, 0.75)
+    top = t.math("MULTIPLY", top, t.math("SUBTRACT", 1.0, t.math("MULTIPLY", t.math("SUBTRACT", 1.0, is_card), t.math("MULTIPLY", sx, 0.9))))  # dry under an umbrella
     low = t.ramp(t.math("ADD", xyz.outputs[2], t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 0.35)), 0.10, 0.34, 1.0, 0.0)
     wet = t.math("MULTIPLY", t.math("MAXIMUM", top, t.math("MULTIPLY", low, 0.8)), wetc, clamp=True)
     col = t.tone(base, wet, (0.46, 0.48, 0.52, 1))
-    is_skin = t.math("LESS_THAN", uv, 0.5 / 16)
     patch = t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 42.0, 3.0), 0.40, 0.75))
     col = t.tone(col, patch, (1.0, 0.91, 0.89, 1))
-    col = t.tone(col, is_skin, (0.95, 0.80, 0.69, 1))
+    col = t.tone(col, is_skin, (0.98, 0.87, 0.78, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 120.0, 3.0, 0.65), 0.42, 0.70)), (0.90, 0.84, 0.80, 1))  # freckled, uneven
     col = t.tone(col, t.math("MULTIPLY", strand, t.ramp(hair, 0.62, 0.35)), (0.45, 0.42, 0.40, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_card, t.ramp(st, 0.75, 0.25)), (0.50, 0.48, 0.46, 1))
     fibre = t.math("MULTIPLY", weave, t.math("MULTIPLY", close, t.ramp(t.noise(at, 260.0, 2.0), 0.45, 0.65)))
     col = t.tone(col, t.math("MULTIPLY", fibre, t.math("SUBTRACT", 1.0, is_skin)), (0.80, 0.80, 0.80, 1))
     look.feed(mat, "Base Color", col)
     r = t.math("SUBTRACT", rough, t.math("MULTIPLY", wet, 0.30))
     r = t.math("ADD", r, t.math("MULTIPLY", t.math("SUBTRACT", t.noise(at, 60.0, 2.0), 0.5), 0.16), clamp=True)
+    # oil on brow, nose and cheeks comes and goes; rain makes the whole face shine
+    oil = t.math("MULTIPLY", is_skin, t.math("MULTIPLY", t.ramp(t.noise(at, 22.0, 2.0), 0.38, 0.66), t.ramp(xyz.outputs[2], 1.40, 1.50)))
+    r = t.math("SUBTRACT", r, t.math("ADD", t.math("MULTIPLY", oil, 0.12), t.math("MULTIPLY", rained, 0.10)), clamp=True)
+    shine = t.math("ADD", t.math("MULTIPLY", oil, 0.16), t.math("MULTIPLY", rained, 0.18))
     t.put(p.inputs["Roughness"], r)
     t.put(p.inputs["Specular IOR Level"], spec)
     t.put(p.inputs["Subsurface Weight"], sss)
@@ -141,7 +170,7 @@ def people(mat):
     p.inputs["Subsurface Scale"].default_value = 0.012
     t.put(p.inputs["Sheen Weight"], sheen)
     p.inputs["Sheen Roughness"].default_value = 0.45
-    t.put(p.inputs["Coat Weight"], t.math("ADD", coat, t.math("MULTIPLY", wet, 0.25), clamp=True))
+    t.put(p.inputs["Coat Weight"], t.math("ADD", t.math("ADD", coat, shine), t.math("MULTIPLY", wet, 0.25), clamp=True))
     p.inputs["Coat Roughness"].default_value = 0.22
     for k in ("Emission Strength",):  # the live view's night floor is not wanted in the film
         if not p.inputs[k].links:
@@ -191,4 +220,7 @@ def apply(cfg, scene):
             rep["people"] += people(mat)
         elif mat.name.startswith("ped_umbrella") and "frame" not in mat.name:
             rep["umbrellas"] += umbrella(mat)
+    if rep["people"]:  # strands instead of cards for whoever comes near (look_hair.py)
+        a, b = cfg.get("frame0", scene.frame_current), cfg.get("frame1", scene.frame_current)
+        rep["hair"] = look_hair.apply(scene, sorted({round(a + (b - a) * i / 8) for i in range(9)}), next(m for m in bpy.data.materials if m.name.split(".")[0] == "people"))
     return rep if any(rep.values()) else None

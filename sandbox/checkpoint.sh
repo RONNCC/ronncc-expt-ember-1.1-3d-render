@@ -149,7 +149,7 @@ fi
 
 notes=$(jq -r '"Checkpoint of Docker volume ember3d-restore (non-git state) at repo \(.repo_sha), \(.created).
 Restore: sandbox/restore-checkpoint.sh \(.tag)   (docs: sandbox/CHECKPOINTS.md)
-film/frames is not included: it is regenerable with sandbox/restore-all.sh film.
+film/frames is not included: it is regenerable with archive/sandbox/restore-all.sh film.
 
 | asset | MB | files | source |
 |---|---:|---:|---|

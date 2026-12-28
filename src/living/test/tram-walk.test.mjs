@@ -27,6 +27,8 @@ test('the dressed tram', async () => {
   await dressTram(THREE, it, pack);
   const after = count(g); console.log('meshes, triangles', before, after);
   assert.ok(after[0] < before[0]); assert.ok(after[1] < 110000);
+  const wakes = (o) => { let n = 0; o.traverse((x) => { n += Object.hasOwn(x, 'onBeforeRender'); }); return n; }; // the wet panes copy what is behind them just before they are drawn
+  assert.ok(wakes(plain) > 0); assert.equal(wakes(g.getObjectByName('tram.film')), wakes(plain));
   g.userData.filmTram(true); assert.deepEqual(count(g), before); assert.ok(g.getObjectByName('tram.windowRider')); // the film's camera inside gets the film's tram
   g.userData.filmTram(false); assert.deepEqual(count(g), after);
   const people = g.getObjectByName('tram.people.solid'), box = people.geometry.computeBoundingBox() ?? people.geometry.boundingBox;

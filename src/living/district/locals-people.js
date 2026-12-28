@@ -7,11 +7,12 @@
 // Figures differ in build: the group is scaled so heights match, hips, ankles and hands go to the same points, the back leans until
 // the mouth is where locals.js thinks it is (bowls and cigarettes meet it), shoulders give and short arms grow a little to reach.
 import * as THREE from 'three';
-import { createPerson } from '../actors/people.js';
+import { createPerson, thumbIn } from '../actors/people.js';
 import { WALKING } from './walking.js';
+import { LIVE } from '../quality.js';
 import { periodClothes } from './clothes-walk.js';
 
-const { sin, cos, sqrt, abs, min, max, atan2, PI } = Math;
+const { sin, cos, sqrt, abs, min, max, floor, atan2, PI } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ADULT = 1.68;
 // What each look may wear here: few colours, since every coat and trouser pair is a colour buffer of its own.
@@ -45,7 +46,7 @@ export function dress(q) { // look and colours from what locals.js already decid
 }
 
 // how far the fingers close (first joint, second joint, thumb) per act for open hands: [left, right]
-const REST = [0.36, 0.5, 0.24], PINCH = [0.72, 0.85, 0.5], CUP = [0.42, 0.5, 0.3], FIST = [1.25, 1.5, 0.75];
+const REST = WALKING ? [0.12, 0.28, 0.06] : [0.36, 0.5, 0.24], PINCH = [0.72, 0.85, 0.5], CUP = [0.42, 0.5, 0.3], FIST = [1.25, 1.5, 0.75];
 const CURL = { eat: [CUP, PINCH], draw: [[0.2, 0.3, 0.14], [0.95, 1.15, 0.6]], mend: [CUP, PINCH], play_board: [REST, [0.5, 0.6, 0.45]], smoke: [REST, [0.25, 0.5, 0.35]], serve: [CUP, CUP], choose: [CUP, CUP], phone: [PINCH, CUP], sit_read: [PINCH, PINCH],
   wave: [REST, [0.06, 0.1, 0.05]], taichi: [[0.12, 0.2, 0.1], [0.12, 0.2, 0.1]], lean: [CUP, CUP], sit: [CUP, CUP], cook: [FIST, FIST] };
 
@@ -55,16 +56,18 @@ const fromM9 = (q, m) => q.setFromRotationMatrix(m1.set(m[0], m[3], m[6], 0, m[1
 
 // Where the eyes and the crown are, seen from the head joint; read once per look from the eye vertices.
 const faces = new Map();
-function faceOf(pack, look, p) {
-  if (faces.has(look)) return faces.get(look);
+function faceOf(pack, look, p, cut) {
+  const key = `${look}|${cut}`; if (faces.has(key)) return faces.get(key);
   const a = pack.geo[`${look}_near`].attributes, h = p.rest.head, k = p.height / ADULT, eye = new THREE.Vector3(); let n = 0, top = 0;
   for (let i = 0; i < a.position.count; i++) {
     if (Math.round(a.uv.getX(i) * 15.94) === 1) { eye.x += a.position.getX(i); eye.y += a.position.getY(i); eye.z += a.position.getZ(i); n++; }
     if (abs(a.position.getX(i)) < 0.06) top = max(top, a.position.getY(i));
   }
+  const hair = pack.geo[`${look}_h${cut}`]?.attributes.position; // the haircut is a mesh of its own
+  for (let i = 0; i < (hair?.count ?? 0); i++) if (abs(hair.getX(i)) < 0.06) top = max(top, hair.getY(i));
   eye.multiplyScalar(1 / max(1, n)); eye.x = 0;
   const f = { mouth: eye.clone().sub(h).add(v1.set(0, -0.066 * k, 0.014 * k)), top: top - h.y, z: eye.z - h.z - 0.085 * k };
-  faces.set(look, f); return f;
+  faces.set(key, f); return f;
 }
 
 function localMaterial(pack, warm) { // the crowd's material plus the lamp light a place gives this person, and the night floor of locals.js
@@ -79,7 +82,7 @@ function localMaterial(pack, warm) { // the crowd's material plus the lamp light
   return m;
 }
 
-export function createLocalPeople(pack, { max: size = 16 } = {}) {
+export function createLocalPeople(pack, { max: room = 16 } = {}) {
   if (WALKING) periodClothes(pack);
   const group = new THREE.Group(); group.name = 'local_people';
   const materials = new Map();
@@ -97,12 +100,13 @@ export function createLocalPeople(pack, { max: size = 16 } = {}) {
     }
   }
   function make(q) {
-    const w = planned[q.i] ?? dress(q), p = createPerson(pack, { look: w.look, seed: q.r1, coat: w.coat, legs: w.legs, name: `local_${q.i}` });
+    const w = planned[q.i] ?? dress(q), L = pack.looks[w.look], cut = L.hairs ? floor(q.r1 * 97) % L.hairs : 0, p = createPerson(pack, { look: w.look, hair: cut, face: floor(q.r1 * 31) % (L.faces ?? 1), seed: q.r1, coat: w.coat, legs: w.legs, name: `local_${q.i}` });
+    p.wet(q.umbrella >= 0 ? 0.25 : w.look === 'raincoat' ? 0.7 : q.act === 'stroll' || q.act === 'carry' || q.act === 'push_cart' ? 0.5 : 0);
     const mk = q.warm ? q.warm.join() : ''; if (!materials.has(mk)) materials.set(mk, localMaterial(pack, q.warm));
     p.mesh.material = materials.get(mk); p.mesh.castShadow = p.mesh.receiveShadow = true;
     p.group.visible = false; group.add(p.group);
     const up = p.group.updateMatrixWorld; p.group.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); }; // no bones to work out for the unseen
-    const k = p.height / ADULT, rest = p.rest, R = Object.fromEntries(pack.names.map((n, i) => [n, p.R[i]])), B = p.bones, face = faceOf(pack, w.look, p);
+    const k = p.height / ADULT, rest = p.rest, R = Object.fromEntries(pack.names.map((n, i) => [n, p.R[i]])), B = p.bones, face = faceOf(pack, w.look, p, cut);
     const off = (a, b) => rest[b].clone().sub(rest[a]), O = { spine: off('hips', 'spine'), chest: off('spine', 'chest'), neck: off('chest', 'neck'), head: off('neck', 'head') };
     const side = ['L', 'R'].map((sd, s) => {
       const f = off(`farm${sd}`, `hand${sd}`), h = p.hand[sd];
@@ -175,16 +179,17 @@ export function createLocalPeople(pack, { max: size = 16 } = {}) {
         S.rF.multiply(q2.setFromAxisAngle(b, a * 0.6));
         const c = grip ? FIST : curls[s];
         S.rA.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[0])); S.rB.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[0] + c[1])); S.rT.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[2]));
+        if (WALKING && c === REST) thumbIn(S.rT, S.h, 0.62);
       },
       end(x, y, z, yawC, yawS, h) {
         p.hips.copy(hips).sub(rest.hips); p.flush();
         p.group.position.set(x, y, z); p.group.quaternion.setFromAxisAngle(Y, atan2(yawS, yawC)); p.group.scale.setScalar(h / k); p.group.visible = true;
       },
-      lod(d) { p.lod(d * 1.5); }, // the full figure within about 8.5 m
+      lod(d) { p.lod(d * 1.5 / LIVE.near); }, // the full figure within about 8.5 m
       shade(on) { p.mesh.castShadow = on; },
       hide() { p.group.visible = false; },
     };
     return fig;
   }
-  return { group, size, plan, make };
+  return { group, get size() { return Math.min(room, LIVE.figures); }, plan, make };
 }

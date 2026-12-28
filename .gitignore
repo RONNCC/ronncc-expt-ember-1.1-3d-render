@@ -10,8 +10,8 @@ __pycache__/
 node_modules/
 .DS_Store
 stills*/
-!tools/archive-intermediates/**
+!archive/tools/archive-intermediates/**
 shots-*/
 out/
-src/world3d/fonts/
+archive/src/world3d/fonts/
 /out/climb/

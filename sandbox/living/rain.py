@@ -50,7 +50,7 @@ def cover_map(cfg):
 def light_material(name, falloff=None, over=False):
     """Additive light with no surface: emission from the 'Col' colour attribute over full transparency.
     falloff(nt, uv_socket) may return a 0..1 socket that shapes it across the quad.
-    over=True: the colour covers what is behind it instead, by falloff x the attribute's alpha."""
+    over: the light is scaled by the attribute's alpha too, and hides that share x over of what is behind it."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -64,18 +64,19 @@ def light_material(name, falloff=None, over=False):
         uv = nt.nodes.new("ShaderNodeUVMap")
         uv.uv_map = "UVMap"
         nt.links.new(falloff(nt, uv.outputs[0]), em.inputs["Strength"])
-    if over:
-        nt.nodes.remove(add)
-        add, cover = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeMath")
-        cover.operation = "MULTIPLY"
-        shape = em.inputs["Strength"].links[0]
-        nt.links.new(shape.from_socket, cover.inputs[0])
-        nt.links.remove(shape)
-        em.inputs["Strength"].default_value = 1.0
-        nt.links.new(col.outputs["Alpha"], cover.inputs[1])
-        nt.links.new(cover.outputs[0], add.inputs[0])
-    nt.links.new((tr if over else em).outputs[0], add.inputs[int(over)])
-    nt.links.new((em if over else tr).outputs[0], add.inputs[1 + int(over)])
+    if over:  # the light of the shape, and what is behind it let down by the share it hides
+        shape, k = em.inputs["Strength"].links[0].from_socket, nt.nodes.new("ShaderNodeMath")
+        k.operation = "MULTIPLY"
+        nt.links.new(shape, k.inputs[0])
+        nt.links.new(col.outputs["Alpha"], k.inputs[1])
+        nt.links.new(k.outputs[0], em.inputs["Strength"])
+        left = nt.nodes.new("ShaderNodeMath")
+        left.operation = "MULTIPLY_ADD"
+        nt.links.new(k.outputs[0], left.inputs[0])
+        left.inputs[1].default_value, left.inputs[2].default_value = -over, 1.0
+        nt.links.new(left.outputs[0], tr.inputs["Color"])
+    nt.links.new(em.outputs[0], add.inputs[0])
+    nt.links.new(tr.outputs[0], add.inputs[1])
     nt.links.new(add.outputs[0], out.inputs["Surface"])
     return m
 

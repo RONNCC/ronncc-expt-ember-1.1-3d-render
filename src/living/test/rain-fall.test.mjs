@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { glowRods, gustAt, windDrift } from '../actors/rain-fall.js';
+import { FALL, dropAt, dropSeed, dropSize, dropSpeed, glowRods, gustAt, windDrift } from '../actors/rain-fall.js';
 
 const red = [9, 1, 1], teal = [2, 8, 6], warm = [10, 7, 3];
 const box = (lo, hi, e) => ({ p: lo.map((v, i) => (v + hi[i]) / 2), n: [0, 0, -1], e, lo, hi });
@@ -23,4 +23,12 @@ test('rain comes in thick and thin places that move slowly', () => {
   }
   assert.ok(lo >= 0 && lo < 0.05 && hi <= 1 && hi > 0.95 && jump < 0.02, `${lo} ${hi} ${jump}`);
   assert.deepEqual(windDrift([], 10), [12, 4]);
+});
+
+test('between the houses the rain falls nearly upright, and what is near the lens does not show', () => {
+  const u = dropSeed(1723, 5), a = dropAt(u, 5, [0, 0], [0, 2, 0]), b = dropAt(u, 5, [1, 0], [0, 2, 0]), L = FALL.box[0];
+  assert.ok(Math.abs((((b[0] - a[0]) % L) + L) % L - FALL.lee) < 1e-9, 'the drops drift with the wind that tilts them');
+  assert.ok(Math.atan(FALL.lee * 1.27 / dropSpeed(dropSize(0.5))) < 0.06); // rad, in the steady wind
+  const px = 2 * Math.tan(Math.PI / 8) / 640, at = (d) => dropSpeed(dropSize(0.7)) * FALL.shutter / d;
+  assert.ok(FALL.dash[1] / px < 45 && at(2) > FALL.dash[1] && at(6) < FALL.dash[0] && FALL.most < 0.5, `${FALL.dash[1] / px} px`);
 });

@@ -18,10 +18,31 @@ test('the pack is small and holds at least eight dressed people in two levels of
   const names = Object.keys(pack.looks);
   assert.ok(names.length >= 8, names.join());
   for (const n of names) {
-    const near = pack.geo[`${n}_near`].index.count / 3, far = pack.geo[`${n}_far`].index.count / 3;
+    const L = pack.looks[n], far = pack.geo[`${n}_far`].index.count / 3;
+    const near = pack.geo[`${n}_near`].index.count / 3 + Math.max(0, ...Array.from({ length: L.hairs }, (_, i) => pack.geo[`${n}_h${i}`].index.count / 3));
     assert.ok(near > 6000 && near < 14000 && far < 2000, `${n} ${near} ${far}`);
     assert.ok(pack.looks[n].height > 1.1 && pack.looks[n].height < 1.95);
   }
+});
+
+test('one outfit has several faces and haircuts: the head changes, the clothes and the neck joint do not', () => {
+  let people = 0;
+  for (const n of Object.keys(pack.looks)) {
+    const L = pack.looks[n], a = createPerson(pack, { look: n }), base = pack.geo[`${n}_near`].attributes.position;
+    people += L.faces * Math.max(1, L.hairs);
+    for (let f = 1; f < L.faces; f++) {
+      const b = createPerson(pack, { look: n, face: f }), A = a.mesh.geometry.attributes.position, B = b.mesh.geometry.attributes.position;
+      assert.equal(A.count, B.count);
+      let most = 0;
+      for (let i = 0; i < base.count; i++) {
+        const d = Math.hypot(A.getX(i) - B.getX(i), A.getY(i) - B.getY(i), A.getZ(i) - B.getZ(i));
+        most = Math.max(most, d);
+        if (A.getY(i) < a.rest.neck.y - 0.12) assert.ok(d < 1e-4, `${n}: a face moved the clothes`);
+      }
+      assert.ok(most > 0.003 && most < 0.06, `${n} face ${f} moves ${most}`);
+    }
+  }
+  assert.ok(people >= 30, `${people} different heads`);
 });
 
 test('a planted foot does not slide: stride 1.4 m per 2 pi of tape phase', () => {

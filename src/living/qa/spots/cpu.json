@@ -1,0 +1,49 @@
+{
+ "t": 12,
+ "spots": [
+  {
+   "name": "pier-shed",
+   "pos": [ -26, -83 ],
+   "look": [ -25, 1.9, -46 ]
+  },
+  {
+   "name": "counter",
+   "pos": [ 47, -16.1 ],
+   "look": [ 45.2, 1.45, -11.9 ]
+  },
+  {
+   "name": "rice shop",
+   "pos": [ 54.5, 54.8 ],
+   "look": [ 48.5, 1, 52.2 ]
+  },
+  {
+   "name": "from the promenade east",
+   "pos": [ 56, -26 ],
+   "look": [ 47, 2.4, -17 ]
+  },
+  {
+   "name": "alley back south",
+   "pos": [ 37.6, -9.5 ],
+   "look": [ 38.4, 1.6, 6 ]
+  },
+  {
+   "name": "side street south",
+   "pos": [ 72, -9 ],
+   "look": [ 65, 1.4, 24 ]
+  },
+  {
+   "name": "crossing kerb",
+   "pos": [ 20.5, 24.2 ],
+   "look": [ 12, 1.6, 36 ]
+  },
+  {
+   "name": "tram rear",
+   "pos": [ 6, 66.4 ],
+   "look": [ 12, 2.2, 61.4 ]
+  },
+  {
+   "name": "crossing middle",
+   "pos": [ 15, 32 ],
+   "look": [ 30, 1.6, 34 ]
+  } ]
+}
