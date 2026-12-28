@@ -174,6 +174,7 @@ def setup(scene, cfg):
             edge = smooth(*F["fade"], d / lens)
             k = F["gain"] * D / w * D / np.maximum(ln, 2 * w) * (edge if post else (1 - edge) * (smooth(hole, hole + 1, d) if hole else 1)) * smooth(*F["near"], d / lens) * (1 - smooth(*F["dash"], ln / d * zoom)) * (F["faint"] + F["bright"] * h[:, 0] ** 4)
             col = light_at(p, e, near, 1.0)
+            col *= np.minimum(1, F["glare"] / col.max(1, keepdims=True))
             ax = np.cross(e, side)
             along = run * 0.5 + ax * (w * 0.5 * np.sign((ax * run).sum(1) + 1e-6))[:, None]
             s = side * w[:, None]
