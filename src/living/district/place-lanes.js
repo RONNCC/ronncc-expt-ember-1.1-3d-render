@@ -9,7 +9,7 @@ import { buildEnds } from './place-lanes-ends.js';
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'place.lanes';
   const K = makeKit(THREE, seed + 40), P = makeProps(K);
-  buildAlley(K, P); buildSide(K, P); buildEnds(K, P);
+  buildAlley(K, P); K.poolGain = 0.7; buildSide(K, P); K.poolGain = 1.15; buildEnds(K, P);
   K.flush(group, 'lanes');
   for (const l of K.lights) group.add(l);
   return {

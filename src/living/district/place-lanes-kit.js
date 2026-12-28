@@ -169,19 +169,19 @@ export const PICS = {
   },
   // looking down a long lit tunnel: ribs closing on a point, two rows of lamps, the wet road between them
   tunnel: (c, w, h) => {
-    c.fillStyle = '#0a0d0e'; c.fillRect(0, 0, w, h);
-    const vx = w * 0.46, vy = h * 0.66;
-    for (let i = 0; i < 26; i++) {
-      const s = 1 / (1 + i * 0.34), v = 16 + 34 * (1 - s) | 0;
-      const x0 = vx - vx * s, x1 = vx + (w - vx) * s, y0 = vy - vy * s, y1 = vy + (h - vy) * s;
-      c.fillStyle = `rgb(${v + 10},${v + 7},${v})`; c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, y0 + (y1 - y0) * 0.35); c.quadraticCurveTo(x0, y0, (x0 + x1) / 2, y0); c.quadraticCurveTo(x1, y0, x1, y0 + (y1 - y0) * 0.35); c.lineTo(x1, y1); c.fill();
-      c.strokeStyle = `rgba(6,8,8,${0.8 * s + 0.1})`; c.lineWidth = Math.max(1, 14 * s); c.stroke();
+    const vx = w * 0.46, vy = h * 0.66, S = (d) => 1 / (1 + d), arch = (s) => { const x0 = vx - vx * s, x1 = vx + (w - vx) * s, y0 = vy - vy * s, y1 = vy + (h - vy) * s, m = y0 + (y1 - y0) * 0.42; c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, m); c.bezierCurveTo(x0, y0, x0 + (x1 - x0) * 0.2, y0, (x0 + x1) / 2, y0); c.bezierCurveTo(x1 - (x1 - x0) * 0.2, y0, x1, y0, x1, m); c.lineTo(x1, y1); c.closePath(); };
+    c.fillStyle = '#0a0c0c'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { // the lining, ring by ring: brighter under each pair of lamps, darker between, warmer into the distance
+      const d = i * 0.13, s = S(d), near = 0.5 + 0.5 * Math.cos((d / 0.9) * 2 * Math.PI), far = Math.min(1, d / 7), v = 16 + 20 * near + 58 * far; arch(s); c.fillStyle = `rgb(${v * 1.12 | 0},${v * 0.92 | 0},${v * 0.66 | 0})`; c.fill();
+      if (i % 7 === 0 && i < 50) { c.strokeStyle = `rgba(4,5,5,${0.6 * s + 0.12})`; c.lineWidth = Math.max(0.8, 7 * s); c.stroke(); }
     }
-    blot(c, vx, vy, w * 0.1, '220,170,100', 0.55);
-    c.fillStyle = '#14181a'; c.beginPath(); c.moveTo(0, h); c.lineTo(vx - 6, vy + 4); c.lineTo(vx + 6, vy + 4); c.lineTo(w, h); c.fill();
-    c.fillStyle = 'rgba(190,190,176,0.5)'; for (let i = 1; i < 12; i++) { const s = 1 / (1 + i * 0.5), s2 = 1 / (1.25 + i * 0.5); c.beginPath(); c.moveTo(vx - 5 * s, vy + (h - vy) * s); c.lineTo(vx + 5 * s, vy + (h - vy) * s); c.lineTo(vx + 5 * s2, vy + (h - vy) * s2); c.lineTo(vx - 5 * s2, vy + (h - vy) * s2); c.fill(); }
-    for (let i = 1; i < 16; i++) { const s = 1 / (1 + i * 0.6); for (const e of [-1, 1]) { const x = vx + e * w * 0.2 * s, y = vy - vy * 0.92 * s; blot(c, x, y, 46 * s + 4, '255,196,110', 0.9); c.fillStyle = '#fff0cc'; c.fillRect(x - 9 * s, y - 2 * s, 18 * s, 4 * s + 1); blot(c, x, vy + (h - vy) * s * 0.9, 34 * s + 3, '255,180,90', 0.35); } }
-    for (const [x, col] of [[-0.05, '255,60,40'], [-0.035, '255,60,40'], [0.07, '255,250,220'], [0.09, '255,250,220']]) blot(c, vx + w * x, vy + 10, 9, col, 1);
+    for (const e of [-1, 1]) { const X = e < 0 ? vx : w - vx; c.fillStyle = 'rgba(150,150,128,0.16)'; c.beginPath(); c.moveTo(vx + e * X, vy + (h - vy)); c.lineTo(vx + e * X, vy - vy * 0.05); c.lineTo(vx, vy); c.fill(); } // pale tiles to the shoulder
+    const road = c.createLinearGradient(0, vy, 0, h); road.addColorStop(0, '#6a5a40'); road.addColorStop(0.18, '#2c2a24'); road.addColorStop(1, '#12171a'); c.fillStyle = road; c.beginPath(); c.moveTo(w * 0.02, h); c.lineTo(vx - 3, vy + 1); c.lineTo(vx + 3, vy + 1); c.lineTo(w * 0.98, h); c.fill();
+    c.fillStyle = 'rgba(190,186,166,0.55)'; for (let i = 1; i < 12; i++) { const a = S(i * 0.5), b = S(i * 0.5 + 0.22); c.beginPath(); c.moveTo(vx - 5 * a, vy + (h - vy) * a); c.lineTo(vx + 5 * a, vy + (h - vy) * a); c.lineTo(vx + 5 * b, vy + (h - vy) * b); c.lineTo(vx - 5 * b, vy + (h - vy) * b); c.fill(); }
+    for (let i = 1; i < 9; i++) { const s = S(i * 0.9), s2 = S(i * 0.9 + 0.16); for (const e of [-1, 1]) { // long lamps on the vault and their shine on the road
+      const p = (q) => [vx + e * w * 0.17 * q, vy - vy * 0.86 * q], [ax, ay] = p(s), [bx, by] = p(s2); blot(c, (ax + bx) / 2, (ay + by) / 2, 30 * s + 2, '255,196,112', 0.4); c.strokeStyle = '#ffe2ae'; c.lineWidth = Math.max(1, 7 * s); c.lineCap = 'round'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+      const y0 = vy + (h - vy) * s * 0.55, y1 = vy + (h - vy) * s, g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(255,184,96,0)'); g.addColorStop(0.5, 'rgba(255,184,96,0.24)'); g.addColorStop(1, 'rgba(255,184,96,0)'); c.fillStyle = g; c.fillRect(vx + e * w * 0.15 * s - 9 * s, y0, 18 * s, y1 - y0); } }
+    blot(c, vx, vy, w * 0.09, '226,176,104', 0.5); for (const [x, col] of [[-0.03, '255,70,46'], [-0.017, '255,70,46'], [0.035, '255,246,214'], [0.05, '255,246,214']]) { blot(c, vx + w * x, vy + 7, 5, col, 1); }
   },
   // the street carrying on past the arch: house fronts closing on a point and sinking into wet haze, small lamps, wet road
   street: (c, w, h) => {
@@ -311,6 +311,7 @@ ${WEATHER_WALL}` : ''));
   const yawNow = () => Math.atan2(base.elements[8], base.elements[10]);
 
   const K = {
+    poolGain: 0.42, // how much of a pool() shows: low where the ground is ours and carries the baked light itself
     THREE, M, rnd, C, uT, lights, colliders, locals, walkRects, lamps, atlas,
     // run fn in a frame whose origin is (x, y, z) and whose +z points along yaw ry
     frame(x, z, ry, fn, y = SW) { stack.push(base.clone()); base.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); fn(); base.copy(stack.pop()); },
@@ -374,7 +375,7 @@ ${WEATHER_WALL}` : ''));
     // a light mirrored in the wet ground, drawn as a streak toward the viewer
     streak(x, y, z, c, w = 0.4, a = 0.6) { const p = world(x, y, z), k = (c?.isColor ? c : C(c)); streaks.push([p.x, p.y, p.z, w, k.r * a, k.g * a, k.b * a]); },
     // additive light pool lying on a surface: rx -PI/2 = on the ground
-    pool(x, y, z, w, h, c, a = 0.25, ry = 0, rx = -Math.PI / 2) { const k = (c?.isColor ? c.clone() : C(c)).multiplyScalar(a * 0.42); K.plane(M.pool, k, x, y, z, w, h, ry, rx); },
+    pool(x, y, z, w, h, c, a = 0.25, ry = 0, rx = -Math.PI / 2) { const k = (c?.isColor ? c.clone() : C(c)).multiplyScalar(a * K.poolGain); K.plane(M.pool, k, x, y, z, w, h, ry, rx); },
     steam(x, y, z, n = 6, size = 0.5, rise = 1.6, c = 0xb8b0a0, a = 0.2) { const p = world(x, y, z), k = C(c); for (let i = 0; i < n; i++) puffs.push([p.x, p.y, p.z, i / n + rnd() * 0.08, size * (0.8 + rnd() * 0.5), rise * (0.8 + rnd() * 0.4), k.r, k.g, k.b, a]); },
     drip(x, y, z) { const p = world(x, y, z), g = world(x, 0, z).y; drips.push([p.x, p.y, p.z, p.y - g, rnd(), 1.1 + rnd() * 1.7]); },
     // a bare bulb with everything that belongs to it
