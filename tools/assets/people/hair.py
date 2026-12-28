@@ -47,20 +47,30 @@ class Scalp:
         return q, n, (np.asarray(p) - q) @ n
 
 
+def skull(P):
+    """The head with its ears ironed flat: points and normals."""
+    if getattr(P, "_skull", None) is None:
+        B, m = P.B, P.B.w("head") > 0.5
+        V = G.smooth(B.V, B.T, 120, mask=((P.ear > 0.05) & m) * 1.0)
+        P._skull = V, np.where((P.ear > 0.02)[:, None], G.normals(V, B.T), B.N)
+    return P._skull
+
+
 def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, part=None, end=None, grey=0.0, tie=None):
     rng = np.random.default_rng(seed)
     B = P.B
     hh, hw, zc, hz, chin, top = S.hh, S.hw, S.zc, S.hz, S.chin, S.top
     k = hh / 0.225
-    m = (B.w("head") > 0.5) & (B.V[:, 1] > chin) & (P.ear < 0.1)
+    m = (B.w("head") > 0.5) & (B.V[:, 1] > chin)
     T = B.T[m[B.T].all(1)]
-    A = np.linalg.norm(np.cross(B.V[T[:, 1]] - B.V[T[:, 0]], B.V[T[:, 2]] - B.V[T[:, 0]]), axis=1)
+    SV = skull(P)[0]
+    A = np.linalg.norm(np.cross(SV[T[:, 1]] - SV[T[:, 0]], SV[T[:, 2]] - SV[T[:, 0]]), axis=1)
 
     def roots(n, lo, hi, cond=None, spacing=0.75):
         t = T[rng.choice(len(T), 14000, p=A / A.sum())]
         r = rng.random((len(t), 2))
         r[r.sum(1) > 1] = 1 - r[r.sum(1) > 1]
-        X = B.V[t[:, 0]] + (B.V[t[:, 1]] - B.V[t[:, 0]]) * r[:, :1] + (B.V[t[:, 2]] - B.V[t[:, 0]]) * r[:, 1:]
+        X = SV[t[:, 0]] + (SV[t[:, 1]] - SV[t[:, 0]]) * r[:, :1] + (SV[t[:, 2]] - SV[t[:, 0]]) * r[:, 1:]
         s = S.line(X, style, seed)
         ok = (s > lo) & (s < hi)
         if cond is not None:
@@ -267,10 +277,11 @@ def raw(pts, face, w, rng, VV, NN, UV, FF, CC, col, k, centre=None):
 def undercap(P, S, style, vol=1.0, near=420, seed=1):
     """The dense hair next to the scalp: closes the view between the cards."""
     B = S.B
-    m = (B.w("head") > 0.5) & (P.ear < 0.1)
+    m = B.w("head") > 0.5
+    # the skull right up to the ear: what counts as ear is wider than the ear itself, and leaving it out shaves the head round it.
+    # So the ear is ironed flat into the skull first; the hairline then cuts off what lies below
     T = B.T[m[B.T].all(1)]
-    V, T, N = G.compact(B.V, T, B.N)
-    V, T2 = V, T
+    V, T, N = G.compact(*(lambda q: (q[0], T, q[1]))(skull(P)))
     s = S.line(V, style, seed)
     _, q = S.uq(V)
     lift = dict(part=0.006, fringe=0.006, thin=0.0015, bob=0.008, long=0.008, pony=0.004, bun=0.004, perm=0.013, crop=0.004)[style] * vol
