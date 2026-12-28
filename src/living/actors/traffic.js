@@ -924,6 +924,22 @@ export function createView(THREE, district, meta) {
 
   // Her hair on the walk page, seen from half a metre: the same guide strands, but as smooth ribbons lying close, and in each the
   // shader draws single hairs: a tone, a roundness and an end of its own. Its light runs along the strands like a comb.
+  function hairMaterial(cap = false) { // cap: a whole surface of hair, nothing cut away
+    const m = std(0x6d7886, { roughness: 0.42, metalness: 0, side: THREE.DoubleSide });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 hair; varying vec3 vHair;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHair = hair;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vHair; float hash1( float x ) { return fract( sin( x * 91.345 ) * 47453.5453 ); }`).replace('#include <color_fragment>', `#include <color_fragment>
+        float across = ( vHair.x * 0.5 + 0.5 ) * 11.0 + sin( vHair.y * 7.0 + vHair.z * 40.0 ) * 0.8, one = floor( across ), own = hash1( one + vHair.z * 517.0 ), round1 = fract( across ) * 2.0 - 1.0;
+        float seen = 1.0 - smoothstep( 0.35, 1.1, fwidth( across ) ); // from farther off the hairs melt into one another
+        ${cap ? '' : `if ( own < smoothstep( 0.72, 1.0, vHair.y ) * 1.05 || ( abs( vHair.x ) > 0.8 && own < 0.45 ) ) discard; // every hair ends where it likes`}
+        diffuseColor.rgb *= mix( 1.0, ( 0.62 + 0.7 * own ) * ( 1.0 - 0.45 * round1 * round1 ), 0.35 + 0.65 * seen ) * ( 0.75 + 0.5 * hash1( vHair.z * 7.0 ) );`)
+        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        normal = normalize( normal + normalize( dFdx( vHair.x ) * dFdx( vViewPosition ) + dFdy( vHair.x ) * dFdy( vViewPosition ) + vec3( 1e-9 ) ) * -round1 * 0.4 * seen );`);
+    };
+    m.customProgramCacheKey = () => `rider.fineHair${cap}`;
+    return m;
+  }
   function fineHair(P) {
     const M = LOCKS.points, STEPS = 16, ROWS = 6, pos = [], nor = [], at = [], idx = [], V = () => new THREE.Vector3(), mid = new THREE.Vector3(0.01, 0.57, 0);
     const curve = (l) => new THREE.CatmullRomCurve3(Array.from({ length: M }, (_, i) => new THREE.Vector3().fromArray(P, (l * M + i) * 3)), false, 'centripetal');
@@ -944,20 +960,7 @@ export function createView(THREE, district, meta) {
       }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('hair', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(idx);
-    const m = std(0x6d7886, { roughness: 0.42, metalness: 0, side: THREE.DoubleSide });
-    m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 hair; varying vec3 vHair;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHair = hair;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vHair; float hash1( float x ) { return fract( sin( x * 91.345 ) * 47453.5453 ); }`).replace('#include <color_fragment>', `#include <color_fragment>
-        float across = ( vHair.x * 0.5 + 0.5 ) * 11.0 + sin( vHair.y * 7.0 + vHair.z * 40.0 ) * 0.8, one = floor( across ), own = hash1( one + vHair.z * 517.0 ), round1 = fract( across ) * 2.0 - 1.0;
-        float seen = 1.0 - smoothstep( 0.35, 1.1, fwidth( across ) ); // from farther off the hairs melt into one another
-        if ( own < smoothstep( 0.72, 1.0, vHair.y ) * 1.05 || ( abs( vHair.x ) > 0.8 && own < 0.45 ) ) discard; // every hair ends where it likes
-        diffuseColor.rgb *= mix( 1.0, ( 0.62 + 0.7 * own ) * ( 1.0 - 0.45 * round1 * round1 ), 0.35 + 0.65 * seen ) * ( 0.75 + 0.5 * hash1( vHair.z * 7.0 ) );`)
-        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-        normal = normalize( normal + normalize( dFdx( vHair.x ) * dFdx( vViewPosition ) + dFdy( vHair.x ) * dFdy( vViewPosition ) + vec3( 1e-9 ) ) * -round1 * 0.4 * seen );`);
-    };
-    m.customProgramCacheKey = () => 'rider.fineHair';
-    const mesh = new THREE.Mesh(g, m); mesh.name = 'rider.hair'; return mesh;
+    const mesh = new THREE.Mesh(g, hairMaterial()); mesh.name = 'rider.hair'; return mesh;
   }
 
   // The grey-haired woman at the upper-deck window (seen over the shoulder by opening_tram). Her jacket is a frozen cloth
@@ -973,8 +976,13 @@ export function createView(THREE, district, meta) {
     const head = new THREE.Group(); head.position.set(0.01, 0.58, 0); head.rotation.y = -50 * Math.PI / 180; rider.add(head); // -z = her front
     const part = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); head.add(m); return m; };
     part(ball, skin, 0, 0, 0, 0.067, 0.099, 0.084); part(ball, skin, 0, -0.055, -0.026, 0.055, 0.062, 0.066);
-    part(ball, std(0x2b313a, { roughness: 1, metalness: 0 }), 0, 0.014, 0.018, 0.0695, 0.092, 0.078); // scalp under the locks
-    part(new THREE.CylinderGeometry(0.05, 0.06, 0.15, 16), skin, 0, -0.09, 0.012);
+    if (SHADED) { // where the strands leave the crown bare one sees combed hair too, and her neck lies in the shade of it
+      const cap = new THREE.SphereGeometry(1, 64, 32), uv = cap.attributes.uv, h = new Float32Array(uv.count * 3);
+      for (let i = 0; i < uv.count; i++) h.set([uv.getX(i) * 72, 1 - uv.getY(i), 0.37], i * 3);
+      cap.setAttribute('hair', new THREE.BufferAttribute(h, 3)); cap.rotateX(0.5);
+      part(cap, hairMaterial(true), 0, 0.014, 0.018, 0.0705, 0.093, 0.079);
+    } else part(ball, std(0x2b313a, { roughness: 1, metalness: 0 }), 0, 0.014, 0.018, 0.0695, 0.092, 0.078); // scalp under the locks
+    part(new THREE.CylinderGeometry(0.05, 0.06, 0.15, 16), SHADED ? std(0x33251f, { roughness: 0.8, metalness: 0 }) : skin, 0, -0.09, 0.012);
     for (const s of [-1, 1]) {
       part(new THREE.TorusGeometry(0.02, 0.006, 6, 14), skin, s * 0.066, -0.05, 0.004, 1, 1.35, 1).rotation.y = Math.PI / 2;
       part(new THREE.TorusGeometry(0.023, 0.0007, 5, 20), std(0x1a1410, { metalness: 0.6, roughness: 0.3 }), s * 0.034, -0.042, -0.086);
