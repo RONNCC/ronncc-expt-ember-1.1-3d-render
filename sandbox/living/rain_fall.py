@@ -60,12 +60,41 @@ def streak(nt, uv):  # soft sides, softer ends
     return bell(nt, uv, f)
 
 
-def halo(core):  # light scattered once by the air on the way past: 1 / distance, let down to 0 at the rim
+def gust(x, z, t):  # rain-fall.js gustAt
+    return 0.5 + 0.5 * np.sin(0.37 * x + 1.7 * np.sin(0.23 * z + 0.31 * t)) * np.sin(0.29 * z - 0.17 * t + 1.3 * np.sin(0.19 * x))
+
+
+def halo(core):  # HALO_FS; the quad's alpha is half the length of the rod
+    def shape(nt, uv):
+        n = nt.nodes.new("ShaderNodeAttribute")
+        n.attribute_name = "Col"
+        H = n.outputs["Alpha"]
+
+        def f(x, y, op):
+            y = op("MULTIPLY", y, op("ADD", H, 1.0))
+            o, x2 = op("MAXIMUM", op("SUBTRACT", op("ABSOLUTE", y), H), 0.0), op("MULTIPLY", x, x)
+            w = op("MAXIMUM", op("SUBTRACT", op("SUBTRACT", 1.0, x2), op("MULTIPLY", o, o)), 0.0)
+            r = op("SQRT", op("ADD", x2, core ** 2))
+            arc = op("SUBTRACT", op("ARCTANGENT", op("DIVIDE", op("ADD", y, H), r)), op("ARCTANGENT", op("DIVIDE", op("SUBTRACT", y, H), r)))
+            return op("DIVIDE", op("MULTIPLY", op("MULTIPLY", w, w), arc), op("MULTIPLY", op("MULTIPLY", H, 2.0), r))
+        return bell(nt, uv, f)
+    return shape
+
+
+def cone(nt, uv):  # CONE_FS
     def f(x, y, op):
-        q = op("ADD", op("MULTIPLY", x, x), op("MULTIPLY", y, y))
-        w = op("MAXIMUM", op("SUBTRACT", 1.0, q), 0.0)
-        return op("DIVIDE", op("MULTIPLY", w, w), op("ADD", op("SQRT", q), core))
-    return lambda nt, uv: bell(nt, uv, f)
+        v = op("MULTIPLY_ADD", y, -0.5, 0.5)
+        s = op("DIVIDE", x, op("MULTIPLY_ADD", v, 0.9, 0.1))
+        w = op("MAXIMUM", op("SUBTRACT", 1.0, op("MULTIPLY", s, s)), 0.0)
+        return op("DIVIDE", op("MULTIPLY", op("MULTIPLY", w, w), op("SUBTRACT", 1.0, v)), op("ADD", v, 0.08))
+    return bell(nt, uv, f)
+
+
+def sheet(nt, uv):  # SHEET_FS
+    def f(x, y, op):
+        a = op("MULTIPLY", *(op("MAXIMUM", op("SUBTRACT", 1.0, op("MULTIPLY", v, v)), 0.0) for v in (x, y)))
+        return op("MULTIPLY", a, a)
+    return bell(nt, uv, f)
 
 
 def setup(scene, cfg):
@@ -74,11 +103,11 @@ def setup(scene, cfg):
     if not F or not S:
         return None
     drops = rain.light_object(scene, "rain.drops", rain.light_material("rain.drops", streak, over=True))
-    # one core size for all halos: they differ in radius by less than the eye sees
-    glow = rain.light_object(scene, "rain.halo", rain.light_material("rain.halo", halo(F["haloCore"] / 3)))
+    glow, cones, curtains = (rain.light_object(scene, "rain." + k, rain.light_material("rain." + k, f))
+                             for k, f in (("halo", halo(F["haloCore"])), ("cone", cone), ("sheet", sheet)))
     lamps, amb = np.array(S["lamps"], float).reshape(-1, 6), np.array(S["ambient"], float) / math.pi
     power = lamps[:, 3:].sum(1)
-    posts = lamps[(lamps[:, 1] > 3) & (power > 8)]
+    posts, rods = np.array(F["posts"], float).reshape(-1, 6), np.array(F["rods"], float).reshape(-1, 9)
     pale = lamps[:, 3:] * 0.4 + lamps[:, 3:].mean(1, keepdims=True) * 0.6  # many lamps at once: a drop shows them nearly white
     n = F["drops"]
     seeds = drop_seeds(F["seed"], n + F["lampDrops"] * F["lampCount"])
@@ -91,6 +120,12 @@ def setup(scene, cfg):
         for fc in c:
             p[fc.array_index] = fc.evaluate(frame)
         return np.array(p)
+
+    def light_at(p, e, near, soft):  # rain-fall.js dropLight
+        r = p[:, None, :] - near[None, :, :3]
+        r2 = (r ** 2).sum(2)
+        g = np.maximum(0, 0.5 + 0.5 * (r * e[:, None, :]).sum(2) / np.sqrt(r2 + 1e-4)) ** 6
+        return amb * F["sky"] + ((F["back"] + F["forward"] * g) / (r2 + soft)) @ near[:, 3:]
 
     def update(frame):
         t = frame / cfg["fps"]
@@ -114,30 +149,27 @@ def setup(scene, cfg):
         sets += [(seeds[n + j * F["lampDrops"]:n + (j + 1) * F["lampDrops"]], l[:3] - [0, 1.9, 0], np.array(F["lampBox"], float), True) for j, l in enumerate(by)]
         quads, light = [], []
         for u, c, box, post in sets:
-            u = u[(u[:, 3] * 97.31) % 1 <= air]
             D = 0.0015 + 0.0025 * u[:, 3] ** 2
             fall = 9.65 - 10.3 * np.exp(-600 * D)
             q = u[:, :3] * box + np.stack([np.full(len(u), drift[0]), -fall * t, np.full(len(u), drift[1])], 1)
             p = c + (((q - c) / box + 0.5) % 1 - 0.5) * box
+            g = gust(p[:, 0] - drift[0], p[:, 2] - drift[1], t)
             to = P - p
             d = np.linalg.norm(to, axis=1)
             f = -(to @ Fw)
-            ok = (d > F["near"]) & (p[:, 1] > 0.05) & (f > 0.1) & (np.abs(to @ Rt) < f * tx + 0.5) & (np.abs(to @ Up) < f * ty + 0.5) & (post | (d < F["fade"][1]))
-            p, D, fall, to, d = p[ok], D[ok], fall[ok], to[ok], d[ok]
+            ok = ((u[:, 3] * 97.31) % 1 <= air * (F["thin"] + (1 - F["thin"]) * g)) & (d > F["near"]) & (p[:, 1] > 0.05) & (f > 0.1) & (np.abs(to @ Rt) < f * tx + 0.5) & (np.abs(to @ Up) < f * ty + 0.5) & (post | (d < F["fade"][1]))
+            p, D, fall, to, d, h = p[ok], D[ok], fall[ok], to[ok], d[ok], (u[ok, 3:] * [431.7, 773.1, 1291.3]) % 1
             ok = (cover(p[:, 0], p[:, 2]) <= p[:, 1]) & moving.above(p)
-            p, D, fall, e, d = p[ok], D[ok], fall[ok], to[ok] / d[ok][:, None], d[ok]
+            p, D, fall, e, d, h = p[ok], D[ok], fall[ok], to[ok] / d[ok][:, None], d[ok], h[ok]
             if not len(p):
                 continue
-            run = (np.stack([np.full(len(p), wx), -fall, np.full(len(p), wz)], 1) - ride) * F["shutter"]
+            run = (np.stack([np.full(len(p), wx), -fall, np.full(len(p), wz)], 1) - ride) * F["shutter"] * (0.5 + 0.7 * h[:, 1:2])
             side = np.cross(run, e)
             side /= np.maximum(np.linalg.norm(side, axis=1), 1e-5)[:, None]
-            w = np.maximum(D + F["aperture"] * np.abs(1 - d / F["focus"]), F["minPx"] * px * H / 640 * d)
+            w = np.maximum(D + F["aperture"] * np.abs(1 - d / F["focus"]), F["minPx"] * px * H / 640 * d) * (1 + h[:, 2])
             edge = smooth(*F["fade"], d)
-            k = F["gain"] * D / w * D / np.linalg.norm(run, axis=1) * (edge if post else 1 - edge) * smooth(F["near"], F["near"] * 3, d)
-            r = p[:, None, :] - near[None, :, :3]
-            r2 = (r ** 2).sum(2)
-            g = np.maximum(0, 0.5 + 0.5 * (r * e[:, None, :]).sum(2) / np.sqrt(r2 + 1e-4)) ** 6
-            col = amb * F["sky"] + ((F["back"] + F["forward"] * g) / (r2 + 0.3)) @ near[:, 3:]
+            k = F["gain"] * D / w * D / np.linalg.norm(run, axis=1) * (edge if post else 1 - edge) * smooth(F["near"], F["near"] * 3, d) * (F["faint"] + F["bright"] * h[:, 0] ** 4)
+            col = light_at(p, e, near, 0.3)
             ax = np.cross(e, side)
             along = run * 0.5 + ax * (w * 0.5 * np.sign((ax * run).sum(1) + 1e-6))[:, None]
             s = side * w[:, None]
@@ -145,12 +177,42 @@ def setup(scene, cfg):
             light.append(np.column_stack([col, np.minimum(k, 1)]))
         rain.set_quads(drops, flip(np.concatenate(quads)) if quads else [], np.concatenate(light) if light else [])
 
-        d = np.linalg.norm(lamps[:, :3] - P, axis=1)
-        pick = np.argsort(-power / (d ** 2 + 20) * (d < F["haloFar"]))[:F["haloCount"]]
+        mid, half = (rods[:, :3] + rods[:, 3:6]) / 2, (rods[:, 3:6] - rods[:, :3]) / 2
+        d = np.linalg.norm(mid - P, axis=1)
+        pick = np.argsort(-rods[:, 6:].sum(1) / (d ** 2 + 20) * (d < F["haloFar"]))[:F["haloCount"]]
         pick = pick[d[pick] < F["haloFar"]]
-        to, d = lamps[pick, :3] - P, d[pick]
-        R = F["haloR"][0] + F["haloR"][1] * d
-        c, r, u = P + to * F["haloPull"], Rt * (R * F["haloPull"])[:, None], Up * (R * F["haloPull"])[:, None]
-        e = lamps[pick, 3:] * (F["halo"] * air * (1 - smooth(F["haloFar"] * 0.6, F["haloFar"], d)) / R)[:, None]
-        rain.set_quads(glow, flip(np.stack([c - r - u, c + r - u, c + r + u, c - r + u], 1)), e)
+        to, d, ax, E = mid[pick] - P, d[pick], half[pick], rods[pick, 6:]
+        e = to / d[:, None]
+        ax = ax - e * (ax * e).sum(1)[:, None]
+        h, R = np.linalg.norm(ax, axis=1), F["haloR"][0] + F["haloR"][1] * d
+        ax = np.where(h[:, None] > 0.05, ax, np.cross(e, [0.3, 0.1, 0.9]))
+        ax /= np.linalg.norm(ax, axis=1)[:, None]
+        h = np.maximum(h / R, 0.02)
+        k = R * F["haloPull"]
+        c, r, u = P + to * F["haloPull"], np.cross(ax, e) * k[:, None], ax * (k * (1 + h))[:, None]
+        sat = 1 - E.min(1) / E.max(1)
+        E = E * (F["halo"] * (1 + F["haloSat"] * sat ** 2) / R ** 2 * air * (1 - smooth(F["haloFar"] * 0.6, F["haloFar"], d)))[:, None]
+        rain.set_quads(glow, flip(np.stack([c - r - u, c + r - u, c + r + u, c - r + u], 1)), np.column_stack([E, h]))
+
+        p = posts[np.argsort(((posts[:, :3] - P) ** 2).sum(1))[:F["coneCount"]]]
+        e = p[:, :3] - P
+        d, flat = np.linalg.norm(e, axis=1), np.linalg.norm(e[:, [0, 2]], axis=1)
+        r = np.stack([e[:, 2], 0 * d, -e[:, 0]], 1) / flat[:, None] * F["coneW"]
+        top, foot = p[:, :3], p[:, :3] * [1, 0, 1]
+        rain.set_quads(cones, flip(np.stack([foot - r, foot + r, top + r, top - r], 1)), p[:, 3:] * (F["cone"] * air * (flat / d) ** 2 * smooth(1.5, 6, d))[:, None])
+
+        u, B, a = seeds[:F["sheets"]], F["sheetBox"], F["sheetFade"]
+        q = P[[0, 2]] + ((u[:, [0, 2]] * B + drift - P[[0, 2]]) / B + 0.5) % 1 * B - B / 2
+        p = np.stack([q[:, 0], 1 + 11 * u[:, 1], q[:, 1]], 1)
+        d = np.linalg.norm(P - p, axis=1)
+        k = smooth(a[0], a[1], d) * (1 - smooth(a[2], a[3], d))
+        ok = (k > 0) & (cover(q[:, 0], q[:, 1]) <= p[:, 1])
+        p, q, u, e, k = p[ok], q[ok], u[ok], (P - p[ok]) / d[ok][:, None], k[ok]
+        flat = np.linalg.norm(e[:, [0, 2]], axis=1)
+        w = F["sheetW"][0] + (F["sheetW"][1] - F["sheetW"][0]) * u[:, 3] ** 2
+        tall = F["sheetH"][0] + (F["sheetH"][1] - F["sheetH"][0]) * ((u[:, 3] * 97.31) % 1)
+        r = np.stack([e[:, 2], 0 * w, -e[:, 0]], 1) * (w / flat)[:, None]
+        up = np.array([-wx, 7, -wz]) / math.hypot(wx, 7, wz) * tall[:, None]
+        k = k * F["sheet"] * air * (gust(q[:, 0] - drift[0], q[:, 1] - drift[1], t) * flat) ** 2
+        rain.set_quads(curtains, flip(np.stack([p - r - up, p + r - up, p + r + up, p - r + up], 1)), light_at(p, e, near, 6.0) * k[:, None])
     return update

@@ -2,7 +2,9 @@
 // sandbox/living/blender_living.py), patched into three's fog chunks so every fogged material gets it on top of the
 // scene's linear fog, which it takes over from beyond 400 m. air: thin everywhere, denser low down. bank: the cloud sitting on the hills north of the city.
 export const MIST = { density: 0.0008, height: 150, air: [0.034, 0.049, 0.061], bank: 0.0075, bankFrom: -500, bankHeight: 85, low: [0.060, 0.092, 0.114], high: [0.028, 0.051, 0.071],
-  street: 0.006, streetFrom: [0, 20], streetAir: [0.022, 0.046, 0.050] }; // rain in the air between the houses, lit by the signs
+  // Rain in the air between the houses, lit by the signs. It thickens with distance (the near air stays clear), thins out
+  // above the roofs, and turns from the teal of the street to the pale violet the city throws on the clouds.
+  street: 75, streetPow: 1.6, streetHeight: 14, streetFrom: [0, 20], streetAir: [0.022, 0.046, 0.050], streetFar: [0.046, 0.058, 0.080], streetTurn: [20, 90] };
 
 const f = (v) => Number(v).toFixed(6), v3 = (c) => `vec3(${c.map(f).join(', ')})`;
 export function installMist(THREE, m = MIST) {
@@ -20,9 +22,9 @@ export function installMist(THREE, m = MIST) {
 		float air = mL * ${f(m.density)} * mistMean( h0, h1, ${f(m.height)} );
 		float bank = mL * ( 1.0 - t0 ) * ${f(m.bank)} * mistMean( mix( h0, h1, t0 ), h1, ${f(m.bankHeight)} ) * ( 0.4 + 1.4 * mistNoise( vMistPos * vec3( 0.012, 0.03, 0.008 ) ) );
 		vec3 mistC = mix( ${v3(m.low)}, ${v3(m.high)}, smoothstep( 50.0, 260.0, h1 ) );
-		float street = mL * ${f(m.street)} * smoothstep( ${f(m.streetFrom[0])}, ${f(m.streetFrom[1])}, vMistPos.z );
+		float street = pow( mL * mistMean( h0, h1, ${f(m.streetHeight)} ) / ${f(m.street)}, ${f(m.streetPow)} ) * smoothstep( ${f(m.streetFrom[0])}, ${f(m.streetFrom[1])}, vMistPos.z );
 		float tau = air + street + bank;
-		mistC = mix( mix( ${v3(m.air)}, ${v3(m.streetAir)}, street / max( air + street, 1e-5 ) ), mistC, bank / max( tau, 1e-5 ) );
+		mistC = mix( mix( ${v3(m.air)}, mix( ${v3(m.streetAir)}, ${v3(m.streetFar)}, smoothstep( ${f(m.streetTurn[0])}, ${f(m.streetTurn[1])}, mL ) ), street / max( air + street, 1e-5 ) ), mistC, bank / max( tau, 1e-5 ) );
 		#ifdef TONE_MAPPING
 			mistC = toneMapping( mistC );
 		#endif
