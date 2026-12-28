@@ -97,10 +97,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const sign = (text, x, y, z, w, h, fg, bg, { vertical = false, sub, k = 1.0, halo: hc, ho = 0.22 } = {}) => {
     const px = 200; // canvas pixels per metre
     const mat = textMat(THREE, `neonStreet.sign${n++}`, Math.round(w * px), Math.round(h * px), parseInt(bg.slice(1), 16), true, signText(text, fg, bg, vertical, sub));
-    mat.emissiveIntensity = k;
+    const pale = WALKING && [1, 3, 5].every((i) => parseInt(bg.slice(i, i + 2), 16) > 150); // a light box: opal glass over tubes, with letters one can read; what glows is the air round its edge
+    mat.emissiveIntensity = pale ? 0.27 : WALKING ? Math.min(k, 1.35) : k; if (pale) mat.color.setScalar(0.35);
     box(iron, x, y, z - 0.07, w + 0.07, h + 0.07, 0.11);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); group.add(m);
-    if (hc !== undefined) bloom(x, y, z + 0.06, w * 1.6 + 1.2, h * 1.25 + 1.0, hc, ho);
+    if (hc !== undefined) bloom(x, y, pale ? z - 0.13 : z + 0.06, w * 1.6 + 1.2, h * 1.25 + 1.0, hc, WALKING ? Math.min(0.4, ho * 1.2) : ho);
   };
   const up = 0, over = WALKING ? 2.72 : 0; // on foot the awnings hang above people's heads, and the boards above the awnings
   // grocer fascia: amber characters on a dark board
@@ -151,14 +152,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const coats = [0x14201f, 0x23262c, 0x2a1c18, 0x173028, 0x30302a].map((c) => std(c));
   const skin = std(0x6a4a38), canopy = [0x10181c, 0x1a2226, 0x25282e, 0x122420].map((c) => std(c, { roughness: 0.35, metalness: 0.2 }));
   if (WALKING) { // a fruit stall under the hardware shop's awning (nothing below draws from r)
-    const wood = std(0x5a4028), pale = std(0x8a6c44), fruit = [0xc8721e, 0x7f9a45, 0xb03a24].map((c) => std(c, { roughness: 0.5, emissive: c, emissiveIntensity: 0.1 })), ball = new THREE.IcosahedronGeometry(0.043, 2);
+    const wood = std(0x5a4028), pale = std(0x8a6c44), fruit = [0xc8721e, 0x7f9a45, 0xb03a24].map((c) => std(c, { roughness: 0.5, emissive: c, emissiveIntensity: 0.1 })), ball = new THREE.IcosahedronGeometry(0.046, 2), ripe = fruit.map((m) => [0.72, 1, 1.22].map((q, i) => { const n = m.clone(); n.color.multiplyScalar(q); if (i === 2) n.color.lerp(new THREE.Color(0xd8a83a), 0.28); n.emissive.copy(n.color); return n; }));
     for (const e of [-0.72, 0.72]) for (const z of [0.42, 0.86]) box(wood, -12.75 + e, 0.48, Z + z, 0.05, 0.66, 0.05);
     box(wood, -12.75, 0.82, Z + 0.64, 1.56, 0.04, 0.54);
     fruit.forEach((m, k) => {
       const x = -13.26 + k * 0.51;
       for (const z of [0.41, 0.87]) box(pale, x, 0.885, Z + z, 0.47, 0.09, 0.014);
       for (const e of [-0.235, 0.235]) box(pale, x + e, 0.885, Z + 0.64, 0.014, 0.09, 0.46);
-      for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(ball, m); s.position.set(x - 0.17 + i * 0.085, 0.89 + 0.012 * ((i * 3 + j * 5 + k) % 4), Z + 0.47 + j * 0.085); group.add(s); }
+      for (let n = 0; n < 34; n++) { // heaped, no two the same: size, ripeness and lie; the second layer sits in the hollows of the first
+        const h = (q) => { const v = Math.sin((n + 1) * 12.9898 + q * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); }, up = n > 21, i = up ? (n - 22) % 4 : n % 5, j = up ? Math.floor((n - 22) / 4) : Math.floor(n / 5), w = 0.84 + 0.34 * h(1);
+        const s = new THREE.Mesh(ball, ripe[k][Math.floor(h(2) * 3)]); s.scale.set(w, w * (0.86 + 0.1 * h(3)), w); s.rotation.set(h(6), h(7) * 6, h(8)); s.position.set(x - (up ? 0.13 : 0.172) + i * 0.0865 + 0.02 * (h(4) - 0.5), 0.884 + (up ? 0.056 : 0) + 0.014 * h(5), Z + (up ? 0.51 : 0.468) + j * 0.0865 + 0.02 * (h(9) - 0.5)); group.add(s); }
     });
     box(pale, -13.75, 0.27, Z + 0.62, 0.4, 0.24, 0.4); box(wood, -11.72, 0.27, Z + 0.55, 0.36, 0.24, 0.42);
   } else for (let i = 0; i < 26; i++) {
@@ -173,13 +176,23 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     }
   }
   // ---------- street lamp with a sodium globe ----------
+  const colliders = [];
+  if (WALKING) { // on foot a proper one, at the kerb beside the picture house instead of before its doors: cast-iron foot, fluted post, swan neck, enamel shade
+    const X = -18.35, zp = Z + 3.72, green = std(0x24423a, { roughness: 0.55, metalness: 0.2 }), at = (x, y, z, geo, m) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); group.add(q); return q; };
+    at(X, 0.15, zp, new THREE.LatheGeometry([[0.15, 0], [0.15, 0.06], [0.115, 0.1], [0.105, 0.52], [0.125, 0.56], [0.085, 0.64], [0.06, 0.7], [0.052, 2.9], [0.075, 2.94], [0.075, 3.0], [0.045, 3.05], [0.036, 4.3], [0.05, 4.33], [0.03, 4.4], [0.001, 4.46]].map(([a, b]) => new THREE.Vector2(a, b)), 14), green);
+    const arm = new THREE.CatmullRomCurve3([[0, 4.2, 0], [0, 4.62, -0.12], [0, 4.78, -0.5], [0, 4.66, -0.86], [0, 4.5, -0.92]].map((p) => new THREE.Vector3(...p))); at(X, 0.15, zp, new THREE.TubeGeometry(arm, 14, 0.02, 7), green); at(X, 0.15, zp, new THREE.TorusGeometry(0.13, 0.011, 5, 16), green).position.set(X, 4.6, zp - 0.17); group.children.at(-1).rotation.y = Math.PI / 2;
+    at(X, 4.42, zp - 0.92, new THREE.LatheGeometry([[0.25, 0], [0.245, 0.02], [0.17, 0.09], [0.08, 0.15], [0.05, 0.24], [0.001, 0.26]].map(([a, b]) => new THREE.Vector2(a, b)), 18), green); at(X, 4.42, zp - 0.92, new THREE.LatheGeometry([[0.001, 0.13], [0.09, 0.12], [0.235, 0.002]].map(([a, b]) => new THREE.Vector2(a, b)), 18), glow(0xd8a060, 0.5));
+    at(X, 4.42, zp - 0.92, new THREE.SphereGeometry(0.085, 14, 10), glow(0xffc070, 2.4)); const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffa040, map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42 })); s.position.set(X, 4.42, zp - 0.92); s.scale.set(1.3, 1.3, 1); group.add(s);
+    colliders.push({ type: 'box', center: [X, 1.5, zp], half: [0.11, 1.5, 0.11], rotY: 0 });
+  } else {
   cyl(iron, CX + 1.75, 2.42, Z + 1.7, 0.04, 0.055, 4.84);
   box(iron, CX + 2.4, 4.9, Z + 1.7, 1.35, 0.045, 0.045).rotation.z = 0.04;
   const globe = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), glow(0xffa030, 5)); globe.position.set(CX + 3.0, 4.85, Z + 1.7); group.add(globe);
   bloom(CX + 3.0, 4.85, Z + 1.85, 1.5, 1.1, 0xffa030, 0.8);
+  }
   // overhead wires and a drain pipe
   for (const [y, z, tilt] of [[4.9, Z + 2.4, 0.03], [5.35, Z + 1.9, -0.045], [3.95, Z + 2.9, 0.015]]) box(iron, CX, y, z, 17, 0.012, 0.012).rotation.z = tilt;
   for (const x of [-3.05, 3.85]) cyl(iron, CX + x, 4.6, Z + 0.42, 0.045, 0.045, 9.2);
 
-  return { group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders: [], anchors: {}, locals: WALKING ? SHOPPERS : [] };
+  return { group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders, anchors: {}, locals: WALKING ? SHOPPERS : [] };
 }

@@ -1,5 +1,7 @@
 // place-lanes-props: things that stand, hang or lie in the lanes, built with the kit (place-lanes-kit.js).
 // Local frames: +z away from the wall, +x along it, y 0 on the ground.
+import { WALKING } from './walking.js';
+import { sittingCat } from './animals-walk.js';
 import { PICS } from './place-lanes-kit.js';
 import { garment } from './washing-walk.js';
 import { WALKING } from './walking.js';
@@ -131,7 +133,7 @@ export function makeProps(K) {
       });
       if (rnd() < 0.5) K.drip(x, y - 0.8, z);
     },
-    cat(x, y, z, ry = 0, c = 0x1e1a18) { K.frame(x, z, ry, () => {
+    cat(x, y, z, ry = 0, c = 0x1e1a18) { if (WALKING) { K.frame(x, z, ry, () => K.mesh(M.matte, sittingCat(K.THREE, ['ginger', 'grey', 'tuxedo'][c === 0x8a6a48 ? 0 : Math.abs(Math.round(x * 7)) % 3]).rotateY(-Math.PI / 2)), y); return; } K.frame(x, z, ry, () => {
       K.ball(M.matte, c, 0, 0.12, 0, 0.085, 0.13, 0.12); K.ball(M.matte, c, 0, 0.21, 0.05, 0.065, 0.1, 0.06); K.ball(M.matte, c, 0, 0.33, 0.08, 0.06, 0.055, 0.06);
       for (const e of [-1, 1]) { K.cyl(M.matte, c, e * 0.035, 0.39, 0.07, 0.022, 0.05, 0, 0, 'cone'); K.rod(M.matte, c, [e * 0.035, 0.2, 0.09], [e * 0.035, 0, 0.12], 0.02); K.ball(M.glow, 0x9ac850, e * 0.022, 0.335, 0.136, 0.008); }
       K.rod(M.matte, c, [0.05, 0.03, -0.1], [0.2, 0.03, 0.02], 0.02); K.rod(M.matte, c, [0.2, 0.03, 0.02], [0.17, 0.03, 0.13], 0.016);

@@ -87,7 +87,7 @@ function drawAtlas(c) {
   });
   BLADES.forEach(([text, col, neon, bg], i) => {
     const [x, y, w, h] = RECT.blade(i), step = (h - 40) / text.length, px = Math.min(w * 0.76, step * 0.86);
-    c.fillStyle = neon ? ['#1a100c', '#0e1512', '#14100e'][i % 3] : bg; c.fillRect(x, y, w, h);
+    c.fillStyle = neon ? ['#1a100c', '#0e1512', '#14100e'][i % 3] : WALKING ? '#a9b3a2' : bg; c.fillRect(x, y, w, h);
     if (neon) { c.save(); c.shadowColor = col; c.strokeStyle = col; c.shadowBlur = 26; c.globalAlpha = 0.45; c.lineWidth = 4; c.strokeRect(x + 7, y + 7, w - 14, h - 14); c.restore(); }
     else { c.strokeStyle = col; c.lineWidth = 7; c.strokeRect(x + 5, y + 5, w - 10, h - 10); }
     [...text].forEach((ch, k) => {
@@ -438,7 +438,16 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (const s of [-1, 1]) box(M.metal, u + s * (w / 2 - 0.02), (y0 + y1) / 2, d + 0.02, 0.07, y1 - y0, 0.08, col.map((v) => v * 0.6)); box(M.metal, u, y0 + 0.04, d + 0.03, w, 0.08, 0.05, col.map((v) => v * 0.7), { ch: 0.01 });
     if (tags) for (let k = 0; k < 4; k++) if (r() < 0.7) poster(u + (r() - 0.5) * w * 0.7, y0 + between(0.9, 1.7), d + 0.03, between(0.25, 0.42), (r() - 0.5) * 0.1);
   }
-  function poster(u, y, d, w, rz = 0, i = Math.floor(r() * 12)) { const h = w * 1.375, c = Math.cos(rz), s = Math.sin(rz), P = (a, b) => [u + a * c - b * s, y + a * s + b * c, d]; quad(M.paint, P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), C('#fff'), { uv: uvOf(RECT.poster(i)) }); }
+  function poster(u, y, d, w, rz = 0, i = Math.floor(r() * 12)) { const h = w * 1.375, c = Math.cos(rz), s = Math.sin(rz), P = (a, b) => [u + a * c - b * s, y + a * s + b * c, d];
+    if (WALKING && D > 0) { // aged by the weather, each in its own way: yellowed, a corner torn off, a strip of an older one showing under it
+      const k = (n) => { const v = Math.sin(u * 127.1 + y * 311.7 + n * 74.7 + (W.getFrame().x + W.getFrame().z) * 3.3) * 43758.5453; return v - Math.floor(v); }, U = uvOf(RECT.poster(i)), at = (a, b) => [U[0][0] + (U[1][0] - U[0][0]) * (a / w + 0.5), U[0][1] + (U[3][1] - U[0][1]) * (b / h + 0.5)];
+      const age = [[0.92, 0.88, 0.78], [0.72, 0.64, 0.5], [0.56, 0.52, 0.44], [0.82, 0.76, 0.62], [0.62, 0.6, 0.56]][Math.floor(k(1) * 5)], dim = (v) => age.map((q) => q * v), side = k(2) < 0.5 ? -1 : 1, X = (a) => a * side, tear = k(3) < 0.62 ? [w * (0.12 + 0.34 * k(4)), h * (0.08 + 0.22 * k(5))] : [0, 0], low = k(6) < 0.4 ? h * (0.04 + 0.16 * k(7)) : 0;
+      if (k(8) < 0.45) { const V = uvOf(RECT.poster((i + 5) % 12)), o = w * (0.06 + 0.1 * k(9)), g = [0.3, 0.27, 0.21], e = d - 0.0012; quad(M.paint, [u - w / 2 + o, y - h / 2 - o * 1.3, e], [u + w / 2 + o, y - h / 2 - o * 1.1, e], [u + w / 2 + o * 0.8, y + h / 2 - o, e], [u - w / 2 + o, y + h / 2 - o, e], g, { uv: V }); }
+      const poly = (pts, v) => quad(M.paint, ...pts.map(([a, b]) => P(a, b)), dim(v), { uv: pts.map(([a, b]) => at(a, b)), cols: pts.map(([, b]) => dim(0.62 + 0.38 * Math.min(1, (b / h + 0.5) * 1.6))) }), turn = (p) => (side < 0 ? p.reverse() : p);
+      const l = -w / 2, q = w / 2, t = h / 2, f = -h / 2; poly(turn([[X(l), f + low], [X(q), f + low * 0.3], [X(q), t - tear[1]], [X(l), t - tear[1]]]), 1); if (tear[0]) { poly(turn([[X(l), t - tear[1]], [X(q), t - tear[1]], [X(q - tear[0] * 0.55), t - tear[1] * 0.5], [X(l), t - tear[1] * 0.5]]), 1); poly(turn([[X(l), t - tear[1] * 0.5], [X(q - tear[0] * 0.55), t - tear[1] * 0.5], [X(q - tear[0]), t], [X(l), t]]), 1); }
+      return;
+    }
+    quad(M.paint, P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), C('#fff'), { uv: uvOf(RECT.poster(i)) }); }
 
   // panels: what an open front throws on the wet road (actors/wet-ground.js), {p, n, r, t, e: rgb radiance x m2}
   const panels = [];
@@ -525,6 +534,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     }
     D = detail;
   }
+  function stairLife(u0, u1, F, top, d1, sh) { // on foot: a hall people live over. Green paint to the shoulder, climbing with the steps, a bare bulb, notices, the meters and their pipes
+    const u = (u0 + u1) / 2, g = pick([[0.035, 0.11, 0.075], [0.05, 0.1, 0.12], [0.13, 0.05, 0.03]]), hi = (z) => F + 1.12 + Math.max(0, -0.8 - z) * 0.73, n = 5;
+    for (const s of [-1, 1]) { const x = s < 0 ? u0 + 0.008 : u1 - 0.008; for (let k = 0; k < n; k++) { const a = d1 * k / n, b = d1 * (k + 1) / n, v = 0.75 + 0.4 * r(), c = g.map((q) => q * v), l = c.map((q) => q * 0.55), P = [[x, F, b], [x, F, a], [x, hi(a), a], [x, hi(b), b]], T = [[x - s * 0.001, hi(b), b], [x - s * 0.001, hi(a), a], [x - s * 0.001, hi(a) + 0.03, a], [x - s * 0.001, hi(b) + 0.03, b]], q = (p, cc, cols) => quad(M.room, ...(s < 0 ? p : [p[1], p[0], p[3], p[2]]), cc, { sh, cols }); q(P, c, [l, l, c, c]); q(T, [0.03, 0.03, 0.025]); } }
+    tube(M.room, [[u, top, -0.75], [u, top - 0.3, -0.75]], 0.005, 3, [0.02, 0.02, 0.02]); lathe(M.lamp, u, top - 0.4, -0.75, [[0.001, -0.045], [0.026, -0.036], [0.038, -0.012], [0.03, 0.02], [0.016, 0.045]], 10, [1, 0.76, 0.42]); lathe(M.room, u, top - 0.355, -0.75, [[0.018, 0], [0.02, 0.05], [0.001, 0.055]], 8, [0.03, 0.025, 0.02]);
+    const x = u1 - 0.014; for (let k = 0; k < 4; k++) { const d = -0.2 - (k % 2) * 0.3 - r() * 0.05, y = 1.5 + (k >> 1) * 0.42 + r() * 0.05, a = 0.1 + r() * 0.03, uv = uvOf(RECT.poster(Math.floor(r() * 12))), t = 0.45 + 0.4 * r(); quad(M.paint, [x, y - a * 1.37, d + a], [x, y - a * 1.37, d - a], [x, y + a * 1.37, d - a], [x, y + a * 1.37, d + a], [t, t * 0.92, t * 0.76], { uv }); }
+    for (let k = 0; k < 3; k++) { const d = -0.22 - k * 0.2; box(M.room, u0 + 0.06, 1.98, d, 0.09, 0.2, 0.15, [0.045, 0.05, 0.048], { sh, back: true }); box(M.room, u0 + 0.108, 2.01, d, 0.006, 0.08, 0.09, [0.5, 0.5, 0.42], { sh, back: true }); tube(M.room, [[u0 + 0.05, 2.08, d], [u0 + 0.05, top, d]], 0.011, 5, [0.1, 0.095, 0.08], sh); }
+  }
   function stairDoor(u0, u1, top, st) { // the way up to the flats: steps, letter boxes, one bare tube
     const w = u1 - u0, u = (u0 + u1) / 2, F = 0.16, d1 = -2.6, sh = lightOf([[u, top - 0.25, -0.9, TUBE, 0.5]], [0.03, 0.045, 0.04]); roomShell(u0, u1, F, top, 0, d1, C('#9ab0a0'), C('#6a6a62'), C('#c8c8bc'), sh, 4);
     for (let k = 0; k < 11; k++) box(M.room, u, F + 0.09 + k * 0.175, -0.8 - k * 0.24, w, 0.18, 0.3, C('#8a8a80'), { sh }); box(M.lamp, u, top - 0.06, -0.9, 0.05, 0.04, 0.8, [0.8, 1, 0.94]);
@@ -602,15 +618,15 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // On foot one stands beside the pillars between the shops: glazed tiles laid in bond with some gone, a stone foot, distemper
   // come off the brick in places, bills, a number plate. Its own chances, so the rest of the front stays the same.
   const aside = (u, y, fn) => { const was = r, f = W.getFrame(); r = rngOf((seed ^ Math.round((f.x + u * 1.31) * 97) * 7919 ^ Math.round((f.z + y * 3.7 - u * 0.77) * 89) * 104729) >>> 0); fn(); r = was; };
-  function patch(mat, u, y, d, a, b, col, n = 10) { // a ragged patch of another surface
-    const P = Array.from({ length: n + 1 }, (_, i) => { const t = (i % n) / n * 6.2832; return [t, 0.72 + 0.28 * r()]; }); P[n] = P[0];
+  function patch(mat, u, y, d, a, b, col, n = D > 1 ? 30 : 16) { // a ragged patch of another surface: bays and tongues, then nibbled along the edge, no straight sides
+    const o = r() * 6.28, o2 = r() * 6.28, P = Array.from({ length: n + 1 }, (_, i) => { const t = (i % n) / n * 6.2832; return [t, 0.74 + 0.13 * Math.sin(2 * t + o) + 0.08 * Math.sin(5 * t + o2) + 0.1 * (r() - 0.5)]; }); P[n] = P[0];
     const at = ([t, k]) => [u + Math.cos(t) * a * k, y + Math.sin(t) * b * k, d]; for (let i = 0; i < n; i += 2) quad(mat, [u, y, d], at(P[i]), at(P[i + 1]), at(P[i + 2]), col, { metres: true });
   }
   function dressPillar(u, w, st) {
     aside(u, 1, () => {
-      const col = pick([[0.055, 0.125, 0.1], [0.15, 0.05, 0.035], [0.06, 0.1, 0.12], [0.2, 0.17, 0.115]]), y0 = 0.42, y1 = 1.5, f = 0.176, hw = w / 2 + 0.006, rows = D > 1 ? 13 : 6, th = (y1 - y0) / rows, n = Math.max(2, Math.round(w / 0.2)), g = 0.005;
+      const col = pick([[0.03, 0.15, 0.1], [0.2, 0.04, 0.026], [0.04, 0.1, 0.17], [0.3, 0.25, 0.15]]), y0 = 0.42, y1 = 1.5, f = 0.176, hw = w / 2 + 0.006, rows = D > 1 ? 16 : 13, th = (y1 - y0) / rows, n = Math.max(2, Math.round(w / (D > 1 ? 0.125 : 0.15))), g = 0.0028; // small glazed tiles, each with the light on its upper edge
       box(M.prop, u, (y0 + y1) / 2, 0.08, w + 0.004, y1 - y0, 0.18, [0.035, 0.032, 0.028]); // mortar
-      const tile = (P, k) => { const v = (0.72 + 0.5 * r()) * (0.55 + 0.45 * Math.min(1, k * 2.2)), gone = r() < 0.035, c = gone ? [0.09, 0.08, 0.065] : col.map((q) => q * v), h = c.map((q) => q * 1.35 + 0.004); quad(M.prop, ...P, c, { cols: [c, c, h, h] }); };
+      const tile = (P, k) => { const v = (0.72 + 0.5 * r()) * (0.55 + 0.45 * Math.min(1, k * 2.2)), gone = r() < 0.035, c = gone ? [0.09, 0.08, 0.065] : col.map((q) => q * v), h = c.map((q) => q * 1.55 + (gone ? 0 : 0.02)), l = c.map((q) => q * 0.8), m = c.map((q) => q * 1.2 + 0.006); quad(M.prop, ...P, c, { cols: [l, c, h, m] }); };
       for (let j = 0; j < rows; j++) { const a = y0 + j * th + g, b = y0 + (j + 1) * th - g, o = j % 2 ? 0.5 : 0, k = j / rows;
         for (let i = 0; i < n + (o ? 1 : 0); i++) { const x0 = Math.max(-hw, -hw + (i - o) * 2 * hw / n) + g, x1 = Math.min(hw, -hw + (i + 1 - o) * 2 * hw / n) - g; tile([[u + x0, a, f], [u + x1, a, f], [u + x1, b, f], [u + x0, b, f]], k); }
         for (const s of [-1, 1]) { const x = u + s * (hw + 0.001), d0 = 0.005, d1 = f - 0.004; tile(s > 0 ? [[x, a, d1], [x, a, d0], [x, b, d0], [x, b, d1]] : [[x, a, d0], [x, a, d1], [x, b, d1], [x, b, d0]], k); } }
