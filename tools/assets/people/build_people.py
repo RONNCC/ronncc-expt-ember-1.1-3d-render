@@ -24,7 +24,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geo as G  # noqa: E402
 import hair as HR  # noqa: E402
-from body import BONES, NAMES, Base, Body, J  # noqa: E402
+from body import BONES, NAMES, Base, Body, J, between, rot  # noqa: E402
 
 COMMIT = "a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
 KIND = dict(skin=0, eye=1, hair=2, cloth=3, knit=4, denim=5, shiny=6, leather=7, sole=8, metal=9, quilt=10, lining=11, tights=12)
@@ -186,6 +186,45 @@ class Person:
         bv, bf = G.merge(bodies)
         return G.drape(V, T, (bv, bf), pin, slack, frames, stiff, bend, gap=gap, **k)
 
+    def pose(self):
+        """World turns and joint places of someone caught in mid-step under an umbrella: elbows bent, upper arms down, the trunk turned a
+        little against the hips, one knee ahead. The turns are those people.js makes (aim: the shortest way for a bone to its new direction)."""
+        if getattr(self, "_pose", None):
+            return self._pose
+        r, R, at = self.B.rest, {}, {}
+        e = lambda x, y, z: rot((1, 0, 0), x) @ rot((0, 1, 0), y) @ rot((0, 0, 1), z)
+        turn = dict(hips=e(0, -0.10, 0.04), spine=e(0.04, 0.0, 0.0), chest=e(0.08, 0.12, -0.06), neck=e(0.10, 0.05, 0), head=e(0.05, 0, 0))
+        aims = dict(uarmL=("farmL", (0.20, -0.96, 0.10)), farmL=("handL", (-0.12, -0.18, 0.95)), uarmR=("farmR", (-0.17, -0.97, -0.06)), farmR=("handR", (0.02, -0.55, 0.80)),
+                    thighL=("shinL", (0.03, -0.93, 0.36)), shinL=("footL", (0.0, -0.96, -0.22)), thighR=("shinR", (-0.03, -0.98, -0.12)), shinR=("footR", (0.0, -0.95, -0.30)))
+        for b, p in BONES:
+            R[b] = turn[b] if b in turn else between(unit(r[aims[b][0]] - r[b]), unit(np.array(aims[b][1]))) if b in aims else R[p]
+            at[b] = r[b] if p is None else at[p] + R[p] @ (r[b] - r[p])
+        self._pose = np.stack([R[b] for b in NAMES]), np.stack([at[b] - R[b] @ r[b] for b in NAMES])
+        return self._pose
+
+    def crumple(self, V, T, W, pin, slack, stiff, bend, gap, frames=22, most=0.045, gain=1.0):
+        """The folds of a moving body: the garment is put on the bent, turned figure (skinned as in the game) and the cloth simulation runs
+        again there, its cut being the cloth as it hung before; then the result is brought back to the rest pose through the same skinning.
+        So elbows, armpits, waist and knees carry the creases that bending makes, and they are right where people.js bends them."""
+        R, o = self.pose()
+        M = lambda w: (np.einsum("ij,jkl->ikl", w, R), w @ o)
+        put = lambda v, w: (lambda m: np.einsum("ikl,il->ik", m[0], v) + m[1])(M(w))
+        W = W / W.sum(1, keepdims=True)
+        for _ in range(2):  # no torn seams where weights change fast
+            W = G.smooth(W, T, 2)
+        bodies = [(put(self.B.V, self.B.W), self.B.T)] + [(put(v, self.B.near.take(v, self.B.W)), t) for v, t in self.worn]
+        P = G.drape(put(V, W), T, G.merge(bodies), pin, slack, frames, stiff, bend, gap=gap, cut=V)
+        A, b = M(W)
+        Q = np.linalg.solve(A + 0.02 * np.eye(3), (P - b)[:, :, None])[:, :, 0]
+        Q0 = np.linalg.solve(A + 0.02 * np.eye(3), (put(V, W) - b)[:, :, None])[:, :, 0]
+        d = (Q - Q0) * (1 - pin)[:, None]
+        l = np.linalg.norm(d, axis=1, keepdims=True)
+        d *= np.where(l > most, (most + (l - most) * 0.25) / np.maximum(l, 1e-9), 1.0)
+        d = G.smooth(d, T, 1)
+        V2 = V + d
+        S = G.smooth(V2, T, 14)
+        return V2 + (V2 - S) * (gain - 1) * (1 - pin)[:, None]
+
     def snug(self, V, m, d=0.007):
         """Move some vertices onto the body, d away from it (waistbands, cuffs)."""
         V = V.copy()
@@ -200,7 +239,7 @@ class Person:
 
     def top(self, col, kind="cloth", ease=0.012, arms=(0.060, 0.051, 0.038), cuff=1.0, hem=0.5, flare=0.0, waist=None, vneck=None, slack=0.06, seed=1,
             tint=1.0, near=3400, smooth=8, neck=0.02, hood=False, long_from=0.72, slope=0.55, bare_arms=False, band=None, stiff=5.0, bend=0.35, gap=0.004,
-            amp=0.0, shoulder=0.008, cinch=0.012, fall=26, cell=0.010, calm=0.9):
+            amp=0.0, shoulder=0.008, cinch=0.012, fall=26, cell=0.010, calm=0.9, wear=0.09):
         """Upper garment as one skin, then hung on the body. hem: height as a share of stature; vneck: depth (m) of an open front;
         arms: sleeve radius at the upper arm, elbow and cuff for a stature of 1.7 m; band: the hem is held (tucked in or ribbed)."""
         B, H = self.B, self.H
@@ -267,6 +306,8 @@ class Person:
         if waist:  # nor may it turn over itself under the belt
             u = ss(0.055, 0.022, np.abs(V[:, 1] - waist[0])) * (arm < 0.3)
             V = V + (G.smooth(V, T, 12) - V) * (0.9 * u)[:, None]
+        if wear:
+            V = self.crumple(V, T, W, pin, wear, stiff * 0.7, bend * 0.6, gap)
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
         V, T, lin = G.hem(V, T)
@@ -344,7 +385,7 @@ class Person:
         return self.shellW[0].take(np.asarray(V, float), self.shellW[1], 4)
 
     def trousers(self, col, kind="cloth", ease=0.007, cut=(0.080, 0.066, 0.058), top=0.585, ankle=0.022, slack=0.06, seed=5, tint=0.5, near=1400, under=0.52, stiff=5.0,
-                 bend=0.35, amp=0.0):
+                 bend=0.35, amp=0.0, wear=0.07):
         """cut: leg radius at mid thigh, knee and hem for a stature of 1.7 m."""
         B, H = self.B, self.H
         off = ease * (1 - B.w("footL", "footR", "toeL", "toeR"))
@@ -366,6 +407,8 @@ class Person:
         V, T = G.compact(V, T)
         pin = ss(top * H - 0.030, top * H - 0.012, V[:, 1])
         V = self.hang(V, T, pin, slack, stiff, bend)
+        if wear:
+            V = self.crumple(V, T, B.near.take(V, B.W), pin, wear, stiff * 0.7, bend * 0.6, 0.004)
         V[:, 1] = np.maximum(V[:, 1], 0.012 + 0.004 * G.noise(V * 20, seed))
         W = B.near.take(V, B.W)
         if amp:
