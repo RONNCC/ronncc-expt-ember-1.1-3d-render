@@ -166,7 +166,7 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
                 VV.append(p + x * sx * ww - soft * 0.0012 * abs(sx))
                 NN.append(unit(soft + x * sx * 0.45))
                 UV.append(((card + (0.02 + 0.96 * ((sx > 0) ^ flip))) / 8, 0.02 + 0.98 * t))
-                CC.append(base * tone * (0.62 + 0.38 * min(1, t * 3) if not curl else 0.85 + 0.15 * t) * (1 + 0.12 * t))
+                CC.append(base * tone * (0.62 + 0.38 * min(1, t * 3) if not curl else 1.0 - 0.3 * t) * (1 + 0.12 * t))
         for i in range(len(pts) - 1):
             FF.append((b + 2 * i, b + 2 * i + 1, b + 2 * i + 3, b + 2 * i + 2))
 

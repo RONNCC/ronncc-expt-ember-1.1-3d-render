@@ -102,6 +102,7 @@ function shape(pack, look, hair, face) {
   let off = 0; const ix = []; for (const a of parts) { for (const i of a.index.array) ix.push(i + off); off += a.attributes.position.count; }
   g.setIndex(new THREE.BufferAttribute(Uint16Array.from(ix), 1));
   g.userData.base = join((a) => a.userData.base, 3);
+  if (WALKING && parts[1]?.userData.crease) g.userData.edge = join((a) => a.userData.crease ?? new Float32Array(a.attributes.position.count).fill(1), 1); // a haircut: how near its edge
   g.boundingSphere = parts[0].boundingSphere;
   if (face > 0 && parts.every((a) => a.userData.faces[face - 1])) { // move the head to the other face and turn its normals by as much as the surface turned
     const d = join((a) => a.userData.faces[face - 1], 3), P = g.attributes.position.array, M = g.attributes.normal.array, q = new THREE.BufferGeometry();
@@ -123,7 +124,7 @@ function shape(pack, look, hair, face) {
 function clothOf(pack, name, src) {
   const body = pack.geo[name].userData.clothed ??= dressGeometry(pack, name, pack.looks[name.replace(/_(near|far)$/, '')]), n = src.attributes.position.count;
   if (body.count === n) return body;
-  const a = new Uint8Array(4 * n); a.set(body.array); for (let i = body.count; i < n; i++) a[4 * i] = 215;
+  const a = new Uint8Array(4 * n); a.set(body.array); for (let i = body.count; i < n; i++) { a[4 * i] = 215; if (src.userData.edge) a[4 * i + 1] = Math.round(255 * (1 - src.userData.edge[i])); } // the edge ends in single locks
   return new THREE.BufferAttribute(a, 4, true);
 }
 

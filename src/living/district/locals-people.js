@@ -46,7 +46,7 @@ export function dress(q) { // look and colours from what locals.js already decid
 }
 
 // how far the fingers close (first joint, second joint, thumb) per act for open hands: [left, right]
-const REST = WALKING ? [0.12, 0.28, 0.06] : [0.36, 0.5, 0.24], PINCH = [0.72, 0.85, 0.5], CUP = [0.42, 0.5, 0.3], FIST = [1.25, 1.5, 0.75], UNDER = [-0.05, 0.28, 0.2]; // UNDER: a bowl on the flat hand
+const REST = WALKING ? [0.12, 0.28, 0.06] : [0.36, 0.5, 0.24], PINCH = [0.72, 0.85, 0.5], CUP = [0.42, 0.5, 0.3], FIST = [1.25, 1.5, 0.75], UNDER = [-0.05, 0.28, 0.2], HOLD = [0.95, 1.05, 0.75], HELD = [0.60, 0.80, 0.45]; // UNDER: a bowl on the flat hand
 const CURL = { eat: [UNDER, PINCH], draw: [[0.2, 0.3, 0.14], [0.95, 1.15, 0.6]], mend: [CUP, PINCH], play_board: [REST, [0.5, 0.6, 0.45]], smoke: [REST, [0.25, 0.5, 0.35]], serve: [CUP, CUP], choose: [CUP, CUP], phone: [PINCH, CUP], sit_read: [PINCH, PINCH],
   wave: [REST, [0.06, 0.1, 0.05]], taichi: [[0.12, 0.2, 0.1], [0.12, 0.2, 0.1]], lean: [CUP, CUP], sit: [CUP, CUP], cook: [FIST, FIST] };
 
@@ -118,7 +118,7 @@ export function createLocalPeople(pack, { max: room = 16 } = {}) {
     const mid = side[0].thigh.clone().add(side[1].thigh).multiplyScalar(0.5), ah = rest.footL.y, ball = rest.toeL.z - rest.footL.z, heel = -0.05 * k, legs = (side[0].l1.length() + side[0].l2.length()) * 0.998;
     const grow = clamp((0.525 * 0.97 * k) / (side[0].a1.length() + side[0].a2.length()), 1, 1.14);
     const hips = new THREE.Vector3(), chest = new THREE.Vector3(), neck = new THREE.Vector3(), head = new THREE.Vector3(), foot = [new THREE.Vector3(), new THREE.Vector3()];
-    const curls = CURL[q.act] ?? [REST, REST];
+    const curls = CURL[q.act] ?? (WALKING && q.act === 'stand' && !(q.umbrella >= 0) && floor(q.r6 * 3) === 1 ? [HOLD, HELD] : [REST, REST]); // behind the back one hand holds the other
     // two bones from A by l1, l2 (rest vectors) to T, bending towards the direction P; scale u on both. Sets ra, rb.
     function limb(A, a, b, P, ra, rb, u = 1) {
       const la = a.length() * u, lb = b.length() * u; D.copy(T).sub(A);
@@ -179,7 +179,7 @@ export function createLocalPeople(pack, { max: room = 16 } = {}) {
         S.rF.multiply(q2.setFromAxisAngle(b, a * 0.6));
         const c = grip ? FIST : curls[s];
         S.rA.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[0])); S.rB.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[0] + c[1])); S.rT.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[2]));
-        if (WALKING && (c === REST || c === PINCH)) thumbIn(S.rT, S.h, c === REST ? 0.62 : 0.55);
+        if (WALKING && (c === REST || c === PINCH || c === HOLD || c === HELD)) thumbIn(S.rT, S.h, c === PINCH ? 0.55 : 0.62);
       },
       end(x, y, z, yawC, yawS, h) {
         p.hips.copy(hips).sub(rest.hips); p.flush();

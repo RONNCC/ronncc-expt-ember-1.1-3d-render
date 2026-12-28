@@ -41,7 +41,7 @@ class Person:
         self.faces = [Body(base, {**spec["body"], **v, "face": {**spec["body"].get("face", {}), **v.get("face", {})}}) for v in spec.get("faces", [])]
 
     # ---- collect parts ------------------------------------------------------------------------------------
-    def add(self, V, T, col, kind, tint=0.0, W=None, near=None, N=None, keep=None, far=1.0, uv1=None, eye=None):
+    def add(self, V, T, col, kind, tint=0.0, W=None, near=None, N=None, keep=None, far=1.0, uv1=None, eye=None, crease=None):
         """col: rgb or (n,3); W: weights, a bone name, or None (taken from the nearest skin); near: triangle target."""
         V, T = np.asarray(V, float), np.asarray(T, int) if isinstance(T, np.ndarray) else G.tris(T)
         col = np.broadcast_to(np.asarray(col, float), (len(V), 3)).copy()
@@ -55,7 +55,7 @@ class Person:
             W = self.B.near.take(V, self.B.W)
         # fourth number of the colour: how deep in a fold a point of a garment lies (1 open .. 0.25), read off the full simulated mesh; the walk's
         # material takes it for shade (people-cloth.js), everything else ignores it
-        crease = np.ones(len(V))
+        crease = np.ones(len(V)) if crease is None else crease
         if near and len(V) > 2500 and 2.5 < np.median(kd) < 11.5:
             crease = np.clip(0.90 + 190 * G.smooth(np.einsum("ij,ij->i", V - G.smooth(V, T, 12), G.normals(V, T))[:, None] * (1, 0, 0), T, 1)[:, 0], 0.25, 1)
         col = np.concatenate([col, crease[:, None]], 1)
@@ -889,14 +889,16 @@ class Person:
             p_, n_, _, _ = self.headtree.find_nearest(v)
             n_ = np.array(n_) * (1 if np.array(n_) @ (np.array(p_) - c0) > 0 else -1)
             V[i] += n_ * max(0, 0.003 - (V[i] - np.array(p_)) @ n_)
+        ring = V[np.unique(G.border(T))]
         V, T, lin = G.hem(V, T, 0.004, 0.006)
+        edge = np.array([np.sqrt(((ring - v) ** 2).sum(1).min()) for v in V])
         q = (V[:, 1] - chin) / hh
         a = np.arctan2(V[:, 0], V[:, 2] - zc)
         c = np.array(col, float) * (1 + 0.28 * G.noise(np.stack([a * 16, q * 1.5, 0 * a], 1), seed + 4))[:, None]
         W = np.zeros((len(V), len(NAMES)))
         k = ss(chin + 0.02, chin - 0.12, V[:, 1])
         W[:, J["head"]], W[:, J["chest"]] = 1 - 0.8 * k, 0.8 * k
-        self.add(V, T, c, "hair", 0, W, near)
+        self.add(V, T, c, "hair", 0, W, near, crease=1 - 0.97 * ss(0.015, 0.004, edge))  # the walk lets it end in single locks
 
     # ---- shoes, bags ----------------------------------------------------------------------------------------------
     def shoes(self, col=(0.07, 0.055, 0.05), kind="leather", style="oxford", sole=(0.05, 0.045, 0.045)):
