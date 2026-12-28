@@ -1,170 +1,153 @@
-// Child holding the treasure map at the west edge of the plaza tree planter. Always-on, no lights, no visibility gating.
-// drawMap and the sheet folds are copied from src/world3d/props3d.js (legacy film set, untouched; Pages ships district/ only).
-// Local frame: origin = paper centre, +z = reader/camera side, ground at y = -0.8.
+// Child with the treasure map at the west edge of the plaza tree planter. Always-on, no lights, no visibility gating.
+// The sheet lies on a low table covered in dark cloth, with a desk lamp over it (the Blender render lights it).
+// Page coordinates px, py (1280x640, the sheet and a little around it): 1 unit = M metres, centred at (640, 320),
+// py growing towards +z. Local frame: origin = centre of the page on the table top, +z = reader/camera side, ground at y = -0.95.
+
+import { drawMap, PAGE } from './child-map-art.js';
+
+const M = 0.7 / 1180;
+const local = (px, py) => [(px - 640) * M, (py - 320) * M];
 
 function seededRand(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
-function drawMap(ctx, W, H) {
-  const rnd = seededRand(1723);
-  ctx.fillStyle = '#CFC7B4'; ctx.fillRect(0, 0, W, H);
-  // mottled aged paper
-  for (let i = 0; i < 900; i++) {
-    ctx.fillStyle = `rgba(${120 + rnd() * 60 | 0},${105 + rnd() * 45 | 0},${70 + rnd() * 35 | 0},${0.05 + rnd() * 0.08})`;
-    ctx.beginPath(); ctx.ellipse(rnd() * W, rnd() * H, 4 + rnd() * 26, 3 + rnd() * 14, rnd() * 3, 0, 7); ctx.fill();
+// Torn outline of the sheet, each side listed from left to right or from top to bottom.
+const TOP = [[108, 14], [200, 9], [300, 7], [400, 9], [480, 10], [560, 15], [640, 17], [700, 24], [760, 27], [830, 24], [890, 27], [950, 30], [1000, 35], [1080, 44]];
+const RIGHT = [[1080, 44], [1094, 70], [1128, 98], [1172, 142], [1177, 250], [1183, 380], [1188, 500], [1186, 640]];
+const BOTTOM = [[30, 575], [150, 592], [250, 599], [450, 613], [620, 619], [800, 628], [900, 626], [1050, 634], [1186, 640]];
+const LEFT = [[108, 14], [101, 100], [86, 160], [76, 220], [62, 290], [56, 340], [49, 420], [41, 500], [30, 575]];
+// Fold lines: [points, height (m), width (page units)]
+const FOLDS = [[[1188, 120], [1300, 330], [1420, 420]], [[20, 200], [-90, 380], [-60, 640]], [[1190, 470], [1330, 520]], [[300, -40], [520, -90], [760, -60]],
+  [[1150, -30], [1290, 80]], [[-80, 60], [40, -20]], [[200, 690], [600, 720], [900, 700]]];
+const CREASES = [
+  [[[378, 0], [362, 150], [345, 300], [333, 450], [322, 640]], 0.0036, 16],
+  [[[630, 10], [627, 180], [625, 330], [623, 470], [622, 640]], -0.0030, 13],
+  [[[888, 20], [893, 180], [896, 330], [902, 480], [906, 640]], 0.0034, 17],
+  [[[40, 288], [200, 300], [350, 313], [630, 328], [895, 345], [1190, 366]], 0.0028, 15],
+  [[[170, 30], [150, 200], [130, 440]], 0.0013, 22],
+  [[[990, 500], [1060, 560], [1130, 630]], 0.0017, 14],
+  [[[1000, 36], [1080, 150], [1180, 230]], -0.0018, 24],
+];
+
+function along(path, t) { // point at fraction t of a polyline's length
+  const seg = [];
+  let total = 0;
+  for (let i = 1; i < path.length; i++) { const l = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); seg.push(l); total += l; }
+  let d = t * total;
+  for (let i = 0; i < seg.length; i++) {
+    if (d <= seg[i] || i === seg.length - 1) {
+      const u = seg[i] ? d / seg[i] : 0;
+      return [path[i][0] + (path[i + 1][0] - path[i][0]) * u, path[i][1] + (path[i + 1][1] - path[i][1]) * u];
+    }
+    d -= seg[i];
   }
-  // shadowed lower-right wash
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, 'rgba(255,244,210,0.16)'); g.addColorStop(0.65, 'rgba(90,85,60,0.06)'); g.addColorStop(1, 'rgba(70,68,48,0.22)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const ink = '#2E2A24';
-  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-
-  // torn/darkened edges
-  ctx.strokeStyle = 'rgba(90,75,50,0.55)'; ctx.lineWidth = 5; ctx.strokeRect(4, 4, W - 8, H - 8);
-
-  // sea waves bottom-left + left edge
-  ctx.strokeStyle = '#33555C'; ctx.lineWidth = 3;
-  for (let r = 0; r < 4; r++) for (let i = 0; i < 7; i++) {
-    const x = 26 + i * 30 + (r % 2) * 12, y = H - 34 - r * 22;
-    ctx.beginPath(); ctx.arc(x, y, 11, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
-  }
-
-  // junk (left, no sun disc)
-  // hull
-  ctx.fillStyle = '#6E4A2E'; ctx.strokeStyle = ink; ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.moveTo(58, 262); ctx.lineTo(238, 262); ctx.lineTo(210, 300); ctx.lineTo(88, 300); ctx.closePath(); ctx.fill(); ctx.stroke();
-  // masts + sails
-  ctx.strokeStyle = '#3A2C1C'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(118, 262); ctx.lineTo(118, 158); ctx.moveTo(182, 262); ctx.lineTo(182, 172); ctx.stroke();
-  ctx.fillStyle = '#9E4A38';
-  ctx.beginPath(); ctx.moveTo(122, 166); ctx.lineTo(170, 196); ctx.lineTo(122, 226); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(122, 230); ctx.lineTo(164, 252); ctx.lineTo(122, 256); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(186, 180); ctx.lineTo(226, 206); ctx.lineTo(186, 232); ctx.closePath(); ctx.fill();
-  // battened junk sails: horizontal battens across each sail
-  ctx.strokeStyle = '#C9BFA4'; ctx.lineWidth = 2.5;
-  for (const y of [180, 196, 212]) { ctx.beginPath(); ctx.moveTo(122, y); ctx.lineTo(122 + Math.abs(y - 166) * 1.2, y + 5); ctx.stroke(); }
-  for (const y of [194, 210]) { ctx.beginPath(); ctx.moveTo(186, y); ctx.lineTo(186 + (y - 180) * 1.3, y + 4); ctx.stroke(); }
-  ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.stroke(); // outline last path only roughly
-
-  // dotted path: sea -> shop -> tree (the twelve steps)
-  ctx.strokeStyle = ink; ctx.lineWidth = 2.5; ctx.setLineDash([2, 9]);
-  ctx.beginPath(); ctx.moveTo(120, 430);
-  ctx.bezierCurveTo(280, 380, 360, 470, 470, 400);
-  ctx.bezierCurveTo(580, 340, 660, 420, 760, 430); ctx.stroke();
-  ctx.setLineDash([]);
-  // 12 step ticks along lower path
-  ctx.fillStyle = ink;
-  for (let i = 0; i < 12; i++) {
-    const x = 150 + i * 52, y = 492 - Math.sin(i / 11 * Math.PI) * 26;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.12 + (i % 2) * 0.2);
-    ctx.fillRect(-9, -3, 18, 5); ctx.restore();
-  }
-
-  // hills + row of three buildings (shoreline, west of shop)
-  ctx.strokeStyle = '#5A6E46'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(20, 420); ctx.quadraticCurveTo(220, 340, 420, 410); ctx.quadraticCurveTo(640, 350, 1010, 415); ctx.stroke();
-  ctx.fillStyle = '#C9BFA4';
-  for (const bx of [250, 310, 370]) {
-    ctx.fillRect(bx, 372, 44, 40); ctx.strokeRect(bx, 372, 44, 40);
-    ctx.beginPath(); ctx.moveTo(bx - 5, 374); ctx.lineTo(bx + 22, 354); ctx.lineTo(bx + 49, 374); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-  ctx.strokeStyle = ink; ctx.lineWidth = 2;
-  for (const bx of [250, 310, 370]) ctx.strokeRect(bx + 16, 388, 12, 24);
-  // Daddy's shop: centre clock building
-  ctx.fillStyle = '#D8CFB8'; ctx.strokeStyle = ink; ctx.lineWidth = 3.5;
-  ctx.fillRect(420, 250, 150, 150); ctx.strokeRect(420, 250, 150, 150);
-  ctx.beginPath(); ctx.moveTo(408, 252); ctx.lineTo(495, 196); ctx.lineTo(582, 252); ctx.closePath();
-  ctx.fillStyle = '#7A5A40'; ctx.fill(); ctx.stroke();
-  // clock face on building
-  ctx.fillStyle = '#EFE3C8'; ctx.beginPath(); ctx.arc(495, 305, 34, 0, 7); ctx.fill();
-  ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(495, 305, 34, 0, 7); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(495, 305); ctx.lineTo(495, 284); ctx.moveTo(495, 305); ctx.lineTo(510, 312); ctx.stroke();
-  // door + windows
-  ctx.fillStyle = '#4A3A28'; ctx.fillRect(478, 352, 34, 48);
-  ctx.fillStyle = '#E8C88A'; ctx.fillRect(434, 330, 30, 34); ctx.fillRect(526, 330, 30, 34);
-  ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(434, 330, 30, 34); ctx.strokeRect(526, 330, 30, 34);
-
-  // big tree (right)
-  const tx = 800, ty = 300;
-  ctx.strokeStyle = '#4A3A26'; ctx.lineWidth = 13;
-  ctx.beginPath(); ctx.moveTo(tx, ty + 150); ctx.bezierCurveTo(tx - 14, ty + 60, tx + 10, ty + 10, tx - 6, ty - 60); ctx.stroke();
-  ctx.lineWidth = 7;
-  ctx.beginPath(); ctx.moveTo(tx - 4, ty + 20); ctx.quadraticCurveTo(tx - 60, ty - 30, tx - 86, ty - 52); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(tx - 2, ty - 10); ctx.quadraticCurveTo(tx + 66, ty - 56, tx + 92, ty - 78); ctx.stroke();
-  // roots
-  ctx.lineWidth = 5;
-  for (const dx of [-52, -26, 0, 28, 54]) { ctx.beginPath(); ctx.moveTo(tx, ty + 142); ctx.quadraticCurveTo(tx + dx * 0.5, ty + 160, tx + dx, ty + 166); ctx.stroke(); }
-  // canopy blobs
-  const rnd2 = seededRand(77);
-  for (let i = 0; i < 46; i++) {
-    const a = rnd2() * Math.PI * 2, r = rnd2() * 118;
-    const x = tx + Math.cos(a) * r * 1.15, y = ty - 92 + Math.sin(a) * r * 0.62;
-    ctx.fillStyle = `rgba(${74 + rnd2() * 30 | 0},${96 + rnd2() * 30 | 0},${58 + rnd2() * 24 | 0},0.9)`;
-    ctx.beginPath(); ctx.ellipse(x, y, 20 + rnd2() * 26, 14 + rnd2() * 18, rnd2() * 3, 0, 7); ctx.fill();
-  }
-  // red X at roots
-  ctx.strokeStyle = '#C0272D'; ctx.lineWidth = 10;
-  ctx.beginPath(); ctx.moveTo(tx - 34, ty + 128); ctx.lineTo(tx + 34, ty + 182); ctx.moveTo(tx + 34, ty + 128); ctx.lineTo(tx - 34, ty + 182); ctx.stroke();
-
-  // footprint trail L->R across middle
-  ctx.fillStyle = ink;
-  for (let i = 0; i < 11; i++) {
-    const x = 190 + i * 56, y = 350 + Math.sin(i * 1.4) * 22 + (i % 2 ? 12 : -12);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(0.5 + (i % 2) * 0.35);
-    ctx.beginPath(); ctx.ellipse(0, 0, 6, 13, 0, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(1, -16, 4.5, 5, 0, 0, 7); ctx.fill(); ctx.restore();
-  }
-
-  // stick figures: father + child by shop, child by tree
-  function stick(x, y, s, col) {
-    ctx.strokeStyle = col; ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.arc(x, y - 26 * s, 8 * s, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y - 18 * s); ctx.lineTo(x, y + 8 * s); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y - 10 * s); ctx.lineTo(x - 13 * s, y + 2 * s); ctx.moveTo(x, y - 10 * s); ctx.lineTo(x + 13 * s, y + 2 * s); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y + 8 * s); ctx.lineTo(x - 11 * s, y + 30 * s); ctx.moveTo(x, y + 8 * s); ctx.lineTo(x + 11 * s, y + 30 * s); ctx.stroke();
-  }
-  stick(402, 384, 1, ink); stick(428, 394, 0.62, ink);
-  stick(716, 452, 0.62, ink);
-
-  // hand lettering
-  ctx.fillStyle = ink; ctx.textAlign = 'center';
-  ctx.font = 'italic 44px "Segoe Print","Comic Sans MS",cursive';
-  ctx.fillText('Twelve steps from the sea', W / 2, 64);
-  ctx.font = 'italic 34px "Segoe Print","Comic Sans MS",cursive';
-  ctx.fillText("Daddy's shop", 495, 478);
-  // arrow shop label -> building
-  ctx.strokeStyle = ink; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(495, 462); ctx.lineTo(495, 408); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(486, 414); ctx.lineTo(495, 404); ctx.lineTo(504, 414); ctx.stroke();
-  ctx.font = 'italic 44px "Segoe Print","Comic Sans MS",cursive';
-  ctx.fillText('Under the big tree', W / 2, 600);
-  ctx.font = 'italic 32px "Segoe Print","Comic Sans MS",cursive';
-  ctx.textAlign = 'right';
-  ctx.fillText('Mei, age 7', W - 36, H - 30);
-  ctx.textAlign = 'left';
-  ctx.font = 'italic 26px "Segoe Print","Comic Sans MS",cursive';
-  ctx.fillText('the sea', 40, H - 126);
-
-  // fold creases at thirds (dark line + light offset)
-  for (const fx of [W / 3, (2 * W) / 3]) {
-    ctx.strokeStyle = 'rgba(80,70,45,0.35)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(fx, 0); ctx.lineTo(fx + (rnd() - 0.5) * 14, H); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,250,230,0.28)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(fx + 4, 0); ctx.lineTo(fx + 4 + (rnd() - 0.5) * 14, H); ctx.stroke();
-  }
-  // horizontal fold
-  ctx.strokeStyle = 'rgba(80,70,45,0.22)'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(0, H * 0.55); ctx.lineTo(W, H * 0.52); ctx.stroke();
+  return path[path.length - 1];
 }
+
+function distTo(path, x, y) {
+  let best = Infinity;
+  for (let i = 1; i < path.length; i++) {
+    const [ax, ay] = path[i - 1], dx = path[i][0] - ax, dy = path[i][1] - ay;
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    best = Math.min(best, Math.hypot(x - ax - dx * u, y - ay - dy * u));
+  }
+  return best;
+}
+
+// Height of the paper's folds and wrinkles at a page point (metres).
+function foldHeight(px, py) {
+  let h = 0;
+  for (const [path, a, w] of CREASES) h += a * Math.exp(-distTo(path, px, py) / w);
+  return h + 0.0007 * Math.sin(px * 0.047 + py * 0.021) + 0.0006 * Math.sin(px * 0.019 - py * 0.063 + 2.0) + 0.0003 * Math.sin(px * 0.11 + py * 0.083);
+}
+
+function clothHeight(px, py) {
+  let y = 0.0016 * Math.sin(px * 0.031 + py * 0.017) + 0.0013 * Math.sin(px * 0.013 - py * 0.044);
+  for (const f of FOLDS) y += 0.010 * Math.exp(-((distTo(f, px, py) / 26) ** 2));
+  return y;
+}
+
+// Tangent-space normal map of a height field over the page rectangle (x0, y0, w, h) in page units.
+function normalTexture(THREE, height, x0, y0, w, h, cell) {
+  const nx = Math.round(w / cell), ny = Math.round(h / cell);
+  const H = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) H[j * nx + i] = height(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell);
+  const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(nx, ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const at = (a, b) => H[Math.max(0, Math.min(ny - 1, b)) * nx + Math.max(0, Math.min(nx - 1, a))];
+    const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * cell * M), dz = (at(i, j + 1) - at(i, j - 1)) / (2 * cell * M);
+    const l = Math.hypot(dx, dz, 1), k = (j * nx + i) * 4;
+    img.data[k] = 127.5 + 127.5 * (-dx / l); img.data[k + 1] = 127.5 + 127.5 * (dz / l); img.data[k + 2] = 127.5 + 127.5 / l; img.data[k + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 8;
+  return tex;
+}
+
+function sheetGeometry(THREE) {
+  const nu = 56, nv = 32, rnd = seededRand(41);
+  const jag = (path, n, amp) => Array.from({ length: n + 1 }, (_, i) => {
+    const [x, y] = along(path, i / n);
+    const j = i === 0 || i === n ? 0 : 1;
+    return [x + (rnd() - 0.5) * amp * j, y + (rnd() - 0.5) * amp * j];
+  });
+  const top = jag(TOP, nu, 4.5), bot = jag(BOTTOM, nu, 4.5), left = jag(LEFT, nv, 4.5), right = jag(RIGHT, nv, 4.5);
+  const c00 = top[0], c10 = top[nu], c01 = bot[0], c11 = bot[nu];
+  const pos = [], uv = [], idx = [];
+  for (let j = 0; j <= nv; j++) {
+    const t = j / nv;
+    for (let i = 0; i <= nu; i++) {
+      const s = i / nu;
+      const [px, py] = [0, 1].map((k) => (1 - t) * top[i][k] + t * bot[i][k] + (1 - s) * left[j][k] + s * right[j][k]
+        - ((1 - s) * (1 - t) * c00[k] + s * (1 - t) * c10[k] + (1 - s) * t * c01[k] + s * t * c11[k]));
+      // the paper has been carried in a pocket: the panels bow (folds and fine wrinkles are in the normal map)
+      let h = 0.0020 * Math.sin(px * 0.0115 + 0.6) * Math.sin(py * 0.0103 + 1.9);
+      for (const [path, a, w] of CREASES) h += 0.6 * a * Math.exp(-distTo(path, px, py) / (w * 2.5));
+      const edge = Math.min(s * 1.6, (1 - s) * 1.6, t, 1 - t);
+      h += 0.010 * Math.max(0, 1 - edge / 0.09) ** 2;                                           // edges lift
+      h += 0.028 * Math.max(0, 1 - Math.hypot(px - 1150, py - 90) / 150) ** 2;                  // curled top-right corner
+      h += 0.014 * Math.max(0, 1 - Math.hypot(px - 40, py - 570) / 170) ** 2;
+      const [x, z] = local(px, py);
+      pos.push(x, 0.006 + h, z);
+      uv.push((px - PAGE.x0) / PAGE.w, 1 - (py - PAGE.y0) / PAGE.h);
+    }
+  }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+// The cloth over the table top: a flat sheet (its folds are in the normal map) that drops over the edges.
+function clothGeometry(THREE, w, d) {
+  const g = new THREE.PlaneGeometry(w, d, 22, 16);
+  g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const drop = Math.max(0, Math.abs(p.getX(i)) - w / 2 + 0.07, Math.abs(p.getZ(i)) - d / 2 + 0.07);
+    p.setY(i, -0.004 - drop * drop * 14);
+    uv.setXY(i, p.getX(i) / w + 0.5, 0.5 - p.getZ(i) / d);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export function buildChildMap(THREE) {
   const group = new THREE.Group(); group.name = 'childMap';
-  group.position.set(39.1, 0.95, 43.8);
+  group.position.set(38.95, 0.95, 43.8);
   const std = (name, color, o) => new THREE.MeshStandardMaterial({ name: `childMap.${name}`, color, roughness: 0.9, ...o });
   const teal = std('teal', 0x1e3438), skin = std('skin', 0xc99674), hair = std('hair', 0x17110d),
     wood = std('wood', 0x3a2418), metal = std('metal', 0x2e3436, { roughness: 0.5, metalness: 0.6 }),
+    cloth = std('cloth', 0x2a414c, { roughness: 1.0 }), stitch = std('stitch', 0x6f6748),
     glow = std('glow', 0xfff2cc, { emissive: 0xffd98a, emissiveIntensity: 2.4, roughness: 0.4 });
-  const add = (geo, mat, x = 0, y = 0, z = 0) => {
-    const m = new THREE.Mesh(geo, mat); m.name = mat.name; m.position.set(x, y, z);
+  const add = (geo, mat, x = 0, y = 0, z = 0, name = mat.name) => {
+    const m = new THREE.Mesh(geo, mat); m.name = name; m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true; group.add(m); return m;
   };
   const limb = (from, to, r, mat) => {
@@ -174,65 +157,64 @@ export function buildChildMap(THREE) {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     return m;
   };
-  const ball = (r, mat, x, y, z) => add(new THREE.SphereGeometry(r, 16, 12), mat, x, y, z);
+  const ball = (r, mat, x, y, z, name) => add(new THREE.SphereGeometry(r, 10, 7), mat, x, y, z, name);
   const box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
 
-  // sheet: legacy 2.0 x 1.32 creased map, scaled to 0.70 x 0.44 and tipped slightly toward the reader
-  const sheet = new THREE.PlaneGeometry(2.0, 1.32, 56, 36);
-  sheet.rotateX(-Math.PI / 2);
-  const p = sheet.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i);
-    let y = 0.012 * Math.sin(x * 7.3 + z * 3.1) + 0.008 * Math.sin(z * 11.7 - x * 4.2);
-    // fold ridges at thirds (x = -0.333, +0.333 in local sheet coords scaled)
-    y += 0.018 * Math.exp(-Math.pow((x + 0.333) * 14, 2)) + 0.016 * Math.exp(-Math.pow((x - 0.333) * 14, 2));
-    y += 0.010 * Math.exp(-Math.pow((z - 0.05) * 12, 2));
-    // curled corners/edges up
-    const ex = Math.max(0, Math.abs(x) - 0.86) / 0.14, ez = Math.max(0, Math.abs(z) - 0.54) / 0.12;
-    y += (ex * ex + ez * ez) * 0.035;
-    p.setY(i, y);
-  }
-  sheet.scale(0.35, 0.35, 0.44 / 1.32);
-  sheet.computeVertexNormals();
-  const paper = std('paper', 0xcfc7b4, { roughness: 0.95, side: THREE.DoubleSide });
+  // the map
+  const paper = std('paper', 0xcfc7b4, { roughness: 0.82, side: THREE.DoubleSide });
   if (typeof document !== 'undefined') {
-    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 680;
-    drawMap(cv.getContext('2d'), cv.width, cv.height);
+    const cv = document.createElement('canvas'); cv.width = PAGE.w * 2; cv.height = PAGE.h * 2;
+    drawMap(cv.getContext('2d'), 2, { TOP, RIGHT, BOTTOM, LEFT, CREASES });
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
-    // shortcut: warm self-glow stands in for the lantern's light (a district Light turns off the player's neon spill)
+    // shortcut: a faint warm self-glow keeps it readable in the walk view, which has no lamp light
     Object.assign(paper, { map: tex, emissiveMap: tex });
-    paper.color.set(0xffffff); paper.emissive.set(0xffd9a0); paper.emissiveIntensity = 0.22;
+    paper.color.set(0xffffff); paper.emissive.set(0xffd9a0); paper.emissiveIntensity = 0.12;
+    paper.normalMap = normalTexture(THREE, foldHeight, PAGE.x0, PAGE.y0, PAGE.w, PAGE.h, 2);
   }
-  add(sheet, paper).rotation.x = 0.14;
+  add(sheetGeometry(THREE), paper);
 
-  // stool, lap and legs
-  add(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20), wood, 0, -0.455, -0.39);
-  for (const x of [-0.1, 0.1]) for (const z of [-0.49, -0.29]) box(0.035, 0.32, 0.035, wood, x, -0.64, z);
-  for (const s of [-1, 1]) {
-    limb([0.08 * s, -0.36, -0.38], [0.11 * s, -0.36, -0.09], 0.065, teal);
-    limb([0.11 * s, -0.38, -0.07], [0.12 * s, -0.73, -0.05], 0.048, teal);
-    box(0.1, 0.07, 0.17, hair, 0.12 * s, -0.765, -0.01);
-  }
-  // torso, neck, head bent over the map
-  limb([0, -0.31, -0.39], [0, -0.01, -0.36], 0.115, teal);
-  limb([0, 0.08, -0.355], [0, 0.15, -0.335], 0.042, skin);
-  ball(0.125, skin, 0, 0.25, -0.315);
-  ball(0.137, hair, 0, 0.29, -0.345);
-  for (const s of [-1, 1]) {
-    ball(0.055, hair, 0.11 * s, 0.22, -0.33); // bob
-    ball(0.013, hair, 0.042 * s, 0.225, -0.198); // eyes, looking down
-    // arm and hand: palm under the side edge, thumb on top
-    limb([0.14 * s, 0.01, -0.36], [0.37 * s, -0.11, -0.23], 0.047, teal);
-    limb([0.37 * s, -0.11, -0.23], [0.385 * s, -0.04, -0.045], 0.038, teal);
-    ball(0.04, skin, 0.362 * s, -0.026, 0.005).scale.set(1, 0.55, 1.2);
-    limb([0.37 * s, 0, 0.015], [0.322 * s, 0.03, 0.035], 0.012, skin);
+  // table with its cloth, and two rows of stitching along one hem
+  const TW = 1.3, TD = 0.78;
+  if (typeof document !== 'undefined') cloth.normalMap = normalTexture(THREE, clothHeight, 640 - TW / 2 / M, 320 - TD / 2 / M, TW / M, TD / M, 4);
+  add(clothGeometry(THREE, TW, TD), cloth);
+  box(TW - 0.08, 0.04, TD - 0.08, wood, 0, -0.045, 0);
+  for (const x of [-0.56, 0.56]) for (const z of [-0.3, 0.3]) box(0.05, 0.89, 0.05, wood, x, -0.505, z);
+  for (let i = 0; i < 26; i += 2) {
+    const [x, z] = local(1196 + i * 9, 590 - i * 3.1 - 8 * Math.sin(i / 8));
+    for (const off of [0, 17]) box(0.0045, 0.0016, 0.0016, stitch, x, 0.0015, z + off * M).rotation.y = 0.33;
   }
 
-  // small lantern on a crate, west of the child
-  box(0.22, 0.34, 0.22, wood, -0.56, -0.63, -0.18);
-  add(new THREE.CylinderGeometry(0.075, 0.085, 0.035, 16), metal, -0.56, -0.443, -0.18);
-  ball(0.055, glow, -0.56, -0.36, -0.18).scale.set(1, 1.3, 1);
-  for (const dx of [-0.062, 0.062]) box(0.012, 0.17, 0.012, metal, -0.56 + dx, -0.342, -0.18);
-  add(new THREE.ConeGeometry(0.095, 0.07, 16), metal, -0.56, -0.222, -0.18);
+  // the child, on a stool across the table, leaning over the map
+  add(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20), wood, 0, -0.455, -0.55);
+  for (const x of [-0.1, 0.1]) for (const z of [-0.65, -0.45]) box(0.035, 0.45, 0.035, wood, x, -0.71, z);
+  for (const s of [-1, 1]) {
+    limb([0.08 * s, -0.36, -0.54], [0.11 * s, -0.36, -0.29], 0.065, teal);
+    limb([0.11 * s, -0.38, -0.27], [0.12 * s, -0.88, -0.25], 0.048, teal);
+    box(0.1, 0.07, 0.17, hair, 0.12 * s, -0.915, -0.21);
+  }
+  limb([0, -0.31, -0.55], [0, 0.04, -0.5], 0.115, teal);
+  limb([0, 0.13, -0.49], [0, 0.2, -0.47], 0.042, skin);
+  ball(0.125, skin, 0, 0.3, -0.44);
+  ball(0.137, hair, 0, 0.34, -0.47);
+  for (const s of [-1, 1]) {
+    ball(0.055, hair, 0.11 * s, 0.27, -0.455); // bob
+    ball(0.013, hair, 0.042 * s, 0.275, -0.323); // eyes, looking down
+    limb([0.14 * s, 0.07, -0.5], [0.34 * s, 0.04, -0.37], 0.047, teal);
+    limb([0.34 * s, 0.04, -0.37], [0.3 * s, 0.018, -0.26], 0.036, teal);
+    ball(0.03, skin, 0.29 * s, 0.014, -0.235).scale.set(1, 0.55, 1.2); // hand at the top corner of the sheet
+  }
+
+  // desk lamp clamped to the back edge; its bulb is where the render puts the light
+  limb([-0.6, 0, -0.34], [-0.55, 0.45, -0.38], 0.012, metal);
+  limb([-0.55, 0.45, -0.38], [-0.34, 0.6, -0.31], 0.012, metal);
+  const shade = add(new THREE.ConeGeometry(0.085, 0.11, 24, 1, true), std('shade', 0x26373a, { side: THREE.DoubleSide }), -0.31, 0.6, -0.29);
+  shade.rotation.set(-0.45, 0, 0.55);
+  ball(0.026, glow, -0.29, 0.565, -0.27, 'childMap.lampBulb');
+
+  // small lantern on the far corner
+  add(new THREE.CylinderGeometry(0.06, 0.07, 0.03, 16), metal, 0.56, 0.01, -0.3);
+  ball(0.045, glow, 0.56, 0.075, -0.3).scale.set(1, 1.3, 1);
+  for (const dx of [-0.05, 0.05]) box(0.01, 0.14, 0.01, metal, 0.56 + dx, 0.09, -0.3);
+  add(new THREE.ConeGeometry(0.078, 0.055, 16), metal, 0.56, 0.19, -0.3);
   return group;
 }

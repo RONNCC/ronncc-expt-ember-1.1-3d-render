@@ -50,6 +50,72 @@ def principled(mat):
     return next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
 
 
+def add_map_lamp(cfg, scene):
+    """The desk lamp over the child's map (the district carries no Light objects). Its light is computed in the materials
+    of the table things, the way setup_scene treats unshadowed point lights: a sampled lamp beside hundreds of emissive
+    meshes arrives as speckle at low sample counts, and this way the folds of the paper shade cleanly."""
+    from mathutils import Vector
+    bulb = next((o for o in bpy.data.objects if o.name.startswith("childMap.lampBulb")), None)
+    paper = next((o for o in bpy.data.objects if o.name.startswith("childMap.paper")), None)
+    if bulb is None or paper is None:
+        return None
+    scene.frame_set(cfg["frame0"])
+    bpy.context.view_layer.update()  # matrix_world of freshly imported children is stale until then
+    opts = cfg.get("mapLamp") or {}
+    at = bulb.matrix_world.translation.copy()
+    aim = paper.matrix_world @ (sum((Vector(c) for c in paper.bound_box), Vector()) / 8) + Vector(opts.get("aimOffset", (0, 0, 0)))
+    axis = (aim - at).normalized()
+    tint = tuple(opts.get("color", (1.0, 0.78, 0.52)))
+    n_mats = 0
+    for mat in bpy.data.materials:
+        if not mat.use_nodes or not mat.name.startswith("childMap.") or mat.name.startswith("childMap.glow"):
+            continue
+        p = principled(mat)
+        nt = mat.node_tree
+        out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.inputs["Surface"].links), None)
+        if p is None or out is None:
+            continue
+
+        def node(kind, op, *args):
+            n = nt.nodes.new(kind)
+            n.operation = op
+            for i, v in enumerate(args):
+                if isinstance(v, bpy.types.NodeSocket):
+                    nt.links.new(v, n.inputs[i])
+                else:
+                    n.inputs[i].default_value = v
+            return n
+
+        def vm(op, *args):
+            return node("ShaderNodeVectorMath", op, *args).outputs["Value" if op in ("DOT_PRODUCT", "LENGTH") else "Vector"]
+
+        def m(op, *args):
+            return node("ShaderNodeMath", op, *args).outputs[0]
+
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        to = vm("SUBTRACT", tuple(at), geo.outputs["Position"])
+        dist = vm("LENGTH", to)
+        unit = vm("NORMALIZE", to)
+        bent = p.inputs["Normal"].links  # the folds are a normal map
+        normal = bent[0].from_socket if bent else geo.outputs["Normal"]
+        facing = m("MAXIMUM", vm("DOT_PRODUCT", normal, unit), 0.0)
+        off_axis = m("SUBTRACT", 1.0, m("MULTIPLY", vm("DOT_PRODUCT", unit, tuple(axis)), -1.0))
+        cone = m("POWER", math.e, m("MULTIPLY", off_axis, -1.0 / opts.get("spread", 0.12)))
+        power = m("MULTIPLY", m("DIVIDE", m("MULTIPLY", facing, cone), m("MULTIPLY", dist, dist)), opts.get("power", 0.4))
+        em = nt.nodes.new("ShaderNodeEmission")
+        base = p.inputs["Base Color"]
+        src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
+        nt.links.new(vm("MULTIPLY", src, tint), em.inputs["Color"])
+        nt.links.new(power, em.inputs["Strength"])
+        add = nt.nodes.new("ShaderNodeAddShader")
+        nt.links.new(out.inputs["Surface"].links[0].from_socket, add.inputs[0])
+        nt.links.new(em.outputs[0], add.inputs[1])
+        nt.links.new(add.outputs[0], out.inputs["Surface"])
+        mat.cycles.emission_sampling = "NONE"
+        n_mats += 1
+    return {"materials": n_mats, "bulb": [round(v, 2) for v in at], "distance": round((aim - at).length, 3)}
+
+
 def apply_living(cfg, scene):
     """Living extras the legacy setup does not know. Returns a report dict."""
     f0 = cfg["frame0"]
@@ -114,7 +180,347 @@ def apply_living(cfg, scene):
         mid = w["a"][len(w["a"]) // 2]
         rep["weatherMid"] = {"rain": mid[0], "wetness": mid[1], "wind": mid[2:]}
     rep["staticSnapshots"] = {k: v["kept"] for k, v in (cfg.get("staticSnapshots") or {}).items()}
+    rep["mapLamp"] = add_map_lamp(cfg, scene)
     return rep
+
+
+# ---------------------------------------------------------------------------------- atmosphere (sky, mist, glow)
+# One air for the whole world, switched per shot by an "atmosphere" block in sandbox/blender/shots/<shot>.json.
+# Without the block a shot gets only the storm sky (sky.js), at the same picture brightness as in the harbour shot.
+
+SKY_EXPOSURE = 2.96  # exposure the sky radiance was balanced at
+
+
+def storm_sky(cfg):
+    """The dome is seen by the camera and by reflections; it neither lights nor shadows the street (the hemisphere
+    lights already stand for its diffuse light)."""
+    ob, mat = bpy.data.objects.get("sky.dome"), bpy.data.materials.get("sky.dome")
+    if ob is None or mat is None:
+        return None
+    ob.visible_diffuse = ob.visible_shadow = ob.visible_volume_scatter = ob.visible_transmission = False
+    gain = (cfg.get("atmosphere") or {}).get("sky", 1.0) * SKY_EXPOSURE / cfg["exposure"]
+    for n in mat.node_tree.nodes:
+        if n.type in ("EMISSION", "BACKGROUND"):
+            n.inputs["Strength"].default_value *= gain
+    return round(gain, 3)
+
+
+class Nodes:
+    """Small expression helper for shader node trees."""
+
+    def __init__(self, tree):
+        self.t = tree
+
+    def new(self, kind, **props):
+        n = self.t.nodes.new(kind)
+        for k, v in props.items():
+            setattr(n, k, v)
+        return n
+
+    def feed(self, sock, v):
+        if hasattr(v, "links") or hasattr(v, "is_output"):
+            self.t.links.new(v, sock)
+        else:
+            sock.default_value = v
+
+    def m(self, op, *a, clamp=False):
+        n = self.new("ShaderNodeMath", operation=op, use_clamp=clamp)
+        for i, v in enumerate(a):
+            self.feed(n.inputs[i], v)
+        return n.outputs[0]
+
+    def v(self, op, a, b):
+        n = self.new("ShaderNodeVectorMath", operation=op)
+        self.feed(n.inputs[0], a)
+        self.feed(n.inputs["Scale"] if op == "SCALE" else n.inputs[1], b)
+        return n.outputs[0]
+
+    def ramp(self, v, a, b, lo=0.0, hi=1.0):
+        n = self.new("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
+        for k, x in (("Value", v), ("From Min", a), ("From Max", b), ("To Min", lo), ("To Max", hi)):
+            self.feed(n.inputs[k], x)
+        return n.outputs["Result"]
+
+    def noise(self, vec, scale, detail=3.0):
+        n = self.new("ShaderNodeTexNoise")
+        self.feed(n.inputs["Vector"], vec)
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
+        return n.outputs[0]
+
+
+def mist_group(a):
+    """Analytic height mist along the ray that hit the surface (camera ray or reflection): no volume sampling noise.
+    air:  density * exp(-h/height) everywhere, thickened by rain shafts.
+    bank: the cloud that sits on the hills behind the city, from `bankFrom` metres north, broken into drifts."""
+    g = bpy.data.node_groups.new("Ember3dMist", "ShaderNodeTree")
+    g.interface.new_socket("Fac", in_out="OUTPUT", socket_type="NodeSocketFloat")
+    g.interface.new_socket("Color", in_out="OUTPUT", socket_type="NodeSocketColor")
+    N = Nodes(g)
+    m = N.m
+    geo, lp = N.new("ShaderNodeNewGeometry"), N.new("ShaderNodeLightPath")
+    P, L = geo.outputs["Position"], lp.outputs["Ray Length"]
+    O = N.v("ADD", P, N.v("SCALE", geo.outputs["Incoming"], L))
+    p, o = N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeSeparateXYZ")
+    N.feed(p.inputs[0], P)
+    N.feed(o.inputs[0], O)
+    hp, ho = m("MAXIMUM", p.outputs["Z"], 0.0), m("MAXIMUM", o.outputs["Z"], 0.0)
+
+    def mean_exp(h0, h1, H):  # mean of exp(-h/H) between two heights
+        d = m("SUBTRACT", h1, h0)
+        d = m("MULTIPLY", m("ADD", m("MULTIPLY", m("GREATER_THAN", d, 0.0), 2.0), -1.0), m("MAXIMUM", m("ABSOLUTE", d), 0.05))
+        e0, e1 = m("EXPONENT", m("DIVIDE", h0, -H)), m("EXPONENT", m("DIVIDE", m("ADD", h0, d), -H))
+        return m("DIVIDE", m("MULTIPLY", m("SUBTRACT", e0, e1), H), d)
+
+    # rain shafts: tall soft curtains, fixed in the world by the bearing they stand on
+    c = N.new("ShaderNodeCombineXYZ")
+    N.feed(c.inputs[0], m("DIVIDE", p.outputs["X"], m("MAXIMUM", L, 1.0)))
+    N.feed(c.inputs[1], m("MULTIPLY", m("DIVIDE", p.outputs["Z"], m("MAXIMUM", L, 1.0)), 0.18))
+    shafts = N.ramp(N.noise(c.outputs[0], 16.0, 3.0), 0.3, 0.7, 1 - a["shafts"], 1 + a["shafts"])
+    air = m("MULTIPLY", m("MULTIPLY", m("MULTIPLY", L, a["density"]), mean_exp(ho, hp, a["height"])), shafts)
+
+    t0 = m("DIVIDE", m("SUBTRACT", a["bankFrom"], o.outputs["Y"]), m("MAXIMUM", m("SUBTRACT", p.outputs["Y"], o.outputs["Y"]), 0.1))
+    t0 = m("MINIMUM", m("MAXIMUM", t0, 0.0), 1.0)
+    hin = m("ADD", ho, m("MULTIPLY", m("SUBTRACT", hp, ho), t0))
+    s = N.new("ShaderNodeMapping")
+    N.feed(s.inputs["Vector"], P)
+    s.inputs["Scale"].default_value = (0.0045, 0.0028, 0.016)
+    drift = N.ramp(N.noise(s.outputs[0], 1.0, 4.0), 0.34, 0.66, a["drift"][0], a["drift"][1])
+    bank = m("MULTIPLY", m("MULTIPLY", m("MULTIPLY", L, m("SUBTRACT", 1.0, t0)), a["bank"]), m("MULTIPLY", mean_exp(hin, hp, a["bankHeight"]), drift))
+    fac = m("SUBTRACT", 1.0, m("EXPONENT", m("MULTIPLY", m("ADD", air, bank), -1.0)))
+
+    mix = N.new("ShaderNodeMix", data_type="RGBA")
+    sock = {x.identifier: x for x in (*mix.inputs, *mix.outputs)}
+    N.feed(sock["Factor_Float"], N.ramp(hp, a["colorHeights"][0], a["colorHeights"][1]))
+    sock["A_Color"].default_value, sock["B_Color"].default_value = (*a["low"], 1), (*a["high"], 1)
+    # the open air over the water is darker than the bank, which the city lights from below
+    mix2 = N.new("ShaderNodeMix", data_type="RGBA")
+    sock2 = {x.identifier: x for x in (*mix2.inputs, *mix2.outputs)}
+    N.feed(sock2["Factor_Float"], m("DIVIDE", bank, m("MAXIMUM", m("ADD", air, bank), 1e-5)))
+    sock2["A_Color"].default_value = (*a["air"], 1)
+    N.feed(sock2["B_Color"], sock["Result_Color"])
+    color = sock2["Result_Color"]
+    # cloud that lies in the valleys between the ridges: thin sheets standing at fixed distances north, so each
+    # ridge behind one is veiled at that height and the one in front of it is not
+    for yc, hc, half, amount in a["layers"]:
+        t = m("DIVIDE", m("SUBTRACT", yc, o.outputs["Y"]), m("MAXIMUM", m("SUBTRACT", p.outputs["Y"], o.outputs["Y"]), 0.1))
+        behind = m("MULTIPLY", m("GREATER_THAN", t, 0.0), m("LESS_THAN", t, 1.0))
+        c2 = N.new("ShaderNodeCombineXYZ")
+        N.feed(c2.inputs[0], m("MULTIPLY", m("ADD", o.outputs["X"], m("MULTIPLY", m("SUBTRACT", p.outputs["X"], o.outputs["X"]), t)), 0.0055))
+        h = m("ADD", ho, m("MULTIPLY", m("SUBTRACT", hp, ho), t))
+        N.feed(c2.inputs[1], m("MULTIPLY", h, 0.03))
+        N.feed(c2.inputs[2], yc * 0.01)
+        wisp = N.noise(c2.outputs[0], 1.0, 5.0)
+        d = m("DIVIDE", m("ADD", m("SUBTRACT", h, hc), m("MULTIPLY", m("SUBTRACT", wisp, 0.5), half * 2.5)), half)
+        sheet = m("MULTIPLY", m("MULTIPLY", behind, m("EXPONENT", m("MULTIPLY", m("MULTIPLY", d, d), -1.0))), N.ramp(wisp, 0.35, 0.7, 0.25, 1.0))
+        k = m("MULTIPLY", sheet, amount, clamp=True)
+        veil = N.new("ShaderNodeMix", data_type="RGBA")
+        sv = {x.identifier: x for x in (*veil.inputs, *veil.outputs)}
+        # the colour stays premultiplied against the factor: new = old*fac*(1-k) + veil*k, over fac' = fac + k - fac*k
+        nf = m("SUBTRACT", m("ADD", fac, k), m("MULTIPLY", fac, k))
+        N.feed(sv["Factor_Float"], m("DIVIDE", k, m("MAXIMUM", nf, 1e-4), clamp=True))
+        N.feed(sv["A_Color"], color)
+        sv["B_Color"].default_value = (*a["veil"], 1)
+        color, fac = sv["Result_Color"], nf
+    out = N.new("NodeGroupOutput")
+    N.feed(out.inputs["Fac"], fac)
+    N.feed(out.inputs["Color"], color)
+    return g
+
+
+MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
+        "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0],
+        "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147]}
+
+
+def point_lamps(scene):
+    """Far lamps are smaller than a pixel: their mirror images are added to the water in closed form (glitter_paths), so a
+    few-sample render must not also hit them at random, which gives confetti instead of streaks."""
+    obs = [o for o in scene.objects if o.type == "MESH" and any(
+        s.material and s.material.name in (
+            "city.light.white", "city.light.amber", "city.light.red", "ferry.lamp", "ferry.lamp.lighter", "harbour.pole.lamp") for s in o.material_slots)]
+    for o in obs:
+        o.visible_glossy = False
+    # Lamps and saloons light their surroundings through real lights, so a bounce that finds one by chance is noise.
+    for o in scene.objects:
+        if o.type == "MESH" and any(s.material and s.material.name.startswith(
+                ("city.", "ferry.lamp", "ferry.saloon", "ferry.green", "harbour.pole.lamp")) for s in o.material_slots):
+            o.visible_diffuse = False
+    return len(obs)
+
+
+def glitter_paths(cfg, scene):
+    """Streaks of the far-shore lamps on the water, always running from the lamp toward the eye: the formula of
+    addGlitter in src/living/district/harbour.js. Lamps come with the water object as glTF extras."""
+    ob = bpy.data.objects.get("harbour.water")
+    if ob is None or "lamps" not in ob or not ob.material_slots:
+        return 0
+    flat = [float(v) for v in ob["lamps"]]
+    lamps = [flat[i:i + 6] for i in range(0, len(flat), 6)]
+    mat = ob.material_slots[0].material
+    out, lk = setup_scene.surface_link(mat)
+    N = Nodes(mat.node_tree)
+    m = N.m
+    geo, p, c = N.new("ShaderNodeNewGeometry"), N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeSeparateXYZ")
+    N.feed(p.inputs[0], geo.outputs["Position"])
+    eye = N.new("ShaderNodeCombineXYZ", name="GlitterEye")
+    time_ = N.new("ShaderNodeValue", name="GlitterTime")
+    N.feed(c.inputs[0], eye.outputs[0])
+    f0, f1 = cfg["frame0"], cfg["frame1"]
+    for f in range(f0, f1 + 1):
+        scene.frame_set(f)
+        for i, v in enumerate(scene.camera.matrix_world.translation):
+            eye.inputs[i].default_value = v
+            eye.inputs[i].keyframe_insert("default_value", frame=f)
+        time_.outputs[0].default_value = f / cfg["fps"]
+        time_.outputs[0].keyframe_insert("default_value", frame=f)
+    scene.frame_set(f0)
+    ax, ay = m("SUBTRACT", p.outputs["X"], c.outputs["X"]), m("SUBTRACT", p.outputs["Y"], c.outputs["Y"])
+    d = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", ax, ax), m("MULTIPLY", ay, ay))), 1.0)
+    row = m("LOGARITHM", d, math.e)
+    side = m("DIVIDE", ax, d)
+    q = N.new("ShaderNodeCombineXYZ")
+    N.feed(q.inputs[0], m("MULTIPLY", side, 26.0))
+    N.feed(q.inputs[1], m("MULTIPLY", row, 34.0))
+    N.feed(q.inputs[2], m("MULTIPLY", time_.outputs[0], 1.3))
+    facets = N.noise(q.outputs[0], 1.0, 3.0)                       # wave faces that happen to mirror the lamp
+    brk = N.ramp(facets, 0.44, 0.66)
+    wob = m("MULTIPLY", m("SUBTRACT", N.noise(q.outputs[0], 0.45, 1.0), 0.5), 0.034)
+    total = None
+    for x, z, r, g, b, k in lamps:
+        bx, by = m("SUBTRACT", x, c.outputs["X"]), m("SUBTRACT", -z, c.outputs["Y"])
+        L = m("SQRT", m("ADD", m("MULTIPLY", bx, bx), m("MULTIPLY", by, by)))
+        off = m("ADD", m("DIVIDE", m("SUBTRACT", m("MULTIPLY", bx, ay), m("MULTIPLY", by, ax)), m("MULTIPLY", L, d)), wob)
+        core = m("EXPONENT", m("MULTIPLY", m("MULTIPLY", off, off), -1 / 0.00005))
+        amp = m("MULTIPLY", core, m("MULTIPLY", brk, m("POWER", m("MINIMUM", m("DIVIDE", d, L), 1.0), 1.2)))
+        sc = N.new("ShaderNodeVectorMath", operation="SCALE")
+        sc.inputs[0].default_value = (r * k, g * k, b * k)
+        N.feed(sc.inputs["Scale"], amp)
+        total = sc.outputs[0] if total is None else N.v("ADD", total, sc.outputs[0])
+    total = N.v("ADD", total, ferry_shine(cfg, scene, N, p, c, facets))
+    em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
+    N.feed(em.inputs["Color"], total)
+    src = lk.from_socket
+    N.feed(add.inputs[0], src)
+    N.feed(add.inputs[1], em.outputs[0])
+    N.feed(out.inputs["Surface"], add.outputs[0])
+    return len(lamps)
+
+
+def ferry_shine(cfg, scene, N, p, eye, facets):
+    """The ferry's lit decks in the ripples between it and the viewer: a broken warm patch that moves with the hull.
+    Ripple normals in a few-sample render are too coarse to find the windows by themselves."""
+    ob = bpy.data.objects.get("ferry.model")
+    m = N.m
+    at, ahead = N.new("ShaderNodeCombineXYZ", name="FerryAt"), N.new("ShaderNodeCombineXYZ", name="FerryAhead")
+    if ob is None:
+        return at.outputs[0]
+    for f in range(cfg["frame0"], cfg["frame1"] + 1):
+        scene.frame_set(f)
+        mw = ob.matrix_world
+        fwd = mw.col[0].xyz.normalized()
+        for node, v in ((at, mw.translation), (ahead, fwd)):
+            for i in range(3):
+                node.inputs[i].default_value = v[i]
+                node.inputs[i].keyframe_insert("default_value", frame=f)
+    scene.frame_set(cfg["frame0"])
+    a, h = N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeSeparateXYZ")
+    N.feed(a.inputs[0], at.outputs[0])
+    N.feed(h.inputs[0], ahead.outputs[0])
+    tx, ty = m("SUBTRACT", eye.outputs["X"], a.outputs["X"]), m("SUBTRACT", eye.outputs["Y"], a.outputs["Y"])
+    tl = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", tx, tx), m("MULTIPLY", ty, ty))), 1.0)
+    rx, ry = m("SUBTRACT", p.outputs["X"], a.outputs["X"]), m("SUBTRACT", p.outputs["Y"], a.outputs["Y"])
+    toward = m("DIVIDE", m("ADD", m("MULTIPLY", rx, tx), m("MULTIPLY", ry, ty)), tl)          # metres toward the eye
+    along = m("ADD", m("MULTIPLY", rx, h.outputs["X"]), m("MULTIPLY", ry, h.outputs["Y"]))   # metres along the hull
+    near = m("MULTIPLY", N.ramp(toward, 3.0, 8.0), m("SUBTRACT", 1.0, N.ramp(toward, 10.0, 34.0)))
+    across = m("SUBTRACT", 1.0, N.ramp(m("ABSOLUTE", along), 9.0, 19.0))
+    amp = m("MULTIPLY", m("MULTIPLY", near, across), N.ramp(facets, 0.40, 0.68))
+    sc = N.new("ShaderNodeVectorMath", operation="SCALE")
+    sc.inputs[0].default_value = (0.11, 0.095, 0.07)
+    N.feed(sc.inputs["Scale"], amp)
+    return sc.outputs[0]
+
+
+def atmosphere(cfg, scene):
+    rep = {"sky": storm_sky(cfg), "pointLamps": point_lamps(scene), "glitter": glitter_paths(cfg, scene)}
+    a = cfg.get("atmosphere")
+    if not a:
+        return rep
+    if a.get("mist") is not None:  # replaces the page's linear fog: set "fog": null beside it
+        group = mist_group({**MIST, **a["mist"]})
+        rep["misted"] = sum(bool(setup_scene.add_fog(mat, group)) for mat in bpy.data.materials
+                            if mat.use_nodes and mat.name != "sky.dome")
+    if a.get("clamp"):  # a mirrored window caught by one sample in four is confetti, not light
+        scene.cycles.sample_clamp_indirect = a["clamp"]
+    if a.get("glow"):
+        rep["glow"] = light_halos(scene, a["glow"])
+    return rep
+
+
+def light_halos(scene, g):
+    """Wet air scatters each lamp into a soft halo. Done on scene-linear light, before the tone map."""
+    tree = scene.node_tree
+    rl = next(n for n in tree.nodes if n.type == "R_LAYERS")
+    glare = tree.nodes.new("CompositorNodeGlare")
+    glare.glare_type, glare.quality = "FOG_GLOW", "HIGH"
+    glare.threshold, glare.size, glare.mix = g.get("threshold", 0.25), g.get("size", 6), g.get("mix", -0.6)
+    dst = [lk.to_socket for lk in rl.outputs["Image"].links]
+    tree.links.new(rl.outputs["Image"], glare.inputs[0])
+    for d in dst:
+        tree.links.new(glare.outputs[0], d)
+    return g
+
+
+def wet_road():
+    """Rain on the carriageway: standing water in patches, ripple bumps, worn and mottled paint."""
+    for mat in bpy.data.materials:
+        base = mat.name.split(".")[0]
+        if base not in ("asphalt", "zebra") or principled(mat) is None:
+            continue
+        nt, p = mat.node_tree, principled(mat)
+        pos = nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+
+        def noise(scale, detail=4.0, rough=0.6):
+            n = nt.nodes.new("ShaderNodeTexNoise")
+            n.inputs["Scale"].default_value = scale
+            n.inputs["Detail"].default_value = detail
+            n.inputs["Roughness"].default_value = rough
+            nt.links.new(pos, n.inputs["Vector"])
+            return n.outputs["Fac"]
+
+        def remap(sock, a, b, c, d):
+            m = nt.nodes.new("ShaderNodeMapRange")
+            m.clamp = True
+            for k, v in zip((1, 2, 3, 4), (a, b, c, d)):
+                m.inputs[k].default_value = v
+            nt.links.new(sock, m.inputs[0])
+            return m.outputs[0]
+
+        def times(a, b):
+            m = nt.nodes.new("ShaderNodeMix")
+            m.data_type, m.blend_type = "RGBA", "MULTIPLY"
+            m.inputs[0].default_value = 1.0
+            for sock, v in ((m.inputs[6], a), (m.inputs[7], b)):
+                if hasattr(v, "is_output"):
+                    nt.links.new(v, sock)
+                else:
+                    sock.default_value = v
+            return m.outputs[2]
+
+        water = remap(noise(0.9, 5.0, 0.65), 0.46, 0.56, 0.0, 1.0)
+        bc = p.inputs["Base Color"]
+        col = bc.links[0].from_socket if bc.is_linked else tuple(bc.default_value)
+        col = times(col, remap(noise(7.0, 6.0, 0.75), 0.3, 0.7, 0.45, 1.5))  # grain and scuffs
+        col = times(col, remap(water, 0.0, 1.0, 1.0, 0.55))                 # water darkens what it covers
+        for link in list(bc.links):
+            nt.links.remove(link) if link.from_socket != col else None
+        nt.links.new(col, bc)
+        nt.links.new(remap(water, 0.0, 1.0, 0.5, 0.24), p.inputs["Roughness"])
+        p.inputs["Metallic"].default_value = 0.0
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.12
+        bump.inputs["Distance"].default_value = 0.012
+        nt.links.new(noise(16.0, 3.0), bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
 
 
 def cull_backfaces():
@@ -185,6 +591,8 @@ def main():
     t = time.time()
     scene, cfg = setup_scene.setup(glb)
     rep = apply_living(cfg, scene)
+    rep["atmosphere"] = atmosphere(cfg, scene)
+    wet_road()
     rep["rainParts"] = rain.setup(scene, cfg)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
