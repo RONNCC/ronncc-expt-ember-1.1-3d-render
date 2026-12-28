@@ -21,6 +21,7 @@ export const STREET_GLSL = `
           vec3 y = abs(f.y - vec3(0.2, 0.5, 0.8)), x = abs(f.x - vec3(0.24, 0.5, 0.76)); vec2 in_ = step(vec2(0.13), f) * step(f, vec2(0.87));
           vec3 p = a * (1.0 - smoothstep(0.035, 0.075, y)), q = b * (1.0 - smoothstep(0.035, 0.08, x)); float s = max(max(p.x, max(p.y, p.z)), max(q.x, max(q.y, q.z))) * in_.x * in_.y;
           c *= mix(0.34, 0.07 + 0.95 * s, close); } }
+      c = mix(c, vec3(0.045, 0.050, 0.050), 0.65 * smoothstep(48.0, 100.0, D)); // far down the road the walls melt into the haze: what hangs on them goes with them, or it would float there by itself
     } else `;
 // The windows of far-walk.js, near enough to tell: curtains, blinds, sills, no flat white; walls painted flat by flat, rain down them.
 export const NEAR_WALL_GLSL = `
