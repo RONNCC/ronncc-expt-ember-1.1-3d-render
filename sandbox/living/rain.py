@@ -125,6 +125,8 @@ def world(ob):
 @persistent
 def _on_frame(scene, depsgraph=None):
     global _dg
+    if scene.camera is None:  # a cloth simulation in a scene of its own
+        return
     _dg = depsgraph
     for u in _updates:
         u(scene.frame_current)

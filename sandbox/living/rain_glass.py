@@ -781,6 +781,8 @@ def setup(scene, cfg):
 
     @persistent
     def after(sc, dg=None):  # after the frame change: camera and pane are where they belong
+        if sc.camera is None:  # a cloth simulation in a scene of its own
+            return
         dg = dg or bpy.context.evaluated_depsgraph_get()
         f = sc.frame_current
         wet = rain.weather(cfg, f)[1]
