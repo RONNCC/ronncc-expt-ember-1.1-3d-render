@@ -10,17 +10,17 @@ import look
 
 # kind: roughness, specular, subsurface | wrinkles, weave, strands | sheen, coat, wetness
 KINDS = [
-    ((0.52, 0.40, 0.16), (0.00, 0.22, 0.0), (0.05, 0.08, 0.0)),   # skin
+    ((0.56, 0.32, 0.14), (0.00, 0.22, 0.0), (0.05, 0.03, 0.0)),   # skin
     ((0.06, 0.60, 0.00), (0.00, 0.00, 0.0), (0.00, 0.90, 0.0)),   # eye
-    ((0.38, 0.55, 0.00), (0.00, 0.00, 1.0), (0.10, 0.10, 0.2)),   # hair
-    ((0.78, 0.35, 0.00), (0.55, 0.60, 0.0), (0.30, 0.00, 0.8)),   # cloth
-    ((0.88, 0.25, 0.00), (0.25, 1.00, 0.0), (0.50, 0.00, 0.5)),   # knit
-    ((0.80, 0.30, 0.00), (0.65, 0.80, 0.0), (0.20, 0.00, 0.9)),   # denim
-    ((0.42, 0.50, 0.00), (0.90, 0.15, 0.0), (0.05, 0.25, 0.7)),   # shiny
+    ((0.48, 0.16, 0.00), (0.00, 0.00, 1.0), (0.00, 0.00, 0.0)),   # hair
+    ((0.90, 0.22, 0.00), (0.18, 0.45, 0.0), (0.15, 0.00, 0.7)),   # cloth
+    ((0.95, 0.15, 0.00), (0.10, 1.00, 0.0), (0.45, 0.00, 0.4)),   # knit
+    ((0.90, 0.20, 0.00), (0.30, 1.00, 0.0), (0.12, 0.00, 0.8)),   # denim
+    ((0.56, 0.32, 0.00), (0.40, 0.25, 0.0), (0.05, 0.06, 0.6)),   # shiny
     ((0.30, 0.55, 0.00), (0.12, 0.25, 0.0), (0.00, 0.45, 0.2)),   # leather
     ((0.55, 0.40, 0.00), (0.00, 0.10, 0.0), (0.00, 0.10, 0.2)),   # sole
     ((0.30, 0.80, 0.00), (0.00, 0.00, 0.0), (0.00, 0.00, 0.0)),   # metal
-    ((0.50, 0.45, 0.00), (0.75, 0.20, 0.0), (0.10, 0.15, 0.7)),   # quilt
+    ((0.62, 0.30, 0.00), (0.40, 0.30, 0.0), (0.10, 0.04, 0.6)),   # quilt
     ((0.90, 0.10, 0.00), (0.20, 0.20, 0.0), (0.00, 0.00, 0.0)),   # lining
     ((0.50, 0.40, 0.00), (0.00, 0.25, 0.0), (0.35, 0.00, 0.3)),   # tights
 ]
@@ -97,6 +97,22 @@ def people(mat):
     dist = t.node("ShaderNodeCameraData").outputs["View Distance"]
     close = t.ramp(dist, 2.5, 9.0, 1.0, 0.0)
 
+    # ---- hair cards: strands cut out of each card, thin at the hairline and at the tips (second uv, see hair.py)
+    su = t.node("ShaderNodeSeparateXYZ", {0: t.node("ShaderNodeUVMap", uv_map="UVMap.001").outputs[0]})
+    sx, sy = su.outputs[0], t.math("SUBTRACT", 1.0, su.outputs[1])  # Blender's glTF import turns v upside down
+    lay = t.node("ShaderNodeCombineXYZ", {0: t.math("MULTIPLY", sx, 150.0), 1: t.math("ADD", t.math("MULTIPLY", sy, 1.3), t.math("MULTIPLY", t.math("FLOOR", t.math("MULTIPLY", sx, 8.0)), 7.3))})
+    st = t.ramp(t.node("ShaderNodeTexNoise", {"Vector": lay.outputs[0], "Scale": 1.0, "Detail": 1.0, "Roughness": 0.6}, noise_dimensions="2D").outputs[0], 0.26, 0.74)
+    e = t.math("ABSOLUTE", t.math("SUBTRACT", t.math("MULTIPLY", t.math("FRACT", t.math("MULTIPLY", sx, 8.0)), 2.0), 1.0))
+    thr = t.math("ADD", t.math("ADD", 0.10, t.math("MULTIPLY", t.math("POWER", sy, 2.2), 0.78)),
+                 t.math("ADD", t.math("MULTIPLY", t.math("POWER", e, 3.0), 0.45), t.ramp(sy, 0.02, 0.14, 0.35, 0.0)))
+    is_card = t.math("MULTIPLY", t.math("GREATER_THAN", sy, 0.01), t.math("LESS_THAN", sy, 0.9999))  # a mesh without that uv reads 0, so 1 here
+    gap = t.math("MULTIPLY", is_card, t.math("LESS_THAN", st, thr))
+    out = next(n for n in mat.node_tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output)
+    if out.inputs[0].links:
+        solid = out.inputs[0].links[0].from_socket
+        cut = t.node("ShaderNodeMixShader", {0: gap, 1: solid, 2: t.node("ShaderNodeBsdfTransparent").outputs[0]})
+        mat.node_tree.links.new(cut.outputs[0], out.inputs[0])
+
     # ---- relief
     wr = t.noise(t.scaled(at, (1.0, 1.0, 0.45)), 8.5, 1.5, 0.45, 0.5)
     ridge = t.math("SMOOTH_MIN", t.math("ABSOLUTE", t.math("SUBTRACT", wr, 0.5)), 0.10, 0.06)  # creases between soft swells
@@ -109,6 +125,7 @@ def people(mat):
     h2 = t.math("MULTIPLY", t.math("MULTIPLY", fine, weave), t.math("MULTIPLY", close, 0.0011))
     hair = t.noise(t.scaled(at, (1.0, 1.0, 0.09)), 330.0, 2.0, 0.6)
     h3 = t.math("MULTIPLY", t.math("MULTIPLY", hair, strand), t.math("MULTIPLY", t.ramp(dist, 3.0, 14.0, 1.0, 0.25), 0.0052))
+    h3 = t.math("ADD", t.math("MULTIPLY", h3, t.math("SUBTRACT", 1.0, is_card)), t.math("MULTIPLY", t.math("MULTIPLY", st, is_card), 0.0012))
     height = t.math("ADD", t.math("ADD", h1, h2), h3)
     old = p.inputs["Normal"].links[0].from_socket if p.inputs["Normal"].links else None
     bump = t.node("ShaderNodeBump", {"Height": height, "Strength": 0.85, "Distance": 1.0})
@@ -121,14 +138,16 @@ def people(mat):
     # ---- colour: rain on shoulders, thighs and hems; blood under the skin; hair broken into strands
     drip = t.noise(t.scaled(at, (1.0, 1.0, 0.30)), 9.0, 3.0, 0.6)
     top = t.ramp(t.math("ADD", up, t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 1.5)), 0.05, 0.75)
+    top = t.math("MULTIPLY", top, t.math("SUBTRACT", 1.0, t.math("MULTIPLY", t.math("SUBTRACT", 1.0, is_card), t.math("MULTIPLY", sx, 0.9))))  # dry under an umbrella
     low = t.ramp(t.math("ADD", xyz.outputs[2], t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 0.35)), 0.10, 0.34, 1.0, 0.0)
     wet = t.math("MULTIPLY", t.math("MAXIMUM", top, t.math("MULTIPLY", low, 0.8)), wetc, clamp=True)
     col = t.tone(base, wet, (0.46, 0.48, 0.52, 1))
     is_skin = t.math("LESS_THAN", uv, 0.5 / 16)
     patch = t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 42.0, 3.0), 0.40, 0.75))
     col = t.tone(col, patch, (1.0, 0.91, 0.89, 1))
-    col = t.tone(col, is_skin, (0.95, 0.80, 0.69, 1))
+    col = t.tone(col, is_skin, (0.98, 0.87, 0.78, 1))
     col = t.tone(col, t.math("MULTIPLY", strand, t.ramp(hair, 0.62, 0.35)), (0.45, 0.42, 0.40, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_card, t.ramp(st, 0.75, 0.25)), (0.50, 0.48, 0.46, 1))
     fibre = t.math("MULTIPLY", weave, t.math("MULTIPLY", close, t.ramp(t.noise(at, 260.0, 2.0), 0.45, 0.65)))
     col = t.tone(col, t.math("MULTIPLY", fibre, t.math("SUBTRACT", 1.0, is_skin)), (0.80, 0.80, 0.80, 1))
     look.feed(mat, "Base Color", col)

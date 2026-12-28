@@ -39,6 +39,18 @@ def reduce_bone(n):
     return "head"
 
 
+def rot(axis, a):
+    x, y, z = G.unit(axis)
+    K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+
+
+def between(a, b):
+    c = np.cross(a, b)
+    n = np.linalg.norm(c)
+    return np.eye(3) if n < 1e-9 else rot(c / n, np.arctan2(n, a @ b))
+
+
 class Base:
     def __init__(self, data):
         self.dir = data
@@ -60,6 +72,14 @@ class Base:
             for i, w in pairs:
                 W[i, j] += w
         self.W = W / np.maximum(W.sum(1, keepdims=True), 1e-9)
+        self.finger = {}  # (side, finger 2..5, segment 1..3): weights of that segment and all beyond it, joint vertices
+        for s in "LR":
+            for k in (2, 3, 4, 5):
+                w = np.zeros(len(V))
+                for seg in (3, 2, 1):
+                    for i, x in wts[f"finger{k}-{seg}.{s}"]:
+                        w[i] += x
+                    self.finger[s, k, seg] = (w.copy(), rig["joints"][rig["bones"][f"finger{k}-{seg}.{s}"]["head"]])
         self.joints = {}
         first = {"hips": ["spine05"], "spine": ["spine03"], "chest": ["spine02"], "neck": ["neck01"], "head": ["head"]}
         for s in "LR":
@@ -124,10 +144,52 @@ class Body:
         self.rest = {}
         for b, src in base.joints.items():
             self.rest[b] = np.mean([V[i].mean(0) for i in src], axis=0)
+        self.relax(p.get("arms", 23))
         for b in ("skirtF", "skirtB"):
             self.rest[b] = (self.rest["thighL"] + self.rest["thighR"]) / 2
         self.H = self.V[:, 1].max()
+        self.N = G.normals(self.V, self.T)
         self.near = G.Near(self.V)
+
+    def relax(self, deg):
+        """New rest pose: arms hanging `deg` from the vertical with a soft elbow, fingers curled in a cascade. Clothes are
+        then cut on hanging arms, so sleeves and shoulders fall as they do on a walking person."""
+        r, W, A = self.rest, self.W, self.all
+        for s, sx in (("L", 1), ("R", -1)):
+            f = G.unit(r["curlA" + s] - r["hand" + s])
+            t = r["thumb" + s] - r["hand" + s]
+            t = G.unit(t - f * (t @ f))
+            for k, c in ((2, 0.02), (3, 0.13), (4, 0.24), (5, 0.36)):
+                for seg, more in ((1, 1.0), (2, 0.8), (3, 0.5)):
+                    w, jv = self.base.finger[s, k, seg]
+                    o = A[jv].mean(0)
+                    A = A + ((A - o) @ rot(t * -sx, c * more).T + o - A) * w[:, None]
+        V = A[self.idx].copy()
+
+        def turn(names, o, M):
+            nonlocal V, A
+            for X, WW in ((0, W), (1, self.W_all)):
+                w = sum(WW[:, J[n]] for n in names)
+                P = V if X == 0 else A
+                P = P + ((P - o) @ M.T + o - P) * w[:, None]
+                if X == 0:
+                    V = P
+                else:
+                    A = P
+            for n in names:
+                r[n] = M @ (r[n] - o) + o
+        for s, sx in (("L", 1), ("R", -1)):
+            hand = ["hand" + s, "curlA" + s, "curlB" + s, "thumb" + s]
+            arm = ["uarm" + s, "farm" + s] + hand
+            a = np.radians(deg)
+            for goal, o_, c_, grp, bend in (((sx * np.sin(a), -np.cos(a), 0.05), "uarm", "farm", arm, 0.0),
+                                            ((sx * np.sin(a) * 0.45, -np.cos(a), 0.26), "farm", "hand", ["farm" + s] + hand, 0.0)):
+                o = r[o_ + s].copy()
+                if o_ == "uarm":  # the collar bone comes down a little with the arm
+                    turn(["clav" + s] + arm, r["clav" + s].copy(), rot((0, 0, 1), -sx * 0.05))
+                    o = r["uarm" + s].copy()
+                turn(grp, o, between(G.unit(r[c_ + s] - o), G.unit(goal)))
+        self.all, self.V = A, V
 
     def w(self, *names, W=None):
         W = self.W if W is None else W
