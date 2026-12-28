@@ -23,7 +23,10 @@ export const HANG = [
   ['酒家', '#ff1c10', '#5a0805', '#1c0302'], ['燒臘', '#ff2a14', '#560a04', '#1a0302'], ['新華理髮', '#ff1a12', '#640806', '#200303'], ['涼茶', '#18f0b0', '#053a30', '#02110e'],
   ['藥行', '#07603a', null, '#e2f6ee'], ['金行', '#ffb02a', '#3a1c04', '#120802'], ['明興電器', '#28dcf2', '#053440', '#021014'], ['麵家', '#ff2616', '#580905', '#1a0302'],
   ['押店', '#22f0b4', '#053a2e', '#02110d'], ['萬興茶樓', '#1cf0a8', '#04382c', '#02110d'], ['永安藥房', '#086a40', null, '#e0f6f0'], ['海景旅館', '#ff1c12', '#660806', '#220303'],
-  ['海景酒家', '#ff1a10', '#7c0a06', '#300403'], ['萬興酒樓', '#ff2012', '#780a05', '#2c0403'], ['新華旅館', '#ff1810', '#7c0906', '#2e0403']];
+  ['海景酒家', '#ff1a10', '#3e0503', '#120201'], ['萬興酒樓', '#ff3a14', '#3a0803', '#120301'], ['新華旅館', '#ff1428', '#3c0308', '#120103']];
+// the English line at the foot of a hanging sign (places we made up), and which of them have a border of bulbs in place of the tube
+const ENGLISH = { 4: 'DISPENSARY', 5: 'KAM HONG|GOLDSMITH', 9: 'MAN HING|TEA HOUSE', 10: 'WING ON|DISPENSARY', 11: 'SEA VIEW|HOTEL', 12: 'SEA VIEW|RESTAURANT', 13: 'MAN HING|DINING HALL', 14: 'SUN WAH|HOTEL' };
+export const hangStep = (i) => (ENGLISH[i] ? 530 : 600), BULBS = new Set([5, 9, 13]); // hangStep: how much of the 640 the big letters have
 
 function drawLit(BOARDS, rngOf) {
   return (c) => {
@@ -50,7 +53,7 @@ function drawLit(BOARDS, rngOf) {
           c.fillStyle = ground; c.fillRect(0, 0, w, h); c.strokeStyle = inkL; c.lineWidth = 3; c.strokeRect(9, 9, w - 18, h - 18);
           c.fillStyle = inkL; c.font = `700 76px ${CJK}`; [...name].forEach((ch, k) => c.fillText(ch, along(w, k), h * 0.42)); c.font = '700 21px Georgia,serif'; c.fillText(sub.split('').join(' '), w / 2, h * 0.83);
           // plastic lit from behind by a row of tubes: brighter along them, darker at the joints and rims, one a little tired
-          c.globalCompositeOperation = 'multiply'; c.fillStyle = grad(0, 0, 0, h, [[0, '#8f8f8f'], [0.14, '#d8d8d8'], [0.42, '#fff'], [0.66, '#fbfbfb'], [0.88, '#cfcfcf'], [1, '#868686']]); c.fillRect(0, 0, w, h);
+          c.globalCompositeOperation = 'multiply'; c.fillStyle = grad(0, 0, 0, h, [[0, '#a8a8a8'], [0.1, '#e8e8e8'], [0.3, '#fff'], [0.72, '#fff'], [0.92, '#e2e2e2'], [1, '#9c9c9c']]); c.fillRect(0, 0, w, h);
           for (let k = 0; k <= 4; k++) { const q = (w * k) / 4; c.fillStyle = grad(q - 40, 0, q + 40, 0, [[0, '#fff'], [0.5, k % 4 ? '#d2cec6' : '#8c8880'], [1, '#fff']]); c.fillRect(q - 40, 0, 80, h); }
           if (i % 3 === 1) { const q = (w * (0.5 + Math.floor(r() * 4))) / 4; c.fillStyle = grad(q - w / 8, 0, q + w / 8, 0, [[0, '#fff'], [0.25, '#b9b2a6'], [0.75, '#b0a89c'], [1, '#fff']]); c.fillRect(q - w / 8, 0, w / 4, h); }
           c.globalCompositeOperation = 'source-over'; drips(w, h, 34, 0.24);
@@ -63,15 +66,16 @@ function drawLit(BOARDS, rngOf) {
       });
     });
     HANG.forEach(([text, col, mid, rim], i) => cell(LIT.blade(i), 160, 640, (w, h) => {
-      const step = (h - 40) / text.length, px = Math.min(w * 0.76, step * 0.86);
+      const english = () => (ENGLISH[i] ?? '').split('|').forEach((s, k, a) => { c.save(); c.font = '700 25px Georgia,serif'; c.fillStyle = mid ? '#ffeeda' : col; if (mid) { c.shadowColor = col; c.shadowBlur = 7; } c.fillText(s, w / 2, 582 + (k - (a.length - 1) / 2) * 27, w - (BULBS.has(i) ? 48 : 34)); c.restore(); });
+      const step = hangStep(i) / text.length, px = Math.min(w * 0.76, step * 0.86);
       if (mid) { // sheet metal under the tubes: strongest round the letters, dark at the rim and between the tins
         c.fillStyle = rim; c.fillRect(0, 0, w, h);
         [...text].forEach((_, k) => { const y = 20 + step * (k + 0.5); c.save(); c.translate(w / 2, y); c.scale(1, step / w); c.fillStyle = glow(0, 0, w * 0.72, [[0, mid], [0.55, mid], [1, `${mid}00`]]); c.fillRect(-w / 2, -w * 0.72, w, w * 1.44); c.restore(); });
-        c.save(); c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 24; c.globalAlpha = 0.75; c.lineWidth = 4; c.strokeRect(6, 6, w - 12, h - 12); c.restore();
-        [...text].forEach((ch, k) => { const y = 20 + step * (k + 0.5); c.save(); c.font = `700 ${px}px ${CJK}`; c.fillStyle = c.strokeStyle = c.shadowColor = col; c.globalAlpha = 0.2; c.fillText(ch, w / 2, y); for (const [b, a] of [[px * 0.4, 0.35], [px * 0.16, 0.4]]) { c.shadowBlur = b; c.globalAlpha = a; c.lineWidth = px * 0.03; c.strokeText(ch, w / 2, y); } c.restore(); });
+        c.save(); c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 10; c.globalAlpha = 0.6; c.lineWidth = 3; if (!BULBS.has(i)) c.strokeRect(6, 6, w - 12, h - 12); c.restore();
+        [...text].forEach((ch, k) => { const y = 20 + step * (k + 0.5); c.save(); c.font = `700 ${px}px ${CJK}`; c.fillStyle = c.strokeStyle = c.shadowColor = col; c.globalAlpha = 0.2; c.fillText(ch, w / 2, y); for (const [b, a] of [[px * 0.2, 0.3], [px * 0.07, 0.5]]) { c.shadowBlur = b; c.globalAlpha = a; c.lineWidth = px * 0.03; c.strokeText(ch, w / 2, y); } c.restore(); }); english();
         for (let k = 1; k < 4; k++) { c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(0, (h * k) / 4, w, 2); } drips(w, h, 26, 0.3, '20,6,4');
       } else { // light box
-        c.fillStyle = rim; c.fillRect(0, 0, w, h); c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = col; c.font = `700 ${px}px ${CJK}`; [...text].forEach((ch, k) => c.fillText(ch, w / 2, 20 + step * (k + 0.5)));
+        c.fillStyle = rim; c.fillRect(0, 0, w, h); c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = col; c.font = `700 ${px}px ${CJK}`; [...text].forEach((ch, k) => c.fillText(ch, w / 2, 20 + step * (k + 0.5))); english();
         c.globalCompositeOperation = 'multiply'; c.fillStyle = grad(0, 0, w, 0, [[0, '#9a9a98'], [0.25, '#fff'], [0.75, '#fff'], [1, '#9a9a98']]); c.fillRect(0, 0, w, h); for (let k = 0; k <= 4; k++) { const y = (h * k) / 4; c.fillStyle = grad(0, y - 34, 0, y + 34, [[0, '#fff'], [0.5, '#b4b2aa'], [1, '#fff']]); c.fillRect(0, y - 34, w, 68); }
         c.globalCompositeOperation = 'source-over'; drips(w, h, 22, 0.24);
       }
@@ -147,8 +151,8 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     const f = d + t / 2 + 0.004, a = w / 2 - 0.035, b = h / 2 - 0.035, P = [[u - a, y - b, f], [u + a, y - b, f], [u + a, y + b, f], [u - a, y + b, f]];
     box(M.metal, u, y, d, w, h, t, lit ? C('#454a48') : C('#2a2a28'), { ch: 0.02, back: true });
     if (lit) {
-      const [kind] = STYLE[q], c = throws(q), k = 0.9 + 0.25 * hash(u, 1), v = kind === 'box' ? 1.15 * k : kind === 'red' ? 1.75 * k : 1.7 * k; quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
-      halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.55, scale(c, kind === 'box' ? 0.07 : 0.13)); card([u, y + 0.35, 0.035], [w * 0.62, 0, 0], [0, 1.35, 0], scale(c, kind === 'box' ? 0.05 : 0.085)); // on the wall over it
+      const [kind] = STYLE[q], c = throws(q), k = 0.9 + 0.25 * hash(u, 1), v = kind === 'box' ? 2.15 * (0.95 + 0.4 * (k - 0.9)) : kind === 'red' ? 1.75 * k : 1.7 * k; quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
+      halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.17, scale(c, kind === 'box' ? 0.12 : 0.24)); halo([u, y, f - 0.03], [1, 0, 0], [0, 1, 0], w, h, 0.62, scale(c, kind === 'box' ? 0.022 : 0.035)); card([u, y + 0.35, 0.035], [w * 0.62, 0, 0], [0, 1.2, 0], scale(c, kind === 'box' ? 0.03 : 0.036)); // close about the sign, faint further out, a little on the wall over it
       lamp(u, y, f + 0.05, [0, 1], [w * 0.36, 0], scale(c, w * h * (kind === 'box' ? 1.5 : 3)), 0.32);
     } else {
       const L = [-0.28, 0.28].map((s) => u + w * s), sh = (x, v) => { let k = 0.05; for (const l of L) k += 0.16 / (((x - l) / 0.7) ** 2 + ((y + 0.42 - v) / 0.5) ** 2 + 0.12); return [k, k * 0.74, k * 0.46]; };
@@ -159,12 +163,12 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
   }
   // face of a hanging sign: picture, and the light it gives. x: +1 or -1, the side it looks to
   function blade(i, u, y, d0, d1, h) {
-    const [, col, mid] = HANG[i], c = mid ? C(col) : WHITE, big = i > 11, m = mid ? (big ? 0.95 : 0.7) : 0.5, w = d1 - d0;
-    halo([u, y, (d0 + d1) / 2], [0, 0, 1], [0, 1, 0], w, h, m, scale(c, mid ? 0.15 : 0.07)); // in its own plane, seen from both sides
-    card([u, y, 0.03], [mid ? 1.7 : 1.2, 0, 0], [0, h * 0.62 + 0.7, 0], scale(c, mid ? 0.13 : 0.06)); // on the wall
+    const [, col, mid] = HANG[i], c = mid ? C(col) : WHITE, big = i > 11, m = mid ? (big ? 1.25 : 0.95) : 0.7, w = d1 - d0;
+    halo([u, y, (d0 + d1) / 2], [0, 0, 1], [0, 1, 0], w, h, 0.2, scale(c, mid ? 0.3 : 0.12)); halo([u, y, (d0 + d1) / 2], [0, 0, 1], [0, 1, 0], w, h, m, scale(c, mid ? 0.034 : 0.022)); // in its own plane, seen from both sides
+    card([u, y, 0.03], [mid ? 1.7 : 1.2, 0, 0], [0, h * 0.62 + 0.7, 0], scale(c, mid ? 0.045 : 0.03)); // on the wall
     for (const s of [-1, 1]) lamp(u + s * 0.12, y, (d0 + d1) / 2, [s, 0], [0, w * 0.4], scale(c, w * h * (mid ? 3 : 1.2)), Math.min(0.8, 0.3 * h));
   }
-  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i) => (HANG[i][2] ? (i > 11 ? 1.35 : 1.3) : 1.05);
+  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i) => (HANG[i][2] ? (i > 11 ? 1.35 : 1.3) : 1.55);
   // the street on a pane between a and b (u, d), from y0 to y1
   function pane(a, b, y0, y1, k = 0.16) { const s = hash(a[0], y0) * 0.24, t = Math.min(0.26, Math.abs(b[0] - a[0]) * 0.12 + 0.05), U = 0.505 + s, V = [0.02 + (y0 - 0.16) / 3, 0.02 + (y1 - 0.16) / 3]; quad(M.wash, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [k, k, k], { uv: [[U, V[0]], [U + t, V[0]], [U + t, V[1]], [U, V[1]]] }); }
   return { board, blade, bladeUV, bladeTone, card, halo, pane, hash, lamps, uvs };
