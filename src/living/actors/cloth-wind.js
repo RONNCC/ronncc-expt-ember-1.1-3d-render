@@ -28,10 +28,13 @@ vec3 bSway(vec3 p, float hang, float bulge) { // p: metres in the world; hang: m
   return vec3(o.x, -0.5 * dot(o, o) / max(hang, 0.05) + bulge * (0.045 * m * slow + (0.2 + m) * 0.014 * sin(uBt * 5.3 - ph * 2.0)), o.y);
 }
 `;
+// People right at a visitor's eye thin out; a film camera may go as close as it likes (the hands on the map): CLOSE.value = 0.
+export const CLOSE = { value: 1 };
 export const FADE_GLSL = `
-bool bGone(float keep) { return keep < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= keep; } // screen-door
+uniform float uClose;
+bool bGone(float keep) { return uClose > 0.5 && keep < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= keep; } // screen-door
 `;
-export function blow(s) { s.uniforms.uBt = WIND.uBt; s.uniforms.uBw = WIND.uBw; s.uniforms.uBd = WIND.uBd; }
+export function blow(s) { s.uniforms.uBt = WIND.uBt; s.uniforms.uBw = WIND.uBw; s.uniforms.uBd = WIND.uBd; s.uniforms.uClose = CLOSE; }
 // For a material whose geometry may carry `sway` and stands still in the world. Without the attribute it reads 0 and nothing moves.
 export function hang(s) {
   blow(s);
