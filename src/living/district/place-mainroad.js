@@ -151,7 +151,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.rod(M.matte, 0x14100c, [-1.32, 2.28, 1.03], [1.32, 2.28, 1.03], 0.006); for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) { const k = (i * 2 + 1) % 6; K.pic(`mr.cover${k}`, ART.cover(k), 96, 128, -1.15 + i * 0.329, 2.08, 1.03, 0.27, 0.37, 0, { lit: false, flat: 0xa06a50 }); }
     K.sign('NEWS  日報', { x: 0, y: 2.62, z: 1.12, w: 2.5, h: 0.3, kind: 'box', fg: '#f0e2b8', bg: '#245040', d: 0.08, light: 0.2 });
     for (const u of [-0.62, 0.62]) bulb(u, 2.32, 0.7, { i: 1.1, shade: 0x2c5a4a, halo: 0.7 });
-    K.person(0.05, 0.36, 0.1, 'cook', { sex: 'm', wear: 'shirt', coat: 0x7a8490, pants: 0x34383c, hair: 0x9a968c, apron: 0x3c4a44, prop: 'none' }, { table: 0.86 }); K.person(1.95, 0.75, -0.5, 'phone', { sex: 'm', coat: 0x8c8468, pants: 0x3a3630, wear: 'jacket' });
+    K.person(0.05, 0.36, 0.1, 'stand', { sex: 'm', wear: 'shirt', coat: 0x7a8490, pants: 0x34383c, hair: 0x9a968c, apron: 0x3c4a44, prop: 'none' }, { table: 0.86 }); K.person(1.95, 0.75, -0.5, 'phone', { sex: 'm', coat: 0x8c8468, pants: 0x3a3630, wear: 'jacket' });
     K.solid(0, 0.55, 1.4, 0.55, 2.6); drips(-3, 4);
   });
   N(-9.6, () => { // the boy selling papers
@@ -202,7 +202,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (const u of [-0.5, 0.5]) { bulb(u, 1.82, z - 0.12, { i: 1.5, shade: 0x8a2a1c, halo: 0.9, range: 4.6 }); K.rod(M.matte, 0x14100c, [u, 1.92, z - 0.12], [u, 2.2, z - 0.12], 0.007); }
     K.pool(0, 0.02, z - 0.9, 4.4, 3.0, WARM, 0.36); K.drip(-0.8, 2.0, z + 0.58); K.drip(0.6, 2.0, z + 0.58); K.solid(-0.1, z, 1.1, 0.42, 1.4);
     K.rod(M.metal, 0xa8a890, [0.86, 2.05, z - 0.3], [0.86, 1.6, z - 0.3], 0.006); K.cyl(M.metal, 0xb8a060, 0.86, 1.58, z - 0.3, 0.13, 0.03, 0, 0, 'taper');
-    K.person(1.42, z - 0.05, -PI / 2 - 0.35, 'talk', { sex: 'm', coat: 0x7a8a8a, pants: 0x34383c, headwear: 'straw', hat: 0xb09a62, apron: 0x5d6b58 }); K.person(-0.3, 2.26, 0.15, 'cook', { sex: 'f', wear: 'shirt', coat: 0xa06a5c, pants: 0x30343a, style: 'bun', apron: -1, prop: 'none' }, { table: 0.98 });
+    K.person(1.42, z - 0.05, -PI / 2 - 0.35, 'talk', { sex: 'm', coat: 0x7a8a8a, pants: 0x34383c, headwear: 'straw', hat: 0xb09a62, apron: 0x5d6b58 }); K.person(-0.3, 2.26, 0.15, 'choose', { sex: 'f', wear: 'shirt', coat: 0xa06a5c, pants: 0x30343a, style: 'bun', apron: -1, prop: 'none' }, { table: 0.98 });
     basket(-1.35, 0, z + 0.1, 0.22, 0.3); K.solid(-1.35, z + 0.1, 0.2, 0.2, 0.4);
   });
 
@@ -223,7 +223,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   });
   S(-13.2, () => { // the bicycle chained to the lamp post (x -14): its owner bends over the saddle
     P.bicycle(0.05, 3.3, 0.03, 0x2e5a52); K.solid(0.05, 3.3, 0.85, 0.2, 1); K.ring(M.metal, 0x9aa09c, 0.68, 0.62, 3.42, 0.15, 0.4, PI / 2 - 0.3);
-    K.person(-0.28, 2.76, 0.1, 'cook', { sex: 'm', coat: 0x4f6d84, pants: 0x3a3c3e, wear: 'jacket', apron: -1, headwear: 'cap', hat: 0x5a5040, prop: 'none' }, { table: 0.8 });
+    K.person(-0.28, 2.76, 0.1, 'crouch', { sex: 'm', coat: 0x4f6d84, pants: 0x3a3c3e, wear: 'jacket', apron: -1, headwear: 'cap', hat: 0x5a5040, prop: 'none' }, { table: 0.8 });
     K.lamp(0.2, 2.4, 2.3, 0xffd0a0, 0.6, 3.2);
   });
   S(-5.5, () => { // the pawnshop: stone door frame, screen inside, the bat and the coin over the pavement
@@ -255,7 +255,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (const u of [-1.2, 0, 1.2]) { bulb(u, 1.98, 0.85, { i: 1.15, shade: 0x9a2c1c, halo: 0.9, range: 4.6 }); K.rod(M.matte, 0x14100c, [u, 2.1, 0.85], [u, 2.7, 0.7], 0.007); }
     for (let i = 0; i < 5; i++) { const u = -1.5 + i * 0.16; K.rod(M.matte, 0xd8d0b0, [u, 2.35, 0.95], [u, 2.15, 0.95], 0.01); for (let j = 0; j < 3; j++) K.ball(M.matte, 0xd8cca8, u + (j - 1) * 0.035, 2.13 - (j % 2) * 0.05, 0.95, 0.04); } K.rod(M.matte, 0x8a7448, [-1.8, 2.36, 0.95], [1.8, 2.36, 0.95], 0.014); // garlic on a pole
     sill(0.3, 2.6, '大生菜行', { bg: '#d8e6c0', fg: '#24502c' }); K.solid(0, 0.6, 1.8, 0.6, 1.6);
-    K.person(0.55, 1.5, PI - 0.1, 'cook', { sex: 'f', wear: 'dress', coat: 0x5a7a94, style: 'bun', apron: -1, prop: 'none' }, { table: 0.8 }); basket(1.05, 0, 1.55, 0.19, 0.24); K.person(-2.2, 0.85, 0.7, 'talk', { sex: 'm', coat: 0x8a8468, pants: 0x34383c, apron: 0x4a6a58 });
+    K.person(0.55, 1.5, PI - 0.1, 'choose', { sex: 'f', wear: 'dress', coat: 0x5a7a94, style: 'bun', apron: -1, prop: 'none' }, { table: 0.8 }); basket(1.05, 0, 1.55, 0.19, 0.24); K.person(-2.2, 0.85, 0.7, 'talk', { sex: 'm', coat: 0x8a8468, pants: 0x34383c, apron: 0x4a6a58 });
     K.pool(0, 0.02, 1.7, 5.4, 3.2, WARM, 0.3); drips(-3, 3);
   });
   S(60.4, () => { // the sweeper and his barrow
