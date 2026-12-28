@@ -401,7 +401,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (const s of [-1, 1]) {
       const x = u + s * (t + 0.006), a = d0 + 0.04, b = d1 - 0.04, p = h / 2 - 0.04;
       const A = s > 0 ? b : a, Bq = s > 0 ? a : b; quad(signs ? M.lit : M.sign, [x, y - p, A], [x, y - p, Bq], [x, y + p, Bq], [x, y + p, A], signs ? Array(3).fill(signs.bladeTone(i)) : C('#fff'), { uv: signs ? signs.bladeUV(i) : uvOf(rect) });
-      if (neon && D > 0) { const q = x + s * 0.042, hot = (_u, _y, _d, n) => { const f = Math.max(0, n * s) ** 2.5; if (signs) return g.map((v) => v * (0.75 + 1.5 * f) + 0.85 * f * f + 0.003); return g.map((v) => Math.min(1.35, v * (0.34 + 0.62 * f) + 0.2 * f + 0.003)); }; // glass tube: deep colour at its edges, the bright gas along the middle
+      if (neon && D > 0) { const q = x + s * 0.042, hot = (_u, _y, _d, n) => { const f = Math.max(0, n * s) ** 2.5; if (signs) return g.map((v, k) => v * (0.9 + 1.3 * f) + (0.12 + 0.75 * f) * [0.75, 0.62, 0.5][k]); return g.map((v) => Math.min(1.35, v * (0.34 + 0.62 * f) + 0.2 * f + 0.003)); }; // glass tube: deep colour at its edges, the bright gas along the middle
         const bent = (pts, R, post) => { const [A, B] = pts, l = Math.hypot(B[1] - A[1], B[2] - A[2]) || 1, k = Math.min(1, 0.045 / l), e = [A[0], A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k], wall = u + s * t; // the end that turns back through the board, painted black
           tube(M.prop, [[wall, A[1], A[2]], A, e], R * 1.25, 4, C('#070707')); if (!post) return; const m = pts[Math.floor(pts.length / 2)]; tube(M.prop, [[wall, m[1], m[2]], [m[0] - s * R * 1.5, m[1], m[2]], [m[0] + s * R * 0.2, m[1], m[2]]], [0.0045, 0.0045, R * 1.3], 5, C('#9a988c')); }; // glass post with its cup
         { const loop = [[q, y - p, a], [q, y - p, b], [q, y + p, b], [q, y + p, a], [q, y - p + 0.06, a]]; tube(M.neon, loop, 0.0145, D > 1 ? 8 : 4, [1, 1, 1], hot); bent(loop, 0.0145, true); } if (D > 1) for (const v of [-0.6, 0, 0.6]) for (const e of [a, b]) box(M.prop, u + s * (t + 0.02), y + v * p, e, 0.04, 0.03, 0.03, C('#c8c8c0'), { back: true }); 
@@ -470,7 +470,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       worn = (a, y, d, m) => { let q = 0.62 + 0.38 * Math.min(1, (y - F) / 0.7); q *= 0.8 + 0.2 * Math.min(1, (H - y) / 0.35 + (m < -0.5 ? 1 : 0)); q *= 0.92 + 0.08 * Math.sin(a * 5.3 + y * 3.1 + d * 4.7) + 0.05 * Math.sin(a * 11.7 - d * 9.1 + y * 7.7); if (m > 0.5 && y < F + 0.03) for (const [x, z, R] of foot) q *= 1 - 0.7 * Math.exp(-((a - x) ** 2 + (d - z) ** 2) / (R * R)); return q; },
       sh = (a, y, d, p, m, e) => { const l = signs ? flat0(a, y, d, p, m, e).map((v) => v * worn(a, y, d, m)) : flat0(a, y, d, p, m, e), k = Math.min(1.25, Math.max(l[0], l[1])), q = (0.42 + 0.6 * k) * (d > -0.3 ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, (y - F) / 1.5))); return [l[0] * q, l[1] * q, l[2] * q * 0.96]; }, wood = cool ? [0.62, 0.66, 0.62] : [0.5, 0.36, 0.26], tiled = trade === 'food' || trade === 'barber' || cool;
     const wallT = C(cool ? pick(['#a8b8ac', '#b4b4a0', '#94aca8']) : pick(['#a89468', '#8a9678', '#a07c5c', '#7c8a7a'])), wallC = signs && trade === 'barber' ? C('#b4b6a4') : wallT;
-    { const { x, z, nx, nz } = site, half = Math.max(0, w / 2 - 0.8); panels.push({ p: [x + u * nz, 1.5, z - u * nx], n: [nx, 0, nz], r: 0.9, t: [half * nz, -half * nx], e: lampC.map((v, i) => v * wallC[i] * 1.5 * w * H) }); }
+    { const { x, z, nx, nz } = site, half = Math.max(0, w / 2 - 0.8); panels.push({ p: [x + u * nz, 1.5, z - u * nx], n: [nx, 0, nz], r: 0.9, t: [half * nz, -half * nx], e: lampC.map((v, i) => v * wallC[i] * (signs ? 0.8 : 1.5) * w * H) }); }
     roomShell(u0, u1, F, H, 0, d1, wallC, C('#8a7a68'), C('#c6c0b0'), sh, D > 1 ? 7 : signs ? 5 : 2);
     if (signs) aside(u, 4, () => { life.grime(u0, u1, F, H, d1); if (cool) shopExtras(u0, u1, F, H, dep, trade, sh, d1); if (trade !== 'barber') life.pictures(u0, u1, F, H, d1, sh, trade); });
     if (D > 1 || signs) { // printed tile floor, tiled dado, brown line of grease and hands above it
@@ -534,13 +534,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       bar(u, H - 0.04, w, 0.08); bar(u, dy + 0.04, w, 0.07); for (const x of [u0 + 0.035, u1 - 0.035, g0, g1]) bar(x, (F + H) / 2, t, H - F);
       box(M.stone, (g0 + g1) / 2, (F + B) / 2, 0.03, g1 - g0, B - F, 0.12, st.tint, { ch: 0.01, back: true }); bar((g0 + g1) / 2, B + 0.02, g1 - g0, 0.05, 0.16);
       const mid = (g0 + g1) / 2; if (g1 - g0 > 1.5) bar(mid, (B + dy) / 2, 0.045, dy - B); for (let k = 1; k < 4; k++) bar(u0 + (w * k) / 4, (dy + H) / 2, 0.035, H - dy);
-      const gl = (a, b, c, e) => quad(M.glass, [a, c, f], [b, c, f], [b, e, f], [a, e, f], C('#fff')); gl(g0, g1, B, dy); gl(u0, u1, dy, H); if (signs) { signs.pane([g0, f + 0.01], [g1, f + 0.01], B, dy, 0.3); signs.pane([u0, f + 0.01], [u1, f + 0.01], dy, H, 0.14); }
+      const gl = (a, b, c, e) => quad(M.glass, [a, c, f], [b, c, f], [b, e, f], [a, e, f], C('#fff')); gl(g0, g1, B, dy); gl(u0, u1, dy, H); if (signs) { signs.pane([g0, f + 0.01], [g1, f + 0.01], B, dy, 0.13); signs.pane([u0, f + 0.01], [u1, f + 0.01], dy, H, 0.08); }
       Q.goods(g0 + 0.1, g1 - 0.1, B + 0.04, -0.2, 0.36, trade, sh, { near: true, pyramid: true }); if (D > 1) Q.goods(g0 + 0.2, g1 - 0.2, B + 0.04, -0.36, 0.42, trade, sh); box(M.room, (g0 + g1) / 2, B, -0.25, g1 - g0, 0.04, 0.5, wood, { sh });
       if (D > 1) for (let k = 0; k < 3; k++) { const x = g0 + 0.25 + r() * (g1 - g0 - 0.5); if (r() < 0.7) poster(x, between(1.4, 1.95), f + 0.012, between(0.2, 0.32)); }
       const ajar = r() < 0.5 ? 0.9 : 0; // door leaf: stiles, kick plate, push bar
       const hu = dc + (du * dw) / 2, s = -du, P = (a) => [hu + s * Math.cos(ajar) * a, f - Math.sin(ajar) * a], ry = s * ajar; const leaf = (a, y, ww, hh, e = 0.045) => { const [x, dd] = P(a); box(M.metal, x, y, dd, ww, hh, e, tone(a + y), { ry, back: true, sh: aged }); };
       leaf(0.04, (F + dy) / 2, 0.08, dy - F - 0.04); leaf(dw - 0.05, (F + dy) / 2, 0.08, dy - F - 0.04); leaf(dw / 2, F + 0.2, dw, 0.36); leaf(dw / 2, dy - 0.06, dw, 0.1); leaf(dw / 2, 1.15, dw, 0.05, 0.09);
-      const a = P(0.05), b = P(dw - 0.05), A = s > 0 ? a : b, Bq = s > 0 ? b : a; quad(M.glass, [A[0], F + 0.38, A[1]], [Bq[0], F + 0.38, Bq[1]], [Bq[0], dy - 0.1, Bq[1]], [A[0], dy - 0.1, A[1]], C('#fff')); if (signs) signs.pane([A[0], A[1] + 0.01], [Bq[0], Bq[1] + 0.01], F + 0.38, dy - 0.1, 0.26);
+      const a = P(0.05), b = P(dw - 0.05), A = s > 0 ? a : b, Bq = s > 0 ? b : a; quad(M.glass, [A[0], F + 0.38, A[1]], [Bq[0], F + 0.38, Bq[1]], [Bq[0], dy - 0.1, Bq[1]], [A[0], dy - 0.1, A[1]], C('#fff')); if (signs) signs.pane([A[0], A[1] + 0.01], [Bq[0], Bq[1] + 0.01], F + 0.38, dy - 0.1, 0.12);
     }
     D = detail;
   }

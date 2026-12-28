@@ -16,7 +16,7 @@ export const LIT = {
 const WHITE = [0.72, 0.92, 0.86], CREAM = '#ffe9bd';
 export const STYLE = [
   ['neon', '#04231d', '#25f2b4'], ['box', '#e6f6f0', '#b3140c'], ['red', '#c3150d', CREAM], ['neon', '#2c0504', '#ff2416'],
-  ['box', '#dff2f4', '#123f86'], ['red', '#b81009', CREAM], ['box', '#d4f3ee', '#0f5c74'], ['box', '#e2f7ea', '#0a6a3c'],
+  ['box', '#dff2f4', '#123f86'], ['box', '#eaf6ea', '#b0160d'], ['box', '#d4f3ee', '#0f5c74'], ['box', '#e2f7ea', '#0a6a3c'],
   ['neon', '#03222a', '#2ce0f0'], ['red', '#c51a0e', '#fff0d2'], ['neon', '#06260f', '#3cf58c'], ['red', '#bb120b', CREAM]];
 // hanging signs, by their number in BLADES of facades.js; 12 to 14 are the tall red ones: [text, tubes, panel at the middle, panel at the rim] or a light box
 export const HANG = [
@@ -35,10 +35,10 @@ function drawLit(BOARDS, rngOf) {
     const glow = (x, y, q, stops) => { const g = c.createRadialGradient(x, y, 0, x, y, q); for (const [t, v] of stops) g.addColorStop(t, v); return g; };
     const drips = (w, h, n, a, col = '30,18,8') => { for (let k = 0; k < n; k++) { const l = h * (0.1 + r() * r() * 0.8), x = r() * w; c.fillStyle = grad(0, 0, 0, l, [[0, `rgba(${col},${R(0.05, a)})`], [1, `rgba(${col},0)`]]); c.fillRect(x, 0, R(1.5, 9), l); } };
     // bent glass round the edge of each letter: its colour on the board, the glass, the white gas along the middle
-    const tubes = (ch, x, y, px, col, lw = 0.05) => {
-      c.font = `700 ${px}px ${CJK}`; c.save(); c.strokeStyle = col; c.shadowColor = col;
-      for (const [b, a, q] of [[px * 0.5, 0.5, 1.2], [px * 0.22, 0.6, 1.2], [px * 0.08, 0.9, 1.1]]) { c.shadowBlur = b; c.globalAlpha = a; c.lineWidth = px * lw * q; c.strokeText(ch, x, y); }
-      c.shadowBlur = 0; c.globalAlpha = 1; c.lineWidth = px * lw; c.strokeText(ch, x, y); c.globalAlpha = 0.85; c.strokeStyle = '#fff4ea'; c.lineWidth = px * lw * 0.34; c.strokeText(ch, x, y); c.restore(); };
+    const tubes = (ch, x, y, px, col) => {
+      c.font = `700 ${px}px ${CJK}`; c.save(); c.fillStyle = col; c.shadowColor = col;
+      for (const [b, a] of [[px * 0.5, 0.35], [px * 0.2, 0.45]]) { c.shadowBlur = b; c.globalAlpha = a; c.fillText(ch, x, y); }
+      c.shadowBlur = 0; c.globalAlpha = 1; c.fillText(ch, x, y); c.globalAlpha = 0.62; c.fillStyle = '#fff6ec'; c.fillText(ch, x, y); c.globalAlpha = 1; c.strokeStyle = col; c.lineWidth = px * 0.022; c.strokeText(ch, x, y); c.restore(); };
     BOARDS.forEach(([name, sub, bg, ink], i) => {
       const [kind, ground, inkL] = STYLE[i], along = (w, k) => w * (0.12 + 0.76 * (k / (name.length - 1)));
       cell(LIT.board(i), 1024, 128, (w, h) => {
@@ -68,7 +68,7 @@ function drawLit(BOARDS, rngOf) {
         c.fillStyle = rim; c.fillRect(0, 0, w, h);
         [...text].forEach((_, k) => { const y = 20 + step * (k + 0.5); c.save(); c.translate(w / 2, y); c.scale(1, step / w); c.fillStyle = glow(0, 0, w * 0.72, [[0, mid], [0.55, mid], [1, `${mid}00`]]); c.fillRect(-w / 2, -w * 0.72, w, w * 1.44); c.restore(); });
         c.save(); c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 24; c.globalAlpha = 0.75; c.lineWidth = 4; c.strokeRect(6, 6, w - 12, h - 12); c.restore();
-        [...text].forEach((ch, k) => { const y = 20 + step * (k + 0.5); c.save(); c.font = `700 ${px}px ${CJK}`; c.fillStyle = c.strokeStyle = c.shadowColor = col; c.globalAlpha = i > 11 ? 0.5 : 0.34; c.fillText(ch, w / 2, y); for (const [b, a] of [[px * 0.4, 0.5], [px * 0.16, 0.6]]) { c.shadowBlur = b; c.globalAlpha = a; c.lineWidth = px * 0.03; c.strokeText(ch, w / 2, y); } c.restore(); });
+        [...text].forEach((ch, k) => { const y = 20 + step * (k + 0.5); c.save(); c.font = `700 ${px}px ${CJK}`; c.fillStyle = c.strokeStyle = c.shadowColor = col; c.globalAlpha = 0.2; c.fillText(ch, w / 2, y); for (const [b, a] of [[px * 0.4, 0.35], [px * 0.16, 0.4]]) { c.shadowBlur = b; c.globalAlpha = a; c.lineWidth = px * 0.03; c.strokeText(ch, w / 2, y); } c.restore(); });
         for (let k = 1; k < 4; k++) { c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(0, (h * k) / 4, w, 2); } drips(w, h, 26, 0.3, '20,6,4');
       } else { // light box
         c.fillStyle = rim; c.fillRect(0, 0, w, h); c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = col; c.font = `700 ${px}px ${CJK}`; [...text].forEach((ch, k) => c.fillText(ch, w / 2, 20 + step * (k + 0.5)));
@@ -85,7 +85,6 @@ function drawLit(BOARDS, rngOf) {
       for (let k = 0; k < 34; k++) { const x = R(124, 358), y = R(110, 262), q = R(4, 15), v = ['255,40,24', '40,240,190', '255,190,110', '200,240,235'][Math.floor(r() * 4)]; c.fillStyle = glow(x, y, q, [[0, `rgba(${v},${R(0.35, 0.9)})`], [0.6, `rgba(${v},0.22)`], [1, `rgba(${v},0)`]]); c.fillRect(x - q, y - q, 2 * q, 2 * q); }
       c.fillStyle = '#33110d'; for (const x of [112, 196, 280, 362]) c.fillRect(x, 88, 8, 220); for (const y of [88, 132, 300]) c.fillRect(112, y, 258, 8);
       c.fillStyle = '#d8cfae'; c.fillRect(412, 128, 26, 40); c.fillStyle = '#8a1c14'; c.fillRect(414, 131, 22, 18); c.fillStyle = '#b9ad8a'; c.fillRect(28, 120, 34, 46); // calendar, licence
-      c.fillStyle = '#250605'; c.beginPath(); c.ellipse(238, 350, 62, 66, 0, 0, 7); c.fill(); c.fillStyle = '#4a0d09'; c.beginPath(); c.ellipse(234, 340, 50, 52, 0, 0, 7); c.fill(); c.fillStyle = '#5c120c'; c.beginPath(); c.ellipse(236, 270, 27, 17, 0, 0, 7); c.fill(); // the chair before it
       c.save(); c.shadowColor = '#fff2cc'; c.shadowBlur = 26; c.fillStyle = '#fffbe8'; c.save(); c.translate(250, 38); c.rotate(-0.05); c.fillRect(-92, -4, 184, 8); c.restore(); c.restore();
       c.fillStyle = grad(0, 0, w, h, [[0, 'rgba(200,220,210,0.10)'], [0.4, 'rgba(200,220,210,0)'], [1, 'rgba(200,220,210,0.08)']]); c.fillRect(0, 0, w, h); // haze of the old silver, spots at its edge
       for (let k = 0; k < 90; k++) { const e = Math.floor(r() * 4), d = r() * r() * 26, x = e < 2 ? (e ? w - d : d) : r() * w, y = e < 2 ? r() * h : e === 2 ? d : h - d; c.fillStyle = `rgba(14,10,6,${R(0.3, 0.8)})`; c.beginPath(); c.ellipse(x, y, R(1, 6), R(1, 5), 0, 0, 7); c.fill(); }
@@ -149,8 +148,8 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     box(M.metal, u, y, d, w, h, t, lit ? C('#454a48') : C('#2a2a28'), { ch: 0.02, back: true });
     if (lit) {
       const [kind] = STYLE[q], c = throws(q), k = 0.9 + 0.25 * hash(u, 1), v = kind === 'box' ? 0.95 * k : kind === 'red' ? 1.75 * k : 1.7 * k; quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
-      halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.42, scale(c, kind === 'box' ? 0.2 : 0.3)); card([u, y + 0.35, 0.035], [w * 0.62, 0, 0], [0, 1.35, 0], scale(c, kind === 'box' ? 0.05 : 0.085)); // on the wall over it
-      lamp(u, y, f + 0.05, [0, 1], [w * 0.36, 0], scale(c, w * h * (kind === 'box' ? 1.1 : kind === 'red' ? 1.5 : 1.0)), 0.32);
+      halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.55, scale(c, kind === 'box' ? 0.07 : 0.13)); card([u, y + 0.35, 0.035], [w * 0.62, 0, 0], [0, 1.35, 0], scale(c, kind === 'box' ? 0.05 : 0.085)); // on the wall over it
+      lamp(u, y, f + 0.05, [0, 1], [w * 0.36, 0], scale(c, w * h * (kind === 'box' ? 1.5 : 3)), 0.32);
     } else {
       const L = [-0.28, 0.28].map((s) => u + w * s), sh = (x, v) => { let k = 0.05; for (const l of L) k += 0.16 / (((x - l) / 0.7) ** 2 + ((y + 0.42 - v) / 0.5) ** 2 + 0.12); return [k, k * 0.74, k * 0.46]; };
       quad(M.lit, ...P, [1, 1, 1], { uv: uvs(LIT.painted(q)), sh, div: [10, 3] });
@@ -160,12 +159,12 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
   }
   // face of a hanging sign: picture, and the light it gives. x: +1 or -1, the side it looks to
   function blade(i, u, y, d0, d1, h) {
-    const [, col, mid] = HANG[i], c = mid ? C(col) : WHITE, big = i > 11, m = mid ? (big ? 0.75 : 0.55) : 0.4, w = d1 - d0;
-    halo([u, y, (d0 + d1) / 2], [0, 0, 1], [0, 1, 0], w, h, m, scale(c, mid ? 0.34 : 0.17)); // in its own plane, seen from both sides
+    const [, col, mid] = HANG[i], c = mid ? C(col) : WHITE, big = i > 11, m = mid ? (big ? 0.95 : 0.7) : 0.5, w = d1 - d0;
+    halo([u, y, (d0 + d1) / 2], [0, 0, 1], [0, 1, 0], w, h, m, scale(c, mid ? 0.15 : 0.07)); // in its own plane, seen from both sides
     card([u, y, 0.03], [mid ? 1.7 : 1.2, 0, 0], [0, h * 0.62 + 0.7, 0], scale(c, mid ? 0.13 : 0.06)); // on the wall
-    for (const s of [-1, 1]) lamp(u + s * 0.12, y, (d0 + d1) / 2, [s, 0], [0, w * 0.4], scale(c, w * h * (mid ? 1.3 : 0.9)), Math.min(0.8, 0.3 * h));
+    for (const s of [-1, 1]) lamp(u + s * 0.12, y, (d0 + d1) / 2, [s, 0], [0, w * 0.4], scale(c, w * h * (mid ? 3 : 1.2)), Math.min(0.8, 0.3 * h));
   }
-  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i) => (HANG[i][2] ? (i > 11 ? 2.0 : 1.7) : 0.9);
+  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i) => (HANG[i][2] ? (i > 11 ? 1.35 : 1.3) : 0.9);
   // the street on a pane between a and b (u, d), from y0 to y1
   function pane(a, b, y0, y1, k = 0.16) { const s = hash(a[0], y0) * 0.24, t = Math.min(0.26, Math.abs(b[0] - a[0]) * 0.12 + 0.05), U = 0.505 + s, V = [0.02 + (y0 - 0.16) / 3, 0.02 + (y1 - 0.16) / 3]; quad(M.wash, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [k, k, k], { uv: [[U, V[0]], [U + t, V[0]], [U + t, V[1]], [U, V[1]]] }); }
   return { board, blade, bladeUV, bladeTone, card, halo, pane, hash, lamps, uvs };

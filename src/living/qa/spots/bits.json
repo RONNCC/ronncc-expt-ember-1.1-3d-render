@@ -6,5 +6,5 @@
   { "name": "shops across the road west", "pos": [-20, 33], "look": [-24, 1.8, 42] },
   { "name": "barber close", "pos": [-9.0, 40.0], "look": [-12.6, 1.5, 42.8] },
   { "name": "cloth shop and stairs", "pos": [-13.0, 39.9], "look": [-15.6, 1.4, 42.8] },
-  { "name": "tram street north side", "pos": [-30, 60], "look": [-34, 2.2, 52] }
+  { "name": "tram street south side", "pos": [30, 68], "look": [40, 2.6, 79] }
 ] }
