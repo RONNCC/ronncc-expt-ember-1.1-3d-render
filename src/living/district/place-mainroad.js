@@ -135,7 +135,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.person(-1.75, 3.02, q + 0.5, 'umbrella', { sex: 'f', coat: 0x5c8278, pants: 0x2e3438, style: 'bob', umbrella: 0x6b3430 });
     K.box(M.matte, 0x7a5230, 1.55, 0.19, 3.26, 0.46, 0.34, 0.16, 0.3); K.ring(M.matte, 0x3a2414, 1.55, 0.39, 3.26, 0.06, 0.3); // suitcase
     K.cyl(M.metal, 0x3d5148, 3.35, 0.4, 3.35, 0.2, 0.8, 0, 0, 'taper'); K.ring(M.metal, 0x22302a, 3.35, 0.8, 3.35, 0.2, 0, PI / 2); K.solid(3.35, 3.35, 0.2, 0.2, 0.8);
-    P.puddle(-0.6, 0.016, 2.1, 0.9, 0.35); P.puddle(3.8, 0.016, 2.3, 0.6, 0.3);
+   
   });
   N(-21.8, () => { // tea house: the door stands open
     P.litDoor(0, 0.14, { w: 1.05, h: 2.15, id: 4, c: 0xffb468, lamp: false }); sill(0, 2.4, '新華茶樓'); K.lamp(0, 2.0, 1.2, WARM, 1.3, 5); K.pool(0, 0.02, 1.8, 3.6, 3.2, 0xffb468, 0.34); K.streak(0, 1.6, 0.4, 0xffb468, 0.9, 0.7);
@@ -152,7 +152,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.sign('NEWS  日報', { x: 0, y: 2.62, z: 1.12, w: 2.5, h: 0.3, kind: 'box', fg: '#f0e2b8', bg: '#245040', d: 0.08, light: 0.2 });
     for (const u of [-0.62, 0.62]) bulb(u, 2.32, 0.7, { i: 1.1, shade: 0x2c5a4a, halo: 0.7 });
     K.person(0.05, 0.36, 0.1, 'cook', { sex: 'm', wear: 'shirt', coat: 0x7a8490, pants: 0x34383c, hair: 0x9a968c, apron: 0x3c4a44, prop: 'none' }, { table: 0.86 }); K.person(1.95, 0.75, -0.5, 'phone', { sex: 'm', coat: 0x8c8468, pants: 0x3a3630, wear: 'jacket' });
-    K.solid(0, 0.55, 1.4, 0.55, 2.6); drips(-3, 4); P.puddle(-2.2, 0.016, 1.8, 0.7, 0.3);
+    K.solid(0, 0.55, 1.4, 0.55, 2.6); drips(-3, 4);
   });
   N(-9.6, () => { // the boy selling papers
     K.person(-1.35, 3.0, PI + 0.5, 'wave', { coat: 0xb8ac8c, pants: 0x3c4a5a, h: 0.78, headwear: 'cap', hat: 0x5a5040 }, { phase: 1 });
@@ -171,9 +171,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   });
   N(-3.2, () => { // two friends out of the rain, umbrella dripping against the wall
     K.person(-0.45, 0.62, PI / 2 - 0.25, 'talk', { sex: 'm', coat: 0x76808c, pants: 0x33363c, wear: 'jacket', headwear: 'cap', hat: 0x4a4238 }); K.person(0.42, 0.72, -PI / 2 - 0.1, 'talk', { sex: 'f', coat: 0x9a6a58, pants: 0x34343a, style: 'bob' });
-    K.rod(M.matte, 0x27424a, [-1.12, 0.05, 0.5], [-1.2, 0.8, 0.2], 0.035); K.rod(M.matte, 0x8a7448, [-1.2, 0.8, 0.2], [-1.215, 0.98, 0.13], 0.012); P.puddle(-1.05, 0.016, 0.62, 0.22, 0.14);
+    K.rod(M.matte, 0x27424a, [-1.12, 0.05, 0.5], [-1.2, 0.8, 0.2], 0.035); K.rod(M.matte, 0x8a7448, [-1.2, 0.8, 0.2], [-1.215, 0.98, 0.13], 0.012);
     K.rod(M.metal, IRON, [0, 2.85, 0.1], [0, 2.85, 0.75], 0.014); K.cyl(M.metal, GREEN, 0, 2.66, 0.75, 0.2, 0.14, 0, 0, 'cone'); bulb(0, 2.56, 0.75, { i: 1.7, range: 5, halo: 1.1 }); K.rod(M.matte, 0x14100c, [0, 2.85, 0.75], [0, 2.7, 0.75], 0.008); K.pool(0, 0.02, 1.0, 3.4, 2.6, WARM, 0.32);
-    P.posters(-2.5, 1.7, 0.16, 1); drips(-1, 4); P.puddle(1.6, 0.016, 2.2, 0.8, 0.35); bulb(2.3, 2.5, 0.6, { i: 0.6 });
+    P.posters(-2.5, 1.7, 0.16, 1); drips(-1, 4); bulb(2.3, 2.5, 0.6, { i: 0.6 });
   });
   K.locals.push({ pos: [-30, SW, 24.45], yaw: PI / 2, act: 'stroll', look: { sex: 'm', coat: 0x5a6672, pants: 0x2e3236, umbrella: 0x33505a }, path: [[-30, 24.45], [-17, 24.3], [-3, 24.5]] });
 
@@ -186,7 +186,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const z = 3.2, a = 0.46, c = 0x2f6450;
     K.box(M.stone, 0x8a887c, 0, 0.03, z, 1.0, 0.06, 1.0); for (const e of [-1, 1]) for (const f of [-1, 1]) K.box(M.metal, c, e * a, 1.18, z + f * a, 0.08, 2.3, 0.08);
     K.box(M.metal, c, 0, 2.42, z, 1.04, 0.22, 1.04); K.box(M.metal, V(c, 1.2), 0, 2.56, z, 0.9, 0.08, 0.9); K.box(M.metal, V(c, 0.8), 0, 2.62, z, 0.6, 0.06, 0.6);
-    for (const [x, zz, ry] of [[-a, z, PI / 2], [a, z, PI / 2], [0, z + a, 0]]) { K.box(M.metal, c, x, 0.36, zz, 0.86, 0.6, 0.04, ry); for (let k = 0; k < 4; k++) K.box(M.metal, c, x, 0.68 + k * 0.42, zz, 0.86, 0.03, 0.035, ry); for (const u of [-0.15, 0.15]) K.box(M.metal, c, x + u * Math.cos(ry), 1.48, zz - u * Math.sin(ry), 0.025, 1.65, 0.03, ry); K.plane(M.wet, 0x9ab8b4, x, 1.48, zz, 0.84, 1.62, ry); }
+    for (const [x, zz, ry] of [[-a, z, PI / 2], [a, z, PI / 2], [0, z + a, 0]]) { K.box(M.metal, c, x, 0.36, zz, 0.86, 0.6, 0.04, ry); for (let k = 0; k < 4; k++) K.box(M.metal, c, x, 0.68 + k * 0.42, zz, 0.86, 0.03, 0.035, ry); for (const u of [-0.15, 0.15]) K.box(M.metal, c, x + u * Math.cos(ry), 1.48, zz - u * Math.sin(ry), 0.025, 1.65, 0.03, ry); K.plane(M.net, 0x9ab8b4, x, 1.48, zz, 0.84, 1.62, ry); }
     for (const [x, zz, ry] of [[0, z - 0.525, PI], [0, z + 0.525, 0], [-0.525, z, -PI / 2], [0.525, z, PI / 2]]) K.pic('mr.tel', (cc, w, h) => { cc.fillStyle = '#f2e6c0'; cc.fillRect(0, 0, w, h); put(cc, 'TELEPHONE', w / 2, h * 0.54, h * 0.62, '#1d4b3e', 'Arial,sans-serif'); }, 300, 50, x, 2.42, zz, 0.86, 0.15, ry, { flat: 0xd8cca0, dim: 0.9 });
     K.box(M.matte, 0x1c2422, 0.36, 1.35, z + 0.12, 0.12, 0.42, 0.3); K.cyl(M.metal, 0xb8b4a4, 0.29, 1.42, z + 0.12, 0.07, 0.02, 0, PI / 2); K.box(M.metal, 0x8a8c84, 0.33, 1.0, z, 0.2, 0.03, 0.5);
     K.box(M.glow, C(0xfff0cc).multiplyScalar(1.6), 0, 2.29, z, 0.4, 0.03, 0.4); K.lamp(0, 2.15, z, 0xffe6b8, 1.7, 3.6); K.halo(0, 2.2, z, 1.8, 0xffe0b0, 0.22); K.streak(0, 1.6, z, 0xffe0b0, 0.7, 0.6); K.pool(0, 0.02, z - 0.7, 2.6, 2.2, 0xffe0b0, 0.3);
@@ -203,14 +203,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.pool(0, 0.02, z - 0.9, 4.4, 3.0, WARM, 0.36); K.drip(-0.8, 2.0, z + 0.58); K.drip(0.6, 2.0, z + 0.58); K.solid(-0.1, z, 1.1, 0.42, 1.4);
     K.rod(M.metal, 0xa8a890, [0.86, 2.05, z - 0.3], [0.86, 1.6, z - 0.3], 0.006); K.cyl(M.metal, 0xb8a060, 0.86, 1.58, z - 0.3, 0.13, 0.03, 0, 0, 'taper');
     K.person(1.42, z - 0.05, -PI / 2 - 0.35, 'talk', { sex: 'm', coat: 0x7a8a8a, pants: 0x34383c, headwear: 'straw', hat: 0xb09a62, apron: 0x5d6b58 }); K.person(-0.3, 2.26, 0.15, 'cook', { sex: 'f', wear: 'shirt', coat: 0xa06a5c, pants: 0x30343a, style: 'bun', apron: -1, prop: 'none' }, { table: 0.98 });
-    basket(-1.35, 0, z + 0.1, 0.22, 0.3); K.solid(-1.35, z + 0.1, 0.2, 0.2, 0.4); P.puddle(-2.4, 0.016, 2.2, 0.7, 0.35);
+    basket(-1.35, 0, z + 0.1, 0.22, 0.3); K.solid(-1.35, z + 0.1, 0.2, 0.2, 0.4);
   });
 
   // ================= south side, west part (local +x is west) =================
   S(-28.8, () => { // a house door, a bench, somebody's grandmother and a cat
     P.litDoor(0, 0.14, { w: 1.0, h: 2.1, id: 12, bead: true }); K.pool(0, 0.02, 1.7, 3.2, 3.0, 0xffb468, 0.3);
     P.bench(1.75, 0.5, 1.4, 0.42, 0); K.solid(1.75, 0.5, 0.7, 0.18, 0.5); K.person(1.5, 0.52, 0.2, 'sit', { sex: 'f', coat: 0x6a7a80, pants: 0x2c3034, hair: 0xa8a49a, style: 'bun' }, { seat: 0.45 }); P.cat(2.15, 0.445, 0.5, 0.4, 0x8a6a48);
-    plant(-1.0, 0.42, 0.83); plant(-1.4, 0.38, 0.69, 0x5a7a40); plant(-1.75, 0.4, 0.55); K.solid(-1.35, 0.4, 0.55, 0.2, 0.7); bulb(1.75, 2.4, 0.6, { i: 1.0, shade: 0x2c5a4a }); drips(-3, 4); P.puddle(-1.2, 0.016, 2.1, 0.8, 0.3);
+    plant(-1.0, 0.42, 0.83); plant(-1.4, 0.38, 0.69, 0x5a7a40); plant(-1.75, 0.4, 0.55); K.solid(-1.35, 0.4, 0.55, 0.2, 0.7); bulb(1.75, 2.4, 0.6, { i: 1.0, shade: 0x2c5a4a }); drips(-3, 4);
   });
   S(-16.7, () => { // the restaurant: kitchen door, baskets, the cook on his break
     P.litDoor(0, 0.14, { w: 1.1, h: 2.15, id: 15, c: 0xffb868, lamp: false }); K.steam(0.1, 1.9, 0.5, 8, 0.8, 1.3, 0xd8c8a8, 0.16); K.lamp(0, 2.0, 1.2, WARM, 1.6, 5.5); K.pool(0, 0.02, 1.7, 4.4, 3.4, 0xffb868, 0.4); K.streak(0, 1.5, 0.4, 0xffb868, 1.0, 0.8);
@@ -219,7 +219,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.person(1.95, 0.62, 0.45, 'smoke', { sex: 'm', wear: 'singlet', pants: 0x4a4c50, apron: 0xc8c4b4, headwear: 'cap', hat: 0xd8d4c8 }, { phase: 2 });
     K.person(-2.0, 1.12, -0.3, 'crouch', { sex: 'm', coat: 0x7e9098, pants: 0x34383c }); basket(-2.75, 0, 1.0, 0.2, 0.22);
     sill(-0.1, 3.0, '大明酒樓', { bg: '#f0d898' }); blade(3.4, '酒樓', 3.75, 1.9, '#ff7a4a'); for (const u of [-2.2, 2.1]) lantern(u, 2.45, 0.95, 0xf08a3c, 0.2); drips(-4, 5);
-    P.puddle(0.9, 0.016, 2.0, 0.9, 0.4);
+   
   });
   S(-13.2, () => { // the bicycle chained to the lamp post (x -14): its owner bends over the saddle
     P.bicycle(0.05, 3.3, 0.03, 0x2e5a52); K.solid(0.05, 3.3, 0.85, 0.2, 1); K.ring(M.metal, 0x9aa09c, 0.68, 0.62, 3.42, 0.15, 0.4, PI / 2 - 0.3);
@@ -239,13 +239,13 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       for (const x of [-0.6, 0.6]) { K.lamp(0, 0, x, 0xffb43c, 0.6, 4); K.lamp(0, 0.7, x, 0x46e0a0, 0.45, 4); } K.halo(0, 0, 0, 2.2, 0xffb43c, 0.2); K.halo(0, 0.7, 0, 2.4, 0x46e0a0, 0.14); K.streak(0, 0, 0, 0xffb43c, 0.5, 0.4); K.streak(0, 0.7, 0, 0x46e0a0, 0.5, 0.16);
     }, 3.95);
     K.rod(M.metal, IRON, [0, 5.02, 0], [0, 5.02, 3.0], 0.03); K.rod(M.metal, IRON, [0, 5.9, 0], [0, 5.02, 2.7], 0.014); for (const q of [1.7, 2.5]) K.rod(M.metal, IRON, [0, 5.02, q], [0, 4.86, q], 0.012);
-    drips(-5, 4); P.puddle(-1.7, 0.016, 2.0, 0.8, 0.35);
+    drips(-5, 4);
   });
 
   // ================= south side, east part =================
   S(48.8, () => { // hotel door, its porter sitting outside
     P.litDoor(0, 0.14, { w: 1.05, h: 2.15, id: 18, c: 0xffb468, lamp: false }); sill(0, 2.4, '海景旅館', { bg: '#d8ead8', fg: '#1d4b3e' }); K.lamp(0, 2.0, 1.2, WARM, 1.2, 5); K.pool(0, 0.02, 1.7, 3.4, 3.0, 0xffb468, 0.34);
-    P.stool(-1.35, 0.55, 0.44); K.person(-1.35, 0.55, 0.35, 'smoke', { sex: 'm', coat: 0x7c7458, pants: 0x32363a, hair: 0x9a968c, wear: 'jacket' }, { seat: 0.45 }); plant(1.75, 0.42, 0.83); K.solid(1.75, 0.42, 0.2, 0.2, 0.8); drips(-3, 5); P.puddle(1.6, 0.016, 2.2, 0.8, 0.35);
+    P.stool(-1.35, 0.55, 0.44); K.person(-1.35, 0.55, 0.35, 'smoke', { sex: 'm', coat: 0x7c7458, pants: 0x32363a, hair: 0x9a968c, wear: 'jacket' }, { seat: 0.45 }); plant(1.75, 0.42, 0.83); K.solid(1.75, 0.42, 0.2, 0.2, 0.8); drips(-3, 5);
   });
   S(54.3, () => { // greengrocer: three steps of crates, red lampshades, a woman choosing
     booth(3.7, 0.7, 0x3a4c40, { back: null, tone: 70, i: 0.8 });
@@ -256,14 +256,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (let i = 0; i < 5; i++) { const u = -1.5 + i * 0.16; K.rod(M.matte, 0xd8d0b0, [u, 2.35, 0.95], [u, 2.15, 0.95], 0.01); for (let j = 0; j < 3; j++) K.ball(M.matte, 0xd8cca8, u + (j - 1) * 0.035, 2.13 - (j % 2) * 0.05, 0.95, 0.04); } K.rod(M.matte, 0x8a7448, [-1.8, 2.36, 0.95], [1.8, 2.36, 0.95], 0.014); // garlic on a pole
     sill(0.3, 2.6, '大生菜行', { bg: '#d8e6c0', fg: '#24502c' }); K.solid(0, 0.6, 1.8, 0.6, 1.6);
     K.person(0.55, 1.5, PI - 0.1, 'cook', { sex: 'f', wear: 'dress', coat: 0x5a7a94, style: 'bun', apron: -1, prop: 'none' }, { table: 0.8 }); basket(1.05, 0, 1.55, 0.19, 0.24); K.person(-2.2, 0.85, 0.7, 'talk', { sex: 'm', coat: 0x8a8468, pants: 0x34383c, apron: 0x4a6a58 });
-    K.pool(0, 0.02, 1.7, 5.4, 3.2, WARM, 0.3); drips(-3, 3); P.puddle(-1.6, 0.016, 2.6, 0.9, 0.3);
+    K.pool(0, 0.02, 1.7, 5.4, 3.2, WARM, 0.3); drips(-3, 3);
   });
   S(60.4, () => { // the sweeper and his barrow
     K.person(0.5, 2.15, -0.9, 'sweep', { sex: 'm', coat: 0x8a7a50, pants: 0x3a3c3a, headwear: 'straw', hat: 0xb09a62 });
     const z = 3.2; for (const e of [-1, 1]) { K.ring(M.matte, 0x17191a, -1.5, 0.3, z + e * 0.3, 0.29); for (let i = 0; i < 3; i++) { const a = i * PI / 3; K.rod(M.metal, 0x6a7270, [-1.5 + Math.cos(a) * 0.28, 0.3 + Math.sin(a) * 0.28, z + e * 0.3], [-1.5 - Math.cos(a) * 0.28, 0.3 - Math.sin(a) * 0.28, z + e * 0.3], 0.01); } K.rod(M.metal, 0x5c6a62, [-1.9, 0.34, z + e * 0.22], [-0.55, 0.95, z + e * 0.22], 0.02); K.rod(M.metal, 0x5c6a62, [-0.95, 0.72, z + e * 0.2], [-0.95, 0, z + e * 0.2], 0.018); }
     for (const x of [-1.72, -1.24]) { K.cyl(M.metal, 0x7c8a80, x, 0.72, z, 0.22, 0.62, 0, 0, 'taper'); K.ring(M.metal, 0xa0aca0, x, 1.03, z, 0.22, 0, PI / 2); K.ball(M.matte, 0x5a5236, x, 1.0, z, 0.19, 0.09, 0.19); } K.rod(M.matte, 0x8a7448, [-1.2, 0.8, z - 0.2], [-1.95, 1.75, z - 0.12], 0.014); K.solid(-1.4, z, 0.55, 0.36, 1.1);
     for (let i = 0; i < 26; i++) { const a = rnd() * 6.3, q = Math.sqrt(rnd()) * 0.34; K.box(M.matte, [0x6a5a34, 0x8a7a50, 0x5a6a3c, 0xb8b09a][i % 4], -0.25 + Math.cos(a) * q, 0.012 + rnd() * 0.05 * (1 - q * 2), 2.62 + Math.sin(a) * q * 0.6, 0.09, 0.008, 0.06, rnd() * 3, rnd() * 0.5); }
-    P.shutter(0.3, 0.14, 1.55, 2.4, 0x5e6c68, 0); K.rod(M.metal, IRON, [0.3, 2.8, 0.1], [0.3, 2.8, 0.8], 0.014); K.cyl(M.metal, GREEN, 0.3, 2.62, 0.8, 0.2, 0.14, 0, 0, 'cone'); bulb(0.3, 2.52, 0.8, { i: 1.8, range: 5.5, halo: 1.1 }); K.pool(0.2, 0.02, 1.5, 4.2, 3.4, WARM, 0.3); drips(-3, 3); P.puddle(2.2, 0.016, 2.4, 0.9, 0.4);
+    P.shutter(0.3, 0.14, 1.55, 2.4, 0x5e6c68, 0); K.rod(M.metal, IRON, [0.3, 2.8, 0.1], [0.3, 2.8, 0.8], 0.014); K.cyl(M.metal, GREEN, 0.3, 2.62, 0.8, 0.2, 0.14, 0, 0, 'cone'); bulb(0.3, 2.52, 0.8, { i: 1.8, range: 5.5, halo: 1.1 }); K.pool(0.2, 0.02, 1.5, 4.2, 3.4, WARM, 0.3); drips(-3, 3);
   });
   S(65.0, () => { // shoe-shine: high chair, foot rest, brushes; the customer reads
     const w = 0x6a3a22; K.box(M.matte, w, 0, 0.14, 0.55, 0.86, 0.28, 0.9); K.box(M.matte, w, 0, 0.5, 0.36, 0.62, 0.46, 0.5); K.box(M.matte, 0x2f5a50, 0, 0.75, 0.38, 0.6, 0.06, 0.52); K.box(M.matte, w, 0, 1.12, 0.13, 0.66, 0.9, 0.07); K.box(M.matte, 0x2f5a50, 0, 1.14, 0.175, 0.5, 0.66, 0.03); for (const e of [-1, 1]) { K.box(M.matte, w, e * 0.33, 1.0, 0.36, 0.06, 0.05, 0.5); K.rod(M.matte, w, [e * 0.33, 0.7, 0.58], [e * 0.33, 1.0, 0.58], 0.022); }
@@ -277,7 +277,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   S(73.8, () => { // coffee house at the corner of the road works
     P.litDoor(0, 0.14, { w: 1.05, h: 2.15, id: 21, c: 0xffb060, lamp: false }); sill(0.2, 2.6, '香海咖啡', { bg: '#f0d898' }); K.lamp(0, 2.0, 1.2, WARM, 1.2, 5); K.pool(0, 0.02, 1.7, 3.6, 3.0, 0xffb468, 0.34); blade(2.2, '咖啡', 3.75, 1.7, '#5fe0b4');
     K.pic('mr.slate2', ART.slate(['咖啡', '餅', '飯']), 150, 220, -1.2, 0.55, 0.62, 0.5, 0.76, 0, { lit: false, flat: 0x24342e }); K.box(M.matte, 0x5a4028, -1.2, 0.55, 0.595, 0.58, 0.86, 0.04); K.solid(-1.2, 0.5, 0.3, 0.2, 1);
-    P.bicycle(1.9, 3.3, -0.04, 0x5a2e28); K.solid(1.9, 3.3, 0.85, 0.2, 1); drips(-2, 5); P.puddle(0.8, 0.016, 2.3, 0.8, 0.35);
+    P.bicycle(1.9, 3.3, -0.04, 0x5a2e28); K.solid(1.9, 3.3, 0.85, 0.2, 1); drips(-2, 5);
   });
 
   // ================= between the scenes: lamps, stacked goods, a barber's pole =================
