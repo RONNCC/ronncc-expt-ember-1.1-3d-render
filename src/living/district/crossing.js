@@ -5,6 +5,8 @@
 // +z south, ground y=0. Left-hand traffic (Hong Kong). Layout map: ./README.md.
 
 import { buildChildMap } from './child-map.js';
+import { createGround } from './ground.js';
+import { facadeKit } from './facades.js';
 
 const SW = 0.15;              // sidewalk / plaza top
 const CW = 0.02;              // crosswalk walk-surface height (the paint itself is flat, at PAINT_Y)
@@ -94,7 +96,7 @@ export function textMat(THREE, name, w, h, color, emissive, draw) {
 }
 // CJK face for the sign glyphs: one subset font (assets/fonts/wk-sign.woff2, OFL) so the glyphs render in the
 // headless Chrome the films render in, which ships no CJK font. Loaded lazily; canvases redraw once it is ready.
-const CJK = '"WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",sans-serif';
+export const CJK = '"WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",sans-serif';
 const FONT_URL = new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href;
 const fontReady = typeof document === 'undefined' || typeof FontFace === 'undefined' ? null
   : new FontFace('WingKeeSign', `url(${FONT_URL})`).load().then((f) => { document.fonts.add(f); return f; }, () => null);
@@ -127,149 +129,19 @@ export function signText(text, fg, bg, vertical, sub) {
   };
 }
 
-const PAINT_Y = 0.006;       // road-marking paint plane (on the asphalt at y=0)
-
-// Zebra paint alpha map: a stripe with worn, chipped edges, so it reads as paint on wet asphalt, not a solid slab.
-// 128x32 canvas, stripe across the full width; null in node (record.mjs builds the district headless).
-function zebraPaintTex(THREE, rng) {
-  if (typeof document === 'undefined') return null;
-  const W = 128, H = 32;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-  c.globalCompositeOperation = 'destination-out'; // holes in the paint, not darker paint
-  // feathered rim: paint thins to ~55% alpha at the very edge instead of ending on a hard line
-  for (const [x, y, w, h, vertical] of [[0, 0, W, 3, 1], [0, H - 3, W, 3, 1], [0, 0, 3, H, 0], [W - 3, 0, 3, H, 0]]) {
-    const g = vertical ? c.createLinearGradient(0, y, 0, y + h) : c.createLinearGradient(x, 0, x + w, 0);
-    const out = (y === 0 && vertical) || (x === 0 && !vertical);
-    g.addColorStop(out ? 0 : 1, 'rgba(0,0,0,0.45)'); g.addColorStop(out ? 1 : 0, 'rgba(0,0,0,0)');
-    c.globalAlpha = 1; c.fillStyle = g; c.fillRect(x, y, w, h);
-  }
-  for (let i = 0; i < 44; i++) { // sparse chips along the two long edges
-    const top = rng() < 0.5, r = 0.5 + rng() * 1.3;
-    c.globalAlpha = 0.3 + rng() * 0.35;
-    c.beginPath(); c.arc(rng() * W, top ? rng() * 3 : H - rng() * 3, r, 0, Math.PI * 2); c.fill();
-  }
-  for (let i = 0; i < 40; i++) { // faint speckle over the middle
-    c.globalAlpha = 0.1 + rng() * 0.15;
-    c.beginPath(); c.arc(rng() * W, rng() * H, 0.4 + rng() * 0.7, 0, Math.PI * 2); c.fill();
-  }
-  const t = new THREE.CanvasTexture(cv);
-  t.anisotropy = 16;
-  return t;
-}
-
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.crossing';
   const B = makeBatcher(THREE);
   const rnd = rngFor(seed, 'district');
-  const zebraPaint = zebraPaintTex(THREE, rngFor(seed, 'zebra'));
-  // window interior: blind over the top third, a curtain edge on one side, a warm lamp glow low-centre.
-  // White base so the material colour still tints it; used as both map and emissiveMap.
-  const winTex = (() => {
-    if (typeof document === 'undefined') return null;
-    const S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S;
-    const c = cv.getContext('2d');
-    c.fillStyle = '#fff'; c.fillRect(0, 0, S, S);
-    c.fillStyle = 'rgba(90,70,40,0.55)'; c.fillRect(0, 0, S, S * 0.3); // blind
-    for (let y = 2; y < S * 0.3; y += 4) { c.fillStyle = 'rgba(40,30,16,0.35)'; c.fillRect(0, y, S, 1); } // slats
-    c.fillStyle = 'rgba(70,55,30,0.4)'; c.fillRect(S * 0.78, 0, S * 0.22, S); // curtain
-    const g = c.createRadialGradient(S * 0.45, S * 0.62, 0, S * 0.45, S * 0.62, S * 0.55);
-    g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g; c.fillRect(0, 0, S, S); // lamp glow
-    // anisotropy: walls and windows are seen at grazing angles down the street, where an
-    // unfiltered map smears to its mip average
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
-    return tex;
-  })();
-  // painted interiors for the glazed bays: a plain emissive pane read as a blank cream card
-  const interiorTex = (style) => {
-    if (typeof document === 'undefined') return null;
-    const W = 192, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const c = cv.getContext('2d'), r = rngFor(seed, `interior${style}`);
-    const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#8a8278'); g.addColorStop(0.2, '#f4f0e8'); g.addColorStop(1, '#8c8478');
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    const tones = ['#7a3b28', '#2f5a48', '#b58a3a', '#3a4a6a', '#5a4030', '#8c2f22', '#d8c8a0'];
-    const tone = () => tones[Math.floor(r() * tones.length)];
-    if (style === 1) { // herbalist's drawer wall
-      for (let y = 40; y < 180; y += 23) for (let x = 6; x < W - 24; x += 31) {
-        c.fillStyle = '#6b4a2c'; c.fillRect(x, y, 28, 20);
-        c.fillStyle = '#e8dcc0'; c.fillRect(x + 8, y + 4, 12, 7);
-        c.fillStyle = '#2a1c10'; c.fillRect(x + 11, y + 13, 6, 3);
-      }
-    } else { // shelves of jars, tins and boxes
-      for (let y = 78; y < 190; y += 36) {
-        for (let x = 8; x < W - 16;) {
-          const w = 9 + r() * 15, h = 12 + r() * 18;
-          c.fillStyle = tone();
-          if (r() < 0.5) { c.fillRect(x, y - h, w, h); c.fillStyle = 'rgba(255,240,210,0.6)'; c.fillRect(x + 2, y - h * 0.65, w - 4, h * 0.3); }
-          else { c.beginPath(); c.ellipse(x + w / 2, y - h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); c.fillRect(x + w * 0.3, y - h - 4, w * 0.4, 5); }
-          x += w + 3 + r() * 5;
-        }
-        c.fillStyle = '#3a281a'; c.fillRect(4, y, W - 8, 5);
-      }
-    }
-    if (style === 3) { // shopkeeper behind the counter
-      c.fillStyle = '#221a16';
-      c.beginPath(); c.arc(132, 122, 14, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.moveTo(104, 192); c.quadraticCurveTo(108, 138, 132, 138); c.quadraticCurveTo(156, 138, 160, 192); c.fill();
-    }
-    c.fillStyle = '#4a3220'; c.fillRect(0, 192, W, H - 192);                              // counter front
-    c.fillStyle = '#8a6a44'; c.fillRect(0, 190, W, 7);
-    for (let x = 12; x < W; x += 46) { c.strokeStyle = '#2c1c10'; c.lineWidth = 3; c.strokeRect(x, 208, 32, 36); }
-    c.strokeStyle = '#181008'; c.lineWidth = 2; c.beginPath(); c.moveTo(64, 0); c.lineTo(64, 30); c.stroke();
-    const l = c.createRadialGradient(64, 40, 0, 64, 40, 46); l.addColorStop(0, '#fff'); l.addColorStop(1, 'rgba(255,240,200,0)');
-    c.fillStyle = l; c.fillRect(18, 0, 92, 90);                                            // hanging lamp
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
-    return tex;
-  };
+  const G = createGround(THREE, { seed }); // road, paving, kerbs, paint, ironwork, litter
   const std = (name, color, o) => new THREE.MeshStandardMaterial(Object.assign({ name, color, roughness: 0.9, metalness: 0.05 }, o));
-  const asphaltRough = (() => {
-    const S = 256, data = new Uint8Array(S * S);
-    let s = 4242 >>> 0;
-    const nxt = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-    for (let i = 0; i < data.length; i++) data[i] = Math.round((0.72 + nxt() * 0.56) * 255);
-    if (typeof document === 'undefined') { const t = new THREE.DataTexture(data, S, S, THREE.RedFormat); t.needsUpdate = true; return t; }
-    const cv = document.createElement('canvas'); cv.width = cv.height = S;
-    const c = cv.getContext('2d'), img = c.createImageData(S, S);
-    for (let i = 0; i < data.length; i++) img.data.set([255, 255, 255, data[i]], i * 4);
-    c.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(8, 8); return t;
-  })();
   const M = {
-    asphalt: std('asphalt', 0x4a545e, { roughness: 0.55, metalness: 0.15, roughnessMap: asphaltRough }),
-    sidewalk: std('sidewalk', 0x6b6e68, { roughness: 0.8 }),
-    kerb: std('kerb', 0x8f8f88, { roughness: 0.7 }),
-    plaza: std('plaza', 0x7d7466, { roughness: 0.75 }),
-    trackBed: std('trackBed', 0x4d4f4c, { roughness: 0.7 }),
+    planter: std('planter', 0x8f8f88, { roughness: 0.7 }),
     rail: std('rail', 0x9aa0a6, { roughness: 0.3, metalness: 0.85 }),
-    // wet ochre (film S2 palette); flat paint: no side faces, offset off the asphalt plane, worn alpha map
-    zebra: std('zebra', 0x96753c, { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, map: zebraPaint, transparent: !!zebraPaint, depthWrite: !zebraPaint }),
-    paint: std('paint', 0xbfc2bc, { roughness: 0.5 }),
     roof: std('roof', 0x4b5450),
-    tank: std('tank', 0x4a504c, { metalness: 0.3 }),
-    // curtain map: a lit window is an interior, not a glowing rectangle. One canvas shared by lit and dim:
-    // a blind pulled part way, a curtain edge and a lamp glow, drawn into the emissive as well.
-    winLit: (() => { const m = std('winLit', 0xe8c88a, { emissive: 0xe8c88a, emissiveIntensity: 0.9, roughness: 0.4 }); if (winTex) { m.map = winTex; m.emissiveMap = winTex; } return m; })(),
-    winDim: (() => { const m = std('winDim', 0xc0964e, { emissive: 0xc0964e, emissiveIntensity: 0.45, roughness: 0.4 }); if (winTex) { m.map = winTex; m.emissiveMap = winTex; } return m; })(),
-    winDark: std('winDark', 0x26383f, { roughness: 0.2, metalness: 0.5 }),
-    winFrame: std('winFrame', 0x1c2224, { roughness: 0.8 }),
-    sill: std('sill', 0x9c968a, { roughness: 0.85 }),
-    shopGlow: std('shopGlow', 0xe8b46a, { emissive: 0xe8b46a, emissiveIntensity: 0.6, roughness: 0.4 }),
-    shopWarm: std('shopWarm', 0xf2a85c, { emissive: 0xf2a85c, emissiveIntensity: 0.75, roughness: 0.4 }),
-    shopCool: std('shopCool', 0x7e8f84, { emissive: 0x7e8f84, emissiveIntensity: 0.22, roughness: 0.4 }),
-    shopDim: std('shopDim', 0x6e5030, { emissive: 0x6e5030, emissiveIntensity: 0.1, roughness: 0.5 }),
-    shopMullion: std('shopMullion', 0x26221c, { roughness: 0.6, metalness: 0.3 }),
-    shopStall: std('shopStall', 0x4a3a26, { roughness: 0.9 }),
-    shopGrime: std('shopGrime', 0x2c241a, { roughness: 1 }),
     awnGreen: std('awnGreen', 0x3fa17a, { roughness: 0.8 }),
     awnRed: std('awnRed', 0x8e2f1c, { roughness: 0.8 }),
     awnCream: std('awnCream', 0xd8ccb0, { roughness: 0.8 }),
-    awnUnder: std('awnUnder', 0x241a12, { roughness: 1 }),
-    acUnit: std('acUnit', 0x8a8f88, { roughness: 0.7, metalness: 0.2 }),  // condenser box under a sill
-    pipe: std('pipe', 0x2a2c28, { roughness: 0.6, metalness: 0.3 }),      // cast-iron drainpipe
     pole: std('pole', 0x2e3436, { roughness: 0.5, metalness: 0.6 }),
     housing: std('housing', 0x14181a, { roughness: 0.6 }),
     lampHead: std('lampHead', 0xffd9a0, { emissive: 0xffd9a0, emissiveIntensity: 0.55 }),
@@ -278,28 +150,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     leaf: std('leaf', 0x2f4a32, { roughness: 0.95 }),
     stallWood: std('stallWood', 0x4a3826, { roughness: 0.95 }),
     canopy: std('canopy', 0x4a6b5e, { roughness: 0.9 }),
-    stone: std('stone', 0x56544a, { roughness: 0.95 }),             // plinth / string courses / pilasters
-    shutter: std('shutter', 0x6f7b79, { metalness: 0.55, roughness: 0.5 }), // roller shutters
     trim: std('trim', 0x3a443f, { roughness: 0.85 }),               // painted fascia band / dentils
-    poster: std('poster', 0xc8ab7a, { roughness: 0.8 }),            // shop poster panels
   };
-  // paving: slab joints on a 2 m tile, plus speckle. Grey base so the material colour still shows through.
-  const pavingTex = (() => {
-    if (typeof document === 'undefined') return null;
-    const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
-    const c = cv.getContext('2d');
-    c.fillStyle = '#d8d8d8'; c.fillRect(0, 0, S, S);
-    let s = 777;
-    const r2 = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-    for (let k = 0; k < 260; k++) { const g = 180 + Math.floor(r2() * 60); c.fillStyle = `rgba(${g},${g},${g},0.35)`; c.fillRect(r2() * S, r2() * S, 2, 2); }
-    c.strokeStyle = 'rgba(40,38,34,0.85)'; c.lineWidth = 2;
-    c.strokeRect(0, 0, S / 2, S / 2); c.strokeRect(S / 2, S / 2, S / 2, S / 2); // quarter-offset joint pattern
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 16;
-    return tex;
-  })();
-  if (pavingTex) M.sidewalk.map = pavingTex; // M is built above; the map only needs to exist before first flush
-
   // shared grime map: flat wall colours read as plastic; one canvas of weather streaks and blotches, multiplied
   // under every wall colour. Deterministic LCG, so every render is identical.
   const grimeTex = (() => {
@@ -325,46 +177,17 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 16;
     return tex;
   })();
-  [M.shopWarm, M.shopGlow, M.shopCool, M.shopDim].forEach((m, i) => { const t = interiorTex(i); if (t) { m.map = t; m.emissiveMap = t; } });
-  M.poster = textMat(THREE, 'poster', 128, 176, 0xc8ab7a, false, signText('大平賣', '#7e1d18', '#c8ab7a', true));
   const walls = [0xe8dcc2, 0x8a7f68, 0x6e6250, 0x5c6a64, 0x9a8f7a, 0x4a5550, 0xb8a98c].map((c, i) => {
     const m = std(`wall${i}`, c); if (grimeTex) m.map = grimeTex; return m;
   });
-  // striped canvas: an awning is cloth with alternating panels; a plain slab read as a blank plank from above.
-  // One texture per base colour (the contrast stripe is the cream/red pairing used on the valance).
-  const awningStripe = (mat, altHex) => {
-    const m = textMat(THREE, mat.name, 64, 64, mat.color, false, (c, w, h) => {
-      c.fillStyle = `#${altHex.toString(16).padStart(6, '0')}`; c.fillRect(0, 0, w, h);
-      c.fillStyle = `#${mat.color.getHexString()}`;
-      for (let k = 0; k < 4; k++) c.fillRect(k * 16, 0, 8, h);
-    });
-    m.roughness = mat.roughness; return m;
-  };
-  const awnings = [awningStripe(M.awnGreen, 0xd8ccb0), awningStripe(M.awnRed, 0xd8ccb0), awningStripe(M.awnCream, 0x8e2f1c)];
-  // painted ghost-signs for the upper storeys of side / back walls: real trade names (glyphs already in wk-sign),
-  // three variants picked by position. Stroke marks here read as made-up characters in the 4K film.
-  const wallSigns = ['南華茶莊', '廣生油行', '永泰紙鋪'].map((t, i) =>
-    textMat(THREE, `wallSign${i}`, 512, 144, 0x8a6d4a, false, signText(t, '#2e2115', '#8a6d4a')));
-  const shopGlows = [M.shopWarm, M.shopWarm, M.shopGlow, M.shopCool, M.shopDim];
   // Position hash for per-panel variation: keeps the seeded rnd() stream (layout, signs, tanks) unchanged.
   const hash = (...v) => { let h = 0; for (const n of v) h = (Math.imul(h ^ Math.round(n * 4), 16777619) >>> 0); return h; };
-  // Blade signs: same field palette as the tall neon panels, one canvas per (colour, shop name), memoised so the
-  // blades still batch into one mesh per material.
-  const bladeCols = [['#e8321b', '#2a0f0c'], ['#2ee6a8', '#0c2418'], ['#f0c95e', '#241a08']]; // the old slab hues
-  const bladeNames = [['酒家', '燒臘', '餅家'], ['涼茶', '藥行', '金行'], ['米舖', '麵家', '押店']];
-  const bladeMats = [];
-  const bladeMat = (ci, ni) => bladeMats[ci * 3 + ni] ??= textMat(THREE, `blade${ci}.${ni}`, 192, 512,
-    0xffffff, true, signText(bladeNames[ci][ni], bladeCols[ci][0], bladeCols[ci][1], true));
-
   const colliders = [];
   const collide = (cx, cy, cz, hx, hy, hz) => colliders.push({ type: 'box', center: [cx, cy, cz], half: [hx, hy, hz], rotY: 0 });
 
   // ---------- ground, roads, sidewalks ----------
-  B.plane(M.asphalt, (VX0 + VX1) / 2, 0, 45, VX1 - VX0, 130, 0, -Math.PI / 2); // z -20..110
-  // uv 1 per 2 m on each axis: scalar uvScale squished the 4 m Z axis to 6.25 cm tiles on 128 m slabs, aliasing into a seam.
-  const slab = (x0, x1, z0, z1, mat = M.sidewalk) => {
-    B.box(mat, (x0 + x1) / 2, SW / 2, (z0 + z1) / 2, x1 - x0, SW, z1 - z0, 0, 0, 0, [(x1 - x0) / 2, (z1 - z0) / 2]);
-  };
+  G.asphalt(VX0, VX1, -20, 110);
+  const slab = G.slab;
   // walkable rects [x0,x1,z0,z1,y]; sidewalks also drawn as slabs.
   const walkRects = [];
   const walk = (x0, x1, z0, z1, y = SW) => walkRects.push([x0, x1, z0, z1, y]);
@@ -376,35 +199,31 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   slab(36, 40, -20, 22); walk(36, 40, -20, 22);
   slab(VX0, VX1, 38, 42); walk(BX0, BX1, 38, 42);                                           // south of main road
   // plaza x 26..44 z 42..52 keeps a sightline zebra -> tram street; tree planter in the NE corner (40..44, 42..46) is not walkable
-  slab(26, 44, 42, 52, M.plaza);
+  slab(26, 44, 42, 52, 'plaza');
   walk(26, 40, 42, 46); walk(26, 44, 46, 52);
   slab(VX0, VX1, 52, 56); walk(BX0, BX1, 52, 56);                                           // shop frontage
   slab(VX0, VX1, 66, 80); walk(BX0, BX1, 66, 76);                                           // day row (stalls/sign zone z 76..80 not walkable)
-  // kerb edges (light strips on the road-facing sides)
-  const kerbX = (x0, x1, z) => B.box(M.kerb, (x0 + x1) / 2, SW / 2 + 0.015, z, x1 - x0, SW + 0.03, 0.3);
-  kerbX(VX0, 58, 25.9); kerbX(70, VX1, 25.9); kerbX(VX0, VX1, 38.1); kerbX(VX0, VX1, 55.9); kerbX(VX0, VX1, 66.1);
-  B.box(M.kerb, 57.9, SW / 2 + 0.015, 1, 0.2, SW + 0.03, 42); B.box(M.kerb, 70.1, SW / 2 + 0.015, 1, 0.2, SW + 0.03, 42);
 
   // ---------- road markings ----------
-  const paintY = PAINT_Y;
-  const dashes = (z, x0, x1, skip) => { for (let x = x0; x < x1; x += 6) if (!skip.some(([a, b]) => x + 3 > a && x < b)) B.plane(M.paint, x + 1.5, paintY, z, 3, 0.15, 0, -Math.PI / 2); };
+  const paint = (x, z, sx, sz) => G.paint('paint', x, z, sx, sz);
+  const dashes = (z, x0, x1, skip) => { for (let x = x0; x < x1; x += 6) if (!skip.some(([a, b]) => x + 3 > a && x < b)) paint(x + 1.5, z, 3, 0.15); };
   const cwSkip = [[8.6, 19.4], [34, 42], [58, 70]];
   dashes(29, VX0, VX1, cwSkip); dashes(35, VX0, VX1, cwSkip);
-  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 8.6], [19.4, 34], [42, 58], [70, VX1]]) B.plane(M.paint, (a + b) / 2, paintY, 32 + dz, b - a, 0.12, 0, -Math.PI / 2);
+  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 8.6], [19.4, 34], [42, 58], [70, VX1]]) paint((a + b) / 2, 32 + dz, b - a, 0.12);
   // stop lines (LHT: eastbound north half, westbound south half)
-  B.plane(M.paint, 8.6, paintY, 29, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 34, paintY, 29, 0.4, 6, 0, -Math.PI / 2);
-  B.plane(M.paint, 19.4, paintY, 35, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 42, paintY, 35, 0.4, 6, 0, -Math.PI / 2);
-  B.plane(M.paint, 67, paintY, 15, 6, 0.4, 0, -Math.PI / 2);
-  for (let z = -20; z < 14; z += 6) B.plane(M.paint, 64, paintY, z + 1.5, 0.15, 3, 0, -Math.PI / 2);
+  paint(8.6, 29, 0.4, 6); paint(34, 29, 0.4, 6);
+  paint(19.4, 35, 0.4, 6); paint(42, 35, 0.4, 6);
+  paint(67, 15, 6, 0.4);
+  for (let z = -20; z < 14; z += 6) paint(64, z + 1.5, 0.15, 3);
 
   // ---------- crosswalks (zebra stripes parallel to traffic) ----------
   const crosswalks = [];
   const mainLanes = ['main.eb.1', 'main.eb.2', 'main.wb.2', 'main.wb.1'];
   function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes, stripe = 0.5, period = 1.0) {
     const alongZ = z1 - z0 > x1 - x0; // walking direction = long axis
-    // flat paint on the asphalt plane (a 2 cm box showed its dark side faces as raised planks)
-    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += period) B.plane(M.zebra, (x0 + x1) / 2, PAINT_Y, z, x1 - x0 - 0.4, stripe, 0, -Math.PI / 2);
-    else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) B.plane(M.zebra, x, PAINT_Y, (z0 + z1) / 2, 0.5, z1 - z0 - 0.4, 0, -Math.PI / 2);
+    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += period) G.paint('zebra', (x0 + x1) / 2, z, x1 - x0 - 0.4, stripe);
+    else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) G.paint('zebra', x, (z0 + z1) / 2, 0.5, z1 - z0 - 0.4);
+    G.drop(x0, x1, z0, z1);
     walk(x0, x1, z0, z1, CW);
     crosswalks.push({ id, polygon: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], signalId, crossesLanes });
   }
@@ -413,26 +232,13 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   crosswalk('cw.side', 58, 70, 16, 20, 'sig.side.ped', ['side.sb', 'main.eb.1']);
   crosswalk('cw.tram', 33, 37, 56, 66, 'sig.tram.ped', ['tram']);
 
-  // Cast-iron manhole on the hero zebra, inside the stripe gap on the eb.1/eb.2 seam (z 28.75..29.25): flush, no collider.
-  // DataTexture, not canvas: same pixels headless, and GLTFExporter writes it.
-  {
-    const S = 128, px = new Uint8Array(S * S * 4), tick = Math.PI / 6;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1, r = Math.hypot(u, v), a = Math.round(Math.atan2(v, u) / tick) * tick;
-      const hole = Math.hypot(u - 0.62 * Math.cos(a), v - 0.62 * Math.sin(a)) < 0.085;
-      const g = hole ? 10 : r > 0.82 && r < 0.92 ? 150 : r > 0.36 && r < 0.42 ? 120 : ((x >> 3) ^ (y >> 3)) & 1 ? 76 : 58;
-      px.set([g, g, g + 4, 255], (y * S + x) * 4);
-    }
-    const map = new THREE.DataTexture(px, S, S);
-    map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16; map.generateMipmaps = true;
-    map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.needsUpdate = true;
-    const lid = new THREE.Mesh(new THREE.CircleGeometry(0.25, 32).rotateX(-Math.PI / 2), std('castIron', 0xffffff, { map, roughness: 0.45, metalness: 0.5 }));
-    lid.name = 'crossing.manhole'; lid.position.set(11.6, PAINT_Y + 0.002, 29); group.add(lid);
-  }
+  // kerb stones along every road edge, lowered at the crossings above
+  for (const [x0, x1, z] of [[VX0, 58, 25.9], [70, VX1, 25.9], [VX0, VX1, 38.1], [VX0, VX1, 55.9], [VX0, VX1, 66.1]]) G.kerb(x0, x1, z, 0.3);
+  G.kerb(-20, 22, 57.9, 0.2, false); G.kerb(-20, 22, 70.1, 0.2, false);
 
   // ---------- tram: embedded track z=60.6, portals at both ends, hidden underground loop-back ----------
   const TZ = 60.6, TX0 = -36, TX1 = 76;
-  B.box(M.trackBed, (VX0 + VX1) / 2, 0.005, TZ, VX1 - VX0, 0.01, 2.6);
+  G.trackBed(VX0, VX1, TZ, 2.6);
   for (const dz of [-0.7175, 0.7175]) B.box(M.rail, (VX0 + VX1) / 2, 0.025, TZ + dz, VX1 - VX0, 0.04, 0.08);
   B.box(M.pole, (TX0 + TX1) / 2, 6.0, TZ, TX1 - TX0, 0.03, 0.03); // overhead contact wire
   // x=38 clears cw.tram (33..37); the pole that would stand at x=22 stands at 27.5 instead, past the 專修各國鐘錶 blade
@@ -453,206 +259,41 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     loop: true, surface: [TX0, TX1], // surface run eastbound; ramps + return are inside portals / underground
   };
 
-  // ---------- buildings: closed boxes, windows on all faces, shopfronts on street faces ----------
-  // Ground-floor shopfront: a run of glazed bays with mullions between them, each bay's glow picked by a
-  // position hash (warm / cool / dim, or dark with a silhouette or blinds), plus stall clutter and grime.
-  // Bays are ~1.7 m so a frontage reads as many small shops instead of a few big flat sheets; every bay is
-  // split by a transom bar and dressed with interior clutter (counter, shelves, goods, shutter, door, poster).
-  const goodsMats = [M.awnRed, M.awnGreen, M.awnCream];
-  // wooden door with glazing bars, a kick panel and a brass handle; (x,z) is its centre on the wall
-  function door(x, z, nx, nz, ry, w, h) {
-    B.box(M.shopStall, x, h / 2 + 0.2, z, w, h, 0.05, ry);
-    B.plane(M.shopDim, x + nx * 0.028, h * 0.66 + 0.2, z + nz * 0.028, w - 0.24, h * 0.5, ry);
-    B.box(M.shopStall, x + nx * 0.035, h * 0.66 + 0.2, z + nz * 0.035, 0.04, h * 0.5, 0.02, ry);
-    B.box(M.shopStall, x + nx * 0.035, h * 0.66 + 0.2, z + nz * 0.035, w - 0.24, 0.04, 0.02, ry);
-    B.box(M.shopMullion, x + nx * 0.03, h * 0.21 + 0.2, z + nz * 0.03, w - 0.24, h * 0.24, 0.02, ry);
-    const u = w / 2 - 0.09;
-    B.box(brass, x + nz * u + nx * 0.07, 1.15, z - nx * u + nz * 0.07, 0.05, 0.05, 0.06, ry);
-  }
-  const brass = std('brass', 0xb89858, { metalness: 0.8, roughness: 0.3 });
-  function shopfront(fx, fz, nx, nz, ry, len) {
-    const span = len - 1.6, bays = Math.max(2, Math.round(span / 1.7)), bw = span / bays;
-    const vis = 0.08;                                              // glass proud of the facade, under the awning
-    for (let i = 0; i < bays; i++) {
-      const u = -span / 2 + bw * (i + 0.5), bx = fx + u * nz, bz = fz - u * nx;
-      const hv = hash(bx, bz), kind = hv % 10;
-      // 0-1 dark with a silhouette, 2 blinds, 6 cool, 9 dim, rest warm at two strengths
-      const glow = kind < 2 ? M.shopDim : kind === 2 ? M.shopGlow : kind === 6 ? M.shopCool : kind === 9 ? M.shopDim : shopGlows[kind % shopGlows.length];
-      const px = bx + nx * vis, pz = bz + nz * vis;
-      B.plane(glow, px, 1.45, pz, bw - 0.14, 2.02, ry);             // main pane, below the transom bar
-      B.plane(hash(bx + 11, bz - 5) % 3 ? M.shopGlow : M.shopDim, px, 2.64, pz, bw - 0.2, 0.18, ry); // transom, lit separately
-      B.box(M.shopMullion, px + nx * 0.01, 2.5, pz + nz * 0.01, bw - 0.1, 0.1, 0.05, ry); // transom bar
-      if (kind === 2) {                                             // venetian blind: thin slats over the top half
-        for (let k = 0; k < 11; k++) B.plane(M.shopStall, px + nx * 0.025, 2.4 - k * 0.09, pz + nz * 0.025, bw - 0.18, 0.025, ry); // planes: triangle budget
-        B.box(M.shopStall, px + nx * 0.012, 1.42, pz + nz * 0.012, bw - 0.16, 0.06, 0.045, ry);
-      } else if (kind < 2 || kind % 3 === 0) {                      // counter with jars in front of the painted shelves
-        B.box(M.shopStall, px + nx * 0.02, 0.72, pz + nz * 0.02, bw - 0.3, 0.06, 0.2, ry);
-        for (let k = 0; k < 4; k++) {
-          const u = (k - 1.5) * (bw - 0.4) / 4, jx = px + nz * u + nx * 0.08, jz = pz - nx * u + nz * 0.08;
-          const jh = 0.14 + ((hv >>> k) % 3) * 0.05, jr = 0.045 + ((hv >>> (k + 3)) % 2) * 0.015;
-          // box tins/jars keep district under the 300k triangle budget (cylinders added >110k tris)
-          B.box(goodsMats[(hv >>> (k + 2)) % 3], jx, 0.75 + jh / 2, jz, jr * 2, jh, jr * 2, ry);
-          B.box(M.shopMullion, jx, 0.765 + jh, jz, jr * 1.3, 0.03, jr * 1.3, ry);
-        }
-      } else if (kind === 8) {                                      // half-drawn roller shutter over a dark bay
-        B.box(M.shutter, px + nx * 0.015, 1.9, pz + nz * 0.015, bw - 0.16, 1.0, 0.05, ry);
-        for (let k = 0; k < 8; k++) B.plane(M.shopMullion, px + nx * 0.04, 1.46 + k * 0.125, pz + nz * 0.04, bw - 0.16, 0.018, ry);
-      } else if (kind === 5 || kind === 7) {                        // glazed wooden door
-        door(px + nx * 0.02, pz + nz * 0.02, nx, nz, ry, bw - 0.3, 2.2);
-      }
-      if ((hv >> 5) % 4 === 0) B.plane(M.poster, px + nx * 0.05, 1.9, pz + nz * 0.05, Math.min(0.6, bw * 0.35), 0.8, ry); // poster panel
-      if ((hv >> 3) % 3 === 0) B.box(M.lampHead, px + nx * 0.04, 2.32, pz + nz * 0.04, 0.05, 0.12, 0.05);                // pendant bulb
-      // grime: a dark skirting band and a stained patch near the head, both thinner than the bay
-      B.box(M.shopGrime, px + nx * 0.005, 0.28, pz + nz * 0.005, bw - 0.2, 0.5, 0.02, ry);
-      B.box(M.shopGrime, px + nx * 0.005 + nz * ((hv % 5 - 2) * 0.2), 2.55, pz + nz * 0.005 - nx * ((hv % 5 - 2) * 0.2), bw * 0.35, 0.22, 0.02, ry);
-    }
-    for (let i = 0; i <= bays; i++) {                               // mullions: frame posts between bays and at both ends
-      const u = -span / 2 + bw * i, mx = fx + u * nz, mz = fz - u * nx;
-      B.box(M.shopMullion, mx + nx * (vis + 0.02), 1.6, mz + nz * (vis + 0.02), 0.1, 2.4, 0.08, ry);
-    }
-    B.box(M.shopMullion, fx + nx * (vis + 0.02), 2.8, fz + nz * (vis + 0.02), span, 0.12, 0.08, ry); // head rail
-    B.box(M.shopMullion, fx + nx * (vis + 0.02), 0.42, fz + nz * (vis + 0.02), span, 0.08, 0.06, ry); // stall riser
-  }
-
-  // Upper storeys of a facade: the ground band (or shopfront) stopped at ~3.6 m, so everything above read as
-  // a flat slab from the street (德昌茶莊's wall beside Wing Kee was the worst). Same vocabulary continued
-  // upward: string course, brick courses, corner pilasters, a painted ghost sign and an AC box.
-  function upperBand(fx, fz, nx, nz, ry, len, h, course) {
-    const off = 0.045, top = h - 0.55;
-    if (course) B.box(M.stone, fx + nx * off, 4.0, fz + nz * off, len, 0.12, 0.1, ry); // string course over the band
-    // thin flat details are planes (2 tris), not boxes (12): the district has a 300k triangle budget
-    for (let y = 4.32; y < top - 0.4; y += 0.44) B.plane(M.shopGrime, fx + nx * 0.02, y, fz + nz * 0.02, len - 0.3, 0.035, ry); // brick courses
-    for (const e of [-1, 1]) B.box(M.stone, fx + e * (len / 2 - 0.22) * nz + nx * 0.04, (4.0 + top) / 2, fz - e * (len / 2 - 0.22) * nx + nz * 0.04, 0.26, top - 4.0, 0.09, ry); // pilasters
-    if (len > 4.5 && top > 5.2) {                                                       // painted wall sign
-      const su = (hash(fx, fz, 3) % 5 - 2) * len * 0.1;
-      B.plane(wallSigns[hash(fz, fx, 7) % 3], fx + su * nz + nx * 0.03, 6.0, fz - su * nx + nz * 0.03, Math.min(3.0, len * 0.5), 0.85, ry);
-    }
-    if (hash(fz, fx) % 2) B.box(M.acUnit, fx + (len * 0.22) * nz + nx * 0.18, 4.9, fz - (len * 0.22) * nx + nz * 0.18, 0.62, 0.42, 0.3, ry);
-  }
-  // Faces without a shopfront (side walls, returns, alley ends) used to be blank up to the first window row,
-  // so their ground storey gets structure: stone plinth and string courses, service bays between them
-  // (windows, roller shutters, vent grilles, doors) and corner pilasters. Boxes are sized width-along-wall in
-  // x and thin in z, then rotated by ry like the planes, so they lie flat on every face.
-  function groundBand(fx, fz, nx, nz, ry, len, h) {
-    const off = 0.045;
-    B.box(M.stone, fx + nx * off, 0.3, fz + nz * off, len, 0.6, 0.09, ry);                        // plinth course
-    B.box(M.stone, fx + nx * (off + 0.01), 3.45, fz + nz * (off + 0.01), len, 0.16, 0.11, ry);    // string course
-    if (h > 9) B.box(M.stone, fx + nx * (off + 0.01), h - 0.55, fz + nz * (off + 0.01), len, 0.22, 0.13, ry); // top course
-    const n = Math.max(2, Math.round((len - 1) / 2.4)), st = (len - 1) / n;
-    for (let i = 0; i < n; i++) {
-      const u = -len / 2 + 0.5 + st * (i + 0.5), wx = fx + u * nz, wz = fz - u * nx;
-      const hv = hash(wx, wz, h) % 6, bw = st - 0.5;
-      if (hv < 2) {                                                // service window: frame, glass, sill
-        B.box(M.winFrame, wx + nx * 0.03, 1.6, wz + nz * 0.03, bw, 1.5, 0.07, ry);
-        B.plane(hv ? M.winDim : M.winDark, wx + nx * 0.05, 1.6, wz + nz * 0.05, bw - 0.2, 1.3, ry);
-        B.box(M.sill, wx + nx * 0.06, 0.82, wz + nz * 0.06, bw + 0.1, 0.08, 0.2, ry);
-      } else if (hv < 4) {                                          // roller shutter with slats
-        B.box(M.shutter, wx + nx * 0.03, 1.5, wz + nz * 0.03, bw, 1.9, 0.06, ry);
-        for (let k = 0; k < 5; k++) B.plane(M.shopMullion, wx + nx * 0.07, 0.75 + k * 0.36, wz + nz * 0.07, bw, 0.05, ry);
-      } else if (hv === 4) {                                        // vent grille over a low door
-        for (let k = 0; k < 4; k++) B.box(M.shopMullion, wx + nx * 0.03, 2.35 + k * 0.16, wz + nz * 0.03, bw, 0.08, 0.05, ry);
-        B.box(M.shopMullion, wx + nx * 0.03, 1.15, wz + nz * 0.03, bw - 0.3, 1.9, 0.06, ry);
-        door(wx + nx * 0.05, wz + nz * 0.05, nx, nz, ry, bw - 0.46, 1.8);
-      } else {                                                     // goods window with a lit sign strip
-        B.plane(M.shopDim, wx + nx * 0.045, 1.45, wz + nz * 0.045, bw - 0.2, 1.7, ry);
-        B.box(M.shopStall, wx + nx * 0.06, 0.9, wz + nz * 0.06, bw * 0.6, 0.1, 0.14, ry);
-        B.box(M.shopGlow, wx + nx * 0.06, 2.42, wz + nz * 0.06, bw * 0.7, 0.08, 0.05, ry);
-      }
-    }
-    for (const e of [-1, 1]) {                                      // corner pilasters up to the string course
-      B.box(M.stone, fx + e * (len / 2 - 0.2) * nz + nx * (off + 0.02), 1.8, fz - e * (len / 2 - 0.2) * nx + nz * (off + 0.02), 0.32, 3.6, 0.12, ry);
-    }
-    upperBand(fx, fz, nx, nz, ry, len, h, true);
-  }
-  function building(x0, x1, z0, z1, h, fronts, wall) {
+  // ---------- buildings: old tenement fronts from the kit in facades.js ----------
+  // Every face is a front: shops on street faces, back doors and barred windows elsewhere, a bare party wall where the
+  // next house touches it. Closed on all sides, so any camera works. The shared rnd() stream is drawn exactly as before
+  // (awning colour, blade side, tanks), because the layout of the whole district hangs on it.
+  const kit = facadeKit(THREE, { seed });
+  const HERO = [14, 34]; // the crossing: detail falls off with distance from it
+  function building(x0, x1, z0, z1, h, fronts, wall, ends = 'WE') {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-    B.box(wall, cx, h / 2, cz, w, h, d);
-    B.box(M.roof, cx, h + 0.15, cz, w + 0.2, 0.3, d + 0.2);
-    const faces = [[cx, z1 + 0.03, 0, w, 'S'], [cx, z0 - 0.03, Math.PI, w, 'N'], [x1 + 0.03, cz, Math.PI / 2, d, 'E'], [x0 - 0.03, cz, -Math.PI / 2, d, 'W']];
+    const faces = [[cx, z1, 0, w, 'S'], [cx, z0, Math.PI, w, 'N'], [x1, cz, Math.PI / 2, d, 'E'], [x0, cz, -Math.PI / 2, d, 'W']];
+    const region = z0 >= 80 ? 'day' : z0 >= 42 ? 'south' : 'north';
     for (const [fx, fz, ry, len, tag] of faces) {
       const nx = Math.round(Math.sin(ry)), nz = Math.round(Math.cos(ry)); // outward normal
-      const cols = Math.max(1, Math.floor((len - 2) / 2.8)), step = (len - 2) / cols;
-      // Window = recessed glass inside a frame + sill + mullion cross, all on the face plane (never across an edge,
-      // since u stays inside len/2 - 1). Lit brightness varies so the row is not a flat pasted strip.
-      for (let y = 4.6; y + 1 < h - 0.8; y += 3.2) for (let i = 0; i < cols; i++) {
-        // brightness from a local hash, not rnd(): keeps the seeded stream (and the rest of the district) unchanged
-        const u = -len / 2 + 1 + step * (i + 0.5), wx = fx + u * nz, wz = fz - u * nx;
-        const lit = ((Math.round(wx * 5) * 7 + Math.round(y * 3) * 13 + Math.round(wz * 5) * 17) % 10) / 10;
-        const glass = lit < 0.3 ? M.winLit : lit < 0.45 ? M.winDim : M.winDark;
-        // dims are width-along-wall x, thin in z, then ry rotates them onto E/W faces too (a box rotated 90 deg
-        // swaps x/z, so the old per-face ternary turned side windows into fins perpendicular to the wall)
-        B.box(M.winFrame, wx - nx * 0.02, y, wz - nz * 0.02, 1.5, 1.8, 0.08, ry);
-        B.plane(glass, wx + nx * 0.03, y, wz + nz * 0.03, 1.3, 1.6, ry);
-        B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, 0.06, 1.6, 0.04, ry);
-        B.box(M.winFrame, wx + nx * 0.05, y, wz + nz * 0.05, 1.3, 0.06, 0.04, ry);
-        B.box(M.sill, wx + nx * 0.08, y - 0.86, wz + nz * 0.08, 1.6, 0.08, 0.22, ry);
-        // AC condenser on some sills: a real facade is not just glass in stone. Hash, not rnd(), so the
-        // seeded layout (signs, tanks, awnings) stays exactly as it was.
-        if (hash(wx, wz, y) % 5 === 0) B.box(M.acUnit, wx + nx * 0.18, y - 1.02, wz + nz * 0.18, 0.62, 0.42, 0.3, ry);
+      const shops = fronts.includes(tag) && len > 4, blade = [];
+      if (shops) {
+        rnd(); // was the awning colour
+        if (rnd() < 0.5) { const e = (len / 2 - 0.8) * (rnd() < 0.5 ? -1 : 1); rnd(); blade.push([e, h > 9 ? 5.6 : 4.95, [0, 1, 3, 4, 5, 7, 8, 1, 3][Math.floor(rnd() * 9)], h > 9 ? 0.85 : 0.7, h > 9 ? 2.5 : 1.7]); }
       }
-      // drainpipe at one end of the facade, from the ground band to just under the roof: vertical lines
-      // break the flat wall at every distance, which is what reads most at 4K
-      const pe = (len / 2 - 0.35) * (hash(fx, fz) % 2 ? 1 : -1);
-      B.cyl(M.pipe, fx + pe * nz + nx * 0.09, h / 2, fz - pe * nx + nz * 0.09, 0.05, h - 0.4);
-      if (fronts.includes(tag) && len > 4) { // ground-floor shopfront + awning
-        shopfront(fx, fz, nx, nz, ry, len);
-        const aw = awnings[Math.floor(rnd() * 3)];
-        // neon-street.js builds its own frontage (signs, low awnings) across this stretch of the tram street
-        const neonFront = Math.abs(fz - 52.03) < 0.01 && fx + len / 2 > -25 && fx - len / 2 < -9;
-        if (!neonFront) {
-          B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx); // slopes down outward
-          // underside in shadow: from the low cameras the cloth's lower face is half the frame, and a lit stripe
-          // texture there read as a glowing ceiling; real awning undersides are dark.
-          B.box(M.awnUnder, fx + nx * 0.6, 3.185, fz + nz * 0.6, nz ? len - 1.25 : 1.15, 0.02, nz ? 1.15 : len - 1.25, 0, 0.25 * nz, -0.25 * nx);
-          // valance: alternating stripes hanging off the outer lip, so the awning reads as cloth, not a slab
-          const vLen = len - 1.2, vx = fx + nx * 1.2, vz = fz + nz * 1.2, vy = 2.98;
-          const stripe = aw.name === 'awnCream' ? M.awnRed : M.awnCream;
-          for (let k = 0; k < Math.floor(vLen / 0.6); k++) {
-            const u = -vLen / 2 + 0.3 + k * 0.6;
-            B.box(k % 2 ? stripe : aw, vx + u * nz, vy, vz - u * nx, nz ? 0.6 : 0.05, 0.22, nz ? 0.05 : 0.6);
-          }
-        }
-        // stone cornice + dentils over the awning close the blank band before the first window row
-        B.box(M.stone, fx + nx * 0.05, 3.6, fz + nz * 0.05, len - 0.3, 0.1, 0.08, ry);
-        for (let k = 0; k < Math.floor((len - 1) / 1.1); k++) {
-          const u = -(len - 1) / 2 + 0.55 + k * 1.1;
-          B.box(M.trim, fx + u * nz + nx * 0.04, 3.52, fz - u * nx + nz * 0.04, 0.16, 0.1, 0.05, ry);
-        }
-        if (rnd() < 0.5) { // vertical neon blade sign at one end, on a bracket arm flush to the facade
-          // Band fits between the awning (top 3.45 m) and the frame top of the wide and hero shots: a 3.2 m blade at
-          // 5.5-7.5 m ran off the top, and a lower one dipped into the awning. One rnd() draw each as before, so the
-          // rest of the seeded layout is unchanged.
-          const e = (len / 2 - 0.8) * (rnd() < 0.5 ? -1 : 1), by = 4.72 + rnd() * 0.12;
-          const ci = Math.floor(rnd() * 3), ni = hash(e, fx, fz) % 3, BH = 2.2;
-          const bx = fx + e * nz, bz = fz - e * nx;               // wall point under the blade
-          const blx = bx + nx * 0.5, blz = bz + nz * 0.5;          // blade centre, 0.5 m off the wall
-          B.box(M.pole, bx + nx * 0.25, by + BH / 2 + 0.1, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // top arm
-          B.box(M.pole, bx + nx * 0.25, by - BH / 2 - 0.1, bz + nz * 0.25, nz ? 0.06 : 0.5, 0.06, nz ? 0.5 : 0.06); // bottom arm
-          // Dark casing + two face planes so text never wraps onto the thin side edges.
-          B.box(M.housing, blx, by, blz, nz ? 0.14 : 0.9, BH, nz ? 0.9 : 0.14);
-          const bm = bladeMat(ci, ni);
-          if (nz) {
-            B.plane(bm, blx + 0.075, by, blz, 0.9, BH, Math.PI / 2);
-            B.plane(bm, blx - 0.075, by, blz, 0.9, BH, -Math.PI / 2);
-          } else {
-            B.plane(bm, blx, by, blz + 0.075, 0.9, BH, 0);
-            B.plane(bm, blx, by, blz - 0.075, 0.9, BH, Math.PI);
-          }
-        }
-        upperBand(fx, fz, nx, nz, ry, len, h, false); // the band above the shopfront was still a blank slab
-      } else if (len > 3) {
-        groundBand(fx, fz, nx, nz, ry, len, h);
-      }
+      const side = tag === 'E' || tag === 'W', blank = side && !ends.includes(tag);
+      if (blank && h < 9) continue; // hidden behind the neighbour
+      // neon-street.js builds its own frontage across this stretch of the tram street
+      const neonFront = tag === 'S' && z1 === 52 && fx + len / 2 > -25 && fx - len / 2 < -9;
+      const far = Math.max(fx - len / 2 - HERO[0], HERO[0] - fx - len / 2, 0) + Math.max(0, Math.abs(fz - HERO[1]) - 20) * 0.8;
+      const back = tag === 'N' && z0 < 0, detail = blank ? 1 : back ? 0 : neonFront ? 1 : far < (z0 >= 80 ? 8 : 15) ? 2 : far < 40 || (x0 === 74 && z0 < 0 && tag !== 'N') ? 1 : 0;
+      kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail, region, calm: neonFront || (tag === 'S' && x0 === 3.6),
+        corner: side && shops ? [fronts.includes(nx > 0 ? 'S' : 'N') ? 3.3 : 0, fronts.includes(nx > 0 ? 'N' : 'S') ? 3.3 : 0] : null });
     }
-    if (rnd() < 0.6) B.cyl(M.tank, cx + (rnd() - 0.5) * w * 0.5, h + 1.1, cz + (rnd() - 0.5) * d * 0.5, 1.0, 1.6);
-    if (rnd() < 0.7) B.box(M.tank, cx + (rnd() - 0.5) * w * 0.6, h + 0.6, cz + (rnd() - 0.5) * d * 0.6, 1.2, 0.6, 0.8);
+    kit.roof(x0, x1, z0, z1, h, Math.abs(cx - HERO[0]) < 70 ? 1 : 0);
+    rnd() < 0.6 && (rnd(), rnd()); rnd() < 0.7 && (rnd(), rnd()); // were the roof tanks
     collide(cx, h / 2, cz, w / 2, h / 2, d / 2);
   }
   function row(x0, x1, z0, z1, hMin, hMax, fronts) {
     let x = x0;
     while (x1 - x > 0.5) {
       let w = 8 + rnd() * 8; if (x1 - x - w < 6) w = x1 - x;
-      building(x, x + w, z0, z1, hMin + rnd() * (hMax - hMin), fronts, walls[Math.floor(rnd() * walls.length)]);
+      building(x, x + w, z0, z1, hMin + rnd() * (hMax - hMin), fronts, walls[Math.floor(rnd() * walls.length)], `${x === x0 ? 'W' : ''}${x + w >= x1 - 0.5 ? 'E' : ''}`);
       x += w;
     }
   }
@@ -669,7 +310,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const shop = new THREE.Group(); shop.name = 'shop.wingkee'; shop.position.set(18.4, 0, 52); group.add(shop);
   const SB = makeBatcher(THREE);
   const wkWall = std('wkWall', 0x8a7f68, { roughness: 0.95 }), darkWood = std('darkWood', 0x33291e);
-  SB.box(wkWall, 0, 2.7, -5.175, 15, 5.4, 9.65);                                   // closed body z 42..51.65
+  SB.box(wkWall, 0, 2.7, -0.95, 15, 5.4, 1.2);                                    // body behind the watch shop; the other faces are fronts of the kit
   SB.box(M.roof, 0, 5.5, -5.6, 15.2, 0.2, 9.0);
   SB.box(wkWall, 0, 5.8, -0.73, 15, 0.9, 0.74); // upper wall under the slope, so the raised eave is not floating in open sky
   // front slope raised and pulled back: its eave and the rafter row used to cross the fascia and clip the
@@ -808,14 +449,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     ['wkHouse', 128, 96, 0x26302a, false, signText('63', '#e8dcc0', '#26302a'), 0.55, 0.42, 2.6, 2.9, -0.1, 0],
     ['dechang', 512, 160, 0x234534, false, signText('德昌茶莊', '#e8dcc0', '#234534'), 5.6, 1.1, -11.5, 4.1, 0.34, 0],
   ];
-  // ---------- named signs elsewhere (legacy S5/S10 names; text only in browser) ----------
-  const dayNames = ['永泰紙鋪', '南華茶莊', '永興綢緞莊', '廣生油行', '陳記染號', '蓮香餅家'];
-  // hung on the day-row frontage (face z=80, panel 0.06 proud of it): flush, not floating
-  dayNames.forEach((t, i) => signs.push([`day${i}`, 512, 140, 0x2c3a2e, false, signText(t, '#efe3c8', '#2c3a2e'), 4.6, 1.2, -36 + i * 19 - 18.4, 4.6, 79.94, Math.PI]));
-  // z flush to each frontage wall (north row face z=22, south block face z=42): no floating gap from any angle
-  [['萬興茶樓', 16, 22.07, 0, '#3dffb0', '#0c2418', 5.8, 4.0], ['新華理髮', 46, 22.07, 0, '#f0c95e', '#241a08', 9, 5.2], ['海景旅館', 50, 41.93, Math.PI, '#ff5a3c', '#2a0f0c', 9, 5.2],
-    ['永安藥房', 62, 41.93, Math.PI, '#f2f4ee', '#1c2422', 9, 5.2], ['明興電器', -6, 41.93, Math.PI, '#f0c95e', '#241a08', 7.4, 4.4]].forEach(([t, x, z, ry, fg, bg, cy, sh], i) =>
-    signs.push([`neon${i}`, 180, 760, parseInt(fg.slice(1), 16), true, signText(t, fg, bg, true), 1.1, sh, x - 18.4, cy, z - 52, ry]));
+  // Named houses elsewhere: tall neon on steel frames, standing out over the pavement (names of the day row are on its boards).
+  for (const [i, x, z, nz, y, h] of [[9, 16, 22, 1, 6.2, 3.8], [2, 46, 22, 1, 7.6, 4.2], [11, 50, 42, -1, 7.6, 4.2], [10, 62, 42, -1, 7.6, 4.2], [6, -6, 42, -1, 7.0, 4.0]]) {
+    kit.at(x, z, 0, nz, { region: nz > 0 ? 'north' : 'south' }); kit.projecting(0, y, i, 1.05, h, 0.35);
+  }
   const signGroup = new THREE.Group(); signGroup.name = 'district.signs'; signGroup.position.set(18.4, 0, 52); group.add(signGroup);
   for (const [name, w, h, color, emissive, draw, sx, sy, x, y, z, ry] of signs) {
     const faceMat = textMat(THREE, name, w, h, color, emissive, draw);
@@ -831,37 +468,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // Wing Kee's body was a bare tan box on its road (N) and plaza (E) faces; only the +z frontage was dressed.
   // Same vocabulary as the street rows: shop bays, awning, cornice with dentils, lit upper window row, a blade
   // sign. Everything is hashed (no rnd()), so the seeded layout of the rest of the district is unchanged.
-  for (const [fx, fz, nx, nz, ry, len] of [[18.4, 41.97, 0, -1, Math.PI, 15], [25.93, 46.825, 1, 0, Math.PI / 2, 9.65]]) {
-    shopfront(fx, fz, nx, nz, ry, len);
-    const aw = awnings[hash(fx, fz) % 3];
-    B.box(aw, fx + nx * 0.6, 3.25, fz + nz * 0.6, nz ? len - 1.2 : 1.2, 0.1, nz ? 1.2 : len - 1.2, 0, 0.25 * nz, -0.25 * nx);
-    B.box(M.stone, fx + nx * 0.05, 3.62, fz + nz * 0.05, len - 0.3, 0.1, 0.08, ry);   // cornice
-    for (let k = 0; k < Math.floor((len - 1) / 1.1); k++) {                           // dentils
-      const u = -(len - 1) / 2 + 0.55 + k * 1.1;
-      B.box(M.trim, fx + u * nz + nx * 0.04, 3.54, fz - u * nx + nz * 0.04, 0.16, 0.1, 0.05, ry);
-    }
-    const cols = Math.max(2, Math.floor((len - 2) / 2.2)), step = (len - 2) / cols;
-    for (let i = 0; i < cols; i++) {                                                  // upper window row
-      const u = -len / 2 + 1 + step * (i + 0.5), wx = fx + u * nz, wz = fz - u * nx, hv = hash(wx, wz) % 9;
-      B.box(M.winFrame, wx + nx * 0.03, 4.45, wz + nz * 0.03, 1.0, 0.9, 0.07, ry);
-      B.plane(hv < 3 ? M.winLit : hv < 5 ? M.winDim : M.winDark, wx + nx * 0.06, 4.45, wz + nz * 0.06, 0.85, 0.75, ry);
-      B.box(M.winFrame, wx + nx * 0.08, 4.45, wz + nz * 0.08, 0.05, 0.75, 0.04, ry);
-      B.box(M.sill, wx + nx * 0.1, 3.96, wz + nz * 0.1, 1.1, 0.07, 0.16, ry);
-    }
-    if (nz) { // vertical blade sign on the road face, above the awning, under the roofline
-      const bx = fx - 4.6 * nz, ci = hash(bx, fz) % 3, ni = hash(fz, bx) % 3, by = 4.5, BH = 1.3;
-      B.box(M.pole, bx, by + BH / 2 + 0.08, fz + nz * 0.25, 0.06, 0.06, 0.5);
-      B.box(M.pole, bx, by - BH / 2 - 0.08, fz + nz * 0.25, 0.06, 0.06, 0.5);
-      B.box(M.housing, bx, by, fz + nz * 0.5, 0.9, BH, 0.14);
-      const bm = bladeMat(ci, ni);
-      B.plane(bm, bx, by, fz + nz * 0.5 + 0.075, 0.9, BH, 0);
-      B.plane(bm, bx, by, fz + nz * 0.5 - 0.075, 0.9, BH, Math.PI);
-    }
-  }
+  kit.front({ x: 18.4, z: 42, nx: 0, nz: -1, len: 15, h: 5.6, ground: 'shops', region: 'south', wall: 'render', tint: '#9a917a', blade: [[4.6, 4.75, 0, 0.62, 1.5]] });
+  kit.front({ x: 25.9, z: 47, nx: 1, nz: 0, len: 10, h: 5.6, ground: 'shops', region: 'south', wall: 'render', tint: '#9a917a', side: true, corner: [1.7, 3.3], blade: [] });
 
   // ---------- plaza tree, fruit stalls ----------
   const TRX = 42, TRZ = 44;
-  B.box(M.kerb, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); // soil below the planter rim
+  B.box(M.planter, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); // soil below the planter rim
   B.cyl(M.trunk, TRX, 3.35, TRZ, 0.45, 6.2); collide(TRX, 0.4, TRZ, 2, 0.4, 2); // base 0.25 below the planter top, so the trunk seats in it
   // Canopy of overlapping lobes in three close greens: one smooth ellipsoid read as a flat lollipop disc at night.
   // Every lobe stays inside x <= 43.9 (the block fronting the plaza starts at x = 44) and z 42.2..45.8, so none of
@@ -936,6 +548,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   signal('sig.tram.ped', 'ped', [[32.4, 2.6, 66.4], [37.6, 2.6, 55.6]], [{ state: 'dont', dur: 17 }, { state: 'walk', dur: 11 }, { state: 'dont', dur: 2 }]);
 
   B.flush(group, 'district');
+  const ground = G.finish(group);
+  kit.flush(group, 'district.facade');
 
   // ---------- lanes (LHT: eastbound north half, westbound south half; side street sb east half) ----------
   // No two lanes share a stretch: the eastbound kerb lane turns left up the side street (x=61), and the
@@ -958,6 +572,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   return {
     group,
+    ground, // { triangles, drawCalls } of ground.js
     walkable: { positions, indices },
     lanes,
     tramTrack,

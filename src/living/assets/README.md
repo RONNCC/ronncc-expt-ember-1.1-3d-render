@@ -87,3 +87,6 @@ warnings on shared scene materials, none about skins). Skinned glb: 480 skins,
 warning is `GLTFExporter: Creating normalized normal attribute from the
 non-normalized one` (the asset's quantized normals). Blender 4.3.2 imports it:
 `armatures 80`, `skinned meshes 480` (6 per ped), `41` bones in each armature.
+
+`people.glb` (the crowd since the look pass) is described in `/CREDITS.md`, section People, and built by `tools/assets/people/`.
+`ped-rogue.glb` is no longer loaded by anything.

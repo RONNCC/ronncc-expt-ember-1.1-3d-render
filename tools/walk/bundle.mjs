@@ -9,7 +9,7 @@ const esbuild = createRequire(import.meta.url)('esbuild');
 const ROOT = fileURLToPath(new URL('../../src/living/', import.meta.url)), OUT = path.resolve(process.argv[2] ?? 'out/walk.html');
 const BASE = 'https://walk.invalid/'; // where the bundled files pretend to be; the shim below answers for it
 const list = (d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js')).map((f) => `./${d}/${f}`);
-const modules = [...list('district'), ...list('actors'), './sim/tape.js'];
+const modules = [...list('district'), ...list('actors'), './sim/tape.js', './skinned-peds.js'];
 const files = [...fs.readdirSync(path.join(ROOT, 'assets')).filter((f) => f.endsWith('.glb') && f !== 'ped-rogue.glb').map((f) => `assets/${f}`),
   ...fs.readdirSync(path.join(ROOT, 'assets/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`), 'story/opening20.json',
   ...['harbour', 'crossing', 'map', 'tram'].map((s) => `shots/opening_${s}.json`)];

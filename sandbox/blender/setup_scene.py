@@ -121,7 +121,18 @@ def import_glb(path, fps):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.fps = fps  # the importer converts keyframe seconds with the scene fps
-    bpy.ops.import_scene.gltf(filepath=path)
+    # Every operator call inside the importer first re-evaluates the whole scene; with 30 skinned people that alone took
+    # 80 s of a 95 s import. Nothing in the importer needs it between nodes, so evaluate once at the end.
+    sub = getattr(bpy.ops, "_BPyOpsSubModOp", None)
+    keep = sub and sub.__dict__.get("_view_layer_update")
+    if keep:
+        sub._view_layer_update = staticmethod(lambda context: None)
+    try:
+        bpy.ops.import_scene.gltf(filepath=path)
+    finally:
+        if keep:
+            sub._view_layer_update = keep
+    bpy.context.view_layer.update()
     return scene
 
 
