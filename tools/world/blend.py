@@ -399,7 +399,7 @@ def lamps(scene, most=110):
     n["cars"] = L.vehicles(scene, Everywhere, {**rig, "cars": 40})
     for ob in scene.objects:  # headlamps burnt white patches into the wet road for an eye at any height
         if ob.type == "LIGHT" and ob.name.startswith("light.head"):
-            ob.data.energy *= 0.1
+            ob.data.energy *= 0.03
             ob.data.shadow_soft_size = 0.15
     return {"made": n, "of": len(todo)}
 
