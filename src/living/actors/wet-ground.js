@@ -61,7 +61,7 @@ export function mirrorDiscs(emitters) {
 // The WET.discs that matter most to the ground ahead of the eye p looking along f. The last ones fade to nothing, so a
 // source never pops in. rain -> [{...disc, k}]
 export function pickDiscs(list, p, f, n = WET.discs) {
-  const ax = p[0] + f[0] * 6, az = p[2] + f[2] * 6;
+  const ax = p[0] + f[0] * 12, az = p[2] + f[2] * 12;
   const w = ({ p: q, n: d, e }) => {
     const dx = ax - q[0], dz = az - q[2], l = dx * dx + q[1] * q[1] + dz * dz + 1;
     return (e[0] + e[1] + e[2]) / l * Math.max(0, d[0] * dx - d[1] * q[1] + d[2] * dz) / Math.sqrt(l);

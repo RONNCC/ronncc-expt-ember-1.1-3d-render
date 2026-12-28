@@ -258,7 +258,7 @@ def setup(cfg, rings):
 
     def pick(P, F):
         """pickDiscs() of wet-ground.js."""
-        d = np.array([P[0] + F[0] * 6, 0, P[2] + F[2] * 6]) - discs[:, :3]
+        d = np.array([P[0] + F[0] * 12, 0, P[2] + F[2] * 12]) - discs[:, :3]
         l2 = (d * d).sum(1) + 1
         w = discs[:, 7:].sum(1) / l2 * np.maximum(0, (discs[:, 3:6] * d).sum(1)) / np.sqrt(l2)
         n = WET["discs"]
