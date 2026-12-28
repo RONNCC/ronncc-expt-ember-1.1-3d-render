@@ -5,15 +5,15 @@
   "fps": 30,
   "res": [1280, 640],
   "interp": "catmull",
-  "dof": { "focusDist": 0.5, "fstop": 9 },
+  "dof": { "focusDist": 0.9, "fstop": 32 },
   "keys": [
     { "t": 19.5, "pos": [0, 0, 0], "target": [16.25, 3.04, 50.7], "fov": 44 },
     { "t": 20, "pos": [-0.01, 0, -0.04], "target": [16.25, 3.04, 50.7], "fov": 44 }
   ],
   "follow": {
     "actorId": "tram0",
-    "offset": [-0.23, 3.4, -0.55],
-    "lookOffset": [0, 3.26, -10],
+    "offset": [-0.41, 3.4, -0.635],
+    "lookOffset": [3.01, 3.26, -10.032],
     "window": 0.0667
   }
 }

@@ -634,7 +634,7 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
 
 def fade(a):
     """How the fan dies out with the angle from its light: most of it close by, a faint rest far out"""
-    return 0.42 * np.exp(-a / 0.08) + 0.28 * np.exp(-a / 0.3)
+    return 0.55 * np.exp(-a / 0.07) + 0.26 * np.exp(-a / 0.32)
 
 
 def glare(P, fan, eye, S, col):
