@@ -1,10 +1,11 @@
-{ "t": 14, "spots": [
-  { "name": "main road lamp", "pos": [0.6, 39.6], "look": [-3.2, 2.2, 41.6] },
-  { "name": "alley mouth", "pos": [38, 24.5], "look": [37.6, 1.6, 8] },
-  { "name": "godown", "pos": [-36.8, -26.6], "look": [-42, 1.7, -28.0] },
-  { "name": "banyan", "pos": [35.4, 48.2], "look": [41.5, 3.0, 44.3] },
-  { "name": "tram street neon", "pos": [6, 57], "look": [-24, 2, 55] },
-  { "name": "painted wall", "pos": [-1.4, 55.4], "look": [-3.4, 2.1, 52] },
-  { "name": "hardware shop", "pos": [-9.0, 40.0], "look": [-12.6, 1.5, 42.8] },
-  { "name": "promenade ironwork", "pos": [30, -26], "look": [58, 0.6, -29] }
+{ "t": 18, "spots": [
+  {"name": "tram street far", "pos": [6, 57], "look": [-24, 2, 55]},
+  {"name": "shops across the road", "pos": [64, 33], "look": [62, 1.8, 42]},
+  {"name": "shops across the road west", "pos": [-20, 33], "look": [-24, 1.8, 42]},
+  {"name": "barber close", "pos": [-9.0, 40.0], "look": [-12.6, 1.5, 42.8]},
+  {"name": "cloth shop and stairs", "pos": [-13.0, 39.9], "look": [-15.6, 1.4, 42.8]},
+  {"name": "tram street south side", "pos": [30, 68], "look": [40, 2.6, 79]},
+  {"name": "lantern after a while", "pos": [-12, 39.5], "look": [-16.5, 2.8, 41.2], "t": 90},
+  {"name": "washing after a while", "pos": [38, 11.5], "look": [38.2, 4.6, 7], "t": 90},
+  {"name": "under the east arch", "pos": [60, 33], "look": [80, 3.2, 32.5]}
 ] }

@@ -1,6 +1,9 @@
 // place-lanes-props: things that stand, hang or lie in the lanes, built with the kit (place-lanes-kit.js).
 // Local frames: +z away from the wall, +x along it, y 0 on the ground.
+import { WALKING } from './walking.js';
+import { sittingCat } from './animals-walk.js';
 import { PICS } from './place-lanes-kit.js';
+import { garment } from './washing-walk.js';
 
 const PI = Math.PI;
 export function makeProps(K) {
@@ -119,18 +122,22 @@ export function makeProps(K) {
       const t = (u, v, w = 0) => along ? [x + w, y + v, z + u] : [x + u, y + v, z + w], q = (a, b, cc, d) => K.quad(M.cloth, c, a, b, cc, d);
       const j = () => (rnd() - 0.5) * 0.09;
       K.hung(y, () => {
-      if (kind === 'shirt') { const a = t(-0.27, -0.75, j()), b = t(0.27, -0.75, j()), m = t(-0.24, -0.4, j()), n = t(0.24, -0.4, j()), e = t(-0.24, -0.04), f = t(0.24, -0.04); q(a, b, n, m); q(m, n, f, e); q(t(-0.52, -0.5, j()), t(-0.38, -0.56, j()), t(-0.24, -0.24), e); q(t(0.38, -0.56, j()), t(0.52, -0.5, j()), f, t(0.24, -0.24)); K.rod(M.matte, 0x2a2420, t(-0.5, 0), t(0.5, 0), 0.01); }
+      if (WALKING) { // on foot: sewn and folded (washing-walk.js), pegged or with the pole through the sleeves
+        for (let i = { shirt: 6, trousers: 8 }[kind] ?? 0; i > 0; i--) j();
+        const g = garment(kind, x * 3.7 + y * 1.3 + z * 0.9, 1); for (const p of g.parts) K.skin(M.cloth, c, p.nu, p.nv, (u, v) => { const [a, d, e] = p.at(u, v); return t(a, -d, e); }, p.shade);
+        for (const a of g.pegs) { const [px, py, pz] = t(a, -0.015); K.box(M.cloth, 0x9a8052, px, py, pz, along ? 0.034 : 0.015, 0.07, along ? 0.015 : 0.034); }
+      } else if (kind === 'shirt') { const a = t(-0.27, -0.75, j()), b = t(0.27, -0.75, j()), m = t(-0.24, -0.4, j()), n = t(0.24, -0.4, j()), e = t(-0.24, -0.04), f = t(0.24, -0.04); q(a, b, n, m); q(m, n, f, e); q(t(-0.52, -0.5, j()), t(-0.38, -0.56, j()), t(-0.24, -0.24), e); q(t(0.38, -0.56, j()), t(0.52, -0.5, j()), f, t(0.24, -0.24)); K.rod(M.matte, 0x2a2420, t(-0.5, 0), t(0.5, 0), 0.01); }
       else if (kind === 'trousers') { for (const e of [-1, 1]) q(t(e * 0.05 - 0.09, -0.95 + j(), j()), t(e * 0.12 + 0.07, -0.95 + j(), j()), t(e > 0 ? 0.2 : 0.0, -0.05), t(e > 0 ? 0 : -0.2, -0.05)); }
       else { const n = 5, w = 1.2; for (let i = 0; i < n; i++) q(t(-w / 2 + i * w / n, -1.15, 0.06 * Math.sin(i * 2)), t(-w / 2 + (i + 1) * w / n, -1.15, 0.06 * Math.sin(i * 2 + 2)), t(-w / 2 + (i + 1) * w / n, 0.02), t(-w / 2 + i * w / n, 0.02)); }
       });
       if (rnd() < 0.5) K.drip(x, y - 0.8, z);
     },
-    cat(x, y, z, ry = 0, c = 0x1e1a18) { K.frame(x, z, ry, () => {
+    cat(x, y, z, ry = 0, c = 0x1e1a18) { if (WALKING) { K.frame(x, z, ry, () => K.mesh(M.matte, sittingCat(K.THREE, ['ginger', 'grey', 'tuxedo'][c === 0x8a6a48 ? 0 : Math.abs(Math.round(x * 7)) % 3]).rotateY(-Math.PI / 2)), y); return; } K.frame(x, z, ry, () => {
       K.ball(M.matte, c, 0, 0.12, 0, 0.085, 0.13, 0.12); K.ball(M.matte, c, 0, 0.21, 0.05, 0.065, 0.1, 0.06); K.ball(M.matte, c, 0, 0.33, 0.08, 0.06, 0.055, 0.06);
       for (const e of [-1, 1]) { K.cyl(M.matte, c, e * 0.035, 0.39, 0.07, 0.022, 0.05, 0, 0, 'cone'); K.rod(M.matte, c, [e * 0.035, 0.2, 0.09], [e * 0.035, 0, 0.12], 0.02); K.ball(M.glow, 0x9ac850, e * 0.022, 0.335, 0.136, 0.008); }
       K.rod(M.matte, c, [0.05, 0.03, -0.1], [0.2, 0.03, 0.02], 0.02); K.rod(M.matte, c, [0.2, 0.03, 0.02], [0.17, 0.03, 0.13], 0.016);
     }, y); },
-    lantern(x, y, z, c = 0xe08a3a, r = 0.17, on = 1) { K.hung(y + r + 0.3, () => { K.ball(M.glow, C(c).multiplyScalar(0.9 * on), x, y, z, r, r * 0.85); K.cyl(M.matte, 0x2a1810, x, y + r * 0.85, z, r * 0.45, 0.04); K.cyl(M.matte, 0x2a1810, x, y - r * 0.85, z, r * 0.45, 0.04); K.rod(M.matte, 0xb08030, [x, y - r, z], [x, y - r - 0.16, z], 0.012); }); if (on > 0.4) { K.lamp(x, y, z, c, 0.45 * on, 3.6); K.halo(x, y, z, r * 6, c, 0.22 * on); K.streak(x, y, z, c, r * 1.6, 0.35 * on); } },
+    lantern(x, y, z, c = 0xe08a3a, r = 0.17, on = 1) { K.dangle(y + r + 0.3, () => { K.ball(M.glow, C(c).multiplyScalar(0.9 * on), x, y, z, r, r * 0.85); K.cyl(M.matte, 0x2a1810, x, y + r * 0.85, z, r * 0.45, 0.04); K.cyl(M.matte, 0x2a1810, x, y - r * 0.85, z, r * 0.45, 0.04); K.rod(M.matte, 0xb08030, [x, y - r, z], [x, y - r - 0.16, z], 0.012); }); if (on > 0.4) { K.lamp(x, y, z, c, 0.45 * on, 3.6); K.halo(x, y, z, r * 6, c, 0.22 * on); K.streak(x, y, z, c, r * 1.6, 0.35 * on); } },
     // cooking pot on a brazier, steaming
     stockpot(x, y, z, r = 0.24, c = 0x8a9090, steam = 5) { K.cyl(M.metal, c, x, y + r * 0.8, z, r, r * 1.6); K.ring(M.metal, 0xb0b4b0, x, y + r * 1.6, z, r, 0, PI / 2); K.cyl(M.matte, 0x4a2c14, x, y + r * 1.55, z, r * 0.93, 0.02); if (steam) K.steam(x, y + r * 1.7, z, steam, 0.55, 1.5); },
     barrier(x, z, w, ry = 0) { K.frame(x, z, ry, () => { K.pic('chevron', PICS.chevron, 360, 60, 0, 0.92, 0.03, w, 0.22, 0, { lit: false, flat: 0xb08a70 }); K.pic('chevron', PICS.chevron, 360, 60, 0, 0.92, -0.03, w, 0.22, PI, { lit: false, flat: 0xb08a70 }); K.box(M.matte, 0x4a3a28, 0, 0.92, 0, w, 0.24, 0.05); K.box(M.matte, 0x6a5a40, 0, 0.5, 0, w, 0.1, 0.04); for (const e of [-1, 1]) for (const s of [-1, 1]) K.rod(M.matte, 0x6a5a40, [e * (w / 2 - 0.12), 1.0, 0], [e * (w / 2 - 0.12), 0, s * 0.28], 0.03); }, 0); },

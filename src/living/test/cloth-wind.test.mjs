@@ -25,7 +25,8 @@ test('the shader pieces all find their place', () => {
 test('washing, awnings and lanterns hang: the line stays, the hem moves', async () => {
   for (const f of ['place-lanes', 'place-tramstreet', 'place-shops']) {
     const d = (await import(`../district/${f}.js`)).buildDistrict(THREE, { seed: 1723 }); let n = 0, far = 0;
-    d.group.traverse((o) => { const a = o.geometry?.attributes.sway; if (!a) return; for (const v of a.array) { assert.ok(v >= -1 && v <= 1); if (v) n++; far = Math.max(far, v); } });
+    d.group.traverse((o) => { const a = o.geometry?.attributes.sway; if (!a) return; for (const q of a.array) { const v = q > 1.5 ? q - 2 : q; assert.ok(v >= -1 && v <= 1); // 2 more: a stiff thing
+      if (v) n++; far = Math.max(far, v); } });
     assert.ok(n > 50 && far > 0.05, `${f}: ${n} corners move, ${far}`);
   }
 });

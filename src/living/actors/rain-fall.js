@@ -18,14 +18,14 @@ export const FALL = {
   shutter: 1 / 48, aperture: 0.004, focus: 11, // s; m: lens opening, distance in focus
   minPx: 0.7, near: [0.6, 1.8], fade: [3.5, 7.9], // px; m: close drops are too far out of focus to see; m: drops merge into the mist
   dash: [0.03, 0.055],                     // rad: a drop that runs further across the view while the shutter is open leaves no trace
-  lee: 0.3, most: 0.2, hides: 0.3, glare: 0.7,          // share of the wind that gets down between the houses; strength and light of the clearest streak; water is clear: how much of what is behind a streak it takes away
+  lee: 0.3, most: WALKING ? 0.3 : 0.2, hides: 0.3, glare: 0.7,          // share of the wind that gets down between the houses; strength and light of the clearest streak; water is clear: how much of what is behind a streak it takes away
   lens: 0.364, ahead: 8,                    // tan of half the angle of the lens these distances are for (40 degrees); a longer lens sees as many drops as much further off, so the box (m) moves ahead
-  gain: 20, sky: [0.45, 3], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
+  gain: WALKING ? 27 : 20, sky: [0.45, 3], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
                                              // from a lamp behind the eye .. behind the drop
   thin: 0.7, faint: 0.6, bright: 2,       // share of the drops left in the thin places; most drops are faint, a few flash
   halo: 0.013, haloNeon: [0.6, 4], haloRoom: 0.25, haloLamp: 0.17, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
-  cone: 0.0014, coneW: 2.4, coneCount: 10,   // lit rain under a street lamp; m: half its width on the ground
-  sheets: 320, sheetBox: 120, sheetFade: [13, 24, 48, 60], sheetW: [0.25, 1.5], sheetH: [2.5, 4.5], sheet: 0.16, // curtains; m: half sizes
+  cone: WALKING ? 0.0024 : 0.0014, coneW: 2.4, coneCount: 10,   // lit rain under a street lamp; m: half its width on the ground
+  sheets: 320, sheetBox: 120, sheetFade: [13, 24, 48, 60], sheetW: [0.25, 1.5], sheetH: [2.5, 4.5], sheet: WALKING ? 0.24 : 0.16, // curtains; m: half sizes
 };
 const LAMPS = 12;
 const erf = (x) => { const s = Math.sign(x), a = Math.abs(x), k = 1 / (1 + 0.3275911 * a); return s * (1 - ((((1.061405429 * k - 1.453152027) * k + 1.421413741) * k - 0.284496736) * k + 0.254829592) * k * Math.exp(-a * a)); };
@@ -139,22 +139,25 @@ void main() {
 // (a halo that grows with distance suits the film's long views; a walker looks along rows of lamps, where it would swallow the street)
 const HALO_R = WALKING ? [1.5, 0.018] : FALL.haloR;
 const HALO_VS = `
-attribute vec3 iA; attribute vec3 iB; attribute vec3 iE; uniform float uRain; varying vec2 vP; varying vec3 vCol; varying float vH;
+attribute vec3 iA; attribute vec3 iB; attribute vec3 iE; uniform float uRain; varying vec2 vP; varying vec3 vCol; varying float vH;${WALKING ? ' varying float vLamp;' : ''}
 void main() {
 	vec3 to = ( iA + iB ) * 0.5 - cameraPosition; float d = length( to );
 	float R = ${HALO_R[0].toFixed(2)} + ${HALO_R[1].toFixed(3)} * d;${WALKING ? ` float up = ${SHRINK}; R *= up;` : ''}
 	vec3 e = to / d, ax = ( iB - iA ) * 0.5; ax -= e * dot( ax, e ); // the rod as the eye sees it
 	float h = length( ax ); ax = h > 0.05 ? ax / h : normalize( cross( e, vec3( 0.3, 0.1, 0.9 ) ) );
 	vH = max( h / R, 0.02 ); vP = position.xy * vec2( 1.0, 1.0 + vH );
-	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) ) * up * up * up' : ''};
+	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) ) * up * up * up * smoothstep( 2.5, 13.0, d )' : ''};
+	${WALKING ? `vLamp = step( iE.b * 1.3, iE.r ) * step( iE.r * 0.55, iE.g ) * step( iE.r * 0.25, iE.b ); // a warm lamp, not a red or yellow tube. Pale amber: the brightest of each channel is kept (glowBlend), so deeper amber over grey-blue mist came out brick red
+	if ( vLamp > 0.5 ) vCol *= vec3( 0.72, 0.86, 1.05 ); else if ( vCol.r > vCol.b * 1.3 ) vCol *= vec3( 1.0, 0.76, 0.72 );` : ''}
 	// drawn nearer and smaller by as much: the lit air reaches towards the eye, so the wall beside a sign must not cut it
 	gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + ( to + ( cross( ax, e ) * vP.x + ax * vP.y ) * R ) * ${WALKING ? `mix( ${FALL.haloPull.toFixed(2)}, 1.0, smoothstep( 3.5, 6.0, cameraPosition.y ) )` : FALL.haloPull.toFixed(2)}, 1.0 );
 }`;
 const HALO_FS = `
-varying vec2 vP; varying vec3 vCol; varying float vH;
+varying vec2 vP; varying vec3 vCol; varying float vH;${WALKING ? ' varying float vLamp;' : ''}
 void main() { // light scattered by the air just round the rod: 1 / distance^2 from each piece of it, let down to 0 at the rim
-	float o = max( abs( vP.y ) - vH, 0.0 ), w = max( 0.0, 1.0 - vP.x * vP.x - o * o ), r = sqrt( vP.x * vP.x + ${(FALL.haloCore ** 2).toFixed(5)} );
-	gl_FragColor = vec4( vCol * w * w * ( atan( ( vP.y + vH ) / r ) - atan( ( vP.y - vH ) / r ) ) / ( 2.0 * vH * r ), 1.0 );
+	float o = max( abs( vP.y ) - vH, 0.0 ), w = max( 0.0, 1.0 - vP.x * vP.x - o * o ), r = sqrt( vP.x * vP.x + ${WALKING ? `mix( ${(FALL.haloCore ** 2).toFixed(5)}, 0.00250, vLamp )` : (FALL.haloCore ** 2).toFixed(5)} );
+	${WALKING ? 'vec3 col = mix( vCol, vCol.r * vec3( 1.0, 0.92, 0.78 ), vLamp * exp( - 38.0 * ( vP.x * vP.x + vP.y * vP.y ) ) ); // near white at the globe, amber where the air is lit thinly' : ''}
+	gl_FragColor = vec4( ${WALKING ? 'col' : 'vCol'} * w * w * ( atan( ( vP.y + vH ) / r ) - atan( ( vP.y - vH ) / r ) ) / ( 2.0 * vH * r ), 1.0 );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`;
@@ -231,7 +234,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps: all, near }) {
   const inst = (g, count, ...names) => names.map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3); g.setAttribute(k, a); return a; });
   const hg = quad(), [iA, iB, iE] = inst(hg, FALL.haloCount, 'iA', 'iB', 'iE');
   const cg = quad(), [cP, cE] = inst(cg, FALL.coneCount, 'iPos', 'iE');
-  const sg = quad(); sg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds.slice(0, FALL.sheets * 4), 4)); sg.instanceCount = Math.round(FALL.sheets * (WALKING ? Math.sqrt(Q.rain) : 1));
+  const sg = quad(); sg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds.slice(0, FALL.sheets * 4), 4)); sg.instanceCount = Math.round(FALL.sheets * (WALKING ? (Q.name === 'low' ? 0.25 : Math.sqrt(Q.rain)) : 1));
   const cones = add('rain.cone', cg, CONE_VS, CONE_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
   const sheets = add('rain.sheet', sg, SHEET_VS, SHEET_FS, U, THREE.AdditiveBlending);
   const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain }, THREE.AdditiveBlending);

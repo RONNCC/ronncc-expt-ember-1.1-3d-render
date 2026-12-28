@@ -1,6 +1,7 @@
 // The tram stop on the day row side (shelter x 13..21, z 66.5..68.2), the kerb line beside it, and the small life of
 // the shop frontage pavement (z 52..56) outside the tram shot's view (x -5..30).
 import { WALKING } from './walking.js';
+import { lyingDog } from './animals-walk.js';
 import { SW, text } from './place-tramstreet-kit.js';
 import { crate, stool, bowl, plant } from './place-tramstreet-market.js';
 
@@ -104,6 +105,7 @@ function rickshaw(K) { // facing +x, shafts resting on the ground
   K.cyl(0xd8b46a, 0.32, 0.55, 0.42, 0.05, 0.06, 0.14, { glow: 0.8 }); K.light(0.4, 0.5, 0.5, { i: 0.25, r: 2.5 }); K.halo(0.32, 0.56, 0.44, 0.3, 0xffb868, 0.25); K.collide(0.1, 0.8, 0, 0.7, 0.8, 0.5); K.collide(1.2, 0.2, 0, 0.55, 0.2, 0.34);
 }
 function dog(K, x, z, a, col, lying) {
+  if (WALKING) { K.apart(() => K.at(x, SW, z, a, () => { K.mesh(lyingDog(K.THREE, { coat: 'tan', asleep: false }), null, { coat: 0 }); K.light(0.2, 1.3, 0.5, { i: 0.35, r: 2.4 }); K.collide(0, 0.2, 0, 0.42, 0.2, 0.18); })); return; }
   K.at(x, SW, z, a, () => {
     if (lying) { K.ball(col, 0, 0.13, 0, 0.32, 0.13, 0.17, { seg: 10 }); K.ball(col, 0.34, 0.11, 0.1, 0.11, 0.08, 0.08); K.ball(col, 0.44, 0.08, 0.12, 0.07, 0.045, 0.045); K.ball(0x14100e, 0.505, 0.09, 0.125, 0.016); for (const e of [-1, 1]) K.ball(0x4a3422, 0.31, 0.17, 0.1 + e * 0.07, 0.035, 0.05, 0.02); K.rod(col, [0.12, 0.05, 0.18], [0.4, 0.04, 0.24], 0.032); K.rod(col, [-0.28, 0.08, 0.04], [-0.44, 0.04, 0.22], 0.025); }
     else { K.ball(col, 0, 0.36, 0, 0.27, 0.12, 0.11, { seg: 10 }); for (const e of [-1, 1]) for (const f of [-1, 1]) K.rod(col, [e * 0.17, 0.34, f * 0.06], [e * 0.18, 0, f * 0.06], 0.026); K.rod(col, [0.2, 0.4, 0], [0.33, 0.56, 0], 0.055); K.ball(col, 0.37, 0.6, 0, 0.09, 0.075, 0.07); K.ball(col, 0.46, 0.575, 0, 0.065, 0.04, 0.04); K.ball(0x14100e, 0.52, 0.585, 0, 0.015); for (const e of [-1, 1]) K.ball(0x4a3422, 0.33, 0.67, e * 0.05, 0.025, 0.05, 0.02); K.rod(col, [-0.25, 0.4, 0], [-0.42, 0.58, 0.03], 0.022); K.collide(0, 0.3, 0, 0.3, 0.3, 0.12); }
@@ -137,7 +139,7 @@ export function buildFrontage(K) {
     [[0, 0.42, 0, 0x5a6e74], [0, 1.88, Math.PI, 0x8a7550], [-0.78, 1.15, Math.PI / 2, 0x4c5c50], [0.78, 1.15, -Math.PI / 2, 0x84604c]].forEach(([x, z, a, coat], k) => { stool(K, x, z, 0x7a5a38, 0.38); K.who(k % 2 ? 'sit_talk' : 'play_board', x, z, a, { coat, pants: 0x2e3236, ...(k === 2 ? { hair: 0xb4b0a4 } : {}) }, { seat: 0.38, table: 0.53 }); });
     K.who('stand', 1.15, 0.6, -0.95, { coat: 0x6c7480, pants: 0x2e3034 }); K.bulb(0, 1.95, 1.0, { cord: 0.95, i: 1.2 });
   });
-  dog(K, -13.6, 54.85, 2.6, 0x4a3a2c, false); bicycle(K, -20.4, 55.25, 0.04, 0x5a3a2a); bicycle(K, -22.3, 55.25, -0.04, 0x33464f);
+  if (!WALKING) dog(K, -13.6, 54.85, 2.6, 0x4a3a2c, false); /* on foot it lies under the picture house's canopy (place-shops.js) */ bicycle(K, -20.4, 55.25, 0.04, 0x5a3a2a); bicycle(K, -22.3, 55.25, -0.04, 0x33464f);
   if (!WALKING) K.at(-23, SW, F, 0, () => { for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - (r === 2 ? 1 : 0); k++) crate(K, -0.6 + k * 0.6 + r * 0.05, r * 0.31, 0.5, 0.55, 0.3, 0.4, K.jit(0.08)); K.collide(0, 0.45, 0.5, 0.95, 0.45, 0.24); K.who('sweep', 1.9, 1.3, 0.8, { coat: 0x5c5a4c, pants: 0x33363a, hair: 0x9a968c }); });
   K.at(-29, SW, F, 0, () => { K.box(0x6a4a2c, 0, 0.36, 0.75, 1.1, 0.05, 0.5); for (const e of [-0.45, 0.45]) K.box(0x5a3e26, e, 0.18, 0.75, 0.05, 0.36, 0.44); K.cyl(0x8a5a3c, 0, 0.45, 0.75, 0.09, 0.07, 0.12, { m: 'gloss' }); for (const e of [-0.28, 0.28]) bowl(K, e, 0.385, 0.75); K.collide(0, 0.2, 0.75, 0.55, 0.2, 0.25); stool(K, -0.95, 0.8); stool(K, 0.95, 0.8); K.bulb(0, 2.2, 0.8, { cord: 0.6 }); K.who('sit_talk', -0.95, 0.8, Math.PI / 2 - 0.2, { coat: 0x7a8a7c, pants: 0x34363a, hair: 0xa8a49a }); K.who('sit_talk', 0.95, 0.8, -Math.PI / 2 + 0.2, { coat: 0x8a5c50, pants: 0x34363a }); });
   for (const x of WALKING ? [-8.2, -26, -33] : [-8.2, -11.5, -26, -33]) K.at(x, SW, F + 0.42, 0, () => { plant(K, -0.2, 0, 0.8); plant(K, 0.25, 0.05, 0.6); K.collide(0, 0.4, 0, 0.35, 0.4, 0.15); });

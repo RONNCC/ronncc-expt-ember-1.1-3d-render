@@ -1,1 +1,10 @@
-{ "t": 12, "query": "quality=low", "spots": [ { "name": "kerb", "pos": [20.5, 24.2], "look": [8, 1.4, 40] }, { "name": "plaza", "pos": [31.5, 45], "look": [38, 1.4, 49] }, { "name": "quay", "pos": [36, -24], "look": [20, 1.6, -18] } ] }
+{ "t": 18, "query": "quality=high", "spots": [
+  { "name": "crossing kerb", "pos": [20.5, 24.2], "look": [12, 1.6, 36], "plain": true },
+  { "name": "main road east", "pos": [28, 33], "look": [70, 1.4, 34] },
+  { "name": "tram stop", "pos": [26, 69.5], "look": [15, 1.7, 64] },
+  { "name": "quay west", "pos": [34, -31], "look": [-60, 5, -36] },
+  { "name": "harbour rail", "pos": [48, -31], "look": [30, 8, -440] },
+  { "name": "main road west", "pos": [2, 40], "look": [-36, 2.5, 31] },
+  { "name": "shop front", "pos": [-9.2, 54.0], "look": [-10.1, 1.4, 52.2] },
+  { "name": "tea house inside", "pos": [45.2, -15.4], "look": [51, 1.3, -12.5] }
+] }

@@ -7,7 +7,7 @@
 import { buildChildMap, CHILD } from './child-map.js';
 import { createGround } from './ground.js';
 import { facadeKit } from './facades.js';
-import { WALKING, QUAY_SHOPS } from './walking.js';
+import { WALKING, QUAY_SHOPS, signFont } from './walking.js';
 import { buildAbove } from './roofs-walk.js';
 
 const SW = 0.15;              // sidewalk / plaza top
@@ -92,7 +92,7 @@ export function textMat(THREE, name, w, h, color, emissive, draw) {
   // crisp at distance instead of averaging them into a glow (the renderer clamps to its own max at upload)
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   paint();
-  fontReady?.then((f) => { if (f) paint(); });
+  if (!signFont.in) fontReady?.then((f) => { if (f) paint(); });
   return new THREE.MeshStandardMaterial({ name, map: tex, roughness: 0.7, emissiveMap: emissive ? tex : null,
     emissive: emissive ? 0xffffff : 0x000000, emissiveIntensity: emissive ? 0.8 : 0 });
 }
@@ -270,7 +270,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // On foot the tram street and the plaza are as close as the crossing: rooms, balconies and shops there too (the shots keep theirs).
   const WALKED = WALKING;
   const walked = (tag, fx, fz, len) => { // N fronts on the main road stay as they are; past the gatehouses nobody walks
-    if (!WALKED || fz < 41 || (tag === 'N' && fz === 42) || fx - len / 2 > 84 || fx + len / 2 < -44) return 0;
+    if (!WALKED || fz < 41 || fx - len / 2 > 84 || fx + len / 2 < -44) return 0;
+    if (tag === 'N' && fz === 42) return 1; // across the main road: never blank
     const out = Math.max(fx - len / 2 - 44, 6 - fx - len / 2, 0);
     return out < (tag === 'N' ? 1 : 3) ? 2 : 1;
   };
@@ -465,6 +466,22 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // Named houses elsewhere: tall neon on steel frames, standing out over the pavement (names of the day row are on its boards).
   for (const [i, x, z, nz, y, h] of [[9, 16, 22, 1, 6.2, 3.8], [2, 46, 22, 1, 7.6, 4.2], [11, 50, 42, -1, 7.6, 4.2], [10, 62, 42, -1, 7.6, 4.2], [6, -6, 42, -1, 7.0, 4.0]]) {
     kit.at(x, z, 0, nz, { region: nz > 0 ? 'north' : 'south' }); kit.projecting(0, y, i, 1.05, h, 0.35);
+  }
+  // On foot the ends of the streets are houses like the others (place-lanes-ends.js keeps the arch, the gates and the picture of the road):
+  // over the main road a tall brick house, a low tea house one sees over, a plastered one, and a tower further back; west of the night
+  // market three houses of different height, two behind the works at the east end of the tram street, two on the terrace over the tunnel. [x of the face, z0, z1, depth, where it starts, height, wall, tint, bay types, busy: share of lit windows, detail]
+  if (WALKING) for (const [x, z0, z1, deep, over, h, wall, tint, types, busy, detail] of [
+    [76, 21.9, 28.2, 13, 5.5, 21.2, 'brick', '#8a6250', ['pair', 'enclosed'], 1, 1], [76, 28.2, 35.0, 11, 5.5, 9.7, 'tile', '#8fa39a', ['balcony'], 1.8, 2],
+    [76, 35.0, 42.1, 13, 5.5, 15.6, 'paint', '#b8a880', ['wide', 'pair'], 1.1, 2], [98, 25.4, 33.6, 10, 3.6, 27.5, 'render', '#93897a', ['pair', 'enclosed', 'pair'], 1.2, 1],
+    [-52, 65.4, 70.6, 10, 3.6, 17.2, 'paint', '#7f9a88', ['balcony', 'pair'], 1.1, 1], [-52, 70.6, 75.6, 9, 3.6, 10.6, 'brick', '#94705e', ['pair'], 1.2, 1], [-52, 75.6, 80, 10, 3.6, 14, 'render', '#a7a392', ['enclosed'], 1.1, 1],
+    [83.75, 65.9, 72.4, 10, 3.6, 15.2, 'tile', '#b8b49e', ['enclosed', 'pair'], 1.2, 1], [83.75, 72.4, 80.1, 10, 3.6, 11.4, 'render', '#a7a392', ['pair', 'wide'], 1, 1],
+    [-45, 22.5, 32.8, 11, 8.8, 27.3, 'tile', '#8a9698', ['pair', 'balcony', 'pair'], 1, 1], [-47, 32.8, 41.6, 10, 8.8, 21, 'render', '#c0b49c', ['enclosed', 'wide'], 1, 1]]) {
+    const out = x > 0 ? -1 : 1, x1 = x - out * deep, m = (x + x1) / 2, o = { over, h, wall, tint, ground: 'none', blade: false, region: z0 < 60 ? 'north' : x < 0 ? 'southW' : 'southE' };
+    kit.front({ ...o, x, z: (z0 + z1) / 2, nx: out, nz: 0, len: z1 - z0, types, busy, detail });
+    const low = x === 76 ? 9.7 : over; // flanks: windows where one sees them over the neighbour, else a party wall
+    for (const s of [-1, 1]) { const z = s > 0 ? z1 : z0, seen = x === 76 && (z === 28.2 || z === 35) && h > 10; if (h > low) kit.front({ ...o, over: low, x: m, z, nx: 0, nz: s, len: deep, types: ['wide'], blank: !seen, detail: seen || x < 0 ? 1 : 0 }); }
+    kit.front({ ...o, x: x1, z: (z0 + z1) / 2, nx: -out, nz: 0, len: z1 - z0, blank: true, detail: 0 });
+    kit.roof(Math.min(x, x1), Math.max(x, x1), z0, z1, h, x === 76 && h > 15 && h < 16 ? 0 : 1);
   }
   const signGroup = new THREE.Group(); signGroup.name = 'district.signs'; signGroup.position.set(18.4, 0, 52); group.add(signGroup);
   for (const [name, w, h, color, emissive, draw, sx, sy, x, y, z, ry] of signs) {

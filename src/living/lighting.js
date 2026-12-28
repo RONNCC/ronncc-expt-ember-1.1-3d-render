@@ -45,19 +45,24 @@ export function lightingSeparation() {
 // Real lamps around the walker. The film gets its lights in Blender (sandbox/living/look_lights.py); here a small pool of
 // spot lights is lent to the nearest street lamps, one of them with a shadow map, and a painted night is reflected in
 // wet and metal surfaces. Only free/walk mode uses it, so shots and the film export never see these lights.
-// The number of lights is fixed per quality level: changing it makes three.js recompile every material.
+// The number of lights is fixed per quality level: changing it makes three.js recompile every material. points: on the walking page the
+// small lamps that the places and the tram bring along are lent out in the same way; left alone, the tram's lamp going out of sight did just that.
 export const QUALITY = {
-  low: { lamps: 2, shadow: 0, env: true },
-  fewer: { lamps: 2, shadow: 1024, env: true },
-  medium: { lamps: 3, shadow: 1024, env: true },
-  high: { lamps: 5, shadow: 2048, env: true },
+  low: { lamps: 2, points: 1, shadow: 0, env: true },
+  fewer: { lamps: 2, points: 3, shadow: 1024, env: true },
+  medium: { lamps: 3, points: 5, shadow: 1024, env: true },
+  high: { lamps: 5, points: 5, shadow: 2048, env: true },
 };
 export const LAMP_REACH = 32; // m from the walker at which a lamp's light has faded to nothing
-// On the walking page the lamps are lower and amber and fall off fast; signs and shop fronts do the rest, and what no light
+// On the walking page the lamps are lower, a pale amber, and shine wide enough and lean back enough (lean, m at the ground) to light the fronts behind them (near: the one with the
+// shadow map, whose map would get too coarse); signs and shop fronts do the rest, and what no light
 // reaches is a dark blue green in which one still sees where one walks.
-const FOOT = { cd: 60, color: 0xffab5e, decay: 2.1, angle: 1.2, hemi: 0.66, sky: 0x5f97a6, ground: 0x24343a, moon: 0.76, moonColor: 0x86b4c4, env: 0.5, card: 12 };
+const FOOT = { cd: 62, color: 0xffd3a0, decay: 2.0, angle: 1.48, quay: 1.12, near: 1.2, lean: 1.9, hemi: 0.7, sky: 0x5f97a6, ground: 0x24343a, moon: 0.76, moonColor: 0x86b4c4, env: 0.5, card: 12 };
 const LAMP_CD = WALKING ? FOOT.cd : 85, LAMP_Y = 4.8;
 
+// The lamps' arms reach over the road from the pavement: which way (z) the houses are. North pavement of the main road: north; the others: south.
+// The quay's lamps (z < 0) hang straight and shine narrower: without a shadow map they would light the tea house through its wall.
+export const towardsWall = (z) => (z < 0 ? 0 : z < 30 ? -1 : 1);
 // Nearest sites first, each with a strength 0..1 that is 0 at the pool's edge, so a lamp never pops when it is swapped.
 export function nearestLamps(sites, x, z, n, reach = LAMP_REACH) {
   const d = sites.map(([sx, sz], i) => ({ i, x: sx, z: sz, d: Math.hypot(sx - x, sz - z) })).sort((a, b) => a.d - b.d || a.i - b.i);
@@ -79,36 +84,40 @@ export function makeGovernor(level, order = ['low', 'medium', 'high']) {
 }
 
 // The walk's own governor (walk-page.js): one ladder from best to cheapest for each preset of quality.js. First the picture gives up
-// the points nobody misses (down to one per screen point), then the lens (bloom, focus, and with it four samples a point: the largest single step), then, unless the visitor chose the preset
-// (keep), what the next preset down does without and what can change while walking: discs in the wet ground, figures, facets, lamps.
+// the points nobody misses (down to one per screen point), then, unless the visitor chose the preset (keep), what the next preset down does without and what can change while walking:
+// samples a point (the largest single step), discs in the wet ground, figures, facets, lamps; then the lens (bloom, focus).
 // Then some sharpness. On a rung the frame time is averaged over WINDOW frames. Slow: one down. Smooth for `wait` seconds: one up; if
 // that turns out too much, back down and wait four times as long before the next try, so it does not swing to and fro.
+// The first EARLY seconds it does not take its time: a dozen slow frames are enough, and very slow ones take two rungs at once.
+const EARLY = 3;
 const UNDER = [0.84, 0.7, 0.55]; // shares of the preset's smallest size
 export function rungsOf(preset, { most = 1.5, keep = false, area = 1.3 } = {}) {
   const P = PRESETS[preset], large = Math.min(1, Math.sqrt(1.6 * P.px / (P.size.at(-1) ** 2 * area))), next = keep ? preset : below(preset), N = PRESETS[next], out = [];
   const sizes = P.size.filter((s) => s <= most).map((s) => +(s * large).toFixed(2)); if (!sizes.length) sizes.push(most); // a very large window gets fewer points per screen point
   const least = sizes.at(-1), own = { live: preset, lights: P.lights }, less = { live: next, lights: N.lights };
   for (const size of sizes) out.push({ size, lens: P.lens, ...own });
-  if (P.lens) out.push({ size: least, lens: false, ...own });
-  if (next !== preset) out.push({ size: least, lens: false, ...less });
+  if (next !== preset && P.lens && N.lens) out.push({ size: least, lens: true, ...less }); // with it go the four samples a point: the largest single step
+  if (P.lens) out.push({ size: least, lens: false, ...(N.lens ? less : own) });
+  if (next !== preset && !(P.lens && N.lens)) out.push({ size: least, lens: false, ...less });
   for (const k of UNDER) if (least * k >= 0.45) out.push({ size: +(least * k).toFixed(2), lens: false, ...less });
   return out;
 }
 // area: millions of CSS points in the window. A walk starts one below the finest size, where there is one.
 export function makeWalkGovernor({ preset = 'medium', most = 1.5, area = 1.3, keep = false, slow = 22, smooth = 18, window = 40, settle = 25, wait = 10 } = {}) {
   const rungs = rungsOf(preset, { most, keep, area }), top = 0;
-  let at = rungs[1].size < rungs[0].size && rungs[1].live === preset ? 1 : 0, n = 0, sum = 0, rest = settle, good = 0, since = Infinity, hold = wait;
+  let at = rungs[1].size < rungs[0].size && rungs[1].live === preset ? 1 : 0, n = 0, sum = 0, rest = 4, good = 0, since = Infinity, hold = wait, age = 0, long = 0;
   return {
     get now() { return rungs[at]; }, rungs,
     frame(ms) { // -> the rung to change to, or null
-      if (ms > 250) { n = sum = 0; return null; } // a hitch or a hidden tab says nothing
-      since += ms / 1000;
+      if (ms > 250 && ++long < 4) { n = sum = 0; return null; } // a hitch or a hidden tab says nothing; four in a row do
+      if (ms <= 250) long = 0; const early = age < EARLY; age += Math.min(ms, 250) / 1000; since += ms / 1000;
       if (rest > 0) { rest--; return null; } // the change itself is not what a frame costs
-      n++; sum += ms; if (n < window) return null;
+      n++; sum += ms; if (n < (long ? 1 : early ? 12 : window)) return null;
       const mean = sum / n; good = mean < smooth ? good + sum / 1000 : 0; n = sum = 0;
-      if (mean > slow && at < rungs.length - 1) { at++; hold = since < 20 ? Math.min(hold * 4, 640) : hold; since = Infinity; }
+      if (early && mean <= 30) { n = sum = 0; return null; } // not clearly slow: measured properly afterwards
+      if (mean > slow && at < rungs.length - 1) { at = Math.min(rungs.length - 1, at + (mean > 60 ? 2 : 1)); hold = since < 20 ? Math.min(hold * 4, 640) : hold; since = Infinity; }
       else if (good >= hold && at > top) { at--; since = 0; } else return null;
-      good = 0; rest = settle; return rungs[at];
+      good = 0; rest = early || long ? 6 : settle; long = 0; return rungs[at];
     },
   };
 }
@@ -131,11 +140,39 @@ function nightRoom(THREE) {
   return room;
 }
 
+// Lights out of reach cost nothing: three works out the whole surface for each lamp of the scene, however far away it is.
+export function installReach(THREE) {
+  const C = THREE.ShaderChunk, call = 'RE_Direct( directLight, geometryPosition', k = 'lights_fragment_begin';
+  if (!C?.[k]?.includes(call) || C[k].includes(`if ( directLight.visible ) ${call}`)) return false;
+  let n = 0; C[k] = C[k].replaceAll(call, (m) => (n++ < 2 ? `if ( directLight.visible ) ${m}` : m)); return true; // point and spot lamps; the moon shines everywhere
+}
+
+// The small lamps of the places: [position, colour x strength, reach, decay] of the `n` that matter most to the eye, fading at the edge of the pool.
+export function smallLamps(THREE, scene) {
+  const all = []; scene.traverse((o) => { if (o.isPointLight) all.push(o); });
+  for (const o of all) { o.updateWorldMatrix(true, false); o.visible = false; }
+  const list = all.map((o) => { let moves = false; for (let p = o.parent; p; p = p.parent) if (/traffic|ferry/.test(p.name)) moves = true; return { o, moves, p: new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), d: 0 }; });
+  return (pos, pool) => {
+    for (const s of list) {
+      let on = true; if (s.moves) { s.p.setFromMatrixPosition(s.o.matrixWorld); for (let p = s.o.parent; p; p = p.parent) if (!p.visible) on = false; }
+      s.d = on && s.p.y > -1 ? Math.max(0, Math.hypot(s.p.x - pos.x, s.p.z - pos.z) - s.o.distance) + 1 : 1e6;
+    }
+    list.sort((a, b) => a.d - b.d); const edge = list[pool.length]?.d ?? 1e6;
+    for (let i = 0; i < pool.length; i++) {
+      const l = pool[i], s = list[i]; if (!s || s.d >= 1e6) { l.intensity = 0; continue; }
+      l.position.copy(s.p); l.color.copy(s.o.color); l.distance = s.o.distance; l.decay = s.o.decay; l.intensity = s.o.intensity * Math.min(1, (edge - s.d) / (0.15 * edge));
+    }
+  };
+}
+
 export function createWalkLights(THREE, { scene, renderer, sites, casters = [], hemi, moon, street, quality = 'medium' }) {
   const group = new THREE.Group(); group.name = 'walk.lights'; scene.add(group);
   let level = null, lamps = [], coming = null;
+  if (WALKING) installReach(THREE);
+  const small = WALKING && THREE.PointLight ? smallLamps(THREE, scene) : null; let points = [];
+  const pointsFor = (Q) => (small ? Array.from({ length: Q.points }, () => Object.assign(new THREE.PointLight(0xffffff, 0, 10, 2), { name: 'walk.point' })) : []);
   const lampsFor = (Q) => Array.from({ length: Q.lamps }, (_, i) => {
-      const l = new THREE.SpotLight(WALKING ? FOOT.color : PAL.sodium, 0, LAMP_REACH, i || !Q.shadow ? (WALKING ? FOOT.angle : 1.35) : 1.12, 0.9, WALKING ? FOOT.decay : 1.8);
+      const l = new THREE.SpotLight(WALKING ? FOOT.color : PAL.sodium, 0, LAMP_REACH, i || !Q.shadow ? (WALKING ? FOOT.angle : 1.35) : WALKING ? FOOT.near : 1.12, 0.9, WALKING ? FOOT.decay : 1.8);
       l.name = `walk.lamp${i}`;
       if (i === 0 && Q.shadow) {
         l.castShadow = true;
@@ -150,6 +187,7 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
     coming = null; level = QUALITY[q] ? q : 'medium';
     for (const l of lamps) { group.remove(l, l.target); l.shadow.dispose?.(); l.dispose(); }
     lamps = lampsFor(QUALITY[level]); for (const l of lamps) group.add(l, l.target);
+    for (const l of points) { group.remove(l); l.dispose(); } points = pointsFor(QUALITY[level]); if (points.length) group.add(...points);
   };
   // Another number of lamps is another program for every lit material, and compiling them all at once stops the picture for a second.
   // So they are made ready a few at a time, against a stand-in scene with the new lamps, while the old lamps go on shining; then swapped.
@@ -158,7 +196,7 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
     const ghost = new THREE.Scene(), seen = new Set(), todo = [];
     ghost.environment = scene.environment; ghost.environmentIntensity = scene.environmentIntensity; ghost.fog = scene.fog;
     scene.traverseVisible((o) => { if (o.isLight && o.parent !== group) { const l = o.clone(false); if (l.shadow && !o.castShadow) l.castShadow = false; ghost.add(l); } });
-    for (const l of lampsFor(QUALITY[q])) ghost.add(l);
+    for (const l of [...lampsFor(QUALITY[q]), ...pointsFor(QUALITY[q])]) ghost.add(l);
     scene.traverse((o) => {
       if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
       for (const m of [].concat(o.material)) {
@@ -194,7 +232,7 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
   scene.traverse((o) => { if (o.isMesh && /asphalt|zebra|paint|sidewalk|pavement|paving|kerb|road|ground/i.test(`${o.name} ${[].concat(o.material)[0]?.name}`)) o.receiveShadow = true; });
   // The lamps and the reflections now do part of the work of the flat fill.
   hemi.intensity *= 0.55; moon.intensity *= 0.7; street.intensity = 0;
-  if (WALKING) { hemi.intensity = FOOT.hemi; hemi.color?.setHex(FOOT.sky); hemi.groundColor?.setHex(FOOT.ground); moon.intensity = FOOT.moon; moon.color?.setHex(FOOT.moonColor); }
+  if (WALKING) { hemi.intensity = FOOT.hemi; hemi.color?.setHex(FOOT.sky); hemi.groundColor?.setHex(FOOT.ground); moon.intensity = FOOT.moon; moon.color?.setHex(FOOT.moonColor); street.visible = false; }
   setQuality(quality);
   const shade = { x: 0, z: 0 };
   return {
@@ -204,10 +242,12 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
     update(pos) {
       nearestLamps(sites, pos.x, pos.z, lamps.length).forEach((s, i) => {
         const l = lamps[i];
-        l.position.set(s.x, LAMP_Y, s.z); l.target.position.set(s.x, 0, s.z);
+        l.position.set(s.x, LAMP_Y, s.z); l.target.position.set(s.x, 0, s.z + (WALKING ? FOOT.lean * towardsWall(s.z) : 0));
+        if (WALKING) l.angle = s.z < 0 ? FOOT.quay : i === 0 && l.castShadow ? FOOT.near : FOOT.angle;
         l.intensity = LAMP_CD * s.k;
         if (i === 0) { shade.x = s.x; shade.z = s.z; l.shadow.autoUpdate = s.k > 0; } // a dark lamp needs no shadow map
       });
+      small?.(pos, points);
     },
   };
 }

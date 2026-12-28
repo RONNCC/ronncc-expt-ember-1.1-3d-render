@@ -3,6 +3,7 @@
 // broken columns (from the very lamps and signs that stand there: shore, see city-night-walk.js), the lamps this side, the ferry's
 // lit decks, foam at the wall, the piles and the ferry's stern, and rain rings near the eye. The film keeps the material in harbour.js.
 // Slopes too small for a pixel become roughness: far water smears what near water breaks into pieces.
+import { LIVE_U } from '../quality.js';
 import { SEA_GLSL, SEA_SLOPE, SHIP } from './sea.js';
 
 // Lamps this side of the harbour that the water shows: [x, y, z, r, g, b]. Promenade posts, sampan lanterns, pier shed, mast, junk.
@@ -21,11 +22,11 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uT: time, uRip: { value: ripple }, uLp: { value: LAMPS.map((l) => new THREE.Vector3(l[0], l[1], l[2])) }, uLc: { value: LAMPS.map((l) => new THREE.Vector3(l[3], l[4], l[5])) },
       uLow: { value: shore.low }, uHigh: { value: shore.high }, uShore: { value: new THREE.Vector2(shore.x0, 1 / shore.width) }, uShip: { value: SHIP.at }, uRun: { value: SHIP.run },
-      uHull: { value: MOORED.map(([x, z, a]) => new THREE.Vector4(x, z, Math.cos(a), -Math.sin(a))) } });
+      uRings: LIVE_U.rings, uGlints: LIVE_U.glints, uHull: { value: MOORED.map(([x, z, a]) => new THREE.Vector4(x, z, Math.cos(a), -Math.sin(a))) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec2 vR; uniform float uT;${SEA_GLSL}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = position.xz; transformed += seaMove(position.x, position.z, uT); vW = transformed;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; varying vec2 vR; uniform float uT; uniform sampler2D uRip, uLow, uHigh; uniform vec3 uLp[${n}]; uniform vec3 uLc[${n}]; uniform vec2 uShore; uniform vec4 uShip, uHull[${MOORED.length}]; uniform float uRun[1];
+      varying vec3 vW; varying vec2 vR; uniform float uT; uniform sampler2D uRip, uLow, uHigh; uniform vec3 uLp[${n}]; uniform vec3 uLc[${n}]; uniform vec2 uShore; uniform float uRings, uGlints; uniform vec4 uShip, uHull[${MOORED.length}]; uniform float uRun[1];
       ${SEA_GLSL.slice(0, SEA_GLSL.indexOf('float seaCell'))}${SEA_SLOPE}
       float wh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + 1.0), f.x), f.y); }
@@ -33,9 +34,9 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
       vec2 slopeAt(vec2 p, float a, float tile, vec2 v) { float c = cos(a), s = sin(a); mat2 R = mat2(c, s, -s, c); vec2 k = (texture2D(uRip, R * p / tile + v * uT).rg * 2.0 - 1.0); return k * R; } // back into the world's axes
       vec3 rings(vec2 p, float cell, float seed) { // xy: slope, z: how much of a crest
         vec3 o = vec3(0.0); vec2 q = p / cell, b = floor(q);
-        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = b + vec2(float(i), float(j)); float h = wh(c + seed); float ph = uT * (0.9 + 0.5 * h) + h * 17.0, k = floor(ph), a = fract(ph);
-          if (wh(c + k * 1.3 + seed + 5.0) < 0.42) continue; vec2 at = (c + 0.15 + 0.7 * vec2(wh(c + k * 3.1 + seed), wh(c + k * 5.7 + seed + 9.0))) * cell, d = p - at; float r = length(d), x = (r - a * cell * 0.6) / (0.009 + 0.016 * a);
-          float w = exp(-x * x) * (1.0 - a) * (1.0 - a) * (1.0 - a); o.xy += d / max(r, 0.01) * w * -x; o.z += w; }
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = b + vec2(float(i), float(j)); float h = wh(c + seed); float ph = uT * (1.3 + 0.7 * h) + h * 17.0, k = floor(ph), a = fract(ph);
+          if (wh(c + k * 1.3 + seed + 5.0) < 0.42) continue; vec2 at = (c + 0.15 + 0.7 * vec2(wh(c + k * 3.1 + seed), wh(c + k * 5.7 + seed + 9.0))) * cell, d = p - at; float r = length(d), x = (r - a * cell * 0.26) / (0.006 + 0.010 * a);
+          float w = exp(-x * x) * (1.0 - a) * (1.0 - a) * (1.0 - a) * mix(1.0, smoothstep(0.34, 0.62, wn(d / max(r, 0.01) * 1.6 + c * 3.0 + k)), 0.35 + 0.65 * h); o.xy += d / max(r, 0.01) * w * -x; o.z += w; }
         return o; }`)
       .replace('#include <opaque_fragment>', `{
         vec2 p = vW.xz; float foam = 0.0, churn = 0.0, edge = 9.0, foot = max(length(dFdx(vR)), length(dFdy(vR)));
@@ -47,8 +48,8 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         vec2 s = big.xy + (slopeAt(p, -0.8, 6.7, vec2(-0.017, 0.02)) * 0.10 + slopeAt(p, 1.25, 2.3, vec2(0.03, -0.035)) * 0.09 * (1.0 - smoothstep(18.0, 60.0, D))) * gust;
         float rough = big.z + 0.0028 * gust * gust * smoothstep(0.03, 0.9, foot) + 0.0002;
         float nearEye = 1.0 - smoothstep(7.0, 20.0, D); vec3 ring = vec3(0.0);
-        if (nearEye > 0.0) ring = (rings(p, 0.62, 1.0) + rings(p + 0.31, 0.41, 40.0)) * nearEye;
-        s += ring.xy * 0.13;
+        if (nearEye > 0.0 && uRings > 0.5) ring = (rings(p, 0.62, 1.0) + rings(p + 0.31, 0.41, 40.0)) * nearEye;
+        s += ring.xy * 0.08;
         // the ferry: churned water behind the screw, two arms of the bow wave, white water along her sides
         vec2 q = p - uShip.xy; float along = q.x * uShip.z + q.y * uShip.w, across = abs(q.y * uShip.z - q.x * uShip.w), aft = -20.0 - along, run = uRun[0];
         if (run > 0.01 && along < 26.0 && aft < 190.0) {
@@ -58,22 +59,27 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
           churn = min((trail * 1.2 + side + arms * 0.7) * (0.30 + 0.7 * wn(vec2(along * 0.55 + uT * 2.6 * run, q.y * 0.9)) + lace(vec2(along * 0.42 + uT * 2.6 * run, across * 0.7))), 1.0);
         }
         vec3 N = normalize(vec3(-s.x, 1.0, -s.y)), R = reflect(-V, N); R.y = abs(R.y) + 0.004;
+        vec3 Rc = reflect(-V, normalize(vec3(-s.x * 0.35, 1.0, -s.y))); // for the shore's lights: waves draw them out towards the eye far more than sideways
         float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0); F = min(F, 0.62); // facets in the distance hide one another
         // sky: slate overhead, a little paler over the city
         float north = smoothstep(-0.05, 0.35, -R.z), sig = sqrt(rough);
-        vec3 sky = mix(vec3(0.045, 0.062, 0.078), vec3(0.014, 0.02, 0.031), smoothstep(0.0, 0.55, R.y)) * (0.75 + 0.25 * north);
+        vec3 sky = mix(vec3(0.078, 0.106, 0.124), vec3(0.058, 0.077, 0.090), smoothstep(0.0, 0.6, R.y)) * (0.75 + 0.25 * north) * mix(0.6, 1.0, smoothstep(5.0, 45.0, D));
         // the far shore where the mirrored ray meets it: lamps and signs low down, the lit fronts above them, smeared by what the pixel cannot show
-        float way = (vW.z - (${shoreZ.toFixed(1)})) / max(-R.z, 0.06), hx = vW.x + R.x * way, hy = R.y * way, up = 3.0 + 2.0 * sig * way, wide = 1.2 + 2.0 * sig * way * max(V.y, 0.035), lod = log2(max(wide * uShore.y * 2048.0, 1.0));
+        float way = (vW.z - (${shoreZ.toFixed(1)})) / max(-Rc.z, 0.06), hx = vW.x + Rc.x * way, hy = R.y * way, up = 3.0 + 2.0 * max(sig, 0.035) * way, wide = 1.2 + 2.0 * sig * way * max(V.y, 0.035), lod = log2(max(wide * uShore.y * 2048.0, 1.0));
         vec2 at = vec2((hx - uShore.x) * uShore.y, 0.5); vec3 low = textureLod(uLow, at, lod).rgb, high = textureLod(uHigh, at, lod + 2.0).rgb;
         vec3 city = low * low * exp(-(hy - 5.0) * (hy - 5.0) / (up * up)) * (9.0 / (6.0 + up)) * 5.5 + high * high * exp(-hy / (22.0 + up)) * (40.0 / (30.0 + up)) * 0.38;
         city *= mix(1.0, 0.22 + 1.5 * smoothstep(0.28, 0.72, wn(vec2(hx * 0.07, log2(D) * 26.0 - uT * 0.45))), smoothstep(45.0, 160.0, D)); // far off, whole patches of swell turn away: the columns come in pieces
+        // nearer than that the waves are seen one by one: the lights still come down the water in long tails, thinner and more broken towards the eye
+        float face = dot(s, V.xz) / max(length(V.xz), 0.05), tail = (1.0 - smoothstep(60.0, 200.0, D)) * smoothstep(4.0, 34.0, D);
+        vec3 far1 = textureLod(uLow, at, max(lod, 3.2)).rgb, far2 = textureLod(uHigh, at, max(lod, 4.0)).rgb;
+        city += (far1 * far1 * 4.2 + far2 * far2 * 0.16) * tail * (0.08 + 2.2 * smoothstep(0.004, 0.05, -face)) * (0.35 + 0.9 * wn(vec2(hx * 0.05, D * 0.35 - uT * 0.5)));
         vec3 mir = sky + city * north;
         // lamps this side: how near this facet is to the one that would mirror the lamp
         vec3 glit = vec3(0.0); float sg = 0.0030 + 2.0 * rough;
-        for (int i = 0; i < ${n}; i++) { vec3 L = uLp[i] - vW; float d2 = dot(L, L); vec3 H = normalize(L / sqrt(d2) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; float q = dot(e, e); glit += uLc[i] * (exp(-q / sg) + 0.16 * exp(-q / (sg * 9.0))) / (6.0 + d2 * 0.06); }
+        for (int i = 0; i < ${n}; i++) { if (float(i) >= uGlints) break; vec3 L = uLp[i] - vW; float d2 = dot(L, L); vec3 H = normalize(L / sqrt(d2) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; float q = dot(e, e); glit += uLc[i] * (exp(-q / sg) + 0.16 * exp(-q / (sg * 9.0))) / (6.0 + d2 * 0.06); }
         for (int i = -1; i <= 1; i++) { vec3 L = vec3(uShip.x + uShip.z * 9.0 * float(i), 4.6, uShip.y + uShip.w * 9.0 * float(i)) - vW; vec3 H = normalize(normalize(L) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; glit += vec3(0.85, 0.62, 0.36) * exp(-dot(e, e) / (sg * 1.6)) * 14.0 / (14.0 + length(L)); } // her decks
         glit = glit / (1.0 + 0.9 * max(glit.r, max(glit.g, glit.b))); // a soft ceiling: never a white bar
-        vec3 deep = vec3(0.0046, 0.0088, 0.0112) * (0.8 + 0.4 * wn(p * 0.12 + 3.0)) * (1.0 + 0.7 * clamp(vW.y * 4.0, -0.5, 1.0));
+        vec3 deep = vec3(0.0215, 0.0315, 0.0370) * mix(0.34, 1.0, smoothstep(5.0, 45.0, D)) * (0.8 + 0.4 * wn(p * 0.12 + 3.0)) * (1.0 + 0.7 * clamp(vW.y * 4.0, -0.5, 1.0));
         float quay = clamp((vW.z + 38.5) / 4.5, 0.0, 1.0); // under the lit rail the water takes a little of its colour
         deep += vec3(0.020, 0.019, 0.013) * quay * quay * (0.5 + 0.5 * wn(p * vec2(0.8, 2.0) + uT * 0.2)) * step(-41.0, vW.x);
         // it laps at the stones: a line of foam that comes and goes with the waves, threads of it drifting off; the same round piles and boats
@@ -82,7 +88,7 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         lap += smoothstep(0.10 + 0.08 * breath, 0.0, edge) * 0.6;
         if (vW.x > -41.0 && vW.x < -29.0 && vW.z > -130.0) { vec2 c = vec2(min(abs(vW.x + 38.4), abs(vW.x + 31.6)), mod(vW.z + 130.0, 6.0) - 3.0); lap += smoothstep(0.16 + 0.16 * breath, 0.0, length(c) - 0.3) * 0.8; }
         foam = min(foam + lap, 1.0);
-        outgoingLight = deep + mir * F * (1.0 - 0.6 * max(foam, churn)) + glit * (0.05 + F) * 1.6 + vec3(0.032, 0.040, 0.044) * ring.z * (0.25 + quay) + foam * (vec3(0.040, 0.050, 0.052) + glit * 0.25 + vec3(0.06, 0.05, 0.034) * quay) + churn * (vec3(0.075, 0.088, 0.092) + glit * 0.4 + vec3(0.10, 0.075, 0.045) * exp(-length(vW.xz - uShip.xy) / 30.0));
+        outgoingLight = deep + mir * F * (1.0 - 0.6 * max(foam, churn)) + glit * (0.05 + F) * 1.6 + vec3(0.032, 0.040, 0.044) * ring.z * (0.42 + 0.45 * quay) + foam * (vec3(0.040, 0.050, 0.052) + glit * 0.25 + vec3(0.06, 0.05, 0.034) * quay) + churn * (vec3(0.075, 0.088, 0.092) + glit * 0.4 + vec3(0.10, 0.075, 0.045) * exp(-length(vW.xz - uShip.xy) / 30.0));
       }
       #include <opaque_fragment>`);
   };

@@ -64,7 +64,7 @@ export function paintMerge(THREE, list) {
         v.fromBufferAttribute(A.position, i).applyMatrix4(m); P[q] = v.x; P[q + 1] = v.y; P[q + 2] = v.z;
         if (N) { v.fromBufferAttribute(A.normal, i).applyMatrix3(nm).normalize(); N[q] = v.x; N[q + 1] = v.y; N[q + 2] = v.z; }
         C[q] = M.color.r * (col ? col.getX(i) : 1); C[q + 1] = M.color.g * (col ? col.getY(i) : 1); C[q + 2] = M.color.b * (col ? col.getZ(i) : 1);
-        { const s = (av + i) * 4, w = A.sway ? A.sway.getX(i) : 0; if (!basic) { S[s] = Math.round(M.roughness * 255); S[s + 1] = Math.round(M.metalness * 255); } if (w > 0) S[s + 2] = Math.min(255, Math.round(w * 255)); else if (w < 0) S[s + 3] = Math.min(255, Math.round(-w * 255)); }
+        { const s = (av + i) * 4, w = A.sway ? A.sway.getX(i) : 0; if (!basic) { S[s] = Math.round(M.roughness * 255); S[s + 1] = Math.round(M.metalness * 255); } if (w > 1.5) { S[s + 2] = Math.max(1, Math.round((w - 2) * 255)); S[s + 3] = 255; } /* keeps its shape */ else if (w > 0) S[s + 2] = Math.min(255, Math.round(w * 255)); else if (w < 0) S[s + 3] = Math.min(255, Math.round(-w * 255)); }
         if (G) { G[q] = M.emissive.r * M.emissiveIntensity; G[q + 1] = M.emissive.g * M.emissiveIntensity; G[q + 2] = M.emissive.b * M.emissiveIntensity; }
       }
       const k = g.index ? g.index.count : n;
@@ -232,6 +232,7 @@ export function createHider(slabs, reach = 90) {
   return { from, hidden, slabs };
 }
 
+const far3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z); // Math.hypot makes garbage
 const still = () => {};
 // Moving things merged within themselves; follow: [object, radius, height] hidden as a whole when behind houses.
 function mergeActors(THREE, views) {
@@ -286,6 +287,15 @@ export function mergeForWalk(THREE, { district, views }) {
   const calm = (o) => { if (moving.has(o)) return false; let all = true; for (const c of o.children) if (!calm(c)) all = false; if (all) o.updateMatrixWorld = still; else if (o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; } return all; };
   world.updateMatrixWorld(true); calm(world);
 
+  // One material on plain and on instanced meshes (or with and without a colour for each) sends three.js looking for the right program at every change: a twin for each kind.
+  const kinds = new Map();
+  for (const root of [world, ...views.map((w) => w.view.group)]) root.traverse((o) => {
+    const m = o.material; if (!o.isMesh || !m || Array.isArray(m) || m.isShaderMaterial || moving.has(o)) return;
+    const kind = (o.isInstancedMesh ? 1 : 0) + (o.instanceColor ? 2 : 0) + (o.isSkinnedMesh ? 4 : 0); let of = kinds.get(m); if (!of) kinds.set(m, of = new Map([[kind, m]]));
+    if (!of.has(kind)) { if (!/^walk\./.test(m.name)) return; const t = m.clone(); for (const k of ['onBeforeCompile', 'customProgramCacheKey']) if (Object.hasOwn(m, k)) t[k] = m[k]; of.set(kind, t); }
+    o.material = of.get(kind);
+  });
+
   const stats = { before: before.meshes, pieces: pieces.length, slabs: hider.slabs.length };
   let lx = 1e9, ly = 0, lz = 0;
   return {
@@ -302,10 +312,10 @@ export function mergeForWalk(THREE, { district, views }) {
       hider.from(lx, ly, lz);
       for (const [o, r, h] of follow) { const p = o.children.length && o.children[0].isGroup ? o.children[0].position : null, q = o.position.lengthSq() ? o.position : p ?? o.position; o.visible = !hider.hidden(q.x - r, q.y - 1, q.z - r, q.x + r, q.y + h, q.z + r); }
       for (const p of pieces) {
-        const [x0, y0, z0, x1, y1, z1] = p.b, on = !hider.hidden(x0, y0, z0, x1, y1, z1);
+        const b = p.b, x0 = b[0], y0 = b[1], z0 = b[2], x1 = b[3], y1 = b[4], z1 = b[5], on = !hider.hidden(x0, y0, z0, x1, y1, z1);
         if (on !== p.on) { p.on = on; p.mesh.visible = on; }
         if (!on || !p.upto) continue;
-        const d = LIVE.lod * Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1), Math.max(z0 - lz, 0, lz - z1));
+        const d = LIVE.lod * far3(x0 > lx ? x0 - lx : lx > x1 ? lx - x1 : 0, y0 > ly ? y0 - ly : ly > y1 ? ly - y1 : 0, z0 > lz ? z0 - lz : lz > z1 ? lz - z1 : 0);
         let k = 0; while (k < FINE.length && d >= FINE[k][0]) k++;
         p.mesh.geometry.drawRange.count = p.upto[FINE.length - k];
       }

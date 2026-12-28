@@ -2,7 +2,9 @@
 // and the light of the stall bulbs is baked into the vertices, so a market with ~60 lamps needs no Light objects.
 // Local frames nest: kit.at(x, y, z, ry, fn) runs fn with everything it adds placed in that frame.
 
-import { WALKING, SHADED, GLARE, SHRINK, glowBlend } from './walking.js';
+import { WALKING, SHADED, GLARE, SHRINK, glowBlend, signFont } from './walking.js';
+import { streakShaders, streakBlend, WET_NOW } from './wet-streaks.js';
+import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { COAT, coatMaps, coatOf, shadeGrid, wearCoat } from './place-coats.js';
 
@@ -121,9 +123,10 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       const C = geo.attributes.color; push(geo, color ?? ((i) => c.setRGB(C.getX(i), C.getY(i), C.getZ(i))), matrix, { vary: 0, ...q }, q.shape ?? null);
     },
     // Cloth: a surface fn(u, v) -> [x, y, z], both sides, optionally striped along u. Thin and translucent under a bulb.
-    hung(y, fn, k = 1) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js); k: how freely
+    dangle(y, fn) { return K.hung(y, fn, 1, 2); }, // the same for a thing that keeps its shape, like a paper lantern
+    hung(y, fn, k = 1, stiff = 0) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js); k: how freely
       if (!SHADED) return fn(); const had = new Map(); for (const [m, b] of buckets) had.set(m, b.pos.length / 3); const top = K.world(0, y, 0).y; fn();
-      for (const [m, b] of buckets) if (m.endsWith('solid')) { b.sway ??= []; for (let i = had.get(m) ?? 0; i < b.pos.length / 3; i++) b.sway[i] = Math.min(1, Math.max(0, top - b.pos[i * 3 + 1])) * k; }
+      for (const [m, b] of buckets) if (m.endsWith('solid')) { b.sway ??= []; for (let i = had.get(m) ?? 0; i < b.pos.length / 3; i++) { const v = Math.min(1, Math.max(0, top - b.pos[i * 3 + 1])) * k; b.sway[i] = v && stiff + v; } }
     },
     // Out of doors a sheet moves by itself: an upright one hangs from its top edge, a roof lifts in the middle, what lies flat lies still.
     cloth(color, fn, nu, nv, q = {}) {
@@ -227,15 +230,15 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     const grid = WALKING ? shadeGrid([...[...buckets].filter(([k]) => k.endsWith('solid')).map(([, b]) => [b.pos, b.idx]), ...solids], cell, ...(within ?? [])) : null, maps = WALKING ? coatMaps(THREE) : null;
     let atlas = null;
     if (hasDoc() && cells.size) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = ATLAS;
-      const ctx = cv.getContext('2d');
+      const cv = document.createElement('canvas'); cv.width = cv.height = ATLAS * signScale;
+      const ctx = cv.getContext('2d'); if (signScale !== 1) ctx.scale(signScale, signScale);
       atlas = new THREE.CanvasTexture(cv); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 16;
       const paint = () => {
         for (const t of cells.values()) { ctx.save(); ctx.translate(t.x, t.y); ctx.beginPath(); ctx.rect(0, 0, t.w, t.h); ctx.clip(); t.draw(ctx, t.w, t.h); ctx.restore(); }
         atlas.needsUpdate = true;
       };
       paint();
-      if (typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); paint(); }, () => {});
+      if (!signFont.in && typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); paint(); }, () => {});
     }
     // standard material plus the baked lamp light: emission = albedo * bake
     const baked = (id, opt, rough) => {
@@ -283,14 +286,14 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
 
     // pavement under the lamps: the paving is crossing.js's, so its share of the lamp light is an additive skin on top of it
     const soft = radial(THREE, 64, (r) => Math.exp(-3.5 * r * r) * (1 - r * r) ** 2);
-    const slabTex = paving(THREE);
+    const pavers = WALKING && name !== 'interiors', slabTex = pavers ? smallPavers(THREE) : paving(THREE); // on foot: the 40 x 20 cm stones of ground.js, joint on joint
     const pos = [], col = [], uv = [], idx = [], alb = new THREE.Color(0x77736a), STEP = 0.5;
     const under = (x, z) => { let k = 1; for (const [cx, cz, hx, hz, ry] of shade) { const s = Math.sin(ry), q = Math.cos(ry), lx = q * (x - cx) - s * (z - cz), lz = s * (x - cx) + q * (z - cz); const d = Math.max(Math.abs(lx) - hx, Math.abs(lz) - hz); if (d < 0.1) k = Math.min(k, 0.22 + 0.78 * Math.max(0, (d + 0.3) / 0.4)); } return k; };
     for (const [x0, x1, z0, z1, y = SW + 0.004] of grounds) {
       const nx = Math.round((x1 - x0) / STEP), nz = Math.round((z1 - z0) / STEP), at0 = pos.length / 3, lit = [];
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-        const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz, e = irradiance(x, SW, z, 0, 1, 0, 0, near(x)), k = under(x, z) * exposure * 0.8;
-        pos.push(x, y, z); uv.push((x + 70) / 2, (80 - z) / 2); col.push(e[0] * alb.r * k, e[1] * alb.g * k, e[2] * alb.b * k); lit.push(e[0] + e[2] > 0.004);
+        const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz, e = irradiance(x, SW, z, 0, 1, 0, 0, near(x)), k = under(x, z) * exposure * (pavers ? 0.6 : 0.8);
+        pos.push(x, y, z); if (pavers) uv.push(x / 2.4, z / 2.4); else uv.push((x + 70) / 2, (80 - z) / 2); col.push(e[0] * alb.r * k, e[1] * alb.g * k, e[2] * alb.b * k); lit.push(e[0] + e[2] > 0.004);
       }
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const a = j * (nx + 1) + i;
@@ -314,8 +317,8 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     const cloud = (n, size, tex, id) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
       const m = new THREE.PointsMaterial({ name: `${name}.${id}`, size: 1, map: tex, vertexColors: true, sizeAttenuation: true, ...add, ...(id === 'halo' ? glowBlend(THREE) : {}) });
-      m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'attribute float size;'); if (WALKING) s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize *= ${SHRINK};\n#include <logdepthbuf_vertex>`); };
-      m.customProgramCacheKey = () => 'sized-points';
+      m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'attribute float size;'); if (WALKING) s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize *= ${SHRINK};${id === 'halo' ? ' vColor *= smoothstep( 1.5, 8.0, -mvPosition.z );' : ''}\n#include <logdepthbuf_vertex>`); };
+      m.customProgramCacheKey = () => (WALKING ? `sized-points.${id}` : 'sized-points');
       const p = new THREE.Points(g, m); p.name = `${name}.${id}`; p.frustumCulled = false; p.renderOrder = 3; group.add(p); return g.attributes;
     };
     if (halos.length) {
@@ -372,6 +375,15 @@ function paving(THREE) { // the slab joints of crossing.js's pavement, so lamp l
   return t;
 }
 
+function smallPavers(THREE) { // the same joints and half bond as ground.js's paving (2.4 m, 12 rows of 6), every stone its own tone
+  if (!hasDoc()) return null;
+  const S = 768, w = S / 6, h = S / 12, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'), r = rngFor(5, 'pavers');
+  c.fillStyle = '#3a3630'; c.fillRect(0, 0, S, S);
+  for (let j = 0; j < 12; j++) for (let i = 0; i < 6; i++) { const g = 128 + Math.floor(r() * 92), x = (i - (j % 2) * 0.5) * w, y = S - (j + 1) * h; c.fillStyle = `rgb(${g},${g - 5},${g - 12})`; for (const q of [x, x + S]) c.fillRect(q + 1.5, y + 1.5, w - 3, h - 3); }
+  for (let k = 0; k < 9000; k++) { const g = r() < 0.55 ? 30 : 235; c.fillStyle = `rgba(${g},${g},${g},${0.05 + 0.2 * r()})`; c.fillRect(r() * S, r() * S, 1 + r() * 2.5, 1 + r() * 2); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+
 // Lamp reflections on wet ground: one instanced quad per lamp, moved by the vertex shader to the mirror point between
 // the camera and the lamp and stretched along the line of sight. Ripples come from world-space noise.
 function streaks(THREE, list, name) {
@@ -380,6 +392,8 @@ function streaks(THREE, list, name) {
   g.setAttribute('lamp', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((h) => [h.p.x, h.p.y, h.p.z, h.size])), 4));
   g.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((h) => h.c.map((v) => v * h.streak))), 3));
   g.instanceCount = list.length;
+  const walk = SHADED && streakShaders('attribute vec4 lamp; attribute vec3 tint;', `vec2 corner = position.xy; vec3 L = lamp.xyz; float wide = clamp(lamp.w * 0.5, 0.2, 0.8), low = 1.0 - smoothstep(2.6, 3.3, cameraPosition.y);
+      float mz = mix(cameraPosition.z, L.z, (cameraPosition.y - 0.15) / (cameraPosition.y - 0.15 + max(L.y - 0.15, 0.2))), G = mz > 56.0 && mz < 66.0 ? 0.014 : 0.165, gain = 2.0;`);
   const m = new THREE.ShaderMaterial({
     name: `${name}.wet`, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: `attribute vec4 lamp; attribute vec3 tint; varying vec2 vQ; varying vec3 vT; varying vec2 vW;
@@ -404,6 +418,7 @@ function streaks(THREE, list, name) {
         #include <colorspace_fragment>
       }`,
   });
+  if (walk) Object.assign(m, walk, { uniforms: { ...WET_NOW } }, streakBlend(THREE));
   const mesh = new THREE.Mesh(g, m); mesh.name = `${name}.wet`; mesh.frustumCulled = false; mesh.renderOrder = 1; return mesh;
 }
 
