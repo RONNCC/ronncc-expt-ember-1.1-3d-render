@@ -39,7 +39,7 @@ def main(src, out, part='0-599', name='opening20'):
         bt709 = ('-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709')
         x264 = ('-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-r', str(FPS), *bt709)
         ffmpeg('-framerate', str(FPS), '-i', os.path.join(d, '%04d.png'), '-ss', f'{first / FPS:.6f}', '-i', wav, '-vf', 'scale=out_color_matrix=bt709:out_range=tv',
-               *x264, '-c:a', 'aac', '-shortest', film)
+               *x264, '-c:a', 'aac', '-t', f'{n / FPS:.6f}', film)
         ffmpeg('-i', REF, '-i', film, '-filter_complex',
                f'[0:v]trim=start_frame={first}:end_frame={last + 1},setpts=PTS-STARTPTS,scale=1280:640,setsar=1[a];[1:v]scale=1280:640:flags=lanczos,setsar=1[b];[a][b]vstack[v]',
                '-map', '[v]', '-map', '1:a', '-frames:v', str(n), *x264, '-c:a', 'copy', both)
