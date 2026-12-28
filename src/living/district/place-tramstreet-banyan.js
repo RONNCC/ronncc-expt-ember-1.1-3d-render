@@ -117,7 +117,7 @@ function leaves(K, tips, EAST) {
   }
   // what has seeded itself along the bed's rim and hangs over the stones, away from where people sit
   for (const [x0, x1, z0, z1, ox, oz] of [[40.12, 40.2, 42.25, 43.55, -1, 0], [43.0, 43.8, 45.8, 45.88, 0, 1], [40.15, 40.95, 45.8, 45.88, 0, 1]]) for (let i = 0; i < 54; i++) { // three tufts to a side
-    const m = (Math.floor(i / 18) + 0.2 + 0.6 * rnd()) / 3; at.set(x0 + (x1 - x0) * m - ox * 0.12, 0.64, z0 + (z1 - z0) * m - oz * 0.12); const q = (rnd() - 0.5) * 2.6, l = 0.17 + 0.2 * rnd(); d.set(ox + oz * q, 0.35 + 0.8 * rnd(), oz + ox * q).normalize(); away.set(ox, 0.9, oz).normalize(); spray(at, d, l, 0.5 + 1.1 * rnd(), away, hue(0.3), 0.35, 0.7 + 0.3 * rnd());
+    const m = (Math.floor(i / 18) + 0.2 + 0.6 * rnd()) / 3; at.set(x0 + (x1 - x0) * m, 0.67, z0 + (z1 - z0) * m); const q = (rnd() - 0.5) * 2.2, l = 0.24 + 0.24 * rnd(); d.set(ox + oz * q, 0.5 + 0.7 * rnd(), oz + ox * q).normalize(); away.set(ox, 0.9, oz).normalize(); spray(at, d, l, 0.5 + 1.1 * rnd(), away, hue(0.3), 0.35, 0.7 + 0.3 * rnd());
   }
   const geo = new THREE.BufferGeometry(); for (const [k, q, m] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['bake', bake, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(q, m)); geo.setIndex(idx);
   const map = sprays(THREE), mat = new THREE.MeshStandardMaterial({ name: 'tramstreet.leaves', vertexColors: true, roughness: 0.65, metalness: 0, map, alphaTest: map ? CUT : 0, side: THREE.DoubleSide });
