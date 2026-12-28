@@ -330,6 +330,18 @@ export function createSystem({ count = 80 } = {}) {
     }
   }
 
+  // The live walk: the same neighbours as below, and the pairs that can touch within this step, without reading every position twice.
+  const X = [], Z = [];
+  function closeOnes(r2) {
+    for (let i = 0; i < peds.length; i++) { const q = peds[i].v.position; X[i] = q.x; Z[i] = q.z; peds[i].pairs = []; }
+    for (let i = 0; i < peds.length; i++) for (let j = i + 1; j < peds.length; j++) {
+      const dx = X[i] - X[j]; if (dx > 1.8 || dx < -1.8) continue;
+      const d2 = dx * dx + (Z[i] - Z[j]) ** 2; if (d2 > 3.24) continue;
+      peds[i].pairs.push(peds[j]);
+      if (d2 < r2) { peds[i].v.neighbors.push(peds[j].v); peds[j].v.neighbors.push(peds[i].v); }
+    }
+  }
+
   function step(sim, dt) {
     if (!peds.length) return;
     const origRandom = Math.random;
@@ -339,7 +351,8 @@ export function createSystem({ count = 80 } = {}) {
       // neighbours for separation: O(n²) is ~6k checks/step at 80 peds, cheaper than a grid's bookkeeping
       const r2 = NEIGHBOR_R * NEIGHBOR_R;
       for (const p of peds) p.v.neighbors.length = 0;
-      for (let i = 0; i < peds.length; i++) {
+      if (plan) closeOnes(r2);
+      else for (let i = 0; i < peds.length; i++) {
         const a = peds[i].v.position;
         for (let j = i + 1; j < peds.length; j++) {
           const b = peds[j].v.position;
@@ -349,6 +362,9 @@ export function createSystem({ count = 80 } = {}) {
       const props = sim.byKind ? sim.byKind('prop') : [];
       if (plan) props.push(...plan.bodies(sim));
       if (plan) for (const p of peds) { p.x0 = p.v.position.x; p.z0 = p.v.position.z; }
+      if (plan) for (const p of peds) { // the few things within reach this step
+        const { x, z } = p.v.position; p.props = p.off ? [] : props.filter((q) => (q.pos[0] - x) ** 2 + (q.pos[2] - z) ** 2 < 2.5);
+      }
       resolveCrowd(sim, props);
       for (const p of peds) stepPed(sim, p, dt);
       resolveCrowd(sim, props); // steering and clamps can re-enter a resolved pair; settle after the step too
@@ -384,8 +400,8 @@ export function createSystem({ count = 80 } = {}) {
       for (let i = 0; i < peds.length; i++) {
         const a = peds[i];
         if (a.off) continue; // live: getting on or off the tram, or riding it
-        for (let j = i + 1; j < peds.length; j++) {
-          const b = peds[j];
+        for (let j = plan ? 0 : i + 1; j < (plan ? a.pairs.length : peds.length); j++) {
+          const b = plan ? a.pairs[j] : peds[j];
           if (b.off) continue;
           if ((a.escort && (b.escort || b.hero)) || (b.escort && a.hero)) continue; // the group holds its own spacing
           // canopies only clash umbrella-to-umbrella; an umbrella beside a body keeps a canopy radius
@@ -424,7 +440,7 @@ export function createSystem({ count = 80 } = {}) {
           shift(sim, a, -dx * push * 2 * wa, -dz * push * 2 * wa);
           shift(sim, b, dx * push * 2 * (1 - wa), dz * push * 2 * (1 - wa));
         }
-        for (const q of props) { // static furniture: move the ped, never the physics prop
+        for (const q of plan ? a.props : props) { // static furniture: move the ped, never the physics prop
           if (q.pos[1] > 1.5) continue; // hanging signs and awnings pass overhead
           const r = a.squeeze > sim.t && q.pos[1] !== 0 ? 0.4 : RADIUS + (PROP_R[q.a[0]] ?? 0.2) + PROP_CLEAR; // 0: a person or cart of the live walk
           let dx = a.v.position.x - q.pos[0], dz = a.v.position.z - q.pos[2];
