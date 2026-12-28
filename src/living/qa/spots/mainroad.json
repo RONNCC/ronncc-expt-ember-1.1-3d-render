@@ -1,0 +1,10 @@
+{ "t": 12, "spots": [
+  { "name": "south west, looking west", "pos": [-5, 40.6], "look": [-25, 1.7, 40.2] },
+  { "name": "south west, looking east", "pos": [-33, 40.3], "look": [-14, 1.6, 40.4] },
+  { "name": "north west, looking west", "pos": [-3, 23.6], "look": [-22, 1.7, 24.2] },
+  { "name": "north west, looking east", "pos": [-34, 24.2], "look": [-14, 1.6, 23.8] },
+  { "name": "north, theatre side", "pos": [32, 24.4], "look": [54, 1.7, 24] },
+  { "name": "south east, looking east", "pos": [44, 40.8], "look": [62, 1.7, 40.2] },
+  { "name": "south east, looking west", "pos": [75, 40.4], "look": [56, 1.6, 40.4] },
+  { "name": "across the road", "pos": [-16, 37.5], "look": [-20, 1.8, 24] }
+] }
