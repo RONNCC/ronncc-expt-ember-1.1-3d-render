@@ -298,6 +298,37 @@ def from_above(scene, fronts, k=0.4):
     return len(spots)
 
 
+def seen_far(scene):
+    """From over the roofs the town was one grey-brown with white panes in it. The dark of the sky deepens above the shops, and rooms
+    far off are drawn as lamplight: dim ones brighter, the brightest no longer white, most of them warm and one in four cool."""
+    for g in bpy.data.node_groups:
+        if g.name.startswith("Ember3dHemi"):
+            for x in g.nodes:
+                if x.type == "MIX" and x.data_type == "VECTOR":  # look_lights.sky_light: [5] is the light above the shops
+                    x.inputs[5].default_value = [v * 0.6 for v in x.inputs[5].default_value]
+    n = 0
+    for m in bpy.data.materials:
+        if not (m.use_nodes and m.name.startswith("fk.room")):
+            continue
+        k = buildings.N(m)
+        far = k.ramp(k.new("ShaderNodeCameraData").outputs["View Distance"], 25.0, 70.0)
+        cell = k.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+        snap = k.new("ShaderNodeVectorMath", operation="SNAP")
+        k.put(snap.inputs[0], k.P)
+        snap.inputs[1].default_value = (2.9, 2.9, 3.1)
+        k.put(cell.inputs["Vector"], snap.outputs[0])
+        cool = k.ramp(cell.outputs["Value"], 0.74, 0.76)
+        for e in [x for x in m.node_tree.nodes if x.type == "EMISSION" and x.inputs["Color"].is_linked]:
+            c, bw = e.inputs["Color"].links[0].from_socket, k.new("ShaderNodeRGBToBW")
+            k.put(bw.inputs[0], c)
+            bright = k.ramp(bw.outputs[0], 0.06, 0.5)
+            lamp = k.mix(k.m("ADD", 0.5, k.m("MULTIPLY", bright, 0.4)), c, k.mix(cool, (1.0, 0.5, 0.17), (0.42, 0.82, 1.0)), "MULTIPLY")
+            lamp = k.gain(lamp, k.m("SUBTRACT", 2.3, k.m("MULTIPLY", bright, 1.98)))
+            k.put(e.inputs["Color"], k.mix(far, c, lamp))
+            n += 1
+    return n
+
+
 def lamps(scene, most=110):
     """look_lights.py for a free eye: every street lamp, and the strongest shop fronts and signs, as real lights."""
     import look_lights as L
@@ -399,8 +430,9 @@ def lamps(scene, most=110):
     n["cars"] = L.vehicles(scene, Everywhere, {**rig, "cars": 40})
     for ob in scene.objects:  # headlamps burnt white patches into the wet road for an eye at any height
         if ob.type == "LIGHT" and ob.name.startswith("light.head"):
-            ob.data.energy *= 0.1
+            ob.data.energy *= 0.03
             ob.data.shadow_soft_size = 0.15
+    n["rooms"] = seen_far(scene)
     return {"made": n, "of": len(todo)}
 
 
