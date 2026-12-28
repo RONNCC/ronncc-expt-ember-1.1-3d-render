@@ -3,6 +3,7 @@
 // Local frames nest: kit.at(x, y, z, ry, fn) runs fn with everything it adds placed in that frame.
 
 import { WALKING, SHADED, GLARE, SHRINK, glowBlend, signFont } from './walking.js';
+import { streakShaders, streakBlend, WET_NOW } from './wet-streaks.js';
 import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { COAT, coatMaps, coatOf, shadeGrid, wearCoat } from './place-coats.js';
@@ -122,9 +123,10 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       const C = geo.attributes.color; push(geo, color ?? ((i) => c.setRGB(C.getX(i), C.getY(i), C.getZ(i))), matrix, { vary: 0, ...q }, q.shape ?? null);
     },
     // Cloth: a surface fn(u, v) -> [x, y, z], both sides, optionally striped along u. Thin and translucent under a bulb.
-    hung(y, fn, k = 1) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js); k: how freely
+    dangle(y, fn) { return K.hung(y, fn, 1, 2); }, // the same for a thing that keeps its shape, like a paper lantern
+    hung(y, fn, k = 1, stiff = 0) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js); k: how freely
       if (!SHADED) return fn(); const had = new Map(); for (const [m, b] of buckets) had.set(m, b.pos.length / 3); const top = K.world(0, y, 0).y; fn();
-      for (const [m, b] of buckets) if (m.endsWith('solid')) { b.sway ??= []; for (let i = had.get(m) ?? 0; i < b.pos.length / 3; i++) b.sway[i] = Math.min(1, Math.max(0, top - b.pos[i * 3 + 1])) * k; }
+      for (const [m, b] of buckets) if (m.endsWith('solid')) { b.sway ??= []; for (let i = had.get(m) ?? 0; i < b.pos.length / 3; i++) { const v = Math.min(1, Math.max(0, top - b.pos[i * 3 + 1])) * k; b.sway[i] = v && stiff + v; } }
     },
     // Out of doors a sheet moves by itself: an upright one hangs from its top edge, a roof lifts in the middle, what lies flat lies still.
     cloth(color, fn, nu, nv, q = {}) {
@@ -390,6 +392,8 @@ function streaks(THREE, list, name) {
   g.setAttribute('lamp', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((h) => [h.p.x, h.p.y, h.p.z, h.size])), 4));
   g.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((h) => h.c.map((v) => v * h.streak))), 3));
   g.instanceCount = list.length;
+  const walk = SHADED && streakShaders('attribute vec4 lamp; attribute vec3 tint;', `vec2 corner = position.xy; vec3 L = lamp.xyz; float wide = clamp(lamp.w * 0.5, 0.2, 0.8), low = 1.0 - smoothstep(2.6, 3.3, cameraPosition.y);
+      float mz = mix(cameraPosition.z, L.z, (cameraPosition.y - 0.15) / (cameraPosition.y - 0.15 + max(L.y - 0.15, 0.2))), G = mz > 56.0 && mz < 66.0 ? 0.014 : 0.165, gain = 2.0;`);
   const m = new THREE.ShaderMaterial({
     name: `${name}.wet`, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: `attribute vec4 lamp; attribute vec3 tint; varying vec2 vQ; varying vec3 vT; varying vec2 vW;
@@ -414,6 +418,7 @@ function streaks(THREE, list, name) {
         #include <colorspace_fragment>
       }`,
   });
+  if (walk) Object.assign(m, walk, { uniforms: { ...WET_NOW } }, streakBlend(THREE));
   const mesh = new THREE.Mesh(g, m); mesh.name = `${name}.wet`; mesh.frustumCulled = false; mesh.renderOrder = 1; return mesh;
 }
 

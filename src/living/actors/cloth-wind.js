@@ -21,10 +21,11 @@ export function airAt(x, z) {
 export const WIND_GLSL = `
 uniform float uBt; uniform vec2 uBw, uBd;
 vec2 bAir(vec2 p) { vec2 q = p - uBd; float g = 0.5 + 0.5 * sin(0.37 * q.x + 1.7 * sin(0.23 * q.y + 0.31 * uBt)) * sin(0.29 * q.y - 0.17 * uBt + 1.3 * sin(0.19 * q.x)); return uBw * (0.10 + 0.34 * g * g); }
-vec3 bSway(vec3 p, float hang, float bulge) { // p: metres in the world; hang: metres below the line it hangs from; bulge 0..1 for a sheet held at its edges
-  vec2 a = bAir(p.xz); float m = length(a), ph = dot(p.xz, vec2(1.9, 1.3));
-  float w = 3.3 / sqrt(max(hang, 0.35)), beat = sin(uBt * w - ph * 0.45) * (0.62 + 0.38 * sin(uBt * 0.53 + ph * 0.7)); // short things swing faster, and never all alike
-  float slow = 0.6 + 0.4 * sin(uBt * 1.7 - ph * 0.6 + p.y * 0.8), run = sin(uBt * 5.2 - ph * 3.0 - p.y * 5.0); // run: a wave that goes down the cloth
+vec3 bSway(vec3 p, float hang, float bulge) { // p: metres in the world; hang: metres below the line it hangs from; bulge 0..1 for a sheet held at its edges; both: a stiff thing, which swings as a whole
+  float soft = hang > 0.0 && bulge > 0.0 ? 0.0 : 1.0; bulge *= step(hang, 0.0);
+  vec2 a = bAir(p.xz); float m = length(a), ph = dot(p.xz, mix(vec2(0.61, 0.43), vec2(1.9, 1.3), soft));
+  float w = 3.7, beat = sin(uBt * w - ph * 0.45) * (0.62 + 0.38 * sin(uBt * 0.53 + ph * 0.7)); // one time for the whole cloth, or it is torn apart as the minutes pass
+  float slow = 0.6 + 0.4 * sin(uBt * 1.7 - ph * 0.6 + p.y * 0.8 * soft), run = soft * sin(uBt * 5.2 - ph * 3.0 - p.y * 5.0); // run: a wave that goes down the cloth
   vec2 s = a / (m + 0.001), o = (a * (0.16 + 0.10 * slow) + s * (0.018 + 0.10 * m) * beat + vec2(-s.y, s.x) * ((0.010 + 0.075 * m) * run + (0.012 + 0.05 * m) * sin(uBt * w * 0.83 + ph * 1.7))) * hang;
   return vec3(o.x, -0.5 * dot(o, o) / max(hang, 0.05) + bulge * (0.045 * m * slow + (0.2 + m) * 0.014 * sin(uBt * 5.3 - ph * 2.0)), o.y);
 }
@@ -40,7 +41,7 @@ export function blow(s) { s.uniforms.uBt = WIND.uBt; s.uniforms.uBw = WIND.uBw; 
 export function hang(s) {
   blow(s);
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float sway;\n${WIND_GLSL}`)
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n if (sway != 0.0) transformed += bSway(position, max(sway, 0.0), max(-sway, 0.0));');
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n if (sway != 0.0) transformed += bSway(position, sway > 1.5 ? sway - 2.0 : max(sway, 0.0), sway > 1.5 ? 1.0 : max(-sway, 0.0));');
 }
 
 // o: r radius of the cloth, top its height at the shaft; lag: has the attribute aLag (x: nod of the tips); cloth: draw it as wet cloth

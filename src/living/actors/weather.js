@@ -7,6 +7,7 @@ import { createSplashes } from './rain-splash.js';
 import { glassClock, glassLamps } from './rain-glass.js';
 import { lampSites } from '../district/streetlights.js';
 import { createWetGround } from './wet-ground.js';
+import { WALKING } from '../district/walking.js';
 
 const ID = 'weather';
 const RAIN_SECONDS = 60;
@@ -148,7 +149,7 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
     m.position.set(x, 0.012, z);
     m.scale.set(0.5 + hashUnit(seed, puddles.length, 70) * 1.3, 1, 0.3 + hashUnit(seed, puddles.length, 71) * 0.8);
     m.rotation.y = hashUnit(seed, puddles.length, 72) * Math.PI;
-    m.name = `puddle_${puddles.length}`; group.add(m); puddles.push(m);
+    m.name = `puddle_${puddles.length}`; m.visible = !WALKING; group.add(m); puddles.push(m); // on foot they were dark clouds on the paving: standing water shows by what it mirrors (wet-ground.js)
   }
 
   const view = {
@@ -165,7 +166,7 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
       view.wetRoad.colorMul = 1 - 0.35 * wet;
 
       splash.apply(stateMap, t, cam, rain, wet);
-      wetGround.apply(group, t, wet, splash.view, stateMap);
+      wetGround.apply(group, t, wet, splash.view, stateMap, cam?.userData.hidden);
       fall.apply(stateMap, t, cam, st, splash.eye); // after splash: they share the lights near the camera
 
       rippleUniform.value = t;

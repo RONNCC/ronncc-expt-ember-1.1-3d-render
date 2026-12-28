@@ -105,3 +105,13 @@ test('small lamps: always the same number of lights, whatever drives out of sigh
   scene.updateMatrixWorld(true); lend({ x: 1, z: 0 }, pool); assert.equal(lit(), 2); assert.ok(pool.some((l) => l.position.x === 3));
   tram.visible = false; lend({ x: 1, z: 0 }, pool); assert.ok(!pool.some((l) => l.intensity > 0 && l.position.x === 3));
 });
+
+test('on foot the lamps lean their light towards the houses, the quay lamps hang straight', async () => {
+  const { towardsWall } = await import('../lighting.js');
+  assert.deepEqual([26.8, 37.2, 65.2, -27].map(towardsWall), [-1, 1, 1, 0]);
+});
+test('the night grade fades to nothing inside the tea house and is whole in the street', async () => {
+  const { nightAt } = await import('../walk-lens.js');
+  assert.equal(nightAt({ x: 47, y: 1.6, z: -14 }), 0); assert.equal(nightAt({ x: 38, y: 1.6, z: -15 }), 1);
+  const half = nightAt({ x: 42.9, y: 1.6, z: -15.8 }); assert.ok(half > 0 && half < 1);
+});

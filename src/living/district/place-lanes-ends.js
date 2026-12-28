@@ -70,8 +70,10 @@ export function buildEnds(K, P) {
     // terrace on top: trees and a lit house, so the sky above the tunnel is not empty
     for (let i = 0; i < 9; i++) { const x = -37.5 - rnd() * 5, z = 23 + i * 2.2, r = 1 + rnd() * 0.9; K.cyl(M.matte, 0x3b2f24, x, TOP + 1, z, 0.12, 2.2); for (let k = 0; k < 4; k++) K.ball(M.matte, C(0x24382c).multiplyScalar(0.7 + rnd() * 0.8), x + (rnd() - 0.5) * r, TOP + 2 + rnd() * r, z + (rnd() - 0.5) * r * 1.4, r * 0.8, r * 0.6, r * 0.8, rnd() * 3); }
     for (let i = 0; i < 26; i++) { const z = 22.4 + rnd() * 19, l = 0.8 + rnd() * 2.2; if (z > 28 && z < 36.5) continue; K.rod(M.matte, 0x2e3a2c, [X + 0.04, TOP + 0.3, z], [X + 0.05 + rnd() * 0.06, TOP + 0.3 - l, z + (rnd() - 0.5) * 0.7], 0.02 + rnd() * 0.02); K.ball(M.matte, 0x2c4632, X + 0.08, TOP + 0.3 - l * rnd(), z, 0.16, 0.24, 0.24); }
+    if (!WALKING) { // on foot: two houses of the facade kit (crossing.js)
     slab(M.plaster, 0x6e7468, -56, -45, TOP, 27, 22.5, 33); slab(M.plaster, 0x857a66, -57, -47, TOP, 21, 33, 41.5); slab(M.stone, 0x5a5a52, -56.2, -44.7, 27, 27.4, 22.3, 33.2); slab(M.stone, 0x5a5a52, -57.2, -46.7, 21, 21.4, 32.8, 41.7);
     K.frame(-45, 27.75, PI / 2, () => windows(10, TOP + 2.2, 26), 0); K.frame(-47, 37.25, PI / 2, () => windows(8, TOP + 2.2, 20), 0);
+    }
     for (const z of [25, 31, 38]) { K.bulb(-37, TOP + 2.6, z, { i: 1.2, range: 5, halo: 1.6 }); K.cyl(M.metal, 0x22282a, -37, TOP + 1.3, z, 0.04, 2.6); }
   }
 
@@ -81,19 +83,31 @@ export function buildEnds(K, P) {
     for (const [a, b] of [[21.8, 22.5], [25.4, 26.3], [37.7, 38.6], [41.5, 42.2]]) { slab(M.plaster, W, X, 80.5, 0, 5.2, a, b); slab(M.stone, 0x86826f, X - 0.1, X, 0, 0.9, a, b); block(X, 80.5, a, b, 5); }
     slab(M.stone, 0x77746a, X - 0.15, 80.5, 4.7, 5.5, 21.8, 42.2);                                          // the beam that carries it
     slab(M.stone, 0x77746a, X, 80.5, 3.15, 4.72, 22.4, 25.5); slab(M.stone, 0x77746a, X, 80.5, 3.15, 4.72, 38.5, 41.6);
+    if (!WALKING) { // on foot crossing.js builds four houses of the facade kit here
     slab(M.plaster, W, X + 0.05, 90, 5.5, 18.5, 21.9, 42.1); slab(M.stone, 0x6a6a60, X - 0.4, 90, 18.5, 18.9, 21.6, 42.4);
     for (const y of [8.6, 11.7, 14.8]) slab(M.stone, 0x7a776a, X - 0.08, X + 0.1, y - 0.07, y + 0.07, 21.9, 42.1);
     K.frame(X + 0.02, 32, -PI / 2, () => windows(19.5, 7.0, 18, 2.4, 3.1, 1), 0);
-    K.frame(77.4, 32, -PI / 2, () => K.pic('street', PICS.street, 640, 300, 0, 2.4, 0, 11.6, 4.9, 0, { flat: 0x46544f }), 0);
+    }
+    K.frame(77.4, 32, -PI / 2, () => K.pic('street', PICS.street, WALKING ? 1024 : 640, WALKING ? 480 : 300, 0, 2.4, 0, 11.6, 4.9, 0, { flat: 0x46544f }), 0);
     for (const z of [26.32, 37.68]) K.frame(76.8, z, z < 32 ? 0 : PI, () => { K.sheet(M.plaster, 0xa8a290, 0, 2.3, 0, 1.5, 4.6, 0, 0, 0.5); K.box(M.glow, C(0xffc070).multiplyScalar(1.4), 0, 3.3, 0.06, 0.16, 0.3, 0.08); K.lamp(0, 3.2, 0.5, 0xffb860, 1.2, 4); K.streak(0, 3.2, 0.1, 0xffb060, 0.35, 0.6); }, 0);
     for (const z of [28.6, 32, 35.4]) { K.bulb(75.7, 4.4, z, { i: 1.3, range: 5, halo: 1.3 }); K.pool(74.6, 0.02, z, 4.4, 3.6, 0xffb868, 0.22); }
     K.frame(X, 32, -PI / 2, () => {
+      if (WALKING) { // the tea house's name stands on its roof, the others' hang flat on the walls that face the street; lanterns along the verandah
+        K.sign('永安酒樓', { x: -0.4, y: 11.35, z: 0.1, w: 5.2, h: 1.15, kind: 'neon', fg: '#ff7a50', light: 0.8 }); for (const u of [-2.6, -0.9, 0.9, 1.8]) K.rod(M.metal, 0x22282a, [u, 9.7, -0.1], [u, 11.9, 0], 0.035);
+        K.sign('海景旅館', { x: -9.2, y: 13.6, z: 1.0, w: 1.05, h: 4.6, kind: 'neon', fg: '#6ad0e8', light: 0.8 }); for (const y of [11.6, 15.6]) K.rod(M.metal, 0x22282a, [-9.2, y, 0], [-9.2, y, 1.0], 0.03);
+        K.sign('押店', { x: 8.9, y: 9.2, z: 0.3, w: 1.0, h: 2.1, kind: 'neon', fg: '#ffd268', light: 0.6 }); K.sign('南華茶莊', { x: 5.9, y: 6.0, z: 0.16, w: 3.6, h: 0.7, kind: 'box', fg: '#24443c', bg: '#e8d8a8', light: 0.4 });
+        for (let u = -3.3; u < 2.6; u += 1.15) { K.ball(M.glow, C(0xe07a3a).multiplyScalar(0.9), u, 8.35, 0.72, 0.17, 0.15); for (const e of [-1, 1]) K.cyl(M.matte, 0x2a1810, u, 8.35 + e * 0.145, 0.72, 0.08, 0.04); K.rod(M.matte, 0x2a1810, [u, 8.5, 0.72], [u, 8.66, 0.72], 0.006); K.lamp(u, 8.35, 0.72, 0xe07a3a, 0.45, 3.6); K.halo(u, 8.35, 0.72, 0.9, 0xe07a3a, 0.2); } // tied fast at the top and the bottom: up here the wind would tear hanging ones
+        K.wire([-3.4, 8.66, 0.72], [2.7, 8.66, 0.72], 0.06, 0.008); for (const u of [-3.4, -0.3, 2.7]) K.rod(M.metal, 0x22282a, [u, 8.9, 0], [u, 8.66, 0.74], 0.018);
+      } else {
       K.sign('永安酒樓', { x: 0, y: 6.05, z: 0.3, w: 5.2, h: 1.0, kind: 'neon', fg: '#ff7a50', light: 1 }); for (const e of [-1, 1]) K.sign('海景旅館', { x: e * 6.4, y: 9.6, z: 0.75, w: 0.95, h: 4.4, ry: PI / 2, kind: 'neon', fg: e < 0 ? '#6ad0e8' : '#ffd268', both: true, light: 0.9 });
       for (const e of [-1, 1]) for (const y of [7.9, 11.3]) K.rod(M.metal, 0x22282a, [e * 6.4, y, 0], [e * 6.4, y, 0.8], 0.03);
+      }
       K.sign('HEIGHT 14 FT', { x: 0, y: 5.1, z: 0.2, w: 1.9, h: 0.32, fg: '#1a1816', bg: '#d8c890', d: 0.04 });
     }, 0);
     // scaffolding and netting on the north third, standing off the wall above head height
-    K.frame(X - 0.05, 25.3, -PI / 2, () => { P.scaffold(0, 6.2, 3.4, 16.5, 0.8, 1.25, 1.7); P.netting(0.3, 8.4, 15.8, 5.2, 0.95); for (const e of [-3, -1, 1, 3]) K.rod(M.matte, 0x9a8450, [e, 2.75, 0], [e, 3.5, 0.8], 0.04); }, 0);
+    if (WALKING) K.frame(X - 0.05, 39.9, -PI / 2, () => { // on foot: on the plastered house, with the net hung inside the poles in strips, so that the bamboo is seen against it
+      P.scaffold(0, 4.2, 3.4, 15.2, 0.95, 1.05, 1.6); for (const [u, y0, y1, w] of [[-1.05, 9.6, 14.3, 1.9], [1.0, 8.1, 13.4, 1.8], [0.9, 5.3, 7.2, 1.7]]) P.netting(u, y0, y1, w, 0.8, 0x34584c); for (const e of [-2, -0.7, 0.7, 2]) K.rod(M.matte, 0x9a8450, [e, 2.75, 0], [e, 3.5, 0.95], 0.04);
+    }, 0); else K.frame(X - 0.05, 25.3, -PI / 2, () => { P.scaffold(0, 6.2, 3.4, 16.5, 0.8, 1.25, 1.7); P.netting(0.3, 8.4, 15.8, 5.2, 0.95); for (const e of [-3, -1, 1, 3]) K.rod(M.matte, 0x9a8450, [e, 2.75, 0], [e, 3.5, 0.8], 0.04); }, 0);
 
     // north pavement: it is up. Barriers with red lamps, a pit, a man in it, spoil, a tent lamp; hoarding behind
     K.frame(76.45, 24, -PI / 2, () => {
@@ -168,6 +182,9 @@ export function buildEnds(K, P) {
     P.crate(-0.4, 0, -1.2, 0.5, 0.36, 0.4); K.person(-0.4, -1.2, PI / 2, 'sit_talk', { coat: 0x6a6450, pants: 0x2a2826, hair: 0x1a1816, hat: 0xb09a60 }, { seat: 0.38 }); P.crate(1.2, 0, -1.2, 0.5, 0.36, 0.4); K.person(1.2, -1.2, -PI / 2, 'sit', { coat: 0x4c5a58, pants: 0x2a2826, hair: 0x2a2826 }, { seat: 0.38 }); K.person(-3.0, -2.5, 0.3, 'crouch', { coat: 0x7a6a50, pants: 0x2c2a26, hair: 0x1a1816, hat: 0xb09a60 }); K.person(4.4, -1.2, -0.5, 'carry', { coat: 0x5a5c50, pants: 0x2a2826, hair: 0x1a1816, hat: 0xb09a60 }, { path: [[78.6, 74.6], [78.6, 79.0]] });
     for (const u of [-4.6, 0.2, 4.8]) { K.rod(M.matte, 0x6a5a40, [u, 0, -3.8], [u, 3.0, -3.8], 0.035); K.bulb(u, 2.85, -3.65, { i: 3.0, range: 6, halo: 1.2 }); K.pool(u, 0.03, 1.4, 5, 4.6, 0xffb868, 0.2); K.pool(u, 0.03, -2.8, 4.5, 4, 0xffc070, 0.32); } K.wire([-4.6, 3.0, -3.8], [0.2, 3.0, -3.8], 0.3); K.wire([0.2, 3.0, -3.8], [4.8, 3.0, -3.8], 0.3);
     // behind it a house being mended, caged in bamboo and green net, closing the view
-    K.frame(0, -6.6, 0, () => { K.sheet(M.plaster, 0x8c8672, 0, 6.5, 0, 14.2, 13, 0, 0, 0.9); windows(13, 4.6, 12.5, 2.4, 3.1, 1); P.shutter(-4.2, 0, 3.0, 2.8); P.shutter(0, 0, 3.0, 2.8, 0x6c6a58); P.litDoor(3.2, 0, { id: 1, w: 1.0 }); P.posters(4.6, 1.6, 0, 4); P.scaffold(0, 13.6, 0, 13.4, 0.75); P.netting(-2.2, 6.2, 12.6, 9.2, 0.9); K.box(M.stone, 0x5a5a52, 0, 13.1, -4, 14.4, 0.3, 8.6); K.box(M.plaster, 0x8c8672, 0, 6.4, -4.1, 14.2, 12.9, 8); });
+    K.frame(0, -6.6, 0, () => { if (WALKING) { // two houses of the facade kit stand on this ground floor (crossing.js); the bamboo cages the lower one, its net in strips
+      K.sheet(M.plaster, 0x8c8672, 0, 1.8, 0, 14.2, 3.6, 0, 0, 0.9); P.shutter(-4.2, 0, 3.0, 2.8); P.shutter(0, 0, 3.0, 2.8, 0x6c6a58); P.litDoor(3.2, 0, { id: 1, w: 1.0 }); P.posters(4.6, 1.6, 0, 4);
+      P.scaffold(3.3, 7.0, 0, 11.4, 0.95); for (const [u, y0, y1, w] of [[1.2, 7.4, 11.2, 2.4], [4.4, 5.0, 9.4, 2.7]]) P.netting(u, y0, y1, w, 0.8, 0x34584c); K.sign('大平賣', { x: -3.6, y: 6.1, z: 1.0, w: 2.2, h: 0.62, kind: 'box', fg: '#7e1d18', bg: '#e8d8a8', light: 0.4 }); return; }
+      K.sheet(M.plaster, 0x8c8672, 0, 6.5, 0, 14.2, 13, 0, 0, 0.9); windows(13, 4.6, 12.5, 2.4, 3.1, 1); P.shutter(-4.2, 0, 3.0, 2.8); P.shutter(0, 0, 3.0, 2.8, 0x6c6a58); P.litDoor(3.2, 0, { id: 1, w: 1.0 }); P.posters(4.6, 1.6, 0, 4); P.scaffold(0, 13.6, 0, 13.4, 0.75); P.netting(-2.2, 6.2, 12.6, 9.2, 0.9); K.box(M.stone, 0x5a5a52, 0, 13.1, -4, 14.4, 0.3, 8.6); K.box(M.plaster, 0x8c8672, 0, 6.4, -4.1, 14.2, 12.9, 8); });
   });
 }

@@ -78,7 +78,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   };
   const fruit = (c, x, y, z, r, ry = r) => K.cyl(M.matte, c, x, y, z, r, ry * 2, 0, 0, 'ball');
   const basket = (x, y, z, r = 0.24, h = 0.28, c = 0xa08856) => { turn(M.matte, c, x, y, z, [[r * 0.78, 0], [r * 0.95, h * 0.55], [r, h * 0.93], [r * 1.06, h * 0.95], [r * 1.06, h], [r * 0.94, h], [r * 0.86, h * 0.35], [0.0001, h * 0.35]]); for (const k of [0.25, 0.5, 0.75]) turn(M.matte, V(c, 0.7), x, y + h * k, z, [[r * (0.8 + k * 0.22), 0], [r * (0.8 + k * 0.23), 0.012]]); };
-  const lantern = (x, y, z, c, r = 0.18) => { K.hung(y + r * 0.85 + 0.35, () => {
+  const lantern = (x, y, z, c, r = 0.18) => { K.dangle(y + r * 0.85 + 0.35, () => {
     const pr = []; for (let i = 0; i <= 9; i++) { const a = -1.15 + i * 2.3 / 9; pr.push([Math.cos(a) * r, Math.sin(a) * r * 0.9]); } for (let i = 0; i < 9; i++) turn(M.glow, V(c, 0.55 + 0.5 * Math.sin((i + 0.5) / 9 * PI)), x, y, z, [pr[i], pr[i + 1]], 20);
     for (const e of [-1, 1]) turn(M.matte, 0x2a1810, x, y + e * r * 0.84 - 0.02, z, [[0.0001, 0], [r * 0.45, 0], [r * 0.45, 0.045], [0.0001, 0.045]], 12); K.rod(M.matte, 0x14100c, [x, y + r * 0.85, z], [x, y + r * 0.85 + 0.35, z], 0.006); for (let i = 0; i < 4; i++) K.rod(M.matte, 0xa8602c, [x + (i - 1.5) * 0.008, y - r * 0.85, z], [x + (i - 1.5) * 0.013, y - r * 0.85 - 0.17, z], 0.004);
     }); K.lamp(x, y, z, c, 0.45, 3.6); K.halo(x, y, z, r * 6, c, 0.18); K.streak(x, y, z, c, r * 1.5, 0.4);
