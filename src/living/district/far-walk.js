@@ -4,6 +4,7 @@
 // sky's lowest band: no edge of the world from the pavement or from above the roofs. Replaces the slabs of far.js on foot.
 import { fbm } from './sky.js';
 import { rng32 } from './city.js';
+import { MIST } from '../mist.js';
 
 export const LOCAL = [-70, 110, -34, 110]; // x0, x1, z0, z1 of the streets one can walk (crossing.js)
 const NEAR = [-71.5, 111.5, -20, 107], WATER = 748; // blocks start outside this; the harbour is open for |x| < WATER, z < -34
@@ -11,7 +12,9 @@ const smooth = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a
 
 // W: metres along the wall, metres up, a number of the house's own (its floor: share of lit rooms), what it is.
 export const FAR = { wall: 1, roof: 2, ground: 3, hill: 4 };
+const num = (v) => Number(v).toFixed(4), vec = (c) => `vec3(${c.map(num).join(', ')})`;
 export const FAR_HEAD = `
+  uniform float uStreet;
   float fh(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 43.7); }
   float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + 1.0), f.x), f.y); }
   vec3 farRoom(vec2 id, float seed) { float t = fh(id + seed * 7.7 + 3.1); return t < 0.42 ? vec3(1.0, 0.66, 0.34) : t < 0.62 ? vec3(1.0, 0.45, 0.17) : t < 0.9 ? vec3(0.86, 0.94, 0.88) : vec3(0.42, 0.85, 0.8); }
@@ -50,7 +53,11 @@ export const FAR_HEAD = `
     // haze: thin over the roofs, thick low down, and a faint warmth where the street lamps are
     float low = exp(-max(P.y, 0.0) / 45.0), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low);
     vec3 air = mix(vec3(0.044, 0.060, 0.072), vec3(0.054, 0.068, 0.078), low) + vec3(0.012, 0.006, 0.001) * low;
-    return mix(c, air, 1.0 - exp(-tau)); }`;
+    c = mix(c, air, 1.0 - exp(-tau));
+    // the rain in the air of the streets (mist.js "street"), as the houses in front of these have it; capped, so that far lights still come through
+    float h0 = max(E.y, 0.0), dh = max(P.y, 0.0) - h0; dh = (dh < 0.0 ? -1.0 : 1.0) * max(abs(dh), 0.05);
+    float wet = pow(D * (exp(-h0 / ${num(MIST.streetHeight)}) - exp(-(h0 + dh) / ${num(MIST.streetHeight)})) * ${num(MIST.streetHeight)} / dh / ${num(MIST.street)}, ${num(MIST.streetPow)});
+    return mix(c, mix(${vec(MIST.streetAir)}, ${vec(MIST.streetFar)}, smoothstep(20.0, 90.0, D)), uStreet * (1.0 - exp(-1.5 * (1.0 - exp(-wet / 1.5))))); }`;
 
 export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.far'; const rng = rng32(seed + 31);
@@ -117,7 +124,9 @@ export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   }
 
   const mat = new THREE.MeshBasicMaterial({ name: 'far.walk', color: 0xffffff, vertexColors: true, fog: false });
+  const street = { value: 1 }; // 0 in the brighter light, which has no mist
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uStreet = street;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; attribute vec3 aN; varying vec4 vW; varying vec3 vP, vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW; vN = aN; vP = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vW; varying vec3 vP, vN;${FAR_HEAD}`).replace('#include <opaque_fragment>', 'outgoingLight = farColor(vP, vN, vColor.rgb, vW, cameraPosition);\n#include <opaque_fragment>');
   };
@@ -126,7 +135,7 @@ export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   for (const [k, o] of Object.entries(sides)) {
     const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', o.p, 3], ['aN', o.n, 3], ['color', o.c, 3], ['aW', o.w, 4]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
     g.setIndex(o.i); g.computeBoundingSphere(); tris += o.i.length / 3;
-    const m = new THREE.Mesh(g, mat); m.name = `far.walk.${k}`; m.matrixAutoUpdate = false; m.userData.moving = true; group.add(m); // moving: not cut up by walk-merge.js, three pieces are enough
+    const m = new THREE.Mesh(g, mat); m.name = `far.walk.${k}`; m.onBeforeRender = (_, scene) => { street.value = scene.fog?.far > 1e5 ? 0 : 1; }; m.matrixAutoUpdate = false; m.userData.moving = true; group.add(m); // moving: not cut up by walk-merge.js, three pieces are enough
   }
   group.userData.stats = { houses, tris };
   return group;
