@@ -1,10 +1,10 @@
 { "t": 14, "spots": [
-  { "name": "grocer", "pos": [-19.9, 54.9], "look": [-18.7, 1.45, 52.3] },
+  { "name": "grocer", "pos": [-18.0, 54.8], "look": [-19.0, 1.4, 52.3] },
   { "name": "picture house", "pos": [-14.6, 56.6], "look": [-15.3, 1.75, 52.4] },
   { "name": "posters and tickets", "pos": [-15.6, 54.6], "look": [-16.7, 1.55, 52.4] },
   { "name": "ironmonger and fruit", "pos": [-11.9, 55.2], "look": [-12.3, 1.45, 52.3] },
   { "name": "tea room", "pos": [-9.2, 54.0], "look": [-10.1, 1.4, 52.2] },
-  { "name": "along the front", "pos": [-9.2, 55.0], "look": [-18.5, 1.7, 52.6] },
-  { "name": "oil shop close", "pos": [50.6, 54.2], "look": [48.8, 1.45, 51] },
+  { "name": "pawnshop and stair door", "pos": [-20.4, 54.7], "look": [-23.2, 1.45, 52.3] },
+  { "name": "wine shop", "pos": [-8.6, 24.9], "look": [-9.9, 1.5, 22.3] },
   { "name": "main road shops close", "pos": [-9.6, 40.0], "look": [-12.2, 1.5, 42.8] }
 ] }

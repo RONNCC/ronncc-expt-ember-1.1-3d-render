@@ -104,8 +104,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   };
   const up = 0, over = WALKING ? 2.72 : 0; // on foot the awnings hang above people's heads, and the boards above the awnings
   // grocer fascia: amber characters on a dark board
-  sign('廣發辦館', CX - 1.2, over || 2.45, Z + 0.5, 2.75, 0.56, '#f4b84a', '#15130e', { k: 1.0, halo: 0xffa030, ho: 0.08 });
-  sign('KWONG FAT', CX + 0.62, over || 2.45, Z + 0.5, 0.86, 0.3, '#f4b84a', '#15130e', { k: 1.0 });
+  sign('廣發辦館', CX - (WALKING ? 1.95 : 1.2), over || 2.45, Z + 0.5, 2.75, 0.56, '#f4b84a', '#15130e', { k: 1.0, halo: 0xffa030, ho: 0.08 });
+  if (!WALKING) sign('KWONG FAT', CX + 0.62, 2.45, Z + 0.5, 0.86, 0.3, '#f4b84a', '#15130e', { k: 1.0 });
   // cinema: cream lightbox with a row of bulbs under it
   const cy = WALKING ? 2.63 : 2.52, cz = WALKING ? 1.58 : 0.95; // on foot they hang on the edge of a real canopy
   sign('星輝戲院', CX + (WALKING ? 2.9 : 2.03), cy, Z + cz, 1.55, 0.42, '#8c2a12', '#fff0cc', { k: 1.25, halo: 0xffc070, ho: 0.22 });

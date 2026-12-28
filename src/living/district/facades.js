@@ -388,7 +388,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // On foot shop-goods.js fills the board instead; the plain blocks still draw their chances, so the rest of the front stays the same.
   let trading = 'grocer', filled = 0;
   function goods(u0, u1, y, d, hmax, pal, sh, o = {}) {
-    let x = u0; const rows = o.rows || 1, mute = WALKING && D > 1, none = () => {}, box = mute ? none : W.box, quad = mute ? none : W.quad, lathe = mute ? none : W.lathe;
+    let x = u0; const rows = o.rows || 1, mute = WALKING && D > 0, none = () => {}, box = mute ? none : W.box, quad = mute ? none : W.quad, lathe = mute ? none : W.lathe;
     if (mute) shopGoods(W, M.room, (seed ^ Math.round((W.getFrame().x + u0) * 97) * 7919 ^ Math.round((W.getFrame().z + y) * 89) * 104729 ^ ++filled) >>> 0)(u0, u1, y, d, hmax, trading, sh);
     while (x < u1 - 0.05) {
       const w = between(0.06, 0.15), h = hmax * between(0.45, 0.95), c = jit(pick(pal), 0.25), kind = r(), rep = 1 + Math.floor(r() * 4);
@@ -463,7 +463,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       box(M.metal, u, H - 0.13, -0.02, w, 0.26, 0.24, jit('#6f7a78', 0.2), { ch: 0.03 }); // rolled-up shutter box
       const pals = trade === 'grocer' ? ['#e07a1c', '#b8281c', '#c8c23c', '#4a8a34', '#d8a028', '#7a2c4a'] : trade === 'herbs' ? ['#8a5a30', '#c8a060', '#6a3a22', '#d8c49a'] : null;
       if (pals) { let x = u0 + 0.32; const end = u - 0.2; for (const [a, b] of [[x, end], [u + w * 0.26, u1 - 0.1]]) for (let q = a; q < b - 0.1; q += 0.5) { fruitCrate(q + 0.05, 0.78, 0.18, 0.46, 0.42, 0.35, sh, pick(pals)); if (D > 1) fruitCrate(q + 0.05, 0.46, 0.42, 0.46, 0.3, 0.35, sh, pick(pals)); box(M.room, q + 0.05, 0.4, 0.1, 0.46, 0.5, 0.35, C('#4a3622'), { sh }); } }
-      if (trade === 'hardware') for (let k = 0; k < 7; k++) { const x = u0 + 0.25 + k * 0.17 * w / 2.2, c = jit(pick(['#b02a20', '#2a5a9a', '#3a8a5a', '#a8acaa']), 0.2), y = 2.0 - (k % 2) * 0.3; tube(M.room, [[x, H, 0.08], [x, y + 0.3, 0.08]], 0.004, 3, [0.02, 0.02, 0.02]); lathe(M.room, x, y, 0.08, [[0.08, 0], [0.12, 0.24], [0.13, 0.25], [0.11, 0.24], [0.07, 0.02]], 9, c, sh); }
+      if (trade === 'hardware') for (let k = 0; k < 7; k++) { const x = u0 + 0.25 + k * 0.17 * w / 2.2, c = jit(pick(WALKING ? ['#7a2a20', '#4a5c62', '#34584a', '#8a9090'] : ['#b02a20', '#2a5a9a', '#3a8a5a', '#a8acaa']), 0.2), y = 2.0 - (k % 2) * 0.3; tube(M.room, [[x, H, 0.08], [x, y + 0.3, 0.08]], 0.004, 3, [0.02, 0.02, 0.02]); lathe(M.room, x, y, 0.08, [[0.08, 0], [0.12, 0.24], [0.13, 0.25], [0.11, 0.24], [0.07, 0.02]], 9, c, sh); }
       if (!cool && D > 1) for (const s of [-0.3, 0.3]) pend(u + w * s, H - 0.72, 0.3, [0.45, 0.03, 0.015], H - 0.25);
     } else {
       const du = r() < 0.5 ? -1 : 1, dw = Math.min(0.95, w * 0.36), dc = u + du * (w / 2 - dw / 2 - 0.05), g0 = du < 0 ? dc + dw / 2 + 0.03 : u0 + 0.05, g1 = du < 0 ? u1 - 0.05 : dc - dw / 2 - 0.03, dy = 2.25, B = 0.62, t = 0.07, f = 0.02;
