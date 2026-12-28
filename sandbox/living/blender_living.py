@@ -635,7 +635,7 @@ def umbrella_cloth():
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", N.ramp(pull, 0.5, 0.72), m("MULTIPLY", open_, 0.3))))
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", m("POWER", seam.outputs["Fac"], 4.0), 0.55)))
         if clear:  # an even film: no soaked patches, only the pull of the folds and the rib under it
-            rib = m("MINIMUM", m("MULTIPLY", m("POWER", seam.outputs["Fac"], 9.0), 1.6), 1.0)
+            rib = N.ramp(seam.outputs["Fac"], 0.5, 0.72)
             fold = N.ramp(pull, 0.35, 0.7)
             shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.96, 1.04), m("SUBTRACT", 1.0, m("MULTIPLY", rib, 0.93)))
         if not red:
@@ -659,7 +659,7 @@ def umbrella_cloth():
             nt = mat.node_tree
             mix, tr = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfTransparent")
             tr.inputs[0].default_value = (0.8, 0.86, 0.86, 1)
-            nt.links.new(m("MAXIMUM", m("ADD", 0.4, m("MULTIPLY", fold, 0.14)), rib), mix.inputs[0])
+            nt.links.new(m("MAXIMUM", m("ADD", 0.3, m("MULTIPLY", fold, 0.2)), rib), mix.inputs[0])
             src = lk.from_socket
             nt.links.new(tr.outputs[0], mix.inputs[1])
             nt.links.new(src, mix.inputs[2])

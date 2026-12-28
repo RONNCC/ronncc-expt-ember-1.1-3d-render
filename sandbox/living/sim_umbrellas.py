@@ -198,7 +198,7 @@ def bent_frame(source, v):
                 drop += part
                 continue
             for x, r in zip(part, rad):
-                u = min(r / R, 1.004)  # the tips end in the hem, no spikes
+                u = min(r / R, 0.985)  # the tips end inside the hem, no spikes
                 x.co = tilted(v, rib_point(v, k, u) + (x.co - rib_point(zero, k, u)))
         elif far > 0.15 and low > 0.3:  # a stretcher, from the runner to the middle of a rib
             move = tilted(v, rib_point(v, k, 0.47)) - rib_point(zero, k, 0.47)
