@@ -340,9 +340,9 @@ export function mergeForWalk(THREE, { district, views }) {
   for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: own });
   paintUnder(THREE, world, { moving, many: true });
   const pieces = [], big = [], rooms = []; world.traverse((o) => { if (o.userData.rooms) rooms.push(...o.userData.rooms); });
-  const slabs = slabsFrom(district, { rooms }), room = roomFinder(rooms), people = createHider(slabs, 160, true), traffic = createHider(slabsFrom(district), 160, true), v = new THREE.Vector3(), box = new THREE.Box3();
-  // Who is in a shop in the end wall of a house may be seen in there; a tram or a car is never in one, and those houses hide it with their whole width.
-  const hider = { slabs, from: (x, y, z) => { people.from(x, y, z); traffic.from(x, y, z); }, hidden: (a, b, c, d, e, f) => (d - a > 3 || f - c > 3 ? traffic : people).hidden(a, b, c, d, e, f) };
+  const slabs = slabsFrom(district, { rooms }), room = roomFinder(rooms), people = createHider(slabs, 160, true), traffic = createHider(slabsFrom(district), 160, true), lamps = createHider(slabsFrom(district)), v = new THREE.Vector3(), box = new THREE.Box3();
+  // Who is in a shop in the end wall of a house may be seen in there; a tram or a car is never in one, and those houses hide it with their whole width. Lamps (small boxes, asked for by the wet ground) likewise, one house at a time.
+  const hider = { slabs, from: (x, y, z) => { people.from(x, y, z); traffic.from(x, y, z); lamps.from(x, y, z); }, hidden: (a, b, c, d, e, f) => (d - a > 3.1 || f - c > 3.1 ? traffic : e - b < 0.9 ? lamps : people).hidden(a, b, c, d, e, f) };
   // hidden behind a slab made smaller all round by AHEAD is hidden behind the slab itself from everywhere within AHEAD of the eye
   const ahead = createHider(slabs.map(([a, b, c, d, e, f]) => [a + AHEAD, b, Math.min(c + AHEAD, (c + f) / 2), d - AHEAD, e - RISE, Math.max(f - AHEAD, (c + f) / 2)]).filter((q) => q[3] > q[0]), 160, true);
   const add = (mesh) => { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); pieces.push({ mesh, b: [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z], on: true }); };
@@ -425,7 +425,7 @@ export function mergeForWalk(THREE, { district, views }) {
       q.setFromRotationMatrix(camera.matrixWorld);
       const anew = !lp.equals(camera.projectionMatrix); let ready = false; if (anew) lp.copy(camera.projectionMatrix);
       // how much of its allowance each part has used up: all that are nearly through it, and otherwise the one most in need
-      let worst = null, most = 0.5;
+      let worst = null, most = 0.6;
       const use = (p) => (anew || p.at.w !== LIVE.lod ? 9 : Math.max(Math.abs(v.y - p.at.y) / RISE, far3(v.x - p.at.x, 0, v.z - p.at.z) / AHEAD, 2 * Math.acos(Math.min(1, Math.abs(q.dot(p.q)))) / TURN)); // two orientations differ by 2 acos |dot|
       const renew = (p) => {
         if (!ready) {
