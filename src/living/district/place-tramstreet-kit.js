@@ -2,7 +2,7 @@
 // and the light of the stall bulbs is baked into the vertices, so a market with ~60 lamps needs no Light objects.
 // Local frames nest: kit.at(x, y, z, ry, fn) runs fn with everything it adds placed in that frame.
 
-import { WALKING, SHADED, GLARE, SHRINK, glowBlend } from './walking.js';
+import { WALKING, SHADED, GLARE, SHRINK, glowBlend, signFont } from './walking.js';
 import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { COAT, coatMaps, coatOf, shadeGrid, wearCoat } from './place-coats.js';
@@ -236,7 +236,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
         atlas.needsUpdate = true;
       };
       paint();
-      if (typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); paint(); }, () => {});
+      if (!signFont.in && typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); paint(); }, () => {});
     }
     // standard material plus the baked lamp light: emission = albedo * bake
     const baked = (id, opt, rough) => {

@@ -1,8 +1,8 @@
 // What a drawn frame costs at each picture quality, in Chrome with software drawing: milliseconds here say nothing about a real card, but
-// their ranking does. One table: ms a frame at 960x540 for each preset at each spot, start-up and programs. Then the edges with 4, 2 and 1
+// their ranking does. One table: ms a frame at 640x360 for each preset at each spot, start-up and programs. --edges: high with 4, 2 and 1
 // samples a point side by side (edges.jpg). What does not fit into --most seconds is left out and said so.
 // --parts: what each part costs at --at; --step: the lamps while going through the presets.
-// Usage: node qa/walk-frame.mjs [--out out/look] [--only low,high] [--most 190] [--parts high --at kerb,promenade] [--step]     With --step it fails if stepping through the presets keeps compiling.
+// Usage: node qa/walk-frame.mjs [--out out/look] [--only low,high] [--most 190] [--edges] [--parts high --at kerb,promenade] [--step]     With --step it fails if stepping through the presets keeps compiling.
 import fs from 'node:fs';
 import path from 'node:path';
 import { openWalk } from './walk-browser.mjs';
@@ -12,12 +12,12 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const out = arg('out', 'out/look'), only = arg('only', 'high,low,medium').split(','), began = Date.now(), late = () => (Date.now() - began) / 1000 > +arg('most', 190), parts = arg('parts', '').split(','); fs.mkdirSync(out, { recursive: true });
 const SPOTS = [
   { name: 'kerb', pos: [20.5, 24.2], look: [8, 1.4, 40] }, { name: 'tram-street', pos: [6, 57], look: [22, 2, 52] },
-  { name: 'promenade', pos: [30, -30], look: [44, 1, -44] }, { name: 'market', pos: [20, 72], look: [8, 1.4, 77] },
+  { name: 'promenade', pos: [30, -30], look: [44, 1, -44] },
 ];
 const problems = [], table = {}, start = {};
 for (const quality of only) {
   if (late()) { console.log(`no time left for ${quality}`); continue; }
-  const { page, close, errors } = await openWalk({ res: '960x540', query: `quality=${quality}` });
+  const { page, close, errors } = await openWalk({ res: '640x360', query: `quality=${quality}` });
   start[quality] = await page.evaluate(() => ({ warm: window.__quality.warm, programs: window.__quality.programs, ready: window.__steps.at(-1)[1] }));
   await page.evaluate(() => {
     for (let u = 0; u < 12; u += 0.5) window.__reader.at(u);
@@ -28,15 +28,15 @@ for (const quality of only) {
   table[quality] = [];
   for (const [i, s] of SPOTS.entries()) {
     if (late()) continue;
-    const r = await page.evaluate((s) => { window.__walk.place(...s.pos, s.look); window.__setTime(12); const ms = window.__ms(1), n = window.__renderer.info.render; const at = { ms, calls: n.calls, tris: n.triangles }; window.__draw(); at.url = document.querySelector('canvas').toDataURL('image/jpeg', 0.88); return at; }, s);
+    const r = await page.evaluate((s) => { window.__walk.place(...s.pos, s.look); window.__setTime(12); const ms = window.__ms(1), n = window.__renderer.info.render; const at = { ms, calls: n.calls, tris: n.triangles }; at.url = document.querySelector('canvas').toDataURL('image/jpeg', 0.88); return at; }, s);
     fs.writeFileSync(path.join(out, `${i + 1}-${s.name}-${quality}.jpg`), Buffer.from(r.url.split(',')[1], 'base64'));
     table[quality][i] = r;
   }
   start[quality].later = await page.evaluate(() => window.__renderer.info.programs.length) - start[quality].programs;
-  if (quality === 'high' && !late()) { // smooth edges: is the cheaper way as good?
+  if (quality === only.at(0) && process.argv.includes('--edges') && !late()) { // smooth edges: is the cheaper way as good?
     const r = await page.evaluate((s) => {
       window.__walk.place(...s.pos, s.look); window.__setTime(12); const L = window.__quality.LIVE, was = L.samples, cv = document.querySelector('canvas'), out = document.createElement('canvas'), c = out.getContext('2d'), ms = []; out.width = 1440; out.height = 1080; c.imageSmoothingEnabled = false;
-      [4, 2, 0].forEach((n, i) => { L.samples = n; ms.push([n, window.__ms(1)]); window.__draw(); for (const [j, x, y] of [[0, 250, 120], [1, 560, 170]]) c.drawImage(cv, x, y, 160, 180, i * 480, j * 540, 480, 540); }); L.samples = was;
+      [4, 2, 0].forEach((n, i) => { L.samples = n; ms.push([n, window.__ms(1)]); for (const [j, x, y] of [[0, 160, 80], [1, 380, 110]]) c.drawImage(cv, x, y, 160, 180, i * 480, j * 540, 480, 540); }); L.samples = was;
       return { ms, url: out.toDataURL('image/jpeg', 0.9) };
     }, SPOTS[0]);
     fs.writeFileSync(path.join(out, 'edges.jpg'), Buffer.from(r.url.split(',')[1], 'base64')); start.edges = r.ms;

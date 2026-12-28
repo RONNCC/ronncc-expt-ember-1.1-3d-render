@@ -6,7 +6,7 @@
 // as a `lit` attribute, and the shader adds albedo * lit to the emitted light. PointLights would cost every material in
 // the scene; these cost nothing.
 import { signText } from './crossing.js';
-import { WALKING, SHADED, glowBlend } from './walking.js';
+import { WALKING, SHADED, glowBlend, signFont } from './walking.js';
 import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { wallMaps, wallMaterial, bakeWalls, billsTexture, BILL } from './place-lanes-walls.js';
@@ -469,7 +469,7 @@ function makeAtlas(THREE) {
       if (signScale !== 1) c.scale(signScale, signScale);
       const all = () => { cells.forEach(paint); tex.needsUpdate = true; };
       all();
-      if (typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); all(); }, () => {});
+      if (!signFont.in && typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); all(); }, () => {});
     },
   };
 }

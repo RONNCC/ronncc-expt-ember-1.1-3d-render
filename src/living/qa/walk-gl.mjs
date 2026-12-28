@@ -1,6 +1,6 @@
 // The real walking page (player.js) in node, with a graphics card that only takes notes: how many programs are compiled and by whom,
 // what is sent to the card and when, and which frames of a walk take the processor long. No picture is drawn.
-// Usage: node qa/walk-gl.mjs [--quality low] [--programs] [--walk 60]     --walk: seconds of a visitor going round the tour
+// Usage: node qa/walk-gl.mjs [--quality low] [--programs] [--walk 60 [--garbage | --cpu]]     --walk: seconds of a visitor going round the tour
 import './walk-cost.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -46,12 +46,20 @@ if (secs) {
   const lap = {}, wrap = (o, k, name) => { const f = o[k]; o[k] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { lap[name] = (lap[name] ?? 0) + performance.now() - t; } }; };
   wrap(window.__reader, 'at', 'sim'); wrap(window, '__render', 'draw'); wrap(R, 'render', 'draw');
   const rows = [], n = secs * 60, per = Math.ceil(n / (spots.length)); let t = 12; for (let u = 0; u < t; u += 0.5) window.__reader.at(u);
+  const garbage = process.argv.includes('--garbage'), ins = garbage || process.argv.includes('--cpu') ? new (await import('node:inspector/promises')).Session() : null; // --garbage: who makes it; --cpu: where the time goes
+  if (ins) { ins.connect(); if (garbage) await ins.post('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMinorGC: true, includeObjectsCollectedByMajorGC: true }); else { await ins.post('Profiler.enable'); await ins.post('Profiler.start'); } }
   for (let f = 0; f < n; f++) {
     const s = spots[Math.floor(f / per) % spots.length], u = (f % per) / 60; // jump to the next place, then stroll and look about
     const yaw = u * 0.7, dx = s.look[0] - s.pos[0], dz = s.look[2] - s.pos[1], c = Math.cos(yaw), q = Math.sin(yaw); for (const k in lap) lap[k] = 0;
     const a = performance.now(), before = { ...note }; W.place(s.pos[0] + Math.sin(u) * 0.8, s.pos[1] + Math.cos(u) * 0.8, [s.pos[0] + dx * c - dz * q, s.look[1], s.pos[1] + dx * q + dz * c]); window.__setTime(t += 1 / 60);
     rows.push({ f, at: s.name, u, ms: performance.now() - a, t0: a, sim: lap.sim, draw: lap.draw, bytes: note.bytes - before.bytes, texels: note.texels - before.texels, up: note.uploads - before.uploads, programs: note.programs - before.programs });
     if (f % 20 === 0) await new Promise((r) => setTimeout(r));
+  }
+  if (ins) {
+    const by = new Map(), add = (c, v) => { const k = `${c.functionName || '(nameless)'} ${c.url.split('/').slice(-2).join('/')}:${c.lineNumber + 1}`; by.set(k, (by.get(k) ?? 0) + v); };
+    if (garbage) { const go = (x) => { add(x.callFrame, x.selfSize); x.children.forEach(go); }; go((await ins.post('HeapProfiler.stopSampling')).profile.head); }
+    else { const { profile: p } = await ins.post('Profiler.stop'), at = new Map(p.nodes.map((x) => [x.id, x])); p.samples.forEach((id, i) => add(at.get(id).callFrame, p.timeDeltas[i] / 1000)); }
+    for (const [k, v] of [...by].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(garbage ? `  ${(v / 1024 / n).toFixed(1)} kB a frame  ${k}` : `  ${(v / n).toFixed(3)} ms a frame  ${k}`);
   }
   await new Promise((r) => setTimeout(r, 50));
   const ms = rows.map((r) => r.ms).sort((a, b) => a - b), pct = (p) => ms[Math.floor(p * (ms.length - 1))].toFixed(1);

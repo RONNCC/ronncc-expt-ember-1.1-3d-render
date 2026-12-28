@@ -23,9 +23,12 @@ import { installMist } from './mist.js';
 installMist(THREE); // before any material compiles
 import { installTone, createLens } from './walk-lens.js';
 import { Q, LIVE, LIVE_U, chosen } from './quality.js';
+import { signFont } from './district/walking.js';
 
 const params = new URLSearchParams(location.search);
 const WALK = params.get('walk') === '1' || !!window.__walkPage;
+// Math.hypot guards against numbers no street has, takes many times as long as the plain root and leaves garbage at every call: a third of all garbage on foot.
+if (WALK) { const exact = Math.hypot; Math.hypot = function (a, b, c) { const n = arguments.length; return n === 2 ? Math.sqrt(a * a + b * b) : n === 3 ? Math.sqrt(a * a + b * b + c * c) : exact.apply(Math, arguments); }; }
 const FREE = !WALK && params.get('free') === '1';
 const PROCEDURAL = params.get('procedural') === '1'; // the old capsule figures; default is the skinned people
 const SEED = 1723;
@@ -74,6 +77,7 @@ camera.position.set(14, 6, 10);
 // The places (district/places.js) are not in record.mjs: the tapes, and so the shots' walkers, do not depend on them.
 const [crossingMod, harbourMod, farMod, lampsMod, skyMod, neonMod, mergeMod, placesMod, localsMod] = await Promise.all(
   ['crossing', 'harbour', 'far', 'streetlights', 'sky', 'neon-street', 'merge', 'places', 'locals'].map((n) => tryImport(`./district/${n}.js`)));
+if (WALK) await Promise.race([signFont.ready, new Promise((r) => setTimeout(r, 2500))]); // the signs are painted while the streets are built
 const makers = [crossingMod, harbourMod, farMod, lampsMod, skyMod, neonMod, ...(placesMod?.PLACES ?? [])].filter(Boolean), parts = [];
 for (const [i, m] of makers.entries()) { await say(`Building the streets… ${i + 1} of ${makers.length}`); parts.push(m.buildDistrict(THREE, { seed: SEED })); }
 const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(THREE, ...parts) : parts[0] ?? null;
@@ -360,6 +364,7 @@ if (WALK && district) {
 async function warmUp() {
   const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), yaw = walk.yaw, pitch = walk.pitch, t0 = performance.now();
   try {
+    if (skinnedPeds?.pack) locals?.figure(0); // one of the figures that are otherwise made when somebody comes near: they have a shader of their own
     quiet = true; setTime(curT); quiet = false; scene.updateMatrixWorld();
     if (lens) renderer.setRenderTarget(lens.target); // the same tone curve and colours as on the screen, so the same programs
     const ground = []; scene.traverse((o) => { if (o.isMesh && o.name.startsWith('district.') && Object.hasOwn(o, 'onAfterRender')) ground.push(o); for (const m of [].concat(o.material ?? [])) m.userData.dress?.(); });

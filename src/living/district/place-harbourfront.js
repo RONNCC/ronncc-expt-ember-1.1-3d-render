@@ -15,7 +15,7 @@
 import { waveHeight } from './harbour.js';
 import { MOORED } from './harbour-water-walk.js';
 import { signText } from './crossing.js';
-import { WALKING, SHADED, SHRINK, GLARE, glowBlend, onQuayShop } from './walking.js';
+import { WALKING, SHADED, SHRINK, GLARE, glowBlend, onQuayShop, signFont } from './walking.js';
 import { signScale } from '../quality.js';
 import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
@@ -356,7 +356,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const paint = () => { for (const [x, y, w, h, draw] of jobs) { c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); draw(c, w, h); c.restore(); } tex.needsUpdate = true; };
     paint();
     // same subset face as crossing.js; glyphs it lacks fall back to the system's CJK face
-    if (typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); paint(); }, () => {});
+    if (!signFont.in && typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); paint(); }, () => {});
   }
 
   // ---------- short names ----------

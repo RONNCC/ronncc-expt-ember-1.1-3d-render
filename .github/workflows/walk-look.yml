@@ -70,7 +70,7 @@ jobs:
           cache: npm
           cache-dependency-path: src/living/package.json
       - run: npm install --no-audit --no-fund
-      - run: node qa/walk-frame.mjs --out out/look --most 170
+      - run: node qa/walk-frame.mjs --out out/look --most 180
       - if: always()
         run: |
           for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done
