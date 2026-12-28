@@ -150,6 +150,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   for (const k of [0.56, 0.68]) B.bar(roof, [kl + K.w * k, K.h, kz - 8], [kl + K.w * k, K.h + 15, kz - 8], 0.28);
 
   // ---------- the rest of the city: five rows, the back ones standing on the hillside ----------
+  const faces = [];
   const clear = (x, w, z) => kept.every(([kx, kw, kz2]) => Math.abs(x - kx) > kw + w / 2 + 0.5 || z < kz2 - 30 || z - 20 > kz2);
   for (const [z, w0, w1, h0, h1, base, gap, styles] of [
     [-446, 10, 26, 6, 17, 1, 1.2, ['shops', 'shops', 'bands', 'flats']],
@@ -164,8 +165,21 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   ]) for (let x = -620; x < 700;) {
     const w = w0 + rng() * (w1 - w0), cx = x + w / 2, cl = 0.72 + 0.56 * fbm(cx * 0.012, z * 0.02, 77, 3);   // clusters of tall blocks
     const zz = z - rng() * 4, d = (z > -470 ? 8 : 12) + rng() * 6, h = (h0 + rng() * (h1 - h0)) * cl;
-    if (clear(cx, w, zz)) tower(styles[Math.floor(rng() * styles.length)], cx, zz - d / 2, w, d, base, h);
+    if (clear(cx, w, zz)) {
+      tower(styles[Math.floor(rng() * styles.length)], cx, zz - d / 2, w, d, base, h);
+      if (z > -520) faces.push([x, w, zz, base, h]);   // near rows carry lamps and lit signs on their faces
+    }
     x += w + gap * rng() * 2;
+  }
+
+  // Lamps, shop fronts and small signs on the near faces: the warm specks that make the far shore glitter. Their own
+  // random stream, so the rest of the city does not move.
+  const speck = rng32(seed + 191);
+  for (const [x, w, z, base, h] of faces) for (let k = 0; k < 4; k++) {
+    const c = speck(), m = c < 0.55 ? L.amber : c < 0.78 ? L.white : c < 0.86 ? L.red : null;
+    if (!m) continue;
+    const s = 0.35 + 0.45 * speck(), y = base + 1 + speck() ** 2.2 * (h - 3);
+    B.prism(m, roof, B.rect(x + speck() * w, z + 0.25, s * (speck() < 0.2 ? 3.5 : 1), 0.2), y, y + s * 0.8);
   }
 
   // ---------- waterfront: sea wall, promenade lamps, floodlights ----------
@@ -176,7 +190,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
     if (rng() < 0.45) B.prism(c < 0.5 ? L.red : L.amber, roof, B.rect(x + 3, z - 3, 2 + 5 * rng(), 0.4), 2.2, 2.9);
   }
   for (const [px, warm] of [[752, 0], [1020, 0], [1131, 0], [1184, 0], [1274, 1], [497, 1], [505, 1], [68, 1], [688, 1], [943, 1], [870, 1], [90, 0], [340, 1]]) {
-    const [x] = survey(px, 413, shoreZ), s = warm ? 0.9 : 1.2;
+    const [x] = survey(px, 413, shoreZ), s = warm ? 0.9 : px > 1000 ? 2.0 : 1.2;   // the big floodlights on the right
     B.prism(warm ? L.amber : L.white, roof, B.rect(x, shoreZ - 1, s * 1.3, s), 5, 5 + s);
     lights.push([x, shoreZ - 1, 9, warm ? [255, 150, 70] : [214, 234, 248], warm ? 0.16 : 0.34]);
   }
