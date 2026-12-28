@@ -14,17 +14,17 @@ function seededRand(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 
 // Torn outline of the sheet, each side listed from left to right or from top to bottom.
 const TOP = [[108, 14], [200, 9], [300, 7], [400, 9], [480, 10], [560, 15], [640, 17], [700, 24], [760, 27], [830, 24], [890, 27], [950, 30], [1000, 35], [1080, 44]];
 const RIGHT = [[1080, 44], [1094, 70], [1128, 98], [1172, 142], [1177, 250], [1183, 380], [1188, 500], [1186, 640]];
-const BOTTOM = [[30, 575], [150, 592], [250, 599], [450, 613], [620, 619], [800, 628], [900, 626], [1050, 634], [1186, 640]];
-const LEFT = [[108, 14], [101, 100], [86, 160], [76, 220], [62, 290], [56, 340], [49, 420], [41, 500], [30, 575]];
+const BOTTOM = [[38, 572], [52, 588], [80, 596], [150, 598], [250, 599], [450, 613], [620, 619], [800, 628], [900, 626], [1050, 634], [1186, 640]];
+const LEFT = [[108, 14], [101, 100], [86, 160], [76, 220], [62, 290], [56, 340], [49, 420], [37, 510], [33, 550], [38, 572]];
 // Fold lines: [points, height (m), width (page units)]
 const FOLDS = [[[1188, 120], [1300, 330], [1420, 420]], [[20, 200], [-90, 380], [-60, 640]], [[1190, 470], [1330, 520]], [[300, -40], [520, -90], [760, -60]],
   [[1150, -30], [1290, 80]], [[-80, 60], [40, -20]], [[200, 690], [600, 720], [900, 700]]];
 // Creases, traced by eye: the line, the height of its raised ridge (m, negative for a fold the other way).
 const FOLDED = [
-  [[[373, 10], [369, 47], [358, 189], [346, 309], [340, 410], [330, 492], [322, 585], [319, 624]], 0.0015],
-  [[[628, 12], [628, 37], [631, 169], [629, 327], [627, 448], [626, 577], [626, 624]], 0.0017],
-  [[[884, 22], [886, 35], [896, 185], [903, 321], [910, 429], [914, 534], [919, 634]], 0.0017],
-  [[[58, 291], [199, 306], [346, 313], [510, 321], [629, 327], [744, 334], [903, 346], [1009, 354], [1071, 363], [1192, 374]], 0.0014],
+  [[[373, 10], [369, 47], [358, 189], [346, 309], [340, 410], [330, 492], [322, 585], [319, 624]], 0.0019],
+  [[[628, 12], [628, 37], [631, 169], [629, 327], [627, 448], [626, 577], [626, 624]], 0.0022],
+  [[[884, 22], [886, 35], [896, 185], [903, 321], [910, 429], [914, 534], [919, 634]], 0.0022],
+  [[[58, 291], [199, 306], [346, 313], [510, 321], [629, 327], [744, 334], [903, 346], [1009, 354], [1071, 363], [1192, 374]], 0.0018],
   [[[150, 60], [145, 232], [133, 418]], 0.00040],
   [[[983, 462], [1048, 545], [1098, 604]], 0.00055],
   [[[86, 217], [150, 140], [210, 53]], -0.00030],
@@ -182,7 +182,7 @@ function sheetGeometry(THREE) {
       uv.push((px - PAGE.x0) / PAGE.w, 1 - (py - PAGE.y0) / PAGE.h);
     }
   }
-  const holed = (p, q, r) => Math.hypot((p[0] + q[0] + r[0]) / 3 - HOLE[0] - 1, (p[1] + q[1] + r[1]) / 3 - HOLE[1]) < 2.4 + 2.2 * rnd();
+  const holed = (p, q, r) => Math.hypot(((p[0] + q[0] + r[0]) / 3 - HOLE[0] - 0.6) * 1.35, ((p[1] + q[1] + r[1]) / 3 - HOLE[1]) * 0.8) < 1.7 + 1.7 * rnd(); // a frayed nick, longer down the page
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
     const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
     for (const t of [[a, c, b], [b, c, d]]) if (!holed(at[t[0]], at[t[1]], at[t[2]])) idx.push(...t);
@@ -237,8 +237,8 @@ export function buildChildMap(THREE) {
   // the map
   const paper = std('paper', 0xcfc7b4, { roughness: 0.82, side: THREE.DoubleSide });
   if (typeof document !== 'undefined') {
-    const cv = document.createElement('canvas'); cv.width = PAGE.w * 2; cv.height = PAGE.h * 2;
-    drawMap(cv.getContext('2d'), 2, { TOP, RIGHT, BOTTOM, LEFT, CREASES });
+    const cv = document.createElement('canvas'), k = WALKING ? 1.5 : 2; cv.width = PAGE.w * k; cv.height = PAGE.h * k;
+    drawMap(cv.getContext('2d', { willReadFrequently: true }), k, { TOP, RIGHT, BOTTOM, LEFT, CREASES });
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
     // shortcut: a faint warm self-glow keeps it readable in the walk view, which has no lamp light
     Object.assign(paper, { map: tex, emissiveMap: tex });

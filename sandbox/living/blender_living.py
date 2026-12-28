@@ -126,7 +126,7 @@ def add_map_lamp(cfg, scene):
             s = m("DIVIDE", m("SUBTRACT", m("ADD", u, m("MULTIPLY", v, band.get("slant", 0.55))), band["at"]), band["width"])
             dark = m("MULTIPLY", m("POWER", math.e, m("MULTIPLY", m("MULTIPLY", s, s), -1.0)), band["depth"])
             side = m("MINIMUM", m("MAXIMUM", m("MULTIPLY", m("SUBTRACT", band["left"], u), 4.0), 0.0), 1.0)
-            power = m("MULTIPLY", power, m("MULTIPLY", m("SUBTRACT", 1.0, dark), m("SUBTRACT", 1.0, m("MULTIPLY", side, band["depth"]))))
+            power = m("MULTIPLY", power, m("MULTIPLY", m("SUBTRACT", 1.0, dark), m("SUBTRACT", 1.0, m("MULTIPLY", side, band.get("leftDepth", band["depth"])))))
         em = nt.nodes.new("ShaderNodeEmission")
         base = p.inputs["Base Color"]
         src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
