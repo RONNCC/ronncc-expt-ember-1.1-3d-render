@@ -2,7 +2,8 @@
 // and the light of the stall bulbs is baked into the vertices, so a market with ~60 lamps needs no Light objects.
 // Local frames nest: kit.at(x, y, z, ry, fn) runs fn with everything it adds placed in that frame.
 
-import { WALKING, GLARE, SHRINK, glowBlend } from './walking.js';
+import { WALKING, SHADED, GLARE, SHRINK, glowBlend } from './walking.js';
+import { hang } from '../actors/cloth-wind.js';
 import { COAT, coatMaps, coatOf, shadeGrid, wearCoat } from './place-coats.js';
 
 export const SW = 0.15; // pavement top, same as crossing.js
@@ -120,7 +121,21 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       const C = geo.attributes.color; push(geo, color ?? ((i) => c.setRGB(C.getX(i), C.getY(i), C.getZ(i))), matrix, { vary: 0, ...q }, q.shape ?? null);
     },
     // Cloth: a surface fn(u, v) -> [x, y, z], both sides, optionally striped along u. Thin and translucent under a bulb.
+    hung(y, fn, k = 1) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js); k: how freely
+      if (!SHADED) return fn(); const had = new Map(); for (const [m, b] of buckets) had.set(m, b.pos.length / 3); const top = K.world(0, y, 0).y; fn();
+      for (const [m, b] of buckets) if (m.endsWith('solid')) { b.sway ??= []; for (let i = had.get(m) ?? 0; i < b.pos.length / 3; i++) b.sway[i] = Math.min(1, Math.max(0, top - b.pos[i * 3 + 1])) * k; }
+    },
+    // Out of doors a sheet moves by itself: an upright one hangs from its top edge, a roof lifts in the middle, what lies flat lies still.
     cloth(color, fn, nu, nv, q = {}) {
+      if (!SHADED || /^(interiors|tram)$/.test(name)) return K.sheet(color, fn, nu, nv, q);
+      let lo = 1e9, hi = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const u of [0, 0.25, 0.5, 0.75, 1]) for (const v of [0, 0.5, 1]) { const [x, y, z] = fn(u, v); lo = Math.min(lo, y); hi = Math.max(hi, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const flat = Math.min(x1 - x0, z1 - z0), tall = hi - lo;
+      if (flat < 0.6 * tall) return K.hung(hi, () => K.sheet(color, fn, nu, nv, q), hi < 1 ? 0.4 : tall > 1.6 ? 0.3 : 1); // aprons and back walls are tied at the foot
+      if (hi < 1.8) return K.sheet(color, fn, nu, nv, q);
+      const at = new Map(); for (const [m, b] of buckets) at.set(m, b.pos.length / 3); K.sheet(color, fn, nu, nv, q);
+      for (const [m, b] of buckets) if (m.endsWith('solid')) { b.sway ??= []; for (let i = at.get(m) ?? 0; i < b.pos.length / 3; i++) b.sway[i] = -Math.sin(Math.PI * Math.min(1, Math.max(0, b.uv[i * 2 + 1]))); }
+    },
+    sheet(color, fn, nu, nv, q = {}) {
       const g = new THREE.BufferGeometry(), pos = [], uv = [], idx = [];
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { pos.push(...fn(i / nu, j / nv)); uv.push(i / nu, j / nv); }
       if (q.stripe) { // hard stripes: one strip of quads per band, vertices not shared
@@ -227,7 +242,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       const m = new THREE.MeshStandardMaterial({ name: `${name}.${id}`, vertexColors: true, ...opt });
       m.onBeforeCompile = (s) => {
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bake;\nvarying vec3 vBake;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBake = bake;');
-        if (rough) { s.vertexShader = s.vertexShader.replace('attribute vec3 bake;', 'attribute vec3 bake;\nattribute float rough;\nvarying float vRough;').replace('vBake = bake;', 'vBake = bake;\nvRough = rough;'); }
+        if (rough) { s.vertexShader = s.vertexShader.replace('attribute vec3 bake;', 'attribute vec3 bake;\nattribute float rough;\nvarying float vRough;').replace('vBake = bake;', 'vBake = bake;\nvRough = rough;'); if (SHADED) hang(s); }
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;').replace('#include <emissivemap_fragment>', maps && rough ? '#include <emissivemap_fragment>' : '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vBake;');
         if (rough) s.fragmentShader = s.fragmentShader.replace('varying vec3 vBake;', 'varying vec3 vBake;\nvarying float vRough;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vRough;');
         if (maps && rough) wearCoat(s, maps, 'vBake');
@@ -258,6 +273,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       if (mat === 'solid') geo.setAttribute('rough', new THREE.Float32BufferAttribute(b.rough, 1));
       if (dir) { geo.setAttribute('lampDir', new THREE.BufferAttribute(dir, 3)); geo.setAttribute('face', new THREE.Float32BufferAttribute(b.face, 4)); geo.setAttribute('coat', new THREE.Float32BufferAttribute(b.coat, 1)); }
+      if (b.sway && mat === 'solid') { const w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = b.sway[i] ?? 0; geo.setAttribute('sway', new THREE.BufferAttribute(w, 1)); }
       if (mat === 'sign') geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       if (mat !== 'glass') geo.setAttribute('bake', new THREE.BufferAttribute(bake, 3));
       geo.setIndex(b.idx); tris += b.idx.length / 3;

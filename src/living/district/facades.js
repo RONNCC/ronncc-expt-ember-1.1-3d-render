@@ -300,8 +300,9 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function garment(u, y, d, along) { // shirt, trousers, towel or sheet hanging from a pole that runs outward (along 0) or beside the wall (1)
     const kind = Math.floor(r() * 4), w = [0.5, 0.34, 0.42, 0.85][kind] * between(0.85, 1.1), h = [0.62, 0.85, 0.7, 0.9][kind], c = jit(pick(CLOTHS), 0.25), ph = r() * 6, sway = (r() - 0.5) * 0.08, X = (a, b, e) => (along ? [u + a, b, d + e] : [u + e, b, d + a]);
     const piece = (a0, a1, y0, y1) => sheet(M.cloth, D > 1 ? 6 : 2, D > 1 ? 4 : 1, (s, t) => { const v = 1 - t; return X(a0 + (a1 - a0) * s, y - y0 - (y1 - y0) * v, Math.sin(s * 5 + ph + v * 2) * 0.03 * (0.3 + v) + sway * v); }, (s, t) => { const f = 0.7 + 0.3 * t + 0.12 * Math.sin(s * 9 + ph); return [c[0] * f, c[1] * f, c[2] * f]; });
+    W.soft((_, v) => Math.max(0, y - v)); // hangs from its pole
     if (kind === 0) { piece(-w * 0.36, w * 0.36, 0, h); piece(-w * 0.62, -w * 0.36, 0.02, h * 0.42); piece(w * 0.36, w * 0.62, 0.02, h * 0.42); } else if (kind === 1) { piece(-w * 0.5, w * 0.5, 0, h * 0.3); piece(-w * 0.5, -0.02, h * 0.3, h); piece(0.02, w * 0.5, h * 0.3, h); } else piece(-w / 2, w / 2, 0, h);
-    return w;
+    W.soft(null); return w;
   }
   function laundry(u, y, w) { // bamboo poles pushed out of the window
     const n = 1 + Math.floor(r() * 2);
@@ -373,12 +374,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function clothAwning(u, y, w, out, drop, a, b) { // striped canvas over a pipe frame: sags between the ribs, scalloped edge
     const ribs = Math.max(2, Math.round(w / 1.15)), n = Math.max(8, Math.round(w / 0.19)), grime = r() * 9;
     const sag = (s, t) => Math.sin(Math.PI * ((s * ribs) % 1)) * 0.055 * Math.sin(Math.PI * Math.min(1, t * 1.1));
+    W.soft((x, v, d) => { const e = (d - 0.05) / out; return e > 0.98 ? Math.max(0, y - drop - 0.06 - v) * 1.3 : -0.8 * Math.sin(Math.PI * Math.max(0, e)) * Math.abs(Math.sin(Math.PI * ribs * ((x - u) / w + 0.5))); }); // the canvas lifts between its ribs, the scallops hang
     for (let k = 0; k < n; k++) { // one strip per stripe, each with its scallop, so the colours change on a clean edge
       const c = k % 2 ? a : b, S0 = (s) => (k + s) / n;
       sheet(M.cloth, D > 1 ? 2 : 1, D > 1 ? 5 : 1, (s, t) => { const q = S0(s); return [u - w / 2 + w * q, y - drop * (1 - t) - sag(q, 1 - t), 0.05 + out * (1 - t)]; },
         (s, t) => { const f = 0.7 + 0.2 * Math.sin(S0(s) * 23 + grime) * Math.sin((1 - t) * 5 + grime) - 0.25 * (1 - t); return [c[0] * f, c[1] * f, c[2] * f]; });
       sheet(M.cloth, D > 1 ? 4 : 1, 1, (s, t) => { const q = S0(s); return [u - w / 2 + w * q, y - drop - sag(q, 1) - (1 - t) * (0.12 + 0.06 * Math.sin(Math.PI * s)), 0.05 + out + 0.015 * Math.sin(q * 60) * (1 - t)]; }, c.map((v) => v * 0.72));
     }
+    W.soft(null);
     const fr = C('#55524a'); tube(M.metal, [[u - w / 2, y - drop - 0.01, out + 0.03], [u + w / 2, y - drop - 0.01, out + 0.03]], 0.018, 5, fr);
     for (let k = 0; k <= ribs; k++) { const x = u - w / 2 + (w * k) / ribs; tube(M.metal, [[x, y - 0.02, 0.03], [x, y - drop - 0.015, out + 0.03], [x, y - drop - 0.35, 0.03]], 0.013, 4, fr); }
     if (D > 1) for (let k = 0; k < 7; k++) { const x = u - w / 2 + w * r(); lathe(M.glass, x, y - drop - 0.24 - r() * 0.12, out + 0.05, [[0.001, 0], [0.006, 0.012], [0.001, 0.035]], 4, C('#fff')); } // drips

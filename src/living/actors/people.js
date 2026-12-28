@@ -203,7 +203,7 @@ const hash = (s, k) => { const x = sin(s * 127.1 + k * 311.7) * 43758.5453; retu
 const F0 = {}, F1 = {}, tgt = new THREE.Vector3(), pole = new THREE.Vector3();
 
 // Walk and stand, a pure function of its arguments. rise(side, zAnkle, x) -> ground height under a foot relative to the person (kerbs).
-export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null, load = 0 } = {}) {
+export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null, load = 0, dt = 0, gust = 0 } = {}) {
   const { seed, k, I, R } = p, g = p.gait ??= {
     off: hash(seed, 1), sway: 0.8 + 0.5 * hash(seed, 2), arm: 0.7 + 0.6 * hash(seed, 3), asym: (hash(seed, 4) - 0.5) * 0.3, lean: 0.015 + 0.05 * hash(seed, 5),
     out: 0.05 + 0.14 * hash(seed, 6), width: 0.75 + 0.35 * hash(seed, 7), hip: hash(seed, 8) < 0.5 ? 1 : -1, nod: 0.03 + 0.12 * hash(seed, 9),
@@ -239,8 +239,15 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
     R[I[`toe${sd}`]].setFromEuler(e1.set(F.toe, out * 0.6, 0, 'YXZ')); e1.order = 'XYZ';
     F.pitch = thighPitch(p, sd);
   }
-  p.world('skirtF', -max(F0.pitch, F1.pitch) * 0.85, yawP, rollP * 0.5);
-  p.world('skirtB', -min(F0.pitch, F1.pitch) * 0.8, yawP, rollP * 0.5);
+  let hemF = -max(F0.pitch, F1.pitch) * 0.85, hemB = -min(F0.pitch, F1.pitch) * 0.8;
+  if (WALKING && dt > 0) { // the hem comes after the legs: a leg pushes it at once, back it falls on a spring. gust: air from behind (+) or in front (-)
+    const h = p.hem ??= new Float64Array([hemF, 0, hemB, 0]), n = Math.ceil(min(dt, 0.1) / 0.02), s = min(dt, 0.1) / n, toF = min(hemF, 0) - 0.10 * max(0, gust), toB = max(hemB, 0) + 0.10 * max(0, -gust);
+    for (let i = 0; i < n; i++) { h[1] += (-95 * (h[0] - toF) - 6 * h[1]) * s; h[0] += h[1] * s; h[3] += (-95 * (h[2] - toB) - 6 * h[3]) * s; h[2] += h[3] * s; }
+    if (h[0] > hemF) { h[0] = hemF; h[1] = min(0, h[1]); } if (h[2] < hemB) { h[2] = hemB; h[3] = max(0, h[3]); } h[0] = max(h[0], -1.1); h[2] = min(h[2], 0.9);
+    hemF = h[0]; hemB = h[2];
+  }
+  p.world('skirtF', hemF, yawP, rollP * 0.5);
+  p.world('skirtB', hemB, yawP, rollP * 0.5);
   // trunk: counter-turn, slight lean, head level and mostly still
   const yawC = 0.09 * cos(a) * w * g.arm, old = p.look === 'elder' ? 1 : 0;
   p.world('spine', g.lean * w + 0.01 + 0.10 * old, yawP * 0.35 + yawC * 0.3, rollP * 0.2 - 0.05 * ws * idle);

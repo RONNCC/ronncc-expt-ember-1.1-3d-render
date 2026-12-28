@@ -9,6 +9,7 @@
 // All of it is a pure function of (seed, t, camera). sandbox/living/rain_fall.py draws the same drops in Blender.
 
 import { WALKING, SHRINK, glowBlend } from '../district/walking.js';
+import { windNow, windLamps } from './cloth-wind.js';
 
 export const FALL = {
   box: [24, 14, 24], drops: 18000,           // m; drops in the box in full rain (the finer ones are the mist)
@@ -210,6 +211,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
   const vecs = (k, V) => ({ value: Array.from({ length: k }, () => new V()) });
   const U = { ...near, uT: { value: 0 }, uRain: { value: 0 }, uPx: { value: 0.0015 }, uShutter: { value: FALL.shutter }, uDrift: { value: new THREE.Vector2() }, uWind: { value: new THREE.Vector2() },
     uCover: { value: tex }, uMap: { value: new THREE.Vector4(cover.x0, cover.z0, cover.cell, 255 * step) }, uCells: { value: new THREE.Vector2(cover.nx, cover.nz) }, uCar: vecs(10, THREE.Vector4), uCarSize: vecs(10, THREE.Vector3) };
+  if (WALKING) windLamps(U);
   const dg = quad();
   dg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds, 4));
   const homes = new THREE.InstancedBufferAttribute(home, 4); dg.setAttribute('aHome', homes);
@@ -228,7 +230,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
   return {
     group, drops, halos, cones, sheets, rods, uniforms: U,
     apply(stateMap, t, cam, [rain, , wx, wz], c) {
-      U.uT.value = t; U.uRain.value = rain; U.uDrift.value.set(...windDrift(gusts, t)); U.uWind.value.set(wx, wz);
+      U.uT.value = t; U.uRain.value = rain; U.uDrift.value.set(...windDrift(gusts, t)); U.uWind.value.set(wx, wz); if (WALKING) windNow(t, U.uDrift.value, wx, wz);
       if (cam) U.uPx.value = 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / cam.zoom / 640;
       let k = 0;
       for (const s of stateMap?.values?.() ?? []) if ((s.kind === 'car' || s.kind === 'tram') && k < 10) {
