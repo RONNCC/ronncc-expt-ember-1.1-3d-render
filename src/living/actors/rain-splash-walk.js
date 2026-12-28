@@ -15,9 +15,10 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
   const wide = new Float32Array(light.nx * light.nz * 4).fill(NaN); // per metre: ground, light rgb
   const shut = new Uint8Array(made.length);         // per tile: 0 not asked yet, 1 may be seen, 2 behind houses
   const cars = new Float64Array(MAX_CARS * 10), brollies = new Float64Array(MAX_BROLLIES * 2), rowCars = new Int32Array(MAX_CARS), rowBrollies = new Int32Array(MAX_BROLLIES);
-  const e = new Float64Array(3), amb = new Float64Array(3), tmp = new Float64Array(3), A = new Float64Array(5), P = new Float64Array(3);
+  const S = new Float64Array(8), e = new Float64Array(3), amb = new Float64Array(3), tmp = new Float64Array(3), A = new Float64Array(5), P = new Float64Array(3);
   const { pos, u: qu, v: qv, col, ring } = B;
-  let nCars = 0, nBrollies = 0, nrc = 0, nrb = 0, hx = 1e9, hy = 0, hz = 0, hidden = null, lo = 0, hi = 0;
+  // Between functions numbers go through S (x, z, ground, age, size, seed, squared distance): handed over as arguments each would be a little object.
+  let nCars = 0, nBrollies = 0, nrc = 0, nrb = 0, hx = 1e9, hy = 0, hz = 0, hidden = null;
   let p0 = 0, p1 = 0, p2 = 0, r0 = 1, r1 = 0, r2 = 0, u0 = 0, u1 = 1, u2 = 0, f0 = 0, f1 = 0, f2 = 1, tx = 1, ty = 1, px = 0.001, seen = 1;
 
   function fill(tile) {
@@ -39,25 +40,27 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
   // the part of a row (dx from the eye) within r1 metres and the view; m: how far outside still counts
   function clip(dy, dz, m, r) {
     const w = r * r - dy * dy - dz * dz; if (w <= 0) return false;
-    hi = Math.sqrt(w); lo = -hi;
+    let hi = Math.sqrt(w), lo = -hi;
     const F = dy * f1 + dz * f2, R = dy * r1 + dz * r2, U = dy * u1 + dz * u2, mx = F * tx + m * (1 + tx), my = F * ty + m * (1 + ty);
     for (let k = 0; k < 5; k++) {
       const a = A[k], K = k === 0 ? F + m : k === 1 ? mx - R : k === 2 ? mx + R : k === 3 ? my - U : my + U;
       if (a > 1e-9) { const q = -K / a; if (q > lo) lo = q; } else if (a < -1e-9) { const q = -K / a; if (q < hi) hi = q; } else if (K < 0) return false;
     }
-    return lo <= hi;
+    P[0] = lo; P[1] = hi; return lo <= hi;
   }
   function rowThings(z, s) { // the cars and umbrellas that matter to this row
     nrc = nrb = 0;
     for (let c = 0; c < nCars; c++) if (z + s > cars[c * 10 + 8] && z - s < cars[c * 10 + 9]) rowCars[nrc++] = c * 10;
     for (let b = 0; b < nBrollies; b++) if (Math.abs(brollies[b * 2 + 1] - z) < 0.54 + s) rowBrollies[nrb++] = b * 2;
   }
-  function open(x, z) {
+  function open() {
+    const x = S[0], z = S[1];
     for (let k = 0; k < nrb; k++) { const b = rowBrollies[k], X = x - brollies[b], Z = z - brollies[b + 1]; if (X * X + Z * Z < 0.28) return false; }
     for (let k = 0; k < nrc; k++) { const c = rowCars[k], X = x - cars[c], Z = z - cars[c + 1], dx = cars[c + 2], dz = cars[c + 3]; if (Math.abs(X * dx + Z * dz) < cars[c + 4] && Math.abs(X * dz - Z * dx) < cars[c + 5]) return false; }
     return true;
   }
-  function shine(x, z, r, g, b) { // what a sheet of spray throws back there: fixed light, headlamps, sky
+  function shine(from, o) { // what a sheet of spray throws back there: fixed light (three numbers from o on), headlamps, sky
+    const x = S[0], z = S[1]; let r = from[o], g = from[o + 1], b = from[o + 2];
     for (let k = 0; k < nrc; k++) { // as beamAt()
       const c = rowCars[k]; if (x < cars[c + 6] || x > cars[c + 7]) continue;
       const X = x - cars[c], Z = z - cars[c + 1], a = X * cars[c + 2] + Z * cars[c + 3] - cars[c + 4]; if (a < 0 || a > 25) continue;
@@ -83,7 +86,7 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
     const j0 = Math.max(JZ, Math.floor((p2 - R) / cell)), j1 = Math.min(JZ + NZ - 1, Math.ceil((p2 + R) / cell));
     for (let j = j0; j <= j1; j++) {
       const zc = (j + 0.5) * cell, dz = zc - p2; if (!clip(dy, dz, m, far)) continue;
-      const i0 = Math.max(IX, Math.ceil((lo + p0) / cell - 0.5)), i1 = Math.min(IX + NX - 1, Math.floor((hi + p0) / cell - 0.5)); if (i0 > i1) continue;
+      const i0 = Math.max(IX, Math.ceil((P[0] + p0) / cell - 0.5)), i1 = Math.min(IX + NX - 1, Math.floor((P[1] + p0) / cell - 0.5)); if (i0 > i1) continue;
       rowThings(zc, cell / 2);
       const base = (j - JZ) * NX - IX, tiles = Math.floor((j - JZ) / TILE) * TX, yz = dy * dy + dz * dz;
       let tile = -1, skip = false;
@@ -100,22 +103,23 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
           const q = mix((h + 0x6d2b79f5) | 0), w = (q & 1023) / 1024, s = k === 0 ? 0.6 + 0.6 * w * w : 0.3 + 0.35 * w;
           const x = (i + (h & 2047) / 2048) * cell, z = (j + ((h >>> 11) & 2047) / 2048) * cell; // as impact()
           const grown = rings ? s * ringR * Math.sqrt(age / ringLife) : 0, drawn = rings && B.rings < MAX_RINGS && grown * (p1 - g) > 0.7 * D * px;
-          if ((age >= life && !drawn) || !open(x, z)) continue;
-          shine(x, z, rec[o + 4], rec[o + 5], rec[o + 6]);
+          if (age >= life && !drawn) continue;
+          S[0] = x; S[1] = z; if (!open()) continue;
+          shine(rec, o + 4);
           if (drawn) {
             const n = B.rings++ * 8, a = 1 - age / ringLife;
             ring[n] = x; ring[n + 1] = g + 0.008; ring[n + 2] = z; ring[n + 3] = grown; ring[n + 4] = a * Math.sqrt(a) * (s < 1 ? s : 1); ring[n + 5] = e[0]; ring[n + 6] = e[1]; ring[n + 7] = e[2];
           }
-          if (age < life) splash(x, g, z, age, s, (q >>> 10) / 4194304, k === 0 ? 5 : 3, Math.sqrt(D), many, down, side);
+          if (age < life) { S[2] = g; S[3] = age; S[4] = s; S[5] = (q >>> 10) / 4194304; S[6] = D; S[7] = down; splash(k === 0 ? 5 : 3, many); }
         }
       }
     }
   }
-  function splash(x, g, z, age, s, seed, drops, d, many, down, side) {
-    const h = 0.03 * s, w = 0.022 * s;
+  function splash(drops, many) {
+    const x = S[0], z = S[1], g = S[2], age = S[3], s = S[4], seed = S[5], d = Math.sqrt(S[6]), down = S[7], side = Math.sqrt(1 - down * down), h = 0.03 * s, w = 0.022 * s;
     if (d > near) { const f = 1 - age / TUFT; blob(x, g + h * 0.7, z, w * (3.2 - 1.6 * f), 1.4 * h * side + 1.6 * w * down, d, (many ? 1.1 : 0.6) * f, 0); return; }
-    const m = 1 - age / 0.25, f = 1 - age / crownLife, S = 0.05 * s * (1.4 - m);
-    blob(x, g + h * 0.8, z, S, 0.9 * S * side + S * down, d, 0.22 * m, 0);
+    const m = 1 - age / 0.25, f = 1 - age / crownLife, wide = 0.05 * s * (1.4 - m);
+    blob(x, g + h * 0.8, z, wide, 0.9 * wide * side + wide * down, d, 0.22 * m, 0);
     if (f > 0) {
       const H = h * Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * (1 - f))), W = w * (0.45 + 0.75 * Math.sqrt(1 - f));
       blob(x, g + H * 0.5, z, W, 0.5 * H * side + W * down, d, (1.2 - 0.7 * down) * f, 1 + down);
@@ -134,7 +138,7 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
     const j0 = Math.max(Z0, Math.floor(p2 - R)), j1 = Math.min(Z0 + light.nz - 1, Math.ceil(p2 + R));
     for (let j = j0; j <= j1; j++) {
       const z = j + 0.5, dz = z - p2; if (!clip(dy, dz, 0.95, end)) continue;
-      const i0 = Math.max(X0, Math.ceil(lo + p0 - 0.5)), i1 = Math.min(X0 + light.nx - 1, Math.floor(hi + p0 - 0.5)); if (i0 > i1) continue;
+      const i0 = Math.max(X0, Math.ceil(P[0] + p0 - 0.5)), i1 = Math.min(X0 + light.nx - 1, Math.floor(P[1] + p0 - 0.5)); if (i0 > i1) continue;
       rowThings(z, 0.01);
       const tiles = Math.floor((j - Z0) / per) * TX, yz = dy * dy + dz * dz; let tile = -1, skip = false;
       for (let i = i0; i <= i1; i++) {
@@ -142,10 +146,13 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
         const x = i + 0.5, dx = x - p0, D = dx * dx + yz; if (D < far2) continue;
         const o = ((j - Z0) * light.nx + i - X0) * 4; let g = wide[o];
         if (g !== g) { g = wide[o] = groundAt(cover, x, z); lightAt(light, x + 0.125, z + 0.125, tmp); wide[o + 1] = tmp[0]; wide[o + 2] = tmp[1]; wide[o + 3] = tmp[2]; }
-        if (g < 0 || !open(x, z)) continue;
+        if (g < 0) continue; S[0] = x; S[1] = z; if (!open()) continue;
         const d = Math.sqrt(D), h = hash(i, j, 9, beat) / 4294967296, h61 = h * 61, fade = d > end - 15 ? (end - d) / 15 : 1;
-        shine(x, z, wide[o + 1], wide[o + 2], wide[o + 3]);
-        blob(x + h - 0.5, g + 0.02, z + h61 - Math.floor(h61) - 0.5, 0.7, H, d, 0.005 / H * rain * fade * (0.5 + h), 0);
+        shine(wide, o + 1);
+        if (B.n >= MAX_QUADS) return;
+        const least = 0.6 * d * px, W = least > 0.7 ? least : 0.7, V = H > least ? H : least, k = 0.005 / H * rain * fade * (0.5 + h) * 0.7 * H / (W * V) * seen, n = B.n++, a = n * 3, b = n * 4; // blob(), written out
+        pos[a] = x + h - 0.5; pos[a + 1] = g + 0.02; pos[a + 2] = z + h61 - Math.floor(h61) - 0.5; qu[a] = r0 * W; qu[a + 1] = r1 * W; qu[a + 2] = r2 * W; qv[a] = u0 * V; qv[a + 1] = u1 * V; qv[a + 2] = u2 * V;
+        col[b] = e[0] * k; col[b + 1] = e[1] * k; col[b + 2] = e[2] * k; col[b + 3] = 0;
       }
     }
   }
@@ -163,7 +170,7 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
     for (let i = 0; i < cloth.count; i++) {
       o0 = i * 16; const x = M[o0 + 12], y = M[o0 + 13], z = M[o0 + 14], dx = x - p0, dy = y - p1, dz = z - p2, d = Math.sqrt(dx * dx + dy * dy + dz * dz), F = dx * f0 + dy * f1 + dz * f2;
       if (M[o0 + 5] < 0.1 || d > beadFar || F < -0.7 || Math.abs(dx * r0 + dy * r1 + dz * r2) > F * tx + 0.75 * (1 + tx) + 0.1) continue; // 0.75 m: the cloth and what drips off it
-      rowThings(z, 0.01); lightAt(light, x, z, tmp); shine(x, z, tmp[0], tmp[1], tmp[2]);
+      rowThings(z, 0.01); lightAt(light, x, z, tmp); S[0] = x; S[1] = z; shine(tmp, 0);
       const close = Math.min(1, Math.max(0, (beadFar - d) / (beadFar - 4)));
       if (dy < 0.1) { // seen from above only
         for (let n = 0, N = beads * close * close; n < N; n++) {
