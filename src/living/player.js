@@ -305,6 +305,10 @@ if (WALK && district) {
   const { runWalk } = await import('./walk-page.js');
   walk = createWalk({ camera, district, dom: renderer.domElement });
   window.__walk = walk;
+  // What never moves is merged, for fewer draw calls. The places are merged as built.
+  const { batchStatic } = await import('./district/batch.js');
+  for (const g of district.group.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: (o) => /ferris|water/.test(o.name) });
+  for (const g of views.find((v) => v.name === 'props')?.view.group.children ?? []) if (!g.isMesh) batchStatic(THREE, g);
   runWalk({ THREE, renderer, camera, walk, reader, params, setTime, now: () => curT });
 }
 

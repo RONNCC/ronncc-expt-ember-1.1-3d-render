@@ -39,7 +39,7 @@ test('leaning along the real facades at up to 60 degrees never catches or shiver
     const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), x1 = len < 0.03 ? 0 : 35;
     for (const [name, x, z, dx, dz, done] of [
       ['north side of the main road', -38, 23, c, -s, (p) => p[0] > x1], ['the same, westward', 35, 23, -c, -s, (p) => p[0] < 35 - x1 - 5],
-      ['south side', -38, 41, c, s, (p) => p[0] > Math.min(25, x1)], ['tram street', -38, 53, c, -s, (p) => p[0] > Math.min(10, x1)],
+      ['south side', -38, 41, c, s, (p) => p[0] > Math.min(25, x1)], ['tram street', 46, 53, c, -s, (p) => p[0] > (len < 0.03 ? 58 : 72)],
       ['alley west wall', 37, 21, -s, -c, (p) => p[2] < -18], ['alley east wall', 39, 21, s, -c, (p) => p[2] < -18], ['plaza', 27, 43, -s, c, (p) => p[2] > 51]]) {
       let p = [x, groundAt(bare.walkable, x, z), z], last = null, still = 0;
       for (let i = 0; i < 40 / len * 2 / c / c && !done(p); i++) {

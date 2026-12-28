@@ -367,6 +367,7 @@ export function createSystem({ count = 80 } = {}) {
           // canopies only clash umbrella-to-umbrella; an umbrella beside a body keeps a canopy radius
           let gap = a.umbrella && b.umbrella ? CANOPY_R * 2 : a.umbrella || b.umbrella ? CANOPY_R + RADIUS : MIN_SEP;
           let dx = b.v.position.x - a.v.position.x, dz = b.v.position.z - a.v.position.z;
+          if (dx * dx + dz * dz > 1.44) continue; // no gap below is wider than 1.1 m: skip the costly questions for far pairs
           const d = Math.hypot(dx, dz);
           // closing pair ((b - a) shrinking): swinging limbs reach into each other, so hold them further apart
           const closing = (a.v.velocity.x - b.v.velocity.x) * dx + (a.v.velocity.z - b.v.velocity.z) * dz > 0;
