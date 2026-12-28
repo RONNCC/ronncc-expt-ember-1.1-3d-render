@@ -39,6 +39,7 @@ export function mergeDistricts(THREE, ...districts) {
     },
     colliders: all('colliders'),
     anchors,
+    locals: all('locals'), // people with a fixed job or pastime (district/locals.js), never part of the sim or the tape
     update: (t) => { for (const u of updates) u(t); },
   };
 }

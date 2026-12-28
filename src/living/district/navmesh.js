@@ -14,10 +14,22 @@ const FAR = { x: 80, y: 40, z: 80 }; // fallback for points far off the walkable
 const arr = (p) => [p.x, p.y, p.z];
 const vec = (p) => ({ x: p[0], y: p[1], z: p[2] });
 
-export async function buildNavMesh(walkable) {
+// `blockers` (box colliders) cut holes: each gets a downward-facing lid, which recast counts as unwalkable with no headroom.
+function withLids({ positions, indices }, blockers) {
+  const p = Array.from(positions), t = Array.from(indices);
+  for (const { center: [x, y, z], half: [hx, hy, hz], rotY = 0 } of blockers) {
+    if (y + hy < 0.5 || y - hy > 1.8) continue; // kerbs are stepped over, signs walked under
+    const c = Math.cos(rotY), s = Math.sin(rotY), v = p.length / 3;
+    for (const [a, b] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]) p.push(x + c * a + s * b, 0.55, z - s * a + c * b);
+    t.push(v, v + 1, v + 2, v, v + 2, v + 3); // seen from below
+  }
+  return [new Float32Array(p), new Uint32Array(t)];
+}
+
+export async function buildNavMesh(walkable, blockers = null) {
   await init();
   const { positions, indices } = walkable;
-  const res = generateSoloNavMesh(positions, indices, CONFIG);
+  const res = generateSoloNavMesh(...(blockers ? withLids(walkable, blockers) : [positions, indices]), CONFIG);
   if (!res.success) throw new Error(`navmesh: ${res.error}`);
   const query = new NavMeshQuery(res.navMesh);
   query.defaultQueryHalfExtents = HALF;
