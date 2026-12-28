@@ -17,6 +17,8 @@
 //   choose: goods 0.5 in front, their height in `table`. lean: rail 0.42 in front, 1.05 high. cook: wok rim 0.93 high, 0.50 in front (stove top at 0.82). serve: hands reach 0.55 in front at 1.1 (counter <= 1.0).
 //   draw: the paper lies on a table (`table` high), its near edge from 0.40, the pencil about 0.65 in front. eat: the bowl is held up, table edge from 0.40 in front. play_board: the piece lands 0.50 in front. push_cart: the cart reaches 1.75 in front.
 import { WALKING } from './walking.js';
+import { WIND, airAt, canopyShader, FADE_GLSL } from '../actors/cloth-wind.js';
+import { LIVE } from '../quality.js';
 import { coarse } from '../walk-merge.js';
 import { PARTS, SIZE as Z, SINGLET, SINGLET_SKIN } from './locals-parts.js';
 
@@ -293,7 +295,11 @@ export function createLocals(THREE, list) {
     box(0x4c5a52, ID, 0, h - 0.012, 0, 0.3, 0.014, 0.28);
   }
   function umbrellaIn(s, x, y, z, lean) { // held upright by hand s
-    const g = s ? -1 : 1, tx = lean * 0.12 * -g, tz = 0.05; pole(s, 0.6 * g, -1, -0.35);
+    const g = s ? -1 : 1; let tx = lean * 0.12 * -g, tz = 0.05; pole(s, 0.6 * g, -1, -0.35);
+    if (WALKING) { // it gives to the wind and is brought back, a little late
+      const w = WIND.uBw.value, a = 0.045 * airAt(RX, RZ) / (Math.hypot(w.x, w.y) || 1) * (0.7 + 0.3 * sin(t * 2.3 + p.r1 * 9)), q = 0.012 * sin(t * 3.7 + p.r2 * 9);
+      tx += a * (RC * w.x - RS * w.y) + q * 0.6; tz += a * (RS * w.x + RC * w.y) + q;
+    }
     grip(s, x, y, z, -0.45 * g, 0.1, 1, tx, 1, tz);
     const a = WALKING ? 0.745 : 0.8, b = -0.13; rod(0x3a3632, x + tx * a, y + a, z + tz * a, x + tx * b, y + b, z + tz * b, 0.0065);
     bone(K.canopy, p.umbrella, x + tx * a, y + a, z + tz * a, x + tx * (a - 0.2), y + a - 0.2, z + tz * (a - 0.2), 0.2, 0, 0, 1);
@@ -622,22 +628,24 @@ export function createLocals(THREE, list) {
   // first pass: count the instances and collect their colours; the same calls then write the matrices
   for (const q of people) { for (let k = 0; k < NK; k++) q.base[k] = q.start[k] = colors[k].length; q.blob = blobCount; pose(q, 0); for (let k = 0; k < NK; k++) q.num[k] = colors[k].length - q.base[k]; }
   recording = false;
-  const mat = (o) => { // night floor in the colour of the thing itself, so faces and dark coats never go to black or to grey
+  const mat = (o, open = false) => { // open: an umbrella, in the wind; // night floor in the colour of the thing itself, so faces and dark coats never go to black or to grey
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, ...o });
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 localWarm;\nvarying vec3 vWarm;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec3 n = normalize(mat3(instanceMatrix) * normal); float k = 0.5 + 0.5 * dot(n, normalize(vec3(sin(localWarm.w), 1.0, cos(localWarm.w)))); vWarm = localWarm.rgb * (0.12 + 1.1 * k * k); }');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWarm;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.05, 0.058, 0.066) + vWarm);');
+      if (WALKING && !open) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FADE_GLSL}`).replace('#include <color_fragment>', '#include <color_fragment>\n if (bGone(smoothstep(0.35, 0.7, length(vViewPosition)))) discard;');
+      if (open) canopyShader(s, { r: 0.54, top: 0, inner: '(vBn < 0.0)' });
     };
-    m.customProgramCacheKey = () => 'locals-floor'; return m;
+    m.customProgramCacheKey = () => (open ? 'locals-canopy' : 'locals-floor'); return m;
   };
-  const cloth = mat(), skinM = mat({ roughness: 0.72 }), hard = mat({ roughness: 0.5 });
+  const cloth = mat(), skinM = mat({ roughness: 0.72 }), hard = mat({ roughness: 0.5 }), brolly = WALKING ? mat({ roughness: 0.5 }, true) : hard;
   const SKIN_PARTS = new Set(['head', 'handL', 'handR', 'gripL', 'gripR', 'farm', 'calf']), HARD = new Set(['bowl', 'shoe', 'canopy']);
   const fars = [], FAR_BODY = [30, 33]; // m: out at the second, back at the first
   const col = new THREE.Color(), baseCol = [], baseWarm = [], warm = [];
   kinds.forEach((name, k) => {
     const n = colors[k].length; if (!n) return;
-    const m = new THREE.InstancedMesh(PARTS[name](THREE), SKIN_PARTS.has(name) ? skinM : HARD.has(name) ? hard : cloth, n);
+    const m = new THREE.InstancedMesh(PARTS[name](THREE), SKIN_PARTS.has(name) ? skinM : name === 'canopy' ? brolly : HARD.has(name) ? hard : cloth, n);
     m.name = `local_${name}`; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < n; i++) m.setColorAt(i, colors[k][i] === EMBER ? col.setRGB(22, 5, 0.6) : col.setHex(colors[k][i]));
     m.instanceColor.setUsage(THREE.DynamicDrawUsage); baseCol[k] = m.instanceColor.array.slice();
@@ -693,7 +701,7 @@ export function createLocals(THREE, list) {
   function cast() {
     let n = 0; queue.length = 0;
     for (const q of people) {
-      if (q.figOn && (!q.on || q.dist > OUT)) { q.figOn = false; q.fig.hide(); }
+      if (q.figOn && (!q.on || q.dist > OUT || n >= figures.size)) { q.figOn = false; q.fig.hide(); }
       if (q.figOn) n++; else if (q.on && q.dist < IN) queue.push(q);
     }
     if (!queue.length) return;
@@ -720,7 +728,7 @@ export function createLocals(THREE, list) {
       }
       if (on && behind && behind(q.x - 1.5, q.y - 0.5, q.z - 1.5, q.x + 1.5, q.y + 2.6, q.z + 1.5) && !q.path) on = false;
       if (on !== q.on) { q.on = on; changed = true; }
-      if (WALKING && e) { const far = q.dist > FAR_BODY[q.far ? 0 : 1]; if (far !== q.far) { q.far = far; if (on) changed = true; } }
+      if (WALKING && e) { const far = q.dist > FAR_BODY[q.far ? 0 : 1] * LIVE.near; if (far !== q.far) { q.far = far; if (on) changed = true; } }
       if (lamp) { const near = (q.x - lamp.x) ** 2 + (q.z - lamp.z) ** 2 < (q.path ? 900 : 170); if (near !== q.lit) { q.lit = near; if (on) changed = true; } }
     }
     if (changed) pack();

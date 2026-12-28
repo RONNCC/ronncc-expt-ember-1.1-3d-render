@@ -34,7 +34,7 @@ export const FAR_HEAD = `
       c += farRoom(floor(vec2(W.x / 5.0, 1.0)), seed) * step(0.35, fh(vec2(floor(W.x / 5.0), seed))) * shop * 0.15;
     } else if (W.w < 2.5) { float w = fn(P.xz * 0.22); c *= 0.6 + 0.6 * fn(P.xz * 0.9); c = mix(c, vec3(0.03, 0.043, 0.055), 0.5 * smoothstep(0.55, 0.75, w)); // wet decks
     } else if (W.w < 3.5) { float g = farStreet(P.xz) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); c += vec3(0.21, 0.125, 0.06) * g * (0.35 + 1.3 * fn(P.xz * 0.05));
-    } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); c += vec3(0.5, 0.3, 0.14) * 0.16 * step(0.972, e) * (1.0 - smoothstep(60.0, 130.0, P.y)); }
+    } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); vec2 g = fract(P.xz / 9.0) - 0.5; c += vec3(0.5, 0.3, 0.14) * 0.9 * step(0.972, e) * smoothstep(0.22, 0.04, length(g)) * (1.0 - smoothstep(60.0, 130.0, P.y)); }
     // haze: thin over the roofs, thick low down, and a faint warmth where the street lamps are
     float low = exp(-max(P.y, 0.0) / 45.0), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low);
     vec3 air = mix(vec3(0.030, 0.044, 0.056), vec3(0.040, 0.050, 0.058), low) + vec3(0.012, 0.006, 0.001) * low;

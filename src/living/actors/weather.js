@@ -165,7 +165,7 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
       view.wetRoad.colorMul = 1 - 0.35 * wet;
 
       splash.apply(stateMap, t, cam, rain, wet);
-      wetGround.apply(group, t, wet, splash.view);
+      wetGround.apply(group, t, wet, splash.view, stateMap);
       fall.apply(stateMap, t, cam, st, splash.eye); // after splash: they share the lights near the camera
 
       rippleUniform.value = t;

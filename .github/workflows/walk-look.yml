@@ -29,7 +29,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           cd src/living/qa/spots
-          if [ -f "${BRANCH#walk/}.json" ]; then l="${BRANCH#walk/}.json"; else l=$(ls ./*.json | sed 's|^\./||'); fi
+          if [ -f "${BRANCH#walk/}.json" ]; then l="${BRANCH#walk/}.json"; else l=$(printf '%s.json\n' tour wet sea brolly bits shops sky); fi # the other spot files: when their own branch asks
           echo "names=$(echo "$l" | sed 's/\.json$//' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
   # The page as a visitor meets it: keys, mouse, jumps. Then the one-file build, opened from disk like a double click.
   look-keys:
@@ -52,6 +52,25 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/es/node_modules" node ../../tools/walk/bundle.mjs out/walk.html
           echo '{ "t": 6, "spots": [ { "name": "one-file", "pos": [38, 24.5], "look": [37.6, 1.6, 8] } ] }' > out/one.json
           node qa/walk-look.mjs --spots out/one.json --out out/look --file out/walk.html
+      - if: always()
+        run: |
+          for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done
+  # What a drawn frame costs at each quality, and which parts cost most. Software drawing: only the ranking counts.
+  frame:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/living
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/living/package.json
+      - run: npm install --no-audit --no-fund
+      - run: node qa/walk-frame.mjs --out out/look
       - if: always()
         run: |
           for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done

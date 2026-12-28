@@ -33,8 +33,7 @@ still shows the world as it was on December 16, without the walk.
 | [`docs/`](docs) | The log of scores, and design notes |
 | [`archive/`](archive) | Every earlier version, with a page that says what each one was |
 
-`src/living/`, `sandbox/` and `tools/` each have a README that says what is in them. One earlier version is still at the top,
-[`rebuild/`](rebuild), because the film uses its sound.
+`src/living/`, `sandbox/` and `tools/` each have a README that says what is in them.
 
 ## Change something
 

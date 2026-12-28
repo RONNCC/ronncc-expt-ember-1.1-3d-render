@@ -4,7 +4,8 @@
 // One shader puts them together from the position in the world, so nothing repeats and nothing has an outline: a limewash coat
 // over render over brick, broken where noise says so, runs under everything that drips (K.stain), damp and moss at the foot.
 // The baked lamplight carries its direction (`litDir`), so lamps graze over the relief and shine in the wet without Light objects.
-const HEADLESS = typeof document === 'undefined', N = 1024, W1 = N - 1;
+import { texSize } from '../quality.js';
+const HEADLESS = typeof document === 'undefined', FULL = 1024, N = texSize(FULL), W1 = N - 1, PX = N / FULL; // PX: lengths in texels are given for the full size
 
 function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -38,7 +39,7 @@ export function makeMaps() {
   // mask: warped, so that its contours are ragged like broken plaster and not like clouds
   const raw = fbm([[5, 5, 1], [11, 11, 0.62], [23, 23, 0.4], [47, 47, 0.26], [96, 96, 0.17], [200, 200, 0.1]], 11), wx = fbm([[9, 9, 1], [31, 31, 0.45], [90, 90, 0.2]], 12), wy = fbm([[9, 9, 1], [31, 31, 0.45], [90, 90, 0.2]], 13), f = new Float32Array(N * N), cr = new Float32Array(N * N);
   for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o++) {
-    const u = x + wx[o] * 62 + N, v = y + wy[o] * 62 + N, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = (j & W1) * N, q = ((j + 1) & W1) * N, i0 = i & W1, i1 = (i + 1) & W1;
+    const u = x + wx[o] * 62 * PX + N, v = y + wy[o] * 62 * PX + N, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = (j & W1) * N, q = ((j + 1) & W1) * N, i0 = i & W1, i1 = (i + 1) & W1;
     f[o] = (raw[p + i0] * (1 - a) + raw[p + i1] * a) * (1 - b) + (raw[q + i0] * (1 - a) + raw[q + i1] * a) * b;
     const c = Math.abs(wx[o] - wy[(o + 5000) % (N * N)] * 0.6 + 0.03); cr[o] = 1 - sm(0.0015, 0.007, c); // zero lines of a field: long wandering hairlines
   }
@@ -49,8 +50,8 @@ export function makeMaps() {
   const lime = pack(unit(tone), h, pit);
   // brick: 8 x 28 to the tile of 2 m, worn arrises, sunk mortar
   const r = rng32(31), g2 = fbm([[60, 60, 0.7], [140, 140, 0.7], [256, 256, 0.6]], 32), edge = fbm([[40, 40, 1], [100, 100, 0.7]], 33), bt = new Float32Array(N * N), bh = new Float32Array(N * N), mo = new Float32Array(N * N), B = Array.from({ length: 28 * 8 }, () => [r(), r() - 0.5, r() - 0.5]);
-  for (let y = 0, o = 0; y < N; y++) { const v = y * 28 / N, j = Math.floor(v), dv = Math.min(v - j, j + 1 - v) * N / 28; for (let x = 0; x < N; x++, o++) {
-    const u = x * 8 / N + (j & 1) * 0.5, i = Math.floor(u), du = Math.min(u - i, i + 1 - u) * N / 8, [tn, ax, ay] = B[j * 8 + (i & 7)], k = sm(1.5, 7.5, Math.min(du, dv) + edge[o] * 5);
+  for (let y = 0, o = 0; y < N; y++) { const v = y * 28 / N, j = Math.floor(v), dv = Math.min(v - j, j + 1 - v) * FULL / 28; for (let x = 0; x < N; x++, o++) {
+    const u = x * 8 / N + (j & 1) * 0.5, i = Math.floor(u), du = Math.min(u - i, i + 1 - u) * FULL / 8, [tn, ax, ay] = B[j * 8 + (i & 7)], k = sm(1.5, 7.5, Math.min(du, dv) + edge[o] * 5);
     mo[o] = 1 - k; bt[o] = Math.min(1, Math.max(0, 0.14 + tn * 0.62 + g2[o] * 0.4 * k)); bh[o] = k * (3.2 + (u - i - 0.5) * ax * 3 + (v - j - 0.5) * ay * 2.4) + g2[o] * 1.6;
   } }
   return { mask, lime, brick: pack(bt, bh, mo, 0.75) };
@@ -195,8 +196,9 @@ const DRAW = [
 ];
 export function billsTexture(THREE) {
   if (HEADLESS) return null;
-  const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), tmp = document.createElement('canvas'); tmp.width = 256; tmp.height = 384; const x = tmp.getContext('2d');
+  const cv = document.createElement('canvas'); cv.width = cv.height = Math.max(N, FULL / 2); const c = cv.getContext('2d'), tmp = document.createElement('canvas'); tmp.width = 256; tmp.height = 384; const x = tmp.getContext('2d');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  c.scale(cv.width / FULL, cv.width / FULL);
   const age = (w, h, r) => { // sun, damp, paste showing through, folds, scuffs
     x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(168,152,116,0.3)'; x.fillRect(0, 0, w, h);
     for (let k = 0; k < 26; k++) { const u = r() * w, v = r() * h, q = 14 + r() * 70, g = x.createRadialGradient(u, v, 0, u, v, q), t = r() < 0.6 ? '66,52,32' : '214,200,166'; g.addColorStop(0, `rgba(${t},0.2)`); g.addColorStop(0.8, `rgba(${t},0.15)`); g.addColorStop(1, `rgba(${t},0)`); x.fillStyle = g; x.fillRect(u - q, v - q, 2 * q, 2 * q); }

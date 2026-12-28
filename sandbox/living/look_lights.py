@@ -564,12 +564,12 @@ def mirror_discs(cfg, rig):
     k, wet = rig["mirror"], (cfg.get("rain") or {}).get("wet") or {}
     if not k or not wet.get("discs"):
         return None
-    d = np.array(wet["discs"], float).reshape(-1, 10)
-    c = d[:, 7:]
+    d = np.array(wet["discs"], float).reshape(-1, 12)  # place, facing, size, light, half length along the ground
+    c = d[:, 7:10]
     top = np.maximum(c.max(axis=1, keepdims=True), 1e-6)
     lamp = (np.abs(d[:, 1:2] - 5.05) < 0.3) & (c[:, :1] > c[:, 2:3] * 1.15) & (np.abs(d[:, :1]) < 200)
     hue = np.where(lamp, np.array(rig["globeTint"] or SODIUM), (c / top) ** k.get("pure", 1.0))
-    d[:, 7:] = hue * np.minimum(top * k.get("gain", 1.0), k.get("most", 1e9))
+    d[:, 7:10] = hue * np.minimum(top * k.get("gain", 1.0), k.get("most", 1e9))
     wet["discs"] = [float(v) for v in d.ravel()]
     return int(lamp.sum())
 

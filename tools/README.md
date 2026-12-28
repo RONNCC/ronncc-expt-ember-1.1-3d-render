@@ -8,7 +8,7 @@
 | [`local/`](local) | The same renders on a Linux machine, without Docker. `look.sh` makes large, clean pictures to judge |
 | [`walk/`](walk) | Packs the walk into one HTML file, and fetches pictures of it |
 | [`world/`](world) | Makes the files to open yourself: the HTML page, the Blender file and the `.glb` models |
-| [`measure/`](measure) | Compares pictures with the original. `score.py` gives the scores; most of the others were written for the flat version in [`rebuild/`](../rebuild) |
+| [`measure/`](measure) | Compares pictures with the original. `score.py` gives the scores; most of the others were written for the flat version in [`archive/rebuild/`](../archive/rebuild) |
 
 | File | What it does |
 |---|---|

@@ -3,6 +3,7 @@
 // Teal-slate sky, cool moon fill, warm sodium street rim: the legacy night palette, re-valued.
 
 import { WALKING } from './district/walking.js';
+import { PRESETS, below } from './quality.js';
 
 export const PAL = {
   bg: 0x0e161b,     // sky behind the skyline: the darkest value in frame
@@ -77,22 +78,32 @@ export function makeGovernor(level, order = ['low', 'medium', 'high']) {
   };
 }
 
-// The walk's own governor (walk-page.js), one ladder from best to cheapest. First the picture gives up the points nobody misses
-// (down to one per screen point), then lamps, then some sharpness, and the lamp's shadow only near the end.
-// On a rung the frame time is averaged over WINDOW frames. Slow: one down. Smooth for `wait` seconds: one up; if that turns out
-// too much, back down and wait four times as long before the next try, so it does not swing to and fro.
-export const RUNGS = [{ size: 1.5, lights: 'medium' }, { size: 1.25, lights: 'medium' }, { size: 1, lights: 'medium' }, { size: 1, lights: 'fewer' }, { size: 0.84, lights: 'fewer' }, { size: 0.7, lights: 'fewer' }, { size: 0.7, lights: 'low' }, { size: 0.55, lights: 'low' }];
-// The lens (walk-lens.js) is on at the rung a walk starts from and above; below it comes the same rung without, so it is the first to go.
-export function makeWalkGovernor({ most = 1.5, slow = 22, smooth = 18, window = 40, settle = 25, wait = 10 } = {}) {
-  const plain = RUNGS.filter((r, i) => r.size <= most || (i === RUNGS.length - 1)), top = 0, first = Math.max(0, plain.findIndex((r) => r.size <= 1.25));
-  const rungs = [...plain.slice(0, first + 1).map((r) => ({ ...r, lens: true })), ...plain.slice(first).map((r) => ({ ...r, lens: false }))];
-  let at = first, n = 0, sum = 0, rest = settle, good = 0, since = Infinity, hold = wait;
+// The walk's own governor (walk-page.js): one ladder from best to cheapest for each preset of quality.js. First the picture gives up
+// the points nobody misses (down to one per screen point), then the lens (bloom, focus, and with it four samples a point: the largest single step), then, unless the visitor chose the preset
+// (keep), what the next preset down does without and what can change while walking: discs in the wet ground, figures, facets, lamps.
+// Then some sharpness. On a rung the frame time is averaged over WINDOW frames. Slow: one down. Smooth for `wait` seconds: one up; if
+// that turns out too much, back down and wait four times as long before the next try, so it does not swing to and fro.
+const UNDER = [0.84, 0.7, 0.55]; // shares of the preset's smallest size
+export function rungsOf(preset, { most = 1.5, keep = false, area = 1.3 } = {}) {
+  const P = PRESETS[preset], large = Math.min(1, Math.sqrt(1.6 * P.px / (P.size.at(-1) ** 2 * area))), next = keep ? preset : below(preset), N = PRESETS[next], out = [];
+  const sizes = P.size.filter((s) => s <= most).map((s) => +(s * large).toFixed(2)); if (!sizes.length) sizes.push(most); // a very large window gets fewer points per screen point
+  const least = sizes.at(-1), own = { live: preset, lights: P.lights }, less = { live: next, lights: N.lights };
+  for (const size of sizes) out.push({ size, lens: P.lens, ...own });
+  if (P.lens) out.push({ size: least, lens: false, ...own });
+  if (next !== preset) out.push({ size: least, lens: false, ...less });
+  for (const k of UNDER) if (least * k >= 0.45) out.push({ size: +(least * k).toFixed(2), lens: false, ...less });
+  return out;
+}
+// area: millions of CSS points in the window. A walk starts one below the finest size, where there is one.
+export function makeWalkGovernor({ preset = 'medium', most = 1.5, area = 1.3, keep = false, slow = 22, smooth = 18, window = 40, settle = 25, wait = 10 } = {}) {
+  const rungs = rungsOf(preset, { most, keep, area }), top = 0;
+  let at = rungs[1].size < rungs[0].size && rungs[1].live === preset ? 1 : 0, n = 0, sum = 0, rest = settle, good = 0, since = Infinity, hold = wait;
   return {
     get now() { return rungs[at]; }, rungs,
     frame(ms) { // -> the rung to change to, or null
       if (ms > 250) { n = sum = 0; return null; } // a hitch or a hidden tab says nothing
       since += ms / 1000;
-      if (rest > 0) { rest--; return null; } // new lights are being compiled
+      if (rest > 0) { rest--; return null; } // the change itself is not what a frame costs
       n++; sum += ms; if (n < window) return null;
       const mean = sum / n; good = mean < smooth ? good + sum / 1000 : 0; n = sum = 0;
       if (mean > slow && at < rungs.length - 1) { at++; hold = since < 20 ? Math.min(hold * 4, 640) : hold; since = Infinity; }
@@ -122,12 +133,8 @@ function nightRoom(THREE) {
 
 export function createWalkLights(THREE, { scene, renderer, sites, casters = [], hemi, moon, street, quality = 'medium' }) {
   const group = new THREE.Group(); group.name = 'walk.lights'; scene.add(group);
-  let level = null, lamps = [];
-  const setQuality = (q) => {
-    const Q = QUALITY[q] ?? QUALITY.medium;
-    level = QUALITY[q] ? q : 'medium';
-    for (const l of lamps) { group.remove(l, l.target); l.shadow.dispose?.(); l.dispose(); }
-    lamps = Array.from({ length: Q.lamps }, (_, i) => {
+  let level = null, lamps = [], coming = null;
+  const lampsFor = (Q) => Array.from({ length: Q.lamps }, (_, i) => {
       const l = new THREE.SpotLight(WALKING ? FOOT.color : PAL.sodium, 0, LAMP_REACH, i || !Q.shadow ? (WALKING ? FOOT.angle : 1.35) : 1.12, 0.9, WALKING ? FOOT.decay : 1.8);
       l.name = `walk.lamp${i}`;
       if (i === 0 && Q.shadow) {
@@ -136,11 +143,44 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
         l.shadow.camera.near = 0.4; l.shadow.camera.far = 16;
         l.shadow.bias = -0.0008; l.shadow.normalBias = 0.03; l.shadow.radius = 4;
       }
-      group.add(l, l.target);
       return l;
     });
-    renderer.shadowMap.enabled = !!Q.shadow;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // without a lamp that casts one it costs nothing
+  const setQuality = (q) => {
+    coming = null; level = QUALITY[q] ? q : 'medium';
+    for (const l of lamps) { group.remove(l, l.target); l.shadow.dispose?.(); l.dispose(); }
+    lamps = lampsFor(QUALITY[level]); for (const l of lamps) group.add(l, l.target);
+  };
+  // Another number of lamps is another program for every lit material, and compiling them all at once stops the picture for a second.
+  // So they are made ready a few at a time, against a stand-in scene with the new lamps, while the old lamps go on shining; then swapped.
+  const prepare = (q) => {
+    if (!QUALITY[q] || q === level) { coming = null; return; } if (coming?.q === q) return;
+    const ghost = new THREE.Scene(), seen = new Set(), todo = [];
+    ghost.environment = scene.environment; ghost.environmentIntensity = scene.environmentIntensity; ghost.fog = scene.fog;
+    scene.traverseVisible((o) => { if (o.isLight && o.parent !== group) { const l = o.clone(false); if (l.shadow && !o.castShadow) l.castShadow = false; ghost.add(l); } });
+    for (const l of lampsFor(QUALITY[q])) ghost.add(l);
+    scene.traverse((o) => {
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+      for (const m of [].concat(o.material)) {
+        if (!m?.isMeshStandardMaterial && !m?.isMeshLambertMaterial && !m?.isMeshPhongMaterial) continue; // the others know no lamps
+        const key = [m.uuid, !!o.isInstancedMesh, !!o.instanceColor, !!o.isSkinnedMesh, o.receiveShadow, !!o.geometry.attributes.color, o.geometry.attributes.color?.itemSize, !!o.geometry.attributes.uv].join();
+        if (!seen.has(key)) { seen.add(key); todo.push([o, m]); }
+      }
+    });
+    coming = { q, ghost, todo, programs: new Set(), waited: 0 };
+  };
+  // One frame's share of that work. -> true when the new lamps have just been lit.
+  const step = (camera, budget = 5) => {
+    if (!coming) return false;
+    const { ghost, todo, programs } = coming, t0 = performance.now();
+    while (todo.length && performance.now() - t0 < budget) {
+      const [o, m] = todo.pop(), kids = o.children; o.children = [];
+      const dress = o.name.startsWith('district.'); if (dress) o.onBeforeRender(); // the ground hangs its textures on only while it is drawn (ground.js)
+      try { renderer.compile(o, camera, ghost); const p = renderer.properties.get(m).currentProgram; if (p) programs.add(p); } finally { if (dress) o.onAfterRender(); o.children = kids; }
+    }
+    if (todo.length) return false;
+    if (coming.waited++ < 600) for (const p of programs) if (p.isReady?.() === false) return false;
+    setQuality(coming.q); return true;
   };
   if (THREE.PMREMGenerator && QUALITY[quality]?.env !== false) {
     const gen = new THREE.PMREMGenerator(renderer), room = nightRoom(THREE);
@@ -159,8 +199,8 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
   const shade = { x: 0, z: 0 };
   return {
     group, shade, // shade: where the lamp with the shadow stands
-    get quality() { return level; },
-    setQuality,
+    get quality() { return level; }, get waiting() { return coming?.q ?? null; },
+    setQuality, prepare, step,
     update(pos) {
       nearestLamps(sites, pos.x, pos.z, lamps.length).forEach((s, i) => {
         const l = lamps[i];

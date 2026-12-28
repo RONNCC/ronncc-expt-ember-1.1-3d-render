@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { createPerson, thumbIn } from '../actors/people.js';
 import { WALKING } from './walking.js';
+import { LIVE } from '../quality.js';
 import { periodClothes } from './clothes-walk.js';
 
 const { sin, cos, sqrt, abs, min, max, floor, atan2, PI } = Math;
@@ -81,7 +82,7 @@ function localMaterial(pack, warm) { // the crowd's material plus the lamp light
   return m;
 }
 
-export function createLocalPeople(pack, { max: size = 16 } = {}) {
+export function createLocalPeople(pack, { max: room = 16 } = {}) {
   if (WALKING) periodClothes(pack);
   const group = new THREE.Group(); group.name = 'local_people';
   const materials = new Map();
@@ -184,11 +185,11 @@ export function createLocalPeople(pack, { max: size = 16 } = {}) {
         p.hips.copy(hips).sub(rest.hips); p.flush();
         p.group.position.set(x, y, z); p.group.quaternion.setFromAxisAngle(Y, atan2(yawS, yawC)); p.group.scale.setScalar(h / k); p.group.visible = true;
       },
-      lod(d) { p.lod(d * 1.5); }, // the full figure within about 8.5 m
+      lod(d) { p.lod(d * 1.5 / LIVE.near); }, // the full figure within about 8.5 m
       shade(on) { p.mesh.castShadow = on; },
       hide() { p.group.visible = false; },
     };
     return fig;
   }
-  return { group, size, plan, make };
+  return { group, get size() { return Math.min(room, LIVE.figures); }, plan, make };
 }

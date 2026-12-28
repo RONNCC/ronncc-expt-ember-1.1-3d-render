@@ -1,5 +1,5 @@
 // Pictures from a walker's eye in the real page. Usage: node qa/walk-look.mjs --spots qa/spots/tour.json --out out/look [--res 1280x720] [--file walk.html]
-// Each spot: { name, pos: [x, z], look: [x, y, z], eye: height above the ground (default: a walker's 1.65 m) } plus the file's t (world seconds) and optional "query" for the URL.
+// Each spot: { name, pos: [x, z], look: [x, y, z], eye: height above the ground (default: a walker's 1.65 m) } plus the file's t (world seconds) and optional "query" for the URL; a spot may have its own later t.
 import fs from 'node:fs';
 import path from 'node:path';
 import { openWalk } from './walk-browser.mjs';
@@ -15,6 +15,7 @@ for (const [i, s] of file.spots.entries()) {
   const r = await page.evaluate(async (s, t) => {
     window.__walk.place(...s.pos, s.look);
     if (s.eye) { const c = window.__camera, [x, y, z] = s.look; c.position.set(s.pos[0], s.eye, s.pos[1]); c.rotation.set(Math.atan2(y - s.eye, Math.hypot(x - s.pos[0], z - s.pos[1])), Math.atan2(s.pos[0] - x, s.pos[1] - z), 0, 'YXZ'); c.updateMatrixWorld(); } // from the air
+    if (s.t) for (let u = Math.max(t, s.t - 0.6); u < s.t; u += 0.1) window.__setTime(u); t = s.t ?? t; // a spot's own time (later than those before it): the last moments in steps, so that what swings is swinging
     window.__setTime(t); window.__setTime(t);
     const cv = document.querySelector('canvas'), url = cv.toDataURL('image/jpeg', 0.9), n = { ...window.__renderer.info.render }; // the last thing drawn, so the lens (walk-lens.js) is in it
     const sm = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }), c2 = sm.getContext('2d'); c2.drawImage(cv, 0, 0, 640, 360);
@@ -27,7 +28,7 @@ for (const [i, s] of file.spots.entries()) {
       by = [...v.by].sort((a, b) => b[1].n - a[1].n).slice(0, 6).map(([k, e]) => `${k} ${e.n}`).join(', ') + `; shadow map ${sh.n}`;
     } catch (e) { by = String(e.message); }
     return { url, light, plain: s.other, by, calls: n.calls, tris: n.triangles, feet: window.__walk.feet };
-  }, s, file.t ?? 10);
+  }, s, s.t ?? file.t ?? 10); // a spot may have its own time, to see things move
   const name = `${String(i + 1).padStart(2, '0')}-${s.name.replace(/[^\w]+/g, '-')}.jpg`;
   fs.writeFileSync(path.join(out, name), Buffer.from(r.url.split(',')[1], 'base64'));
   console.log(name, 'draws', r.calls, 'tris', r.tris, 'feet', r.feet.map((v) => v.toFixed(2)).join(' '), ((Date.now() - t0) / 1000).toFixed(1) + 's');

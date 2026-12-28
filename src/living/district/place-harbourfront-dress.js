@@ -1,3 +1,4 @@
+import { COAT } from './place-coats.js';
 // Walking only: what fills and wears the promenade. Everything goes into the place's own batches (no draw call of its own);
 // solids get colliders, and the way from the alley to the pier (test/place-harbourfront.test.mjs) keeps its 2 m.
 
@@ -16,11 +17,12 @@ export function dressQuay({ B, M, rnd, C, SW, box, post, pane, lamp, shine, halo
   // ---------- the ground: bands of setts divide the slab into bays, a slotted drain, ironwork, leaves ----------
   for (const x of [-10, 6, 22, 38, 54, 70]) slab(M.setts, 0x767d7e, x - 0.24, x + 0.24, -33.2, -20.4, G);
   slab(M.setts, 0x767d7e, -40, 80, -22.95, -22.6, G - 0.001);
-  { const z = -31.0, G = SW + 0.028; for (let x = -20; x < 80; x += 4) { flat(M.metal, 0x3a4143, x + 2, z, 3.96, 0.2, G + 0.001); for (let k = 0; k < 16; k++) flat(M.matte, 0x040606, x + 0.25 + k * 0.242, z, 0.07, 0.14, G + 0.004); } }
-  const cover = (x, z, r = 0.36) => { const G = SW + 0.03; B.add('disc', M.matte, 0x101415, x, G + 0.001, z, r * 2.16, r * 2.16, 1, 0, -Math.PI / 2); B.add('disc', M.metal, 0x4a5152, x, G + 0.004, z, r * 2, r * 2, 1, 0, -Math.PI / 2);
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j < 7) flat(M.matte, 0x2b3132, x + i * r * 0.36, z + j * r * 0.36, r * 0.2, r * 0.2, G + 0.007, (i + j) % 2 ? 0.78 : 0); for (const s of [-1, 1]) flat(M.matte, 0x030404, x + s * r * 0.8, z, 0.05, 0.03, G + 0.008); };
+  const iron = (fn) => (...a) => B.coated(COAT.plaster, () => fn(...a)); // rough: a smooth dark plate mirrored one neon sign and nothing else
+  iron(() => { const z = -31.0, G = SW + 0.028; for (let x = -20; x < 80; x += 4) { flat(M.matte, 0x3a4143, x + 2, z, 3.96, 0.2, G + 0.001); for (let k = 0; k < 16; k++) flat(M.matte, 0x040606, x + 0.25 + k * 0.242, z, 0.07, 0.14, G + 0.004); } })();
+  const cover = iron((x, z, r = 0.36) => { const G = SW + 0.03; B.add('disc', M.matte, 0x101415, x, G + 0.001, z, r * 2.16, r * 2.16, 1, 0, -Math.PI / 2); B.add('disc', M.matte, 0x353b3c, x, G + 0.004, z, r * 2, r * 2, 1, 0, -Math.PI / 2);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j < 7) flat(M.matte, 0x2b3132, x + i * r * 0.36, z + j * r * 0.36, r * 0.2, r * 0.2, G + 0.007, (i + j) % 2 ? 0.78 : 0); for (const s of [-1, 1]) flat(M.matte, 0x030404, x + s * r * 0.8, z, 0.05, 0.03, G + 0.008); });
   for (const [x, z] of [[33.4, -27.6], [16.2, -27.1], [-4.8, -27.6], [-19.6, -26.8], [44.4, -25.2], [60.2, -24.6], [73.6, -26.0]]) cover(x, z);
-  const lid = (x, z) => { const G = SW + 0.03; flat(M.matte, 0x0c1011, x, z, 0.64, 0.46, G + 0.001); flat(M.metal, 0x596062, x, z, 0.58, 0.4, G + 0.004); for (const s of [-1, 1]) flat(M.matte, 0x060808, x + s * 0.2, z, 0.06, 0.03, G + 0.007); };
+  const lid = iron((x, z) => { const G = SW + 0.03; flat(M.matte, 0x0c1011, x, z, 0.64, 0.46, G + 0.001); flat(M.matte, 0x3c4344, x, z, 0.58, 0.4, G + 0.004); for (const s of [-1, 1]) flat(M.matte, 0x060808, x + s * 0.2, z, 0.06, 0.03, G + 0.007); });
   for (const [x, z] of [[30.4, -28.9], [9.2, -28.4], [-16.4, -27.2], [51.0, -25.0], [66.0, -28.4]]) lid(x, z);
   const LEAF = [0x5a4a22, 0x6e5626, 0x3f4a24, 0x4a3218, 0x7a6430];
   for (const [x, z, R, n] of [[-7, -23.4, 2.6, 26], [-14.2, -24.4, 2.6, 26], [-22.4, -23.2, 2.4, 20], [-34, -23.6, 2.4, 18], [31.8, -23.4, 1.7, 16], [41.8, -26.4, 1.5, 9], [49.5, -26.4, 1.5, 9], [57.2, -26.4, 1.5, 9], [14, -32.9, 7, 14], [2, -31, 5, 12]])

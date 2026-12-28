@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { loadPeople, createPerson, poseWalk, umbrellaGeometry, UMBRELLA_R } from './actors/people.js';
 
 import { WALKING } from './district/walking.js';
+import { Swing, airAt, canopyShader, WIND } from './actors/cloth-wind.js';
+import { LIVE } from './quality.js';
 import { periodClothes } from './district/clothes-walk.js';
 
 const HERO_ID = 'ped_hero';
@@ -71,7 +73,7 @@ function spread(entries, props) {
   const n = entries.length; if (n > XS.length) { XS = new Float64Array(n * 2); YS = new Float64Array(n * 2); ZS = new Float64Array(n * 2); }
   const X = XS, Y = YS, Z = ZS; for (let i = 0; i < n; i++) { const p = entries[i].pos; X[i] = p.x; Y[i] = p.y; Z[i] = p.z; } // worked on side by side: far quicker to go through
   const door = (i) => { const p = entries[i].pos; p.x = X[i]; p.z = Z[i]; keepOutOfDoorway(p); X[i] = p.x; Z[i] = p.z; };
-  const one = VIEW_SEP, mixed = Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15), both = CANOPY_R * 2, most = Math.max(one, mixed, both);
+  const one = VIEW_SEP, mixed = Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15), both = CANOPY_R * 2 + (WALKING ? 0.07 : 0) /* on foot they swing */, most = Math.max(one, mixed, both);
   for (let pass = 0; pass < 24; pass++) {
     let moved = false;
     for (let i = 0; i < n; i++) {
@@ -143,8 +145,13 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   // the cloth lets a little lamp light through: a low glow in its own colour keeps the underside from going black in the live view
   const clothMat = new THREE.MeshStandardMaterial({ name: 'ped_umbrella', roughness: 0.5, side: THREE.DoubleSide });
   clothMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (gl_FrontFacing ? 0.02 : 0.16);'); };
+  const stickMat = new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }), lag = WALKING ? new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage) : null;
+  if (WALKING) { // cloth in the wind: actors/cloth-wind.js
+    clothMat.onBeforeCompile = (s) => canopyShader(s, { r: UMBRELLA_R, lag: true }); stickMat.onBeforeCompile = (s) => canopyShader(s, { r: UMBRELLA_R, lag: true, cloth: false });
+    clothMat.customProgramCacheKey = () => 'umbrella.cloth'; stickMat.customProgramCacheKey = () => 'umbrella.frame'; cloth.setAttribute('aLag', lag); frame.setAttribute('aLag', lag);
+  }
   const canopy = inst(cloth, 'ped_umbrella', clothMat);
-  const sticks = inst(frame, 'ped_umbrella_frame', new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }));
+  const sticks = inst(frame, 'ped_umbrella_frame', stickMat);
 
   if (WALKING) sticks.userData.noShadow = true; // ribs and shaft are finer than a point of the shadow map
 
@@ -204,12 +211,14 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   const slotOf = (i) => { if (!slots) return i; if (slots[i] < 0) { let s = 0; while (taken[s]) s++; taken[s] = true; slots[i] = s; peds[i].variant = -1; } return slots[i]; };
   const zero = new THREE.Matrix4().makeScale(0, 0, 0), local = new THREE.Matrix4(), out = new THREE.Matrix4(), vp = new THREE.Matrix4();
   const off = new THREE.Vector3(), rq = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), foot = new THREE.Vector3(), col = new THREE.Color();
+  const tilt = new THREE.Quaternion(), unturn = new THREE.Quaternion(), axis = new THREE.Vector3(), eye = { x: 0, y: 0, z: 0, r: 0.5 }; let lastT = 0; // walking only
   const frustum = new THREE.Frustum(), ball = new THREE.Sphere();
 
   // seek-safe: a pure function of tape time and the camera (which only decides who is worth drawing)
   function apply(t, camera) {
     const state = reader.at(t), bake = !!globalThis.__exportReady;
-    const live = [], props = []; turn++;
+    const live = [], props = []; turn++; const dt = WALKING && t > lastT && t - lastT < 0.4 ? t - lastT : 0; lastT = t;
+    if (WALKING && camera) { const c = camera.position; eye.x = c.x; eye.y = c.y - 1.5; eye.z = c.z; props.push(eye); } // nobody walks into the visitor's face
     for (const [id, st] of state) {
       if ((st.kind === 'prop' || String(id).startsWith('prop:')) && st.pos[1] < 1.5) {
         const isDoorCone = st.a[0] === 0 && st.pos[0] > 18.0 && st.pos[0] < 20.0 && st.pos[2] > 54.0 && st.pos[2] < 56.0;
@@ -236,16 +245,22 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
       const [phase, speed, umbrella, variantF] = st.a, g = p.group;
       g.position.copy(d.drawn); g.quaternion.fromArray(st.quat); g.updateMatrix();
       const dist = camera ? camera.position.distanceTo(d.drawn) : 5;
-      p.lod(bake ? 0 : dist);
+      p.lod(bake ? 0 : dist / LIVE.near);
       const hold = umbrella > 0.5 ? d.side : 0;
       const rise = walk ? (s, z, x) => {
         const at = (dz) => { foot.set(x, 0, z + dz).applyMatrix4(g.matrix); return groundAt(foot.x, foot.z); };
         return (Math.max(at(-0.05), at(0.13)) - d.drawn.y) / g.scale.y;
       } : null;
-      if (slots && dist > 25 && d.posed && (turn + i) % 2) { /* walking: far people move their limbs in every other frame */ } else { poseWalk(p, { phase, speed, t, hold, rise }); d.posed = true; }
+      if (slots && dist > 25 && d.posed && (turn + i) % 2) { /* walking: far people move their limbs in every other frame */ } else { let gust = 0; if (dt && dist < 14) { const w = WIND.uBw.value, a = airAt(d.drawn.x, d.drawn.z) / (Math.hypot(w.x, w.y) || 1); gust = a * (2 * (st.quat[0] * st.quat[2] + st.quat[3] * st.quat[1]) * w.x + (1 - 2 * (st.quat[0] ** 2 + st.quat[1] ** 2)) * w.y); }
+        poseWalk(p, { phase, speed, t, hold, rise, dt: dist < 14 ? dt : 0, gust }); d.posed = true; }
       if (hold) {
         const um = p.umbrella, v = ((Math.round(variantF) % UMBRELLA.length) + UMBRELLA.length) % UMBRELLA.length;
         if (d.variant !== v) { d.variant = v; canopy.setColorAt(slot, col.setHex(UMBRELLA[v])); canopy.instanceColor.needsUpdate = true; }
+        if (lag) { // the nearest swing about the hand; the rest only move in the shader
+          const sw = d.swing ??= new Swing(), s1 = Math.min(1, speed);
+          if (dist < 14) { sw.step(t, d.drawn.x, d.drawn.z, phase * p.cadence, s1); tilt.setFromAxisAngle(axis.set(sw.z, 0, -sw.x).normalize(), Math.hypot(sw.x, sw.z)); if (axis.lengthSq() > 0.5) um.quat.premultiply(unturn.copy(g.quaternion).invert().multiply(tilt).multiply(g.quaternion)); }
+          lag.setX(slot, dist < 14 ? sw.nod : 0);
+        }
         local.compose(um.pos, um.quat, sv.set(um.scale * d.size, um.scale, um.scale * d.size)); out.multiplyMatrices(g.matrix, local);
         sticks.setMatrixAt(slot, out); canopy.setMatrixAt(slot, out);
       } else { canopy.setMatrixAt(slot, zero); sticks.setMatrixAt(slot, zero); }
@@ -255,6 +270,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
     }
     if (slots) { while (taken.length && !taken[taken.length - 1]) taken.pop(); blobs.count = canopy.count = sticks.count = taken.length; }
     for (const m of [blobs, canopy, sticks]) m.instanceMatrix.needsUpdate = true;
+    if (lag) lag.needsUpdate = true;
   }
   for (const d of peds) canopy.setColorAt(d.i, col.setHex(UMBRELLA[0]));
   return { group, apply, count: peds.length, peds, pack };

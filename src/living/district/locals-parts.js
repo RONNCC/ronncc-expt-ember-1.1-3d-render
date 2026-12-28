@@ -3,6 +3,8 @@
 // lips and eyes, or a jacket with a collar and buttons, is one draw call (a factor may be above 1, e.g. eye whites).
 // Limbs hang from their joint at the origin down -y, +z is the front. Sizes are for a 1.68 m adult.
 
+import { WALKING } from './walking.js';
+
 export const SIZE = {
   thigh: 0.42, shin: 0.39, ankle: 0.075, hipX: 0.088, hip: 0.88, waist: 0.12, // hip joint height; waist pivot above the hips
   shoulderX: 0.165, shoulderY: 0.325, neck: 0.42, // on the chest, above the waist pivot
@@ -334,9 +336,9 @@ function bowl(THREE) { // rim radius 1 at the origin, 1 deep; bowls, woks and ba
   return m.build(THREE);
 }
 function canopy(THREE) { // open umbrella, apex at the origin: 8 bowed panels, dark underside, ribs
-  const m = new Mesher(), R = 0.54, H = 0.21, N = 24, S = 5;
-  const pt = (o) => (r, k) => { const u = 1 - r / S, a = (k / N) * Math.PI * 2, f = (k % 3) / 3, sag = Math.sin(f * Math.PI), q = R * u * (1 - 0.055 * sag * u); return [q * Math.sin(a), -H * u ** 1.9 + 0.018 * sag * u * u + o, q * Math.cos(a)]; };
-  m.grid(S, N, pt(0), { capB: [0, 0, 0], color: (r, k) => (k % 3 === 0 ? [0.72, 0.72, 0.72] : WHITE) });
+  const m = new Mesher(), R = 0.54, H = 0.21, Q = WALKING ? 6 : 3, N = 8 * Q, S = WALKING ? 8 : 5; // finer on foot: its cloth moves
+  const pt = (o) => (r, k) => { const u = 1 - r / S, a = (k / N) * Math.PI * 2, f = (k % Q) / Q, sag = Math.sin(f * Math.PI), q = R * u * (1 - 0.055 * sag * u); return [q * Math.sin(a), -H * u ** 1.9 + 0.018 * sag * u * u + o, q * Math.cos(a)]; };
+  m.grid(S, N, pt(0), { capB: [0, 0, 0], color: (r, k) => (k % Q === 0 && !WALKING ? [0.72, 0.72, 0.72] : WHITE) });
   m.grid(S, N, pt(-0.003), { capB: [0, -0.003, 0], flip: true, color: () => [0.5, 0.5, 0.5] });
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; m.tube([0, 0.35, 0.7, 1].map((u) => [R * u * Math.sin(a), -H * u ** 1.9 - 0.007, R * u * Math.cos(a)]), [0.0025, 0.0025, 0.0025, 0.002], 3, [0.25, 0.25, 0.25]); }
   m.tube([[0, 0.05, 0], [0, -0.02, 0]], [0.005, 0.007], 6, [0.2, 0.2, 0.2]);
