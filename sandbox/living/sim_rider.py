@@ -656,6 +656,9 @@ def apply(cfg, scene):
     head(col, root)
     cloth = jacket(col, root)
     strands = hair(col, root)
+    # Cycles' light tree is built anew every frame as the street moves past, and at some frames it left out part of the window
+    # lamp's light on her hair: the lock by her face went 13 % darker from frame 591 to 592.
+    scene.cycles.use_light_tree = False
     light(col, root)
     return {"clothSeconds": round(cloth, 1), "strands": strands, "lampsOff": unlit, "seconds": round(time.time() - t0, 1)}
 
