@@ -37,8 +37,6 @@ import mathutils  # noqa: E402
 sys.path.insert(0, HERE)
 import rain  # noqa: E402
 import setup_scene  # noqa: E402
-
-sys.path.insert(0, HERE)
 import look  # noqa: E402
 
 ROAD_GLOBS = ("*road*", "*asphalt*", "*street*", "*sidewalk*", "*pavement*", "*kerb*", "*curb*", "*zebra*", "*crossing*", "*ground*")
@@ -302,8 +300,9 @@ def mist_group(a):
     s.inputs["Scale"].default_value = (0.0045, 0.0028, 0.016)
     drift = N.ramp(N.noise(s.outputs[0], 1.0, 4.0), 0.34, 0.66, a["drift"][0], a["drift"][1])
     bank = m("MULTIPLY", m("MULTIPLY", m("MULTIPLY", L, m("SUBTRACT", 1.0, t0)), a["bank"]), m("MULTIPLY", mean_exp(hin, hp, a["bankHeight"]), drift))
-    # between the houses the rain itself fills the air, lit by the signs: a teal veil over everything a few metres off
-    street = m("MULTIPLY", m("MULTIPLY", L, a["street"]), N.ramp(p.outputs["Y"], -a["streetFrom"][1], -a["streetFrom"][0], 1.0, 0.0))
+    # between the houses the rain itself fills the air, lit by the signs: src/living/mist.js
+    thick = m("POWER", m("DIVIDE", m("MULTIPLY", L, mean_exp(ho, hp, a["streetHeight"])), a["street"]), a["streetPow"])
+    street = m("MULTIPLY", thick, N.ramp(p.outputs["Y"], -a["streetFrom"][1], -a["streetFrom"][0], 1.0, 0.0))
     air_all = m("ADD", air, street)
     fac = m("SUBTRACT", 1.0, m("EXPONENT", m("MULTIPLY", m("ADD", air_all, bank), -1.0)))
 
@@ -319,6 +318,11 @@ def mist_group(a):
     sock3 = {x.identifier: x for x in (*mix3.inputs, *mix3.outputs)}
     N.feed(sock3["Factor_Float"], m("DIVIDE", street, m("MAXIMUM", air_all, 1e-5)))
     sock3["A_Color"].default_value, sock3["B_Color"].default_value = (*a["air"], 1), (*a["streetAir"], 1)
+    mix4 = N.new("ShaderNodeMix", data_type="RGBA")
+    sock4 = {x.identifier: x for x in (*mix4.inputs, *mix4.outputs)}
+    N.feed(sock4["Factor_Float"], N.ramp(L, *a["streetTurn"]))
+    sock4["A_Color"].default_value, sock4["B_Color"].default_value = (*a["streetAir"], 1), (*a["streetFar"], 1)
+    N.feed(sock3["B_Color"], sock4["Result_Color"])
     N.feed(sock2["A_Color"], sock3["Result_Color"])
     N.feed(sock2["B_Color"], sock["Result_Color"])
     color = sock2["Result_Color"]
@@ -351,7 +355,8 @@ def mist_group(a):
 
 
 MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
-        "street": 0.006, "streetFrom": [0.0, 20.0], "streetAir": [0.022, 0.046, 0.050],  # three z: from the quay to the first houses
+        "street": 55.0, "streetPow": 1.6, "streetHeight": 18.0, "streetFrom": [0.0, 20.0],  # three z: from the quay to the first houses
+        "streetAir": [0.022, 0.046, 0.050], "streetFar": [0.046, 0.059, 0.084], "streetTurn": [20.0, 90.0],
         "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0],
         "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147]}
 

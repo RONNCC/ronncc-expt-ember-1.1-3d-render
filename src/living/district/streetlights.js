@@ -8,6 +8,8 @@
 // sits on every pole without touching that file. Halo size and pool opacity fade with
 // distance from the street centre, so far lamps read as dots and near ones as pools.
 
+import { buildOverhead } from './overhead.js';
+
 const SW = 0.15;              // sidewalk top, same as crossing.js
 const POLE_H = 5.05;          // globe centre height on a lamp pole (crossing.js)
 const HALO_R = 1.25;           // m, halo sprite half-size before distance fade
@@ -128,6 +130,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     road.name = 'road.breakup';
     group.add(road);
   }
+
+  group.add(buildOverhead(THREE));
 
   return {
     group,
