@@ -1,5 +1,7 @@
 # PIL lane restore report — `render_first10s.py` (2D first 10 s)
 
+The script is now `archive/render_first10s.py`.
+
 Restored 2026-12-15 into Docker volume `ember3d-restore` at `/restore/pil/`.
 
 ## Result

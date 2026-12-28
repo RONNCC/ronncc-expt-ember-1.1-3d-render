@@ -5,23 +5,31 @@
 Source: https://github.com/makehumancommunity/makehuman commit a8bc2d54ff0ac92e78ff71431b1023eda42bf482, folder
 makehuman/data (CC0 1.0). Bodies, eyes positions, skeleton and skin weights come from it; clothes, hair, shoes, bags and
 colours are made here. Every vertex carries: colour (sRGB bytes), uv.x = surface kind / 16 (see KIND), uv.y = tint channel
-(0 none, 0.5 trousers or skirt, 1 main garment).
+(0 none, 0.5 trousers or skirt, 1 main garment), a second uv for hair cards
+(hair.py) and, per extra face of a look, the shift of the vertex to that face (_F1, _F2: 0.1 mm).
+Clothes hang by Blender's cloth simulation on the body (geo.drape), are then thinned out and keep the fine normals.
+The film uses a second pack of the same people, src/living/assets/people-film.glb: same script, same simulation, thinned out
+four times less (PEOPLE_FINE=4). Only tools/local/export.mjs and src/living/export-gltf.mjs read it; the page never does.
 """
 import json
 import os
+import pickle
 import struct
 import subprocess
 import sys
+import time
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geo as G  # noqa: E402
+import hair as HR  # noqa: E402
 from body import BONES, NAMES, Base, Body, J  # noqa: E402
 
 COMMIT = "a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
 KIND = dict(skin=0, eye=1, hair=2, cloth=3, knit=4, denim=5, shiny=6, leather=7, sole=8, metal=9, quilt=10, lining=11, tights=12)
 ss, unit = G.smoothstep, G.unit
+FINE = float(os.environ.get("PEOPLE_FINE", 1))  # triangle targets of the near figures: 1 for the browser, 4 for the film's pack
 WHITE = (0.92, 0.92, 0.92)
 
 
@@ -29,9 +37,11 @@ class Person:
     def __init__(self, base, spec):
         self.s, self.B, self.parts = spec, Body(base, spec["body"]), []
         self.H = self.B.H
+        self.grp, self.shell, self.worn = None, None, []
+        self.faces = [Body(base, {**spec["body"], **v, "face": {**spec["body"].get("face", {}), **v.get("face", {})}}) for v in spec.get("faces", [])]
 
     # ---- collect parts ------------------------------------------------------------------------------------
-    def add(self, V, T, col, kind, tint=0.0, W=None, near=None, N=None, keep=None, far=1.0):
+    def add(self, V, T, col, kind, tint=0.0, W=None, near=None, N=None, keep=None, far=1.0, uv1=None, eye=None):
         """col: rgb or (n,3); W: weights, a bone name, or None (taken from the nearest skin); near: triangle target."""
         V, T = np.asarray(V, float), np.asarray(T, int) if isinstance(T, np.ndarray) else G.tris(T)
         col = np.broadcast_to(np.asarray(col, float), (len(V), 3)).copy()
@@ -43,16 +53,35 @@ class Person:
             W = w
         elif W is None:
             W = self.B.near.take(V, self.B.W)
+        near = near and int(near * FINE)
         if near and len(T) > near:
             t = G.Near(V)
             V2, T2 = G.decimate(V, T, near, keep)
-            col, kd, N, W = t.take(V2, col, 3), t.take(V2, kd, 1), unit(t.take(V2, N, 4)), t.take(V2, W, 3)
+            col, kd, N, W = t.take(V2, col, 3), t.take(V2, kd, 1), unit(t.take(V2, N, 2)), t.take(V2, W, 3)
             N2 = G.normals(V2, T2)
             bad = np.einsum("ij,ij->i", N, N2) < 0.2
             N[bad] = N2[bad]
             V, T = V2, T2
-        self.parts.append(dict(V=V, T=T, N=N, col=col, kind=kd, tint=np.full(len(V), float(tint)), W=W, far=far))
+        self.parts.append(dict(V=V, T=T, N=N, col=col, kind=kd, tint=np.full(len(V), float(tint)), W=W, far=far, grp=self.grp,
+                               uv1=np.zeros((len(V), 2)) if uv1 is None else uv1, F=self.shift(V, W, eye)))
         return self.parts[-1]
+
+    def shift(self, V, W, eye=None):
+        """Per extra face: how far each vertex moves. Only what hangs on the head moves; the neck joint stays."""
+        out, h = [], W[:, J["head"]]
+        for K in self.faces:
+            d = np.zeros_like(V)
+            m = h > 0.02
+            if eye:
+                (c, r), (c2, r2) = self.B.eye(eye), K.eye(eye)
+                off = self.B.rest["head"] - K.rest["head"]
+                d = c2 + off - c + (V - c) * (r2 / r - 1)
+            elif m.any():
+                if not hasattr(K, "D"):
+                    K.D = (K.V - K.rest["head"]) - (self.B.V - self.B.rest["head"])
+                d[m] = self.B.near.take(V[m], K.D, 3) * ss(0.05, 0.95, h[m])[:, None]
+            out.append(d)
+        return out
 
     # ---- body slices --------------------------------------------------------------------------------------
     def slice(self, y, arms=False):
@@ -151,53 +180,98 @@ class Person:
         S[:, J["hips"]] = 0.16
         return W * (1 - k[:, None]) + S * k[:, None]
 
-    def top(self, col, kind="cloth", ease=0.012, sleeve=0.012, cuff=1.0, hem=0.5, flare=0.0, waist=None, vneck=None, amp=0.004, seed=1,
-            tint=1.0, near=3000, smooth=14, neck=0.02, hood=False, long_from=0.72, slope=0.55, bare_arms=False, fold=(1, 1, 1)):
-        """Upper garment as one skin. hem: height as a share of stature; vneck: depth (m) of an open front."""
+    def hang(self, V, T, pin, slack, stiff=5.0, bend=0.35, gap=0.004, frames=26, **k):
+        """Cloth simulation over the body and whatever is worn already."""
+        bodies = [(self.B.V, self.B.T)] + self.worn
+        bv, bf = G.merge(bodies)
+        return G.drape(V, T, (bv, bf), pin, slack, frames, stiff, bend, gap=gap, **k)
+
+    def snug(self, V, m, d=0.007):
+        """Move some vertices onto the body, d away from it (waistbands, cuffs)."""
+        V = V.copy()
+        t = getattr(self, "_skin", None) or G.bvh(self.B.V, self.B.T)
+        self._skin = t
+        for i in np.nonzero(m)[0]:
+            q, n, _, _ = t.find_nearest(tuple(V[i]))
+            q, n = np.array(q), np.array(n)
+            o = V[i] - q
+            V[i] = q + unit(o if o @ n > 0 else n) * d
+        return V
+
+    def top(self, col, kind="cloth", ease=0.012, arms=(0.060, 0.051, 0.038), cuff=1.0, hem=0.5, flare=0.0, waist=None, vneck=None, slack=0.06, seed=1,
+            tint=1.0, near=3400, smooth=8, neck=0.02, hood=False, long_from=0.72, slope=0.55, bare_arms=False, band=None, stiff=5.0, bend=0.35, gap=0.004,
+            amp=0.0, shoulder=0.008, cinch=0.012, fall=26):
+        """Upper garment as one skin, then hung on the body. hem: height as a share of stature; vneck: depth (m) of an open front;
+        arms: sleeve radius at the upper arm, elbow and cuff for a stature of 1.7 m; band: the hem is held (tucked in or ribbed)."""
         B, H = self.B, self.H
         arm = B.arm("L") + B.arm("R")
-        off = ease * (1 - arm) + sleeve * arm
+        k = H / 1.7
+        off = ease * (1 - arm) + shoulder * arm
+        off = np.where(B.V[:, 1] > B.rest["uarmL"][1] - 0.03, np.minimum(off, shoulder), off)
         off = off * (1 - B.w("head", *["%s%s" % (q, s) for q in ("curlA", "curlB", "thumb") for s in "LR"]))
         parts = [(B.V + B.N * off[:, None], B.T)]
         parts.append(self.lathe(long_from * H, hem * H - 0.04, ease, flare, waist))
-        if sleeve > 0.008 and cuff > 0.6:
-            for s in "LR":  # a straight sleeve, wider than the forearm
-                E, W_ = B.rest["farm" + s], B.rest["hand" + s]
-                r = 0.026 * H + sleeve
-                parts.append(self.limb(E + (B.rest["uarm" + s] - E) * 0.25, W_, r * 1.12, r * 0.92, ext=(0, 0.03)))
+        if cuff > 0.3:
+            for s in "LR":
+                A, E, W_ = (B.rest[q + s] for q in ("uarm", "farm", "hand"))
+                parts.append(self.limb(A + (E - A) * 0.38, E, arms[0] * k, arms[1] * k))
+                if cuff > 0.6:
+                    parts.append(self.limb(E, W_, arms[1] * k, arms[2] * k, ext=(0.02, 0.02)))
         if hood:
             m = B.V[:, 1] > B.rest["neck"][1] - 0.03
             hv = B.V.copy()
-            hv[m] += B.N[m] * 0.026
+            hv[m] += B.N[m] * 0.024
             parts.append((hv, B.T))
-        V, T = G.remesh(parts, 0.0105 if H > 1.4 else 0.009)
+        V, T = G.remesh(parts, (0.0100 if hem > 0.42 else 0.0115) if H > 1.4 else 0.0085)
         T = G.outward(V, T)
         V = G.smooth(V, T, smooth)
         W = B.near.take(V, B.W)
-        legs = B.leg("L", W) + B.leg("R", W)
-        s = np.minimum(self.sleeve_cut(V, W, cuff), np.where(B.arm("L", W) + B.arm("R", W) > 0.4, 1.0, V[:, 1] - hem * H))
+        onarm = B.arm("L", W) + B.arm("R", W) > 0.4
+        cuts = [self.sleeve_cut(V, W, cuff), np.where(onarm, 1.0, V[:, 1] - hem * H)]
         if hood:
             ey, _ = B.eye("l")
-            face = np.sqrt((V[:, 0] / 0.074) ** 2 + ((V[:, 1] - ey[1] + 0.024) / 0.108) ** 2)
-            s = np.minimum(s, np.where((V[:, 2] > ey[2] - 0.075) & (V[:, 1] > B.rest["neck"][1]), (face - 1) * 0.08, 1.0))
+            face = np.sqrt((V[:, 0] / 0.070) ** 2 + ((V[:, 1] - ey[1] + 0.022) / 0.102) ** 2)
+            top_ = np.where((V[:, 2] > ey[2] - 0.075) & (V[:, 1] > B.rest["neck"][1]), (face - 1) * 0.08, 1.0)
         else:
-            s = np.minimum(s, self.neck_plane(V, neck, slope))
+            top_ = self.neck_plane(V, neck, slope)
+        cuts.append(top_)
         if vneck:
             n = B.rest["neck"]
             yv = n[1] - vneck
-            s = np.minimum(s, np.where((V[:, 2] > n[2] - 0.0) & (V[:, 1] > yv - 0.02), np.abs(V[:, 0]) - 0.42 * (V[:, 1] - yv), 1.0))
+            cuts.append(np.where((V[:, 2] > n[2] - 0.0) & (V[:, 1] > yv - 0.02), np.abs(V[:, 0]) - 0.42 * (V[:, 1] - yv), 1.0))
         if bare_arms:
-            for sd in "LR":
-                a = B.rest["uarm" + sd]
-                s = np.minimum(s, abs(a[0]) - 0.012 - np.abs(V[:, 0]))
-        V, T = G.clip(V, T, s)
+            cuts.append(np.min([np.abs(B.rest["uarm" + sd][0]) - 0.004 - np.abs(V[:, 0]) for sd in "LR"], axis=0))
+        V, T = G.clip(V, T, np.min(cuts, axis=0))
+        T = self.biggest(V, T)
+        V, T = G.compact(V, T)
         W = B.near.take(V, B.W)
-        V = self.folds(V, G.normals(V, T), W, amp, seed, *fold)
+        arm = B.arm("L", W) + B.arm("R", W)
+        pin = ss(0.022, 0.008, self.neck_plane(V, neck, slope)) if not hood else ss(B.rest["neck"][1] - 0.02, B.rest["neck"][1] + 0.02, V[:, 1])
+        if vneck:
+            n = B.rest["neck"]
+            pin = np.maximum(pin, (V[:, 2] > n[2]) * (V[:, 1] > n[1] - vneck - 0.02) * ss(0.018, 0.006, np.abs(V[:, 0]) - 0.42 * (V[:, 1] - n[1] + vneck)))
+        if cuff > 0.6:
+            pin = np.maximum(pin, ss(0.030, 0.016, self.sleeve_cut(V, W, cuff)) * (arm > 0.6))
+        low = (V[:, 1] < hem * H + 0.018) & (arm < 0.3)
+        if band:
+            V = self.snug(V, low, cinch)
+            pin = np.maximum(pin, low * 1.0)
+        if waist:  # the belt
+            pin = np.maximum(pin, 0.9 * ss(0.022, 0.012, np.abs(V[:, 1] - waist[0])) * (arm < 0.3))
+        V = self.hang(V, T, pin, slack, stiff, bend, gap, fall)
+        if band:  # cloth that piled up on the held hem crumples into itself: calm it down to soft pleats
+            u = ss(hem * H + 0.13, hem * H + 0.05, V[:, 1]) * (arm < 0.3)
+            V = V + (G.smooth(V, T, 16) - V) * (0.9 * u)[:, None]
+            if hem < 0.5:  # worn over the skirt or trousers, not in them
+                V = V + G.normals(V, T) * (0.011 * u)[:, None]
+        if amp:
+            V = self.folds(V, G.normals(V, T), W, amp, seed)
         V, T, lin = G.hem(V, T)
-        W = self.skirt_weights(V, B.near.take(V, B.W), 0.53 * H) if hem < 0.52 else B.near.take(V, B.W)
+        W = B.near.take(V, B.W)
+        W = self.skirt_weights(V, W, 0.53 * H) if hem < 0.52 else W
         if hem >= 0.44:  # a short hem hangs from the hips, not from the thighs
-            k = legs = B.leg("L", W) + B.leg("R", W)
-            W[:, J["hips"]] += k * 0.55
+            legs = B.leg("L", W) + B.leg("R", W)
+            W[:, J["hips"]] += legs * 0.55
             for q in ("thigh", "shin"):
                 for sd in "LR":
                     W[:, J[q + sd]] *= 0.45
@@ -209,36 +283,53 @@ class Person:
         c *= (1 - 0.55 * lin)[:, None]
         self.shell = G.bvh(V, T)  # later details sit on this
         self.shellW = (G.Near(V), W)
+        self.worn = self.worn + [(V, T)]
         kd = np.where(lin > 0.5, KIND["lining"], KIND[kind]).astype(float)
-        return self.add(V, T, c, kd, tint, W, near)
+        return self.add(V, T, c, kd, tint, W, near, keep=self.edges(V, T, lin))
+
+    def edges(self, V, T, lin):
+        """Hems keep their points when the cloth is thinned out, or they look chewed. The browser's few triangles are better spent on folds."""
+        if FINE <= 1:
+            return None
+        k = np.where(lin > 0, 0.8, 0.0)
+        k[np.unique(T[(lin[T] > 0).any(1)])] = 0.8
+        return k
 
     def onshell(self, V):
         return self.shellW[0].take(np.asarray(V, float), self.shellW[1], 4)
 
-    def trousers(self, col, kind="cloth", ease=0.012, hem_r=0.088, top=0.585, ankle=0.035, amp=0.005, seed=5, tint=0.5, near=1320, under=0.52):
+    def trousers(self, col, kind="cloth", ease=0.007, cut=(0.080, 0.066, 0.058), top=0.585, ankle=0.022, slack=0.06, seed=5, tint=0.5, near=1400, under=0.52, stiff=5.0,
+                 bend=0.35, amp=0.0):
+        """cut: leg radius at mid thigh, knee and hem for a stature of 1.7 m."""
         B, H = self.B, self.H
         off = ease * (1 - B.w("footL", "footR", "toeL", "toeR"))
         parts = [(B.V + B.N * off[:, None], B.T)]
+        k = H / 1.7
         for s in "LR":
-            a, k, f = (B.rest[q + s] for q in ("thigh", "shin", "foot"))
-            hr = hem_r * H / 1.7
-            parts.append(self.limb(a + (k - a) * 0.35 + (0, 0, 0.004), k, hr * 1.02, hr * 0.92))
-            end = np.array([f[0], 0.0, f[2] + 0.012])
-            parts.append(self.limb(k, end, hr * 0.92, hr, ext=(0.05, 0.03)))
-        V, T = G.remesh(parts, 0.0105 if H > 1.4 else 0.009)
+            a, kn, f = (B.rest[q + s] for q in ("thigh", "shin", "foot"))
+            parts.append(self.limb(a + (kn - a) * 0.40 + (0, 0, 0.004), kn, cut[0] * k, cut[1] * k))
+            end = np.array([f[0], 0.0, f[2] + 0.010])
+            parts.append(self.limb(kn, end, cut[1] * k, cut[2] * k, ext=(0.04, 0.03)))
+        V, T = G.remesh(parts, 0.0100 if H > 1.4 else 0.0085)
         T = G.outward(V, T)
-        V = G.smooth(V, T, 10)
+        V = G.smooth(V, T, 8)
         W = B.near.take(V, B.W)
         s = np.minimum(top * H - V[:, 1], V[:, 1] - ankle)
         s = np.where(B.arm("L", W) + B.arm("R", W) > 0.35, -1, s)
         V, T = G.clip(V, T, s)
         T = self.biggest(V, T)
         V, T = G.compact(V, T)
+        pin = ss(top * H - 0.030, top * H - 0.012, V[:, 1])
+        V = self.hang(V, T, pin, slack, stiff, bend)
+        V[:, 1] = np.maximum(V[:, 1], 0.012 + 0.004 * G.noise(V * 20, seed))
         W = B.near.take(V, B.W)
-        V = self.folds(V, G.normals(V, T), W, amp, seed, 0.4, 0, 1)
+        if amp:
+            V = self.folds(V, G.normals(V, T), W, amp, seed, 0.4, 0, 1)
         V = self.tuck(V, T, under)
         V, T, lin = G.hem(V, T, 0.004, 0.02)
+        self.worn = self.worn + [(V, T)]
         W = B.near.take(V, B.W)
+        self.shell, self.shellW = G.bvh(V, T), (G.Near(V), W.copy())
         for s_ in "LR":  # the cuff hangs from the shin and only nudges with the foot
             for q in ("foot", "toe"):
                 W[:, J["shin" + s_]] += W[:, J[q + s_]] * 0.85
@@ -266,9 +357,9 @@ class Person:
         c = np.bincount(lab[T[:, 0]])
         return T[lab[T[:, 0]] == c.argmax()]
 
-    def skirt(self, col, kind="cloth", top=0.6, hem=0.28, ease=0.012, flare=0.10, pleats=0, amp=0.006, seed=9, tint=0.5, near=900, under=0.52):
+    def skirt(self, col, kind="cloth", top=0.6, hem=0.28, ease=0.012, flare=0.10, pleats=0, slack=0.05, seed=9, tint=0.5, near=1500, under=0.52):
         H = self.H
-        V, T = self.lathe(top * H, hem * H, ease, flare, n=96, rows=26, drape=True)
+        V, T = self.lathe(top * H, hem * H, ease, flare, n=150, rows=54, drape=True)
         F = T[(np.ptp(V[T][:, :, 1], axis=1) > 1e-4)]  # no caps
         V, T = G.compact(V, F)
         a = np.arctan2(V[:, 0], V[:, 2])
@@ -278,10 +369,10 @@ class Person:
             u = (a / (2 * np.pi) * pleats) % 1
             wave = np.abs(u * 2 - 1) * 2 - 1
             V = V + r * (wave * (0.004 + 0.012 * dn))[:, None]
-        else:
-            V = V + r * (G.ridged(np.stack([np.sin(a) * 2.2, np.cos(a) * 2.2, dn * 0.7], 1), seed) * amp * (0.2 + dn) * 1.6)[:, None]
-        V = self.tuck(V, T, under, 0.030)
+        V = self.hang(V, T, ss(0.07, 0.03, dn), slack, 5.0, 0.8 if pleats else 0.35)
+        V = self.tuck(V, T, under, 0.022)
         V, T, lin = G.hem(V, T, 0.003, 0.03)
+        self.worn = self.worn + [(V, T)]
         W = self.skirt_weights(V, self.B.near.take(V, self.B.W), 0.54 * H)
         c = np.asarray(col, float) * np.ones((len(V), 3)) * (1 - 0.5 * lin)[:, None]
         return self.add(V, T, c, kind, tint, W, near)
@@ -355,10 +446,10 @@ class Person:
         for i, a in enumerate(A):
             u = abs(a - np.pi) / (np.pi - max(gap, 0))  # 0 back .. 1 front ends
             d = np.array([np.sin(a), 0, np.cos(a)])
-            z0 = zc + d[2] * (rz + 0.006)
-            c = np.array([d[0] * (rx + 0.006), nk[1] + 0.012 + base - slope * (z0 - nk[2]) * 0.9, z0])
+            z0 = zc + d[2] * (rz + 0.003)
+            c = np.array([d[0] * (rx + 0.003), nk[1] + 0.012 + base - slope * (z0 - nk[2]) * 0.9, z0])
             k = taper(u) if taper else (1, 1)
-            rings.append(np.array([c + d * o * k[0] + np.array([0, h * k[1], 0]) for o, h in profile]))
+            rings.append(np.array([c + d * o * k[0] + np.array([0, h * (k[2] if len(k) > 2 and h < 0.01 else k[1]), 0]) for o, h in profile]))
         V, F = G.loft(rings, close=True, cap=not full)
         if full:
             m_ = len(profile)
@@ -373,7 +464,7 @@ class Person:
 
     # ---- skin -------------------------------------------------------------------------------------------------
     def skin(self, tone, lip=(0.62, 0.33, 0.30), bare=("head", "hands"), open_neck=0.05, inner=None, short=False, legs_to=None, brow=(0.08, 0.06, 0.05),
-             brow_w=1.0, hair=(0.03, 0.025, 0.02), stubble=0.0, near=(3300, 600), age=0.0, socks=None, tights=None):
+             brow_w=1.0, stubble=0.0, near=(3300, 560), line=None, under=(0.05, 0.04, 0.035), dense=0.85, age=0.0, socks=None, tights=None):
         B, H, V = self.B, self.H, self.B.V
         W, nk = B.W, B.rest["neck"]
         tone = self.tone = np.array(tone, float)
@@ -412,9 +503,9 @@ class Person:
         near_ = (np.abs(V[:, 1] - my) < 0.008) & (np.abs(V[:, 0]) < 0.03) & (V[:, 2] > nose[2] - 0.05)  # close the lips
         dy = V[:, 1] - my
         V = V.copy()
-        V[:, 1] -= near_ * dy * 0.72 * (1 - np.abs(dy) / 0.008)
+        V[:, 1] -= near_ * dy * 0.86 * (1 - np.abs(dy) / 0.008)
         inside = (k[:, 0] > 0.2) & (np.abs(V[:, 1] - my) < 0.0009)
-        col[inside] *= 0.45
+        col[inside & (np.abs(V[:, 0]) < 0.016)] *= 0.55
         if stubble:
             w = (ss(my + 0.022, my + 0.012, V[:, 1]) * ss(nk[1] + 0.03, my - 0.03, V[:, 1]) * ss(mid[2] - 0.09, mid[2] - 0.05, V[:, 2]) * head * stubble)[:, None] * (1 - k)
             col = col * (1 - w) + tone * (0.62, 0.62, 0.66) * w
@@ -444,6 +535,20 @@ class Person:
                 col[m & lg], kind[m & lg] = socks[1], KIND["knit"]
         T = B.T[keep[B.T].all(1)]
         N = B.N
+        self.headtree = G.bvh(V, B.T[(head > 0.5)[B.T].all(1)])
+        self.mid, self.eyer, self.nose, self.my = mid, r, nose, my
+        ear = np.zeros(len(B.all))
+        for q in "lr":
+            D = np.linalg.norm(B.base.target(f"ears/{q}-ear-scale-incr"), axis=1)
+            ear = np.maximum(ear, D / D.max())
+        self.ear = ear = ss(0.12, 0.35, ear[B.idx])
+        if line:  # scalp seen between the roots, and the shadow of the hair on the skin
+            sc = HR.Scalp(self)
+            s_ = sc.line(V, line)
+            k_ = (np.where((head > 0.5) & (ear < 0.1) & (V[:, 1] > self.my - 0.03), ss(-0.003, 0.006, s_) * dense, 0))[:, None]
+            col = col * (1 - k_) + np.array(under) * k_
+            k_ = (np.where(head > 0.5, 0.20 * ss(-0.016, -0.002, s_) * (V[:, 1] > mid[1] - 0.01), 0))[:, None]
+            col = col * (1 - k_) + col * (0.62, 0.55, 0.52) * k_
         # the head with neck, the rest apart: each gets its own share of triangles
         hd = (head > 0.4) | (keep & (V[:, 1] > nk[1] - open_neck - 0.01) & (np.abs(V[:, 0]) < 0.13))
         lipz = V[(k[:, 0] > 0.3) & (np.abs(V[:, 0]) < 0.006), 2].max()
@@ -454,20 +559,24 @@ class Person:
         ht = hd[T].all(1)
         TH = T[ht & ~inner_mouth[T].all(1)]
         d_eye = np.minimum(np.linalg.norm(V - el, axis=1), np.linalg.norm(V - er, axis=1))
-        imp = np.clip(1.0 * np.exp(-(d_eye / 0.028) ** 2) + 1.0 * k[:, 0] + 0.7 * np.exp(-(np.linalg.norm(V - nose, axis=1) / 0.025) ** 2)
-                      + 0.3 * ss(mid[2] - 0.05, mid[2], V[:, 2]) * head, 0, 1)
+        front = ss(mid[2] - 0.085, mid[2] - 0.035, V[:, 2]) * head * ss(my - 0.055, my - 0.035, V[:, 1])
+        mouth = np.exp(-(np.hypot(V[:, 0] * 0.8, V[:, 1] - my) / 0.028) ** 2) * front
+        imp = np.max([0.42 * front, 0.60 * ear, 0.75 * mouth, 0.9 * k[:, 0], 0.95 * np.exp(-(d_eye / 0.024) ** 2), 0.7 * np.exp(-(np.linalg.norm(V - nose, axis=1) / 0.026) ** 2),
+                      0.18 * (V[:, 1] < my - 0.03), np.full(len(V), 0.05)], axis=0)
         for TT, n, imp_ in ((TH, near[0], imp), (T[~ht], near[1] * (1 if legs_to is None else 2.1), None)):
             if len(TT):
-                v, t, c, kd, nn, w, *im = G.compact(V, TT, col, kind, N, W, *([imp_] if imp_ is not None else []))
-                self.add(v, t, c, kd, 0, w, int(n), N=nn, keep=im[0] if im else None)
-        self.headtree = G.bvh(V, B.T[(head > 0.5)[B.T].all(1)])
-        self.mid, self.eyer, self.nose, self.my = mid, r, nose, my
-        for c in (el, er):
-            self.eyeball(c, r)
+                top_ = kind[TT].max(1)
+                for kv in np.unique(top_):  # one surface kind per piece: a blend of two kinds would pass through others
+                    t1 = TT[top_ == kv]
+                    c1 = np.where((kind != kv)[:, None], inner if inner is not None and kv == KIND["cloth"] else col, col)
+                    v, t, c, nn, w, *im = G.compact(V, t1, c1, N, W, *([imp_] if imp_ is not None else []))
+                    self.add(v, t, c, kv, 0, w, max(60, int(n * len(t1) / len(TT))), N=nn, keep=im[0] if im else None)
+        for c, q in ((el, "l"), (er, "r")):
+            self.eyeball(c, r, q)
         for sx, c in ((1, el), (-1, er)):  # noqa
             self.brow(c, sx, brow, brow_w)
 
-    def eyeball(self, c, r):
+    def eyeball(self, c, r, q):
         rings, cols = [], []
         r = r * 0.985
         look = unit([np.sign(c[0]) * -0.02, -0.03, 1])
@@ -482,27 +591,60 @@ class Person:
         T = G.tris(F)
         if np.dot(G.normals(V, T)[0], look) < 0:
             T = T[:, ::-1]
-        self.add(V, T, np.array(cols), "eye", 0, "head", far=0)
+        self.add(V, T, np.array(cols), "eye", 0, "head", far=0, eye=q)
 
     def brow(self, c, sx, col, wide):
-        P, H_ = [], []
-        for u in np.linspace(0, 1, 7):
-            x = c[0] + sx * (-0.0165 + 0.043 * u)
-            y = c[1] + self.eyer * 1.40 + 0.0042 * np.sin(np.pi * min(1, u * 1.25) * 0.8) - 0.004 * max(0, u - 0.6) / 0.4
-            h = 0.0037 * wide * (0.75 + 0.6 * u if u < 0.35 else 1.0 * (1 - u) ** 0.8 + 0.22)
-            row = []
-            for v in (1, 0, -1):
-                p, n = G.cast(self.headtree, (x, y + v * h, c[2] + 0.2), (0, 0, -1))
-                if p is None:
-                    return
-                row.append(p + n * np.sign(n[2]) * (0.0022 if v == 0 else 0.0004))
-            P.append(row)
-        V = np.array(P).reshape(-1, 3)
-        F = [(i * 3 + j, i * 3 + j + 1, (i + 1) * 3 + j + 1, (i + 1) * 3 + j) for i in range(6) for j in range(2)]
+        """Short hairs in small cards: upright by the nose, lying down towards the temple, thinning out at the tail."""
+        rng = np.random.default_rng(int(abs(c[1]) * 1e5) % 9999)
+        V, U, F, C, N = [], [], [], [], []
+        for i in range(19):
+            u = (i + 0.5) / 19
+            x = c[0] + sx * (-0.0175 + 0.043 * u)
+            y = c[1] + self.eyer * 1.16 + 0.0024 * np.sin(np.pi * min(1, u * 1.2) * 0.85) - 0.0045 * max(0, u - 0.62) / 0.38 + rng.normal(0, 0.0004)
+            h = 0.0054 * wide * (0.70 + 0.55 * u if u < 0.4 else 0.92 * (1 - u) ** 0.6 + 0.24)
+            lean = np.interp(u, [0, 0.3, 1], [0.25, 0.95, 1.45]) + rng.normal(0, 0.1)
+            d = np.array([sx * np.sin(lean), np.cos(lean)])
+            p2 = np.array([d[1], -d[0]]) * 0.0036
+            b = len(V)
+            card = rng.integers(0, 8)
+            for t in (-0.45, 0.55):
+                for s_ in (-1, 1):
+                    q = np.array([x, y]) + d * h * t + p2 * s_
+                    p, n = G.cast(self.headtree, (q[0], q[1], c[2] + 0.2), (0, 0, -1))
+                    if p is None:
+                        return
+                    n = n * np.sign(n[2])
+                    V.append(p + n * (0.0007 + 0.0012 * (t > 0)))
+                    N.append(n)
+                    U.append(((card + 0.5 + s_ * 0.40) / 8, 0.14 if t < 0 else 0.93))
+                    C.append(np.array(col) * rng.uniform(0.8, 1.3))
+            F.append((b, b + 1, b + 3, b + 2))
+        V = np.array(V)
         T = G.tris(F)
         if G.normals(V, T)[:, 2].mean() < 0:
             T = T[:, ::-1]
-        self.add(V, T, np.array(col) * 0.72 + np.array(self.tone) * 0.28, "hair", 0, "head", far=0.4)
+        self.add(V, T, np.array(C) * 0.72 + np.array(self.tone) * 0.28, "hair", 0, "head", far=0, uv1=np.array(U), N=np.array(N))
+
+    def hairdo(self, style, col, seed=2, near=430, **k):
+        """One haircut (several per look are allowed: groups h0, h1, ...); the first one also makes the far figure's hair."""
+        S = HR.Scalp(self)
+        i = getattr(self, "cuts", 0)
+        self.cuts = i + 1
+        old = dict(part="short", fringe="short", thin="crop", crop="crop").get(style, style)
+        if i == 0:
+            self.grp = "far"
+            self.hair(old, col, seed, near=900)
+        self.grp = "h%d" % i
+        vol = k.get("vol", 1.0)
+        V, T = HR.undercap(self, S, style, vol, near, seed)
+        if style != "thin":
+            self.add(V, T, np.array(col) * 0.55, "hair", 0, "head", near)
+        V, N, U, T, C = HR.cards(self, S, style, col, seed, **k)
+        W = np.zeros((len(V), len(NAMES)))
+        w = ss(S.chin - 0.01, S.chin - 0.13, V[:, 1]) * (0.75 if style in ("long", "bob") else 0.15)
+        W[:, J["head"]], W[:, J["chest"]] = 1 - w, w
+        self.add(V, T, C, "hair", 0, W, N=N, uv1=U)
+        self.grp = None
 
     # ---- hair -------------------------------------------------------------------------------------------------
     def hair(self, style="short", col=(0.035, 0.028, 0.025), seed=2, near=1150):
@@ -576,47 +718,6 @@ class Person:
         k = ss(chin + 0.02, chin - 0.12, V[:, 1])
         W[:, J["head"]], W[:, J["chest"]] = 1 - 0.8 * k, 0.8 * k
         self.add(V, T, c, "hair", 0, W, near)
-        if style not in ("perm", "bun"):
-            self.locks(G.bvh(V, T), col, style, zc, hz, chin, hh, front, seed)
-
-    def locks(self, tree, col, style, zc, hz, chin, hh, front, seed):
-        rng = np.random.default_rng(seed)
-        VV, FF, C = [], [], []
-        n = dict(bob=84, pony=84, short=74, crop=0, long=30)[style]
-        for i in range(n):
-            a = rng.uniform(-1.15, 1.15) if style in ("bob", "short") else rng.uniform(-1.3, 1.3)
-            q0 = front + (0.03 if style == 'bob' else 0.05) + rng.uniform(0, 0.09) - 0.1 * abs(a) ** 2
-            L = dict(bob=0.16, pony=0.20, short=0.16, long=0.13)[style] * rng.uniform(0.7, 1.15)
-            sway = rng.uniform(-0.12, 0.12) + (0.18 if style == "short" else 0.05)
-            pts = []
-            for u in np.linspace(0, 1, 5):
-                aa = a + sway * u
-                d = np.array([np.sin(aa), 0, np.cos(aa)])
-                y = chin + (q0 - L * u) * hh
-                o = np.array([0, y, zc])
-                p, _ = G.cast(tree, o + d * 0.3, -d)
-                p2, _ = G.cast(self.headtree, o + d * 0.3, -d)
-                r = max([np.linalg.norm(p - o) - 0.0035 + 0.0055 * min(1, u * 2.5) if p is not None else 0, np.linalg.norm(p2 - o) + 0.004 + 0.003 * np.sin(np.pi * u) if p2 is not None else 0])
-                if r == 0:
-                    break
-                pts.append((o + d * r, d, u))
-            if len(pts) < 5:
-                continue
-            w0 = rng.uniform(0.0028, 0.0058)
-            b = len(VV)
-            sh = rng.uniform(0.75, 1.3)
-            for p, d, u in pts:
-                x = unit(np.cross((0, 1, 0), d))
-                w = w0 * (1 - u ** 2.2) * min(1, 0.25 + 2 * u) + 0.0004
-                VV += [p - x * w - d * 0.0008, p + x * w + d * 0.0008]
-                C += [np.array(col) * sh] * 2
-            FF += [(b + i_ * 2, b + i_ * 2 + 1, b + i_ * 2 + 3, b + i_ * 2 + 2) for i_ in range(4)]
-        if VV:
-            V = np.array(VV)
-            T = G.tris(FF)
-            if np.einsum("ij,ij->i", G.normals(V, T), V - (0, chin + 0.6 * hh, zc)).mean() < 0:
-                T = T[:, ::-1]
-            self.add(V, T, np.array(C), "hair", 0, "head", far=0)
 
     # ---- shoes, bags ----------------------------------------------------------------------------------------------
     def shoes(self, col=(0.07, 0.055, 0.05), kind="leather", style="oxford", sole=(0.05, 0.045, 0.045)):
@@ -730,10 +831,12 @@ class Person:
             self.add(V, G.outward(V, G.tris(F)), np.array(col) * 0.7, "leather", 0, W * (1 - u) + S * u, far=0.5)
 
     # ---- output -----------------------------------------------------------------------------------------------------
-    def pack(self, target=None):
+    def pack(self, target=None, grp=None):
         ps = []
         for p in self.parts:
             q = p
+            if p["grp"] != grp and not (target and p["grp"] == "far"):
+                continue
             if target:
                 if p["far"] == 0:
                     continue
@@ -741,14 +844,15 @@ class Person:
                 if len(p["T"]) > n:
                     V, T = G.decimate(p["V"], p["T"], n)
                     t = G.Near(p["V"])
-                    q = dict(V=V, T=T, N=unit(t.take(V, p["N"], 3)), col=t.take(V, p["col"], 3), kind=t.take(V, p["kind"], 1), tint=t.take(V, p["tint"], 1), W=t.take(V, p["W"], 2))
+                    q = dict(V=V, T=T, N=unit(t.take(V, p["N"], 3)), col=t.take(V, p["col"], 3), kind=t.take(V, p["kind"], 1), tint=t.take(V, p["tint"], 1), W=t.take(V, p["W"], 2), uv1=np.zeros((len(V), 2)), F=[])
             ps.append(q)
         o, T = 0, []
         for q in ps:
             T.append(q["T"] + o)
             o += len(q["V"])
-        A = {k: np.concatenate([q[k] for q in ps]) for k in ("V", "N", "col", "kind", "tint", "W")}
+        A = {k: np.concatenate([q[k] for q in ps]) for k in ("V", "N", "col", "kind", "tint", "W", "uv1")}
         A["T"] = np.concatenate(T)
+        A["F"] = [] if target else [np.concatenate([q["F"][i] for q in ps]) for i in range(len(self.faces))]
         return A
 
 
@@ -793,6 +897,11 @@ class Glb:
                   NORMAL=self.put(n, 5120, "VEC3", True, stride=4), COLOR_0=self.put(col, 5121, "VEC4", True, stride=4),
                   TEXCOORD_0=self.put(uv, 5121, "VEC2", True, stride=4),
                   JOINTS_0=self.put(ji.astype("u1"), 5121, "VEC4", stride=4), WEIGHTS_0=self.put(wi.astype("u1"), 5121, "VEC4", True, stride=4))
+        if A["uv1"].any():
+            at["TEXCOORD_1"] = self.put(np.concatenate([np.round(np.clip(A["uv1"], 0, 1) * 255), np.zeros((len(q), 2))], 1).astype("u1"), 5121, "VEC2", True, stride=4)
+        for i, d in enumerate(A["F"]):
+            d = np.round(d * 1e4).astype("<i2")  # tenths of a millimetre: small numbers pack well
+            at["_F%d" % (i + 1)] = self.put(np.concatenate([d, np.zeros((len(q), 1), "<i2")], 1), 5122, "VEC3", True, stride=8)
         ix = self.put(A["T"].astype("<u2").ravel(), 5123, "SCALAR", target=34963)
         self.j["meshes"].append(dict(name=name, primitives=[dict(attributes=at, indices=ix, material=0)]))
         self.j["nodes"].append(dict(name=name, mesh=len(self.j["meshes"]) - 1, scale=[SC] * 3))
@@ -810,24 +919,51 @@ class Glb:
             f.write(struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(self.bin), 0x004E4942) + bytes(self.bin))
 
 
-def main():
-    clone, out = sys.argv[1:3]
-    only = sys.argv[3].split(",") if len(sys.argv) > 3 else None
+def one(clone, name, dst):
+    """Build one look and keep its arrays, so looks can be built side by side and rebuilt one at a time."""
     from looks import LOOKS
-    base = Base(os.path.join(clone, "makehuman/data"))
+    spec = next(l for l in LOOKS if l["name"] == name)
+    P = Person(Base(os.path.join(clone, "makehuman/data")), spec)
+    spec["dress"](P)
+    n = getattr(P, "cuts", 0)
+    ms = [(name + "_near", P.pack()), (name + "_far", P.pack(spec.get("far", 0.14)))] + [(f"{name}_h{i}", P.pack(grp="h%d" % i)) for i in range(n)]
+    tr = [len(m["T"]) for _, m in ms]
+    meta = dict(name=name, height=round(P.H, 4), rest=[[round(float(x), 5) for x in P.B.rest[b]] for b in NAMES], tris=tr[:2], hairs=n, faces=1 + len(P.faces), **spec.get("meta", {}))
+    with open(dst, "wb") as f:
+        pickle.dump((ms, meta), f)
+    if os.environ.get("PARTS"):
+        print([(p["grp"] or "", int(p["kind"][0]), len(p["T"])) for p in P.parts if len(p["T"]) > 60], flush=True)
+    print(name, "H %.2f" % P.H, "near", tr[0], "hair", tr[2:], "far", tr[1], flush=True)
+
+
+def main():
+    """build_people.py <clone> <out.glb> [looks to build, default all] [jobs]; looks not named are taken from <out>.parts/."""
+    clone, out = sys.argv[1:3]
+    if out.endswith(".pkl"):
+        return one(clone, sys.argv[3], out)
+    from looks import LOOKS
+    names = [l["name"] for l in LOOKS]
+    todo = [] if sys.argv[3:4] == ["none"] else sys.argv[3].split(",") if len(sys.argv) > 3 and sys.argv[3] != "all" else list(names)
+    jobs = int(sys.argv[4]) if len(sys.argv) > 4 else 2
+    os.makedirs(out + ".parts", exist_ok=True)
+    pk = lambda n: os.path.join(out + ".parts", n + ".pkl")
+    run = []
+    while todo or run:
+        while todo and len(run) < jobs:
+            n = todo.pop(0)
+            if os.path.exists(pk(n)):
+                os.remove(pk(n))
+            run.append((n, subprocess.Popen([sys.executable, os.path.abspath(__file__), clone, pk(n), n])))
+        run = [(n, p) for n, p in run if p.poll() is None]
+        time.sleep(0.2)
     g, meta = Glb(), []
-    for spec in LOOKS:
-        if only and spec["name"] not in only:
-            continue
-        P = Person(base, spec)
-        spec["dress"](P)
-        near, far = P.pack(), P.pack(spec.get("far", 0.15))
-        g.mesh(spec["name"] + "_near", near)
-        g.mesh(spec["name"] + "_far", far)
-        meta.append(dict(name=spec["name"], height=round(P.H, 4), rest=[[round(float(x), 5) for x in P.B.rest[b]] for b in NAMES],
-                         tris=[len(near["T"]), len(far["T"])], **spec.get("meta", {})))
-        print(spec["name"], "H %.2f" % P.H, "near", len(near["T"]), len(near["V"]), "far", len(far["T"]), flush=True)
-    g.write(out, dict(bones=[[n, p] for n, p in BONES], looks=meta, kinds=KIND, source="makehumancommunity/makehuman@" + COMMIT))
+    for n in names:
+        if os.path.exists(pk(n)):
+            ms, m = pickle.load(open(pk(n), "rb"))
+            for nm, A in ms:
+                g.mesh(nm, A)
+            meta.append(m)
+    g.write(out, dict(bones=[[n, p] for n, p in BONES], looks=meta, kinds=KIND, faceScale=3.2767, source="makehumancommunity/makehuman@" + COMMIT))
     print(out, os.path.getsize(out))
 
 

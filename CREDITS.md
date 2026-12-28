@@ -16,7 +16,10 @@ replace the Kenney car kit models (CC0) used before. Lettering is Blender's buil
   Licence of those assets: **CC0 1.0** (`LICENSE.ASSETS.md` there). Copyright 2014-2021 Data Collection AB, Joel Palmius, Jonas
   Hauquier and the MakeHuman authors. No MakeHuman program code (AGPL) is used or copied: the readers in
   `tools/assets/people/body.py` are our own.
-- Clothes, hair, shoes, bags, colours, umbrellas and all motion are made by our own scripts: `tools/assets/people/`,
-  `src/living/actors/people.js`.
-- Rebuild: `~/.cache/ember-local/py/bin/python tools/assets/people/build_people.py <makehuman clone> /tmp/people.glb` and then
+- Clothes (hung with Blender's cloth simulation), hair cards, shoes, bags, colours, umbrellas and all motion are made by our own
+  scripts: `tools/assets/people/`, `src/living/actors/people.js`. The extra faces mix the same CC0 targets.
+- `src/living/assets/people-film.glb` is the same people from the same script and the same cloth simulation, thinned out four times less
+  (`PEOPLE_FINE=4` in front of the command below). Only the film export reads it; the page loads `people.glb`.
+- Rebuild: `~/.cache/ember-local/py/bin/python tools/assets/people/build_people.py <makehuman clone> /tmp/people.glb all 3`
+  (last number: looks built side by side; `trench,office` instead of `all` rebuilds those only) and then
   `node tools/assets/people/pack.mjs /tmp/people.glb src/living/assets/people.glb`.

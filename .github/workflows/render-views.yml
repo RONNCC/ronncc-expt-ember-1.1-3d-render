@@ -4,7 +4,7 @@ name: render-views
 #   score  the four check frames, 480x240 and noisy, exactly as tools/climb.sh renders them. Only for the scores.
 #          arm64, like the Mac that wrote the baseline in docs/climb-log.tsv.
 #   view   the four opening shots and four free cameras at 1280x640, denoised (tools/ci/good.env). These are for looking at.
-# Every job uses a free standard runner and is held to 2 CPUs.
+# Every job uses a free standard runner. The score job is held to 2 CPUs, like tools/climb.sh; the views use all 4.
 
 on:
   push:
@@ -15,6 +15,8 @@ on:
       - 'sandbox/blender/**'
       - 'sandbox/pil/**'
       - 'tools/ci/**'
+      - '!tools/ci/film*' # these and fetch* change no picture here
+      - '!tools/ci/fetch*'
       - 'tools/local/**'
       - 'tools/images.sh'
       - 'tools/label.py'
@@ -100,7 +102,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/good-setup
       # 4 samples and one frame a view: many branches render at once, and all share the free limit of 20 jobs
-      - run: taskset -c 0,2 tools/ci/render-good.sh out/views ${{ matrix.views }}
+      - run: tools/ci/render-good.sh out/views ${{ matrix.views }}
         env: { SAMPLES: 4 }
       - uses: actions/upload-artifact@v4
         with:
@@ -119,7 +121,7 @@ jobs:
         id: images
         with:
           path: ~/pil.tar.zst
-          key: images-pil-v1-${{ hashFiles('sandbox/pil/*', 'render_first10s.py') }}
+          key: images-pil-v1-${{ hashFiles('sandbox/pil/*', 'archive/render_first10s.py') }}
       - run: zstd -dc ~/pil.tar.zst | docker load
         if: steps.images.outputs.cache-hit == 'true'
       - run: tools/images.sh pil && docker save ember3d-pil | zstd -T0 -3 -o ~/pil.tar.zst

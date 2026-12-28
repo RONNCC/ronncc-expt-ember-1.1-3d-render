@@ -1,4 +1,4 @@
-> Archived handoff notes. Partly out of date. The current worklist is [../RESUME.md](../RESUME.md).
+> Archived handoff notes. Partly out of date, with the paths of that time. The current worklist is [RESUME.md](../../RESUME.md).
 
 # RESUME — handoff for a fresh agent
 
@@ -12,7 +12,7 @@ Written 2026-12-15 against `main` @ 4d7fed2. Paths marked **(pending)** were not
 Each shot is a camera filming that world. Flat per-shot drawings, or a 3D backdrop pasted into a 2D
 frame, are not what is wanted.
 
-The film to match: [`reference/original-gold-video.mp4`](../reference/original-gold-video.mp4) (1280x640, 30 fps,
+The film to match: [`reference/original-gold-video.mp4`](../../reference/original-gold-video.mp4) (1280x640, 30 fps,
 122.8 s, with sound). Current scope: its first 20 seconds, which are:
 
 | Frames | Shot |

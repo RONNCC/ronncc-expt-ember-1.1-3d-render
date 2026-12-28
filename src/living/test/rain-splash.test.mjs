@@ -19,7 +19,7 @@ test('an impact is a pure function of cell, slot and time, and lighter rain keep
   let some = 0, many = 0;
   for (let i = -20; i < 20; i++) for (let j = -20; j < 20; j++) for (let k = 0; k < RAIN.slots; k++) {
     const a = impact(i, j, k, 9.7, 0.3, []), b = impact(i, j, k, 9.7, 0.9, []);
-    if (a) { some++; assert.deepEqual(a, b); }
+    if (a) { some++; assert.deepEqual(a.slice(0, 5), b.slice(0, 5)); assert.ok(a[5] >= b[5] && a[5] < 1); }
     if (b) { many++; assert.ok(b[0] >= i * RAIN.cell && b[0] < (i + 1) * RAIN.cell && b[2] >= 0 && b[2] < RAIN.period); }
   }
   assert.ok(some / all > 0.26 && some / all < 0.34 && many / all > 0.86 && many / all < 0.94);
@@ -30,15 +30,15 @@ test('seek-safe, denser in heavier rain, nothing without rain', () => {
   shot(eye(50, 4, 30, 60, 0, 40), 3);
   const b = shot(walk, 12);
   assert.deepEqual(a, b);
-  assert.ok(a.rings > 50 && a.n > 1000 && a.n < 12000, `${a.rings} rings ${a.n} quads`);
-  assert.ok(shot(walk, 12, 0.2).n < a.n / 2);
+  assert.ok(a.rings > 20 && a.n > 100 && a.n < 4000, `${a.rings} rings ${a.n} quads`);
+  assert.ok(shot(walk, 12, 0.2).rings < a.rings / 2);
   assert.equal(shot(walk, 12, 0).rings, 0);
 });
 
 test('nothing lands under a roof, an umbrella or a car, or on the water', () => {
   const state = new Map([['c', { kind: 'car', pos: [16, 0, 30], quat: [0, 0, 0, 1], a: [0, 0, 0, 0] }], ['p', { kind: 'ped', pos: [18, 0, 28], quat: [0, 0, 0, 1], a: [0, 0, 1, 0] }]]);
   const { ring, rings } = shot(eye(17, 7, 29, 17, 0, 29.1), 12, 1, state);
-  assert.ok(rings > 100);
+  assert.ok(rings > 40);
   for (let i = 0; i < rings; i++) {
     const [x, y, z] = ring.subarray(i * 8, i * 8 + 3);
     assert.equal(coverAt(cover, x, z), 0);
@@ -64,7 +64,15 @@ test('beads sit on the umbrella cloth and drips fall from its rim', () => {
   const own = createSplashes(THREE, d, cover), cam = eye(14, 6, 32, 14, 0, 32.01); scene.add(own.group);
   own.apply(null, 12, cam, 0, 1); // no rain: only what is on the cloth
   const n = own.buffers.n;
-  assert.ok(n > 100 && n < 400, `${n}`);
+  assert.ok(n > 30 && n < 120, `${n}`);
   let on = 0; for (let i = 0; i < n; i++) on += Math.hypot(own.buffers.pos[i * 3] - 14, own.buffers.pos[i * 3 + 2] - 32) < 0.56;
   assert.equal(on, n);
+});
+
+test('few splashes can be picked out, and their rings are of many sizes', () => {
+  const a = shot(eye(17, 1.65, 29, 17, 0, 31), 12, 1), full = Object.assign({}, RAIN);
+  const r = []; for (let i = 0; i < a.rings; i++) r.push(a.ring[i * 8 + 3]);
+  assert.ok(r.length > 20 && Math.max(...r) > 0.07 && Math.max(...a.ring.filter((_, i) => i % 8 === 4)) <= RAIN.ring + 1e-6, `${r.length} ${Math.max(...r)}`);
+  RAIN.show = 1;
+  try { assert.ok(a.n < 0.2 * shot(eye(17, 1.65, 29, 17, 0, 31), 12, 1).n); } finally { RAIN.show = full.show; }
 });

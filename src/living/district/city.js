@@ -222,7 +222,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   const [wx] = survey(567, 390, shoreZ); lights.push([wx - 9, shoreZ - 1, 9, [255, 60, 50], 0.1], [wx + 9, shoreZ - 1, 9, [255, 60, 50], 0.1]);   // the wheel
   const [rx] = survey(501, 410, shoreZ); B.prism(L.red, roof, B.rect(rx, shoreZ - 6, 7, 0.5), 4.5, 10);
   B.flush(group);
-  return { lights, supertall: [S.x, S.h, sz], braced: [K.x, K.h, kz], material: F };
+  return { lights, supertall: [S.x, S.h, sz], braced: [K.x, K.h, kz], material: F, glow: L, faces };
 }
 
 // ---------- hills: one height field, ridge lines at their surveyed bearings and distances ----------
