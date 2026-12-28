@@ -1,0 +1,285 @@
+// Night market along the day row: a line of stalls z 75.4..77.6 (tables, canopies, bulbs, goods in piles, a seller
+// each), a lane behind them (z 77.6..79.6) to the shopfronts, and the dressing of those fronts.
+import { SW, text } from './place-tramstreet-kit.js';
+
+const WOOD = 0x5a4430, DARK = 0x2a2018, IRON = 0x24292c, PAPER = 0xd8c9a4, CREAM = 0xd9ccb0, STEEL = 0x9aa2a4;
+const CLOTHS = [0x3f7f78, 0xb8863c, 0x355a86, 0x8c4638, 0xcdbb94, 0x5d7f4e, 0x77506e, 0xc9a35a, 0x4c8b9a, 0xa7a38f];
+const SHIRTS = [0xd6d2c4, 0x5a7d92, 0x9aa88a, 0xb99a62, 0x39505c, 0x7b5a4a];
+const look = (coat, pants, more = {}) => ({ coat, pants, ...more });
+
+// Stall frame. Local frame: origin on the pavement at the customer edge, +z away from the customer, x along the row.
+function frame(K, w, { canopy = [0x4a7466, 0xcfc3a4], sign, lit = false, depth = 2.2, table = 1.0, h = 2.3, back = null, apron = 0x3a4a44, bulbs = 2, color, power = 1 } = {}) {
+  const hw = w / 2, sag = K.jit(0.04);
+  for (const x of [-hw + 0.06, hw - 0.06]) { K.rod(WOOD, [x, 0, 0.02], [x, h + 0.02, 0.02], 0.03); K.rod(WOOD, [x, 0, depth - 0.1], [x, h + 0.42, depth - 0.1], 0.03); K.rod(WOOD, [x, h, 0], [x, h + 0.42, depth], 0.022); }
+  K.rod(WOOD, [-hw, h - 0.02, 0.02], [hw, h - 0.02, 0.02], 0.022); K.rod(WOOD, [-hw, h + 0.4, depth - 0.1], [hw, h + 0.4, depth - 0.1], 0.022);
+  const n = Math.max(4, Math.round(w / 0.32));
+  const roof = (u, v) => [(u - 0.5) * (w + 0.36), h + 0.03 + 0.42 * v - Math.sin(v * Math.PI) * (0.07 + sag) - Math.abs(Math.sin(u * Math.PI * 2)) * 0.03 * Math.sin(v * Math.PI), -0.62 + v * (depth + 0.72)];
+  K.cloth(canopy[0], roof, n, 3, { stripe: canopy[1], glow: 0.03 });
+  K.cloth(canopy[0], (u, v) => [(u - 0.5) * (w + 0.36), h + 0.03 - v * (0.2 + 0.05 * Math.sin(u * n * Math.PI) ** 2), -0.62 - 0.02 * v], n, 1, { stripe: canopy[1], glow: 0.03 }); // valance
+  if (back !== null) K.cloth(back, (u, v) => [(u - 0.5) * (w - 0.1) , 0.1 + v * (h + 0.25), depth - 0.12 + Math.sin(u * 17) * 0.03], 8, 3);
+  if (table) {
+    K.box(WOOD, 0, 0.78, table / 2, w - 0.16, 0.05, table);
+    K.cloth(apron, (u, v) => [(u - 0.5) * (w - 0.16), 0.78 - v * 0.62, -0.01 + Math.sin(u * 40) * 0.018 * v], Math.round(w * 6), 2);
+    for (const x of [-hw + 0.16, hw - 0.16]) K.cloth(apron, (u, v) => [x, 0.78 - v * 0.62, u * table], 2, 2);
+    K.collide(0, 0.7, table / 2, hw, 0.7, table / 2);
+  }
+  for (const x of [-hw + 0.06, hw - 0.06]) K.collide(x, 1.2, depth - 0.1, 0.05, 1.2, 0.05);
+  for (let i = 0; i < bulbs; i++) K.bulb((i + 0.5) / bulbs * w - hw, h - 0.42, 0.42, { cord: 0.42, color, i: power, shade: K.pick([0x3d5a4c, 0x5d3a2c, 0x2f3f48]) });
+  if (sign) {
+    const sw = Math.min(w * 0.62, 1.7), sh = 0.42;
+    K.box(DARK, 0, h + 0.3, -0.66, sw + 0.08, sh + 0.08, 0.05);
+    K.picture(K.cell(`stall${sign.join()}`, 320, 80, text(sign[0], sign[1], sign[2])), 0, h + 0.3, -0.69, sw, sh, { ry: Math.PI, glow: lit ? 0.75 : 0.16 });
+  }
+}
+const seller = (K, x, z, act, coat, more = {}) => K.who(act, x, z, Math.PI, look(coat, 0x2a3238, more));
+const cards = (K, list, x, y, z, ry = Math.PI) => { const [t, bg] = K.pick(list); K.picture(K.cell(`tag${t}`, 96, 64, text(t, '#2a1a12', bg, { border: false })), x, y, z, 0.2, 0.13, { ry, rx: -0.2, glow: 0.05 }); };
+const TAGS = [['平賣', '#e0cf9c'], ['大平', '#d9b86c'], ['新', '#cfd6c0']];
+
+const STALLS = {
+  cloth(K, w, i) {
+    frame(K, w, { canopy: [0x426d78, 0xcfc3a4], sign: ['永興綢緞', '#efe0b8', '#2b4038'], back: 0x4a4038, apron: 0x574233 });
+    for (let k = 0; k < Math.floor((w - 0.4) / 0.19); k++) for (let r = 0; r < 3 - (k % 3 === 2 ? 1 : 0); r++) { // bolts lying end-on to the customer
+      const x = -w / 2 + 0.3 + k * 0.19 + (r % 2) * 0.09; if (x > w / 2 - 0.25) continue;
+      const col = K.pick(CLOTHS); K.cyl(col, x, 0.89 + r * 0.155, 0.42, 0.085, 0.085, 0.72 + K.jit(0.06), { rx: Math.PI / 2, seg: 7 }); K.cyl(PAPER, x, 0.89 + r * 0.155, 0.42, 0.025, 0.025, 0.84, { rx: Math.PI / 2, seg: 4 });
+    }
+    for (let k = 0; k < Math.floor(w / 0.5); k++) { // lengths hanging from the back rail
+      const x = -w / 2 + 0.35 + k * 0.5, col = CLOTHS[(k * 3 + i) % CLOTHS.length], drop = 1.35 + K.jit(0.2);
+      K.cloth(col, (u, v) => [x + (u - 0.5) * 0.42, 2.5 - v * drop, 1.95 + Math.sin(u * 14 + k) * 0.045 * (0.3 + v)], 8, 3);
+    }
+    for (let k = 0; k < 3; k++) shirt(K, -w / 2 + 0.5 + k * (w - 1) / 2, 2.16, 0.0, K.pick(SHIRTS), 0.1);
+    cards(K, TAGS, -w / 2 + 0.5, 1.0, -0.02);
+    K.box(0xd9d2bd, w / 2 - 0.4, 0.83, 0.16, 0.44, 0.03, 0.3); K.rod(STEEL, [w / 2 - 0.6, 0.86, 0.1], [w / 2 - 0.25, 0.86, 0.2], 0.008); // cutting board, rule
+    seller(K, 0.5, 1.5, 'serve', 0x5a6d74);
+  },
+  toys(K, w) {
+    frame(K, w, { canopy: [0xb58a3e, 0xd8ccb0], sign: ['大平賣', '#fbe7b0', '#7e2a1d'], lit: true, back: 0x33474c, apron: 0x7a5a2c });
+    const col = [0xd0a02c, 0x3f8fa0, 0xc05a38, 0x6b9a58, 0xe0d2a8, 0x8a6aa0];
+    for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor((w - 0.3) / 0.21); k++) {
+      const x = -w / 2 + 0.24 + k * 0.21 + K.jit(0.03), z = 0.14 + r * 0.28, y = 0.805 + r * 0.07, c = K.pick(col), kind = Math.floor(K.rnd() * 5);
+      if (r) K.box(DARK, x, y - 0.03, z, 0.21, 0.07, 0.26, { fine: 0, vary: 0 });
+      if (kind === 0) { K.box(c, x, y + 0.08, z, 0.09, 0.1, 0.07); K.box(STEEL, x, y + 0.17, z, 0.07, 0.07, 0.06); for (const e of [-1, 1]) { K.box(STEEL, x + e * 0.065, y + 0.08, z, 0.025, 0.1, 0.03); K.box(0x3a3f44, x + e * 0.025, y + 0.015, z, 0.035, 0.04, 0.06); } } // tin robot
+      else if (kind === 1) { K.box(c, x, y + 0.055, z, 0.1, 0.05, 0.17, { m: 'gloss' }); K.box(CREAM, x, y + 0.1, z + 0.01, 0.085, 0.05, 0.08); for (const e of [-1, 1]) for (const f of [-1, 1]) K.cyl(0x16191b, x + e * 0.05, y + 0.025, z + f * 0.05, 0.024, 0.024, 0.02, { rz: Math.PI / 2, seg: 5 }); } // tin car
+      else if (kind === 2) K.ball(c, x, y + 0.075, z, 0.075, 0.075, 0.075, { m: 'gloss' });
+      else if (kind === 3) { K.cyl(c, x, y + 0.07, z, 0.03, 0.07, 0.14); K.ball(0xe0b894, x, y + 0.17, z, 0.04); K.ball(0x1c1612, x, y + 0.185, z + 0.008, 0.043, 0.036, 0.043); } // doll
+      else { K.cyl(c, x, y + 0.05, z, 0.07, 0.07, 0.1, { m: 'gloss' }); K.cyl(CREAM, x, y + 0.05, z, 0.072, 0.072, 0.03); } // drum
+    }
+    for (let k = 0; k < 6; k++) pinwheel(K, -w / 2 + 0.4 + k * (w - 0.8) / 5, 1.5 + (k % 2) * 0.16, 0.86, col[k % col.length], 0.13);
+    for (let k = 0; k < 3; k++) kite(K, -w / 2 + 0.6 + k * (w - 1.2) / 2, 1.85, 1.95, col[(k * 2 + 1) % 6], col[(k * 2 + 4) % 6]);
+    seller(K, -0.6, 1.5, 'stand', 0x7a5c44, { hair: 0x8f8f88 });
+  },
+  tea(K, w) {
+    frame(K, w, { canopy: [0x3f6b52, 0x3f6b52], sign: ['涼茶', '#1f3a2a', '#e6d9ae'], lit: true, back: 0x2a3a30, apron: 0x3c2c20 });
+    const urn = [[0.0, 0], [0.24, 0.0], [0.3, 0.1], [0.31, 0.32], [0.24, 0.46], [0.13, 0.52], [0.12, 0.56], [0.17, 0.58], [0.08, 0.68], [0.03, 0.72], [0.045, 0.77], [0, 0.8]];
+    for (const [x, s] of [[-w / 2 + 0.55, 1.15], [w / 2 - 0.55, 1.0]]) { K.lathe(0xb87d3a, x, 0.81, 0.55, urn, { s, m: 'gloss', seg: 16, glow: 0.04 }); K.rod(0xc99a4c, [x, 0.92, 0.24], [x, 0.92, 0.14], 0.02); K.steam(x, 0.81 + 0.8 * s, 0.55, 5, 0.3, 0.9, 0.09); }
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 7; k++) { const x = -0.6 + k * 0.2, z = 0.16 + r * 0.24; if (Math.abs(x) > w / 2 - 0.85) continue; K.cyl(0xe4dcc4, x, 0.845, z, 0.07, 0.045, 0.075, { m: 'gloss' }); K.cyl(0x3a2414, x, 0.884, z, 0.062, 0.062, 0.004); if (r) K.box(0x9fb3a6, x, 0.893, z, 0.13, 0.008, 0.13, { fine: 0 }); }
+    for (let r = 0; r < 2; r++) for (let k = 0; k < Math.floor((w - 0.5) / 0.24); k++) { // jars of roots and flowers on the back shelf
+      const x = -w / 2 + 0.36 + k * 0.24, y = 1.1 + r * 0.42; K.cyl(K.pick([0x8a5a2c, 0xc79a48, 0x5e6e3c, 0x6e3a22, 0xb8a878]), x, y + 0.12, 1.85, 0.085, 0.085, 0.22, { m: 'gloss' }); K.cyl(0x3a2a1c, x, y + 0.25, 1.85, 0.06, 0.06, 0.04);
+    }
+    for (const y of [1.08, 1.5]) K.box(WOOD, 0, y, 1.87, w - 0.3, 0.035, 0.26);
+    seller(K, 0, 1.45, 'serve', 0xb9b5a4, { hair: 0x9a9a92 });
+  },
+  fish(K, w) {
+    frame(K, w, { canopy: [0x33566a, 0x33566a], sign: ['海記', '#d8f0ea', '#12333a'], lit: true, table: 0, bulbs: 1, color: 0xcfe6e0, power: 0.6 });
+    const n = Math.floor((w - 0.2) / 0.78);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < n; k++) tank(K, -((n - 1) * 0.78) / 2 + k * 0.78, 0.5 + r * 0.56, 0.36 + r * 0.16, 0.72, 0.42, 0.44);
+    for (const y of [0.46, 1.0]) K.box(IRON, 0, y, y > 0.8 ? 0.52 : 0.4, w - 0.16, 0.04, 0.6);
+    for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) for (const z of [0.12, 0.8]) K.rod(IRON, [x, 0, z], [x, 1.55, z], 0.02);
+    K.collide(0, 0.8, 0.45, w / 2, 0.8, 0.45);
+    K.rod(WOOD, [-w / 2, 2.12, -0.12], [w / 2, 2.12, -0.12], 0.015);
+    for (let k = 0; k < Math.floor(w / 0.26); k++) { // goldfish in tied bags on a pole
+      const x = -w / 2 + 0.2 + k * 0.26, y = 1.93 - (k % 2) * 0.09; K.rod(0xc9c2ac, [x, y + 0.06, -0.12], [x, 2.12, -0.12], 0.006, { seg: 3 });
+      K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.075, 0.095, 0.075, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); K.ball(0xe07a2c, x + 0.02, y - 0.05, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
+    }
+    for (const x of [-w / 2 - 0.25, w / 2 + 0.22]) { K.cyl(0x4a7a86, x, 0.2, 0.3, 0.2, 0.16, 0.36, { m: 'gloss' }); K.cyl(0x16292c, x, 0.37, 0.3, 0.18, 0.18, 0.01, { m: 'gloss' }); K.collide(x, 0.2, 0.3, 0.18, 0.2, 0.18); }
+    seller(K, w / 2 - 0.7, 1.45, 'stand', 0x3c5560);
+  },
+  radios(K, w) {
+    frame(K, w, { canopy: [0x7d6a4e, 0xcfc3a4], sign: ['興記電器', '#ffe2a0', '#23323a'], lit: true, back: 0x2f2a26, apron: 0x2f4048 });
+    for (let k = 0; k < Math.floor((w - 0.4) / 0.5); k++) radio(K, -w / 2 + 0.45 + k * 0.5, 0.805, 0.62 + K.jit(0.05), K.pick([0x6a3f22, 0x8a5a30, 0xb9ab88, 0x3e6a66]), k);
+    for (let k = 0; k < Math.floor((w - 0.5) / 0.62); k++) radio(K, -w / 2 + 0.55 + k * 0.62, 1.28, 1.72, K.pick([0x5a3018, 0x7a4a28, 0xc4b48c]), k + 7);
+    K.box(WOOD, 0, 1.25, 1.75, w - 0.2, 0.04, 0.4);
+    for (let k = 0; k < 2; k++) { // boxes of records, sleeves on edge
+      const x = -w / 2 + 0.42 + k * 0.55; K.box(WOOD, x, 0.87, 0.2, 0.42, 0.14, 0.34); for (let r = 0; r < 9; r++) K.box(K.pick([...CLOTHS, PAPER, CREAM]), x, 1.0 + K.jit(0.012), 0.07 + r * 0.033, 0.36, 0.3, 0.012, { rx: -0.16, fine: 0 });
+    }
+    K.at(w / 2 - 0.5, 0.805, 0.32, 0.5, () => { // gramophone
+      K.box(0x5a3018, 0, 0.09, 0, 0.36, 0.18, 0.36, { m: 'gloss' }); K.cyl(0x121416, 0, 0.19, 0, 0.15, 0.15, 0.015, { seg: 16, m: 'gloss' }); K.cyl(0xc99a4c, 0, 0.2, 0, 0.05, 0.05, 0.004);
+      K.rod(0xc99a4c, [0.0, 0.2, 0.15], [0, 0.5, 0.2], 0.015); K.lathe(0xc08a3e, 0, 0.5, 0.2, [[0.03, 0], [0.05, 0.14], [0.11, 0.27], [0.24, 0.36], [0.27, 0.37]], { rx: -1.15, m: 'gloss', seg: 14 }); K.lathe(0x7a5420, 0, 0.5, 0.2, [[0.265, 0.369], [0.235, 0.355], [0.1, 0.265], [0.04, 0.14], [0.02, 0]], { rx: -1.15, seg: 14 });
+    });
+    seller(K, 0.2, 1.4, 'phone', 0x6a5a48);
+  },
+  lanterns(K, w) {
+    frame(K, w, { canopy: [0x5e4a3a, 0x5e4a3a], sign: ['永泰紙鋪', '#ffe7b4', '#3a2a20'], lit: true, bulbs: 1, power: 0.7, apron: 0x54352a, h: 2.45 });
+    const cols = [0xf0a040, 0xf4c878, 0xe07838, 0xe8d8a8, 0x7fc0a8, 0xf0b860];
+    for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor(w / 0.46); k++) {
+      const x = -w / 2 + 0.26 + k * 0.46 + (r % 2) * 0.2, z = -0.28 + r * 0.62, y = 2.02 - (k % 3) * 0.13 + r * 0.12, s = 0.13 + ((k + r) % 3) * 0.025; if (x > w / 2) continue;
+      lantern(K, x, y, z, s, cols[(k * 2 + r) % cols.length], 2.4 + r * 0.12 - y);
+    }
+    K.light(-w / 4, 1.95, 0.1, { color: 0xffa850, i: 1.1 }); K.light(w / 4, 1.95, 0.1, { color: 0xffa850, i: 1.1 }); K.light(0, 1.8, -0.5, { color: 0xffa850, i: 0.7, r: 6 });
+    for (let k = 0; k < 12; k++) K.cyl(cols[k % 6], -w / 2 + 0.3 + (k % 6) * (w - 0.6) / 5, 0.83 + (k > 5 ? 0.05 : 0), k > 5 ? 0.7 : 0.25, 0.12, 0.12, 0.05, { seg: 12 }); // folded flat
+    seller(K, 0.55, 1.45, 'mend', 0x4a5a50);
+  },
+  crockery(K, w) {
+    frame(K, w, { canopy: [0x5c6d74, 0xcfc3a4], sign: ['廣生', '#efe0b8', '#38424a'], apron: 0x6a5a40, bulbs: 2 });
+    for (let k = 0; k < Math.floor((w - 0.3) / 0.27); k++) for (let r = 0; r < 3; r++) {
+      const x = -w / 2 + 0.28 + k * 0.27, z = 0.17 + r * 0.3, n = 2 + Math.floor(K.rnd() * 5), col = K.pick([0xe4e0d0, 0xdfe6e4, 0x9fc0c4, 0xd8d0b4]);
+      for (let j = 0; j < n; j++) K.cyl(col, x, 0.84 + j * 0.035, z, 0.1, 0.055, 0.05, { m: 'gloss', seg: 7, open: j < n - 1 });
+    }
+    K.rod(WOOD, [-w / 2, 2.05, 0], [w / 2, 2.05, 0], 0.015);
+    for (let k = 0; k < Math.floor(w / 0.42); k++) { const x = -w / 2 + 0.3 + k * 0.42; if (k % 3) { K.cyl(K.pick([0x8fa4a8, 0xb9b28c, 0x6f8f8a]), x, 1.82, -0.02, 0.17, 0.12, 0.09, { rx: Math.PI / 2, m: 'gloss', seg: 12 }); } else { K.ball(0xa8aeb0, x, 1.8, 0, 0.12, 0.1, 0.12, { m: 'gloss' }); K.ring(0x2a2a2a, x, 1.92, 0, 0.09, 0.012, { seg: 8 }); } } // basins, kettles
+    seller(K, -0.4, 1.5, 'stand', 0x55606a);
+  },
+  papers(K, w, i) {
+    frame(K, w, { canopy: [0x46685e, 0xcfc3a4], sign: ['南華新記', '#f2ead0', '#27404a'], apron: 0x3a3a36, back: 0x2c3032, power: 1.1 });
+    for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor((w - 0.2) / 0.27); k++) cover(K, -w / 2 + 0.24 + k * 0.27, 0.83 + r * 0.03, 0.17 + r * 0.31, 0.24, 0.29, (k * 5 + r * 3 + i) % 12, { rx: -Math.PI / 2 + 0.12, ry: Math.PI });
+    for (let r = 0; r < 2; r++) for (let k = 0; k < Math.floor((w - 0.2) / 0.3); k++) cover(K, -w / 2 + 0.26 + k * 0.3, 1.95 - r * 0.38, -0.02, 0.24, 0.31, (k * 7 + r * 5 + i + 2) % 12, { ry: Math.PI + K.jit(0.12) });
+    for (const y of [2.12, 1.74]) K.rod(0x8a8470, [-w / 2, y, 0], [w / 2, y, 0], 0.006, { seg: 3 });
+    for (let k = 0; k < 4; k++) K.box(PAPER, -w / 2 + 0.4 + k * 0.42, 0.12, -0.28, 0.34, 0.24 - (k % 2) * 0.08, 0.26); // tied bundles in front
+    seller(K, 0.5, 1.45, 'sit_read', 0x4c5458, { hair: 0xa0a09a });
+  },
+};
+
+function shirt(K, x, y, z, col, ry = 0) {
+  K.at(x, y, z, ry, () => {
+    K.rod(0x7a6a50, [-0.2, -0.03, 0], [0, 0.04, 0], 0.008, { seg: 3 }); K.rod(0x7a6a50, [0.2, -0.03, 0], [0, 0.04, 0], 0.008, { seg: 3 });
+    K.cloth(col, (u, v) => [(u - 0.5) * (v < 0.4 ? 0.78 - v * 0.7 : 0.46), -0.02 - v * 0.62 - Math.abs(u - 0.5) * (v < 0.4 ? 0.22 : 0), Math.sin(u * 9) * 0.02], 6, 4);
+  });
+}
+function pinwheel(K, x, y, z, col, r) {
+  K.rod(0xb9a57c, [x, 0.8, z], [x, y, z], 0.008, { seg: 3 });
+  for (let a = 0; a < 6; a++) { const t = a / 6 * Math.PI * 2 + x; K.cloth(a % 2 ? CREAM : col, (u, v) => [x + Math.cos(t + u * 0.9) * r * v, y + Math.sin(t + u * 0.9) * r * v, z - 0.02 - 0.04 * u * v], 1, 1); }
+}
+function kite(K, x, y, z, a, b) {
+  K.cloth(a, (u, v) => [x + (u - 0.5) * 0.8 * Math.sin(Math.PI * Math.min(1, v + 0.12)), y + 0.35 - v * 0.75, z - 0.03 * Math.sin(u * 6)], 6, 3, { stripe: b });
+}
+function lantern(K, x, y, z, s, col, cord = 0.3) {
+  K.rod(0x1c1814, [x, y + s, z], [x, y + cord, z], 0.006, { seg: 3 });
+  K.ball(col, x, y, z, s, s * 1.12, s, { seg: 10, glow: 0.85, vary: 0.15 });
+  for (const e of [-1, 1]) K.cyl(0x2a1a12, x, y + e * s * 1.1, z, s * 0.4, s * 0.4, s * 0.22, { seg: 8 });
+  K.rod(col, [x, y - s * 1.2, z], [x, y - s * 2.1, z], 0.012, { seg: 4 }); K.halo(x, y, z, s * 3, col, 0.22, 0.7);
+}
+function radio(K, x, y, z, col, k) {
+  const w = 0.4 + (k % 3) * 0.03, h = 0.25 + (k % 2) * 0.04;
+  K.box(col, x, y + h / 2, z, w, h, 0.2, { m: 'gloss' }); K.box(0xcbb98c, x - w * 0.16, y + h * 0.5, z - 0.102, w * 0.52, h * 0.66, 0.008, { fine: 0 });
+  for (let j = 0; j < 5; j++) K.box(0x5a4a30, x - w * 0.16, y + h * (0.26 + j * 0.12), z - 0.108, w * 0.48, 0.008, 0.004, { fine: 0 });
+  K.box(0xffc870, x + w * 0.29, y + h * 0.66, z - 0.104, w * 0.26, h * 0.26, 0.006, { m: 'glow', glow: 1.0, fine: 0 }); K.rod(0xb03020, [x + w * 0.3, y + h * 0.55, z - 0.109], [x + w * 0.3, y + h * 0.77, z - 0.109], 0.004, { seg: 3 });
+  for (const e of [0.22, 0.36]) K.cyl(0x2a2018, x + w * e, y + h * 0.24, z - 0.11, 0.022, 0.022, 0.03, { rx: Math.PI / 2, seg: 8 });
+}
+export const tanks = []; // world-space tank boxes, filled while building, read by the fish swimmers
+function tank(K, x, y, z, w, h, d) {
+  const front = z - d / 2, deep = (i, px, py) => (py > 0 ? 0x7fd8cc : 0x1f6a70);
+  K.box(deep, x, y + h / 2, z + 0.06, w - 0.05, h - 0.06, d - 0.16, { m: 'glow', glow: 0.32, vary: 0.2 });
+  K.box(0x9fd8d4, x, y + h / 2, z, w - 0.02, h, d, { m: 'glass', fine: 0 });
+  for (const e of [-1, 1]) for (const f of [-1, 1]) K.rod(IRON, [x + e * w / 2, y, z + f * d / 2], [x + e * w / 2, y + h, z + f * d / 2], 0.012, { seg: 4 });
+  for (const j of [0, h]) K.box(IRON, x, y + j, front, w, 0.025, 0.02, { fine: 0 });
+  K.box(0xe8fff8, x, y + h + 0.02, z, w * 0.8, 0.02, 0.05, { m: 'glow', glow: 1.3, fine: 0 }); // tube lamp over the water
+  K.box(0x6a5c42, x, y + 0.04, front + 0.045, w - 0.08, 0.05, 0.03, { glow: 0.3, fine: 0 });
+  for (let k = 0; k < 4; k++) K.cloth(0x3f8a4c, (u, v) => [x - w * 0.36 + k * w * 0.24 + (u - 0.5) * 0.03 + Math.sin(v * 5 + k) * 0.02, y + 0.05 + v * (0.16 + (k % 2) * 0.1), front + 0.055], 1, 3, { glow: 0.4 });
+  K.light(x, y + h * 0.5, front - 0.12, { color: 0x7fe0d8, i: 0.34, r: 3.2 }); K.halo(x, y + h * 0.5, front - 0.1, 0.5, 0x5fc8c0, 0.12, 1.2);
+  const p = K.world(x, y + h * 0.5, front + 0.05); tanks.push([p.x, p.y, p.z, w * 0.36, h * 0.3]);
+}
+const COVER = [['#c9603a', '#f0dfb0'], ['#2f6a78', '#f2e6c4'], ['#d8b04a', '#3a2418'], ['#7a4a6a', '#f0d8b0'], ['#3f7a55', '#f4ecd0'], ['#d9cfae', '#8c3a28'], ['#28405c', '#e8b860'], ['#b98a5a', '#26343a'], ['#e0d6bc', '#2a4a5a'], ['#8c4030', '#f4d890'], ['#5c8a94', '#faf0d4'], ['#c8b890', '#3a5a3c']];
+function cover(K, x, y, z, w, h, k, q) { // invented magazine covers: a masthead bar, a figure or a scene, a price dot
+  const [bg, fg] = COVER[k], cell = K.cell(`cover${k}`, 96, 124, (c, W, H) => {
+    c.fillStyle = bg; c.fillRect(0, 0, W, H); c.fillStyle = fg; c.fillRect(6, 6, W - 12, 20); c.fillStyle = bg; c.font = '700 17px "WingKeeSign",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(['新香', '明樓', '萬金', '海蓮', '南華', '電樓', '金髮', '旅館', '大明', '興茶', '鐘樓', '香華'][k], W / 2, 17);
+    c.fillStyle = fg;
+    if (k % 3 === 0) { c.beginPath(); c.arc(W / 2, 64, 17, 0, 7); c.fill(); c.beginPath(); c.moveTo(18, H); c.quadraticCurveTo(W / 2, 62, W - 18, H); c.fill(); c.fillStyle = '#2a1c18'; c.beginPath(); c.arc(W / 2, 58, 18, Math.PI, 0); c.fill(); }
+    else if (k % 3 === 1) { for (let j = 0; j < 5; j++) c.fillRect(10 + j * 16, 100 - ((j * 37 + k * 13) % 45), 12, 60); c.beginPath(); c.arc(70, 44, 9, 0, 7); c.fill(); }
+    else { c.beginPath(); c.moveTo(10, 100); c.lineTo(48, 40); c.lineTo(86, 100); c.fill(); c.fillStyle = bg; c.fillRect(30, 80, 36, 8); }
+    c.fillStyle = 'rgba(0,0,0,0.35)'; for (let j = 0; j < 3; j++) c.fillRect(8, 108 + j * 5, 40 - j * 8, 2);
+  });
+  K.picture(cell, x, y, z, w, h, { ...q, glow: 0.03 });
+}
+
+export function stool(K, x, z, col = 0x6a4a30, h = 0.45) { K.cyl(col, x, h - 0.02, z, 0.15, 0.15, 0.035, { seg: 10 }); for (let a = 0; a < 3; a++) K.rod(col, [x + Math.cos(a * 2.1) * 0.1, h - 0.03, z + Math.sin(a * 2.1) * 0.1], [x + Math.cos(a * 2.1) * 0.15, 0, z + Math.sin(a * 2.1) * 0.15], 0.014, { seg: 4 }); }
+export function bowl(K, x, y, z, col = 0xe4dcc4, soup = 0xb07a3a) { K.cyl(col, x, y + 0.035, z, 0.085, 0.045, 0.07, { m: 'gloss' }); K.cyl(soup, x, y + 0.07, z, 0.075, 0.075, 0.004); }
+export function crate(K, x, y, z, w = 0.5, h = 0.3, d = 0.36, ry = 0, col = 0x6e5638) {
+  K.at(x, y, z, ry, () => { for (const e of [-1, 1]) for (let r = 0; r < 3; r++) { K.box(col, 0, h * (0.17 + r * 0.33), e * d / 2, w, h * 0.24, 0.018, { fine: 0 }); K.box(col, e * w / 2, h * (0.17 + r * 0.33), 0, 0.018, h * 0.24, d, { fine: 0 }); } K.box(col, 0, 0.012, 0, w, 0.024, d, { fine: 0 }); });
+}
+function table(K, x, z, diners) { // folding table with a shared meal; diners: [angle, look]
+  K.cyl(0x7a5a3a, x, 0.7, z, 0.42, 0.42, 0.035, { seg: 14 }); for (const e of [-1, 1]) { K.rod(IRON, [x - 0.28 * e, 0, z - 0.2], [x + 0.28 * e, 0.69, z - 0.2], 0.014); K.rod(IRON, [x - 0.28 * e, 0, z + 0.2], [x + 0.28 * e, 0.69, z + 0.2], 0.014); }
+  K.cyl(0xd0c4a0, x, 0.76, z, 0.03, 0.045, 0.1, { m: 'gloss' }); for (let k = 0; k < 5; k++) K.rod(0xb98a4c, [x + 0.01 * k - 0.02, 0.76, z], [x + 0.02 * k - 0.04, 0.95, z + 0.02], 0.004, { seg: 3 }); K.cyl(0x6a2a18, x + 0.1, 0.77, z + 0.05, 0.02, 0.028, 0.12, { m: 'gloss' });
+  K.collide(x, 0.36, z, 0.36, 0.36, 0.36);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6, d = diners.find(([q]) => q === k); stool(K, x + Math.cos(a) * 0.72, z + Math.sin(a) * 0.72, K.pick([0x7a4a30, 0x4a6a6a, 0x8a7040]), 0.42); bowl(K, x + Math.cos(a) * 0.27, 0.718, z + Math.sin(a) * 0.27); if (d) K.who(d[2] ?? 'eat', x + Math.cos(a) * 0.72, z + Math.sin(a) * 0.72, Math.atan2(-Math.cos(a), -Math.sin(a)), d[1], { seat: 0.42 }); }
+}
+
+// Cooked-food stall (6 m): a kitchen cart under canvas with wok, stockpots, steamers and a glass case of roast goose, tables beside it.
+function dapaidong(K, side, name) {
+  K.at(side * 1.45, 0, 0, 0, () => {
+    frame(K, 2.9, { canopy: [0x4d7a5c, 0xcfc3a4], sign: [name, '#fff0c0', '#5a2418'], lit: true, bulbs: 2, power: 1.25, table: 0, h: 2.4 });
+    K.box(0x5a6a62, 0, 0.42, 0.45, 2.7, 0.84, 0.85); K.box(STEEL, 0, 0.86, 0.45, 2.76, 0.04, 0.92, { m: 'gloss' }); K.box(0xb0a070, 0, 0.42, 0.015, 2.5, 0.6, 0.02); K.collide(0, 0.7, 0.45, 1.4, 0.7, 0.46);
+    for (const [x, r, h] of [[-1.05, 0.21, 0.36], [-0.55, 0.24, 0.42]]) { K.cyl(0xa8aeb0, x, 0.88 + h / 2, 0.5, r, r, h, { m: 'gloss', seg: 14 }); K.cyl(0x7a5a30, x, 0.88 + h, 0.5, r - 0.02, r - 0.02, 0.01, { seg: 14 }); K.steam(x, 0.9 + h, 0.5, 8, 0.42, 1.3, 0.17); }
+    for (let j = 0; j < 4; j++) { K.cyl(0xb98e52, 0.02, 0.94 + j * 0.12, 0.55, 0.23, 0.23, 0.105, { seg: 14 }); K.cyl(0x8a6432, 0.02, 0.995 + j * 0.12, 0.55, 0.238, 0.238, 0.015, { seg: 14 }); } K.steam(0.02, 1.42, 0.55, 7, 0.36, 1.1, 0.15);
+    K.lathe(0x1c2022, 0.72, 0.89, 0.55, [[0.02, 0], [0.2, 0.05], [0.31, 0.16], [0.33, 0.17], [0.3, 0.155], [0.19, 0.06], [0, 0.02]], { m: 'gloss', seg: 14 }); K.cyl(0xffa040, 0.72, 0.9, 0.55, 0.13, 0.15, 0.05, { m: 'glow', glow: 1.4 }); K.light(0.72, 0.95, 0.12, { color: 0xff8030, i: 0.25, r: 2.5 }); K.steam(0.72, 1.05, 0.55, 8, 0.45, 1.4, 0.18);
+    for (let k = 0; k < 5; k++) bowl(K, -1.15 + k * 0.2, 0.88, 0.13, 0xdfe0d4, 0xc89a4c);
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 6; j++) K.cyl(0xe0dcc8, 0.15 + k * 0.2, 0.9 + j * 0.03, 0.13, 0.08, 0.05, 0.045, { m: 'gloss', open: j < 5 });
+    K.at(1.12, 0.88, 0.36, 0, () => { // roast case
+      K.box(0xffe0a8, 0, 0.36, 0.22, 0.5, 0.72, 0.02, { m: 'glow', glow: 0.55 }); for (const e of [-1, 1]) for (const f of [-1, 1]) K.rod(STEEL, [e * 0.26, 0, f * 0.22], [e * 0.26, 0.76, f * 0.22], 0.014); K.box(STEEL, 0, 0.77, 0, 0.56, 0.03, 0.48, { m: 'gloss' }); K.rod(STEEL, [-0.25, 0.7, 0], [0.25, 0.7, 0], 0.01);
+      for (let k = 0; k < 3; k++) { const x = -0.16 + k * 0.16; K.ball(0x9a4a1c, x, 0.4, 0, 0.075, 0.15, 0.07, { m: 'gloss' }); K.rod(0x8a4018, [x, 0.52, 0], [x, 0.68, 0], 0.02); K.ball(0x8a4018, x, 0.28, 0.02, 0.05, 0.07, 0.05, { m: 'gloss' }); }
+      K.box(0xcfe0dc, 0, 0.38, -0.22, 0.52, 0.72, 0.01, { m: 'glass', fine: 0 }); K.light(0, 0.4, -0.4, { color: 0xffc070, i: 0.3, r: 2.5 });
+    });
+    K.who('cook', 0.7, 1.3, Math.PI, look(0xc9c4b0, 0x2a3036, { hat: 0xd8d2c0 })); K.who('serve', -0.8, 1.35, Math.PI, look(0x5d7a80, 0x2a3036));
+    crate(K, -1.0, 0, 1.75); crate(K, -0.95, 0.31, 1.77, 0.5, 0.3, 0.36, 0.2); K.cyl(0x55666a, 1.0, 0.3, 1.7, 0.16, 0.16, 0.6, { m: 'gloss' });
+  });
+}
+
+const SITES = [ // [x, width, kind, customers]
+  [-34.0, 3.0, 'shut'], [-29.4, 3.2, 'crockery'], [-24.4, 3.4, 'cloth'], [-19.4, 3.2, 'papers', [[-0.6, 'phone', 0x6d6a5c]]], [-14.4, 3.2, 'toys', [[0.3, 'crouch', 0xb08a48, 0.68], [0.95, 'stand', 0x54707c]]], [-9.4, 3.0, 'fish', [[-0.4, 'crouch', 0x7a9aa0, 0.7], [0.35, 'talk', 0x7d5a50]]], [4.2, 3.2, 'tea', [[-0.5, 'smoke', 0x4d5a52]]],
+  [31.2, 3.4, 'radios', [[0.5, 'talk', 0x5a6a80]]], [36.0, 3.4, 'lanterns', [[-0.7, 'stand', 0x8a7a90], [-0.1, 'wave', 0xc99a50, 0.7]]], [40.6, 3.2, 'cloth', [[0.6, 'talk', 0x7f8f78], [-0.2, 'stand', 0x8c6a58]]], [54.0, 3.2, 'toys', [[-0.3, 'crouch', 0x5f8a8c, 0.72]]], [58.6, 3.0, 'fish', [[0.2, 'stand', 0x6a5a6a]]], [63.0, 3.2, 'papers', [[0.7, 'phone', 0x46525a]]], [67.6, 3.2, 'crockery', [[0, 'talk', 0x7a7050]]], [72.0, 3.0, 'shut'],
+];
+export function buildMarket(K) {
+  tanks.length = 0;
+  const FRONT = 75.4;
+  SITES.forEach(([x, w, kind, people = []], i) => {
+    K.region(x < 0 ? 'west' : x < 45 ? 'mid' : 'east');
+    K.at(x, SW, FRONT, 0, () => {
+      if (kind === 'shut') { // packed up: the frame under a roped tarpaulin
+        K.cloth(0x3f5560, (u, v) => { const a = Math.abs(u - 0.5) * 2; return [(u - 0.5) * w, v < 0.34 ? (v / 0.34) * 1.35 : v > 0.66 ? (1 - v) / 0.34 * 1.35 : 1.35 + 0.12 * Math.sin((v - 0.34) * 10) - 0.1 * a ** 3 + 0.05 * Math.sin(u * 19), v < 0.34 ? 0 : v > 0.66 ? 1.1 : (v - 0.34) / 0.32 * 1.1]; }, 12, 12);
+        for (const e of [-0.9, 0, 0.9]) K.rod(0xb8a884, [e, 1.0, -0.02], [e + 0.1, 0.1, -0.05], 0.01, { seg: 3 });
+        K.collide(0, 0.7, 0.55, w / 2, 0.7, 0.55); crate(K, w / 2 + 0.4, 0, 0.5); return;
+      }
+      STALLS[kind](K, w, i);
+      people.forEach(([dx, act, coat, h]) => K.who(act, dx, -0.62 + K.jit(0.08), K.jit(0.25), look(coat, K.pick([0x2a3036, 0x3a3a34, 0x4a4438]), h ? { h } : {})));
+    });
+  });
+  K.region('west'); K.at(-2.9, SW, FRONT, 0, () => { dapaidong(K, -1, '香記麵家'); table(K, 1.0, 0.55, [[1, look(0x5a6a74, 0x2a3036)], [3, look(0x8a6a4a, 0x33363a), 'sit_talk']]); table(K, 2.75, 0.75, [[2, look(0x46584e, 0x2a2e30)]]); tarp(K, 1.9, 3.4); });
+  K.region('east'); K.at(47.2, SW, FRONT, 0, () => { dapaidong(K, 1, '大明燒臘'); table(K, -0.95, 0.5, [[0, look(0x74808a, 0x2a3036)], [2, look(0x9a7a5a, 0x3a3430)], [3, look(0x4c6a66, 0x2a2e30), 'sit_talk']]); table(K, -2.7, 0.8, [[1, look(0x6a5a70, 0x2c3034)], [3, look(0xb0a07c, 0x2c3034), 'sit_talk']]); tarp(K, -1.85, 3.5); });
+  // bulbs strung along the front of the whole line
+  for (const [a, b] of [[-31, 5.8], [29.6, 69]]) for (let x = a, k = 0; x < b - 1; x += 3.1, k++) {
+    K.region(x < 0 ? 'west' : x < 45 ? 'mid' : 'east');
+    const p = (u) => [x + u * 3.1, 3.15 - Math.sin(u * Math.PI) * 0.32, 74.7];
+    for (let j = 0; j < 4; j++) K.rod(0x15181a, p(j / 4), p((j + 1) / 4), 0.007, { seg: 3 });
+    for (const u of [0.25, 0.5, 0.75]) { const q = p(u); K.ball(0xffe2a8, q[0], q[1] - 0.05, q[2], 0.035, 0.045, 0.035, { m: 'glow', glow: 1.8, seg: 5, vary: 0 }); K.halo(q[0], q[1] - 0.05, q[2], 0.34, 0xffb868, 0.22, 0.5); }
+    K.light(x + 1.55, 2.75, 74.7, { i: 0.45, r: 5 }); if (k % 2 === 0) K.rod(WOOD, [x, SW, 74.72], [x, 3.2, 74.72], 0.028);
+  }
+}
+function tarp(K, x, w) { // canvas over the eating tables, with a bulb over each
+  const hw = w / 2; for (const e of [-1, 1]) for (const z of [-0.5, 2.0]) K.rod(WOOD, [x + e * hw, 0, z], [x + e * hw, z > 0 ? 2.75 : 2.4, z], 0.026);
+  K.cloth(0x6c7f70, (u, v) => [x + (u - 0.5) * (w + 0.2), 2.42 + v * 0.35 - Math.sin(u * Math.PI) * 0.12 - Math.sin(v * Math.PI) * 0.06, -0.65 + v * 2.75], 8, 4, { glow: 0.02 });
+  K.bulb(x - 0.85, 2.0, 0.6, { cord: 0.45 }); K.bulb(x + 0.9, 2.0, 0.7, { cord: 0.45 });
+}
+
+// Day row fronts (z 80): the crossing gives them glazing, awnings and name boards; this adds what stands and hangs in front.
+export function buildDayRow(K) {
+  const names = ['酒家', '茶莊', '新華理髮', '海景旅館', '藥房', '金行', '押店', '麵家'], hues = [['#ffe9b0', '#6a2a1c'], ['#dff5ea', '#14463e'], ['#ffd890', '#2a2c44'], ['#f4f0dc', '#7a4a1e']];
+  [-31, -21.5, -12, -3.5, 6.5, 33.5, 43, 52.5, 61, 70.5].forEach((x, i) => { // light boxes square to the wall, over the lane behind the stalls
+    K.region(x < 0 ? 'west' : x < 45 ? 'mid' : 'east');
+    const s = names[i % 8], [fg, bg] = hues[i % 4], h = s.length * 0.52 + 0.2, uv = K.cell(`box${s}${i % 4}`, 128, s.length * 112 + 24, text(s, fg, bg, { vertical: true }));
+    K.at(x, 3.95 + h / 2, 79.35, 0, () => { K.box(0x1a1e20, 0, 0, 0, 0.16, h + 0.08, 0.72); K.picture(uv, 0.085, 0, 0, 0.66, h, { ry: Math.PI / 2, glow: 0.95 }); K.picture(uv, -0.085, 0, 0, 0.66, h, { ry: -Math.PI / 2, glow: 0.95 }); K.rod(0x2a2e30, [0, h / 2 - 0.1, 0.3], [0, h / 2 - 0.1, 0.66], 0.03); K.light(0.7, 0, -0.1, { color: new K.THREE.Color(bg).lerp(new K.THREE.Color(fg), 0.45).getHex(), i: 0.7, r: 4.5 }); K.light(-0.7, 0, -0.1, { color: new K.THREE.Color(bg).lerp(new K.THREE.Color(fg), 0.45).getHex(), i: 0.7, r: 4.5 }); });
+  });
+  for (let x = -36; x < 76; x += 3.9) { // goods and pots against the fronts
+    if (x > 6 && x < 29) continue;
+    K.region(x < 0 ? 'west' : x < 45 ? 'mid' : 'east');
+    const kind = Math.floor(K.rnd() * 5), px = x + K.jit(0.5);
+    K.at(px, SW, 79.62, 0, () => {
+      if (kind === 0) { crate(K, 0, 0, 0); crate(K, 0.05, 0.31, 0.02, 0.5, 0.3, 0.36, 0.12); crate(K, 0.62, 0, 0.02, 0.5, 0.3, 0.36, -0.1); K.collide(0.3, 0.3, 0, 0.6, 0.3, 0.2); }
+      else if (kind === 1) for (let k = 0; k < 3; k++) plant(K, -0.4 + k * 0.42, 0.02, 0.5 + K.rnd() * 0.5);
+      else if (kind === 2) { for (let k = 0; k < 3; k++) K.cyl(0xa88450, -0.3 + k * 0.05, 0.11 + k * 0.2, 0, 0.3, 0.22, 0.22, { seg: 12 }); K.cyl(0x8a6a3c, 0.35, 0.3, 0.02, 0.2, 0.2, 0.6, { seg: 10 }); K.collide(0, 0.35, 0, 0.55, 0.35, 0.25); }
+      else if (kind === 3) { stool(K, 0, -0.05); K.box(0x6a4a2c, 0.55, 0.45, 0.05, 0.5, 0.9, 0.3); K.box(0xc9b27c, 0.55, 0.45, -0.105, 0.42, 0.8, 0.01); K.collide(0.55, 0.45, 0.05, 0.26, 0.45, 0.16); }
+      else for (let k = 0; k < 7; k++) K.rod(0x9a8a52, [-0.3 + k * 0.07, 0, -0.12 + (k % 2) * 0.05], [-0.25 + k * 0.075, 2.5 + (k % 3) * 0.12, 0.16], 0.022);
+    });
+  }
+}
+export function plant(K, x, z, h = 0.7) {
+  K.cyl(0x8a5638, x, 0.13, z, 0.14, 0.1, 0.26); K.cyl(0x1c1612, x, 0.255, z, 0.125, 0.125, 0.01);
+  for (let k = 0; k < 7; k++) { const a = k * 2.4 + x, l = h * (0.5 + 0.5 * K.rnd()); K.cloth(K.pick([0x3f6a45, 0x4f7a4a, 0x35583c]), (u, v) => [x + Math.cos(a) * l * 0.55 * v * v + (u - 0.5) * 0.09 * Math.sin(v * 2.6 + 0.3) * Math.sin(a), 0.25 + l * (v - 0.35 * v * v * v), z + Math.sin(a) * l * 0.55 * v * v * (z > 0 ? 0.6 : 1) + (u - 0.5) * 0.09 * Math.sin(v * 2.6 + 0.3) * Math.cos(a)], 1, 3); }
+}
