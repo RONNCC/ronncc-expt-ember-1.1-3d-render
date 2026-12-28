@@ -242,12 +242,19 @@ function grab(THREE, renderer, u) {
   }
   const gl = renderer.getContext();
   renderer.state.activeTexture(gl.TEXTURE0); // three skips this when the copy is still bound there from the last pane
-  renderer.copyFramebufferToTexture(screen);
+  const many = rt?.samples > 0 && renderer.properties.get(rt), st = renderer.state; // a texture drawn with several samples a point (the walk's lens): they are put together first
+  if (many?.__webglMultisampledFramebuffer) {
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, many.__webglMultisampledFramebuffer); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, many.__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, size.x, size.y, 0, 0, size.x, size.y, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, many.__webglFramebuffer);
+    renderer.copyFramebufferToTexture(screen);
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, null); st.bindFramebuffer(gl.FRAMEBUFFER, many.__webglMultisampledFramebuffer); gl.bindFramebuffer(gl.FRAMEBUFFER, many.__webglMultisampledFramebuffer);
+  } else renderer.copyFramebufferToTexture(screen);
   // three fills the smaller copies only for textures it uploads itself
   renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(screen).__webglTexture);
   gl.generateMipmap(gl.TEXTURE_2D);
   renderer.state.unbindTexture();
-  u.tScene.value = screen; u.uRes.value.copy(size); u.uLinear.value = rt ? 1 : 0;
+  u.tScene.value = screen; u.uRes.value.copy(size); u.uLinear.value = rt && !rt.isXRRenderTarget ? 1 : 0; // the lens keeps display values
 }
 
 // Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls

@@ -5,7 +5,7 @@ import { makeWalkGovernor } from './lighting.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, setTime, now, lights = null }) {
+export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, setTime, now, lights = null, lens = null }) {
   const auto = params.get('auto') === '0'; // tests drive the frames themselves
   camera.fov = 62; camera.near = 0.08; camera.updateProjectionMatrix();
   walk.goto(params.get('at') ?? 'crossing');
@@ -15,6 +15,11 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
   let ratio = params.get('scale') ? +params.get('scale') : governor ? governor.now.size : 1;
   const fit = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   if (!params.get('res')) { fit(); addEventListener('resize', fit); }
+
+  // The lens (bloom, focus, grade: walk-lens.js) is the first thing a slow computer goes without. F sets it by hand, and then it stays so.
+  let lensAsked = false;
+  if (lens && governor) lens.on = governor.now.lens;
+  addEventListener('keydown', (e) => { if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || !lens || lens.broken) return; lens.on = !lens.on; lensAsked = true; tell(lens.on ? 'Lens on' : 'Lens off'); });
 
   const start = $('start'), sign = $('sign'), help = $('help');
   let started = auto, area = '', shown = 0;
@@ -46,6 +51,7 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
     }
     const rung = started ? governor?.frame(ms) : null; // the first seconds behind the title are for loading
     if (!rung) return;
+    if (lens && !lensAsked && !lens.broken) lens.on = rung.lens;
     if (rung.size !== ratio) { ratio = rung.size; fit(); }
     if (lights && rung.lights !== lights.quality) lights.setQuality(rung.lights);
   };
