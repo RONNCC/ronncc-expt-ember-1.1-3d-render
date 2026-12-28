@@ -3,6 +3,7 @@
 // Local frames nest: kit.at(x, y, z, ry, fn) runs fn with everything it adds placed in that frame.
 
 import { WALKING, SHADED, GLARE, SHRINK, glowBlend, signFont } from './walking.js';
+import { streakShaders, WET_NOW } from './wet-streaks.js';
 import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { COAT, coatMaps, coatOf, shadeGrid, wearCoat } from './place-coats.js';
@@ -390,6 +391,8 @@ function streaks(THREE, list, name) {
   g.setAttribute('lamp', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((h) => [h.p.x, h.p.y, h.p.z, h.size])), 4));
   g.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((h) => h.c.map((v) => v * h.streak))), 3));
   g.instanceCount = list.length;
+  const walk = SHADED && streakShaders('attribute vec4 lamp; attribute vec3 tint;', `vec2 corner = position.xy; vec3 L = lamp.xyz; float wide = clamp(lamp.w * 0.5, 0.2, 0.8), low = 1.0 - smoothstep(2.6, 3.3, cameraPosition.y);
+      float mz = mix(cameraPosition.z, L.z, (cameraPosition.y - 0.15) / (cameraPosition.y - 0.15 + max(L.y - 0.15, 0.2))), G = mz > 56.0 && mz < 66.0 ? 0.014 : 0.165, gain = 2.0;`);
   const m = new THREE.ShaderMaterial({
     name: `${name}.wet`, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: `attribute vec4 lamp; attribute vec3 tint; varying vec2 vQ; varying vec3 vT; varying vec2 vW;
@@ -414,6 +417,7 @@ function streaks(THREE, list, name) {
         #include <colorspace_fragment>
       }`,
   });
+  if (walk) Object.assign(m, walk, { uniforms: { ...WET_NOW } });
   const mesh = new THREE.Mesh(g, m); mesh.name = `${name}.wet`; mesh.frustumCulled = false; mesh.renderOrder = 1; return mesh;
 }
 

@@ -7,6 +7,7 @@
 // the scene; these cost nothing.
 import { signText } from './crossing.js';
 import { WALKING, SHADED, glowBlend, signFont } from './walking.js';
+import { streakShaders, WET_NOW } from './wet-streaks.js';
 import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { wallMaps, wallMaterial, bakeWalls, billsTexture, BILL } from './place-lanes-walls.js';
@@ -230,7 +231,7 @@ export function makeKit(THREE, seed) {
       s.vertexShader = s.vertexShader.replace('varying vec3 vLit;', 'varying vec3 vLit;\nvarying vec3 vWp;').replace('vLit = lit;', 'vLit = lit;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('varying vec3 vLit;', `varying vec3 vLit;\nvarying vec3 vWp;\n${NOISE}`);
       if (kind === 'ground') s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        { float w = smoothstep(0.56, 0.7, vn(vWp.xz * vec2(1.1, 0.8)) * 0.75 + vn(vWp.xz * 3.1) * 0.25); roughnessFactor = mix(roughnessFactor, 0.4, w); diffuseColor.rgb *= mix(1.0, 0.5, w); }`);
+        { float w = smoothstep(0.56, 0.7, vn(vWp.xz * vec2(1.1, 0.8)) * 0.75 + vn(vWp.xz * 3.1) * 0.25); roughnessFactor = mix(roughnessFactor, 0.4, w); diffuseColor.rgb *= mix(${WALKING ? '0.9, 0.82' : '1.0, 0.5'}, w); }`);
     };
     m.customProgramCacheKey = () => `lanes.lit.${kind}`;
     return m;
@@ -510,6 +511,7 @@ const fx = (THREE, name, uniforms, vertexShader, fragmentShader, blending = THRE
   new THREE.ShaderMaterial({ name, uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide });
 export function streakMesh(THREE, rows) {
   const g = quads(THREE, rows, [['position', 3], ['wide', 1], ['tint', 3]]); if (!g) return null;
+  if (SHADED) { const sh = streakShaders('attribute vec2 corner; attribute float wide; attribute vec3 tint;', `${LOW} float G = 0.172, gain = 1.0; vec3 L = position;`), m = new THREE.Mesh(g, fx(THREE, 'streaks', { ...WET_NOW }, sh.vertexShader, sh.fragmentShader)); m.name = 'streaks'; m.renderOrder = 3; return m; }
   const m = new THREE.Mesh(g, fx(THREE, 'streaks', {}, `
     attribute vec2 corner; attribute float wide; attribute vec3 tint; varying vec2 vC; varying vec3 vT; varying vec3 vP;
     void main() { ${LOW}
