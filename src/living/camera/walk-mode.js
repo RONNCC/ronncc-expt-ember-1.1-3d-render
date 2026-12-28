@@ -20,7 +20,7 @@ export const PLACES = [
 ];
 const AREAS = [ // [name, x0, x1, z0, z1], first match wins
   ['The ferry pier', -38, -14, -111, -30], ['The harbour front', -41, 81, -34, -10], ['The alley', 35.5, 40.5, -10, 22], ['The side street', 53.5, 74.5, -10, 22],
-  ['The plaza', 26, 44, 42, 52], ['The main road', -41, 81, 22, 42], ['The tram street', -41, 81, 52, 68], ['The night market', -41, 81, 68, 81],
+  ['The plaza', 26, 44, 42, 52], ['The main road', -41, 81, 22, 42], ['The tram street', -41, 81, 52, 70.5], ['The night market', -41, 81, 70.5, 81],
 ];
 export const areaAt = (x, z) => AREAS.find(([, x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1)?.[0] ?? '';
 
@@ -95,8 +95,10 @@ function listen(api, dom) {
   addEventListener('keydown', (e) => {
     // macOS sends no keyup for keys released while Cmd is down, so drop them all.
     if (e.metaKey || e.ctrlKey) return held.clear();
-    if (!api.enabled || typing(e)) return;
-    if (MOVES[e.code] || TURNS[e.code] || e.code.startsWith('Shift')) { held.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }
+    if (typing(e)) return;
+    if (MOVES[e.code] || TURNS[e.code] || e.code.startsWith('Shift')) held.add(e.code); // kept even before the start: the key that starts the walk is often W
+    if (!api.enabled) return;
+    if (e.code.startsWith('Arrow')) e.preventDefault();
     const n = e.code.startsWith('Digit') ? +e.code[5] : 0;
     if (n >= 1 && n <= PLACES.length) { api.goto(PLACES[n - 1].id); api.onJump?.(PLACES[n - 1]); }
   });
