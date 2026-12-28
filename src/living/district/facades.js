@@ -546,24 +546,36 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   // sign standing out from the wall on a steel frame, both faces printed, neon round the rim, guy wires to the wall
   function projecting(u, y, i, w = 0.85, h = 2.4, out = 0.35) {
-    const [, col, neon] = signs ? HANG[i] : BLADES[i], rect = signs ? null : RECT.blade(i), d0 = out, d1 = out + w, t = 0.1, st = C('#33302c'), g = C(col), rim = g.map((v) => Math.min(1.3, v * 0.8 + 0.004));
+    if (!signs) return hang(u, y, i, w, h, out);
+    const o = signs.order(site.x + u * site.nz, site.z - u * site.nx, site.nx, i, y, w, h, roofAt); // on foot: a few very large ones, the others smaller, and none close beside a large one
+    if (o) return hang(u, o.y, o.i, o.w, o.h, out, o.big);
+    const was = [signs.lamps.length, shining.length]; W.ghost(() => hang(u, y, i, w, h, out, null)); signs.lamps.length = was[0]; shining.length = was[1];
+  }
+  let roofAt = 99; // how high the wall goes on which a sign hangs
+  function hang(u, y, i, w, h, out, big = false) {
+    const [, col, neon] = signs ? HANG[i] : BLADES[i], rect = signs ? null : RECT.blade(i), d0 = out, d1 = out + w, t = big ? 0.16 : 0.1, thick = big ? 1.8 : 1, st = C('#33302c'), g = C(col), rim = g.map((v) => Math.min(1.3, v * 0.8 + 0.004));
     box(M.metal, u, y, (d0 + d1) / 2, t * 2, h, w, st, { ch: 0.02, back: true });
     for (const s of [-1, 1]) {
       const x = u + s * (t + 0.006), a = d0 + 0.04, b = d1 - 0.04, p = h / 2 - 0.04;
-      const A = s > 0 ? b : a, Bq = s > 0 ? a : b; quad(signs ? M.lit : M.sign, [x, y - p, A], [x, y - p, Bq], [x, y + p, Bq], [x, y + p, A], signs ? Array(3).fill(signs.bladeTone(i)) : C('#fff'), { uv: signs ? signs.bladeUV(i) : uvOf(rect) });
-      if (neon && D > 0) { const q = x + s * 0.042, hot = (_u, _y, _d, n) => { const f = Math.max(0, n * s) ** 2.5; if (signs) return g.map((v, k) => v * (0.9 + 1.3 * f) + (0.12 + 0.75 * f) * [0.75, 0.62, 0.5][k]); return g.map((v) => Math.min(1.35, v * (0.34 + 0.62 * f) + 0.2 * f + 0.003)); }; // glass tube: deep colour at its edges, the bright gas along the middle
+      const A = s > 0 ? b : a, Bq = s > 0 ? a : b; quad(signs ? M.lit : M.sign, [x, y - p, A], [x, y - p, Bq], [x, y + p, Bq], [x, y + p, A], signs ? Array(3).fill(signs.bladeTone(i, big)) : C('#fff'), { uv: signs ? signs.bladeUV(i) : uvOf(rect) });
+      if (neon && D > 0) { const q = x + s * 0.042, hot = (_u, _y, _d, n) => { const f = Math.max(0, n * s) ** 2.5; if (signs) return g.map((v, k) => (v * (0.9 + 1.3 * f) + (0.12 + (big ? 1.5 : 0.75) * f) * [0.75, 0.62, 0.5][k]) * (big ? 1.15 : 0.8)); return g.map((v) => Math.min(1.35, v * (0.34 + 0.62 * f) + 0.2 * f + 0.003)); }; // glass tube: deep colour at its edges, the bright gas along the middle
         const bent = (pts, R, post) => { const [A, B] = pts, l = Math.hypot(B[1] - A[1], B[2] - A[2]) || 1, k = Math.min(1, 0.045 / l), e = [A[0], A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k], wall = u + s * t; // the end that turns back through the board, painted black
           tube(M.prop, [[wall, A[1], A[2]], A, e], R * 1.25, 4, C('#070707')); if (!post) return; const m = pts[Math.floor(pts.length / 2)]; tube(M.prop, [[wall, m[1], m[2]], [m[0] - s * R * 1.5, m[1], m[2]], [m[0] + s * R * 0.2, m[1], m[2]]], [0.0045, 0.0045, R * 1.3], 5, C('#9a988c')); }; // glass post with its cup
-        { const loop = [[q, y - p, a], [q, y - p, b], [q, y + p, b], [q, y + p, a], [q, y - p + 0.06, a]]; if (signs && BULBS.has(i)) { const W2 = Math.abs(b - a), H2 = 2 * p, nb = Math.round(W2 / 0.11), nh = Math.round(H2 / 0.11), R = 0.021; for (let k = 0; k < 2 * (nb + nh); k++) { if ((k * 7 + i) % 31 === 4) continue; const e = Math.min(a, b), [z, v] = k < nb ? [e + W2 * k / nb, y - p] : k < nb + nh ? [e + W2, y - p + H2 * (k - nb) / nh] : k < 2 * nb + nh ? [e + W2 * (1 - (k - nb - nh) / nb), y + p] : [e, y + p - H2 * (k - 2 * nb - nh) / nh], X = q - s * 0.01, P = (t) => [X, v + Math.sin(t * 1.0472) * R, z - s * Math.cos(t * 1.0472) * R], hot2 = [2.0, 1.45, 0.8]; quad(M.lamp, P(0), P(1), P(2), P(3), hot2); quad(M.lamp, P(3), P(4), P(5), P(6), hot2); } } else { tube(M.neon, loop, 0.0145, D > 1 ? 8 : 4, [1, 1, 1], hot); bent(loop, 0.0145, true); } } if (D > 1) for (const v of [-0.6, 0, 0.6]) for (const e of [a, b]) box(M.prop, u + s * (t + 0.02), y + v * p, e, 0.04, 0.03, 0.03, C('#c8c8c0'), { back: true }); 
+        { const loop = [[q, y - p, a], [q, y - p, b], [q, y + p, b], [q, y + p, a], [q, y - p + 0.06, a]]; if (signs && BULBS.has(i)) { const W2 = Math.abs(b - a), H2 = 2 * p, nb = Math.round(W2 / (0.11 * thick)), nh = Math.round(H2 / (0.11 * thick)), R = 0.021 * thick; for (let k = 0; k < 2 * (nb + nh); k++) { if ((k * 7 + i) % 31 === 4) continue; const e = Math.min(a, b), [z, v] = k < nb ? [e + W2 * k / nb, y - p] : k < nb + nh ? [e + W2, y - p + H2 * (k - nb) / nh] : k < 2 * nb + nh ? [e + W2 * (1 - (k - nb - nh) / nb), y + p] : [e, y + p - H2 * (k - 2 * nb - nh) / nh], X = q - s * 0.01, P = (t) => [X, v + Math.sin(t * 1.0472) * R, z - s * Math.cos(t * 1.0472) * R], hot2 = [2.0, 1.45, 0.8]; quad(M.lamp, P(0), P(1), P(2), P(3), hot2); quad(M.lamp, P(3), P(4), P(5), P(6), hot2); } } else { tube(M.neon, loop, 0.0145 * thick, D > 1 ? 8 : 4, [1, 1, 1], hot); bent(loop, 0.0145 * thick, true); } } if (D > 1) for (const v of [-0.6, 0, 0.6]) for (const e of [a, b]) box(M.prop, u + s * (t + 0.02), y + v * p, e, 0.04, 0.03, 0.03, C('#c8c8c0'), { back: true }); 
         const text = [...(signs ? HANG : BLADES)[i][0]], ku = (b - a) / 160, kv = (2 * p) / 640, step = (signs ? hangStep(i) : 600) / text.length, px = Math.min(160 * 0.76, step * 0.86) / 200, X = x + s * 0.034, md = (a + b) / 2;
-        text.forEach((ch, k) => { const on = DEAD[i] !== k, cy = y + p - (20 + step * (k + 0.5)) * kv; for (const l of GLYPHS[ch] || []) { const pts = []; for (let n = 0; n < l.length; n += 2) pts.push([X, cy + l[n + 1] * px * kv, md - s * l[n] * px * ku]); if (on) tube(M.neon, pts, 0.0112, D > 1 ? 5 : 3, [1, 1, 1], hot); else tube(M.prop, pts, 0.0112, D > 1 ? 4 : 3, C('#8a8078')); if (D > 1) bent(pts, 0.0112); } }); }
+        text.forEach((ch, k) => { const on = DEAD[i] !== k, cy = y + p - (20 + step * (k + 0.5)) * kv; for (const l of GLYPHS[ch] || []) { const pts = []; for (let n = 0; n < l.length; n += 2) pts.push([X, cy + l[n + 1] * px * kv, md - s * l[n] * px * ku]); if (on) tube(M.neon, pts, 0.0112 * thick, D > 1 ? 5 : 3, [1, 1, 1], hot); else tube(M.prop, pts, 0.0112, D > 1 ? 4 : 3, C('#8a8078')); if (D > 1) bent(pts, 0.0112 * thick); } }); }
     }
     for (const v of [y + h / 2 + 0.05, y - h / 2 - 0.05, y + h * 0.18]) { box(M.metal, u, v, (d1 + 0.02) / 2, 0.05, 0.05, d1 + 0.02, st, { back: true }); }
     box(M.metal, u, y, 0.02, 0.2, h + 0.3, 0.03, st); tube(M.metal, [[u, y + h / 2 + 0.05, d1], [u, y + h / 2 + 1.0, 0.02]], 0.007, 3, st);
     for (const s of [-1, 1]) tube(M.metal, [[u, y + h / 2 + 0.05, d1 - 0.1], [u + s * 0.95, y + h / 2 + 0.45, 0.02]], 0.006, 3, st);
     if (D > 1) { box(M.metal, u + 0.2, y - h * 0.3, 0.09, 0.2, 0.3, 0.16, C('#6a6c66'), { ch: 0.01 }); for (let k = 0; k < 4; k++) box(M.metal, u + 0.2, y - h * 0.3 + 0.09 - k * 0.03, 0.175, 0.14, 0.008, 0.012, C('#22241f')); for (const s of [-1, 1]) tube(M.prop, [[u + 0.2 + s * 0.05, y - h * 0.3 + 0.15, 0.09], [u + 0.2 + s * 0.1, y - h * 0.3 + 0.34, 0.12], [u + s * 0.08, y - h * 0.1, 0.2], [u + s * 0.07, y - h * 0.05, d0]], 0.007, 4, C('#5a1410')); tube(M.prop, [[u + 0.2, y - h * 0.3 - 0.15, 0.1], [u + 0.15, y - h * 0.3 - 0.35, 0.16], [u + 0.05, y - h * 0.3 - 0.2, 0.3], [u, y - h * 0.25, d0]], 0.01, 4, C('#101010')); }
     streak(u, y - h / 2, 0.5, 1.6, C('#3a1c0c'));
-    if (signs) signs.blade(i, u, y, d0, d1, h);
+    if (big) { // steel for its weight: a beam over it and one under it, short arms with a strut between, all clear of the letters, and two stays from the wall
+      for (const v of [y + h / 2 + 0.07, y - h / 2 - 0.07]) box(M.metal, u, v, (d1 + 0.05) / 2, 2 * t + 0.06, 0.12, d1 + 0.05, st, { back: true });
+      for (const v of [y + h * 0.44, y + h * 0.15, y - h * 0.15, y - h * 0.42]) { for (const e of [-1, 1]) box(M.metal, u + e * t, v, d0 / 2, 0.06, 0.09, d0, st, { back: true }); tube(M.metal, [[u, v - 0.6, 0.03], [u, v - 0.05, d0]], 0.03, 4, st); box(M.metal, u, v, 0.03, 0.62, 0.3, 0.04, st); }
+      for (const e of [-1, 1]) tube(M.metal, [[u, y + h / 2, d1 - 0.15], [u + e * 1.5, Math.min(roofAt - 0.2, y + h / 2 + 0.9), 0.02]], 0.011, 3, st);
+    }
+    if (signs) signs.blade(i, u, y, d0, d1, h, big);
     if (D > 0 && i < 12) shine(2, u, y, (d0 + d1) / 2, w, h, C(neon ? col : BLADES[i][3]));
   }
 
@@ -742,7 +754,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function front(o) {
     { const deep = Math.abs(o.nz) > 0.5 ? 0.4 : 0.15, hx = Math.abs(o.nz) > 0.5 ? o.len / 2 : 0, hz = Math.abs(o.nz) > 0.5 ? 0 : o.len / 2;
       shells.push([Math.min(o.x - hx, o.x - hx + o.nx * deep), Math.max(o.x + hx, o.x + hx + o.nx * deep), Math.min(o.z - hz, o.z - hz + o.nz * deep), Math.max(o.z + hz, o.z + hz + o.nz * deep)]); }
-    const { x, z, nx, nz, len, h, ground = 'plain', blank = false, blade = null } = o;
+    const { x, z, nx, nz, len, h, ground = 'plain', blank = false, blade = null } = o; roofAt = h;
     const pos = Math.round(x * 8) * 73856093 ^ Math.round(z * 8) * 19349663 ^ Math.round(nx * 2 + nz) * 83492791;
     r = rngOf(seed ^ pos ^ 0x51ab); foot = o.over ?? 0; D = o.detail ?? 2; W.frame(site = { x, z, nx, nz }); W.region(o.region || 'a');
     const full = D, kind = o.wall || pick(['render', 'render', 'paint', 'tile', 'tile', 'brick']), tint = jit(o.tint || pick(WALLS[kind]), 0.12).map((v) => v * 0.6), wall = M.wall[kind];
@@ -757,7 +769,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       if (G) wq(-len / 2, len / 2, G, h); else { wq(-len / 2, len / 2, 0, Math.min(1.2, h)); wq(-len / 2, len / 2, 1.2, h); } if (D > 0) for (let k = 0; k < len / 1.5; k++) streak((r() - 0.5) * len * 0.9, h - 0.02, between(0.6, 1.6), between(1.5, 5)); parapet(len, h, st); return;
     }
     // storeys: each bay column keeps its type from floor to floor, the way flats are stacked
-    const bays = Math.max(1, Math.round((len - 0.3) / between(2.7, 3.5))), bw = len / bays, types = [];
+    const bays = Math.max(1, Math.round((len - 0.3) / between(2.7, 3.5))), bw = len / bays, types = [], real = [];
     for (let i = 0; i < bays; i++) types.push(pick(D > 0 ? ['wide', 'pair', 'balcony', 'balcony', 'enclosed', 'enclosed', 'pair'] : ['wide', 'pair']));
     if (o.types) for (let i = 0; i < bays; i++) types[i] = o.types[i % o.types.length];
     const band = signs && ground === 'shops' && full > 0 && len > 7 && !o.calm && signs.hash(3, 17) < 0.66 ? Math.floor(signs.hash(5, 17) * Math.min(3, n)) : -1, bands = signs && signs.hash(7, 17) < 0.35 ? 2 : 1; // the glazed storeys
@@ -768,7 +780,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
         const a = -len / 2 + i * bw, b = a + bw, u = (a + b) / 2, holes = [], q = r();
         const edge = o.side && (i === 0 || i === bays - 1), near = edge ? 0.16 : 9; // side fronts: no deep rooms at the corner, the main front has one there
         const lit = () => { const v = r(); return edge ? 'dark' : v < 0.32 ? 'warm' : v < 0.54 ? 'cool' : v < 0.6 ? 'tv' : v < 0.64 ? 'altar' : v < 0.82 ? 'dim' : 'dark'; };
-        let T = types[i]; if (q < 0.18) T = 'wide'; if (y1 > h - 0.4 && T !== 'pair') T = 'wide'; if ((D < 1 || o.calm) && T !== 'pair') T = 'wide';
+        let T = types[i]; if (q < 0.18) T = 'wide'; if (y1 > h - 0.4 && T !== 'pair') T = 'wide'; if ((D < 1 || o.calm) && T !== 'pair') T = 'wide'; (real[k] ??= [])[i] = T;
         const slit = WALKING && fh < 2.1, c = slit ? y0 + fh * 0.56 : y0 + 0.95 + (Math.min(1.45, fh - 1.4)) / 2, hh = slit ? 0.68 : Math.min(1.45, fh - 1.4); // slit: the low lofts over the shops had windows a hand high
         if (T === 'wide') holes.push([u, c, Math.min(bw - 0.9, between(1.5, 2.1)), hh]); else if (T === 'pair') holes.push([u - bw * 0.23, c, 0.92, hh], [u + bw * 0.23, c, 0.92, hh]);
         else if (T === 'balcony') holes.push([u, y0 + 1.16, bw - 1.0, 2.2]);
@@ -781,7 +793,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
           if (WALKING && D > 0) aside(u, y0 + 1.7, () => weathered(a, b, y0, y1, st, wall, holes));
         }
       } };
-      if (band >= 0 && k >= band && k < band + bands && fh > 2.4) { W.ghost(storey); aside(0, y0 + 1.1, () => glazedFloor(len, y0, y1, st, wq)); } else storey(); // the flats still draw their chances
+      if (band >= 0 && k >= band && k < band + bands && fh > 2.4) { W.ghost(storey); real[k] = []; aside(0, y0 + 1.1, () => glazedFloor(len, y0, y1, st, wq)); } else storey(); // the flats still draw their chances
       box(M.stone, 0, y0 + 0.02, 0.03, len, 0.14, 0.09, trim, { ch: D > 1 ? 0.02 : 0 }); // slab edge at each floor
       if (D > 0) for (let q = 0; q < len / 2.2; q++) streak((r() - 0.5) * len * 0.95, y0 - 0.04, between(0.4, 1.2), between(0.5, 1.6));
     }
@@ -807,6 +819,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     if (signs && blade !== false && !o.calm && full > 0 && ground === 'shops' && h > 9.5 && len > 7) for (let k = 0; k < Math.max(1, Math.round(len / 16)); k++) { // tall ones between two bays, most of them red, never beside another hanging sign
       const N = Math.max(1, Math.round(len / 16)), i = Math.max(1, Math.min(bays - 1, Math.round(bays * ((k + 0.3 + 0.4 * signs.hash(k, 11)) / N)))), u = bays > 1 ? -len / 2 + i * bw : len * 0.3, H = Math.min(h - G - 1, 4.6), wx = x + u * nz, wz = z - u * nx;
       if ((blade || []).some((b) => Math.abs(b[0] - u) < 2.2) || HOUSE_SIGNS.some(([a, b]) => Math.hypot(a - wx, b - wz) < 6)) continue; const i2 = [12, 10, 13, 14, 9, 5][tall++ % 6], pale = i2 < 12, hh = pale ? H * 0.8 : H; projecting(u, G + 0.5 + hh / 2, i2, pale ? 0.95 : 1.05, hh, 0.35);
+      const B = signs.bigAt(wx, wz, nx); if (B) for (let q = 0; q < n && G + q * fh < Math.min(h, 12); q++) for (const s of [-1, 1]) { const T = real[q]?.[i + (s > 0 ? 0 : -1)], v = G + q * fh; if (q && (T === 'balcony' || T === 'enclosed')) signs.under(u, s, v - 0.11, bw, B); if (T === 'enclosed') signs.flank(u + s * 0.235, v - 0.1, v + fh - 0.35, B); } // on the undersides of the balconies to either side, and on the cheeks of the closed-in ones
     }
     if (D > 1 && r() < 0.35 && n > 1) scaffold(-len / 2 + bw * Math.floor(r() * bays), bw, G + 0.1, Math.min(h, G + 2 * fh));
   }
@@ -972,7 +985,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (const s of [-1, 1]) { const a = u + s * 1.2, L = between(1.3, 2), t = between(1.5, 1.9), col = jit(pick(['#70533e', '#5d6664', '#5c7468']), 0.2), m = 9; sheet(M.cloth, m, 1, (p, v) => [a + s * L * (1 - v), h + t + 0.5 * v + Math.sin(p * m * 1.5708) * 0.02, e - 0.9 + 1.8 * p], (p, v) => { const f = 0.7 + 0.25 * v + 0.12 * Math.sin(p * 31); return col.map((x) => x * f); }); box(M.prop, a + s * L * 0.92, h + t / 2, e, 0.05, t, 1.7, jit('#5e4a34', 0.25), { back: true }); if (r() < 0.5) break; } // lean-tos
   }
   // the kit's parts, for places that build their own fronts: call at(...) first, then any part in wall coordinates (u, y, d)
-  const at = (x, z, nx, nz, { detail = 2, region = 'a', salt = 0 } = {}) => { W.frame(site = { x, z, nx, nz }); W.region(region); D = detail; foot = 0; r = rngOf(seed ^ Math.round(x * 97) ^ Math.round(z * 131) ^ salt); };
+  const at = (x, z, nx, nz, { detail = 2, region = 'a', salt = 0 } = {}) => { W.frame(site = { x, z, nx, nz }); W.region(region); D = detail; foot = 0; roofAt = 15; r = rngOf(seed ^ Math.round(x * 97) ^ Math.round(z * 131) ^ salt); };
   return { keepers, front, roof, at, projecting, clothAwning, aircon, plant, balcony, shutter, poster, laundry, pipe, streak, boxSign, materials: M, BOARDS, BLADES, RECT, C, flush: (p, n) => {
     const before = new Set(p.children), r = W.flush(p, n); crew.fill(p, n);
     for (const c of p.children) if (!before.has(c)) c.userData.passThrough = true;
