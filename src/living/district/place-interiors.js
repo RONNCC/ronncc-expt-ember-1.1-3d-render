@@ -7,6 +7,7 @@
 // hand-written collider is the whole footprint, which keeps the simulated passers-by out of the room.
 import { createKit, SW } from './place-tramstreet-kit.js';
 import { WALKING } from './walking.js';
+import { lampTone, cornerShade, patchy } from './room-light.js';
 import { COAT } from './place-coats.js';
 import { buildFront } from './place-interiors-front.js';
 import { buildRoom, createFans, createMirror } from './place-interiors-room.js';
@@ -28,7 +29,8 @@ function createSurfaces(THREE, K) {
       const P = [], N = [], C = [], R = [], B = [], D = [], F = [], Q = [], idx = [];
       list.forEach((s, id) => {
         const len = (a) => Math.hypot(...a), lu = len(s.u), lv = len(s.v), tile = s.rough < 0.5, cw = lu / s.nu, ch = lv / s.nv, fine = s.floor ? 0.16 : tile ? 0.2 : 0.17, su = Math.max(1, Math.round(cw / fine)), sv = Math.max(1, Math.round(ch / fine)), W = s.nu * su, H = s.nv * sv, light = [];
-        for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) { const p = [0, 1, 2].map((k) => s.o.getComponent(k) + s.u[k] * i / W + s.v[k] * j / H), e = kit.lampsAt(...p.map((q, k) => q + s.n[k] * 0.01), ...s.n), k = Math.min(1, kit.grid.open(...p, ...s.n) * 1.1); light.push([p, e, 0.2 + 0.8 * k]); }
+        for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) { const p = [0, 1, 2].map((k) => s.o.getComponent(k) + s.u[k] * i / W + s.v[k] * j / H), e = Array.from(kit.lampsAt(...p.map((q, k) => q + s.n[k] * 0.01), ...s.n)), open = kit.grid.open(...p, ...s.n), up = s.n[1]; lampTone(e, open, up < -0.5 ? { full: 0.7, fall: 1.1, low: 0.3, gain: 0.42, lid: 0.3 } : { full: 0.42, fall: 1, low: 0.32, gain: up > 0.5 ? 0.85 : 0.72, lid: up > 0.5 ? 0.4 : 0.32 }); light.push([p, e, cornerShade(open) * patchy(p[0] + p[1] * 0.7, p[2] + p[1])]); } // each its own light: lampsAt hands out one and the same array
+       
         const [ux, uy, uz] = s.u, [vx, vy, vz] = s.v, up = (uy * vz - uz * vy) * s.n[0] + (uz * vx - ux * vz) * s.n[1] + (ux * vy - uy * vx) * s.n[2] > 0;
         for (let j = 0; j < s.nv; j++) for (let i = 0; i < s.nu; i++) {
           c.set(s.color(i, j)); const base = P.length / 3;
@@ -68,7 +70,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   K.at(R.x0, SW, R.z0, 0, () => { buildRoom(K, S, R); buildFront(K, S, R); if (WALKING) liveIn(K, S, R); });
   K.colliders.push({ type: 'box', center: [R.x0 + R.w / 2, 1.9, R.z0 + R.d / 2], half: [R.w / 2, 1.9, R.d / 2], rotY: 0 });
   for (const l of K.locals) l.pos[1] = SW + (l.pos[0] > R.x0 && l.pos[2] > R.z0 ? R.floor : R.road);
-  const kit = K.finish(group, { grounds: [[37, R.x0, -20, -12.5, 0.034], [R.x0, 53, -20, R.z0, 0.034], [37, 54, -23, -20, SW + 0.022]], solids: WALKING ? [S.quads()] : [], cell: 0.07, exposure: WALKING ? 1.35 : 1.7 });
+  const kit = K.finish(group, { grounds: [[37, R.x0, -20, -12.5, 0.034], [R.x0, 53, -20, R.z0, 0.034], [37, 54, -23, -20, SW + 0.022]], solids: WALKING ? [S.quads()] : [], cell: 0.07, exposure: WALKING ? 1.35 : 1.7, mood: (e, open, x, y, z) => x > R.x0 && z > R.z0 && !!lampTone(e, open, { full: 0.42, fall: 0.8, low: 0.38, gain: 0.9, lid: 0.5 }) });
   const solid = group.children.find((m) => m.name === 'interiors.room.solid').material;
   group.children.find((m) => m.name === 'interiors.all.glass').userData.solid = true;
   const surfaces = WALKING ? S.buildLit(solid, 'interiors.surfaces', kit) : S.build(solid, 'interiors.surfaces'), fans = createFans(THREE, solid, R), mirror = (WALKING ? foggyMirror : createMirror)(THREE, R);
