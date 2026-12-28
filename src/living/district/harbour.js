@@ -10,13 +10,10 @@ import { walkWater } from './harbour-water-walk.js';
 const SW = 0.15;                       // walk surface top (matches crossing sidewalks)
 const BX0 = -40, BX1 = 80;             // promenade x span = crossing bounds
 export const QUAY_Z = -34, PROM_Z1 = -20, SHORE_Z = -438;
-// Pier decks [x0, x1, z0, z1] (z0 north end). The near pier runs out from the quay, turns west (elbow) and ends in its
-// berth arm, so its head stays clear of the open water seen from the lookout. The far pier is a short stub.
+// Pier decks [x0, x1, z0, z1] (z0 north end). Near pier from quay; far pier from far shore.
 export const PIERS = {
-  near: [-39, -31, -92, QUAY_Z],
-  elbow: [-61, -31, -100, -92],
-  head: [-61, -53, -129, -100],
-  far: [20, 28, SHORE_Z, -424],
+  near: [-39, -31, -129, QUAY_Z],
+  far: [20, 28, SHORE_Z, -330],
 };
 // Lamp posts of the promenade [x, z]: lends the walk's real lamps to them (player.js) and lights the rain there.
 export const lampSites = () => { const out = []; for (let x = BX0 + 6; x < BX1; x += 16) out.push([x, PROM_Z1 - 1.2]); return out; };
@@ -24,7 +21,7 @@ export const LANDING_X1 = -22; // east side of the ferry landing stage
 // Ferry berths: centre [x, z] and heading yaw (forward local +x). Hull 41 x 8.4 m; 4.5 m clear of each pier head.
 export const FERRY = { len: 41, beam: 8.4 };
 export const BERTHS = {
-  A: { pos: [-35, PIERS.head[2] - 9], heading: [1, 0] },   // north of near pier head, bow east
+  A: { pos: [-35, PIERS.near[2] - 9], heading: [1, 0] },   // north of near pier head, bow east
   B: { pos: [24, PIERS.far[3] + 9], heading: [-1, 0] },        // south of far pier head, bow west
 };
 
@@ -227,7 +224,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       collide(x, SW + 0.55, cz, 0.1, 0.55, d / 2);
     }
     collide(cx, -2, cz, w / 2, 2 + SW, d / 2);       // deck + piles: hull/ped blocker
-    if (name !== 'far') walkRects.push([x0 + 0.3, x1 - 0.3, z0, name === 'near' ? QUAY_Z + 0.6 : z1, SW]);
+    if (name === 'near') walkRects.push([x0 + 0.3, x1 - 0.3, z0, QUAY_Z + 0.6, SW]);
   }
 
   // ---------- water: open grid, y displaced in update(t) ----------
@@ -293,7 +290,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       'harbour.quay': [20, SW, QUAY_Z],
       'harbour.pole': POLE,
       'harbour.water': [0, 0, -250],
-      'harbour.pier.near': [(PIERS.head[0] + PIERS.head[1]) / 2, SW, PIERS.head[2]],
+      'harbour.pier.near': [(PIERS.near[0] + PIERS.near[1]) / 2, SW, PIERS.near[2]],
       'harbour.pier.far': [(PIERS.far[0] + PIERS.far[1]) / 2, SW, PIERS.far[3]],
       'harbour.berth.A': [BERTHS.A.pos[0], 0, BERTHS.A.pos[1]],
       'harbour.berth.B': [BERTHS.B.pos[0], 0, BERTHS.B.pos[1]],
