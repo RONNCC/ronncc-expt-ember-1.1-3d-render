@@ -43,13 +43,13 @@ export function buildBanyan(K) {
     K.mesh(strand(THREE, [s, [s[0] + (m[0] - s[0]) * 0.16, 2.9, s[2] + (m[2] - s[2]) * 0.16], [s[0] + (m[0] - s[0]) * 0.45, 3.85, s[2] + (m[2] - s[2]) * 0.45], m, e], (t) => (0.19 * (1 - t) + 0.045) * Math.min(1, 0.3 + t * 4), 8, 14, 0.12, k), bark(0, 8), B); tips.push([e, 1]);
     for (const q of [-1, 1]) { const f = [Math.min(EAST - 0.4, m[0] + dx * 0.3 - q * dz * 0.28), y + 0.5 * rnd() - 0.5, m[2] + dz * 0.3 + q * dx * 0.28]; K.mesh(strand(THREE, [m, [(m[0] + f[0]) / 2, (m[1] + f[1]) / 2 + 0.2, (m[2] + f[2]) / 2], f], (t) => 0.085 * (1 - t) + 0.02, 5, 6, 0.1, k), bark(0), B); tips.push([f, 0.8]); }
     // aerial roots: beards of thin ones from every limb, never lower than head height outside the planter
-    for (let j = 0; j < 20; j++) {
+    for (let j = 0; j < 14; j++) {
       const t = 0.3 + rnd() * 0.6, x = m[0] + (e[0] - m[0]) * (t - 0.3) * 1.3 + (rnd() - 0.5) * 0.3, z = m[2] + (e[2] - m[2]) * (t - 0.3) * 1.3 + (rnd() - 0.5) * 0.3, y1 = m[1] + (e[1] - m[1]) * (t - 0.3) * 1.3, y0 = Math.max(2.6 + rnd() * 1.2, y1 - 0.9 - rnd() * 2.4), thin = 0.0035 + 0.007 * rnd() * rnd(), wv = (rnd() - 0.5) * 0.16;
       K.mesh(strand(THREE, [[x, y1, z], [x + wv, y1 * 0.6 + y0 * 0.4, z + 0.03], [x - wv * 0.4, y1 * 0.3 + y0 * 0.7, z - wv * 0.3], [x + 0.08 * (rnd() - 0.5), y0, z]], (t) => thin * (1.2 - 0.8 * t), 3, 4, 0, j), 0x2e2820, { vary: 0.3, coat: 0 });
     }
   });
   for (const [x, z, r] of [[40.5, 45.1, 0.07], [40.75, 43.0, 0.055], [42.3, 45.45, 0.06], [40.35, 44.55, 0.035], [41.2, 45.6, 0.04], [42.6, 42.9, 0.045]]) // some have reached the soil and become posts
-    K.mesh(strand(THREE, [[x - 0.1, 4.7, z], [x + 0.03, 3, z + 0.05], [x, 1.5, z], [x + 0.02, Y - 0.05, z + 0.02]], (t) => r * 0.8 * (1 + 1.1 * Math.max(0, t - 0.8) * 5), 7, 12, 0.24, x), bark(0.5), B); // each of several grown together
+    K.mesh(strand(THREE, [[x + (X - x) * 0.45, 5.7, z + (Z - z) * 0.45], [x + (X - x) * 0.1, 4.2, z + (Z - z) * 0.1], [x + 0.03, 2.9, z + 0.05], [x, 1.5, z], [x + 0.02, Y - 0.05, z + 0.02]], (t) => r * 0.8 * (1 + 1.1 * Math.max(0, t - 0.8) * 5), 7, 12, 0.24, x), bark(0.5), B); // each of several grown together
   for (let k = 0; k < 26; k++) { const [x, z] = [[40.5, 45.1], [40.75, 43.0], [42.3, 45.45], [40.35, 44.55], [41.2, 45.6], [42.6, 42.9]][k % 6], a = rnd() * TAU, q = 0.05 + rnd() * 0.09, h = 3 + rnd() * 1.6; K.mesh(strand(THREE, [[x + Math.cos(a) * q * 2, h, z + Math.sin(a) * q * 2], [x + Math.cos(a + 1) * q, h * 0.6, z + Math.sin(a + 1) * q], [x + Math.cos(a + 2) * q * 0.8, 0.3 * h, z + Math.sin(a + 2) * q * 0.8], [x + Math.cos(a) * q * 1.6, k % 3 ? Y : 1.3 + rnd(), z + Math.sin(a) * q * 1.6]], (t) => 0.005 + 0.006 * (1 - t), 3, 6, 0.2, k), 0x2e2820, { vary: 0.3, coat: 0 }); }
 
   // bulbs strung under the limbs, and a lamp in the planter that throws light up into the crown

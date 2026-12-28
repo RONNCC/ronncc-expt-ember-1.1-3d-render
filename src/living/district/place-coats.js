@@ -76,7 +76,7 @@ export const COAT_COLOR = `
       vec2 dq = vec2(0.02, 0.0); float rx = texture2D(cWear, q + dq).g, ry = texture2D(cWear, q + dq.yx).g; gr = texture2D(cGrain, f / vec2(0.9, 0.22) + off);
       float furrow = 1.0 - smoothstep(0.34, 0.56, ridge), run = smoothstep(0.52, 0.7, texture2D(cWear, vec2((vCp.x + vCp.z * 0.8) * 0.9, vCp.y * 0.07) + 0.2).r);
       col *= (0.45 + 1.1 * gr.r) * (0.75 + 0.6 * w1.r) * mix(1.0, 0.16, furrow); col = mix(col, col * vec3(1.7, 1.75, 1.7) + 0.006, smoothstep(0.6, 0.85, ridge) * 0.5);
-      float mo = smoothstep(0.40, 0.62, w1.r * 0.7 + w2.r * 0.3 + 0.16 * (1.0 - smoothstep(0.7, 2.6, vCp.y)) + 0.1 * cN.y) * (1.0 - smoothstep(2.4, 5.0, vCp.y)); col = mix(col, vec3(0.026, 0.05, 0.014) * (0.4 + 1.3 * w2.b), mo * 0.85);
+      float mo = smoothstep(0.40, 0.62, w1.r * 0.7 + w2.r * 0.3 + 0.16 * (1.0 - smoothstep(0.7, 2.6, vCp.y)) + 0.1 * cN.y) * (1.0 - smoothstep(2.4, 5.0, vCp.y)); col = mix(col, vec3(0.03, 0.043, 0.018) * (0.35 + 1.2 * w2.b), mo * 0.7);
       col *= 1.0 - 0.45 * run; S -= vec2((rx - r0) * 1.2, (ry - r0) * 3.6) * (1.0 - 0.6 * mo); S -= (gr.gb * 2.0 - 1.0) * 0.8; cRough = mix(0.8, 0.3, run * (1.0 - mo)); cGloss = mix(0.12, 0.8, run * (1.0 - mo));
     } else if (cK < 1.5 || cK > 10.5) {                                              // 1 wood, 11 planks, 12 rubbed table top
       float seam = 0.0;
