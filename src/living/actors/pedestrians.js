@@ -415,15 +415,16 @@ export function createSystem({ count = 80 } = {}) {
   // of its own over the road, as a pure function of time: at z when t = at, dir +1 | -1 along z. wait: stands until then.
   const PAVE = { 1: 23.6, [-1]: 40.4 }, ROOM = 1.24, REACH = 2.6; // where each stream turns; canopy to canopy; how early they give way
   const wave = (p, k) => Math.sin(k + p.stream.n * 2.399); // small differences between people, so no two walk in step
-  function along(w, t) { // metres past z, signed by dir; a waiting walker sets off over the first 0.6 s
+  function along(w, t) { // metres past z, signed by dir; a waiting walker sets off over the first second
     if (w.wait === undefined) return w.speed * (t - w.at);
-    const u = t - w.wait, ease = 0.6, go = (v) => (v <= 0 ? 0 : v < ease ? (v * v) / (2 * ease) : v - ease / 2);
+    const u = t - w.wait, ease = 0.95, go = (v) => (v <= 0 ? 0 : v < ease ? (v * v) / (2 * ease) : v - ease / 2);
     return w.speed * (go(u) - go(w.at - w.wait)) - Math.max(0, w.speed * (w.come - t)); // come: when it arrived where it waits
   }
   function streamAt(p, t) {
     const w = p.stream, line = PAVE[w.dir] - w.dir * w.row;
-    const z = w.z + w.dir * along(w, t) + (w.wait === undefined ? 0.06 * wave(p, t * 0.9) : 0), short = (line - z) * w.dir;
-    return short > 0 ? [w.x + w.side * short, line] : [w.x, z];
+    const go = along(w, t), x = w.x + ((w.drift ?? 0) * go) / w.speed; // drift: m/s sideways, for one who crosses at a slant
+    const z = w.z + w.dir * go + (w.wait === undefined ? 0.06 * wave(p, t * 0.9) : 0), short = (line - z) * w.dir;
+    return short > 0 ? [x + w.side * short, line] : [x, z];
   }
   function stepStream(sim, p, dt) {
     const w = p.stream, pos = p.v.position, px = pos.x, pz = pos.z, t = sim.t;
@@ -730,7 +731,7 @@ const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x1f1f24, 0x7a2f3a, 0x2326
 const PANTS = [0x22252b, 0x34302a, 0x1b2430, 0x3d3f44, 0x2a2a2a, 0x2c2420, 0x1a1a1f];
 const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bfa3];
 // cream, maroon, blue-grey, clear vinyl, charcoal, teal; the last is the red one
-const UMBRELLA = [0x9d8c70, 0x613a44, 0x3c4350, 0x868e8a, 0x35343a, 0x2b4c4e, 0xcf1810];
+const UMBRELLA = [0x9d8c70, 0x613a44, 0x3c4350, 0x868e8a, 0x35343a, 0x2b4c4e, 0xb0261d];
 const HAIR = [0x1a1410, 0x2a1d12, 0x101014, 0x3a2a1a, 0x1f1a16, 0x14100e, 0x241a14];
 const HAT = [0x1d1a17, 0x2b2b30, 0x3a2f26, 0x14161a, 0x24211c, 0x30241e, 0x191a1f];
 export function createView(THREE, district, tapeMeta) {
@@ -1098,7 +1099,7 @@ export function createView(THREE, district, tapeMeta) {
         seg(meshes.forearm, 2 * i + 1, ex, ey, ez, hx, hy, hz, 0.32);
         part(meshes.hand, 2 * i + 1, hx, hy, hz);
         part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
-        const cs = k === COAT.length - 1 ? 1.04 : CANOPY_SIZE[i]; // umbrellas come in different sizes
+        const cs = k === COAT.length - 1 ? 1.09 : CANOPY_SIZE[i]; // umbrellas come in different sizes
         part(meshes.canopy, i, hx, hy + 0.62, hz, 0, 0, 0, cs);
         // inner shell for the back faces, 1 cm lower: glTF has no BackSide, so in Blender it is drawn from above too, and
         // in the same place as the canopy the two flicker through each other from frame to frame
