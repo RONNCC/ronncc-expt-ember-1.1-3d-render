@@ -67,8 +67,8 @@ function tailor(P, N, g, look, I) {
     if (y > hd[1] - 0.01 * k && y < hd[1] + 0.05 * k && abs(x) > 0.03 && z > 0.02) { for (let c = 0; c < 3; c++) tone[c] += base[3 * i + c]; m++; }
     if (y > nk[1] - 0.05 * k && y < hd[1] + 0.02 && abs(x) < 0.1) { const q = at(y, Math.atan2(x, z)); skin.set(q, min(skin.get(q) ?? 9, Math.hypot(x, z))); }
   }
-  const collar = (i, kd, y) => kd > 2 && kd !== 7 && kd !== 8 && kd !== 9 && kd !== 12 && y > nk[1] - 0.045 * k && abs(P[3 * i]) < 0.12 && look.name !== 'raincoat' && (uv[2 * i + 1] > 0.75 || look.name === 'cook' || look.name === 'elder');
-  const u = [0.74, 0.72, 0.64]; // how far the collar can close before it meets the throat: behind, at the sides, in front
+  const collar = (i, kd, y) => kd > 2 && kd !== 7 && kd !== 8 && kd !== 9 && kd !== 12 && y > nk[1] - 0.045 * k && abs(P[3 * i]) < 0.12 && /office|elder|cook|auntie|trench|hero/.test(look.name) && (uv[2 * i + 1] > 0.75 || kd === 6 || look.name === 'cook' || look.name === 'elder');
+  const u = [0.84, 0.76, 0.66]; // how far the collar can close before it meets the throat: behind, at the sides, in front
   const part = (x, z) => clamp(1 + z / (Math.hypot(x, z) + 1e-6), 0, 2);
   for (let i = 0; i < n; i++) { const y = P[3 * i + 1]; if (!collar(i, kind(i), y) || y < nk[1] + 0.012 * k) continue;
     const x = P[3 * i], z = P[3 * i + 2] - axis(y), r = Math.hypot(x, z), s = skin.get(at(y, Math.atan2(x, z))) ?? 0; if (s > 0.02) { const q = Math.round(part(x, z)); u[q] = max(u[q], min(1, (s + 0.004) / r)); } }
@@ -77,16 +77,19 @@ function tailor(P, N, g, look, I) {
     const kd = kind(i), x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2] - axis(y);
     if (kd === 0 && m && y > nk[1] + 0.004 * k && y < nk[1] + 0.4 * (hd[1] - nk[1]) && base[3 * i + 2] > 0.66 * base[3 * i]) for (let c = 0; c < 3; c++) base[3 * i + c] = (tone[c] / m) * 0.92;
     if (kd === 7 && look.name === 'office' && y > 0.55 * look.height && y < 0.6 * look.height && abs(x) < 0.2) { P[3 * i] *= 0.975; P[3 * i + 2] *= 0.97; if (y < 0.572 * look.height) P[3 * i + 1] -= 0.011; }
-    if (kd < 3 || kd === 7 || kd === 8 || kd === 9 || kd === 12) continue;
-    if (collar(i, kd, y)) { const w = (1 + (close(x, z) - 1) * smooth(nk[1] - 0.055 * k, nk[1] + 0.005 * k, y)) * (kd === 11 ? 0.93 : 1); P[3 * i] = x * w; P[3 * i + 2] = axis(y) + z * w; continue; }
+    if ((kd === 7 || (kd === 3 && uv[2 * i + 1] < 0.1)) && y > 0.76 * look.height && y < nk[1] + 0.01 && abs(x) > 0.075 && !/office|cook|elder/.test(look.name)) { P[3 * i + 1] += 0.012; continue; } // bag straps lie on the shoulder
+    const under = (kd === 0 && abs(x) > 0.13 * k && look.name !== 'cook'); // an arm inside a sleeve
+    if (kd === 2 && abs(x) > 0.12 * k && y < nk[1]) { P[3 * i] = Math.sign(x) * 0.11 * k; continue; } // long locks fall behind the shoulder, not through the sleeve
+    if ((kd < 3 && !under) || kd === 7 || kd === 8 || kd === 9 || kd === 12) continue;
+    if (collar(i, kd, y)) { const w = (1 + (close(x, z) - 1) * smooth(nk[1] - 0.055 * k, nk[1] + 0.005 * k, y)) * (kd === 11 ? 0.84 : 1); P[3 * i] = x * w; P[3 * i + 2] = axis(y) + z * w; const on = 0.066; if (look.name === 'office' && kd !== 6 && P[3 * i + 2] > on) P[3 * i + 2] = on + (P[3 * i + 2] - on) * 0.3; continue; } // shirt points lie on the shirt
     let arm = 0; for (let j = 0; j < 4; j++) { const b = si[4 * i + j], w = sw[4 * i + j]; if (b === I.uarmL || b === I.uarmR || b === I.farmL || b === I.farmR || b === I.handL || b === I.handR) arm += w; }
     if (look.name === 'office' && arm < 0.3 && uv[2 * i + 1] > 0.75 && y < 0.574 * look.height) uv[2 * i + 1] = 0.5; // the shirt is tucked in
     if (look.name === 'office' && base[3 * i] > 0.88 && y > 0.68 * look.height && y < 0.74 * look.height && x > 0.05 && x < 0.13 && arm < 0.3) { for (let c = 0; c < 3; c++) P[3 * i + c] -= N[3 * i + c] * 0.008; continue; } // the breast pocket is drawn: its own patch goes under the shirt
     if (arm < 0.35) continue;
     const sd = x > 0 ? 'L' : 'R', S = rest[I[`uarm${sd}`]], E = rest[I[`farm${sd}`]], W = rest[I[`hand${sd}`]], p = [x, y, P[3 * i + 2]]; // towards the bone, all layers alike
     const on = (A, B) => { const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], q = ((p[0] - A[0]) * d[0] + (p[1] - A[1]) * d[1] + (p[2] - A[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2); return [q, d.map((v, c) => A[c] + v * q)]; };
-    let [q, c] = on(S, E); const low = q > 1; if (low) [q, c] = on(E, W);
-    const f = 1 - smooth(0.35, 0.95, arm) * (low ? 0.15 - 0.09 * smooth(0.3, 1, q) : 0.10 * smooth(-0.2, 0.25, q) + 0.02);
+    let [q, c] = on(S, E); const low = q > 1; if (low) [q, c] = on(E, W); if (under && low && q > 0.6) continue;
+    const f = 1 - smooth(0.35, 0.95, arm) * (low ? 0.15 - 0.09 * smooth(0.3, 1, q) : 0.10 * smooth(-0.2, 0.25, q) + 0.02) - (under ? 0.08 : 0);
     for (let j = 0; j < 3; j++) P[3 * i + j] = c[j] + (p[j] - c[j]) * f;
   }
 }
@@ -202,13 +205,13 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
             float shirt = step(0.5, cB[2].w) * step(cB[2].w, 1.5), fx = p.x - 0.0175; seam += cG(fx, w) * step(y, 0.83) * (cB[2].w > 0.5 ? 1.0 : 0.6);
             stitch += cG(p.x + 0.0175, w) * step(y, 0.83) * step(0.5, cB[2].w);
             vec2 bt = vec2(p.x, (fract(p.y / 0.088) - 0.5) * 0.088); float bd = length(bt); if (shirt > 0.5 && y > 0.575 && y < 0.81) { c = mix(c, vec3(0.55, 0.53, 0.48), near * (1.0 - smoothstep(0.0040, 0.0046 + px, bd))); c *= 1.0 - near * 0.5 * cG(bd - 0.0052, 0.0012 + px * 0.5); }
-            vec2 pk = abs(vec2(abs(p.x) - 0.105 * cA[2].w, p.y - (cB[2].w > 1.5 ? 0.535 : 0.70) * H)) - vec2(0.052, 0.058) * cA[2].w; float pd = max(pk.x, pk.y); if (cB[2].w > 1.5 || p.x > 0.0) { seam += 0.8 * cG(pd, w); h += near * 0.0009 * smoothstep(0.002, -0.002, pd); }
+            vec2 pk = abs(vec2(abs(p.x) - 0.105 * cA[2].w, p.y - (cB[2].w > 1.5 ? 0.535 : 0.70) * H)) - vec2(0.052, 0.058) * cA[2].w; float pd = max(pk.x, pk.y); if (cB[2].w > 1.5 || (p.x > 0.0 && cB[1].z > 0.5)) { seam += 0.8 * cG(pd, w); h += near * 0.0009 * smoothstep(0.002, -0.002, pd); }
           }
           if (cTint > 0.25 && cTint < 0.75) seam += 0.8 * step(0.5, y) * cG(abs(p.x) - 0.115 - (y - 0.5) * 0.3, w) * step(0.2, n.z); // slanted trouser pockets
           c *= 1.0 - near * (0.55 * clamp(seam, 0.0, 1.0) + 0.22 * clamp(stitch, 0.0, 1.0) * step(0.4, fract(p.y * 220.0))); h -= near * 0.0013 * clamp(seam, 0.0, 1.0);
           // the weave, a hand's breadth from the eye; ribs of knitwear a little further
           float fw = 1.0 - smoothstep(0.0004, 0.0013, px); if (fw > 0.0 && k != 6.0) { vec2 wv = vec2(p.x + p.z, p.y) * 2900.0; c *= 1.0 + near * fw * 0.16 * sin(wv.x) * sin(wv.y); }
-          if (k == 4.0) { float rb = 1.0 - smoothstep(0.0010, 0.0030, px); float rr = sin((arm > 0.5 ? b * 1.6 + p.z : atan(p.x, p.z) * 0.13) * 1500.0); c *= 1.0 + near * rb * 0.14 * rr; h += near * rb * rr * 0.0004; }
+          if (k == 4.0) { float rb = 1.0 - smoothstep(0.0006, 0.0016, px); float rr = sin((arm > 0.5 ? b * 1.6 + p.z : atan(p.x, p.z) * 0.13) * 1500.0); c *= 1.0 + near * rb * 0.14 * rr; h += near * rb * rr * 0.0004; }
           cBump += near * h;
         } else c *= 0.87;
         float dust = smoothstep(0.10, 0.02, y) * leg; c = mix(c, c * 0.6 + 0.004, dust * 0.8); // splashed trouser ends
