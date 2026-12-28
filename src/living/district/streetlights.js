@@ -81,7 +81,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const tex = glowTex(THREE, POOL_STOPS);
   const haloMat = new THREE.SpriteMaterial({
     name: 'lamp.halo', color: WALKING ? 0xffecd2 : 0xffd9a0, map: glowTex(THREE, HALO_STOPS), transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.16 : 0.35, fog: true,
+    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.27 : 0.35, fog: true,
   });
   const poolMat = new THREE.MeshBasicMaterial({
     name: 'lamp.pool', color: WALKING ? 0xffc48a : 0xffd9a0, map: tex, transparent: true, depthWrite: false,
