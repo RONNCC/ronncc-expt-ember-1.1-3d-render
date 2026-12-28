@@ -11,7 +11,7 @@ const BAY = 2.9, FLOOR = 3.05;               // the cell of a window in far-walk
 export const STREET_GLSL = `
     if (W.w > 4.5) {
       if (W.w < 5.5) { c *= 0.62 + 0.6 * fn(W.xy * vec2(1.7, 0.45) + W.z); c += c * vec3(1.9, 1.25, 0.7) * exp(-max(W.y, 0.0) / 7.0); }
-      else { vec2 id = floor(W.xy), f = fract(W.xy); float no = floor(W.z * 32.0 + 0.5) / 32.0; // the number of a pane or a sign comes with rounding noise float close = 1.0 - smoothstep(0.12, 0.5, max(fwidth(W.x), fwidth(W.y)));
+      else { vec2 id = floor(W.xy), f = fract(W.xy); float no = floor(W.z * 32.0 + 0.5) / 32.0; /* a pane's or a sign's number comes with rounding noise */ float close = 1.0 - smoothstep(0.12, 0.5, max(fwidth(W.x), fwidth(W.y)));
         if (no < 1.0) { // panes: bars, a curtain here and there, darker towards the sill
           float h = fh(id + no * 91.0), fold = 0.72 + 0.28 * sin(W.x * 38.0 + h * 6.0);
           float v = (0.45 + 0.55 * f.y) * (h < 0.45 ? 0.45 * fold : h < 0.6 ? 0.6 + 0.4 * step(0.5, fract(W.y * 9.0)) : 0.95);
