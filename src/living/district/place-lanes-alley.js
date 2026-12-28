@@ -29,7 +29,7 @@ export function buildAlley(K, P) {
     K.colliders.push({ type: 'box', center: [x - s * 0.1, 1.7, 6], half: [0.1, 1.7, 16], rotY: 0 });
   }
   K.sheet(M.setts, 0x7c8488, 38, SW + 0.008, 1, 3.98, 42, 0, -PI / 2, 0.5);           // wet setts, end to end
-  K.box(M.matte, 0x0d1011, 38.0, SW + 0.012, 1, 0.08, 0.006, 41.6);                   // gutter down the middle
+  for (let k = 0; k < 42; k++) K.box(M.metal, 0x23292b, 38.0, SW + 0.011, -19.4 + k * 0.99, 0.07, 0.026, 0.98);                   // gutter down the middle
 
   const west = (z, fn) => K.frame(W, z, PI / 2, fn), east = (z, fn) => K.frame(E, z, -PI / 2, fn);
 
