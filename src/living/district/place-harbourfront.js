@@ -168,6 +168,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
         const mesh = new THREE.Mesh(this.geometry(mat), mat); mesh.name = `${prefix}.${mat.name}`;
         mesh.matrixAutoUpdate = false; parent.add(mesh);
         if (mat.userData.dress) mesh.onBeforeRender = mat.userData.dress;
+        if (WALKING && mat.name === 'leaf') mesh.userData.passThrough = true; // a branch over the edge stops nobody, its planter does
       }
       buckets.clear();
     },
