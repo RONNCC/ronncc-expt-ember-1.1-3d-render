@@ -297,7 +297,7 @@ export function createLocals(THREE, list) {
   function umbrellaIn(s, x, y, z, lean) { // held upright by hand s
     const g = s ? -1 : 1; let tx = lean * 0.12 * -g, tz = 0.05; pole(s, 0.6 * g, -1, -0.35);
     if (WALKING) { // it gives to the wind and is brought back, a little late
-      const w = WIND.uBw.value, a = 0.045 * airAt(RX, RZ) / (Math.hypot(w.x, w.y) || 1) * (0.7 + 0.3 * sin(t * 2.3 + p.r1 * 9)), q = 0.012 * sin(t * 3.7 + p.r2 * 9);
+      const w = WIND.uBw.value, a = 0.045 * airAt(RX, RZ) / (Math.hypot(w.x, w.y) || 1) * (0.7 + 0.3 * sin(t * 2.3 + p.r1 * 9)), q = 0.012 * sin(t * 6.4 + p.r2 * 9);
       tx += a * (RC * w.x - RS * w.y) + q * 0.6; tz += a * (RS * w.x + RC * w.y) + q;
     }
     grip(s, x, y, z, -0.45 * g, 0.1, 1, tx, 1, tz);
@@ -620,7 +620,7 @@ export function createLocals(THREE, list) {
   for (const a of people) { const b = a.mate, first = b && (b.mate === a) ? (a.i < b.i ? a : b) : a; a.talkS = first === a ? 1 : -1; a.talkP = first.r1 * TAU; a.talkO = first.time; }
 
   function pose(q, time) {
-    p = q; t = time + q.time; q.talkT = time + (q.talkO ?? 0); RH = q.h; RY = q.y; RX = q.x; RZ = q.z; RC = cos(q.yaw); RS = sin(q.yaw); q.wayR = 1;
+    p = q; t = WALKING && !q.path ? (time + q.time) * (0.86 + 0.28 * q.r6) + 1.1 * sin(time * 0.23 + q.r2 * 9) /* everybody at their own pace, now slower, now quicker: no act comes round like a clock */ : time + q.time; q.talkT = time + (q.talkO ?? 0); RH = q.h; RY = q.y; RX = q.x; RZ = q.z; RC = cos(q.yaw); RS = sin(q.yaw); q.wayR = 1;
     fig = q.figOn ? q.fig : null; reset(); act[q.act]();
     if (fig) { fig.end(RX, RY, RZ, RC, RS, RH); fig = null; }
   }
@@ -698,8 +698,9 @@ export function createLocals(THREE, list) {
   // they come in at 22 m and leave at 26 m or when out of the picture and somebody else needs the place.
   let figures = null; const IN = 22, OUT = 26, queue = [];
   function useFigures(f) { figures = f; f.plan(people); group.add(f.group); }
-  function cast() {
-    let n = 0; queue.length = 0;
+  let atX = 1e9, atZ = 1e9; // making a figure takes some milliseconds: one a frame while walking, all at once after a jump
+  function cast(x, z) {
+    let n = 0, made = 0; queue.length = 0; const jumped = abs(x - atX) + abs(z - atZ) > 3; atX = x; atZ = z;
     for (const q of people) {
       if (q.figOn && (!q.on || q.dist > OUT || n >= figures.size)) { q.figOn = false; q.fig.hide(); }
       if (q.figOn) n++; else if (q.on && q.dist < IN) queue.push(q);
@@ -707,12 +708,13 @@ export function createLocals(THREE, list) {
     if (!queue.length) return;
     queue.sort((a, b) => a.dist - b.dist);
     for (const q of queue) {
+      if (!q.fig && made && !jumped) continue;
       if (n >= figures.size) { // full: only someone clearly nearer takes the place of the farthest
         let far = null; for (const o of people) if (o.figOn && (!far || o.dist > far.dist)) far = o;
         if (!far || far.dist < q.dist + 4) break;
         far.figOn = false; far.fig.hide(); n--;
       }
-      q.fig ??= figures.make(q); q.figOn = true; n++;
+      if (!q.fig) { q.fig = figures.make(q); made++; } q.figOn = true; n++;
     }
   }
   function update(time, camera) { // without a camera everybody is drawn; with one, those in view, and people in front of it may look at it
@@ -732,7 +734,7 @@ export function createLocals(THREE, list) {
       if (lamp) { const near = (q.x - lamp.x) ** 2 + (q.z - lamp.z) ** 2 < (q.path ? 900 : 170); if (near !== q.lit) { q.lit = near; if (on) changed = true; } }
     }
     if (changed) pack();
-    if (figures && e) cast();
+    if (figures && e) cast(e[12], e[14]);
     for (let i = 0; i < people.length; i++) {
       const q = people[i]; if (!q.on) continue;
       if (q.figOn) { q.fig.lod(q.dist); if (lamp) q.fig.shade(q.lit); }

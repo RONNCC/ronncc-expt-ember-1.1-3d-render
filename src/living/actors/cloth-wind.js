@@ -89,8 +89,8 @@ export class Swing {
     if (!(dt > 0 && dt < 0.4)) { if (dt !== 0) { this.x = gx; this.z = gz; this.vx = this.vz = 0; this.wx = this.wz = 0; } this.t = t; this.px = x; this.pz = z; return this; }
     const ux = (x - this.px) / dt, uz = (z - this.pz) / dt, ax = clamp((ux - this.wx) / dt, 6), az = clamp((uz - this.wz) / dt, 6); this.px = x; this.pz = z; this.wx += (ux - this.wx) * Math.min(1, dt * 12); this.wz += (uz - this.wz) * Math.min(1, dt * 12);
     const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n, jolt = 0.55 * pace * Math.sin(2 * phase);
-    for (let i = 0; i < n; i++) { // 1.1 swings a second, dying away in two
-      this.vx += (-48 * (this.x - gx) - 3.4 * this.vx - 0.45 * ax + jolt * 0.6) * h; this.vz += (-48 * (this.z - gz) - 3.4 * this.vz - 0.45 * az + jolt * 0.35) * h; this.x += this.vx * h; this.z += this.vz * h;
+    for (let i = 0; i < n; i++) { // 1.25 swings a second, dying away in one and a half
+      this.vx += (-62 * (this.x - gx) - 3.4 * this.vx - 0.45 * ax + jolt * 0.6) * h; this.vz += (-62 * (this.z - gz) - 3.4 * this.vz - 0.45 * az + jolt * 0.35) * h; this.x += this.vx * h; this.z += this.vz * h;
     }
     this.x = clamp(this.x, 0.13); this.z = clamp(this.z, 0.13); this.nod = pace * Math.sin(2 * phase - 0.9) - 6 * (this.vx + this.vz) * 0.3; this.t = t; return this;
   }

@@ -7,7 +7,7 @@
 import { buildChildMap, CHILD } from './child-map.js';
 import { createGround } from './ground.js';
 import { facadeKit } from './facades.js';
-import { WALKING, QUAY_SHOPS } from './walking.js';
+import { WALKING, QUAY_SHOPS, signFont } from './walking.js';
 import { buildAbove } from './roofs-walk.js';
 
 const SW = 0.15;              // sidewalk / plaza top
@@ -92,7 +92,7 @@ export function textMat(THREE, name, w, h, color, emissive, draw) {
   // crisp at distance instead of averaging them into a glow (the renderer clamps to its own max at upload)
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   paint();
-  fontReady?.then((f) => { if (f) paint(); });
+  if (!signFont.in) fontReady?.then((f) => { if (f) paint(); });
   return new THREE.MeshStandardMaterial({ name, map: tex, roughness: 0.7, emissiveMap: emissive ? tex : null,
     emissive: emissive ? 0xffffff : 0x000000, emissiveIntensity: emissive ? 0.8 : 0 });
 }

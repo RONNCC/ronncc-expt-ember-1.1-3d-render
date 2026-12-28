@@ -4,9 +4,12 @@
 // (harbour-water-walk.js), so every column on the harbour hangs under a light that is there.
 import { rng32 } from './city.js';
 import { fbm } from './sky.js';
+import { Q } from '../quality.js';
 
 const NEON = [[1.0, 0.30, 0.12], [0.16, 0.85, 0.72], [1.0, 0.62, 0.18], [0.30, 0.62, 1.0], [1.0, 0.24, 0.40], [0.45, 1.0, 0.50], [1.0, 0.85, 0.60]];
-const MIST = [[-457, 0, 22, 0.28], [-475, 0, 34, 0.36], [-503, 0, 46, 0.44], [-540, 0, 58, 0.46], [-594, 6, 70, 0.44], [-645, 18, 84, 0.34], [-695, 34, 104, 0.34], [-755, 52, 124, 0.36]]; // z, foot, top, how thick
+// Big neon on the roofs of the first rows, large enough to be read from the other side: [where along the shore, words, letters, lines above and below]. Invented names.
+const NAMES = [[-262, 'LIN HEUNG', '#ff3a1c', '#ff8a2a'], [-130, '海國', '#1fd8c0', '#1f6fff'], [-30, 'WING TAI', '#ff8a1c', '#ff3a1c'], [74, '大安', '#ff2448', '#ffb04a'], [176, 'HOI ON', '#3f8cff', '#1fd8c0'], [296, '廣生', '#ffb43a', '#2fc86a']];
+const MIST = [[-457, 0, 24, 0.40], [-475, 0, 36, 0.48], [-503, 0, 48, 0.50], [-540, 0, 58, 0.46], [-594, 6, 70, 0.44], [-645, 18, 84, 0.34], [-695, 34, 104, 0.34], [-755, 52, 124, 0.36]]; // z, foot, top, how thick
 const X0 = -660, WIDTH = 1400, N = 2048;
 
 export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ, wheel, time }) {
@@ -26,17 +29,38 @@ export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ
   for (const [x, w, z, base, h] of faces) {
     if (z < -466) continue; const cx = x + w / 2, front = z + 0.35, r = rng();
     note(high, cx, w, [1.0, 0.74, 0.46], 0.10 + 0.012 * h);
-    if (z > -452) { const c = rng() < 0.7 ? [1, 0.68, 0.36] : [0.85, 0.95, 0.9], k = 1.6 + 2.0 * rng(); for (let u = x + 1.2; u < x + w - 1; u += 2.6) if (rng() < 0.75) board(u, base + 2.1, front, 1.9, 1.9, c, k * (0.6 + 0.6 * rng())); note(low, cx, w * 0.8, c, 0.022 * k); } // open shops at the foot
+    if (z > -452) { const c = rng() < 0.7 ? [1, 0.68, 0.36] : [0.85, 0.95, 0.9], k = 2.6 + 2.6 * rng(); for (let u = x + 1.2; u < x + w - 1; u += 2.6) if (rng() < 0.75) board(u, base + 2.1, front, 1.9, 1.9, c, k * (0.6 + 0.6 * rng())); note(low, cx, w * 0.8, c, 0.022 * k); } // open shops at the foot
     if (r < 0.40) { // a name along the parapet, letter by letter
       const c = NEON[Math.floor(rng() * NEON.length)], n = 3 + Math.floor(rng() * 4), s = Math.min(3.6, (w - 1) / n / 1.25), y = base + h + s * 0.8; if (s < 1) continue;
       for (let i = 0; i < n; i++) { const u = cx + (i - (n - 1) / 2) * s * 1.25; board(u, y + s * 0.32, front, s * 0.9, s * 0.2, c, 11); board(u, y - s * 0.34, front, s * 0.9, s * 0.18, c, 11); board(u - s * 0.28 * (i % 2 ? 1 : -1), y, front, s * 0.2, s * 0.95, c, 11); }
-      note(low, cx, n * s, c, rng() < 0.4 ? 0.35 : 0.08); point(cx, y, front + 0.3, 9 + n * s * 1.1, c, 0.18, -2);
+      note(low, cx, n * s, c, rng() < 0.4 ? 0.35 : 0.08); point(cx, y, front + 0.3, 9 + n * s * 1.1, c, 0.11, -2);
     } else if (r < 0.62) { // an upright sign down one corner
       const c = NEON[Math.floor(rng() * NEON.length)], n = 3 + Math.floor(rng() * 3), s = Math.min(3.2, h * 0.6 / n), u = x + (rng() < 0.5 ? 1.8 : w - 1.8), top = base + h * 0.92; if (s < 1) continue;
       for (let i = 0; i < n; i++) { const y = top - (i + 0.5) * s * 1.2; board(u, y + s * 0.3, front, s * 0.85, s * 0.2, c, 10); board(u, y - s * 0.3, front, s * 0.85, s * 0.2, c, 10); board(u + s * 0.1 * (i % 2 ? 1 : -1), y, front, s * 0.22, s * 0.85, c, 10); }
-      note(low, u, 2.2, c, rng() < 0.4 ? 0.55 : 0.12); point(u, top - n * s * 0.6, front + 0.3, 9 + n * s * 0.9, c, 0.18, -2);
+      note(low, u, 2.2, c, rng() < 0.4 ? 0.55 : 0.12); point(u, top - n * s * 0.6, front + 0.3, 9 + n * s * 0.9, c, 0.11, -2);
     }
   }
+  // ---------- the names on the roofs: one picture for all, one draw call ----------
+  const roofs = faces.filter(([, w, z, , h]) => z > -470 && w > 12 && h > 14), CW = 1024, RH = 160, used = new Set(), np = [], nu = [], ni = [], rowsAt = [];
+  const taken = []; NAMES.forEach(([at, word, ink], i) => {
+    const f = roofs.filter((q) => !used.has(q) && taken.every((t) => Math.abs(q[0] + q[1] / 2 - t) > 76) && Math.abs(q[0] + q[1] / 2 - wheel.at[0]) > wheel.r + 24).sort((a, b) => Math.abs(a[0] + a[1] / 2 - at) - Math.abs(b[0] + b[1] / 2 - at))[0]; if (!f) return; used.add(f); taken.push(f[0] + f[1] / 2);
+    const [x, w, z, base, h] = f, H = 17, len = H * (word.length < 4 ? 0.95 : 0.6) * word.length, W = H * CW / RH, cx = x + w / 2, y0 = base + h + 1.2, o = np.length / 3; // letters stand on a scaffold over the parapet
+    np.push(cx - W / 2, y0, z + 0.6, cx + W / 2, y0, z + 0.6, cx + W / 2, y0 + H, z + 0.6, cx - W / 2, y0 + H, z + 0.6); const v0 = 1 - (i + 1) / 6, v1 = 1 - i / 6; nu.push(0, v0, 1, v0, 1, v1, 0, v1); ni.push(o, o + 1, o + 2, o, o + 2, o + 3); rowsAt.push(i);
+    const c = new THREE.Color(ink); note(low, cx, Math.min(len, 60), [c.r, c.g, c.b], 0.34); point(cx, y0 + H / 2, z + 0.9, 58, [c.r, c.g, c.b], 0.07, -2);
+  });
+  if (typeof document !== 'undefined' && np.length) {
+    const cv = document.createElement('canvas'); cv.width = CW; cv.height = RH * 6; const c = cv.getContext('2d'), tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+    const paint = () => { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, CW, RH * 6); c.textBaseline = 'middle'; c.lineJoin = 'round';
+      for (const i of rowsAt) { const [, word, ink, edge] = NAMES[i], y = i * RH + RH / 2, zh = word.length < 4; c.textAlign = 'center';
+        c.font = zh ? '700 118px "WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang HK",sans-serif' : '700 124px Arial,"Liberation Sans","DejaVu Sans",sans-serif'; const wide = c.measureText(word).width;
+        c.shadowColor = ink; c.shadowBlur = 9; c.fillStyle = ink; c.fillText(word, CW / 2, y + 3); c.shadowBlur = 0; c.lineWidth = 3; c.globalAlpha = 0.35; c.strokeStyle = '#fff'; c.strokeText(word, CW / 2, y + 3); c.globalAlpha = 1;
+        c.fillStyle = edge; for (const q of [5, RH - 11]) c.fillRect(CW / 2 - wide / 2 - 14, y - RH / 2 + q, wide + 28, 6); }
+      tx.needsUpdate = true; };
+    paint(); document.fonts?.load?.('700 60px "WingKeeSign"', '海').then(paint, () => {}); document.fonts?.ready?.then?.(paint);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(np, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(nu, 2)); g.setIndex(ni); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ name: 'city.names.walk', map: tx, color: new THREE.Color(1.7, 1.7, 1.7), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.name = 'city.names.walk'; m.matrixAutoUpdate = false; m.userData.moving = true; m.renderOrder = 2; group.add(m);
+  }
+
   // ---------- towers: red lamps that flash; the wheel: bulbs round the rim and along the spokes ----------
   const RED = [1.0, 0.10, 0.05]; point(supertall[0], supertall[1] + 9, supertall[2], 9, RED, 2.4, 1.9); point(braced[0] + 3, braced[1] + 15, braced[2] - 8, 8, RED, 2.2, 2.6);
   for (const [px, y, z, s] of [[-250, 78, -520, 3.1], [180, 74, -520, 2.3], [330, 80, -548, 2.8], [-60, 66, -500, 2.2]]) point(px, y, z, 6, RED, 1.4, s);
@@ -65,8 +89,9 @@ export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ
 
   // ---------- mist: from the back forward, each sheet stands in the lane behind a row ----------
   const mp = [], mc = [], mi = [], STEPS = [0, 0.28, 0.62, 1], A = [1, 0.86, 0.36, 0];
-  for (const [z, y0, y1, thick] of [...MIST].reverse()) for (let i = 0; i < 24; i++) { const k = mp.length / 3, xa = -680 + 1440 * i / 24, xb = xa + 60;
-    STEPS.forEach((u, j) => { for (const x of [xa, xb]) { const near = Math.min(1, Math.max(0, (z + 640) / 180)); mp.push(x, y0 + (y1 - y0) * u - (j ? 0 : 6), z); mc.push(0.056 + 0.085 * near * (1 - u) ** 2, 0.080 + 0.040 * near * (1 - u) ** 2, 0.098, thick * A[j]); } });
+  const few = Q.name === 'low'; // every second sheet, and those thicker: each is a wide see-through layer
+  for (const [z, y0, y1, thin] of [...MIST].reverse().filter((_, i) => !few || i % 2)) for (let i = 0; i < 24; i++) { const k = mp.length / 3, xa = -680 + 1440 * i / 24, xb = xa + 60;
+    STEPS.forEach((u, j) => { for (const x of [xa, xb]) { const near = Math.min(1, Math.max(0, (z + 640) / 180)); mp.push(x, y0 + (y1 - y0) * u - (j ? 0 : 6), z); const thick = few ? 1 - (1 - thin) ** 2 : thin; mc.push(0.056 + 0.085 * near * (1 - u) ** 2, 0.080 + 0.040 * near * (1 - u) ** 2, 0.098, thick * A[j]); } });
     for (let j = 0; j < 3; j++) { const q = k + j * 2; mi.push(q, q + 1, q + 3, q, q + 3, q + 2); } }
   const mist = new THREE.BufferGeometry(); mist.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3)); mist.setAttribute('color', new THREE.Float32BufferAttribute(mc, 4)); mist.setIndex(mi); mist.computeBoundingSphere();
   const air = new THREE.MeshBasicMaterial({ name: 'city.mist.walk', vertexColors: true, transparent: true, depthWrite: false, fog: false });

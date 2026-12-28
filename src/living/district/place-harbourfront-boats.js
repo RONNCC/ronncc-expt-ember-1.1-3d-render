@@ -1,45 +1,94 @@
-// Walking only: a sampan worth looking down into from the quay rail. Broad flat boat, square raised ends, lapped strakes, ribs
-// and floorboards inside, a shelter of three overlapping mats on bamboo hoops, an oar over the stern, stove, baskets, washing,
-// and someone at home. Drawn into the shared geometry of the place's sampans (instanced), bow at +x, waterline y 0.
-export const BOAT_LAMPS = [[0.55, 1.0, 0.0, 3.0, 1.9, 0.95, 5], [0, 2.6, 2.6, 1.5, 1.0, 0.6, 7], [0, 2.6, -2.6, 1.5, 1.0, 0.6, 7], [-2.4, 2.4, 2.2, 1.0, 0.7, 0.42, 6], [-2.4, 2.4, -2.2, 1.0, 0.7, 0.42, 6]];
+// Walking only: boats worth looking down into from the quay rail. A sampan: broad flat boat, square raised ends, lapped strakes, ribs
+// and floorboards inside, a shelter of three overlapping rattan mats on bamboo hoops, patched with canvas, an oar over the stern, stove,
+// baskets, washing, and someone at home under the lantern. Drawn into the shared geometry of the place's sampans (instanced). And a
+// trading junk: planked hull closed at both ends, painted eyes, rubbing strakes, battened tan sails, deck house. Bow at +x, waterline y 0.
+import { COAT } from './place-coats.js';
+import { garment } from './washing-walk.js';
+export const BOAT_LAMPS = [[0.98, 1.05, -0.12, 6.2, 3.7, 1.75, 4.6], [0.1, 0.95, 0, 2.6, 1.5, 0.7, 2.6], [1.72, 0.62, -0.32, 0.9, 0.3, 0.08, 1.6], [0, 2.6, 2.6, 0.95, 0.68, 0.46, 7], [0, 2.6, -2.6, 0.95, 0.68, 0.46, 7], [-2.4, 2.4, 2.2, 0.6, 0.45, 0.3, 6], [-2.4, 2.4, -2.2, 0.6, 0.45, 0.3, 6]];
+export const JUNK_LAMPS = [[-1.9, 2.75, 0.0, 5, 3.1, 1.6, 7], [3.2, 2.35, 0.0, 4.4, 2.7, 1.35, 6], [-6.1, 3.5, 0, 3, 1.9, 0.9, 5], [-4, 2.2, 3.2, 1.5, 0.95, 0.5, 5], [-4, 2.2, -3.2, 1.5, 0.95, 0.5, 5], [2, 3, -4.6, 1.7, 1.15, 0.72, 9], [-3, 3, -4.6, 1.7, 1.15, 0.72, 9], [6, 3, -3.6, 1.2, 0.8, 0.5, 8], [-8.6, 2.2, -1.5, 1.2, 0.8, 0.5, 7], [2, 3, 4.6, 1.0, 0.7, 0.5, 8], [-3, 3, 4.6, 1.0, 0.7, 0.5, 8]]; // its own lanterns, then the quay's lamps and the light off the water
+const HEM = (BO, m, x, y, z, kind, seed, col, fine = 0.8) => { const g = garment(kind, seed, fine); for (const p of g.parts) BO.skin(m, col, p.nu, p.nv, (u, v) => { const [a, d, e] = p.at(u, v); return [x + a, y - d, z + e]; }, { coat: COAT.cloth, su: 0.7, sv: 0.8, shade: p.shade }); for (const a of g.pegs) BO.add('box', m, 0xa88a58, x + a, y - 0.01, z, 0.014, 0.07, 0.03); };
+
 export function buildSampan(BO, M, C) {
-  const L = 6.0, m = M.matte, N = 16;
-  // half section at u -1..1: [x, half beam at the floor, half beam at the gunwale, floor y, gunwale y]
-  const sec = (u) => { const e = Math.abs(u), k = 1 - 0.42 * e ** 2.6; return [u * L / 2 * (1 + 0.02 * e), 0.62 * k, 0.86 * k, -0.24 + 0.4 * e ** 3.2, 0.4 + (u < 0 ? 0.42 : 0.3) * u * u]; };
-  const S = 5, STRAKE = [0x3a2c20, 0x5a432c, 0x664c30, 0x5c442c, 0x2f5a52];
+  const L = 6.0, m = M.matte, N = 13, H = COAT.hull, HP = COAT.hullPaint;
+  const sec = (u) => { const e = Math.abs(u), k = 1 - 0.42 * e ** 2.6; return [u * L / 2 * (1 + 0.02 * e), 0.62 * k, 0.86 * k, -0.24 + 0.4 * e ** 3.2, 0.4 + (u < 0 ? 0.42 : 0.3) * u * u]; }; // half section at u -1..1: [x, half beam at the floor, at the gunwale, floor y, gunwale y]
   const at = (s, v, side, out = 0) => { const [x, a, b, y0, y1] = s, q = Math.sin(v * 1.57); return [x, y0 + (y1 - y0) * v, side * (a + (b - a) * q + 0.07 * Math.sin(v * 3.14) + out)]; };
-  for (let i = 0; i < N; i++) { const A = sec(-1 + 2 * i / N), D = sec(-1 + 2 * (i + 1) / N);
-    for (const s of [-1, 1]) for (let j = 0; j < S; j++) { const v0 = j / S, v1 = (j + 1) / S, p = [at(A, v0, s, 0.022), at(D, v0, s, 0.022), at(D, v1, s), at(A, v1, s)]; // each plank laps over the one below
-      const f = [p[0], p[1], p[2], p[0], p[2], p[3]], r = [p[0], p[2], p[1], p[0], p[3], p[2]]; BO.tris(m, STRAKE[j], s > 0 ? f : r, 0.86 + 0.28 * ((i * 7 + j * 5) % 4 === 0)); if (v1 > 0.35) BO.tris(m, 0x7a5c3a, (s > 0 ? r : f).map(([x, y, z]) => [x, y, z - s * 0.03]), 0.8); }
-    for (const s of [-1, 1]) { BO.bar(m, 0x8a6a42, at(A, 1.02, s, 0.0), at(D, 1.02, s, 0.0), 0.034); BO.bar(m, 0x2a4c46, at(A, 0.8, s, 0.03), at(D, 0.8, s, 0.03), 0.022); }
-    const y = Math.max(A[3], D[3]) + 0.14, a = A[1] + 0.05, b = D[1] + 0.05; for (let k = 0; k < 4; k++) { const z = (w, q) => -w + 2 * w * q; const q0 = k / 4 + 0.012, q1 = (k + 1) / 4 - 0.012; BO.tris(m, 0x7a5f3e, [[A[0], y, z(a, q0)], [A[0], y, z(a, q1)], [D[0], y, z(b, q1)], [A[0], y, z(a, q0)], [D[0], y, z(b, q1)], [D[0], y, z(b, q0)]], 0.8 + 0.12 * ((k + (i >> 2)) % 3)); } }
-  for (const e of [-1, 1]) { const s = sec(e), n = 4; for (let j = 0; j < n; j++) { const p = [at(s, j / n, -1), at(s, j / n, 1), at(s, (j + 1) / n, 1), at(s, (j + 1) / n, -1)]; for (const o of [0, 1]) BO.tris(m, j === n - 1 ? 0x2f5a52 : 0x5a432c, o ? [p[0], p[1], p[2], p[0], p[2], p[3]] : [p[0], p[2], p[1], p[0], p[3], p[2]]); } BO.add('box', m, 0x8a6a42, s[0], s[4] + 0.02, 0, 0.09, 0.07, s[2] * 2 + 0.1); }
+  // strakes: tarred below, two worn bare, the top one painted; each laps over the one below
+  const S = 5, STRAKE = [0x3c2e22, 0x6a5138, 0x74583a, 0x6c5236, 0x24504a];
+  for (const s of [-1, 1]) { for (let j = 0; j < S; j++) BO.skin(m, STRAKE[j], N, 1, (u, v) => at(sec(u * 2 - 1), (j + v) / S, s, 0.026 * (1 - v)), { coat: j === 4 || j === 0 ? HP : H, su: L, sv: 0.17, flip: s > 0, gain: 1.15 });
+    BO.skin(m, 0x8a6e4a, N, 1, (u, v) => at(sec(u * 2 - 1), 0.36 + 0.66 * v, s, -0.035), { coat: COAT.planks, su: L, sv: 0.45, flip: s < 0, gain: 0.95 }); // inside
+    BO.skin(m, 0xa07c4e, N, 3, (u, w) => { const p = at(sec(u * 2 - 1), 1, s), k = Math.min(3, w * 3); return [p[0], p[1] + (k > 0.99 && k < 2.01 ? 0.03 : -0.035), p[2] + s * (k < 1.5 ? 0.04 : -0.045)]; }, { coat: COAT.wood, su: L, sv: 0.18, flip: s < 0 }); // gunwale, rubbed pale
+    BO.skin(m, 0x4a3a28, N, 2, (u, w) => { const p = at(sec(u * 2 - 1), 0.79, s); return [p[0], p[1] + 0.03 - 0.06 * w, p[2] + s * (0.012 + 0.045 * Math.sin(Math.min(1, Math.max(0, w)) * Math.PI))]; }, { coat: COAT.wood, su: L, sv: 0.12, flip: s > 0 }); }
+  BO.skin(m, 0x8a7048, N, 1, (u, v) => { const q = sec(u * 2 - 1); return [q[0], q[3] + 0.14, (v * 2 - 1) * (q[1] + 0.05)]; }, { coat: COAT.planks, su: L, sv: 1.25, flip: true, gain: 0.95 }); // floorboards
+  for (const e of [-1, 1]) { const s = sec(e); for (const o of [0, 1]) BO.skin(m, o ? 0x7a6040 : 0x24504a, 2, 3, (u, v) => { const p = at(s, v, 1); return [p[0] + (o ? -e * 0.03 : e * 0.015), p[1], p[2] * (u * 2 - 1)]; }, { coat: o ? COAT.planks : HP, su: s[2] * 2, sv: s[4] - s[3], flip: (e > 0) === !o ? true : false }); BO.add('box', m, 0xa07c4e, s[0], s[4] + 0.02, 0, 0.1, 0.07, s[2] * 2 + 0.12); }
   // foredeck and stern deck, thwarts, ribs
-  for (const [u0, u1, col] of [[0.66, 0.98, 0x7a5f3e], [-0.98, -0.6, 0x6e5436]]) { const a = sec(u0), b = sec(u1), n = 7; for (let k = 0; k < n; k++) { const s = sec(u0 + (u1 - u0) * (k + 0.5) / n); BO.add('box', m, col, s[0], s[4] - 0.07, 0, Math.abs(b[0] - a[0]) / n - 0.012, 0.03, s[2] * 1.92, 0, 0, 0, 0.8 + 0.1 * (k % 3)); } }
-  for (const u of [0.45, 0.62]) { const s = sec(u); BO.add('box', m, 0x8a6a42, s[0], s[4] - 0.12, 0, 0.2, 0.035, s[2] * 1.9); }
-  for (let u = -0.5; u < 0.66; u += 0.16) { const s = sec(u); for (const q of [-1, 1]) BO.bar(m, 0x4a3826, at(s, 0.3, q, -0.05), at(s, 1, q, -0.035), 0.02); }
-  // mats: three arched sheets, the middle one on top, woven in bands, on hoops
-  const arch = (x0, x1, r, h, lift, cols) => { const K = 12, X = 3, P = (x, i) => { const a = Math.PI * i / K; return [x, 0.36 + lift + Math.sin(a) ** 0.8 * h, -Math.cos(a) * r]; };
-    for (let j = 0; j < X; j++) for (let i = 0; i < K; i++) { const xa = x0 + (x1 - x0) * j / X, xb = x0 + (x1 - x0) * (j + 1) / X, p = [P(xa, i), P(xb, i), P(xb, i + 1), P(xa, i + 1)]; BO.tris(m, cols[(i + j) % 2], [p[0], p[1], p[2], p[0], p[2], p[3]]); }
-    for (const x of [x0, x1]) for (let i = 0; i < K; i++) BO.bar(m, 0xa08850, P(x, i), P(x, i + 1), 0.018);
-    for (const i of [3, 6, 9]) BO.bar(m, 0x8f7a48, P(x0 - 0.03, i), P(x1 + 0.03, i), 0.014); };
-  arch(-1.35, -0.25, 0.8, 0.98, 0.0, [0x7a6a40, 0x6c5e38]); arch(0.05, 1.0, 0.8, 0.98, 0.0, [0x7a6a40, 0x6c5e38]); arch(-0.42, 0.22, 0.84, 1.03, 0.02, [0x857448, 0x766640]);
-  // under the mats: bedding, a crate, the lantern on its hook
-  BO.add('box', m, 0x5a6a74, -0.85, 0.12, -0.1, 0.9, 0.12, 0.9); BO.add('box', m, 0x8a4438, -1.05, 0.22, -0.1, 0.4, 0.1, 0.8); BO.add('box', m, C.woodPale, 0.55, 0.1, -0.42, 0.42, 0.28, 0.3);
-  BO.bar(m, 0x15181a, [0.55, 1.34, 0], [0.55, 1.12, 0], 0.007); BO.add('cyl', m, 0x2a2f2c, 0.55, 1.12, 0, 0.13, 0.04, 0.13); BO.add('cyl', M.glow, 0xffc070, 0.55, 1.02, 0, 0.1, 0.15, 0.1, 0, 0, 0, 2.6); BO.add('cyl', m, 0x2a2f2c, 0.55, 0.93, 0, 0.13, 0.03, 0.13);
+  for (const [u0, u1, col] of [[0.64, 0.98, 0x927448], [-0.98, -0.6, 0x86693f]]) for (let k = 0; k < 3; k++) { const s = sec(u0 + (u1 - u0) * (k + 0.5) / 3), w = Math.abs(sec(u1)[0] - sec(u0)[0]) / 3; BO.add('box', m, col, s[0], s[4] - 0.07, 0, s[2] * 1.92, 0.035, w - 0.006, Math.PI / 2); }
+  for (const u of [0.45, 0.62]) { const s = sec(u); BO.add('box', m, 0xa07c4e, s[0], s[4] - 0.12, 0, 0.2, 0.035, s[2] * 1.9); }
+  for (let u = -0.56; u < 0.66; u += 0.2) { const s = sec(u); for (const q of [-1, 1]) BO.bar(m, 0x5a4530, at(s, 0.36, q, -0.06), at(s, 1, q, -0.045), 0.02); }
+  // mats: three arched sheets, the middle one on top, rattan outside and in, sagging between bamboo hoops
+  const arch = (x0, x1, r, h, lift, col, seed) => { const W = x1 - x0, girth = 2.9;
+    const P = (q, a, off = 0) => { const t = Math.PI * Math.min(1, Math.max(0, a)), sag = 0.035 * Math.sin(Math.min(1, Math.max(0, q)) * Math.PI) * Math.sin(t) + 0.012 * Math.sin(a * 17 + seed) * Math.sin(q * 5 + seed); return [x0 + W * q, 0.36 + lift + Math.sin(t) ** 0.8 * (h + off - sag), -Math.cos(t) * (r + off - sag * 0.6) + (a < 0 || a > 1 ? (a < 0.5 ? -1 : 1) * 1e-4 : 0)]; };
+    BO.skin(m, col, 4, 12, (q, a) => P(q, a), { coat: COAT.mat, su: W, sv: girth, flip: true, gain: 1.1 }); BO.skin(m, col, 2, 10, (q, a) => P(q, a, -0.025), { coat: COAT.mat, su: W, sv: girth, gain: 1.25 });
+    for (const q of [0, 1]) BO.skin(m, 0xb0945a, 9, 3, (u, w) => { const p = P(q, u), a = Math.PI * u, b = 2 * Math.PI * w; return [p[0] + Math.cos(b) * 0.022, p[1] + Math.sin(a) * Math.sin(b) * 0.022, p[2] - Math.cos(a) * Math.sin(b) * 0.022]; }, { coat: COAT.wood, su: girth, sv: 0.13, flip: true }); // hoop
+    for (const a of [0.2, 0.5, 0.8]) BO.bar(m, 0xa08850, P(-0.04, a, 0.012), P(1.04, a, 0.012), 0.013);
+    return P; };
+  arch(-1.4, -0.25, 0.8, 0.98, 0.0, 0xb09a66, 1.0); const fore = arch(0.05, 1.05, 0.8, 0.98, 0.0, 0xa8925c, 2.6), mid = arch(-0.42, 0.22, 0.845, 1.035, 0.02, 0xbca672, 4.1);
+  for (const [P, q0, q1, a0, a1, col] of [[mid, 0.1, 1.25, 0.16, 0.47, 0x7a8478], [fore, 0.35, 1.06, 0.60, 0.86, 0x9a8f76]]) { BO.skin(m, col, 3, 5, (u, v) => { const p = P(q0 + (q1 - q0) * u, a0 + (a1 - a0) * v, 0.024); return [p[0], p[1], p[2] + 0.01 * Math.sin(u * 9 + v * 7)]; }, { coat: COAT.sail, su: (q1 - q0) * 0.9, sv: (a1 - a0) * 2.9, flip: true }); } // canvas over the worst places
+  for (const s of [-1, 1]) BO.bar(m, C.rope, [-0.1, 0.42, s * 0.87], [0.35, 0.46, s * 0.9], 0.012);
+  // under the mats: bedding, a crate, a shelf of tins, the lantern on its hook by the open end
+  BO.add('box', m, 0x5a6a74, -0.85, 0.12, -0.1, 0.9, 0.12, 0.9); BO.add('ball', m, 0x9a4a3c, -1.0, 0.24, -0.1, 0.55, 0.18, 0.8); BO.add('box', m, C.woodPale, 0.5, 0.1, -0.46, 0.42, 0.28, 0.3); BO.add('cylS', m, 0x8a9294, 0.45, 0.3, -0.46, 0.13, 0.12, 0.13);
+  const LX = 0.98, LZ = -0.12, LY = 1.04; BO.bar(m, 0x15181a, [LX, 1.33, LZ], [LX, LY + 0.13, LZ], 0.006); BO.add('cyl', m, 0x3a4440, LX, LY + 0.1, LZ, 0.12, 0.05, 0.12); BO.add('cyl', M.glow, 0xffc070, LX, LY, LZ, 0.085, 0.14, 0.085, 0, 0, 0, 2.8); BO.add('cyl', m, 0x3a4440, LX, LY - 0.09, LZ, 0.13, 0.05, 0.13); for (const s of [-1, 1]) BO.bar(m, 0x3a4440, [LX, LY - 0.08, LZ + s * 0.06], [LX, LY + 0.1, LZ + s * 0.06], 0.005);
   // long oar on its post over the stern, boathook along the mats
-  BO.bar(m, 0x9a7a4e, [-0.9, 1.52, 0.5], [-4.1, 0.16, 0.24], 0.032); BO.add('box', m, 0x9a7a4e, -4.0, 0.14, 0.25, 1.0, 0.03, 0.16, 0, 0, 0.4); BO.bar(m, 0x5a4630, [-2.7, 0.5, 0.36], [-2.7, 0.92, 0.36], 0.03);
-  BO.bar(m, 0xa88c50, [-1.7, 1.3, -0.46], [2.4, 0.95, -0.5], 0.018);
-  // stove and kettle on the foredeck, basket of fish, bucket, coil, tyres over the side
-  BO.add('tub', m, 0x7a4630, 1.7, 0.4, -0.32, 0.34, 0.24, 0.34); BO.add('disc', M.glow, 0xff6a22, 1.7, 0.505, -0.32, 0.2, 0.2, 1, 0, -Math.PI / 2, 0, 0.9); BO.add('ball', m, 0x6a7072, 1.7, 0.6, -0.32, 0.24, 0.2, 0.24); BO.add('ring', m, 0x3a4042, 1.7, 0.71, -0.32, 0.16, 0.16, 0.2);
-  BO.add('tub', m, C.basket, 2.25, 0.62, 0.2, 0.42, 0.22, 0.42); BO.add('disc', m, 0x9fb0b4, 2.25, 0.71, 0.2, 0.36, 0.36, 1, 0, -Math.PI / 2); BO.add('tub', m, 0x6a7476, -2.15, 0.62, -0.35, 0.28, 0.26, 0.28); for (const k of [0, 1, 2]) BO.add('ring', m, C.rope, -2.45, 0.6 + k * 0.035, 0.12 - k * 0.01, 0.38 - k * 0.03, 0.38 - k * 0.03, 0.5, 0, Math.PI / 2);
-  for (const s of [-1, 1]) for (const x of [-1.6, 0.3, 1.75]) { BO.add('ring', m, 0x14171a, x, 0.12, s * 0.97, 0.46, 0.46, 1.3); BO.bar(m, C.rope, [x, 0.33, s * 0.95], [x, 0.44, s * 0.84], 0.01); }
-  // washing on a pole at the stern
-  BO.bar(m, 0xa88c50, [-1.55, 0.4, -0.7], [-1.55, 1.75, -0.7], 0.018); BO.bar(m, 0xa88c50, [-2.75, 0.6, -0.62], [-2.75, 1.7, -0.62], 0.018); BO.bar(m, 0x8f8a78, [-1.55, 1.7, -0.7], [-2.75, 1.65, -0.62], 0.007);
-  for (const [x, w, h, c] of [[-1.8, 0.34, 0.42, 0x8a97a0], [-2.15, 0.2, 0.52, 0x3f5a66], [-2.5, 0.36, 0.4, 0xb9ab86]]) BO.add('box', m, c, x, 1.67 - h / 2, -0.665, w, h, 0.018, 0.06);
-  // the boat's owner on the thwart, minding the stove: seated, knees up, hat
-  const x = 1.32, y = 0.5, coat = 0x4a5a60, leg = 0x22272b, skin = 0xa87a58;
-  BO.add('cylF', m, coat, x, y + 0.27, 0.12, 0.36, 0.44, 0.27, 0, 0, -0.16); BO.add('ball', m, coat, x + 0.04, y + 0.47, 0.12, 0.3, 0.2, 0.44); BO.add('ball', m, leg, x + 0.02, y + 0.06, 0.12, 0.38, 0.22, 0.4);
-  for (const s of [-1, 1]) { BO.bar(m, leg, [x + 0.05, y + 0.07, 0.12 + s * 0.1], [x + 0.42, y + 0.16, 0.12 + s * 0.13], 0.07); BO.bar(m, leg, [x + 0.42, y + 0.16, 0.12 + s * 0.13], [x + 0.46, y - 0.2, 0.12 + s * 0.12], 0.05); BO.bar(m, coat, [x + 0.05, y + 0.46, 0.12 + s * 0.2], [x + 0.2, y + 0.24, 0.12 + s * 0.24], 0.045); BO.bar(m, skin, [x + 0.2, y + 0.24, 0.12 + s * 0.24], [x + 0.4, y + 0.24, 0.12 + s * 0.06], 0.034); }
-  BO.add('cylS', m, skin, x + 0.06, y + 0.58, 0.12, 0.1, 0.12, 0.1); BO.add('ball', m, skin, x + 0.1, y + 0.7, 0.12, 0.19, 0.24, 0.17); BO.add('cone', m, 0xb09a62, x + 0.09, y + 0.83, 0.12, 0.52, 0.15, 0.52); BO.add('ring', m, 0x8f7a48, x + 0.09, y + 0.76, 0.12, 0.5, 0.5, 0.12, 0, Math.PI / 2);
+  BO.bar(m, 0xb08e58, [-0.9, 1.52, 0.5], [-4.1, 0.16, 0.24], 0.032); BO.add('box', m, 0xb08e58, -4.0, 0.14, 0.25, 1.0, 0.03, 0.16, 0, 0, 0.4); BO.bar(m, 0x6a5238, [-2.7, 0.5, 0.36], [-2.7, 0.92, 0.36], 0.03);
+  BO.bar(m, 0xb89a5c, [-1.7, 1.3, -0.46], [2.4, 0.95, -0.5], 0.018);
+  // stove and kettle on the foredeck, basket of fish, bucket, rope in turns, tyres over the side
+  BO.add('tub', m, 0x8a5038, 1.7, 0.4, -0.32, 0.34, 0.24, 0.34); BO.add('disc', M.glow, 0xff6a22, 1.7, 0.505, -0.32, 0.2, 0.2, 1, 0, -Math.PI / 2, 0, 0.9); BO.add('ball', m, 0x7a8284, 1.7, 0.6, -0.32, 0.24, 0.2, 0.24); BO.bar(m, 0x2a2f30, [1.6, 0.66, -0.32], [1.7, 0.78, -0.32], 0.008); BO.bar(m, 0x2a2f30, [1.7, 0.78, -0.32], [1.8, 0.66, -0.32], 0.008); BO.bar(m, 0x7a8284, [1.8, 0.6, -0.32], [1.9, 0.68, -0.32], 0.016);
+  BO.add('tub', m, C.basket, 2.25, 0.62, 0.2, 0.42, 0.22, 0.42); BO.add('disc', m, 0x3c4648, 2.25, 0.69, 0.2, 0.37, 0.37, 1, 0, -Math.PI / 2); for (let k = 0; k < 6; k++) BO.add('ballS', m, 0xa8b8bc, 2.15 + (k % 3) * 0.1, 0.71, 0.1 + (k >> 1) * 0.09, 0.24, 0.045, 0.075, 0.5 + k * 1.1); BO.add('tub', m, 0x6a7476, -2.15, 0.62, -0.35, 0.28, 0.26, 0.28);
+  const lay = (x, y, z, r, h) => BO.skin(m, C.rope, 12, 3, (u, w) => { const a = -u * 2 * Math.PI, k = Math.min(1, Math.max(0, w)) * 3, q = k < 1 ? [r, h * k] : k < 2 ? [r - r * 0.55 * (k - 1), h] : [r * 0.45, h * (3 - k)]; return [x + Math.cos(a) * q[0], y + q[1] + 1e-4 * w, z + Math.sin(a) * q[0]]; }, { coat: COAT.lay, su: 6.28 * r, sv: h * 2 + r * 0.55 });
+  lay(-2.42, 0.58, 0.14, 0.22, 0.09); BO.bar(m, C.rope, [-2.22, 0.6, 0.12], [-1.95, 0.585, 0.34], 0.014); BO.bar(m, C.rope, [-1.95, 0.585, 0.34], [-1.86, 0.585, 0.02], 0.014); lay(2.62, 0.55, -0.32, 0.16, 0.06); BO.bar(m, C.rope, [2.5, 0.58, -0.25], [2.95, 0.74, 0.0], 0.014);
+  for (const s of [-1, 1]) for (const x of [-1.5, 0.35, 1.75]) { const z = s * 0.97; BO.skin(m, 0x2a2e30, 9, 3, (u, w) => { const a = u * 2 * Math.PI, b = w * 2 * Math.PI, r = 0.2 + Math.cos(b) * 0.055; return [x + Math.cos(a) * r, 0.12 + Math.sin(a) * r, z + Math.sin(b) * 0.06]; }, { coat: HP, su: 1.3, sv: 0.36 }); BO.bar(m, C.rope, [x - 0.02, 0.33, s * 0.98], [x + 0.02, 0.46, s * 0.86], 0.011); BO.bar(m, C.rope, [x + 0.05, 0.33, s * 1.0], [x + 0.02, 0.46, s * 0.86], 0.011); }
+  // washing on a pole at the stern: a shirt with the pole through its sleeves, a towel
+  BO.bar(m, 0xb89a5c, [-1.5, 0.4, -0.7], [-1.5, 1.8, -0.7], 0.018); BO.bar(m, 0xb89a5c, [-2.95, 0.6, -0.62], [-2.95, 1.76, -0.62], 0.018); BO.bar(m, 0xb89a5c, [-1.4, 1.74, -0.705], [-3.05, 1.7, -0.62], 0.014);
+  HEM(BO, m, -2.42, 1.745, -0.655, 'shirt', 0.31, 0xb4bcb8); HEM(BO, m, -1.76, 1.735, -0.69, 'towel', 0.77, 0xa06a50);
+  // the boat's owner on the thwart, minding the stove: seated, knees up, straw hat
+  const x = 1.32, y = 0.5, coat = 0x6a7c80, leg = 0x3a4248, skin = 0xb08260;
+  BO.skin(m, coat, 10, 5, (u, w) => { const a = -u * 2 * Math.PI, k = Math.min(1, Math.max(0, w)), r = [0.19, 0.185, 0.17, 0.18, 0.15, 0.05], i = Math.min(4, Math.floor(k * 5)), q = r[i] + (r[i + 1] - r[i]) * (k * 5 - i), f = 1 + 0.05 * Math.sin(a * 5 + k * 4); return [x + 0.02 + 0.13 * k + Math.cos(a) * q * 0.72 * f, y + 0.0 + 0.56 * k, 0.12 + Math.sin(a) * q * 1.12 * f]; }, { coat: COAT.cloth, su: 1.1, sv: 0.6 });
+  for (const s of [-1, 1]) { BO.bar(m, leg, [x + 0.05, y + 0.07, 0.12 + s * 0.1], [x + 0.42, y + 0.16, 0.12 + s * 0.13], 0.075); BO.bar(m, leg, [x + 0.42, y + 0.18, 0.12 + s * 0.13], [x + 0.46, y - 0.2, 0.12 + s * 0.12], 0.055); BO.bar(m, coat, [x + 0.1, y + 0.47, 0.12 + s * 0.17], [x + 0.2, y + 0.24, 0.12 + s * 0.24], 0.055); BO.bar(m, coat, [x + 0.2, y + 0.24, 0.12 + s * 0.24], [x + 0.34, y + 0.24, 0.12 + s * 0.11], 0.044); BO.add('ballS', m, skin, x + 0.38, y + 0.24, 0.12 + s * 0.07, 0.09, 0.07, 0.07); BO.add('ballS', m, 0x2a2420, x + 0.5, y - 0.22, 0.12 + s * 0.12, 0.24, 0.08, 0.1); }
+  BO.add('cylS', m, skin, x + 0.13, y + 0.6, 0.12, 0.1, 0.12, 0.1); BO.add('ball', m, skin, x + 0.17, y + 0.71, 0.12, 0.19, 0.24, 0.17); BO.add('ballS', m, 0x1c1916, x + 0.13, y + 0.74, 0.12, 0.19, 0.2, 0.185);
+  BO.skin(m, 0xb8a068, 12, 2, (u, w) => { const a = -u * 2 * Math.PI, k = Math.min(1, Math.max(0, w)), r = 0.27 * (1 - k) + 0.002; return [x + 0.16 + Math.cos(a) * r, y + 0.77 + 0.15 * k ** 0.8 + 1e-4 * w, 0.12 + Math.sin(a) * r]; }, { coat: COAT.mat, su: 1.1, sv: 0.31 }); // straw hat
+}
+
+export function buildJunk(JB, M, C, win) {
+  const m = M.matte, L = 13, N = 14, HP = COAT.hullPaint, H = COAT.hull;
+  const sec = (u) => { const k = 1 - Math.max(0, u) ** 3 * 0.68 - Math.max(0, -u) ** 4 * 0.25; return [u * L / 2, 2.1 * k, -0.7 + 0.8 * u ** 4, 1.0 + (u < 0 ? 1.5 * u * u : 0.95 * u * u)]; };
+  const side = (u, v, s, out = 0) => { const [x, w, b, t] = sec(Math.min(1, Math.max(-1, u))); return [x + (u - Math.min(1, Math.max(-1, u))) * L / 2 + 0.55 * Math.max(0, u) ** 6 * v, b + (t - b) * v, s * (w * (0.5 + 0.5 * Math.sin(Math.min(1.02, v) * 1.57)) + out)]; };
+  // planking: tarred bottom, oiled strakes, a red band under the rail
+  const RUN = [[0, 0.3, 0x4a3a2a, HP, 2], [0.3, 0.5, 0x7a5a3a, H, 1], [0.5, 0.7, 0x84623e, H, 1], [0.7, 0.84, 0x74563a, H, 1], [0.84, 1, 0x7a3626, HP, 1]];
+  for (const s of [-1, 1]) {
+    for (const [v0, v1, col, coat, nv] of RUN) for (let k = 0; k < (nv > 1 ? 2 : 1); k++) { const a = v0 + (v1 - v0) * k / 2, b = nv > 1 ? a + (v1 - v0) / 2 : v1; JB.skin(m, col, N, 1, (u, v) => side(u * 2 - 1, a + (b - a) * v, s, 0.03 * (1 - v)), { coat, su: L, sv: 0.3, flip: s > 0, gain: 1.35 }); }
+    for (const v of [0.4, 0.6, 0.77]) JB.skin(m, 0x2a2018, N, 1, (u, w) => side(u * 2 - 1, v - 0.004 + 0.008 * w, s, 0.036), { coat: 0, flip: s > 0 }); // caulked seams
+    for (const [v, r, col] of [[0.7, 0.07, 0x5a4330], [0.86, 0.055, 0x5a4330], [1.0, 0.075, 0xa08454]]) JB.skin(m, col, N, 3, (u, w) => { const p = side(u * 2 - 1, v, s), b = 2 * Math.PI * w; return [p[0], p[1] + Math.cos(b) * r, p[2] + s * Math.sin(b) * r]; }, { coat: COAT.wood, su: L, sv: 0.4, flip: s < 0, gain: 1.2 }); // rubbing strakes and rail
+    JB.skin(m, 0x8a6c48, N, 1, (u, v) => side(u * 2 - 1, 0.72 + 0.28 * v, s, -0.07), { coat: COAT.planks, su: L, sv: 0.7, flip: s < 0 }); // bulwark, inside
+    { const P = side(0.74, 0.74, s, 0.02), Q = side(0.9, 0.74, s, 0.02), tx = Q[0] - P[0], tz = Q[2] - P[2], l = Math.hypot(tx, tz); // the eye, on the bow's own curve
+      const eye = (r0, r1, col, off, dx = 0) => JB.skin(m, col, 14, 1, (u, w) => { const a = u * 2 * Math.PI, r = r0 + (r1 - r0) * w, q = (dx + Math.cos(a) * r) / (L / 2) * 1.02; return side(0.81 + q, 0.70 + Math.sin(a) * r * 0.62, s, off); }, { coat: COAT.paint, su: 0.4, sv: 0.2, flip: s > 0, gain: 1.4 });
+      eye(0.37, 0.3, 0x1c1814, 0.045); eye(0.31, 0.001, 0xc4b898, 0.05); eye(0.16, 0.001, 0x14100e, 0.06, 0.07); eye(0.04, 0.001, 0xc4b898, 0.068, 0.12); }
+  }
+  for (const e of [-1, 1]) for (const o of [0, 1]) JB.skin(m, o ? 0x8a6c48 : 0x6a4e34, 6, 5, (u, v) => { const p = side(e, v, 1, 0.03 * (1 - v)); return [p[0] + (o ? -e * 0.05 : 0), p[1], p[2] * (u * 2 - 1)]; }, { coat: COAT.planks, su: 3, sv: 2.4, flip: (e > 0) !== !!o, gain: 1.1 }); // bow and stern boards, closed to the planking
+  JB.skin(m, 0x7a3626, 6, 1, (u, v) => { const p = side(-1, 0.8 + 0.2 * v, 1, 0.004); return [p[0] - 0.02, p[1], p[2] * (u * 2 - 1)]; }, { coat: COAT.paint, su: 3, sv: 0.48, flip: true, gain: 1.1 });
+  JB.skin(m, 0x9a7c50, 4, N, (v, u) => { const p = side(u * 2 - 1, 0.6, 1), q = Math.min(sec(Math.min(1, Math.max(-1, u * 2 - 1)))[3] - 0.35, 1.0); return [p[0], q + 1e-5 * u, (v * 2 - 1) * Math.abs(side(u * 2 - 1, 0.78, 1)[2]) * 0.98]; }, { coat: COAT.planks, su: 4, sv: L, flip: false, gain: 1.1 }); // deck
+  for (const x of [-6.52]) { for (const z of [-0.9, 0, 0.9]) JB.add('box', m, 0x5a4330, x, 1.3, z, 0.07, 2.3, 0.12); JB.add('box', m, 0x5a4330, x - 0.02, 1.62, 0, 0.09, 0.12, 2.9); JB.add('box', m, 0x3a2c20, x - 0.35, 0.3, 0, 0.75, 1.9, 0.09); } // stern timbers and the rudder
+  // deck house: boarded, two windows a side, a tarred roof with a lip, a door to the deck
+  JB.add('box', m, 0x3f6a5a, -3.9, 1.85, 0, 2.8, 1.7, 2.6); JB.add('box', m, 0x4a5450, -3.9, 2.76, 0, 3.3, 0.08, 3.1); JB.add('box', m, 0xa08454, -3.9, 2.7, 1.53, 3.3, 0.12, 0.05); JB.add('box', m, 0xa08454, -3.9, 2.7, -1.53, 3.3, 0.12, 0.05); JB.add('box', m, 0x2a2018, -2.47, 1.75, 0.3, 0.05, 1.45, 0.7);
+  for (const s of [-1, 1]) for (const x of [-4.6, -3.3]) { JB.add('plane', M.sign, 0xffffff, x, 1.95, s * 1.32, 0.66, 0.66, 1, s > 0 ? 0 : Math.PI, 0, 0, 1, win); JB.add('box', m, 0xa08454, x, 1.58, s * 1.34, 0.8, 0.06, 0.08); JB.add('box', m, 0xa08454, x, 2.32, s * 1.33, 0.8, 0.06, 0.06); for (const q of [-1, 1]) JB.add('box', m, 0xa08454, x + q * 0.37, 1.95, s * 1.33, 0.06, 0.7, 0.05); }
+  for (const s of [0, 1]) JB.skin(m, 0xa8925c, 5, 10, (u, w) => { const t = Math.PI * Math.min(1, Math.max(0, w)); return [-1.95 + 2.2 * u, 1.0 + Math.sin(t) * (1.25 - s * 0.03 - 0.05 * Math.sin(u * Math.PI * 2) ** 2), -Math.cos(t) * (1.35 - s * 0.03) + (w - 0.5) * 1e-4]; }, { coat: COAT.mat, su: 2.2, sv: 3.9, flip: !s, gain: 1.1 }); // mat over the hold
+  for (const x of [-1.95, -0.85, 0.25]) for (let k = 0; k < 8; k++) { const p = (i) => { const t = Math.PI * i / 8; return [x, 1.02 + Math.sin(t) * 1.27, -Math.cos(t) * 1.37]; }; JB.bar(m, 0xb0945a, p(k), p(k + 1), 0.025); }
+  for (const [x, h] of [[1.6, 10], [4.7, 6.8]]) { JB.skin(m, 0x7a603e, 7, 3, (u, w) => { const a = -u * 2 * Math.PI, r = 0.13 - 0.06 * w; return [x + 0.25 * w + Math.cos(a) * r, 0.6 + (h - 0.6) * w, Math.sin(a) * r]; }, { coat: COAT.wood, su: 0.8, sv: h, gain: 1.2 }); JB.add('box', m, 0x3a2c20, x, 1.05, 0, 0.5, 0.12, 0.5); }
+  // sails: tan cloth bellied a little between battens, patched, a yard above, a stack of folded panels where it is let down
+  const sail = (mx, y0, y1, w, n, col) => { const z = 0.17, W = (v) => w * (1 - 0.28 * v * v), P = (u, v, e = 0) => [mx + W(v) * (0.28 - u) , y0 + (y1 - y0) * v + u * (0.25 + v * 0.5), z + e]; // u 0 luff .. 1 leech
+    for (let i = 0; i < n; i++) for (const s of [1, -1]) JB.skin(m, col, 5, 3, (u, v) => { const c = Math.min(1, Math.max(0, v)); return P(u, (i + v) / n, 0.13 * Math.sin(c * Math.PI) * (0.5 + 0.5 * Math.sin(u * 5 + i)) + s * 0.006 + 0.03 * Math.sin(u * 9 + i * 2)); }, { coat: COAT.sail, su: w, sv: (y1 - y0) / n, flip: s > 0, gain: 1.15 * (0.92 + 0.08 * (i % 2)) });
+    for (let i = 0; i <= n; i++) { JB.bar(m, i === n ? 0x8a6c42 : 0xb89a5c, P(-0.02, i / n, 0.05), P(1.03, i / n, 0.05), i === n || !i ? 0.055 : 0.03); if (i < n) JB.bar(m, C.rope, P(1.02, i / n, 0.05), [mx - w * 0.9, 1.6, 0.3], 0.008); } };
+  sail(1.75, 2.7, 7.2, 4.4, 6, 0x8a5438); sail(4.8, 2.3, 3.5, 2.6, 2, 0x8a5438);
+  for (const [a, b] of [[[1.85, 9.8, 0], [6.9, 1.9, 0]], [[1.85, 9.8, 0], [-6.2, 2.5, 0]], [[4.9, 6.6, 0], [6.9, 1.9, 0]], [[1.8, 8, 0], [1.2, 1.1, 1.9]], [[1.8, 8, 0], [1.2, 1.1, -1.9]]]) JB.bar(m, 0x5a5240, a, b, 0.014);
+  for (const [x, y] of [[-1.9, 2.75], [3.2, 2.35], [-6.1, 3.5]]) { JB.bar(m, 0x1a1c1c, [x, y + 0.5, 0], [x, y + 0.16, 0], 0.01); JB.add('cyl', m, 0x3a4440, x, y + 0.17, 0, 0.2, 0.06, 0.2); JB.add('cyl', M.glow, 0xffc070, x, y, 0, 0.16, 0.26, 0.16, 0, 0, 0, 2.6); JB.add('cyl', m, 0x3a4440, x, y - 0.16, 0, 0.2, 0.06, 0.2); } JB.bar(m, 0x5a4330, [-6.1, 2.4, 0], [-6.1, 4.02, 0], 0.03); JB.bar(m, 0x5a4330, [-1.9, 2.75 + 0.5, 0], [-2.4, 2.8, 0], 0.02); JB.bar(m, 0x5a4330, [3.2, 2.85, 0], [2.0, 3.0, 0], 0.015);
+  for (let i = 0; i < 4; i++) JB.add('box', m, C.woodPale, 3.0 + (i % 2) * 0.8, 1.28 + ((i / 2) | 0) * 0.5, 0.9 - (i % 2) * 0.1, 0.7, 0.5, 0.6, 0.1 * i);
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = -4 + i * 2, p = side(x / (L / 2), 0.66, s, 0.09); JB.skin(m, 0x2a2e30, 12, 4, (u, w) => { const a = u * 2 * Math.PI, b = w * 2 * Math.PI, r = 0.3 + Math.cos(b) * 0.09; return [x + Math.cos(a) * r, p[1] - 0.15 + Math.sin(a) * r, p[2] + Math.sin(b) * 0.09]; }, { coat: HP, su: 2, sv: 0.55 }); JB.bar(m, C.rope, [x, p[1] + 0.2, p[2]], side(x / (L / 2), 1, s, 0.06), 0.014); }
 }

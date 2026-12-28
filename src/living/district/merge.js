@@ -1,4 +1,13 @@
 // mergeDistricts(THREE, ...districts): compose districts authored in shared world coordinates (see MERGE.md).
+import { WALKING } from './walking.js';
+import { groundAt } from '../camera/walk.js';
+
+// On foot: people stand and walk on the pavement a visitor stands on, not in it (some places were written before their paving was raised).
+const standing = (locals, ground) => (!WALKING ? locals : locals.map((l) => {
+  const [x, y, z] = l.pos, [px, pz] = l.path?.[0] ?? [x, z], g = groundAt(ground, px, pz);
+  return g !== null && g - y > 0.01 && g - y < 0.3 ? { ...l, pos: [x, g, z] } : l;
+}));
+
 export function mergeDistricts(THREE, ...districts) {
   const group = new THREE.Group(); group.name = 'world';
   const uniq = (key, items) => {
@@ -39,7 +48,7 @@ export function mergeDistricts(THREE, ...districts) {
     },
     colliders: all('colliders'),
     anchors,
-    locals: all('locals'), // people with a fixed job or pastime (district/locals.js), never part of the sim or the tape
+    locals: standing(all('locals'), { positions, indices }), // people with a fixed job or pastime (district/locals.js), never part of the sim or the tape
     update: (t) => { for (const u of updates) u(t); },
   };
 }

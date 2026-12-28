@@ -17,3 +17,7 @@ export const glowBlend = (THREE) => WALKING
 // From above a lamp is a small light over its pool on the road: cards shrink with the height of the eye, or they would lie on the roofs beside them.
 export const SHRINK = WALKING ? 'mix( 1.0, 0.36, smoothstep( 5.0, 13.0, cameraPosition.y ) )' : '1.0';
 export const GLARE = (r) => (1 - r * r) ** 2 / (1 + (r / 0.17) ** 1.7); // alpha at r 0..1 of the card, in display values
+
+// The one face for the glyphs on signs. On foot it is fetched before anything is built, so that hundreds of signs are painted once, in it, and not twice.
+export const signFont = { in: false, ready: null };
+if (WALKING && typeof document !== 'undefined' && typeof FontFace !== 'undefined') signFont.ready = new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); signFont.in = true; }, () => {});

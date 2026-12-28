@@ -263,7 +263,7 @@ const hash = (s, k) => { const x = sin(s * 127.1 + k * 311.7) * 43758.5453; retu
 const F0 = {}, F1 = {}, tgt = new THREE.Vector3(), pole = new THREE.Vector3();
 
 // Walk and stand, a pure function of its arguments. rise(side, zAnkle, x) -> ground height under a foot relative to the person (kerbs).
-export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null, load = 0, dt = 0, gust = 0 } = {}) {
+export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null, load = 0, dt = 0, gust = 0, plant = null /* walking: a Footing (footing.js) that holds the feet */ } = {}) {
   const { seed, k, I, R } = p, g = p.gait ??= {
     off: hash(seed, 1), sway: 0.8 + 0.5 * hash(seed, 2), arm: 0.7 + 0.6 * hash(seed, 3), asym: (hash(seed, 4) - 0.5) * 0.3, lean: 0.015 + 0.05 * hash(seed, 5),
     out: 0.05 + 0.14 * hash(seed, 6), width: 0.36 + 0.20 * hash(seed, 7), stand: 0.55 + 0.25 * hash(seed, 20), hip: hash(seed, 8) < 0.5 ? 1 : -1, nod: 0.03 + 0.12 * hash(seed, 9),
@@ -286,17 +286,30 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
     F.x = p.rest[`foot${sd}`].x * (g.width * w + g.stand * idle);
     const zi = (s * ws > 0 ? -0.01 : 0.045) * k; // the resting leg stands a little ahead
     F.z = p.rest[`foot${sd}`].z * idle + F.z * w + zi * idle + 0.0 * w; F.y = F.y * w + ah * idle; F.th *= w; F.toe *= w;
-    if (rise) { ground[i] = rise(s, F.z, F.x); F.y += ground[i]; }
+    if (rise && !plant) { ground[i] = rise(s, F.z, F.x); F.y += ground[i]; }
   });
+  if (plant) { // the same walk, on soles that stay where they come down
+    const out = 0.6 * (g.out + 0.05 * idle);
+    for (const [i, [s, sd, cc, F]] of fs.entries()) {
+      footPath(cc, L, ah, ballO, heelO, F);
+      const o = { ah, ball: ballO, heel: heelO, w, x: p.rest[`foot${sd}`].x * (g.width * w + 0.92 * idle), z: p.rest[`foot${sd}`].z + (s * g.hip > 0 ? -0.01 : 0.045) * k, out: s * out };
+      ground[i] = plant.plant(i, cc, F, o, rise && ((z, x) => rise(s, z, x))); F.y += ground[i];
+    }
+  } else for (const q of fs) q[3].turn = 0;
   p.hips.y += min(ground[0], ground[1]) * 0.85 + 0.15 * max(ground[0], ground[1]);
   R[0].setFromEuler(e1.set(0.02 * w, yawP, rollP));
+  if (plant) { // hips sink, softly, until both legs reach their feet
+    let need = 0; const u = 0.012;
+    for (const [, sd, , F] of fs) { const A = p.joint(`thigh${sd}`, tgt), dx = A.x - F.x, dz = A.z - F.z, lim = F.y + sqrt(max(0.01, (p.legLen * 0.995) ** 2 - dx * dx - dz * dz)) - A.y; need = max(need, lim > u ? 0 : lim < -u ? -lim : (u - lim) ** 2 / (4 * u)); }
+    p.hips.y -= plant.settle(need);
+  }
   for (const [s, sd, , F] of fs) {
     tgt.set(F.x, F.y, F.z);
-    const out = (s * (g.out + 0.05 * idle));
-    pole.set(out * 0.8, 0, 1);
+    const out = (s * (g.out + 0.05 * idle)) + F.turn;
+    if (plant) pole.set(sin(out * 0.8), 0, cos(out * 0.8)); else pole.set(out * 0.8, 0, 1);
     p.reach(`thigh${sd}`, `shin${sd}`, `foot${sd}`, tgt, pole);
-    R[I[`foot${sd}`]].setFromEuler(e1.set(F.th, out * 0.6, 0, 'YXZ'));
-    R[I[`toe${sd}`]].setFromEuler(e1.set(F.toe, out * 0.6, 0, 'YXZ')); e1.order = 'XYZ';
+    R[I[`foot${sd}`]].setFromEuler(e1.set(F.th, out * 0.6 + 0.4 * F.turn, 0, 'YXZ'));
+    R[I[`toe${sd}`]].setFromEuler(e1.set(F.toe, out * 0.6 + 0.4 * F.turn, 0, 'YXZ')); e1.order = 'XYZ';
     F.pitch = thighPitch(p, sd);
   }
   let hemF = -max(F0.pitch, F1.pitch) * 0.85, hemB = -min(F0.pitch, F1.pitch) * 0.8;
@@ -374,12 +387,20 @@ function thighPitch(p, sd) { v4.copy(p.rest[`shin${sd}`]).sub(p.rest[`thigh${sd}
 // ---- umbrella -------------------------------------------------------------------------------------------
 // Origin at the fist, shaft up +y. Cloth and frame are separate geometries (two materials, two instanced meshes for a whole crowd).
 export const UMBRELLA_R = 0.55;
-export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome = 0.215 } = {}) {
+export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome = 0.215, simple = false } = {}) { // simple: the same outline in few facets, for far away
   const rib = (u) => apex - dome * (0.72 * u * u + 0.28 * u ** 4); // the steel bends more towards the tip
   // cloth: hung on the ribs and simulated (sandbox/living/sim_umbrellas.py --browser), so it sags between them and at the rim
   const cloth = new THREE.BufferGeometry(), k = r / SHAPE.r;
-  cloth.setAttribute('position', new THREE.Float32BufferAttribute(SHAPE.position.map((v, i) => (i % 3 === 1 ? v : v * k)), 3));
-  cloth.setIndex(SHAPE.index); cloth.computeVertexNormals();
+  if (simple) {
+    const RINGS = 3, m = ribs * 2, P = [], T = [];
+    for (let i = 0; i <= RINGS; i++) for (let j = 0; j < m; j++) { const u = i / RINGS, s = j % 2, a = (j / m) * TAU, rr = r * u * (1 - 0.05 * s * u ** 4); P.push(rr * sin(a), rib(u) - 0.04 * s * u * (1.25 - u), rr * cos(a)); }
+    for (let i = 0; i < RINGS; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + ((j + 1) % m), c = a + m, d = b + m; if (i) T.push(a, c, b); T.push(b, c, d); }
+    cloth.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); cloth.setIndex(T);
+  } else {
+    cloth.setAttribute('position', new THREE.Float32BufferAttribute(SHAPE.position.map((v, i) => (i % 3 === 1 ? v : v * k)), 3));
+    cloth.setIndex(SHAPE.index);
+  }
+  cloth.computeVertexNormals();
   const V = [], Q = [], C = [], tube = (pts, rad, col, n = 6) => {
     const rad_ = (i) => (Array.isArray(rad) ? rad[i] : rad), b0 = V.length / 3;
     pts.forEach((q, i) => {
@@ -389,13 +410,13 @@ export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome =
     for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < n; k++) { const a = b0 + i * n + k, b = b0 + i * n + ((k + 1) % n); Q.push(a, a + n, b, b, a + n, b + n); }
   };
   const pt = (x, y, z) => new THREE.Vector3(x, y, z), steel = [0.42, 0.44, 0.46], black = [0.02, 0.02, 0.022], wood = [0.10, 0.045, 0.02];
-  tube([pt(0, -0.07, 0), pt(0, apex + 0.012, 0)], 0.0048, steel, 7);
-  tube([pt(0, apex - 0.004, 0), pt(0, apex + 0.012, 0), pt(0, apex + 0.05, 0), pt(0, apex + 0.058, 0)], [0.016, 0.009, 0.0045, 0.001], black, 7); // ferrule
+  tube([pt(0, -0.07, 0), pt(0, apex + 0.012, 0)], 0.0048, steel, simple ? 3 : 7);
+  if (!simple) tube([pt(0, apex - 0.004, 0), pt(0, apex + 0.012, 0), pt(0, apex + 0.05, 0), pt(0, apex + 0.058, 0)], [0.016, 0.009, 0.0045, 0.001], black, 7); // ferrule
   const run = apex - 0.27; // runner
-  tube([pt(0, run - 0.03, 0), pt(0, run - 0.028, 0), pt(0, run + 0.012, 0), pt(0, run + 0.014, 0)], [0.005, 0.0105, 0.0105, 0.005], black, 7);
-  const hk = []; for (let i = 0; i <= 8; i++) { const a = PI * (i / 8); hk.push(pt(0, -0.155 - 0.032 * sin(a), 0.032 - 0.032 * cos(a))); } // curved handle
-  tube([pt(0, 0.05, 0), pt(0, 0.045, 0), pt(0, -0.10, 0), ...hk, pt(0, -0.135, 0.064)], [0.006, 0.0115, 0.0115, ...hk.map(() => 0.0115), 0.009], wood, 8);
-  for (let k = 0; k < ribs; k++) {
+  if (!simple) tube([pt(0, run - 0.03, 0), pt(0, run - 0.028, 0), pt(0, run + 0.012, 0), pt(0, run + 0.014, 0)], [0.005, 0.0105, 0.0105, 0.005], black, 7);
+  const hk = []; for (let i = 0, n = simple ? 2 : 8; i <= n; i++) { const a = PI * (i / n); hk.push(pt(0, -0.155 - 0.032 * sin(a), 0.032 - 0.032 * cos(a))); } // curved handle
+  tube([pt(0, 0.05, 0), pt(0, 0.045, 0), pt(0, -0.10, 0), ...hk, pt(0, -0.135, 0.064)], [0.006, 0.0115, 0.0115, ...hk.map(() => 0.0115), 0.009], wood, simple ? 3 : 8);
+  for (let k = 0; k < ribs && !simple; k++) {
     const a = (k / ribs) * TAU, s = sin(a), c = cos(a), on = (u, dy) => pt(s * r * u, rib(u) + dy, c * r * u);
     tube([on(0.02, -0.007), on(0.35, -0.006), on(0.7, -0.005), on(1.0, -0.003), on(1.022, -0.006)], [0.002, 0.002, 0.0017, 0.0016, 0.0022], steel, 4);
     tube([pt(s * 0.009, run, c * 0.009), on(0.47, -0.008)], 0.0017, steel, 4); // stretcher
