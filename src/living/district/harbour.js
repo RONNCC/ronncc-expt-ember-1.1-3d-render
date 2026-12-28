@@ -292,7 +292,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   if (SHADED) { // seen from the rail: a brighter shore, and water that moves and mirrors it
     const walls = fineTowers(THREE, group, city.material, { seed }).material;
-    for (const [k, v] of Object.entries({ cool: 1.1, red: 2.2, trim: 0.5, amber: 7 })) city.glow[k].emissiveIntensity = v;
+    for (const [k, v] of Object.entries({ cool: 1.7, red: 2.2, trim: 0.5, amber: 7 })) city.glow[k].emissiveIntensity = v;
     fMat.emissiveIntensity = 2.6;
     const shore = cityNight(THREE, group, { ...city, seed, shoreZ: SHORE_Z, wheel: { at: FER, r: fR }, time: glitterT, walls });
     water.material = walkWater(THREE, { time: glitterT, shoreZ: SHORE_Z, shore }); water.userData.moving = true; // moving: walk-merge.js leaves it whole

@@ -1,11 +1,11 @@
 // Walking only: the walls of the towers across the harbour (city.js) as someone at the rail sees them. One picture of 128 x 128 small
-// rooms (0.95 x 1.45 m each, most of them dark, some dim, a few bright, whole floors dark or faintly lit) for all of them, averaged by
+// rooms (0.82 x 1.28 m each, most of them dark, some dim, a few bright, whole floors dark or faintly lit) for all of them, averaged by
 // its mip maps to a soft glow where a room is finer than a point of the screen, so nothing sparkles when the eye moves. One unlit
 // material for every tower and the hills behind them: one mesh in place of seven, and no lamp of the street is worked out so far away.
 import { rng32 } from './city.js';
 import { fbm } from './sky.js';
 
-const N = 128, CELL = 4, ROOM = [0.95, 1.45], TILE = [32, 58]; // rooms to a side, texels to a room, m; what one unit of city.js's uv is, m
+const N = 128, CELL = 4, ROOM = [0.82, 1.28], TILE = [32, 58]; // rooms to a side, texels to a room, m; what one unit of city.js's uv is, m
 // What a kind of tower is like: share of light, warmth (-1 cool .. 1 warm), wall (linear), ribs (light on the uprights).
 export const KINDS = { flats: [1.0, 0.25, [0.0125, 0.0165, 0.0195], 0], homes: [0.75, 0.1, [0.0150, 0.0200, 0.0235], 0], bands: [0.95, 0.35, [0.0140, 0.0170, 0.0195], 0.12], glass: [0.7, -0.5, [0.0135, 0.0205, 0.0250], 0.35], crown: [0.55, -0.9, [0.0290, 0.0440, 0.0500], 1], shops: [1.35, 0.55, [0.0135, 0.0155, 0.0170], 0] };
 
@@ -49,7 +49,7 @@ export function fineTowers(THREE, group, F, { seed }) {
         else if (vKind.x > 5.5) outgoingLight = vec3(0.21, 0.44, 0.51) * vWall.x * (0.45 + 0.75 * max(vWall.y, 0.0) + 0.35 * vKind.y); // woods
         else {
         int k = int(vKind.x + 0.5); vec4 like = LIKE[k]; float up = max(vAt.y, 0.0), side = 0.72 + 0.28 * abs(vKind.z), deep = smoothstep(-470.0, -620.0, vAt.z);
-        vec3 r = texture2D(uRooms, vWall / vec2(${(N * ROOM[0]).toFixed(2)}, ${(N * ROOM[1]).toFixed(2)}), 0.6).rgb; r *= r; // stored as roots; a little softer than the screen could show, so that nothing sparkles
+        vec3 r = texture2D(uRooms, vWall / vec2(${(N * ROOM[0]).toFixed(2)}, ${(N * ROOM[1]).toFixed(2)}), 0.9).rgb; r *= r; // stored as roots; a little softer than the screen could show, so that nothing sparkles
         float mean = dot(r, vec3(0.333)), patchy = 0.35 + 1.3 * tn(vec2(vAt.x * 0.045 + vKind.x * 7.0, up * 0.05)); // whole parts of a house asleep
         r = mix(r, mean * mix(vec3(0.62, 0.92, 1.10), vec3(1.25, 0.86, 0.52), 0.5 + 0.5 * like.y), 0.35 * abs(like.y) + 0.15);
         r *= mix(vec3(1.18, 0.95, 0.70), vec3(0.78, 1.0, 1.12), smoothstep(0.35, 0.65, tn(vec2(vAt.x * 0.06 + 31.0, vAt.z * 0.05)))); // one house lamplit, its neighbour under tubes
@@ -58,10 +58,10 @@ export function fineTowers(THREE, group, F, { seed }) {
         vec3 wall = WALL[k] * side * (0.75 + 0.5 * tn(vWall * vec2(0.09, 0.05)));
         wall += WALL[k] * like.z * 1.9 * rib;
         wall += vec3(0.030, 0.019, 0.010) * exp(-up / 7.0); // the streets at their feet
-        outgoingLight = (wall + r * like.x * patchy * side * mix(6.6, 4.0, deep)) * (1.0 - 0.6 * belt);
+        outgoingLight = (wall + r * like.x * patchy * side * mix(7.0, 4.2, deep)) * (1.0 - 0.6 * belt);
       } }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'city.towers.walk';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'harbour.city.towers'; mesh.matrixAutoUpdate = false; mesh.userData.moving = true; mesh.onBeforeRender = (r, sc, cam) => g.setDrawRange(0, cam.position.y > 12 ? Infinity : near); /* the back of the hills only for those who fly */ group.add(mesh); return mesh; // moving: walk-merge.js leaves it whole
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'harbour.city.towers'; mesh.matrixAutoUpdate = false; mesh.userData.moving = true; mesh.onBeforeRender = (r, sc, cam) => g.setDrawRange(0, cam.position.y > 12 ? Infinity : -cam.matrixWorld.elements[10] > 0.8 ? 0 : near); /* the back of the hills only for those who fly, nothing for a walker who looks south */ group.add(mesh); return mesh; // moving: walk-merge.js leaves it whole
 }
