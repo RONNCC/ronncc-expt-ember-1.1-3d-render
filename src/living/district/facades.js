@@ -144,6 +144,7 @@ function drawWall(kind) {
 
 const WALLS = { render: ['#b9a98a', '#a7a392', '#8f9a8c', '#c0b49c', '#93897a'], tile: ['#8fa39a', '#b8b49e', '#8a9698', '#a58f84'], brick: ['#94705e', '#866656', '#9a8270'], paint: ['#7f9a88', '#b09282', '#8c9ca0', '#b8a880'] };
 const ROOM_WALL = ['#c9d6c4', '#d9cfae', '#b9ccd0', '#d8b8a2', '#a9c2a8', '#e2ddcf'];
+const COOL = [[0.66, 0.88, 0.9], [0.74, 0.92, 0.89], [0.58, 0.82, 0.89], [0.8, 0.92, 0.84]], PALE = ['#d8dcd4', '#c4d2ce', '#b6c8cc', '#dcd6c4', '#a9c0b8'], ROOM_PALE = ['#c9d6c4', '#b9ccd0', '#e2ddcf', '#a9c2b4', '#cdd3d0']; // on foot: rooms under tubes
 const SILKS = ['#7a2c32', '#345470', '#a88c50', '#54405e', '#3a6050', '#b0a898', '#96606a'];
 const CLOTHS = ['#7e3a34', '#465f74', '#b0aa9a', '#56684f', '#9a7c48', '#665062', '#c0bcb0', '#2f3a4c', '#94706c', '#6e6e68'];
 
@@ -286,16 +287,23 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // What a walker sees behind the panes: about four windows in ten lit, no two alike; in the others the street lies in the glass.
   function home(u, y, w, h, rec, o) {
     const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = -rec - 0.05, near = o.near ?? 9, shut = near < 0.6, q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols }), g = (c, ...k) => k.map((v) => c.map((x) => x * v));
-    const v = r() / (o.busy ?? 1), glow = pick([[1, 0.6, 0.25], [1, 0.52, 0.19], [1, 0.72, 0.4], [0.72, 0.94, 0.86], [0.8, 0.95, 0.92]]);
-    if (v < 0.2 && !shut) { // one looks in: the lamp, the wardrobe, a curtain pushed aside
+    const v = r() / (o.busy ?? 1), amber = r() < 0.13, glow = pick(amber ? [[1, 0.6, 0.25], [1, 0.52, 0.19], [1, 0.72, 0.4]] : COOL);
+    if (v < 0.29 && !shut && !amber) { // a room under tubes: the ceiling is what one sees from the pavement
+      const tight = rec < 0.1 ? 0 : 0.22, k = between(0.5, 0.85), c = jit(pick(PALE), 0.12).map((e, i) => e * glow[i] * k);
+      tubeRoom(L - tight, R + tight, B, T, z, Math.min(near - 0.1, between(1.7, 2.6)), glow, k); const what = r();
+      if (what < 0.3) blind(L, R, T - h * between(0.25, 0.6), T, z + 0.012, c); else if (what < 0.62) { curtain(L, L + w * between(0.14, 0.32), B, T, z, c, null, 0.8); if (r() < 0.5) curtain(R - w * between(0.12, 0.3), R, B, T, z, c, null, 0.8); }
+      if (r() < 0.3) person(L + w * between(0.3, 0.7), B, z - 0.35, h, glow.map((e) => e * 0.06));
+      return null;
+    }
+    if (v < 0.29 && !shut) { // one looks in: the lamp, the wardrobe, a curtain pushed aside
       const kind = glow[0] === 1 ? 'warm' : 'cool', sh = flat(u, y, w, h, rec + 0.05, kind, near, rec < 0.1), bright = 0.4;
       if (D < 2) { const x = L + w * between(0.25, 0.75), v0 = T - h * 0.16; if (kind === 'warm') { box(M.room, x, (T + v0) / 2, z - 0.4, 0.015, T - v0 + 0.2, 0.01, [0.02, 0.02, 0.02], { only: 'f' }); lathe(M.lamp, x, v0, z - 0.4, [[0.13, -0.05], [0.05, 0.06], [0.01, 0.08]], 6, [1, 0.62, 0.28]); } }
       const c = jit(pick(CLOTHS), 0.25).map((e, i) => (e * 0.8 + 0.12) * glow[i]); if (r() < 0.75) curtain(L, L + w * between(0.14, 0.34), B, T, z - 0.03, c, sh, bright); if (r() < 0.6) curtain(R - w * between(0.12, 0.3), R, B, T, z - 0.03, c, sh, bright);
       if (r() < 0.45) person(L + w * between(0.3, 0.7), B, z - 0.06, h, [0.035, 0.026, 0.02]);
       return sh;
     }
-    if (v < 0.42) { // closed: a curtain or a blind with the lamp behind it, now and then somebody's shadow on it
-      const m = L + w * between(0.25, 0.75), k = between(0.3, 0.55), top = T - (r() < 0.3 ? h * 0.27 : 0), c = jit(pick(['#c9b48c', '#b98a6a', '#a8b29a', '#c2a06a', '#9ab0b0', '#b4746a']), 0.2).map((e, i) => (e * 0.85 + 0.12) * glow[i] * k * 1.7), fall = (a, b) => Math.exp(-(((a - m) / (0.45 * w + 0.35)) ** 2) - (((b - T + 0.35) / (0.9 * h)) ** 2)) + 0.16;
+    if (v < 0.4) { // closed: a curtain or a blind with the lamp behind it, now and then somebody's shadow on it
+      const m = L + w * between(0.25, 0.75), k = between(0.3, 0.55), top = T - (r() < 0.3 ? h * 0.27 : 0), c = jit(pick(amber ? ['#c9b48c', '#b98a6a', '#a8b29a', '#c2a06a', '#9ab0b0', '#b4746a'] : PALE), 0.2).map((e, i) => (e * 0.85 + 0.12) * glow[i] * k * 1.7), fall = (a, b) => Math.exp(-(((a - m) / (0.45 * w + 0.35)) ** 2) - (((b - T + 0.35) / (0.9 * h)) ** 2)) + 0.16;
       if (top < T) q(L, R, top, T, z - 0.02, g(glow, 0.3 * k, 0.3 * k, 0.42 * k, 0.42 * k));
       if (r() < 0.62) { const n = Math.max(6, Math.round(w / (D > 1 ? 0.085 : 0.19))), ph = r() * 6, gap = between(0.3, 0.7); sheet(M.room, n, 2, (s, t) => [L + w * s, B + (top - B) * t, z + Math.sin(s * n * 1.5 + ph) * 0.02], (s, t) => { const f = fall(L + w * s, B + h * t) * (0.62 + 0.38 * Math.sin(s * n * 1.5 + ph + 1)) * (Math.abs(s - gap) < 0.6 / n ? 1.9 : 1); return c.map((e) => e * f); }); }
       else { const n = Math.round((top - B) / (D > 1 ? 0.075 : 0.15)), s = (top - B) / n, lift = r() < 0.4 ? Math.floor(n * between(0.2, 0.55)) : 0; for (let i = lift; i < n; i++) { const a = B + i * s, f = fall(L, a), m2 = fall(m, a), e = fall(R, a); for (const [x0, x1, p, t] of [[L, m, f, m2], [m, R, m2, e]]) q(x0, x1, a, a + s, z, [g(c, 0.32 * p)[0], g(c, 0.32 * t)[0], g(c, 1.05 * t)[0], g(c, 1.05 * p)[0]]); } if (lift) q(L, R, B, B + lift * s, z - 0.02, g(glow, 0.1, 0.1, 0.24, 0.24)); }
@@ -304,12 +312,50 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     }
     // unlit: what stands across the road lies in the panes, each hung a little differently; a curtain or the household god's red bulbs behind
     const n = Math.max(2, Math.round(w / 0.55)), lampAt = [r(), r(), r()], hue = [[0.15, 0.09, 0.042], [0.085, 0.055, 0.03], pick([[0.02, 0.085, 0.066], [0.12, 0.032, 0.02], [0.1, 0.062, 0.03]])];
-    for (let i = 0; i < n; i++) { const a = L + w * i / n, b = L + w * (i + 1) / n, tilt = (r() - 0.5) * 0.35, k = between(0.75, 1.3), m = y + tilt * h * 0.5, sky = [0.021 * k, 0.034 * k, 0.045 * k], mid = [0.013 * k, 0.017 * k, 0.02 * k], low = [0.06 * k, 0.04 * k, 0.022 * k];
+    for (let i = 0; i < n; i++) { const a = L + w * i / n, b = L + w * (i + 1) / n, tilt = (r() - 0.5) * 0.35, k = between(0.75, 1.3), m = y + tilt * h * 0.5, sky = [0.034 * k, 0.054 * k, 0.066 * k], mid = [0.018 * k, 0.026 * k, 0.031 * k], low = [0.06 * k, 0.04 * k, 0.022 * k];
       q(a, b, m, T, z, [mid, mid, sky, sky]); q(a, b, B, m, z, [low, low.map((e) => e * 0.7), mid, mid]); }
     lampAt.forEach((s, i) => { const x = L + w * (0.1 + 0.8 * s), v0 = B + h * between(0.1, 0.6), a = between(0.05, 0.13), l = h * between(0.06, 0.2), c = hue[i], o0 = [0.026, 0.024, 0.021]; q(x - a, x, v0 - l, v0, z + 0.002, [o0, o0, c, o0]); q(x, x + a, v0 - l, v0, z + 0.002, [o0, o0, o0, c]); q(x - a, x, v0, v0 + a * 0.9, z + 0.002, [o0, c, o0, o0]); q(x, x + a, v0, v0 + a * 0.9, z + 0.002, [c, o0, o0, o0]); }); // lamps across the way, drawn out by the wet pane
     const c = jit(pick(CLOTHS), 0.2).map((e, i) => e * [0.05, 0.055, 0.055][i] + 0.004); if (r() < 0.6) curtain(L, L + w * between(0.15, 0.42), B, T, z + 0.03, c, null, 1); if (r() < 0.4) curtain(R - w * between(0.12, 0.35), R, B, T, z + 0.03, c, null, 1);
     if (v > 0.93) for (const e of [-0.1, 0.1]) { const x = u + w * 0.15 + e; box(M.lamp, x, B + h * 0.42, z + 0.01, 0.035, 0.07, 0.02, [0.95, 0.1, 0.04], { only: 'f' }); q(x - 0.13, x + 0.13, B + h * 0.3, B + h * 0.55, z + 0.004, g([0.16, 0.014, 0.007], 1, 1, 0.6, 0.6)); }
     return null;
+  }
+  // A room lit by tubes, seen from the street below through its window: the ceiling with its lamps, pale walls that darken
+  // downwards, a cupboard or shelves, a picture. No light worked out: the falling off is in the corner colours.
+  function tubeRoom(L, R, B, T, z, dep, glow, k, { rows = 1, bare = false } = {}) {
+    const top = T + 0.2, d1 = z - dep, w = R - L, wall = C(pick(ROOM_PALE)), g = (...f) => f.map((e) => wall.map((v, i) => v * glow[i] * k * e)), Q4 = (a, b, c, d, cols) => quad(M.room, a, b, c, d, null, { cols });
+    const n = Math.max(1, Math.round(w / 2.1)), half = Math.min(0.62, w * 0.36), m = (B + top) / 2 + 0.1;
+    Q4([L, top, d1], [R, top, d1], [R, top, z], [L, top, z], g(0.72, 0.72, 0.95, 0.95));
+    Q4([L, B, d1], [R, B, d1], [R, m, d1], [L, m, d1], g(0.4, 0.4, 0.95, 0.95)); Q4([L, m, d1], [R, m, d1], [R, top, d1], [L, top, d1], g(0.95, 0.95, 0.8, 0.8));
+    Q4([L, B, z], [L, B, d1], [L, top, d1], [L, top, z], g(0.26, 0.36, 0.72, 0.6)); Q4([R, B, d1], [R, B, z], [R, top, z], [R, top, d1], g(0.36, 0.26, 0.6, 0.72));
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const x = L + w * (i + 0.5) / n, d = z - dep * (rows > 1 ? 0.22 + 0.5 * j : 0.42); box(M.room, x, top - 0.02, d, half * 2 + 0.08, 0.04, 0.13, g(0.5)[0]); box(M.lamp, x, top - 0.065, d, half * 2, 0.05, 0.05, [0.95, 1.2, 1.18]); }
+    if (bare) return;
+    { const x = L + w * between(0.2, 0.8), hh = Math.min(top - B - 0.35, between(0.7, 1.3)), a = between(0.5, 0.9), c = jit(pick(['#7c8a86', '#8a7a62', '#5f7072', '#9aa09a']), 0.15).map((v, i) => v * glow[i] * k * 0.6); box(M.room, x, B + hh / 2, d1 + 0.2, Math.min(a, w * 0.6), hh, 0.36, c); // cupboard, and what is stacked on it
+      for (let i = 0; i < (D > 1 ? 3 : 1); i++) box(M.room, x - 0.2 + i * 0.2, B + hh + 0.09, d1 + 0.2, 0.17, 0.18, 0.25, jit(pick(CLOTHS), 0.2).map((v, q) => v * glow[q] * k)); }
+    if (r() < 0.55) { const x = L + w * between(0.15, 0.85), y = Math.min(T - 0.2, B + between(0.7, 1.1)), c = pick([[0.5, 0.1, 0.06], [0.6, 0.55, 0.4], [0.1, 0.22, 0.24]]).map((v) => v * k); quad(M.room, [x - 0.17, y - 0.24, d1 + 0.012], [x + 0.17, y - 0.24, d1 + 0.012], [x + 0.17, y + 0.24, d1 + 0.012], [x - 0.17, y + 0.24, d1 + 0.012], c); }
+  }
+  function blind(a, b, y0, y1, d, c) { // slats, each darker along its lower edge
+    const n = Math.max(3, Math.round((y1 - y0) / (D > 1 ? 0.075 : 0.15))), s = (y1 - y0) / n, lo = c.map((v) => v * 0.34); for (let i = 0; i < n; i++) quad(M.room, [a, y0 + i * s, d], [b, y0 + i * s, d], [b, y0 + (i + 1) * s, d], [a, y0 + (i + 1) * s, d], null, { cols: [lo, lo, c, c] });
+  }
+  // On foot: a whole storey behind glass from pier to pier, an office, a clinic, a dance school. A few in every street, so that the row has bands of cool light.
+  function glazedFloor(len, y0, y1, st, wq) {
+    const use = pick(['office', 'office', 'clinic', 'dance']), e = 0.34, L = -len / 2 + e, R = len / 2 - e, B = y0 + (use === 'dance' ? 0.42 : 0.82), T = y1 - 0.34, z = -0.2, glow = pick(COOL), fr = st.sash.map((v) => v * 0.7), rooms = Math.max(1, Math.round((R - L) / 5.4)), rw = (R - L) / rooms;
+    wq(-len / 2, L, y0, y1); wq(R, len / 2, y0, y1); wq(L, R, y0, B); wq(L, R, T, y1); box(M.stone, 0, B - 0.04, 0.06, R - L + 0.1, 0.09, 0.22, st.trim, { ch: D > 1 ? 0.018 : 0 }); box(M.stone, 0, T + 0.05, 0.1, R - L + 0.2, 0.08, 0.32, st.trim, { back: true });
+    const dk = st.tint.map((v) => v * 0.5); quad(M.stone, [L, B, z], [L, B, 0], [L, T, 0], [L, T, z], dk); quad(M.stone, [R, B, 0], [R, B, z], [R, T, z], [R, T, 0], dk); quad(M.stone, [L, T, 0], [R, T, 0], [R, T, z], [L, T, z], dk);
+    for (let i = 0; i < rooms; i++) {
+      const a = L + rw * i + 0.05, b = a + rw - 0.1, on = i === 0 || r() < 0.82, k = between(0.55, 0.85), n = Math.max(2, Math.round(rw / 1.05)), pw = (b - a) / n; box(M.stone, a - 0.05, (B + T) / 2, z + 0.03, 0.16, T - B, 0.1, dk);
+      if (!on) { const s = [0.034, 0.054, 0.066], q = [0.016, 0.023, 0.028]; for (let j = 0; j < n; j++) { const v = between(0.7, 1.35); quad(M.room, [a + pw * j, B, z - 0.03], [a + pw * (j + 1), B, z - 0.03], [a + pw * (j + 1), T, z - 0.03], [a + pw * j, T, z - 0.03], null, { cols: [q, q, s, s].map((c) => c.map((x) => x * v)) }); } }
+      else {
+        tubeRoom(a, b, B, T, z - 0.03, 2.7, glow, k, { rows: 2, bare: use === 'dance' }); const pale = jit(pick(PALE), 0.1).map((v, q) => v * glow[q] * k);
+        if (use === 'office') for (let j = 0; j < n; j++) { const v = r(); if (v < 0.34) blind(a + pw * j + 0.03, a + pw * (j + 1) - 0.03, T - (T - B) * (v < 0.08 ? 1 : between(0.2, 0.6)), T, z - 0.05, pale); }
+        if (use === 'clinic') curtain(a, b, B, B + (T - B) * 0.42, z - 0.06, pale, null, 0.75);
+        if (use === 'dance') for (let j = 0; j <= n; j += 2) curtain(Math.max(a, a + pw * j - 0.3), Math.min(b, a + pw * j + 0.3), B, T, z - 0.06, pale, null, 0.8);
+        for (let j = 0; j < (use === 'dance' ? 3 : 1); j++) if (r() < 0.8) person(a + (b - a) * between(0.12, 0.88), use === 'dance' ? y0 + 0.62 : B, z - between(0.4, 1.1), T - B, glow.map((v) => v * 0.05));
+      }
+      for (let j = 0; j <= n; j++) box(M.metal, a + pw * j, (B + T) / 2, z + 0.02, 0.05, T - B, 0.06, fr, { only: D > 1 ? undefined : 'f' });
+    }
+    for (const v of [B + 0.03, T - 0.62, T - 0.03]) box(M.metal, 0, v, z + 0.025, R - L, 0.05, 0.05, fr, { only: 'f' }); quad(M.glass, [L, B, z + 0.01], [R, B, z + 0.01], [R, T, z + 0.01], [L, T, z + 0.01], C('#fff'));
+    for (let x = L + 0.5; x < R; x += between(1.4, 2.6)) streak(x, B - 0.08, between(0.4, 1), between(0.3, 0.7));
+    if (D > 0 && r() < 0.8) aircon(L + (R - L) * between(0.1, 0.9), B - 0.42, 0);
   }
   function person(x, B, d, h, c) { // a dark shape against the light: shoulders, neck, head
     const s = Math.min(1.25, h) * between(0.9, 1.05), lean = (r() - 0.5) * 0.06, P = [[-0.2, 0], [0.2, 0], [0.19, 0.34], [0.13, 0.43], [0.045, 0.47], [-0.045, 0.47], [-0.13, 0.43], [-0.19, 0.34]].map(([a, b]) => [x + a * s + lean * b, B + b * s, d]), hx = x + lean * 0.6, hy = B + 0.585 * s, H = Array.from({ length: 9 }, (_, i) => [hx + Math.sin(-i * 0.7854) * 0.077 * s, hy + Math.cos(-i * 0.7854) * 0.1 * s, d]);
@@ -664,9 +710,10 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const bays = Math.max(1, Math.round((len - 0.3) / between(2.7, 3.5))), bw = len / bays, types = [];
     for (let i = 0; i < bays; i++) types.push(pick(D > 0 ? ['wide', 'pair', 'balcony', 'balcony', 'enclosed', 'enclosed', 'pair'] : ['wide', 'pair']));
     if (o.types) for (let i = 0; i < bays; i++) types[i] = o.types[i % o.types.length];
+    const band = signs && ground === 'shops' && full > 0 && len > 7 && !o.calm && signs.hash(3, 17) < 0.5 ? Math.floor(signs.hash(5, 17) * Math.min(3, n)) : -1, bands = signs && signs.hash(7, 17) < 0.35 ? 2 : 1; // the glazed storeys
     for (let k = 0; k < n; k++) {
       D = full > 1 && k > 3 ? 1 : full; if (full > 0 && k > (full > 1 ? 5 : 4)) D = 0; // the rain and the dark eat the upper floors
-      const y0 = G + k * fh, y1 = y0 + fh;
+      const y0 = G + k * fh, y1 = y0 + fh, storey = () => {
       for (let i = 0; i < bays; i++) {
         const a = -len / 2 + i * bw, b = a + bw, u = (a + b) / 2, holes = [], q = r();
         const edge = o.side && (i === 0 || i === bays - 1), near = edge ? 0.16 : 9; // side fronts: no deep rooms at the corner, the main front has one there
@@ -683,7 +730,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
           if (T === 'balcony') balcony(u, y0 + 0.05, bw - 0.5, st);
           if (WALKING && D > 0) aside(u, y0 + 1.7, () => weathered(a, b, y0, y1, st, wall, holes));
         }
-      }
+      } };
+      if (band >= 0 && k >= band && k < band + bands && fh > 2.4) { W.ghost(storey); aside(0, y0 + 1.1, () => glazedFloor(len, y0, y1, st, wq)); } else storey(); // the flats still draw their chances
       box(M.stone, 0, y0 + 0.02, 0.03, len, 0.14, 0.09, trim, { ch: D > 1 ? 0.02 : 0 }); // slab edge at each floor
       if (D > 0) for (let q = 0; q < len / 2.2; q++) streak((r() - 0.5) * len * 0.95, y0 - 0.04, between(0.4, 1.2), between(0.5, 1.6));
     }
@@ -744,13 +792,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   const keepers = []; // for locals.js: nobody, since facade-people.js puts a keeper in the shops
   // The far windows (no room behind them): on foot the flat pane gets sashes, curtains or a blind, light that falls off from the lamp, now and then somebody.
   function farWindow(u, y, w, h, kind, fr) {
-    const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = 0.012, on = { warm: [0.3, 0.16, 0.06], cool: [0.15, 0.22, 0.19], tv: [0.03, 0.05, 0.12], altar: [0.09, 0.012, 0.006], dim: [0.06, 0.036, 0.016] }[kind], q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols });
+    const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = 0.012, on = { warm: [0.3, 0.16, 0.06], cool: [0.23, 0.33, 0.33], tv: [0.03, 0.05, 0.12], altar: [0.09, 0.012, 0.006], dim: [0.06, 0.036, 0.016] }[kind = r() < 0.38 ? (r() < 0.13 ? 'warm' : 'cool') : r() < 0.06 ? 'altar' : 'dark'], q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols });
     const g = (c, ...k) => k.map((v) => c.map((x) => x * v));
-    if (!on) q(L, R, B, T, z, g([0.009, 0.013, 0.017], 1.5, 1.1, 2.4, 1.7));
+    if (!on) q(L, R, B, T, z, g([0.012, 0.019, 0.024], 1.4, 1.0, 2.6, 1.8));
     else {
       const m = L + w * between(0.3, 0.7); // the lamp hangs at m, near the top
       q(L, m, B, T, z, g(on, 0.16, 0.4, 1.5, 0.55)); q(m, R, B, T, z, g(on, 0.4, 0.16, 0.55, 1.5));
-      const how = r(), c = jit(pick(CLOTHS), 0.2).map((v, i) => (v * 0.7 + 0.1) * on[i] * 2.2);
+      if (kind === 'cool') q(L + w * 0.2, R - w * 0.2, T - h * 0.17, T - h * 0.12, z + 0.002, g([0.8, 1.05, 1.02], 1, 1, 1, 1));
+      const how = r(), c = jit(pick(kind === 'cool' ? PALE : CLOTHS), 0.2).map((v, i) => (v * 0.7 + 0.1) * on[i] * 2.2);
       if (how < 0.5) { const a = w * between(0.14, 0.34), b = w * between(0.1, 0.3); q(L, L + a, B, T, z + 0.004, g(c, 0.3, 0.7, 1.1, 0.5)); q(R - b, R, B, T, z + 0.004, g(c, 0.7, 0.3, 0.5, 1)); }
       else if (how < 0.72) q(L, R, T - h * between(0.3, 0.7), T, z + 0.004, g(c, 0.55, 0.7, 1.1, 0.8));
       else if (how < 0.86) { const x = L + w * between(0.25, 0.75), s = h * 0.2, dk = on.map((v) => v * 0.1); q(x - s * 0.8, x + s * 0.8, B, B + h * 0.36, z + 0.003, g(dk, 1, 1, 1, 1)); q(x - s * 0.36, x + s * 0.36, B + h * 0.36, B + h * 0.62, z + 0.003, g(dk, 1, 1, 1, 1)); }

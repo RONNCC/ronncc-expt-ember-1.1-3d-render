@@ -270,6 +270,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // On foot the tram street and the plaza are as close as the crossing: rooms, balconies and shops there too (the shots keep theirs).
   const WALKED = WALKING;
   const walked = (tag, fx, fz, len) => { // N fronts on the main road stay as they are; past the gatehouses nobody walks
+    if (WALKED && fx - len / 2 > 73 && ((tag === 'S' && fz === 22) || (tag === 'N' && fz === 42))) return 1; // the street one sees through the east arch
     if (!WALKED || fz < 41 || fx - len / 2 > 84 || fx + len / 2 < -44) return 0;
     if (tag === 'N' && fz === 42) return 1; // across the main road: never blank
     const out = Math.max(fx - len / 2 - 44, 6 - fx - len / 2, 0);
@@ -467,12 +468,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   for (const [i, x, z, nz, y, h] of [[9, 16, 22, 1, 6.2, 3.8], [2, 46, 22, 1, 7.6, 4.2], [11, 50, 42, -1, 7.6, 4.2], [10, 62, 42, -1, 7.6, 4.2], [6, -6, 42, -1, 7.0, 4.0]]) {
     kit.at(x, z, 0, nz, { region: nz > 0 ? 'north' : 'south' }); kit.projecting(0, y, i, 1.05, h, 0.35);
   }
-  // On foot the ends of the streets are houses like the others (place-lanes-ends.js keeps the arch, the gates and the picture of the road):
-  // over the main road a tall brick house, a low tea house one sees over, a plastered one, and a tower further back; west of the night
+  // On foot the ends of the streets are houses like the others (place-lanes-ends.js keeps the arches and the gates):
+  // over the main road a tall brick house, a low tea house one sees over, a plastered one (the road goes on under them); west of the night
   // market three houses of different height, two behind the works at the east end of the tram street, two on the terrace over the tunnel. [x of the face, z0, z1, depth, where it starts, height, wall, tint, bay types, busy: share of lit windows, detail]
   if (WALKING) for (const [x, z0, z1, deep, over, h, wall, tint, types, busy, detail] of [
     [76, 21.9, 28.2, 13, 5.5, 21.2, 'brick', '#8a6250', ['pair', 'enclosed'], 1, 1], [76, 28.2, 35.0, 11, 5.5, 9.7, 'tile', '#8fa39a', ['balcony'], 1.8, 2],
-    [76, 35.0, 42.1, 13, 5.5, 15.6, 'paint', '#b8a880', ['wide', 'pair'], 1.1, 2], [98, 25.4, 33.6, 10, 3.6, 27.5, 'render', '#93897a', ['pair', 'enclosed', 'pair'], 1.2, 1],
+    [76, 35.0, 42.1, 13, 5.5, 15.6, 'paint', '#b8a880', ['wide', 'pair'], 1.1, 2],
     [-52, 65.4, 70.6, 10, 3.6, 17.2, 'paint', '#7f9a88', ['balcony', 'pair'], 1.1, 1], [-52, 70.6, 75.6, 9, 3.6, 10.6, 'brick', '#94705e', ['pair'], 1.2, 1], [-52, 75.6, 80, 10, 3.6, 14, 'render', '#a7a392', ['enclosed'], 1.1, 1],
     [83.75, 65.9, 72.4, 10, 3.6, 15.2, 'tile', '#b8b49e', ['enclosed', 'pair'], 1.2, 1], [83.75, 72.4, 80.1, 10, 3.6, 11.4, 'render', '#a7a392', ['pair', 'wide'], 1, 1],
     [-45, 22.5, 32.8, 11, 8.8, 27.3, 'tile', '#8a9698', ['pair', 'balcony', 'pair'], 1, 1], [-47, 32.8, 41.6, 10, 8.8, 21, 'render', '#c0b49c', ['enclosed', 'wide'], 1, 1]]) {
@@ -503,7 +504,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // ---------- plaza tree, fruit stalls ----------
   const TRX = 42, TRZ = 44;
-  B.box(M.planter, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); // soil below the planter rim
+  if (!WALKED) { B.box(M.planter, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); } // on foot: a walled bed, place-tramstreet-banyan.js. // soil below the planter rim
   if (!WALKED) B.cyl(M.trunk, TRX, 3.35, TRZ, 0.45, 6.2); // on foot the banyan of place-tramstreet-banyan.js stands here
   collide(TRX, 0.4, TRZ, 2, 0.4, 2); // base 0.25 below the planter top, so the trunk seats in it
   // Canopy of overlapping lobes in three close greens: one smooth ellipsoid read as a flat lollipop disc at night.
@@ -585,12 +586,13 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- lanes (LHT: eastbound north half, westbound south half; side street sb east half) ----------
   // No two lanes share a stretch: the eastbound kerb lane turns left up the side street (x=61), and the
   // side street's southbound lane turns left into the freed kerb lane east of the junction.
+  const LX = WALKING ? 119 : BX1; // on foot one sees through the east arch: cars drive on into the haze
   const lanes = [
     { id: 'main.eb.1', points: [[BX0, 0, 27.5], [56, 0, 27.5], [58.6, 0, 27.0], [60.4, 0, 25.6], [61, 0, 23.5], [61, 0, -20]], width: 3, speedLimit: 13.9, oneWay: true },
-    { id: 'main.eb.2', points: [[BX0, 0, 30.5], [BX1, 0, 30.5]], width: 3, speedLimit: 13.9, oneWay: true },
-    { id: 'main.wb.2', points: [[BX1, 0, 33.5], [BX0, 0, 33.5]], width: 3, speedLimit: 13.9, oneWay: true },
-    { id: 'main.wb.1', points: [[BX1, 0, 36.5], [BX0, 0, 36.5]], width: 3, speedLimit: 13.9, oneWay: true },
-    { id: 'side.sb', points: [[67, 0, -20], [67, 0, 23], [67.6, 0, 25.6], [69.4, 0, 27.0], [72, 0, 27.5], [BX1, 0, 27.5]], width: 3, speedLimit: 8.3, oneWay: true },
+    { id: 'main.eb.2', points: [[BX0, 0, 30.5], [LX, 0, 30.5]], width: 3, speedLimit: 13.9, oneWay: true },
+    { id: 'main.wb.2', points: [[LX, 0, 33.5], [BX0, 0, 33.5]], width: 3, speedLimit: 13.9, oneWay: true },
+    { id: 'main.wb.1', points: [[LX, 0, 36.5], [BX0, 0, 36.5]], width: 3, speedLimit: 13.9, oneWay: true },
+    { id: 'side.sb', points: [[67, 0, -20], [67, 0, 23], [67.6, 0, 25.6], [69.4, 0, 27.0], [72, 0, 27.5], [LX, 0, 27.5]], width: 3, speedLimit: 8.3, oneWay: true },
   ];
 
   // ---------- walkable mesh (2 tris per rect, CCW seen from +y) ----------
