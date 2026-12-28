@@ -394,6 +394,7 @@ def glitter_paths(cfg, scene):
         sc.inputs[0].default_value = (r * k, g * k, b * k)
         N.feed(sc.inputs["Scale"], amp)
         total = sc.outputs[0] if total is None else N.v("ADD", total, sc.outputs[0])
+    total = N.v("ADD", total, ferry_shine(cfg, scene, N, p, c, facets))
     em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
     N.feed(em.inputs["Color"], total)
     src = lk.from_socket
@@ -401,6 +402,40 @@ def glitter_paths(cfg, scene):
     N.feed(add.inputs[1], em.outputs[0])
     N.feed(out.inputs["Surface"], add.outputs[0])
     return len(lamps)
+
+
+def ferry_shine(cfg, scene, N, p, eye, facets):
+    """The ferry's lit decks in the ripples between it and the viewer: a broken warm patch that moves with the hull.
+    Ripple normals in a few-sample render are too coarse to find the windows by themselves."""
+    ob = bpy.data.objects.get("ferry.model")
+    m = N.m
+    at, ahead = N.new("ShaderNodeCombineXYZ", name="FerryAt"), N.new("ShaderNodeCombineXYZ", name="FerryAhead")
+    if ob is None:
+        return at.outputs[0]
+    for f in range(cfg["frame0"], cfg["frame1"] + 1):
+        scene.frame_set(f)
+        mw = ob.matrix_world
+        fwd = mw.col[0].xyz.normalized()
+        for node, v in ((at, mw.translation), (ahead, fwd)):
+            for i in range(3):
+                node.inputs[i].default_value = v[i]
+                node.inputs[i].keyframe_insert("default_value", frame=f)
+    scene.frame_set(cfg["frame0"])
+    a, h = N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeSeparateXYZ")
+    N.feed(a.inputs[0], at.outputs[0])
+    N.feed(h.inputs[0], ahead.outputs[0])
+    tx, ty = m("SUBTRACT", eye.outputs["X"], a.outputs["X"]), m("SUBTRACT", eye.outputs["Y"], a.outputs["Y"])
+    tl = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", tx, tx), m("MULTIPLY", ty, ty))), 1.0)
+    rx, ry = m("SUBTRACT", p.outputs["X"], a.outputs["X"]), m("SUBTRACT", p.outputs["Y"], a.outputs["Y"])
+    toward = m("DIVIDE", m("ADD", m("MULTIPLY", rx, tx), m("MULTIPLY", ry, ty)), tl)          # metres toward the eye
+    along = m("ADD", m("MULTIPLY", rx, h.outputs["X"]), m("MULTIPLY", ry, h.outputs["Y"]))   # metres along the hull
+    near = m("MULTIPLY", N.ramp(toward, 3.0, 8.0), m("SUBTRACT", 1.0, N.ramp(toward, 10.0, 34.0)))
+    across = m("SUBTRACT", 1.0, N.ramp(m("ABSOLUTE", along), 9.0, 19.0))
+    amp = m("MULTIPLY", m("MULTIPLY", near, across), N.ramp(facets, 0.40, 0.68))
+    sc = N.new("ShaderNodeVectorMath", operation="SCALE")
+    sc.inputs[0].default_value = (0.11, 0.095, 0.07)
+    N.feed(sc.inputs["Scale"], amp)
+    return sc.outputs[0]
 
 
 def atmosphere(cfg, scene):
