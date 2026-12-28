@@ -18,7 +18,7 @@ export const STRAND = 6; // numbers per thread of film: psi, x, half length, hal
 export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: glassLamps()
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[0.02, 1], [Math.PI + 0.05, 1], [Math.PI - 0.13, 0.7], [Math.PI + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [Math.PI + 0.95, 0.35], [-0.9, 0.25]];
-const VEIL = [0.022, 0.055, 0.058], DIM = 0.45; // share the veil passes on; old window glass is green
+const VEIL = [0.18, 0.31, 0.38], DIM = 0.45, HALO = 0.08, BURN = 0.5; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 const LAMPS = 6; // lamps that get rays
 
 const rng = (seed) => () => { // mulberry32
@@ -83,8 +83,8 @@ export function strandMap(strands, w, h) {
   }
   return { nx, ny, period, data: out };
 }
-// Condensation 0..1: none under the top edge, full near the sill.
-export const veilAt = (h, x, y) => (1 - smooth(0.05, 0.8, y / h + 0.5)) * (0.85 + 0.15 * Math.sin(2.3 * x + 4 * y) * Math.sin(5.1 * x - 7 * y));
+// Condensation 0..1: mist all over, thickest near the sill.
+export const veilAt = (h, x, y) => (0.6 + 0.4 * (1 - smooth(0.05, 0.8, y / h + 0.5))) * (0.85 + 0.15 * Math.sin(2.3 * x + 4 * y) * Math.sin(5.1 * x - 7 * y));
 // Film thickness 0..1. The patches lie along the smear.
 export function filmAt(bands, lean, x, y) {
   let f = 0.02;
@@ -137,10 +137,10 @@ void main() {
   float film = texture2D(tFilm, vUv).r * uWet, c1 = 1.7 * vP.x + 5.0 * vP.y, c2 = 4.3 * vP.x - 3.0 * vP.y + 1.0, k = tan(uLean);
   float thread = texture2D(tStrand, vec2(vUv.x, (vP.y - k * vP.x - 0.04 * sin(c1) - 0.012 * sin(c2)) / uPeriod)).r * uWet; // psiAt
   vec2 bend = film * vec2(sin(vP.x * 210.0 + 9.0 * sin(vP.y * 23.0)), 0.5 * sin(vP.y * 160.0 + 7.0 * sin(vP.x * 31.0))) * 0.0006;
-  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), 0.5 * film).rgb);
-  float veil = (1.0 - smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet; // veilAt
-  if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb));
-  float fan = 0.75 * max(0.0, film - 0.03) + 0.45 * thread;
+  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), 0.9 + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
+  float veil = (1.0 - 0.4 * smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet; // veilAt
+  if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * (0.35 * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb)) + ${HALO.toFixed(2)} * 4.0 * deep(dec(textureLod(tScene, uv, 5.5).rgb)));
+  float fan = 0.72 * max(0.0, film - 0.03) + 0.5 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
     vec2 d = normalize(vec2(1.0 - 0.2 * cos(c1) + 0.036 * cos(c2), k + 0.068 * cos(c1) + 0.0516 * cos(c2))); // fanAt
     vec4 along = (d.x * vCx + d.y * vCy) * vD;
@@ -155,7 +155,7 @@ void main() {
       }
       s *= 1.6;
     }
-    col += fan * glare;
+    col += fan * glare / (1.0 + max(glare.r, max(glare.g, glare.b)) / ${BURN.toFixed(1)});
   }
   gl_FragColor = vec4(enc(col), 1.0);
 }`;
@@ -178,9 +178,9 @@ void main() {
 const RAY_FS = `${VARY} varying vec2 vQ; varying vec3 vL; ${COMMON}
 void main() { float t = vQ.x * 0.5 + 0.5; gl_FragColor = vec4(enc(vL * (1.0 - t) * (1.0 - t) * exp(-6.0 * vQ.y * vQ.y)), 1.0); }`;
 
-const BEAD_VS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang; uniform float uT, uWet, uLean, uHang; uniform vec2 uRes, uSize; uniform vec3 uLoop; uniform vec4 uStrip; attribute vec4 a, b; attribute vec2 c; ${PLACE}
+const BEAD_VS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang, vCatch; uniform float uT, uWet, uLean, uHang; uniform vec2 uRes, uSize; uniform vec3 uLoop; uniform vec4 uStrip; attribute vec4 a, b; attribute vec3 c; ${PLACE}
 void main() {
-  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vTail = vR = vFade = vHang = 0.0;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vTail = vR = vFade = vHang = 0.0; vCatch = 0.45 + 2.2 * c.z * c.z * c.z;
   float now = mod(uT, uLoop.x), late = now + uLoop.x, k = min(1.0, now / uLoop.y); // dropsAt
   bool early = now >= a.x && now < a.x + a.y, again = k < 1.0 && late >= a.x && late < a.x + a.y;
   if (!early && !again) return;
@@ -195,7 +195,7 @@ void main() {
   float px = r * projectionMatrix[1][1] * uRes.y * 0.5 / gl_Position.w; // radius on screen: too small to draw fades away
   vFade = smoothstep(0.2, 0.7, px);
 }`;
-const BEAD_FS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang; ${COMMON}
+const BEAD_FS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang, vCatch; ${COMMON}
 void main() {
   float up = clamp(vQ.y / max(vTail, 0.001), 0.0, 1.0), rho = length(vQ), w = (0.3 + 0.6 * exp(-max(vQ.y, 0.0))) * (1.0 - 0.4 * up); // the drop is drawn out into its run
   bool run = vQ.y > 0.0 && vTail > 1.0 && vQ.y < vTail && abs(vQ.x) < w;
@@ -209,9 +209,9 @@ void main() {
   vec2 uv = toUv(vClip - (lens.x * vCx + lens.y * vCy) * k * vD);
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
-  vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 3.0 * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
+  vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 1.7 * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
   gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 1.0 : 1.0 - 0.6 * up));
-}`.replace('GAIN', '1.6');
+}`.replace('GAIN', '1.0');
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and
 // every glowing thing under 0.35 m. e is on the scale of a street lamp, about 16.
@@ -262,7 +262,7 @@ function grab(THREE, renderer, u) {
 
 // Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls
 // towards +x, which is right when the vehicle drives towards +x).
-export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 600 }) { // the upper deck's panes, which the film looks through, are covered in fine drops
+export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 850 }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';
   const drops = glassDrops(seed, w, h, lean, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
   g.userData.wetGlass = { w, h, lean, drops, bands, strands };
@@ -284,10 +284,10 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = fal
   };
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
-  const rows = drops.seg.length / SEG, si = new Float32Array(rows * 10), unit = [0.01, 0.01, 1e-4, 1e-4, 1e-4, 1e-4, 1e-5, 1e-5, 1e-4, 1e-4]; // a piece without its drop's number, in s and m
-  for (let i = 0; i < rows; i++) for (let j = 0; j < 10; j++) si[i * 10 + j] = drops.seg[i * SEG + j + 1] * unit[j];
-  const ib = new THREE.InstancedInterleavedBuffer(si, 10, drops.copies);
-  for (const [name, n, at] of [['a', 4, 0], ['b', 4, 4], ['c', 2, 8]]) geo.setAttribute(name, new THREE.InterleavedBufferAttribute(ib, n, at));
+  const rows = drops.seg.length / SEG, si = new Float32Array(rows * 11), unit = [0.01, 0.01, 1e-4, 1e-4, 1e-4, 1e-4, 1e-5, 1e-5, 1e-4, 1e-4]; // a piece without its drop's number, in s and m
+  for (let i = 0; i < rows; i++) { for (let j = 0; j < 10; j++) si[i * 11 + j] = drops.seg[i * SEG + j + 1] * unit[j]; si[i * 11 + 10] = (drops.seg[i * SEG] * 0.6180339887) % 1; } // last: how much light this drop catches
+  const ib = new THREE.InstancedInterleavedBuffer(si, 11, drops.copies);
+  for (const [name, n, at] of [['a', 4, 0], ['b', 4, 4], ['c', 3, 8]]) geo.setAttribute(name, new THREE.InterleavedBufferAttribute(ib, n, at));
   geo.instanceCount = rows * drops.copies;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.hypot(w, h) / 2);
   const beads = new THREE.Mesh(geo, mat(BEAD_VS, BEAD_FS));
