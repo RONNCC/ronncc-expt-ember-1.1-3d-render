@@ -411,7 +411,8 @@ def lathe(prof, seg, mat, axis="y", at=(0, 0, 0), angle=35, arc=None):
         name = prof[j][2] if len(prof[j]) > 2 else mat
         for i in range(n):
             i2 = (i + 1) % n
-            f.append((j * n + i, j * n + i2, (j + 1) * n + i2, (j + 1) * n + i))
+            q = (j * n + i, j * n + i2, (j + 1) * n + i2, (j + 1) * n + i)
+            f.append(q[::-1] if axis == "y" else q)  # outward for a profile that runs up the axis
             m.append(name)
     p = Piece(v, f, m, angle=angle)
     return p.moved(at)

@@ -6,6 +6,8 @@
 import { loadPeople, createPerson, poseWalk } from '../actors/people.js';
 import { WALKING } from './walking.js';
 
+// Full figures (12k triangles each) only where a film export runs (node's stand-in renderer, or a driven browser); 1.6k in every live view.
+const FULL = !WALKING && (!!globalThis.__FakeRenderer || globalThis.navigator?.webdriver === true);
 const MAX = 16, H = (a, b, c) => { const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return x - Math.floor(x); };
 const COATS = [0x6f86a6, 0xb8ab90, 0x5b4b60, 0x3f5d58, 0x7a4a3e, 0xc3cbd4, 0x55614c], LEGS = [0x2a2b2f, 0x33302c, 0x2c3444], KEEP = ['auntie', 'elder', 'cardigan', 'office'], SHOP = ['office', 'cardigan', 'trench', 'auntie', 'office'];
 
@@ -41,7 +43,7 @@ export function shopCrew(THREE, mat, white) {
       const P = [], N = [], T = [], K = [], I = [], v = V(), w = V(), o = V(), m = V();
       for (const q of crew) {
         const p = createPerson(pack, { look: q.look, seed: q.s, coat: q.coat ?? COATS[Math.floor(q.s * 97) % COATS.length], legs: LEGS[Math.floor(q.s * 31) % 3], hair: Math.floor(q.s * 13), face: Math.floor(q.s * 29), dry: true });
-        pose(p, q); p.lod(WALKING ? 99 : 0); p.group.updateMatrixWorld(true);
+        pose(p, q); p.lod(FULL ? 0 : 99); p.group.updateMatrixWorld(true);
         const g = p.mesh.geometry, A = g.attributes, at = p.mesh.skeleton.bones.map((b) => V().setFromMatrixPosition(b.matrixWorld)), rest = Object.values(p.rest), base = P.length / 3, cy = Math.cos(q.yaw), sy = Math.sin(q.yaw), { x, z, nx, nz } = q.f;
         for (let i = 0; i < A.position.count; i++) {
           o.set(0, 0, 0); m.set(0, 0, 0);

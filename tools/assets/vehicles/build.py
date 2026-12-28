@@ -101,14 +101,14 @@ def tyre_film(r, h, rr):
             t = 2 * math.pi * i / N
             v.append(((a - d) * math.cos(t), b, (a - d) * math.sin(t)))
     for j in range(len(prof) - 1):
-        f += [(j * N + i, j * N + (i + 1) % N, (j + 1) * N + (i + 1) % N, (j + 1) * N + i) for i in range(N)]
+        f += [((j + 1) * N + i, (j + 1) * N + (i + 1) % N, j * N + (i + 1) % N, j * N + i) for i in range(N)]
     out = [Piece(v, f, "veh.tyre", angle=28)]
     y = h * 0.982
     for s, a0, R, size in (("HARBOUR  RADIAL", 90, 0.842, 0.026), ("185/70 R14  88H", 205, 0.842, 0.019), ("STEEL BELTED  TUBELESS", -30, 0.842, 0.014)):
         p = text(s, size, (0, 0, 0), "veh.text", "left", None, 0.01)  # reads from outside (+y): x runs to the left
         q = []
         for x, _, z in p.v:
-            t = math.radians(a0) + x / (r * R)
+            t = math.radians(a0) - x / (r * R)
             rad = r * R + z
             q.append((rad * math.cos(t), y, rad * math.sin(t)))
         out.append(pressed(q, p.f, "veh.tyre", (0, 1, 0), 0.0016))
@@ -398,7 +398,7 @@ def car(c):
     far += [shell(dict(tub), 0.5), shell(dict(cab), 0.5)]
     for x in (ax, rx):
         far += both(patch(S, "left", [p for p in arc_line(x, wr, wr + c["archGap"], 0.24, 10)], 0.004, "veh.gap", 0.3))
-        far += both(lathe([(0.21, 0.93), (0.32, 0.925), (0.32, 0.70)], 14, "veh.tyre", at=(x, -0.03, wr)))
+        far += both(lathe([(0.32, 0.70), (0.32, 0.925), (0.21, 0.93)], 14, "veh.tyre", at=(x, -0.03, wr)))
         far += both(lathe([(0.21, 0.932), (0.002, 0.925)], 10, "veh.steel", at=(x, -0.03, wr)))
     far += c["farExtra"]
     y0, y1, z0, z1, _ = nose["lamps"][0]
@@ -673,7 +673,7 @@ def minibus():
     far += [shell(spec, 0.5)]
     for x in (ax, rx):
         far += both(patch(S, "left", arc_line(x, wr, wr + 0.055, 0.33, 10), 0.004, "veh.gap", 0.4))
-        far += both(lathe([(0.23, 1.045), (0.35, 1.04), (0.35, 0.8)], 14, "veh.tyre", at=(x, -0.02, wr)))
+        far += both(lathe([(0.35, 0.8), (0.35, 1.04), (0.23, 1.045)], 14, "veh.tyre", at=(x, -0.02, wr)))
         far += both(lathe([(0.23, 1.047), (0.002, 1.035)], 10, "veh.steel", at=(x, -0.02, wr)))
     return near + glass, far, wheel("cap", 0.35, 0.21), texts, {"axles": [ax, rx, 0.885, wr], "head": [3.09, 0.695, 0.72]}
 
