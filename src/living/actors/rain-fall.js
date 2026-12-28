@@ -149,7 +149,7 @@ void main() {
 	vH = max( h / R, 0.02 ); vP = position.xy * vec2( 1.0, 1.0 + vH );
 	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) ) * up * up * up * smoothstep( 2.5, 13.0, d )' : ''};
 	${WALKING ? `vLamp = step( iE.b * 1.3, iE.r ) * step( iE.r * 0.55, iE.g ) * step( iE.r * 0.25, iE.b ); // a warm lamp, not a red or yellow tube. Pale amber: the brightest of each channel is kept (glowBlend), so deeper amber over grey-blue mist came out brick red
-	if ( vLamp > 0.5 ) vCol *= vec3( 0.72, 0.86, 1.05 ); else if ( vCol.r > vCol.b * 1.3 ) vCol *= vec3( 1.0, 0.76, 0.72 );` : ''}
+	if ( vLamp > 0.5 ) vCol *= vec3( 0.36, 0.43, 0.52 ); else if ( vCol.r > vCol.b * 1.3 ) vCol *= vec3( 1.0, 0.76, 0.72 );` : ''}
 	// drawn nearer and smaller by as much: the lit air reaches towards the eye, so the wall beside a sign must not cut it
 	gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + ( to + ( cross( ax, e ) * vP.x + ax * vP.y ) * R ) * ${WALKING ? `mix( ${FALL.haloPull.toFixed(2)}, 1.0, smoothstep( 3.5, 6.0, cameraPosition.y ) )` : FALL.haloPull.toFixed(2)}, 1.0 );
 }`;

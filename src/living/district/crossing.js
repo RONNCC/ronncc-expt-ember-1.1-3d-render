@@ -9,6 +9,7 @@ import { createGround } from './ground.js';
 import { facadeKit } from './facades.js';
 import { WALKING, QUAY_SHOPS, signFont } from './walking.js';
 import { buildAbove } from './roofs-walk.js';
+import { signalPosts } from '../actors/signals-walk.js';
 
 const SW = 0.15;              // sidewalk / plaza top
 const CW = 0.02;              // crosswalk walk-surface height (the paint itself is flat, at PAINT_Y)
@@ -559,7 +560,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const signals = [];
   function signal(id, kind, heads, cycle, lanes, stopLines) {
     for (const [x, y, z] of heads) {
-      B.cyl(M.pole, x, 1.7, z, 0.07, 3.4); B.box(M.housing, x, y, z, 0.4, kind === 'car' ? 1.0 : 0.6, 0.3);
+      if (!WALKING) { B.cyl(M.pole, x, 1.7, z, 0.07, 3.4); B.box(M.housing, x, y, z, 0.4, kind === 'car' ? 1.0 : 0.6, 0.3); } // on foot actors/signals-walk.js makes them
       if (!colliders.some(c => c.center[0] === x && c.center[2] === z)) collide(x, 1.7, z, 0.12, 1.7, 0.12);
     }
     signals.push({ id, kind, pos: heads[0], heads, cycle, ...(lanes ? { lanes, stopLines } : {}) });
@@ -578,6 +579,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   signal('sig.tram.car', 'car', [[32.4, 3.2, 55.6]], [{ state: 'carGo', dur: 16 }, { state: 'carStop', dur: 14 }], ['tram'],
     [{ laneId: 'tram', point: [32, 0, TZ] }]);
   signal('sig.tram.ped', 'ped', [[32.4, 2.6, 66.4], [37.6, 2.6, 55.6]], [{ state: 'dont', dur: 17 }, { state: 'walk', dur: 11 }, { state: 'dont', dur: 2 }]);
+  if (WALKING) signalPosts(B, std, signals);
 
   B.flush(group, 'district');
   const ground = G.finish(group);
@@ -586,13 +588,17 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- lanes (LHT: eastbound north half, westbound south half; side street sb east half) ----------
   // No two lanes share a stretch: the eastbound kerb lane turns left up the side street (x=61), and the
   // side street's southbound lane turns left into the freed kerb lane east of the junction.
-  const LX = WALKING ? 119 : BX1; // on foot one sees through the east arch: cars drive on into the haze
+  // On foot one sees through the east arch. Beyond the last houses (x 110) a side street crosses: the cars come out of it and turn
+  // off into it, so that none appears or goes in full view. `slow`: see liveLanes in sim/live-roads.js.
+  const OFF = WALKING ? { eb1: [[107, 0, 27.5], [110, 0, 27.2], [112.1, 0, 26], [113, 0, 23.6], [113, 0, 13]], eb2: [[108.5, 0, 30.5], [112.6, 0, 30], [115.1, 0, 28.4], [116, 0, 25.6], [116, 0, 13]],
+    wb2: [[116, 0, 51], [116, 0, 38.4], [115.1, 0, 35.6], [112.6, 0, 34], [108.5, 0, 33.5]], wb1: [[113, 0, 51], [113, 0, 40.4], [112.1, 0, 38], [110, 0, 36.8], [107, 0, 36.5]] }
+    : { eb1: [[BX1, 0, 27.5]], eb2: [[BX1, 0, 30.5]], wb2: [[BX1, 0, 33.5]], wb1: [[BX1, 0, 36.5]] }, BEND = WALKING ? { slow: [[107, 117, 20, 44, 5]] } : {};
   const lanes = [
     { id: 'main.eb.1', points: [[BX0, 0, 27.5], [56, 0, 27.5], [58.6, 0, 27.0], [60.4, 0, 25.6], [61, 0, 23.5], [61, 0, -20]], width: 3, speedLimit: 13.9, oneWay: true },
-    { id: 'main.eb.2', points: [[BX0, 0, 30.5], [LX, 0, 30.5]], width: 3, speedLimit: 13.9, oneWay: true },
-    { id: 'main.wb.2', points: [[LX, 0, 33.5], [BX0, 0, 33.5]], width: 3, speedLimit: 13.9, oneWay: true },
-    { id: 'main.wb.1', points: [[LX, 0, 36.5], [BX0, 0, 36.5]], width: 3, speedLimit: 13.9, oneWay: true },
-    { id: 'side.sb', points: [[67, 0, -20], [67, 0, 23], [67.6, 0, 25.6], [69.4, 0, 27.0], [72, 0, 27.5], [LX, 0, 27.5]], width: 3, speedLimit: 8.3, oneWay: true },
+    { id: 'main.eb.2', points: [[BX0, 0, 30.5], ...OFF.eb2], width: 3, speedLimit: 13.9, oneWay: true, ...BEND },
+    { id: 'main.wb.2', points: [...OFF.wb2, [BX0, 0, 33.5]], width: 3, speedLimit: 13.9, oneWay: true, ...BEND },
+    { id: 'main.wb.1', points: [...OFF.wb1, [BX0, 0, 36.5]], width: 3, speedLimit: 13.9, oneWay: true, ...BEND },
+    { id: 'side.sb', points: [[67, 0, -20], [67, 0, 23], [67.6, 0, 25.6], [69.4, 0, 27.0], [72, 0, 27.5], ...OFF.eb1], width: 3, speedLimit: 8.3, oneWay: true, ...BEND },
   ];
 
   // ---------- walkable mesh (2 tris per rect, CCW seen from +y) ----------

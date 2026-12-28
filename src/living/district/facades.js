@@ -18,7 +18,9 @@ import { GOODS, drawGoods, uvIn } from './facade-goods.js';
 import { shopParts } from './facade-shop.js';
 import { GLYPHS } from './facade-glyphs.js';
 import { shopCrew } from './facade-people.js';
-import { WALKING } from './walking.js';
+import { WALKING, SHADED } from './walking.js';
+import { grimeOn } from './grime-walk.js';
+import { balconyLife } from './facade-lived.js';
 import { litSigns, HANG, hangStep, BULBS } from './facade-signs.js';
 import { roomLife } from './facade-rooms.js';
 import { NOOKS, nookKit } from './facade-nooks.js';
@@ -132,7 +134,7 @@ function drawWall(kind) {
   return (c, w, h) => {
     const r = rngOf(31 + kind.length);
     c.fillStyle = '#d6d6d6'; c.fillRect(0, 0, w, h);
-    if (kind === 'tile') for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) { const g = 188 + Math.floor(r() * 60); c.fillStyle = `rgb(${g},${g},${g})`; c.fillRect((x * w) / 80 + 1, (y * h) / 80 + 1, w / 80 - 1, h / 80 - 1); }
+    if (kind === 'tile') for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) { const v = r(), g = WALKING ? Math.floor((v < 0.03 ? 168 : 208) + v * 16) : 188 + Math.floor(v * 60); c.fillStyle = `rgb(${g},${g},${g})`; c.fillRect((x * w) / 80 + 1, (y * h) / 80 + 1, w / 80 - 1, h / 80 - 1); if (WALKING) { c.fillStyle = 'rgba(40,38,32,0.5)'; c.fillRect((x * w) / 80, (y * h) / 80, w / 80, 1.6); c.fillRect((x * w) / 80, (y * h) / 80, 1.6, h / 80); } } // on foot: one glaze with dark joints, not a chequer of greys
     if (kind === 'brick') { c.fillStyle = '#8d8780'; c.fillRect(0, 0, w, h); for (let y = 0; y < 52; y++) for (let x = -1; x < 17; x++) { const g = 150 + Math.floor(r() * 95); c.fillStyle = `rgb(${g},${Math.floor(g * 0.96)},${Math.floor(g * 0.92)})`; c.fillRect(((x + (y % 2) * 0.5) * w) / 17 + 1, (y * h) / 52 + 1, w / 17 - 2, h / 52 - 2); } }
     for (let k = 0; k < 260; k++) { const x = r() * w, y = r() * h, q = 4 + r() * 50, d = r() < 0.65; for (const ox of [0, x < q ? w : -w]) { const g = c.createRadialGradient(x + ox, y, 0, x + ox, y, q); g.addColorStop(0, d ? `rgba(50,46,38,${0.05 + r() * 0.12})` : `rgba(255,252,240,${0.05 + r() * 0.14})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x + ox - q, y - q, 2 * q, 2 * q); } }
     if (kind === 'render' || kind === 'paint') for (let k = 0; k < 7; k++) { // hairline cracks and patched cement
@@ -146,16 +148,26 @@ function drawWall(kind) {
 const WALLS = { render: ['#b9a98a', '#a7a392', '#8f9a8c', '#c0b49c', '#93897a'], tile: ['#8fa39a', '#b8b49e', '#8a9698', '#a58f84'], brick: ['#94705e', '#866656', '#9a8270'], paint: ['#7f9a88', '#b09282', '#8c9ca0', '#b8a880'] };
 const ROOM_WALL = ['#c9d6c4', '#d9cfae', '#b9ccd0', '#d8b8a2', '#a9c2a8', '#e2ddcf'];
 const COOL = [[0.66, 0.88, 0.9], [0.74, 0.92, 0.89], [0.58, 0.82, 0.89], [0.8, 0.92, 0.84]], PALE = ['#d8dcd4', '#c4d2ce', '#b6c8cc', '#dcd6c4', '#a9c0b8'], ROOM_PALE = ['#c9d6c4', '#b9ccd0', '#e2ddcf', '#a9c2b4', '#cdd3d0']; // on foot: rooms under tubes
+// A shuffle that is the same in every engine: `sort` with a random comparator asks as often, and in such an order, as the engine likes.
+// Written out here is what node's does with a short list (runs, then insertion by halves), so every street keeps the shops it had.
+export function shuffled(A, r) {
+  const less = () => r() - 0.5 < 0, n = A.length; if (n < 2) return A;
+  let run = 2; const down = less(); while (run < n && less() === down) run++; if (down) A.splice(0, run, ...A.slice(0, run).reverse());
+  for (let i = run; i < n; i++) { const v = A[i]; let a = 0, b = i; while (a < b) { const m = a + ((b - a) >> 1); if (less()) b = m; else a = m + 1; } A.splice(i, 1); A.splice(a, 0, v); }
+  return A;
+}
 const SILKS = ['#7a2c32', '#345470', '#a88c50', '#54405e', '#3a6050', '#b0a898', '#96606a'];
 const CLOTHS = ['#7e3a34', '#465f74', '#b0aa9a', '#56684f', '#9a7c48', '#665062', '#c0bcb0', '#2f3a4c', '#94706c', '#6e6e68'];
 
 export function facadeKit(THREE, { seed = 1723 } = {}) {
   const W = meshWriter(THREE), { C, quad, box, tube, lathe, sheet } = W;
   const std = (name, o) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, ...o }); m.name = name; return m; };
+  const age = (m) => { if (SHADED && m.map) { m.onBeforeCompile = (s) => grimeOn(THREE, s, { wall: true }); m.customProgramCacheKey = () => 'fk.wall.grime'; } }; // walls, and what is pasted on them
   const wallMat = (kind) => {
-    const m = textMat(THREE, `fk.wall.${kind}`, 512, 512, 0xffffff, false, drawWall(kind));
+    const m = textMat(THREE, `fk.wall.${kind}`, WALKING ? 1024 : 512, WALKING ? 1024 : 512, 0xffffff, false, drawWall(kind));
     m.vertexColors = true; m.roughness = kind === 'tile' ? 0.45 : 0.9;
     if (m.map) { m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.repeat.set(0.25, 0.25); }
+    age(m);
     return m;
   };
   const signLit = textMat(THREE, 'fk.sign', S, S, 0x888888, true, drawAtlas);
@@ -172,7 +184,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     stain,
   };
   signLit.emissiveIntensity = 0.7;
-  { const print = textMat(THREE, 'fk.print', GOODS.size, GOODS.size, 0xffffff, false, drawGoods(rngOf)); print.vertexColors = true; print.roughness = 0.6; M.print = print; M.room.map = print.map ?? null; }
+  { const print = textMat(THREE, 'fk.print', GOODS.size, GOODS.size, 0xffffff, false, drawGoods(rngOf)); print.vertexColors = true; print.roughness = 0.6; age(print); M.print = print; M.room.map = print.map ?? null; }
   M.wet = std('fk.wet', { roughness: 0.22 });
   if (WALKING) { for (const m of Object.values(M.wall)) m.roughness *= 0.68; stain.roughness = 0.34; } // on foot: it has rained for hours, the runs under every ledge shine
   W.plain.set('fk.room', GOODS.white); W.plain.set('fk.print', GOODS.white);
@@ -184,6 +196,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   const signs = WALKING ? litSigns(THREE, { W, M, rngOf, BOARDS }) : null; // on foot: signs that are light themselves, and what they throw on wall and road
   const crew = shopCrew(THREE, M.room, GOODS.white[0]);
   const Q = shopParts({ W, M, jit, pick, between, r: () => r(), detail: () => D, signs });
+  const lived = signs && balconyLife({ W, M, jit, pick, between, r: () => r(), detail: () => D, CLOTHS, COOL }); // behind the panes of closed-in balconies
   const life = signs && roomLife({ W, M, S: signs, Q, r: () => r(), between });
   let makeNook = null; // the narrow places between the shops (facade-nooks.js), on foot
 
@@ -256,7 +269,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     quad(wall, [L, T, 0], [R, T, 0], [R, T, -rec], [L, T, -rec], dk); quad(M.stone, [L, B, -rec], [R, B, -rec], [R, B, 0], [L, B, 0], dk);
     const sh = o.lived === 'walk' ? home(u, y, w, h, rec, o) : flat(u, y, w, h, rec + 0.05, kind, o.near ?? 9), on = { warm: 1, cool: 1, tv: 0.25, altar: 0.1, dim: 0.14, dark: 0.02 }[kind];
     // frame
-    const fd = -rec + 0.02, ft = 0.045, bar = (cu, cy, a, b, t = 0.05) => box(M.metal, cu, cy, fd, a, b, t, fr);
+    if (o.closed && (r() < 0.8)) lived.things(L, R, B, T, -rec - 0.045, typeof sh === 'number' ? sh : 0.12); const fd = -rec + 0.02, ft = 0.045, bar = (cu, cy, a, b, t = 0.05) => box(M.metal, cu, cy, fd, a, b, t, fr);
     bar(u, B + ft / 2, w, ft); bar(u, T - ft / 2, w, ft); bar(L + ft / 2, y, ft, h); bar(R - ft / 2, y, ft, h);
     const n = o.panes ?? (w > 1.9 ? 4 : w > 1.1 ? 3 : 2), tr = h > 1.15 ? T - h * 0.27 : T, pw = (w - 2 * ft) / n;
     if (tr < T) bar(u, tr, w, 0.05);
@@ -293,7 +306,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = -rec - 0.05, near = o.near ?? 9, shut = near < 0.6, q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols }), g = (c, ...k) => k.map((v) => c.map((x) => x * v));
     const v = r() / (o.busy ?? 1), amber = r() < 0.55, glow = pick(amber ? [[1, 0.6, 0.25], [1, 0.52, 0.19], [1, 0.72, 0.4]] : COOL); // the film's panes: muted amber and teal, never white
     if (v < 0.33 && !shut && !amber) { // a room under tubes: the ceiling is what one sees from the pavement
-      const tight = rec < 0.1 ? 0 : 0.22, k = between(0.24, 0.44), c = jit(pick(PALE), 0.12).map((e, i) => e * glow[i] * k);
+      const tight = rec < 0.1 ? 0 : 0.22, k = between(0.24, 0.44) * (o.closed ? 0.7 : 1), c = jit(pick(PALE), 0.12).map((e, i) => e * glow[i] * k);
       tubeRoom(L - tight, R + tight, B, T, z, Math.min(near - 0.1, between(1.7, 2.6)), glow, k); const what = r();
       if (what < 0.3) blind(L, R, T - h * between(0.25, 0.6), T, z + 0.012, c); else if (what < 0.62) { curtain(L, L + w * between(0.14, 0.32), B, T, z, c, null, 0.8); if (r() < 0.5) curtain(R - w * between(0.12, 0.3), R, B, T, z, c, null, 0.8); }
       if (r() < 0.3) person(L + w * between(0.3, 0.7), B, z - 0.35, h, glow.map((e) => e * 0.06));
@@ -307,13 +320,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       return sh;
     }
     if (v < 0.46) { // closed: a curtain or a blind with the lamp behind it, now and then somebody's shadow on it
-      const m = L + w * between(0.25, 0.75), k = between(0.22, 0.42), top = T - (r() < 0.3 ? h * 0.27 : 0), c = jit(pick(amber ? ['#c9b48c', '#b98a6a', '#a8b29a', '#c2a06a', '#9ab0b0', '#b4746a'] : PALE), 0.2).map((e, i) => (e * 0.85 + 0.12) * glow[i] * k * 1.7), fall = (a, b) => Math.exp(-(((a - m) / (0.45 * w + 0.35)) ** 2) - (((b - T + 0.35) / (0.9 * h)) ** 2)) + 0.16;
+      const m = L + w * between(0.25, 0.75), k = between(0.22, 0.42) * (o.closed ? 0.62 : 1), top = T - (r() < 0.3 ? h * 0.27 : 0), c = jit(pick(amber ? ['#c9b48c', '#b98a6a', '#a8b29a', '#c2a06a', '#9ab0b0', '#b4746a'] : PALE), 0.2).map((e, i) => (e * 0.85 + 0.12) * glow[i] * k * 1.7), fall = (a, b) => Math.exp(-(((a - m) / (0.45 * w + 0.35)) ** 2) - (((b - T + 0.35) / (0.9 * h)) ** 2)) + 0.16;
       if (top < T) q(L, R, top, T, z - 0.02, g(glow, 0.3 * k, 0.3 * k, 0.42 * k, 0.42 * k));
       if (r() < 0.62) { const n = Math.max(6, Math.round(w / (D > 1 ? 0.085 : 0.19))), ph = r() * 6, gap = between(0.3, 0.7); sheet(M.room, n, 2, (s, t) => [L + w * s, B + (top - B) * t, z + Math.sin(s * n * 1.5 + ph) * 0.02], (s, t) => { const f = fall(L + w * s, B + h * t) * (0.62 + 0.38 * Math.sin(s * n * 1.5 + ph + 1)) * (Math.abs(s - gap) < 0.6 / n ? 1.9 : 1); return c.map((e) => e * f); }); }
       else { const n = Math.round((top - B) / (D > 1 ? 0.075 : 0.15)), s = (top - B) / n, lift = r() < 0.4 ? Math.floor(n * between(0.2, 0.55)) : 0; for (let i = lift; i < n; i++) { const a = B + i * s, f = fall(L, a), m2 = fall(m, a), e = fall(R, a); for (const [x0, x1, p, t] of [[L, m, f, m2], [m, R, m2, e]]) q(x0, x1, a, a + s, z, [g(c, 0.32 * p)[0], g(c, 0.32 * t)[0], g(c, 1.05 * t)[0], g(c, 1.05 * p)[0]]); } if (lift) q(L, R, B, B + lift * s, z - 0.02, g(glow, 0.1, 0.1, 0.24, 0.24)); }
       if (r() < 0.36 && w > 0.8) person(L + w * between(0.3, 0.7), B, z + 0.028, h, c.map((e) => e * 0.16));
       return null;
     }
+    if (o.closed && v < 0.76) return lived.inner(L, R, B, T, z); // a closed-in balcony: one looks through it at the lit door of the flat
     // unlit: what stands across the road lies in the panes, each hung a little differently; a curtain or the household god's red bulbs behind
     const n = Math.max(2, Math.round(w / 0.55)), lampAt = [r(), r(), r()], hue = [[0.15, 0.09, 0.042], [0.085, 0.055, 0.03], pick([[0.02, 0.085, 0.066], [0.12, 0.032, 0.02], [0.1, 0.062, 0.03]])];
     for (let i = 0; i < n; i++) { const a = L + w * i / n, b = L + w * (i + 1) / n, tilt = (r() - 0.5) * 0.35, k = between(0.75, 1.3), m = y + tilt * h * 0.5, sky = [0.034 * k, 0.054 * k, 0.066 * k], mid = [0.018 * k, 0.026 * k, 0.031 * k], low = [0.06 * k, 0.04 * k, 0.022 * k];
@@ -460,7 +474,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // The same on foot: sheets nailed up by whoever lives there, each with its own years: seams, rust from the nails and along the foot, one
   // sheet newer than the rest, a rack of pots, poles with washing, a tin hood. The face is drawn in a frame of its own, 0.8 m out.
   function closedIn(u, y, w, h, st) {
-    const o = 0.8, col = jit(pick(['#b9ad8c', '#8b9c84', '#7f9a94', '#94604c', '#aeb0a6', '#a08c68', '#8a949a', '#8f9a7c']), 0.14), B = y + 0.95, T = y + h - 0.45, F = W.getFrame(), L = u - w / 2, R = u + w / 2, cs = st.sash, rust = () => jit(pick(['#5a2f18', '#6e3c1c', '#43281a']), 0.25), P = M.prop, was = foot; foot = y;
+    const o = 0.8, col = jit(pick(['#b9ad8c', '#8b9c84', '#7f9a94', '#94604c', '#aeb0a6', '#a08c68', '#8a949a', '#8f9a7c', '#8e5e4c', '#66897e', '#bdb088', '#61767f', '#a08a68']), 0.16), B = y + 0.95, T = y + h - 0.45, F = W.getFrame(), L = u - w / 2, R = u + w / 2, cs = st.sash, rust = () => jit(pick(['#5a2f18', '#6e3c1c', '#43281a']), 0.25), P = M.prop, was = foot; foot = y;
     box(M.stone, u, y - 0.07, o / 2, w + 0.06, 0.14, o + 0.04, st.trim, { ch: D > 1 ? 0.02 : 0, back: true });
     for (const s of D > 1 ? [-0.36, 0.02, 0.38] : y < 8 ? [-0.3, 0.3] : []) box(M.stone, u + w * s, y - 0.2, o * 0.42, 0.12, 0.14, o * 0.84, st.trim.map((v) => v * 0.7), { back: true }); // the beams that carry it
     box(P, u, (y + B) / 2, o / 2, w - 0.02, B - y, o - 0.03, col.map((v) => v * 0.16), { back: true }); // the dark one sees in the seams
@@ -470,7 +484,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const n = Math.max(3, Math.round(w / between(0.5, 0.66))), pw = w / n, odd = r() < 0.7 ? Math.floor(r() * n) : -1, tin = r() < 0.28, H = B - y;
     if (tin) { const m = Math.round(w / (D > 1 ? 0.045 : 0.1)); sheet(P, m, 3, (s, t) => [L + w * s, y + H * t, Math.sin(s * m * Math.PI * 0.5) * 0.014], (s, t) => { const f = (0.72 + 0.3 * t + 0.16 * Math.sin(s * m * Math.PI * 0.5 + 0.9)) * (0.9 + 0.12 * Math.sin(Math.floor(s * n) * 7.3)), e = Math.max(0, 1 - t * 2.4) * (0.5 + 0.5 * Math.sin(s * 19 + n)); return [col[0] * f * (1 - 0.35 * e), col[1] * f * (1 - 0.55 * e), col[2] * f * (1 - 0.68 * e)]; }); }
     else for (let i = 0; i < n; i++) {
-      const g = 0.011, a = L + pw * i + g, b = a + pw - 2 * g, k = between(0.8, 1.12), c = i === odd ? jit(pick(['#c2bda8', '#5f7f86', '#8c5a3c', '#6f7a70']), 0.2) : col, d = (i === odd ? 0.012 : 0) + r() * 0.004, y1 = i === odd ? B - between(0, 0.3) : B, mid = y + H * between(0.25, 0.45);
+      const g = 0.011, a = L + pw * i + g, b = a + pw - 2 * g, k = between(0.8, 1.12), c = i === odd || r() < 0.14 ? jit(pick(['#c2bda8', '#5f7f86', '#8c5a3c', '#6f7a70', '#8f6a48', '#586f5f']), 0.2) : col, d = (i === odd ? 0.012 : 0) + r() * 0.004, y1 = i === odd ? B - between(0, 0.3) : B, mid = y + H * between(0.25, 0.45);
       const foot = [c[0] * 0.5 * k, c[1] * 0.4 * k, c[2] * 0.31 * k], body = c.map((v) => v * k), head = c.map((v) => v * k * 0.74); // rain keeps the foot brown and the lee under the sill dark
       quad(P, [a, y + 0.01, d], [b, y + 0.01, d], [b, mid, d], [a, mid, d], null, { cols: [foot, foot.map((v) => v * between(0.8, 1.3)), body, body] }); quad(P, [a, mid, d], [b, mid, d], [b, y1, d], [a, y1, d], null, { cols: [body, body, head, head] });
       if (y1 < B) quad(P, [a, y1, 0.001], [b, y1, 0.001], [b, B, 0.001], [a, B, 0.001], col.map((v) => v * 0.6));
@@ -483,7 +497,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (let k = 0; k < n; k++) streak(L + pw * (k + 0.5) + (r() - 0.5) * pw, B - 0.05, between(0.25, 0.7), between(0.35, H), r() < 0.45 ? rust().map((v) => v * 0.8) : undefined);
     streak(u - w * 0.22, y + 0.05, w * 0.5, 0.2);
     W.frame({ ...F, x: F.x + F.nx * o, z: F.z + F.nz * o });
-    windowIn(u, (B + T) / 2, w - 0.06, T - B, { frame: cs, wall: M.stone, tint: col, rec: 0.06, near: o + 1.0, panes: Math.max(3, Math.round(w / 0.6)), lived: 'walk' });
+    windowIn(u, (B + T) / 2, w - 0.06, T - B, { frame: cs, wall: M.stone, tint: col, rec: 0.06, near: o + 1.0, panes: Math.max(3, Math.round(w / 0.6)), lived: 'walk', closed: true });
     const what = r(), low = y < 9;
     if (what < 0.26) { const a = w * between(0.7, 1), c2 = jit(pick(['#5c7468', '#8a5a44', '#7d8684', '#a08c5c']), 0.2), m = Math.round(a / (D > 1 ? 0.07 : 0.14)); sheet(M.cloth, m, 1, (s, t) => [u - a / 2 + a * s, T + 0.3 - 0.3 * (1 - t) + Math.sin(s * m * Math.PI * 0.5) * 0.018, 0.66 * (1 - t) + 0.04], (s, t) => { const f = 0.62 + 0.3 * t + 0.13 * Math.sin(s * 40); return c2.map((v) => v * f); }); for (const s of [-0.42, 0.42]) tube(M.metal, [[u + a * s, T - 0.28, 0.04], [u + a * s, T + 0.02, 0.64]], 0.012, 3, C('#3a3632')); }
     if (what > 0.24 && what < 0.5 && low) { const was = D; if (y > 5.5) D = 1; laundry(u, B + 0.12, w); D = was; } if (what > 0.62 && what < 0.8) aircon(u + (r() - 0.5) * w * 0.5, B - 0.42, -0.16);
@@ -690,7 +704,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       const aged = signs && ((a, y, d, p, m, e) => { const q = (0.5 + 0.5 * Math.min(1, (y - F) / 1.1)) * (0.85 + 0.22 * Math.sin(a * 23 + y * 5) + 0.12 * Math.sin(y * 31 + a * 7)) * (m > 0.5 ? 1.5 : 1), g = e < -0.3 || Math.abs(p) > 0.5 || m < -0.5 ? 1.25 : 1; return [q * g * 1.1, q * g, q * g * 0.92]; }), tone = (k) => (signs ? fr.map((v) => v * (0.8 + 0.5 * signs.hash(u + k, 3))) : fr);
       const bar = (cu, cy, a, b, e = 0.09) => box(M.metal, cu, cy, f, a, b, e, tone(cu + cy), { ch: D > 1 || signs ? 0.01 : 0, back: true, sh: aged });
       bar(u, H - 0.04, w, 0.08); bar(u, dy + 0.04, w, 0.07); for (const x of [u0 + 0.035, u1 - 0.035, g0, g1]) bar(x, (F + H) / 2, t, H - F);
-      box(M.stone, (g0 + g1) / 2, (F + B) / 2, 0.03, g1 - g0, B - F, 0.12, st.tint, { ch: 0.01, back: true }); bar((g0 + g1) / 2, B + 0.02, g1 - g0, 0.05, 0.16);
+      if (signs) woodBoarding(g0, g1, F, B, 0.03, 0.12, fr.map((v) => v * 0.9)); else box(M.stone, (g0 + g1) / 2, (F + B) / 2, 0.03, g1 - g0, B - F, 0.12, st.tint, { ch: 0.01, back: true }); bar((g0 + g1) / 2, B + 0.02, g1 - g0, 0.05, 0.16);
       const mid = (g0 + g1) / 2; if (g1 - g0 > 1.5) bar(mid, (B + dy) / 2, 0.045, dy - B); for (let k = 1; k < 4; k++) bar(u0 + (w * k) / 4, (dy + H) / 2, 0.035, H - dy);
       const gl = (a, b, c, e) => quad(M.glass, [a, c, f], [b, c, f], [b, e, f], [a, e, f], C('#fff')); gl(g0, g1, B, dy); gl(u0, u1, dy, H); if (signs) { signs.pane([g0, f + 0.01], [g1, f + 0.01], B, dy, 0.1); signs.pane([u0, f + 0.01], [u1, f + 0.01], dy, H, 0.08); }
       Q.goods(g0 + 0.1, g1 - 0.1, B + 0.04, -0.2, 0.36, trade, sh, { near: true, pyramid: true }); if (D > 1) Q.goods(g0 + 0.2, g1 - 0.2, B + 0.04, -0.36, 0.42, trade, sh); box(M.room, (g0 + g1) / 2, B, -0.25, g1 - g0, 0.04, 0.5, wood, { sh });
@@ -804,13 +818,25 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const o = r() * 6.28, o2 = r() * 6.28, P = Array.from({ length: n + 1 }, (_, i) => { const t = (i % n) / n * 6.2832; return [t, 0.74 + 0.13 * Math.sin(2 * t + o) + 0.08 * Math.sin(5 * t + o2) + 0.1 * (r() - 0.5)]; }); P[n] = P[0];
     const at = ([t, k]) => [u + Math.cos(t) * a * k, y + Math.sin(t) * b * k, d]; for (let i = 0; i < n; i += 2) quad(mat, [u, y, d], at(P[i]), at(P[i + 1]), at(P[i + 2]), col, { metres: true });
   }
+  const PAINTED = ['#2c463a', '#4a2722', '#36424c', '#54452f', '#3f4a34'].map((h) => C(h, 0.8));
+  // painted woodwork instead of a bare board: a post with foot, cap and sunk fields; the boarding under a shop window
+  function woodPost(u, y0, y1, w, d, t, col) {
+    const f = d + t / 2, dk = col.map((v) => v * 0.55), lt = col.map((v) => v * 1.25); box(M.prop, u, (y0 + y1) / 2, d, w, y1 - y0, t, dk, { ch: 0.012, back: true });
+    box(M.prop, u, y0 + 0.13, d + 0.012, w + 0.03, 0.26, t, col, { ch: 0.012, back: true }); box(M.prop, u, y1 - 0.06, d + 0.014, w + 0.05, 0.1, t, col, { ch: 0.02, back: true }); box(M.prop, u, y1 - 0.15, d + 0.006, w + 0.02, 0.025, t, lt, { ch: 0.006, back: true });
+    const a = y0 + 0.3, b = y1 - 0.2, m = a + (b - a) * 0.36; for (const [p, q] of [[a, m - 0.03], [m + 0.03, b]]) { for (const s of [-1, 1]) box(M.prop, u + s * (w / 2 - 0.018), (p + q) / 2, f, 0.034, q - p, 0.016, col, { ch: 0.005 }); box(M.prop, u, p + 0.017, f, w, 0.034, 0.016, col, { ch: 0.005 }); box(M.prop, u, q - 0.017, f, w, 0.034, 0.016, col, { ch: 0.005 }); }
+  }
+  function woodBoarding(a, b, y0, y1, d, t, col) {
+    const f = d + t / 2, w = b - a, n = Math.max(1, Math.round(w / 0.62)), dk = col.map((v) => v * 0.6); box(M.prop, (a + b) / 2, (y0 + y1) / 2, d, w, y1 - y0, t, dk, { ch: 0.01, back: true });
+    box(M.prop, (a + b) / 2, y0 + 0.055, f + 0.006, w, 0.11, 0.03, dk, { ch: 0.008 }); box(M.prop, (a + b) / 2, y1 - 0.03, f, w, 0.05, 0.02, col, { ch: 0.006 }); for (let k = 0; k <= n; k++) box(M.prop, Math.min(b - 0.03, Math.max(a + 0.03, a + w * k / n)), (y0 + y1) / 2 + 0.04, f, 0.06, y1 - y0 - 0.1, 0.02, col, { ch: 0.006 });
+    for (let k = 0; k < n; k++) box(M.prop, a + w * (k + 0.5) / n, (y0 + y1) / 2 + 0.04, f - 0.002, w / n - 0.14, y1 - y0 - 0.24, 0.018, col.map((v) => v * 0.85), { ch: 0.009 });
+  }
   let bills = 0;
   function tilePillar(u, w, st) {
     aside(u, 1.2, () => {
       const col = pick([[0.03, 0.15, 0.1], [0.2, 0.04, 0.026], [0.04, 0.1, 0.17], [0.3, 0.25, 0.15], [0.2, 0.24, 0.19], [0.1, 0.05, 0.03]]), y0 = 0.42, y1 = 1.5, f = 0.176, hw = w / 2 + 0.006, rows = D > 1 ? 16 : 14, th = (y1 - y0) / rows, n = Math.max(2, Math.round(w / 0.125)), g = 0.0034; // small glazed tiles, each with the light on its upper edge
       const bed = [0.115, 0.105, 0.086], grime = (k) => (0.42 + 0.58 * Math.min(1, k * 2.6)) * (1 - 0.4 * Math.max(0, (k - 0.78) / 0.22)); // splashed at the foot, soot under the cap
       quad(M.prop, [u - hw, y0, 0.1695], [u + hw, y0, 0.1695], [u + hw, y1, 0.1695], [u - hw, y1, 0.1695], bed, { cols: [bed.map((v) => v * 0.4), bed.map((v) => v * 0.4), bed, bed] }); for (const s of [-1, 1]) { const x = u + s * (hw - 0.004), P = [[x, y0, s > 0 ? 0.1695 : 0], [x, y0, s > 0 ? 0 : 0.1695], [x, y1, s > 0 ? 0 : 0.1695], [x, y1, s > 0 ? 0.1695 : 0]]; quad(M.prop, ...P, bed.map((v) => v * 0.7)); } // the bed of mortar, seen in the joints and where tiles have gone
-      const tile = (P, k) => { if (r() < 0.045) return; const q = r(), v = (0.72 + 0.5 * r()) * grime(k) * (q < 0.05 ? 1.7 : 1), c = col.map((e, i) => e * v * (1 + (q - 0.5) * 0.14 * (i - 1))), h = c.map((e) => e * 1.6 + 0.016), l = c.map((e) => e * 0.74), m = c.map((e) => e * 1.2 + 0.006); quad(M.wet, ...P, c, { cols: [l, c, h, m] });
+      const tile = (P, k) => { if (r() < 0.045) return; const q = r(), v = (0.84 + 0.26 * r()) * grime(k) * (q < 0.05 ? 1.35 : 1), c = col.map((e, i) => e * v * (1 + (q - 0.5) * 0.14 * (i - 1))), h = c.map((e) => e * 1.6 + 0.016), l = c.map((e) => e * 0.74), m = c.map((e) => e * 1.2 + 0.006); quad(M.wet, ...P, c, { cols: [l, c, h, m] });
         if (r() < 0.13) { const z = Math.floor(r() * 4), A = P[z], B = P[(z + 1) % 4], E = P[(z + 3) % 4], t0 = 0.12 + 0.3 * r(), t1 = 0.3 + 0.5 * r(), o = [P[1][0] - P[0][0] ? 0 : Math.sign(A[0] - u) * 0.0012, 0, P[1][0] - P[0][0] ? 0.0012 : 0], at = (a, b, t) => a.map((e, i) => e + (b[i] - e) * t + o[i]), body = [0.3, 0.25, 0.17].map((e) => e * (0.4 + 0.6 * k)); quad(M.prop, at(A, A, 0), at(A, B, t0), at(at(A, B, t0 * 0.7).map((e, i) => e - o[i]), at(A, E, t1).map((e, i) => e - o[i]), 0.55), at(A, E, t1), body); } }; // a corner knocked off, the clay showing
       for (let j = 0; j < rows; j++) { const a = y0 + j * th + g, b = y0 + (j + 1) * th - g, o = j % 2 ? 0.5 : 0, k = (j + 0.5) / rows;
         for (let i = 0; i < n + (o ? 1 : 0); i++) { const x0 = Math.max(-hw, -hw + (i - o) * 2 * hw / n) + g, x1 = Math.min(hw, -hw + (i + 1 - o) * 2 * hw / n) - g; tile([[u + x0, a, f], [u + x1, a, f], [u + x1, b, f], [u + x0, b, f]], k); }
@@ -870,9 +896,9 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     // blind stretch beside a corner shop of the main front: bills, meters, a bin
     for (const [a, b] of [[-len / 2 + e, -len / 2 + e + cl], [len / 2 - e - cr, len / 2 - e]]) if (b > a) { wq(a, b, 0, 1.2); wq(a, b, 1.2, top); for (let k = 0; k < 7; k++) poster(between(a + 0.3, b - 0.3), between(1.1, 2.2), 0.012 + k * 0.002, between(0.25, 0.42), (r() - 0.5) * 0.1); streak((a + b) / 2, 2.7, b - a, 1.8); }
     if (span < 1.6) return;
-    let u = -len / 2 + e + cl; const order = BOARDS.map((_, i) => i).sort(() => r() - 0.5);
+    let u = -len / 2 + e + cl; const order = shuffled(BOARDS.map((_, i) => i), r);
     for (let i = 0; i <= N; i++) {
-      if (stair && i === at) { stairDoor(u + 0.1, u + stair - 0.1, 2.6, st); for (const x of [u + 0.05, u + stair - 0.05]) box(M.stone, x, top / 2, 0.04, 0.1, top, 0.14, st.trim, { ch: 0.012 }); u += stair; }
+      if (stair && i === at) { stairDoor(u + 0.1, u + stair - 0.1, 2.6, st); for (const x of [u + 0.05, u + stair - 0.05]) if (signs && D > 0) woodPost(x, 0.15, top, 0.1, 0.04, 0.14, PAINTED[Math.floor(signs.hash(u, 5) * PAINTED.length) % PAINTED.length]); else box(M.stone, x, top / 2, 0.04, 0.1, top, 0.14, st.trim, { ch: 0.012 }); u += stair; }
       if (i === N) break;
       const p = 0.16, a = u + (i ? p : 0), b = u + w - (i < N - 1 ? p : 0), c = (a + b) / 2, bj = o.shut || r() < 0.13 ? -1 : order[i % 12], near = 9;
       const nook = WALKING && D > 0 && NOOKS.find((n) => Math.abs(n.z - site.z) < 0.1 && n.nz === site.nz && (n.x - site.x) * site.nz > a - 0.3 && (n.x - site.x) * site.nz < b + 0.3);
@@ -881,7 +907,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
         const was = [panels.length, shining.length]; unseen = true; W.ghost(() => shop(a, b, top, bj, st, near)); unseen = false; panels.length = was[0]; shining.length = was[1];
         const nw = 1.24, left = (n => n - a < b - n)((nook.x - site.x) * site.nz), post = 0.14; if (left) a1 = a + nw + post; else b1 = b - nw - post; const n0 = left ? a : b - nw, m = left ? a + nw + post / 2 : b - nw - post / 2;
         if (bj >= 0 && /barber|food/.test(BOARDS[bj][4])) bi = order.find((k, q) => q > i && !/barber|food/.test(BOARDS[k][4])) ?? 0; // too narrow for chairs and tables
-        aside(c, 3, () => { shop(a1, b1, top, bi, st, near); box(M.stone, m, (0.16 + top) / 2, 0.04, post + 0.02, top - 0.16, 0.17, st.trim, { ch: 0.014 }); makeNook(n0, n0 + nw, nook.kind, st, W.getFrame()); });
+        aside(c, 3, () => { shop(a1, b1, top, bi, st, near); woodPost(m, 0.16, top, post + 0.02, 0.04, 0.17, PAINTED[Math.floor(signs.hash(m, 5) * PAINTED.length) % PAINTED.length]); makeNook(n0, n0 + nw, nook.kind, st, W.getFrame()); });
       } else shop(a, b, top, bi, st, near);
       if (i) pillar(u, p * 2); if (i && WALKING && D > 0) tilePillar(u, p * 2, st);
       if (D > 1) pierDress(i ? u : u - e / 2, i ? p * 2 : e, bj < 0);
@@ -922,10 +948,24 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0; W.frame({ x: cx, z: cz, nx: 0, nz: 1 }); r = rngOf(seed ^ Math.round(cx * 91) ^ Math.round(cz * 57)); D = detail;
     quad(M.stone, [-w / 2, h, d / 2], [w / 2, h, d / 2], [w / 2, h, -d / 2], [-w / 2, h, -d / 2], C('#4b5450')); if (D < 1) return;
     const spot = () => [between(-w * 0.32, w * 0.32), between(-d * 0.32, d * 0.36)];
-    { const [u, e] = spot(), c = jit('#8a8f88', 0.2); box(M.stone, u, h + 1.2, e, 2.4, 2.4, 2.2, jit('#8f8a7a', 0.2), { back: true }); box(M.stone, u, h + 2.46, e, 2.7, 0.12, 2.5, c, { back: true }); box(M.metal, u + 0.4, h + 1.0, e + 1.12, 0.85, 1.95, 0.05, C('#4a5a50')); }
+    const head = spot(); { const [u, e] = head, c = jit('#8a8f88', 0.2); box(M.stone, u, h + 1.2, e, 2.4, 2.4, 2.2, jit('#8f8a7a', 0.2), { back: true }); box(M.stone, u, h + 2.46, e, 2.7, 0.12, 2.5, c, { back: true }); box(M.metal, u + 0.4, h + 1.0, e + 1.12, 0.85, 1.95, 0.05, C('#4a5a50')); }
     for (let k = 0; k < 2; k++) { const [u, e] = spot(), R = between(0.55, 0.85); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) tube(M.metal, [[u + a * R * 0.7, h, e + b * R * 0.7], [u + a * R * 0.7, h + 1.1, e + b * R * 0.7]], 0.04, 4, C('#4a4038')); lathe(M.metal, u, h + 1.1, e, [[R, 0], [R, 0.4], [R * 1.03, 0.42], [R, 0.44], [R, 1.35], [R * 0.4, 1.55], [0.001, 1.58]], 14, jit(pick(['#9aa0a0', '#6a8a94', '#a8a48c']), 0.15)); }
     for (let k = 0; k < 3; k++) { const [u, e] = spot(), H = between(2.2, 4.2), c = C('#9a9c98'); tube(M.metal, [[u, h, e], [u, h + H, e]], 0.022, 4, c); for (let q = 0; q < 6; q++) tube(M.metal, [[u - 0.55 + q * 0.05, h + H - 0.1, e - 0.6 + q * 0.24], [u + 0.55 - q * 0.05, h + H - 0.1, e - 0.6 + q * 0.24]], 0.009, 3, c); tube(M.metal, [[u, h + H - 0.1, e - 0.65], [u, h + H - 0.1, e + 0.65]], 0.012, 3, c); }
     if (r() < 0.6) { const v = h + 1.9, a = -w * 0.35, b = w * 0.1, e = d * 0.4; for (const x of [a, b]) tube(M.metal, [[x, h, e], [x, v + 0.1, e]], 0.025, 4, C('#7a7c78')); tube(M.prop, [[a, v, e], [b, v, e]], 0.008, 3, C('#b0b0a8')); let x = a + 0.4; while (x < b - 0.4) x += garment(x, v, e, 1) + 0.12; }
+    if (WALKING) stairHead(...head, h);
+  }
+  // On foot: the stair head is no bare cube against the sky. Render stained by the rain on all four sides, a barred window with the stair's lamp in it, a tin
+  // porch, a small tank and a bent aerial on its lid, a lean-to of old boards.
+  function stairHead(u, e, h) {
+    const lit = r() < 0.55, c = jit(pick(['#8f8a7a', '#7d8a80', '#9a8468', '#87908e']), 0.15), n = 4;
+    for (const [ax, az, w] of [[0, 1, 1.2], [0, -1, 1.2], [1, 0, 1.1], [-1, 0, 1.1]]) { // the four sides: outward (ax, az), half as wide as w
+      const o = (ax ? 1.2 : 1.1) + 0.006, P = (a, y, d = 0) => [u + ax * (o + d) + az * a, h + y, e + az * (o + d) - ax * a], q = (a, b, y0, y1, d, cols, m = M.stone) => quad(m, P(a, y0, d), P(b, y0, d), P(b, y1, d), P(a, y1, d), null, { cols });
+      for (let i = 0; i < n; i++) { const a = -w + 2 * w * i / n, b = a + 2 * w / n, k = between(0.55, 1.05), run = between(0.25, 0.75), top = c.map((v) => v * k * 0.42), mid = c.map((v) => v * k), low = c.map((v, j) => v * k * [0.5, 0.42, 0.34][j]), y1 = 2.38 - 1.7 * run; q(a, b, 0.02, 0.6, 0, [low, low, mid, mid]); q(a, b, 0.6, y1 > 0.7 ? y1 : 0.7, 0, [mid, mid, mid, mid]); q(a, b, Math.max(0.7, y1), 2.38, 0, [mid, mid, top, top]); }
+      if (r() < 0.6) { const x = between(-0.5, 0.3), g = lit ? [0.3, 0.16, 0.06].map((v) => v * between(0.6, 1)) : [0.02, 0.03, 0.036]; q(x, x + 0.6, 1.35, 1.95, 0.006, [g, g, g.map((v) => v * 1.6), g.map((v) => v * 1.6)], M.room); for (const s of [0, 0.2, 0.4, 0.57]) q(x + s, x + s + 0.03, 1.35, 1.95, 0.02, Array(4).fill([0.03, 0.035, 0.034]), M.metal); }
+    }
+    const [tu, te, R] = [u + between(-0.5, 0.5), e + between(-0.4, 0.4), between(0.42, 0.6)]; lathe(M.metal, tu, h + 2.52, te, [[R, 0], [R, 0.9], [R * 0.92, 0.95], [R * 0.3, 1.12], [0.001, 1.14]], 12, jit(pick(['#9aa0a0', '#6a8a94', '#8a6a50', '#a8a48c']), 0.15)); // a tank on the lid
+    tube(M.metal, [[u - 1.05, h + 2.5, e + 0.9], [u - 1.0, h + 4.1, e + 0.88], [u - 0.8, h + 4.5, e + 0.85]], 0.02, 4, C('#6a6c68')); for (const y of [3.4, 3.7, 4.0]) tube(M.metal, [[u - 1.4, h + y, e + 0.88], [u - 0.6, h + y + 0.03, e + 0.88]], 0.01, 3, C('#6a6c68'));
+    for (const s of [-1, 1]) { const a = u + s * 1.2, L = between(1.3, 2), t = between(1.5, 1.9), col = jit(pick(['#70533e', '#5d6664', '#5c7468']), 0.2), m = 9; sheet(M.cloth, m, 1, (p, v) => [a + s * L * (1 - v), h + t + 0.5 * v + Math.sin(p * m * 1.5708) * 0.02, e - 0.9 + 1.8 * p], (p, v) => { const f = 0.7 + 0.25 * v + 0.12 * Math.sin(p * 31); return col.map((x) => x * f); }); box(M.prop, a + s * L * 0.92, h + t / 2, e, 0.05, t, 1.7, jit('#5e4a34', 0.25), { back: true }); if (r() < 0.5) break; } // lean-tos
   }
   // the kit's parts, for places that build their own fronts: call at(...) first, then any part in wall coordinates (u, y, d)
   const at = (x, z, nx, nz, { detail = 2, region = 'a', salt = 0 } = {}) => { W.frame(site = { x, z, nx, nz }); W.region(region); D = detail; foot = 0; r = rngOf(seed ^ Math.round(x * 97) ^ Math.round(z * 131) ^ salt); };
