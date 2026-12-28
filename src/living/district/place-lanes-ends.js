@@ -34,11 +34,11 @@ export function buildEnds(K, P) {
         K.quad(M.stone, c, [X, yb, b], [X, ya, a], [X, top, a], [X, top, b]);
         K.quad(M.stone, 0x8a867a, [X, ya, a], [X, yb, b], [X - depth, yb, b], [X - depth, ya, a]);
         const m = (a + b) / 2, y = (ya + yb) / 2, ang = Math.atan2(yb - ya, b - a);                    // voussoirs, a little proud
-        K.box(M.stone, i % 2 ? 0xb4b0a2 : 0x9c988a, X + 0.06, y + 0.2 * Math.cos(ang), m - 0.2 * Math.sin(ang), 0.14, 0.44, Math.hypot(b - a, yb - ya) * 1.04, 0, -ang);
+        K.box(M.stone, i % 2 ? 0xb4b0a2 : 0x9c988a, X + 0.06, y + 0.2 * Math.cos(ang), m - 0.2 * Math.sin(ang), 0.14, 0.44, Math.hypot(b - a, yb - ya) * 1.16, 0, -ang);
       }
     };
     const stone = 0xa8a498;
-    arch(26.4, 37.6, 3.0, 2.3, 6.1, 2.0, 18, stone); arch(22.6, 25.4, 2.0, 1.0, 6.1, 4.5, 8, stone); arch(38.6, 41.4, 2.0, 1.0, 6.1, 4.5, 8, stone);
+    arch(26.4, 37.6, 3.0, 2.3, 6.1, 2.0, 18, stone); arch(22.6, 25.4, 2.0, 1.0, 6.1, 4.5, 10, stone); arch(38.6, 41.4, 2.0, 1.0, 6.1, 4.5, 10, stone);
     for (const [a, b] of [[21.8, 22.6], [25.4, 26.4], [37.6, 38.6], [41.4, 42.2]]) { slab(M.stone, stone, X - 4.5, X, 0, 6.1, a, b); slab(M.stone, 0x8c887c, X, X + 0.12, 0, 0.7, a, b); block(X - 4.5, X, a, b, 6); }
     K.frame(X, 32, PI / 2, () => K.sheet(M.stone, stone, 0, 7.4, 0, 20.4, 2.6, 0, 0, 0.8), 0);          // upper face
     slab(M.stone, 0xb8b4a6, X - 0.3, X + 0.25, 6.0, 6.22, 21.8, 42.2); slab(M.stone, 0xb8b4a6, X - 0.5, X + 0.3, TOP, TOP + 0.3, 21.8, 42.2);
@@ -145,7 +145,7 @@ export function buildEnds(K, P) {
   // the narrow strip between the gatehouse and the houses, z 52..56, both ends: a locked yard door under a lamp
   for (const [x, ry, s] of [[-39.5, PI / 2, 0], [79.5, -PI / 2, 1]]) K.frame(x, 54, ry, () => {
     K.sheet(M.plaster, 0x8a8c7c, 0, 2.6, 0, 4.0, 5.2, 0, 0, 0.7); K.box(M.stone, 0x9a988a, 0, 5.25, 0, 4.0, 0.16, 0.5); K.solid(0, -0.1, 2.0, 0.12, 5);
-    P.litDoor(-0.4, 0, { id: s ? 2 : 3, w: 1.0, c: 0xffb868 }); K.solid(-0.4, 0.22, 0.65, 0.24, 0.13); K.sign(s ? '安華旅館' : '永興押店', { x: -0.4, y: 3.35, z: 0.08, w: 2.2, h: 0.5, kind: 'box', fg: '#5a1a14', bg: '#e8d8ac', light: 0.5 }); P.window(1.2, 1.8, 0, 0.8, 0.9, { id: s, lit: 0.7 }); P.pot(1.3, 0, 0.35, 0.16); P.pot(0.85, 0, 0.3, 0.12); P.bicycle(-1.3, 1.9, PI / 2 + 0.1); K.solid(-1.35, 1.9, 0.26, 0.85, 1); P.ac(1.1, 4.3, 0);
+    P.litDoor(-1.0, 0, { id: s ? 2 : 3, w: 1.0, c: 0xffb868 }); K.solid(-1.0, 0.22, 0.65, 0.24, 0.13); K.sign(s ? '安華旅館' : '永興押店', { x: -0.4, y: 3.35, z: 0.08, w: 2.2, h: 0.5, kind: 'box', fg: '#5a1a14', bg: '#e8d8ac', light: 0.5 }); P.window(1.35, 1.8, 0, 0.8, 0.9, { id: s, lit: 0.7 }); P.pot(1.3, 0, 0.35, 0.16); P.pot(0.85, 0, 0.3, 0.12); P.bicycle(1.6, 1.75, PI / 2 + 0.1); K.solid(1.6, 1.75, 0.26, 0.85, 1); P.ac(1.1, 4.3, 0);
   });
 
   // ================= tram street, east: the street dug up =================
