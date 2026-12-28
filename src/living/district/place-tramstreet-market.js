@@ -31,7 +31,7 @@ function frame(K, w, { canopy = [0x4a7466, 0xcfc3a4], sign, lit = false, depth =
     K.picture(K.cell(`stall${sign.join()}`, 320, 80, text(sign[0], sign[1], sign[2])), 0, h + 0.3, -0.69, sw, sh, { ry: Math.PI, glow: lit ? 0.75 : 0.16 });
   }
 }
-const seller = (K, x, z, act, coat, more = {}) => K.who(act, x, z, Math.PI, look(coat, 0x2a3238, more));
+const seller = (K, x, z, act, coat, more = {}) => K.who(act, x, z - 0.08, Math.PI, look(coat, 0x2a3238, more));
 const cards = (K, list, x, y, z, ry = Math.PI) => { const [t, bg] = K.pick(list); K.picture(K.cell(`tag${t}`, 96, 64, text(t, '#2a1a12', bg, { border: false })), x, y, z, 0.2, 0.13, { ry, rx: -0.2, glow: 0.05 }); };
 const TAGS = [['平賣', '#e0cf9c'], ['大平', '#d9b86c'], ['新', '#cfd6c0']];
 
@@ -199,7 +199,7 @@ function table(K, x, z, diners) { // folding table with a shared meal; diners: [
   K.cyl(0x7a5a3a, x, 0.7, z, 0.42, 0.42, 0.035, { seg: 14 }); for (const e of [-1, 1]) { K.rod(IRON, [x - 0.28 * e, 0, z - 0.2], [x + 0.28 * e, 0.69, z - 0.2], 0.014); K.rod(IRON, [x - 0.28 * e, 0, z + 0.2], [x + 0.28 * e, 0.69, z + 0.2], 0.014); }
   K.cyl(0xd0c4a0, x, 0.76, z, 0.03, 0.045, 0.1, { m: 'gloss' }); for (let k = 0; k < 5; k++) K.rod(0xb98a4c, [x + 0.01 * k - 0.02, 0.76, z], [x + 0.02 * k - 0.04, 0.95, z + 0.02], 0.004, { seg: 3 }); K.cyl(0x6a2a18, x + 0.1, 0.77, z + 0.05, 0.02, 0.028, 0.12, { m: 'gloss' });
   K.collide(x, 0.36, z, 0.36, 0.36, 0.36);
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6, d = diners.find(([q]) => q === k); stool(K, x + Math.cos(a) * 0.72, z + Math.sin(a) * 0.72, K.pick([0x7a4a30, 0x4a6a6a, 0x8a7040]), 0.42); bowl(K, x + Math.cos(a) * 0.27, 0.718, z + Math.sin(a) * 0.27); if (d) K.who(d[2] ?? 'eat', x + Math.cos(a) * 0.72, z + Math.sin(a) * 0.72, Math.atan2(-Math.cos(a), -Math.sin(a)), d[1], { seat: 0.42 }); }
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6, d = diners.find(([q]) => q === k); stool(K, x + Math.cos(a) * 0.82, z + Math.sin(a) * 0.82, K.pick([0x7a4a30, 0x4a6a6a, 0x8a7040]), 0.42); bowl(K, x + Math.cos(a) * 0.27, 0.718, z + Math.sin(a) * 0.27); if (d) K.who(d[2] ?? 'eat', x + Math.cos(a) * 0.82, z + Math.sin(a) * 0.82, Math.atan2(-Math.cos(a), -Math.sin(a)), d[1], { seat: 0.42 }); }
 }
 
 // Cooked-food stall (6 m): a kitchen cart under canvas with wok, stockpots, steamers and a glass case of roast goose, tables beside it.
@@ -217,7 +217,7 @@ function dapaidong(K, side, name) {
       for (let k = 0; k < 3; k++) { const x = -0.16 + k * 0.16; K.ball(0x9a4a1c, x, 0.4, 0, 0.075, 0.15, 0.07, { m: 'gloss' }); K.rod(0x8a4018, [x, 0.52, 0], [x, 0.68, 0], 0.02); K.ball(0x8a4018, x, 0.28, 0.02, 0.05, 0.07, 0.05, { m: 'gloss' }); }
       K.box(0xcfe0dc, 0, 0.38, -0.22, 0.52, 0.72, 0.01, { m: 'glass', fine: 0 }); K.light(0, 0.4, -0.4, { color: 0xffc070, i: 0.3, r: 2.5 });
     });
-    K.who('cook', 0.7, 1.3, Math.PI, look(0xc9c4b0, 0x2a3036, { hat: 0xd8d2c0 })); K.who('serve', -0.8, 1.35, Math.PI, look(0x5d7a80, 0x2a3036));
+    K.who('cook', 0.74, 1.07, Math.PI, look(0xc9c4b0, 0x2a3036, { hat: 0xd8d2c0, prop: 'none', apron: 0xb8b4a4 }), { table: 1.05 }); K.who('serve', -0.8, 1.2, Math.PI, look(0x5d7a80, 0x2a3036));
     crate(K, -1.0, 0, 1.75); crate(K, -0.95, 0.31, 1.77, 0.5, 0.3, 0.36, 0.2); K.cyl(0x55666a, 1.0, 0.3, 1.7, 0.16, 0.16, 0.6, { m: 'gloss' });
   });
 }
@@ -241,8 +241,8 @@ export function buildMarket(K) {
       people.forEach(([dx, act, coat, h]) => K.who(act, dx, -0.62 + K.jit(0.08), K.jit(0.25), look(coat, K.pick([0x2a3036, 0x3a3a34, 0x4a4438]), h ? { h } : {})));
     });
   });
-  K.region('west'); K.at(-2.9, SW, FRONT, 0, () => { dapaidong(K, -1, '香記麵家'); table(K, 1.0, 0.55, [[1, look(0x5a6a74, 0x2a3036)], [3, look(0x8a6a4a, 0x33363a), 'sit_talk']]); table(K, 2.75, 0.75, [[2, look(0x46584e, 0x2a2e30)]]); tarp(K, 1.9, 3.4); });
-  K.region('east'); K.at(47.2, SW, FRONT, 0, () => { dapaidong(K, 1, '大明燒臘'); table(K, -0.95, 0.5, [[0, look(0x74808a, 0x2a3036)], [2, look(0x9a7a5a, 0x3a3430)], [3, look(0x4c6a66, 0x2a2e30), 'sit_talk']]); table(K, -2.7, 0.8, [[1, look(0x6a5a70, 0x2c3034)], [3, look(0xb0a07c, 0x2c3034), 'sit_talk']]); tarp(K, -1.85, 3.5); });
+  K.region('west'); K.at(-2.9, SW, FRONT, 0, () => { dapaidong(K, -1, '香記麵家'); table(K, 1.0, 0.55, [[1, look(0x5a6a74, 0x2a3036)], [3, look(0x8a6a4a, 0x33363a), 'sit_talk']]); table(K, 2.75, 0.75, [[2, look(0x46584e, 0x2a2e30)]]); tarp(K, 1.9, 3.4, [1]); });
+  K.region('east'); K.at(47.2, SW, FRONT, 0, () => { dapaidong(K, 1, '大明燒臘'); table(K, -0.95, 0.5, [[0, look(0x74808a, 0x2a3036)], [2, look(0x9a7a5a, 0x3a3430)], [3, look(0x4c6a66, 0x2a2e30), 'sit_talk']]); table(K, -2.7, 0.8, [[1, look(0x6a5a70, 0x2c3034)], [3, look(0xb0a07c, 0x2c3034), 'sit_talk']]); tarp(K, -1.85, 3.5, [-1]); });
   // bulbs strung along the front of the whole line, from poles at the stalls' corners
   for (const nodes of [[-31.2, -26.3, -21.2, -16.2, -11.6, -6.0, 0.9, 6.0], [29.3, 34.1, 38.8, 43.3, 50.3, 52.2, 56.7, 61.2, 65.8, 69.4]]) nodes.forEach((x, i) => {
     K.region(x < 0 ? 'west' : x < 45 ? 'mid' : 'east'); K.rod(WOOD, [x, SW, 74.86], [x, 3.25, 74.86], 0.028); K.collide(x, 1.7, 74.86, 0.04, 1.6, 0.04);
@@ -252,8 +252,8 @@ export function buildMarket(K) {
     K.light(x + w / 2, 2.8, 74.7, { i: 0.5, r: 5 });
   });
 }
-function tarp(K, x, w) { // canvas over the eating tables, with a bulb over each
-  const hw = w / 2; for (const e of [-1, 1]) for (const z of [-0.5, 2.0]) K.rod(WOOD, [x + e * hw, 0, z], [x + e * hw, z > 0 ? 2.75 : 2.4, z], 0.026);
+function tarp(K, x, w, posts) { // canvas over the eating tables, tied to the cart's frame on one side, with a bulb over each
+  const hw = w / 2; for (const e of posts) for (const z of [-0.5, 2.0]) K.rod(WOOD, [x + e * hw, 0, z], [x + e * hw, z > 0 ? 2.75 : 2.4, z], 0.026);
   K.cloth(0x6c7f70, (u, v) => [x + (u - 0.5) * (w + 0.2), 2.42 + v * 0.35 - Math.sin(u * Math.PI) * 0.12 - Math.sin(v * Math.PI) * 0.06, -0.65 + v * 2.75], 8, 4, { glow: 0.02 });
   K.bulb(x - 0.85, 2.0, 0.6, { cord: 0.45 }); K.bulb(x + 0.9, 2.0, 0.7, { cord: 0.45 });
 }

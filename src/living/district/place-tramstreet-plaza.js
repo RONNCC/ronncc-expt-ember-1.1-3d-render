@@ -29,8 +29,8 @@ export function buildPlaza(K) {
     K.cyl(0x8a8678, 0, 0.35, 0, 0.16, 0.24, 0.7, { seg: 12 }); K.cyl(0x9c9786, 0, 0.72, 0, 0.5, 0.5, 0.08, { seg: 18 }); K.collide(0, 0.38, 0, 0.44, 0.38, 0.44);
     K.picture(K.cell('chess', 200, 220, (c, w, h) => { c.fillStyle = '#c9a368'; c.fillRect(0, 0, w, h); c.strokeStyle = '#3a2414'; c.lineWidth = 2; for (let j = 0; j < 10; j++) { c.beginPath(); c.moveTo(16, 16 + j * 20.8); c.lineTo(w - 16, 16 + j * 20.8); c.stroke(); } for (let i = 0; i < 9; i++) { const x = 16 + i * 21; c.beginPath(); c.moveTo(x, 16); c.lineTo(x, i % 8 ? 99 : h - 16); c.moveTo(x, 120); c.lineTo(x, h - 16); c.stroke(); } }), 0, 0.764, 0, 0.5, 0.55, { rx: -Math.PI / 2 });
     for (let k = 0; k < 17; k++) { const x = (Math.floor(K.rnd() * 9) - 4) * 0.0525, z = (Math.floor(K.rnd() * 10) - 4.5) * 0.052; K.cyl(0xe0c890, x, 0.775, z, 0.021, 0.021, 0.018, { seg: 9 }); K.cyl(k % 2 ? 0x8a2a1c : 0x1e2a26, x, 0.786, z, 0.013, 0.013, 0.002, { seg: 7 }); }
-    for (const e of [-1, 1]) { K.cyl(0x8a8678, 0, 0.21, e * 0.82, 0.19, 0.16, 0.42, { seg: 12 }); K.collide(0, 0.2, e * 0.82, 0.12, 0.2, 0.12); }
-    K.who('play_board', 0, -0.82, 0, L(0x4e5e66, 0x2c3034, { hair: 0xc0bcb0 }), { seat: 0.42 }); K.who('play_board', 0, 0.82, Math.PI, L(0x857a5c, 0x33342f, { hat: 0x3c3a34 }), { seat: 0.42 });
+    for (const e of [-1, 1]) { K.cyl(0x8a8678, 0, 0.21, e * 0.76, 0.19, 0.16, 0.42, { seg: 12 }); K.collide(0, 0.2, e * 0.76, 0.12, 0.2, 0.12); }
+    K.who('play_board', 0, -0.76, 0, L(0x4e5e66, 0x2c3034, { hair: 0xc0bcb0 }), { seat: 0.42, table: 0.77 }); K.who('play_board', 0, 0.76, Math.PI, L(0x857a5c, 0x33342f, { hat: 0x3c3a34 }), { seat: 0.42, table: 0.77 });
     K.who('stand', 0.95, -0.35, -1.15, L(0x6a4f48, 0x2e3236)); K.who('smoke', 1.0, 0.45, -1.95, L(0x5f7a72, 0x30343a)); K.who('stand', -0.95, 0.3, 1.9, L(0x9a8a6a, 0x3a3e44, { h: 0.74 }));
     K.rod(WOOD, [-0.75, 0, -0.75], [-0.75, 2.75, -0.75], 0.028); K.cyl(0x6a6a62, -0.75, 0.06, -0.75, 0.24, 0.28, 0.12, { seg: 12 }); K.collide(-0.75, 1, -0.75, 0.12, 1, 0.12);
     for (let k = 0; k < 8; k++) { const a0 = k * Math.PI / 4, col = k % 2 ? 0xcfc3a4 : 0x44706a, px = -0.45, pz = -0.45; K.cloth(col, (u, v) => { const a = a0 + u * Math.PI / 4, r = v * 1.55 * (1 - 0.06 * Math.sin(u * Math.PI)); return [px + Math.cos(a) * r, 2.78 - v * v * 0.42, pz + Math.sin(a) * r]; }, 2, 3, { glow: 0.03 }); } // parasol
@@ -59,8 +59,8 @@ export function buildPlaza(K) {
     stool(K, 0, 0, 0x5a4030); K.who('mend', 0, 0, 0, L(0x4a545a, 0x2c2e30, { hair: 0xbab6aa, prop: 'erhu' }));
     K.cyl(0x5a2a1a, 0.17, 0.56, 0.22, 0.05, 0.05, 0.11, { rx: Math.PI / 2, seg: 6, m: 'gloss' }); K.rod(0x4a2418, [0.17, 0.52, 0.24], [0.2, 1.32, 0.2], 0.011); K.rod(0xc9b98a, [-0.2, 0.66, 0.3], [0.42, 0.62, 0.3], 0.006, { seg: 3 }); for (const y of [1.2, 1.27]) K.rod(0x2a1410, [0.2, y, 0.2], [0.2, y + 0.01, 0.1], 0.009, { seg: 4 }); // erhu and bow
     K.lathe(0x3c3428, -0.25, 0.0, 0.95, [[0.19, 0.0], [0.11, 0.02], [0.1, 0.09], [0, 0.03]], { seg: 14 }); for (let k = 0; k < 6; k++) K.cyl(0xc0a050, -0.25 + K.jit(0.06), 0.05, 0.95 + K.jit(0.06), 0.014, 0.014, 0.006, { seg: 7, m: 'gloss' });
-    K.box(0x2a2420, 0.75, 0.06, 0.25, 0.85, 0.11, 0.2); K.bulb(0, 2.1, 0.15, { cord: 0.75, i: 1.1 });
-    K.who('stand', -0.55, 1.9, Math.PI - 0.3, L(0x7c8a6c, 0x33373b)); K.who('stand', 0.15, 2.15, Math.PI + 0.05, L(0x8f5f58, 0x3a3438)); K.who('crouch', 0.75, 1.55, Math.PI + 0.4, L(0x5f8fa0, 0x3f434a, { h: 0.7 }));
+    K.box(0x2a2420, 0.75, 0.06, 0.25, 0.85, 0.11, 0.2); K.bulb(0.1, 2.05, 0.45, { cord: 0.8, i: 1.7, r: 6 });
+    K.who('stand', -1.35, 1.55, Math.PI - 0.75, L(0x7c8a6c, 0x33373b)); K.who('stand', -0.95, 2.05, Math.PI - 0.45, L(0x8f5f58, 0x3a3438)); K.who('crouch', 1.0, 1.5, Math.PI + 0.55, L(0x5f8fa0, 0x3f434a, { h: 0.7 }));
   });
   bench(K, 43.35, 50.2, -Math.PI / 2, 1.8); K.who('sit_read', 43.35, 49.8, -Math.PI / 2, L(0x6e6654, 0x2f3338, { hat: 0x4a463c })); K.who('sit', 43.35, 50.7, -Math.PI / 2 - 0.2, L(0x84707c, 0x34383e));
   K.at(43.5, SW, 48.3, 0, () => { plant(K, 0, 0, 1.0); K.collide(0, 0.4, 0, 0.18, 0.4, 0.18); });
