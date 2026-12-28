@@ -7,7 +7,8 @@
 # --changed-only: fingerprint every dir (sha256 of its sorted "path size mtime" listing, stored per asset in
 # the manifest), fetch the release's existing manifest and re-zip/upload only dirs whose fingerprint changed
 # or are new. Unchanged assets stay on the release; the manifest and SHA256SUMS are rebuilt for the full set.
-# Nothing changed: prints "nothing changed" and uploads nothing. Needs --publish to compare with a release.
+# Nothing changed: prints "nothing changed" and uploads nothing. On a tag with no release yet it compares with the newest
+# checkpoint instead, so an idle day makes no copy. Needs --publish to compare with a release.
 # Usage: sandbox/checkpoint.sh [--tag checkpoint-YYYY-MM-DD] [--publish] [--changed-only] [--out DIR]
 # Restore: sandbox/restore-checkpoint.sh <tag>. Docs: sandbox/CHECKPOINTS.md
 set -euo pipefail
@@ -69,6 +70,19 @@ EOF2
     echo "changed dirs: ${ONLY:-none} (removed from volume: $removed)"
     BUILD_NONE=0; [ -n "$ONLY" ] || BUILD_NONE=1
   else
+    # First run of a day: when the newest checkpoint already holds exactly these dirs, another copy adds nothing.
+    last=$(gh release list --limit 100 --json tagName,createdAt \
+      -q '[.[] | select(.tagName | test("^checkpoint-[0-9]{4}-[0-9]{2}-[0-9]{2}$"))] | sort_by(.tagName) | last | .tagName // ""' || true)
+    now=$(echo "$FPS" | awk '{print "/restore/" $1, $2}' | LC_ALL=C sort -u)
+    if [ -n "$last" ] && gh release download "$last" -p CHECKPOINT-MANIFEST.json -O "$OUT/last-manifest.json" 2>/dev/null; then
+      held=$(jq -r '.assets[] | "\(.source) \(.fingerprint // "")"' "$OUT/last-manifest.json" 2>/dev/null | LC_ALL=C sort -u || true)
+      rm -f "$OUT/last-manifest.json"
+      if [ -n "$held" ] && [ "$held" = "$now" ]; then
+        echo "nothing changed since release $last: no new checkpoint"
+        rm -rf "$OUT"
+        exit 0
+      fi
+    fi
     echo "no usable manifest on release $TAG: full checkpoint"
   fi
 fi

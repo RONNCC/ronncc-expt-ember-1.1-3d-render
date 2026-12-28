@@ -27,7 +27,8 @@ sandbox/checkpoint.sh --tag checkpoint-YYYY-MM-DD --publish   # tag defaults to 
   (new dirs count as changed). The fingerprint is the sha256 of the dir's sorted `path size mtime`
   listing (frames excluded), stored per asset in `CHECKPOINT-MANIFEST.json`. Unchanged assets stay on
   the release; the manifest and `SHA256SUMS` always describe the full asset set. With nothing changed
-  it prints `nothing changed` and uploads nothing. A tag with no release yet gets a full upload.
+  it prints `nothing changed` and uploads nothing. A tag with no release yet gets a full upload,
+  unless the newest checkpoint already holds exactly the same files: then no new release is made.
 
 Run it at the end of every working session, and before closing the laptop or losing a sandbox,
 whenever the volume holds something new (new blends, glbs, renders).
@@ -37,7 +38,7 @@ whenever the volume holds something new (new blends, glbs, renders).
 A launchd agent `com.rghose.ember3d-checkpoint` runs `~/.ember3d/run.sh` at load and every 45 minutes
 (`StartInterval 2700`; launchd catches up after sleep). Each run keeps a clone at `~/.ember3d/repo`
 (`git pull --ff-only main`), skips quietly if Docker or the volume is missing, and runs
-`checkpoint.sh --tag checkpoint-$(date +%F) --publish --changed-only`. The first run of each day makes a
+`checkpoint.sh --tag checkpoint-$(date +%F) --publish --changed-only`. The first run of a day on which something changed makes a
 new tag and uploads the full set (about 1 GB); later runs upload only changed dirs. A lockdir stops
 overlapping runs.
 
@@ -54,7 +55,7 @@ tail -f ~/.ember3d/checkpoint.log                    # run log (rotated to check
 next run through the pull; `run.sh` or plist changes need `install.sh` again. The Mac must be awake and
 logged in, with Docker (OrbStack) running; otherwise a run is skipped and the next one catches up.
 
-Retention: every day adds a `checkpoint-YYYY-MM-DD` prerelease of about 1 GB and none is deleted
+Retention: every day on which something changed adds a `checkpoint-YYYY-MM-DD` prerelease of about 1 GB and none is deleted
 automatically. Prune by hand now and then, for example tags older than 7 days:
 `gh release delete checkpoint-2026-12-01 --cleanup-tag --yes`.
 
