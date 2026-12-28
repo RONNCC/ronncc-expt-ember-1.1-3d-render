@@ -40,7 +40,7 @@ if (new URLSearchParams(location.search).has('skinned') && reader && !window.__s
   const sp = await createSkinnedPeds(reader);
   scene.add(sp.group);
   const setTime0 = window.__setTime;
-  window.__setTime = (t) => { setTime0(t); sp.apply(t); };
+  window.__setTime = (t) => { setTime0(t); sp.apply(t, camera); };
   window.__skinnedPeds = sp.count;
 }
 

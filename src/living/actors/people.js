@@ -1,0 +1,308 @@
+// people.js — real human figures from assets/people.glb (built by tools/assets/people/), posed in closed form.
+//
+//   const pack = await loadPeople();                              // once; share it
+//   const p = createPerson(pack, { look: 'office', seed: 0.3, coat: 0x2b3a55, legs: 0x22252b });
+//   scene.add(p.group);                                           // group.position / quaternion are yours; faces +z, feet on y = 0
+//   poseWalk(p, { phase, speed, t, hold });                       // walking, standing; hold -1 | 0 | 1 = umbrella in the right / no / left hand
+//   p.reach('L', [x, y, z], [px, py, pz]); p.aim('uarmL', [x, y, z]); p.turn('chest', rx, ry, rz); p.flush();   // or your own acts
+//   p.lod(distance);                                              // swaps between about 12k and 1.6k triangles
+//
+// pack.looks: names, height (m), rest joints. pack.bones: 29 bones, all with identity rest rotation, so a world rotation of a bone is
+// simply "how far it has turned from the rest pose" (A-pose, arms about 45 degrees down). Colours: vertex colours with the coat and
+// leg tints multiplied in, so every person of one pack shares ONE material ('people') and geometry buffers.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const TAU = Math.PI * 2, NEAR_DIST = 13;
+const { sin, cos, sqrt, max, min, atan2, abs, exp, floor, PI } = Math;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+const X = new THREE.Vector3(1, 0, 0);
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3();
+const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler();
+const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
+
+export async function loadPeople(url = './assets/people.glb') {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  const x = gltf.parser.json.extras, geo = {};
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const a = o.geometry.attributes, n = a.position.count, s = o.scale.x;
+    const g = new THREE.BufferGeometry(), read = (src, k, f = (y) => y) => {
+      const out = new Float32Array(n * k), get = ['getX', 'getY', 'getZ', 'getW'];
+      for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) out[i * k + c] = f(src[get[c]](i));
+      return out;
+    };
+    g.setAttribute('position', new THREE.BufferAttribute(read(a.position, 3, (y) => y * s), 3));
+    const nm = read(a.normal, 3);
+    for (let i = 0; i < n; i++) { const l = Math.hypot(nm[3 * i], nm[3 * i + 1], nm[3 * i + 2]) || 1; for (let c = 0; c < 3; c++) nm[3 * i + c] /= l; }
+    g.setAttribute('normal', new THREE.BufferAttribute(nm, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(read(a.uv, 2), 2));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(read(a.skinIndex, 4)), 4));
+    const w = read(a.skinWeight, 4);
+    for (let i = 0; i < n; i++) { const l = w[4 * i] + w[4 * i + 1] + w[4 * i + 2] + w[4 * i + 3] || 1; for (let c = 0; c < 4; c++) w[4 * i + c] /= l; }
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
+    g.setIndex(new THREE.BufferAttribute(Uint16Array.from(o.geometry.index.array), 1));
+    g.userData.base = read(a.color, 3, (y) => (y <= 0.04045 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4)); // stored as sRGB bytes
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.6);
+    geo[o.name] = g;
+  });
+  const parent = x.bones.map(([, p]) => (p ? x.bones.findIndex(([b]) => b === p) : -1));
+  const looks = Object.fromEntries(x.looks.map((l) => [l.name, l]));
+  return { names: x.bones.map(([b]) => b), index: Object.fromEntries(x.bones.map(([b], i) => [b, i])), parent, looks, geo, tinted: new Map(), material: peopleMaterial(), kinds: x.kinds };
+}
+
+// Wet cloth, skin, hair and leather in one material: the surface kind sits in uv.x (see KIND in build_people.py).
+function peopleMaterial() {
+  const m = new THREE.MeshStandardMaterial({ name: 'people', vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, emissive: 0x05070a });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vKind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = uv.x * 15.94;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vKind;').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { float k = floor(vKind + 0.5);
+        roughnessFactor = k < 0.5 ? 0.52 : k < 1.5 ? 0.08 : k < 2.5 ? 0.42 : k == 6.0 ? 0.36 : k == 7.0 ? 0.30 : k == 9.0 ? 0.35 : 0.78; }`);
+  };
+  m.customProgramCacheKey = () => 'people';
+  return m;
+}
+
+function tinted(pack, name, coat, legs) {
+  const key = `${name}|${coat}|${legs}`;
+  if (pack.tinted.has(key)) return pack.tinted.get(key);
+  const src = pack.geo[name], g = new THREE.BufferGeometry(), uv = src.attributes.uv.array, base = src.userData.base;
+  for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, src.attributes[k]);
+  g.setIndex(src.index); g.boundingSphere = src.boundingSphere;
+  const c = new Float32Array(base), A = new THREE.Color(coat), B = new THREE.Color(legs);
+  for (let i = 0; i < uv.length / 2; i++) {
+    const t = uv[2 * i + 1], m = t > 0.75 ? A : t > 0.25 ? B : null;
+    if (m) { c[3 * i] *= m.r; c[3 * i + 1] *= m.g; c[3 * i + 2] *= m.b; }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  g.name = key;
+  pack.tinted.set(key, g);
+  return g;
+}
+
+export function createPerson(pack, { look = 'office', seed = 0.5, coat = 0x3a4656, legs = 0x24272e, name = `person_${look}` } = {}) {
+  const L = pack.looks[look], n = pack.names.length, I = pack.index;
+  const group = new THREE.Group(); group.name = name;
+  const rest = L.rest.map((r) => new THREE.Vector3(...r));
+  const bones = pack.names.map((b) => { const o = new THREE.Bone(); o.name = `${name}_${b}`; return o; });
+  bones.forEach((b, i) => {
+    const p = pack.parent[i];
+    b.position.copy(rest[i]); if (p >= 0) { b.position.sub(rest[p]); bones[p].add(b); } else group.add(b);
+  });
+  const near = tinted(pack, `${look}_near`, coat, legs), far = tinted(pack, `${look}_far`, coat, legs);
+  const mesh = new THREE.SkinnedMesh(near, pack.material);
+  mesh.name = `${name}_mesh`;
+  mesh.frustumCulled = false; // culled as a whole by whoever owns the group
+  group.add(mesh);
+  mesh.bind(new THREE.Skeleton(bones, rest.map((r) => new THREE.Matrix4().makeTranslation(-r.x, -r.y, -r.z))), new THREE.Matrix4());
+  const R = rest.map(() => new THREE.Quaternion()); // turn of every bone from the rest pose, in the group's frame
+  const at = rest.map((r) => r.clone()); // joint positions in the group's frame
+  const hips = new THREE.Vector3();
+  const len = (a, b) => rest[I[a]].distanceTo(rest[I[b]]);
+  const p = {
+    group, mesh, bones: Object.fromEntries(pack.names.map((b, i) => [b, bones[i]])), rest: Object.fromEntries(pack.names.map((b, i) => [b, rest[i]])),
+    look, height: L.height, seed, R, at, I, hips, k: L.height / 1.7,
+    legLen: len('thighL', 'shinL') + len('shinL', 'footL'),
+    // stride: metres per full cycle, a whole number of 1/256 of the tape's phase so the wrap stays seamless
+    cadence: Math.round(256 * clamp(1.4 / (0.835 * L.height), 1, 1.6)) / 256,
+    lod(d) { const g = d > NEAR_DIST ? far : near; if (mesh.geometry !== g) mesh.geometry = g; },
+    reset() { for (const q of R) q.identity(); hips.set(0, 0, 0); },
+    turn(b, rx, ry = 0, rz = 0) { const i = I[b], par = pack.parent[i]; R[i].setFromEuler(e1.set(rx, ry, rz)); if (par >= 0) R[i].premultiply(R[par]); return p; }, // relative to its parent
+    world(b, rx, ry = 0, rz = 0) { R[I[b]].setFromEuler(e1.set(rx, ry, rz)); return p; }, // absolute
+    follow(...list) { for (const b of list) R[I[b]].copy(R[pack.parent[I[b]]]); return p; },
+    joint(b, out = new THREE.Vector3()) { // position of a joint from the turns set so far
+      const i = I[b], par = pack.parent[i];
+      if (par < 0) return out.copy(rest[i]).add(hips);
+      const chain = []; for (let j = i; j >= 0; j = pack.parent[j]) chain.push(j);
+      out.copy(rest[0]).add(hips);
+      for (let c = chain.length - 2; c >= 0; c--) out.add(v5.copy(rest[chain[c]]).sub(rest[pack.parent[chain[c]]]).applyQuaternion(R[pack.parent[chain[c]]]));
+      return out;
+    },
+    aim(b, child, dir) { // turn a bone so that the line to its child points along dir
+      const i = I[b]; v4.copy(rest[I[child]]).sub(rest[i]).normalize();
+      R[i].setFromUnitVectors(v4, v5.copy(dir).normalize()); return p;
+    },
+    // two-bone reach: upper + lower limb to a point, the middle joint pushed towards pole
+    reach(a, b, c, target, pole) {
+      const A = p.joint(a, new THREE.Vector3()), l1 = len(a, b), l2 = len(b, c), D = new THREE.Vector3().copy(target).sub(A);
+      const d = clamp(D.length(), abs(l1 - l2) + 0.02, (l1 + l2) * 0.9985); D.normalize();
+      const P = new THREE.Vector3().copy(pole).addScaledVector(D, -D.dot(pole)).normalize();
+      const u = (l1 * l1 + d * d - l2 * l2) / (2 * d), h = sqrt(max(0, l1 * l1 - u * u));
+      const M = D.clone().multiplyScalar(u).addScaledVector(P, h);
+      p.aim(a, b, M); p.aim(b, c, D.multiplyScalar(d).sub(M));
+      return p;
+    },
+    flush() { // write the turns into the bones
+      bones[0].position.copy(rest[0]).add(hips);
+      for (let i = 0; i < n; i++) { const par = pack.parent[i]; if (par < 0) bones[i].quaternion.copy(R[i]); else bones[i].quaternion.copy(q1.copy(R[par]).invert()).multiply(R[i]); }
+      return p;
+    },
+  };
+  // hand frames: f = wrist to knuckles, t = towards the thumb, s * f x t = out of the palm
+  p.hand = Object.fromEntries(['L', 'R'].map((sd) => {
+    const s = sd === 'L' ? 1 : -1, f = p.rest[`curlA${sd}`].clone().sub(p.rest[`hand${sd}`]), fl = f.length(); f.normalize();
+    const t = p.rest[`thumb${sd}`].clone().sub(p.rest[`hand${sd}`]); t.addScaledVector(f, -t.dot(f)).normalize();
+    const pl = f.clone().cross(t).multiplyScalar(s);
+    return [sd, { s, f, t, p: pl, len: fl, basis: new THREE.Matrix4().makeBasis(f, t, pl) }];
+  }));
+  return p;
+}
+
+function curl(p, sd, a, b, th) { // fingers close about the thumb axis
+  const h = p.hand[sd], ax = v3.copy(h.t).multiplyScalar(-h.s), H = p.R[p.I[`hand${sd}`]];
+  p.R[p.I[`curlA${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, a));
+  p.R[p.I[`curlB${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, a + b));
+  p.R[p.I[`thumb${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, th));
+}
+
+// Put a fist round a point with the held thing running along `up` (thumb side) and the knuckles towards `fwd`.
+export function grip(p, sd, point, up, fwd, pole) {
+  const h = p.hand[sd];
+  const t = v1.copy(up).normalize(), f = v2.copy(fwd).addScaledVector(t, -t.dot(fwd)).normalize(), pl = v3.copy(f).cross(t).multiplyScalar(h.s);
+  m1.makeBasis(f, t, pl).multiply(m2.copy(h.basis).transpose());
+  const wrist = new THREE.Vector3().copy(point).addScaledVector(f, -(h.len + 0.004)).addScaledVector(pl, -0.030 * p.k);
+  p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, wrist, pole);
+  p.R[p.I[`hand${sd}`]].setFromRotationMatrix(m1);
+  curl(p, sd, 1.25, 1.55, 0.75);
+}
+
+const FOOT = { S: 0.61, LEAD: 0.245 };
+// One foot over one cycle (c = 0 at heel strike): ankle z, height above its ground, foot pitch, toe pitch. In stance the contact
+// point moves back at exactly the walking speed, so it stays put on the ground.
+function footPath(c, L, ah, ball, heel, out) {
+  const { S, LEAD } = FOOT, st = (cc) => {
+    const zf = L * (LEAD - cc), th = cc < 0.09 ? -0.30 * (1 - smooth(0, 0.09, cc)) : 0.98 * smooth(0.33, S + 0.03, cc) ** 1.25;
+    const o = th < 0 ? heel : ball; // rolls over the heel, then over the ball
+    const s = sin(th), k = cos(th); // Rx(th): y' = y k - z s, z' = y s + z k, applied to the ankle seen from the contact point (0, ah, -o)
+    return [zf + o + ah * s - o * k, ah * k + o * s, th];
+  };
+  if (c < S) { const [z, y, th] = st(c); out.z = z; out.y = y; out.th = th; out.toe = min(th, 0); return out; }
+  const u = (c - S) / (1 - S), a = st(S - 1e-4), b = st(0), T = 1 - S;
+  const h = (p0, p1, v0, v1_) => { const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * v0 + (3 * u2 - 2 * u3) * p1 + (u3 - u2) * v1_; };
+  out.z = h(a[0], b[0], -L * T * 0.5, -L * T * 0.8);
+  out.y = h(a[1], b[1], 0.10, -0.03) + 0.018 * sin(PI * u);
+  out.th = u < 0.55 ? a[2] * (1 - smooth(0, 0.55, u)) : -0.30 * smooth(0.5, 1, u);
+  out.toe = out.th * smooth(0, 0.35, u);
+  return out;
+}
+
+const hash = (s, k) => { const x = sin(s * 127.1 + k * 311.7) * 43758.5453; return x - floor(x); };
+const F0 = {}, F1 = {}, tgt = new THREE.Vector3(), pole = new THREE.Vector3();
+
+// Walk and stand, a pure function of its arguments. rise(side, zAnkle, x) -> ground height under a foot relative to the person (kerbs).
+export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null, load = 0 } = {}) {
+  const { seed, k, I, R } = p, g = p.gait ??= {
+    off: hash(seed, 1), sway: 0.8 + 0.5 * hash(seed, 2), arm: 0.7 + 0.6 * hash(seed, 3), asym: (hash(seed, 4) - 0.5) * 0.3, lean: 0.015 + 0.05 * hash(seed, 5),
+    out: 0.05 + 0.14 * hash(seed, 6), width: 0.75 + 0.35 * hash(seed, 7), hip: hash(seed, 8) < 0.5 ? 1 : -1, nod: 0.03 + 0.12 * hash(seed, 9),
+  };
+  p.reset();
+  const w = 1 - exp(-((speed / 0.32) ** 2)), idle = 1 - w; // 0 standing .. 1 walking
+  const ph = (phase * p.cadence) / TAU + g.off, c = ph - floor(ph), L = 1.4 / p.cadence, a = c * TAU;
+  // standing: weight on one hip, slowly traded, breathing, looking about
+  const it = t * 0.9 + seed * 40, ws = Math.tanh(1.6 * sin(it * 0.37) + 0.5 * sin(it * 0.61 + 1)) * g.hip;
+  const breathe = 0.5 + 0.5 * sin(t * 1.5 + seed * 20), glance = 0.38 * sin(it * 0.31) * smooth(0.1, 0.6, sin(it * 0.19 + 2)) + 0.12 * sin(it * 0.53);
+  const spd = clamp(speed / 1.3, 0.6, 1.5);
+  // pelvis: low at double support, high over the standing leg; turns and drops with the swinging leg
+  const yawP = -0.085 * cos(a) * w, rollP = 0.045 * sin(a) * g.sway * w + 0.055 * ws * idle;
+  const drop = (0.030 + 0.012 * (spd - 1)) * k;
+  p.hips.set((0.020 * sin(a) * g.sway * w + 0.030 * ws * idle) * k, (-drop + 0.019 * k * cos(2 * a - 1.2 * PI)) * w - (0.012 + 0.006 * abs(ws)) * k * idle, 0);
+  const fs = [[1, 'L', c, F0], [-1, 'R', (c + 0.5) % 1, F1]];
+  const ah = p.rest.footL.y, ballO = p.rest.toeL.z - p.rest.footL.z, heelO = -0.045 * k, ground = [0, 0];
+  fs.forEach(([s, sd, cc, F], i) => {
+    footPath(cc, L, ah, ballO, heelO, F);
+    F.x = p.rest[`foot${sd}`].x * (g.width * w + 0.92 * idle);
+    const zi = (s * ws > 0 ? -0.01 : 0.045) * k; // the resting leg stands a little ahead
+    F.z = p.rest[`foot${sd}`].z * idle + F.z * w + zi * idle + 0.0 * w; F.y = F.y * w + ah * idle; F.th *= w; F.toe *= w;
+    if (rise) { ground[i] = rise(s, F.z, F.x); F.y += ground[i]; }
+  });
+  p.hips.y += min(ground[0], ground[1]) * 0.85 + 0.15 * max(ground[0], ground[1]);
+  R[0].setFromEuler(e1.set(0.02 * w, yawP, rollP));
+  for (const [s, sd, , F] of fs) {
+    tgt.set(F.x, F.y, F.z);
+    const out = (s * (g.out + 0.05 * idle));
+    pole.set(out * 0.8, 0, 1);
+    p.reach(`thigh${sd}`, `shin${sd}`, `foot${sd}`, tgt, pole);
+    R[I[`foot${sd}`]].setFromEuler(e1.set(F.th, out * 0.6, 0, 'YXZ'));
+    R[I[`toe${sd}`]].setFromEuler(e1.set(F.toe, out * 0.6, 0, 'YXZ')); e1.order = 'XYZ';
+    F.pitch = thighPitch(p, sd);
+  }
+  p.world('skirtF', -max(F0.pitch, F1.pitch) * 0.85, yawP, rollP * 0.5);
+  p.world('skirtB', -min(F0.pitch, F1.pitch) * 0.8, yawP, rollP * 0.5);
+  // trunk: counter-turn, slight lean, head level and mostly still
+  const yawC = 0.09 * cos(a) * w * g.arm, old = p.look === 'elder' ? 1 : 0;
+  p.world('spine', g.lean * w + 0.01 + 0.10 * old, yawP * 0.35 + yawC * 0.3, rollP * 0.2 - 0.05 * ws * idle);
+  p.world('chest', g.lean * 1.5 * w + 0.17 * old - 0.012 * breathe, yawC, -0.022 * sin(a) * w - 0.075 * ws * idle);
+  const nod = g.nod + (hold ? 0 : 0.10) * 0.6;
+  p.world('neck', nod * 0.7 + 0.12 * old, yawC * 0.4 + glance * 0.4 * idle, -0.02 * ws * idle);
+  p.world('head', nod + 0.012 * cos(2 * a) * w, glance * idle + (hash(seed, 12) - 0.5) * 0.3 * w, 0.03 * ws * idle);
+  for (const [s, sd] of fs) {
+    p.follow(`clav${sd}`);
+    if (hold === s) continue;
+    const sw = -s * cos(a + 0.12) * 0.40 * g.arm * (1 + s * g.asym) * w * spd * (load === s ? 0.35 : 1); // opposite the leg of the same side
+    const abd = (0.17 + 0.05 * hash(seed, 13)) + (p.look === 'raincoat' || p.look === 'hoodie' ? 0.07 : 0), fwd = sw + 0.03, el = 0.26 + 0.12 * idle + 0.42 * max(0, sw) + 0.10 * w;
+    p.aim(`uarm${sd}`, `farm${sd}`, v1.set(s * abd, -cos(fwd), sin(fwd)));
+    p.aim(`farm${sd}`, `hand${sd}`, v1.set(s * (abd * 0.35 - 0.05), -cos(fwd + el), sin(fwd + el)));
+    R[I[`hand${sd}`]].copy(R[I[`farm${sd}`]]).premultiply(q2.setFromAxisAngle(X, -0.08));
+    curl(p, sd, 0.42 + 0.2 * hash(seed, 14 + s), 0.5, 0.18);
+  }
+  const um = p.umbrella ??= { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
+  if (hold) {
+    const sd = hold > 0 ? 'L' : 'R', H = p.height;
+    const ch = p.joint('neck', new THREE.Vector3()).sub(p.rest.neck); // travels with the chest
+    um.pos.set(hold * (0.135 + 0.02 * hash(seed, 16)) * k, (0.675 + 0.015 * hash(seed, 17)) * H, 0.235 * k).add(ch);
+    const up = new THREE.Vector3(-hold * (0.085 + 0.05 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, -(0.10 + 0.08 * hash(seed, 19)) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize();
+    um.quat.setFromUnitVectors(v5.set(0, 1, 0), up);
+    um.scale = max(0.8, k);
+    grip(p, sd, um.pos, up, v5.set(-hold * 0.35, 0.05, 1).clone(), pole.set(hold * 0.55, -1, -0.35).clone());
+  }
+  return p.flush();
+}
+function thighPitch(p, sd) { v4.copy(p.rest[`shin${sd}`]).sub(p.rest[`thigh${sd}`]).normalize().applyQuaternion(p.R[p.I[`thigh${sd}`]]); return atan2(v4.z, -v4.y); }
+
+// ---- umbrella -------------------------------------------------------------------------------------------
+// Origin at the fist, shaft up +y. Cloth and frame are separate geometries (two materials, two instanced meshes for a whole crowd).
+export const UMBRELLA_R = 0.55;
+export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome = 0.215 } = {}) {
+  const RINGS = 8, SUB = 6, P = [], T = [], put = (x, y, z) => P.push(x, y, z) / 3 - 1;
+  const rib = (u) => apex - dome * (0.72 * u * u + 0.28 * u ** 4); // the steel bends more towards the tip
+  // cloth: taut between the ribs, so it sags inwards there and its edge runs in a curve from tip to tip
+  for (let i = 0; i <= RINGS; i++) for (let j = 0; j < ribs * SUB; j++) {
+    const u = i / RINGS, f = (j % SUB) / SUB, s = sin(PI * f), a = (j / (ribs * SUB)) * TAU;
+    const rr = r * u * (1 - 0.105 * s ** 0.8 * u ** 4) * (1 - 0.035 * s * u);
+    put(rr * sin(a), rib(u) - 0.020 * s * (u * (1.25 - u)) * 2.2 + 0.006 * s * u ** 6, rr * cos(a));
+  }
+  const m = ribs * SUB;
+  for (let i = 0; i < RINGS; i++) for (let j = 0; j < m; j++) {
+    const a = i * m + j, b = i * m + ((j + 1) % m), c = a + m, d = b + m;
+    if (i) T.push(a, c, b); T.push(b, c, d);
+  }
+  const cloth = new THREE.BufferGeometry();
+  cloth.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); cloth.setIndex(T); cloth.computeVertexNormals();
+  // crease on the ribs: tilt nothing, split nothing; the sag above is enough for the light to break on each panel
+  const V = [], Q = [], C = [], tube = (pts, rad, col, n = 6) => {
+    const rad_ = (i) => (Array.isArray(rad) ? rad[i] : rad), b0 = V.length / 3;
+    pts.forEach((q, i) => {
+      const d = v1.copy(pts[min(i + 1, pts.length - 1)]).sub(pts[max(i - 1, 0)]).normalize(), x = v2.crossVectors(d, abs(d.y) > 0.9 ? v4.set(0, 0, 1) : v4.set(0, 1, 0)).normalize(), y = v3.crossVectors(x, d);
+      for (let k = 0; k < n; k++) { const a = (k / n) * TAU; V.push(q.x + (x.x * cos(a) + y.x * sin(a)) * rad_(i), q.y + (x.y * cos(a) + y.y * sin(a)) * rad_(i), q.z + (x.z * cos(a) + y.z * sin(a)) * rad_(i)); C.push(...col); }
+    });
+    for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < n; k++) { const a = b0 + i * n + k, b = b0 + i * n + ((k + 1) % n); Q.push(a, a + n, b, b, a + n, b + n); }
+  };
+  const pt = (x, y, z) => new THREE.Vector3(x, y, z), steel = [0.42, 0.44, 0.46], black = [0.02, 0.02, 0.022], wood = [0.10, 0.045, 0.02];
+  tube([pt(0, -0.07, 0), pt(0, apex + 0.012, 0)], 0.0048, steel, 7);
+  tube([pt(0, apex - 0.004, 0), pt(0, apex + 0.012, 0), pt(0, apex + 0.05, 0), pt(0, apex + 0.058, 0)], [0.016, 0.009, 0.0045, 0.001], black, 7); // ferrule
+  const run = apex - 0.27; // runner
+  tube([pt(0, run - 0.03, 0), pt(0, run - 0.028, 0), pt(0, run + 0.012, 0), pt(0, run + 0.014, 0)], [0.005, 0.0105, 0.0105, 0.005], black, 7);
+  const hk = []; for (let i = 0; i <= 8; i++) { const a = PI * (i / 8); hk.push(pt(0, -0.155 - 0.032 * sin(a), 0.032 - 0.032 * cos(a))); } // curved handle
+  tube([pt(0, 0.05, 0), pt(0, 0.045, 0), pt(0, -0.10, 0), ...hk, pt(0, -0.135, 0.064)], [0.006, 0.0115, 0.0115, ...hk.map(() => 0.0115), 0.009], wood, 8);
+  for (let k = 0; k < ribs; k++) {
+    const a = (k / ribs) * TAU, s = sin(a), c = cos(a), on = (u, dy) => pt(s * r * u, rib(u) + dy, c * r * u);
+    tube([on(0.02, -0.007), on(0.35, -0.006), on(0.7, -0.005), on(1.0, -0.003), on(1.022, -0.006)], [0.002, 0.002, 0.0017, 0.0016, 0.0022], steel, 4);
+    tube([pt(s * 0.009, run, c * 0.009), on(0.47, -0.008)], 0.0017, steel, 4); // stretcher
+  }
+  const frame = new THREE.BufferGeometry();
+  frame.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); frame.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); frame.setIndex(Q); frame.computeVertexNormals();
+  return { cloth, frame };
+}

@@ -22,7 +22,7 @@ installMist(THREE); // before any material compiles
 
 const params = new URLSearchParams(location.search);
 const FREE = params.get('free') === '1';
-const PROCEDURAL = params.get('procedural') !== '0';
+const PROCEDURAL = params.get('procedural') === '1'; // the old capsule figures; default is the skinned people
 const SEED = 1723;
 const VIEWS = ['signals', 'traffic', 'ferry', 'props', 'pedestrians', 'weather']; // actor modules, each optional
 // Legacy palette (src/world3d scene.html + WORLD-CONTRACT §2): teal-slate night, warm neon, red umbrella the only saturated red.
@@ -117,13 +117,13 @@ for (const name of VIEWS) {
     views.push({ name, view: v });
   } catch (e) { console.warn('view', name, e.message); }
 }
-// The slim InstancedMesh walkers are the default; ?procedural=0 swaps in the skinned ped-rogue.glb clones.
+// The crowd: skinned people from assets/people.glb; ?procedural=1 shows the old InstancedMesh figures (pedestrians.js view).
 let skinnedPeds = null;
 if (!PROCEDURAL && reader) {
   const spMod = await tryImport('./skinned-peds.js');
   if (spMod?.createSkinnedPeds) {
     try {
-      skinnedPeds = await spMod.createSkinnedPeds(reader);
+      skinnedPeds = await spMod.createSkinnedPeds(reader, { district });
       scene.add(skinnedPeds.group);
       window.__skinnedPeds = skinnedPeds.count;
     } catch (e) { console.warn('view skinned_peds', e.message); }
@@ -170,7 +170,7 @@ function setTime(t) {
     applyDof(cam.dof);
   }
   for (const v of views) v.view.apply(state, curT, camera);
-  if (skinnedPeds) skinnedPeds.apply(curT);
+  if (skinnedPeds) skinnedPeds.apply(curT, camera);
   const w = state.get('weather');
   if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
   const L = lightingAt(curT, TOD);
