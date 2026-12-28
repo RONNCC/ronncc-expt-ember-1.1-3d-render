@@ -376,7 +376,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   // sign standing out from the wall on a steel frame, both faces printed, neon round the rim, guy wires to the wall
   function projecting(u, y, i, w = 0.85, h = 2.4, out = 0.35) {
-    const [, col, neon] = BLADES[i], rect = RECT.blade(i), d0 = out, d1 = out + w, t = 0.1, st = C('#33302c'), g = C(col), rim = g.map((v) => Math.min(1.3, v * 1.15 + 0.02));
+    const [, col, neon] = BLADES[i], rect = RECT.blade(i), d0 = out, d1 = out + w, t = 0.1, st = C('#33302c'), g = C(col), rim = g.map((v) => Math.min(1.3, v * 0.8 + 0.004));
     box(M.metal, u, y, (d0 + d1) / 2, t * 2, h, w, st, { ch: 0.02, back: true });
     for (const s of [-1, 1]) {
       const x = u + s * (t + 0.006), a = d0 + 0.04, b = d1 - 0.04, p = h / 2 - 0.04;
@@ -424,9 +424,10 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     if (trade === 'shut') { quad(M.stone, [u0, F, -0.3], [u1, F, -0.3], [u1, F, 0.02], [u0, F, 0.02], st.trim); shutter(u, w, F, H, -0.12, true); return; }
     if (D < 1) { quad(M.room, [u0, F, 0.01], [u1, F, 0.01], [u1, H, 0.01], [u0, H, 0.01], null, { cols: [[0.06, 0.04, 0.02], [0.06, 0.04, 0.02], lampC.map((v) => v * 0.3), lampC.map((v) => v * 0.3)] }); return; }
     const pw = cool ? 0.72 : 0.8, L = [[u - w * 0.18, H - 0.24, -dep * 0.3, lampC, pw], [u + w * 0.14, H - 0.24, -dep * 0.74, lampC, pw * 0.62]];
-    if (trade === 'food') L.push([u - w * 0.28, 2.42, 0.08, [1, 0.66, 0.34], 0.42], [u - w * 0.02, 2.42, 0.08, [1, 0.66, 0.34], 0.42]); else if (!cool) L.push([u - w * 0.3, H - 0.6, 0.42, WARM, 0.34], [u + w * 0.3, H - 0.6, 0.42, WARM, 0.34]); // the lamps over the stock at the front
+    if (trade === 'food') L.push([u - w * 0.28, 2.42, 0.08, [1, 0.7, 0.4], 0.75], [u - w * 0.02, 2.42, 0.08, [1, 0.7, 0.4], 0.75]); else if (!cool) L.push([u - w * 0.3, H - 0.6, 0.42, WARM, 0.34], [u + w * 0.3, H - 0.6, 0.42, WARM, 0.34]); // the lamps over the stock at the front
+    else L.push([u - w * 0.25, H - 0.5, 0.2, lampC, 0.3], [u + w * 0.25, H - 0.5, 0.2, lampC, 0.3]); // strip over the window display
     const flat0 = lightOf(L, lampC.map((v) => v * 0.02)) , // lamplight falls away into the corners and towards the floor
-      sh = (a, y, d, p, m, e) => { const l = flat0(a, y, d, p, m, e), k = Math.min(1.25, Math.max(l[0], l[1])), q = (0.32 + 0.62 * k) * (d > -0.3 ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, (y - F) / 1.5))); return [l[0] * q, l[1] * q, l[2] * q * 0.96]; }, wood = cool ? [0.62, 0.66, 0.62] : [0.5, 0.36, 0.26], tiled = trade === 'food' || trade === 'barber' || cool;
+      sh = (a, y, d, p, m, e) => { const l = flat0(a, y, d, p, m, e), k = Math.min(1.25, Math.max(l[0], l[1])), q = (0.42 + 0.6 * k) * (d > -0.3 ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, (y - F) / 1.5))); return [l[0] * q, l[1] * q, l[2] * q * 0.96]; }, wood = cool ? [0.62, 0.66, 0.62] : [0.5, 0.36, 0.26], tiled = trade === 'food' || trade === 'barber' || cool;
     const wallC = C(cool ? pick(['#a8b8ac', '#b4b4a0', '#94aca8']) : pick(['#a89468', '#8a9678', '#a07c5c', '#7c8a7a']));
     roomShell(u0, u1, F, H, 0, d1, wallC, C('#8a7a68'), C('#c6c0b0'), sh, D > 1 ? 7 : 2);
     if (D > 1) { // printed tile floor, tiled dado, brown line of grease and hands above it
