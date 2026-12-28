@@ -15,8 +15,8 @@ KINDS = [
     ((0.54, 0.34, 0.10), (0.00, 0.22, 0.0), (0.14, 0.03, 0.0)),   # skin
     ((0.06, 0.60, 0.00), (0.00, 0.00, 0.0), (0.00, 0.90, 0.0)),   # eye
     ((0.48, 0.16, 0.00), (0.00, 0.00, 1.0), (0.00, 0.00, 0.0)),   # hair
-    ((0.90, 0.22, 0.00), (0.18, 0.45, 0.0), (0.15, 0.00, 0.7)),   # cloth
-    ((0.95, 0.15, 0.00), (0.10, 1.00, 0.0), (0.45, 0.00, 0.4)),   # knit
+    ((0.90, 0.22, 0.00), (0.26, 0.45, 0.0), (0.15, 0.00, 0.7)),   # cloth
+    ((0.95, 0.15, 0.00), (0.16, 1.00, 0.0), (0.45, 0.00, 0.4)),   # knit
     ((0.90, 0.20, 0.00), (0.30, 1.00, 0.0), (0.12, 0.00, 0.8)),   # denim
     ((0.56, 0.32, 0.00), (0.40, 0.25, 0.0), (0.05, 0.06, 0.6)),   # shiny
     ((0.30, 0.55, 0.00), (0.12, 0.25, 0.0), (0.00, 0.45, 0.2)),   # leather
@@ -161,10 +161,15 @@ def people(mat):
     # ---- colour: rain on shoulders, thighs and hems; blood under the skin; hair broken into strands
     drip = t.noise(t.scaled(at, (1.0, 1.0, 0.30)), 9.0, 3.0, 0.6)
     top = t.ramp(t.math("ADD", up, t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 1.5)), 0.05, 0.75)
-    top = t.math("MULTIPLY", top, t.math("SUBTRACT", 1.0, t.math("MULTIPLY", t.math("SUBTRACT", 1.0, is_card), t.math("MULTIPLY", sx, 0.9))))  # dry under an umbrella
-    low = t.ramp(t.math("ADD", xyz.outputs[2], t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 0.35)), 0.10, 0.34, 1.0, 0.0)
-    wet = t.math("MULTIPLY", t.math("MAXIMUM", top, t.math("MULTIPLY", low, 0.8)), wetc, clamp=True)
-    col = t.tone(base, wet, (0.46, 0.48, 0.52, 1))
+    top = t.math("MULTIPLY", top, t.math("SUBTRACT", 1.0, t.math("MULTIPLY", t.math("SUBTRACT", 1.0, is_card), t.math("MULTIPLY", sx, 0.6))))  # drier under an umbrella, whose rim drips on the shoulders all the same
+    low = t.ramp(t.math("ADD", xyz.outputs[2], t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 0.45)), 0.12, 0.66, 1.0, 0.0)
+    wet = t.math("MULTIPLY", t.math("MULTIPLY", t.math("MAXIMUM", top, t.math("MULTIPLY", low, 0.9)), wetc), 1.25, clamp=True)
+    is_cloth = t.math("MULTIPLY", t.math("GREATER_THAN", uv, 2.5 / 16), t.math("SUBTRACT", 1.0, t.math("COMPARE", uv, 9 / 16, 0.02)))
+    col = t.tone(base, wet, (0.38, 0.40, 0.44, 1))
+    # the lower body gets little sky between other people's legs; creases keep what light they catch to themselves
+    col = t.tone(col, t.math("MULTIPLY", is_cloth, t.ramp(xyz.outputs[2], 0.25, 1.15, 0.62, 0.0)), (0.42, 0.44, 0.48, 1))
+    fold = geo.outputs["Pointiness"]
+    col = t.tone(col, t.math("MULTIPLY", is_cloth, t.ramp(fold, 0.50, 0.44)), (0.40, 0.41, 0.44, 1))
     # skin: less orange than the tone it is painted with, blood in some places, sallow and cool in others
     col = t.tone(col, is_skin, (0.81, 0.96, 1.10, 1))
     col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 34.0, 3.0), 0.46, 0.74)), (1.02, 0.91, 0.90, 1))
@@ -177,7 +182,7 @@ def people(mat):
     fibre = t.math("MULTIPLY", weave, t.math("MULTIPLY", close, t.ramp(t.noise(at, 260.0, 2.0), 0.45, 0.65)))
     col = t.tone(col, t.math("MULTIPLY", fibre, t.math("SUBTRACT", 1.0, is_skin)), (0.80, 0.80, 0.80, 1))
     look.feed(mat, "Base Color", col)
-    r = t.math("SUBTRACT", rough, t.math("MULTIPLY", wet, 0.30))
+    r = t.math("SUBTRACT", rough, t.math("MULTIPLY", wet, 0.46))
     r = t.math("ADD", r, t.math("MULTIPLY", t.math("SUBTRACT", t.noise(at, 60.0, 2.0), 0.5), 0.16), clamp=True)
     # oil on brow, nose and cheeks comes and goes; rain makes the whole face shine
     oil = t.math("MULTIPLY", is_skin, t.math("MULTIPLY", t.ramp(t.noise(at, 22.0, 2.0), 0.38, 0.66), t.ramp(xyz.outputs[2], 1.40, 1.50)))
@@ -191,8 +196,8 @@ def people(mat):
     t.put(p.inputs["Sheen Weight"], sheen)
     p.inputs["Sheen Roughness"].default_value = 0.45
     p.inputs["Sheen Tint"].default_value = (0.78, 0.92, 1.0, 1)  # what brushes along skin and wool comes from the sky
-    t.put(p.inputs["Coat Weight"], t.math("ADD", t.math("ADD", coat, shine), t.math("MULTIPLY", wet, 0.25), clamp=True))
-    p.inputs["Coat Roughness"].default_value = 0.22
+    t.put(p.inputs["Coat Weight"], t.math("ADD", t.math("ADD", coat, shine), t.math("MULTIPLY", wet, 0.30), clamp=True))
+    p.inputs["Coat Roughness"].default_value = 0.28
     for k in ("Emission Strength",):  # the live view's night floor is not wanted in the film
         if not p.inputs[k].links:
             p.inputs[k].default_value = 0.0

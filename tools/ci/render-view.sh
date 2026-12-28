@@ -34,7 +34,7 @@ docker run --rm --cpus=2 --memory=4g -v "$R/src/living:/src:ro" -v "$W:/w" ember
   node export-gltf.mjs --shot '"$shot"' --name '"$shot"' --tape out/opening20 --out /w/glb --gpu swiftshader'
 
 for f in "$@"; do
-  docker run --rm --cpus=2 --memory=4g --env-file tools/render-settings.env -e SHOTS_DIR=$shots_dir \
+  docker run --rm --cpus=2 --memory=7g --env-file tools/render-settings.env -e SHOTS_DIR=$shots_dir \
     --entrypoint blender \
     -v "$W/glb:/glb:ro" -v "$R/sandbox/living:/sandbox/living:ro" \
     -v "$R/sandbox/blender:/sandbox/blender:ro" -v "$R/tools/assets/vehicles:/tools/assets/vehicles:ro" -v "$W:/w" \
