@@ -480,7 +480,12 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
 
   // ---------- one front ----------
+  // What a walker's body meets (camera/solids.js): one smooth box per front, out to where the goods and doors end, instead
+  // of every crate and sash. The drawn pieces themselves are passed through.
+  const shells = [];
   function front(o) {
+    { const deep = Math.abs(o.nz) > 0.5 ? 0.4 : 0.15, hx = Math.abs(o.nz) > 0.5 ? o.len / 2 : 0, hz = Math.abs(o.nz) > 0.5 ? 0 : o.len / 2;
+      shells.push([Math.min(o.x - hx, o.x - hx + o.nx * deep), Math.max(o.x + hx, o.x + hx + o.nx * deep), Math.min(o.z - hz, o.z - hz + o.nz * deep), Math.max(o.z + hz, o.z + hz + o.nz * deep)]); }
     const { x, z, nx, nz, len, h, ground = 'plain', blank = false, blade = null } = o;
     const pos = Math.round(x * 8) * 73856093 ^ Math.round(z * 8) * 19349663 ^ Math.round(nx * 2 + nz) * 83492791;
     r = rngOf(seed ^ pos ^ 0x51ab); D = o.detail ?? 2; W.frame({ x, z, nx, nz }); W.region(o.region || 'a');
@@ -583,5 +588,10 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   // the kit's parts, for places that build their own fronts: call at(...) first, then any part in wall coordinates (u, y, d)
   const at = (x, z, nx, nz, { detail = 2, region = 'a', salt = 0 } = {}) => { W.frame({ x, z, nx, nz }); W.region(region); D = detail; r = rngOf(seed ^ Math.round(x * 97) ^ Math.round(z * 131) ^ salt); };
-  return { front, roof, at, projecting, clothAwning, aircon, plant, balcony, shutter, poster, laundry, pipe, streak, boxSign, materials: M, BOARDS, BLADES, RECT, C, flush: (p, n) => W.flush(p, n) };
+  return { front, roof, at, projecting, clothAwning, aircon, plant, balcony, shutter, poster, laundry, pipe, streak, boxSign, materials: M, BOARDS, BLADES, RECT, C, flush: (p, n) => {
+    const before = new Set(p.children), r = W.flush(p, n);
+    for (const c of p.children) if (!before.has(c)) c.userData.passThrough = true;
+    p.userData.shells = [...(p.userData.shells ?? []), ...shells.splice(0)];
+    return r;
+  } };
 }
