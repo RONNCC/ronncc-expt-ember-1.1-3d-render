@@ -2,6 +2,8 @@
 // and the light of the stall bulbs is baked into the vertices, so a market with ~60 lamps needs no Light objects.
 // Local frames nest: kit.at(x, y, z, ry, fn) runs fn with everything it adds placed in that frame.
 
+import { glowBlend } from './walking.js';
+
 export const SW = 0.15; // pavement top, same as crossing.js
 
 export function rngFor(seed, name) {
@@ -258,7 +260,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     // halos: one Points cloud
     const cloud = (n, size, tex, id) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
-      const m = new THREE.PointsMaterial({ name: `${name}.${id}`, size: 1, map: tex, vertexColors: true, sizeAttenuation: true, ...add });
+      const m = new THREE.PointsMaterial({ name: `${name}.${id}`, size: 1, map: tex, vertexColors: true, sizeAttenuation: true, ...add, ...(id === 'halo' ? glowBlend(THREE) : {}) });
       m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'attribute float size;'); };
       m.customProgramCacheKey = () => 'sized-points';
       const p = new THREE.Points(g, m); p.name = `${name}.${id}`; p.frustumCulled = false; p.renderOrder = 3; group.add(p); return g.attributes;

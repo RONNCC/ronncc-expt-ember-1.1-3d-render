@@ -6,6 +6,8 @@
 // The drops fill a box that wraps round the camera but stand still in the world: walk and they pass you.
 // All of it is a pure function of (seed, t, camera). sandbox/living/rain_fall.py draws the same drops in Blender.
 
+import { WALKING, glowBlend } from '../district/walking.js';
+
 export const FALL = {
   box: [24, 14, 24], drops: 18000,           // m; drops in the box in full rain (the finer ones are the mist)
   lampBox: [6, 5.4, 6], lampDrops: 420, lampCount: 6, // rain lit up under the nearest lamps, seen from further off
@@ -89,12 +91,14 @@ void main() {
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`;
+// (a halo that grows with distance suits the film's long views; a walker looks along rows of lamps, where it would swallow the street)
+const HALO_R = WALKING ? [1.5, 0.018] : FALL.haloR;
 const HALO_VS = `
 attribute vec3 iPos; attribute vec3 iE; uniform float uRain; varying vec2 vUv; varying vec3 vCol; varying float vR;
 void main() {
 	vec3 to = iPos - cameraPosition; float d = length( to );
-	vR = ${FALL.haloR[0].toFixed(2)} + ${FALL.haloR[1].toFixed(3)} * d; vUv = position.xy;
-	vCol = iE * ${FALL.halo.toFixed(4)} * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) );
+	vR = ${HALO_R[0].toFixed(2)} + ${HALO_R[1].toFixed(3)} * d; vUv = position.xy;
+	vCol = iE * ${FALL.halo.toFixed(4)} * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) )' : ''};
 	// drawn nearer and smaller by as much: the lit air reaches towards the eye, so the wall beside a sign must not cut it
 	vec3 r = vec3( viewMatrix[ 0 ][ 0 ], viewMatrix[ 1 ][ 0 ], viewMatrix[ 2 ][ 0 ] ), u = vec3( viewMatrix[ 0 ][ 1 ], viewMatrix[ 1 ][ 1 ], viewMatrix[ 2 ][ 1 ] );
 	gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + ( to + ( r * position.x + u * position.y ) * vR ) * ${FALL.haloPull.toFixed(2)}, 1.0 );
@@ -137,6 +141,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
   const hg = quad(), iPos = new THREE.InstancedBufferAttribute(new Float32Array(FALL.haloCount * 3), 3), iE = new THREE.InstancedBufferAttribute(new Float32Array(FALL.haloCount * 3), 3);
   hg.setAttribute('iPos', iPos); hg.setAttribute('iE', iE);
   const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
+  Object.assign(halos.material, glowBlend(THREE));
   let seen = '';
   const posts = lamps.filter((l) => l.p[1] > 3 && l.e[0] + l.e[1] + l.e[2] > 8);
   return {

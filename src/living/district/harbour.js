@@ -5,6 +5,7 @@
 
 import { buildCity, buildHills, survey } from './city.js';
 import { WALKING } from './walking.js';
+import { walkWater } from './harbour-water-walk.js';
 
 const SW = 0.15;                       // walk surface top (matches crossing sidewalks)
 const BX0 = -40, BX1 = 80;             // promenade x span = crossing bounds
@@ -250,6 +251,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const lamps = city.lights.map(([x, z, , rgb, p]) => { const c = new THREE.Color().setRGB(...rgb.map((v) => v / 255), THREE.SRGBColorSpace); return [x, z, c.r, c.g, c.b, p]; });
   const glitterT = addGlitter(THREE, water.material, lamps);
   water.userData.lamps = lamps.flat();
+  if (WALKING) water.material = walkWater(THREE, { ripple, time: glitterT, shoreZ: SHORE_Z }); // seen from the rail: its own surface
 
   // ---------- ferris wheel on far shore ----------
   const FER = [ferX, 16, SHORE_Z - 2];

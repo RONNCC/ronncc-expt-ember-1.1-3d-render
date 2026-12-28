@@ -8,6 +8,8 @@
 // sits on every pole without touching that file. Halo size and pool opacity fade with
 // distance from the street centre, so far lamps read as dots and near ones as pools.
 
+import { WALKING } from './walking.js';
+
 const SW = 0.15;              // sidewalk top, same as crossing.js
 const POLE_H = 5.05;          // globe centre height on a lamp pole (crossing.js)
 const HALO_R = 1.25;           // m, halo sprite half-size before distance fade
@@ -78,7 +80,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const tex = glowTex(THREE, POOL_STOPS);
   const haloMat = new THREE.SpriteMaterial({
     name: 'lamp.halo', color: 0xffd9a0, map: glowTex(THREE, HALO_STOPS), transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.35, fog: true,
+    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.18 : 0.35, fog: true,
   });
   const poolMat = new THREE.MeshBasicMaterial({
     name: 'lamp.pool', color: 0xffd9a0, map: tex, transparent: true, depthWrite: false,
