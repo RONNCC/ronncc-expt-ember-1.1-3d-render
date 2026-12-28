@@ -50,6 +50,13 @@ if (part === 'keys') {
     if (/^Film/.test(n)) console.log('  moment', await page.evaluate(() => { const c = window.__camera, d = c.getWorldDirection(c.position.clone()), f = window.__fly.film, a = window.__reader.at(f.t ?? 0).get('tram0'), n = (v) => v.map((x) => +x.toFixed(2)).join(); return `t ${f.t?.toFixed(2)} eye ${n(c.position.toArray())} to ${n(d.toArray())} fov ${c.fov.toFixed(0)} tram ${n([...(a?.pos ?? []), ...(a?.quat ?? [])])}`; }));
     if (n === 'Film Tram') want(await page.evaluate(() => { let on = false; window.__scene.traverseVisible((o) => { on ||= o.name === 'tram.windowRider'; }); return on; }), "the tram camera sits beside the film's own passenger");
   }
+  // As close as a visitor zooms: people, a stall, a shop front, a car, the roofs, the back of a block.
+  const CLOSE = { table: [[37, 1.7, 46.3], [40.5, 1, 48.6]], crowd: [[18.5, 1.7, 26.2], [12, 1.35, 30.5]], face: [[14.6, 1.6, 30.4], [12.2, 1.5, 31]], stall: [[46, 1.8, 72.5], [50, 1.1, 75]], shop: [[14, 1.9, 40], [9, 1.7, 45]], car: [[22, 1.5, 33.5], [26, 0.7, 36]], roofs: [[30, 24, 60], [48, 15, 40]], street: [[24.5, 2.2, 24.6], [12, 1.6, 34]], quay: [[20, 1.8, -34], [10, 1.2, -40]] };
+  for (const [n, [pos, look]] of Object.entries(CLOSE)) {
+    await page.evaluate(([pos, look]) => { const f = window.__fly; if (f.bright) f.light(false); f.film.t = f.film.shot = null; f.fly.goto(pos, look, { fov: 50 }); for (let k = 0; k < 30; k++) { window.__fly.time(0.1); f.tick(0.1); } window.__setTime(window.__fly.time(0)); }, [pos, look]);
+    await wait(900); await shoot(`close-${n}`);
+  }
+  await page.evaluate(() => window.__fly.light(true));
   await page.evaluate(() => { [...document.querySelectorAll('#fly button')].find((b) => b.textContent === 'The plaza' || b.textContent === 'Plaza').click(); for (let k = 0; k < 24; k++) window.__fly.tick(0.1); window.__setTime(window.__fly.time(0)); });
   await shoot('99-plaza-bright');
   want(Math.max(...cost) < 400, 'a click finds its point quickly');
