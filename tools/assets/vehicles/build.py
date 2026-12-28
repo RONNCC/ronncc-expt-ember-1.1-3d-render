@@ -348,7 +348,7 @@ def taxi():
         z = S.hit("top", -0.42, 0)[0].z
         o = [rbox((0.16, 0.50, 0.028), (-0.42, 0, z + 0.012), "veh.plastic", 0.01, 1), rbox((0.145, 0.60, 0.135), (-0.42, 0, z + 0.093), "veh.sign", 0.028, 3)]
         for face, d in (("front", 1), ("rear", -1)):
-            o.append(text("TAXI", 0.075, (-0.42 + d * 0.0755, 0, z + 0.092), "veh.signText", face, 0.40, 0.02))
+            o.append(text("TAXI", 0.075, (-0.42 + d * 0.0755, 0, z + 0.092), "veh.signText", face, 0.40, 0.02, res=2))
         o.append(tube([(-1.02, 0.45, z - 0.03), (-1.22, 0.45, z + 0.40)], 0.0035, "veh.steel", 5))  # radio aerial
         # for-hire flag behind the windscreen, meter on the dash, LPG and seat-count marks
         o += [rbox((0.02, 0.13, 0.055), (0.47, 0.34, 1.02), "veh.hire", 0.006, 1), rbox((0.09, 0.17, 0.06), (0.50, 0.02, 1.0), "veh.trim", 0.01, 1),
@@ -570,17 +570,17 @@ def minibus():
     zs = S.hit("top", 2.05, 0)[0].z
     near += [rbox((0.22, 1.24, 0.045), (2.05, 0, zs + 0.005), "veh.plastic", 0.012, 1), rbox((0.18, 1.18, 0.25), (2.05, 0, zs + 0.145), "veh.sign", 0.03, 2)]
     far.append(rbox((0.18, 1.18, 0.25), (2.05, 0, zs + 0.145), "veh.sign", 0.02, 1))
-    near.append(text("MONG KOK", 0.105, (2.1412, -0.02, zs + 0.170), "veh.signText", "front", 0.94, 0.0))
+    near.append(text("MONG KOK", 0.105, (2.1412, -0.02, zs + 0.170), "veh.signText", "front", 0.94, 0.0, res=3))
     near.append(text("16 SEATS   JORDAN ROAD", 0.036, (2.1412, 0, zs + 0.068), "veh.signText", "front", 0.80, 0.01))
     p = S.hit("left", -1.6, 0.86)[0]
     for face, k in (("left", 1), ("right", -1)):
         near.append(text("PUBLIC LIGHT BUS", 0.075, (0.0 if k > 0 else -0.1, k * (p.y + 0.008), 0.80), "veh.text", face, 0.95, 0.0))
     q = S.hit("rear", 0, 1.16)[0]
-    near.append(text("16", 0.13, (S.hit("rear", 0.55, 1.20)[0].x - 0.004, 0.55, 1.205), "veh.signText", "rear", None, 0.02))
+    near.append(text("16", 0.13, (S.hit("rear", 0.55, 1.20)[0].x - 0.004, 0.55, 1.205), "veh.signText", "rear", None, 0.02, res=3))
     # saloon
     zf = 0.78
     for i in range(6):
-        x = 0.62 - i * 0.68
+        x = 0.62 - i * 0.62
         for y, w in ((-0.70, 0.44), (0.22, 0.42), (0.69, 0.42)):
             if i == 0 and y > 0:
                 continue
@@ -591,7 +591,7 @@ def minibus():
     near.append(rbox((0.42, 1.84, 0.24), (2.55, 0, 1.06), "veh.trim", 0.06, 2))
     near.append(rbox((0.14, 0.42, 0.10), (2.42, -0.50, 1.20), "veh.trim", 0.03, 2))
     near.append(rbox((0.004, 0.30, 0.06), (2.349, -0.50, 1.20), "veh.dial", 0, 0))
-    for i, (x, y, sh, hr) in enumerate([(-0.34, 0.69, "veh.coatA", "veh.hair"), (-0.34, -0.70, "veh.coatB", "veh.hair"), (-1.02, 0.22, "veh.coatB", "veh.hair"), (-1.70, -0.70, "veh.coatA", "veh.hairG"), (-1.02, -0.70, "veh.shirt", "veh.hair"), (-2.38, 0.69, "veh.coatB", "veh.hairG")]):
+    for i, (x, y, sh, hr) in enumerate([(-0.25, 0.69, "veh.coatA", "veh.hair"), (-0.25, -0.70, "veh.coatB", "veh.hair"), (-0.87, 0.22, "veh.coatB", "veh.hair"), (-1.49, -0.70, "veh.coatA", "veh.hairG"), (-0.87, -0.70, "veh.shirt", "veh.hair"), (-2.11, 0.69, "veh.coatB", "veh.hairG")]):
         near += person((x + 0.03, y, zf + 0.42), sh, hr, detail=0)
     for y in (-0.38, 0.38):
         near.append(rbox((3.9, 0.10, 0.025), (-0.75, y, 2.455), "veh.cabinlight", 0.008, 1))

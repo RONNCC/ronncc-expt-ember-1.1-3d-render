@@ -159,7 +159,12 @@ def paint(mat, p, roof=False):
     T.put(p.inputs["Base Color"], c)
     shade_sky(mat, T, c, body_light(T))
     T.put(p.inputs["Roughness"], T.ramp(dirt, 0.0, 0.8, 0.30, 0.62))
-    p.inputs["Metallic"].default_value = 0.0
+    if "sedan" in mat.name:  # metallic paint: the flakes mirror the lit street softly, and take less of the flat sky light
+        p.inputs["Metallic"].default_value = 0.6
+        if hemi_node(mat) is not None:
+            hemi_node(mat).inputs["Metallic"].default_value = 0.35
+    else:
+        p.inputs["Metallic"].default_value = 0.0
     near = T.closeness()
     n = T.bump(T.rain(), 0.0022, T.m("MULTIPLY", near, 0.55))
     T.put(p.inputs["Coat Weight"], T.ramp(dirt, 0.1, 0.8, 1.0, 0.25))
@@ -232,7 +237,7 @@ def lamp_glass(mat, p, kind):
     p.inputs["Roughness"].default_value = 0.25
     p.inputs["Coat Weight"].default_value, p.inputs["Coat Roughness"].default_value = 1.0, 0.03
     if kind in ("tail", "brake"):  # filament hot spot: brighter where the prisms gather light
-        T.put(p.inputs["Emission Color"], T.mix(T.ramp(prisms, 0.3, 1.9), (0.30, 0.004, 0.002, 1), (1.0, 0.045, 0.02, 1)))
+        T.put(p.inputs["Emission Color"], T.mix(T.ramp(prisms, 0.3, 1.9), (0.050, 0.0006, 0.0003, 1), (0.26, 0.007, 0.003, 1)))
 
 
 def tyre(mat, p):

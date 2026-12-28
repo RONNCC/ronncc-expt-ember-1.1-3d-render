@@ -434,10 +434,10 @@ def tube(pts, r, mat, seg=6):
     return out
 
 
-def text(s, height, at, mat, facing, width=None, bold=0.0, font=None):
+def text(s, height, at, mat, facing, width=None, bold=0.0, font=None, res=1):
     """Flat lettering, centred at `at`, reading correctly from the side it faces ('front' = +x, 'rear', 'left', 'right')."""
     cu = bpy.data.curves.new("t", "FONT")
-    cu.body, cu.align_x, cu.align_y, cu.resolution_u, cu.offset = s, "CENTER", "CENTER", 1, bold
+    cu.body, cu.align_x, cu.align_y, cu.resolution_u, cu.offset = s, "CENTER", "CENTER", res, bold
     if font:
         cu.font = font
     ob = bpy.data.objects.new("t", cu)

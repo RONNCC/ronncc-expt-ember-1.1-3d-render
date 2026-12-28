@@ -400,7 +400,7 @@ export function createView(THREE, district, meta) {
     taxiRed: { url: './assets/veh-taxi.glb', paint: 0x9c0f14, roof: 0x9a9ea0 },
     minibus: { url: './assets/veh-minibus.glb', paint: 0xcfc5a2, roof: 0x8f1318 },
     sedanGrey: { url: './assets/veh-saloon.glb', paint: 0x2c3136, roof: 0x2c3136 },
-    sedanSilver: { url: './assets/veh-estate.glb', paint: 0x8d9296, roof: 0x8d9296 },
+    sedanSilver: { url: './assets/veh-estate.glb', paint: 0x767c80, roof: 0x767c80 },
     sedanNavy: { url: './assets/veh-saloon.glb', paint: 0x121d38, roof: 0x121d38 },
   };
   const LOD_NEAR = 20; // m x tan(fov / 2): beyond this a car is drawn with its plain far body
