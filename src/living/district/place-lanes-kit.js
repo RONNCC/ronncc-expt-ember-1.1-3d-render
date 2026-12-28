@@ -34,12 +34,12 @@ const drawPlaster = (c, w, h) => {
   const r = rng32(91), px = w / 6.4;
   c.fillStyle = '#d6d2c6'; c.fillRect(0, 0, w, h);
   for (let i = 0; i < 260; i++) blot(c, r() * w, r() * h, 14 + r() * 80, r() < 0.55 ? '112,108,96' : '238,234,222', 0.1);
-  for (let i = 0; i < 700; i++) { const x = r() * w, y = r() * h, l = 6 + r() * 34, a = r() * 3.14; c.strokeStyle = r() < 0.5 ? 'rgba(255,252,240,0.07)' : 'rgba(60,56,48,0.07)'; c.lineWidth = 1 + r() * 2.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
-  for (const [ux, uy, rw, rh] of [[1.3, 5.9, 0.42, 0.17], [4.7, 4.6, 0.2, 0.26]]) { // plaster gone: a chipped edge, a shadow under its lip, grey undercoat, then a little brick
-    const X = ux * px, Y = uy * px, ring = (k, seed) => { const q = rng32(seed); c.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, m = k * (0.72 + 0.34 * q() + 0.12 * Math.sin(a * 3 + seed)); c[i ? 'lineTo' : 'moveTo'](X + Math.cos(a) * rw * px * m, Y + Math.sin(a) * rh * px * m); } c.closePath(); };
-    ring(1.14, 7); c.fillStyle = 'rgba(244,240,228,0.5)'; c.fill(); ring(1.04, 7); c.fillStyle = '#8b857a'; c.fill();
-    c.save(); ring(0.72, 9); c.clip(); c.fillStyle = '#6e675d'; c.fillRect(X - 200, Y - 200, 400, 400);
-    for (let by = Y - 80, n = 0; by < Y + 80; by += 0.075 * px, n++) for (let bx = X - 120 - (n % 2) * 0.115 * px; bx < X + 120; bx += 0.23 * px) { const v = 104 + r() * 26 | 0; c.fillStyle = `rgb(${v + 14},${v - 6},${v - 18})`; c.fillRect(bx + 1, by + 1, 0.23 * px - 2.4, 0.075 * px - 2); }
+  for (let i = 0; i < 700; i++) { const x = r() * w, y = r() * h, l = 6 + r() * 34, a = r() * 3.14; c.strokeStyle = r() < 0.5 ? 'rgba(255,252,240,0.03)' : 'rgba(60,56,48,0.03)'; c.lineWidth = 1 + r() * 2.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
+  for (const [ux, uy, rw, rh] of [[1.3, 3.75, 0.3, 0.17], [4.7, 4.3, 0.16, 0.24]]) { // plaster gone: a chipped edge, a shadow under its lip, grey undercoat, then a little brick
+    const X = ux * px, Y = uy * px, ring = (k, seed) => { const q = rng32(seed); c.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, m = k * (0.84 + 0.1 * q() + 0.16 * Math.sin(a * 3 + seed) + 0.09 * Math.sin(a * 7 + seed * 2)); c[i ? 'lineTo' : 'moveTo'](X + Math.cos(a) * rw * px * m, Y + Math.sin(a) * rh * px * m); } c.closePath(); };
+    ring(1.14, 7); c.fillStyle = 'rgba(244,240,228,0.5)'; c.fill(); ring(1.04, 7); c.fillStyle = '#a69f91'; c.fill();
+    c.save(); ring(0.72, 9); c.clip(); c.fillStyle = '#857d71'; c.fillRect(X - 200, Y - 200, 400, 400);
+    for (let by = Y - 80, n = 0; by < Y + 80; by += 0.075 * px, n++) for (let bx = X - 120 - (n % 2) * 0.115 * px; bx < X + 120; bx += 0.23 * px) { const v = 122 + r() * 22 | 0; c.fillStyle = `rgb(${v + 16},${v - 6},${v - 18})`; c.fillRect(bx + 1, by + 1, 0.23 * px - 2.4, 0.075 * px - 2); }
     c.restore();
   }
   c.strokeStyle = 'rgba(70,64,54,0.28)'; c.lineWidth = 0.8;
@@ -53,9 +53,9 @@ const drawStone = (c, w, h) => {
   for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
     const bw = w / 4, x = i * bw + (j % 2) * bw / 2, v = 140 + r() * 62 | 0;
     c.fillStyle = `rgb(${v},${v - 4},${v - 14})`; c.fillRect(x + 2, j * bh + 2, bw - 4, bh - 4);
-    for (let k = 0; k < 16; k++) { const q = r() < 0.5 ? 40 : 230; c.fillStyle = `rgba(${q},${q},${q - 8},0.12)`; c.fillRect(x + r() * bw, j * bh + r() * bh, 2 + r() * 7, 2 + r() * 4); }
+    for (let k = 0; k < 16; k++) { const q = r() < 0.5 ? 40 : 230; c.fillStyle = `rgba(${q},${q},${q - 8},0.07)`; c.fillRect(x + r() * bw, j * bh + r() * bh, 1 + r() * 3, 1 + r() * 3); }
   }
-  for (let i = 0; i < 34; i++) { const x = r() * w, y = r() * h, l = 40 + r() * 160, g = c.createLinearGradient(0, y, 0, y + l); g.addColorStop(0, 'rgba(26,34,28,0.4)'); g.addColorStop(1, 'rgba(26,34,28,0)'); c.fillStyle = g; c.fillRect(x, y, 3 + r() * 9, l); }
+  for (let i = 0; i < 34; i++) { const x = r() * w, y = r() * h, l = 40 + r() * 160, g = c.createLinearGradient(0, y, 0, y + l); g.addColorStop(0, 'rgba(26,34,28,0)'); g.addColorStop(0.25, 'rgba(26,34,28,0.16)'); g.addColorStop(1, 'rgba(26,34,28,0)'); c.fillStyle = g; const sw = 14 + r() * 40; for (let k = 0; k < 4; k++) c.fillRect(x + k * sw * 0.12, y, sw * (1 - k * 0.24), l); }
 };
 // worn setts, wet: dark joints, pale crowns. Tile = 2 m.
 const drawSetts = (c, w, h) => {
@@ -94,7 +94,7 @@ function sheet(c, x, y, w, h, kind, r) {
     c.fillStyle = '#2a2622'; c.beginPath(); c.moveTo(x + w * 0.14, y + h * 0.44); c.lineTo(x + w * 0.88, y + h * 0.42); c.lineTo(x + w * 0.78, y + h * 0.55); c.lineTo(x + w * 0.2, y + h * 0.55); c.fill(); box(0.3, 0.36, 0.42, 0.075, '#e6dcc0'); box(0.42, 0.24, 0.07, 0.13, '#9a3826'); box(0.56, 0.24, 0.07, 0.13, '#9a3826'); T('海晶輪', 0.5, 0.8, h * 0.13, '#7e2a1c'); box(0.2, 0.91, 0.6, 0.02, '#5a5444');
   } else if (kind % 4 === 2) { // notice in columns
     box(0, 0, 1, 1, '#cdbf9c'); c.strokeStyle = '#7e2a1c'; c.lineWidth = Math.max(1.5, w * 0.025); c.strokeRect(x + w * 0.07, y + h * 0.05, w * 0.86, h * 0.9); [...'大平賣'].forEach((q, i) => T(q, 0.74, 0.2 + i * 0.25, h * 0.19, '#7e2a1c'));
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) if (r() < 0.9) box(0.16 + k * 0.13, 0.12 + i * 0.085, 0.07, 0.055, 'rgba(40,34,28,0.75)');
+    const NOTE = [...'新記菜油香茶米酒大場各國貨票五地日日平安']; for (let k = 0; k < 3; k++) for (let i = 0; i < 8 - k; i++) T(NOTE[(k * 8 + i) % NOTE.length], 0.5 - k * 0.15, 0.17 + i * 0.094, h * 0.07, 'rgba(46,38,30,0.85)');
   } else { // rice wine
     box(0, 0, 1, 1, '#a8482e'); box(0.06, 0.04, 0.88, 0.92, '#d9c48e'); box(0.1, 0.07, 0.8, 0.6, '#8f3a26'); c.fillStyle = '#e9dcae'; c.beginPath(); c.ellipse(x + w * 0.5, y + h * 0.47, w * 0.17, h * 0.17, 0, 0, 7); c.fill(); box(0.44, 0.17, 0.12, 0.16, '#e9dcae'); box(0.42, 0.14, 0.16, 0.05, '#2c4f47'); T('酒', 0.5, 0.48, h * 0.14, '#2a2622'); T('珠記米酒', 0.5, 0.82, w * 0.19, '#7e2a1c');
   }
@@ -118,15 +118,25 @@ export const PICS = {
     c.strokeStyle = '#1c120a'; c.lineWidth = 2; c.beginPath(); c.moveTo(w * 0.56, 0); c.lineTo(w * 0.56, h * 0.1); c.stroke();
     blot(c, w * 0.56, h * 0.13, w * 0.42, '255,240,200', 0.95); blot(c, w * 0.56, h * 0.13, 12, '255,255,245', 1);
   },
+  // goods on lit shelves: jars, tins, bottles and wrapped boxes, each round or square with its own light side, shadow and label
   shelves: (tone) => (c, w, h) => {
-    const r = rng32(tone), g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#e8b878'); g.addColorStop(1, '#7a5430'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    const rows = 5, sh = h / rows, cols = ['#7a3b28', '#2f5a48', '#d8c8a0', '#3a4a6a', '#b58a3a', '#efe4c8', '#5a4030'];
+    const r = rng32(tone), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a87a44'); g.addColorStop(1, '#4a3019'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const rows = 4, sh = h / rows, INK = ['#6e3022', '#2a4c40', '#b9a271', '#37455c', '#8e6a2e', '#5a3f2c', '#7b7d6a'];
+    const solid = (x, y, bw, bh, col, round) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, bw, bh, round); c.fill(); const s = c.createLinearGradient(x, 0, x + bw, 0); s.addColorStop(0, 'rgba(255,226,170,0.28)'); s.addColorStop(0.35, 'rgba(255,226,170,0.05)'); s.addColorStop(1, 'rgba(12,8,4,0.5)'); c.fillStyle = s; c.beginPath(); c.roundRect(x, y, bw, bh, round); c.fill(); };
     for (let k = 0; k < rows; k++) {
-      const y = (k + 1) * sh - 6;
-      for (let x = 4; x < w - 8;) { const bw = 8 + r() * 20, bh = sh * (0.4 + r() * 0.45); c.fillStyle = cols[r() * 7 | 0]; c.fillRect(x, y - bh, bw, bh); c.fillStyle = 'rgba(255,244,214,0.45)'; c.fillRect(x + 2, y - bh * 0.7, bw - 4, bh * 0.25); x += bw + 2 + r() * 4; }
-      c.fillStyle = '#3a2616'; c.fillRect(0, y, w, 6); c.fillStyle = 'rgba(20,10,4,0.35)'; c.fillRect(0, y + 6, w, 10);
+      const y = (k + 1) * sh - 5, s = c.createLinearGradient(0, y - sh, 0, y); s.addColorStop(0, 'rgba(16,9,4,0.6)'); s.addColorStop(0.35, 'rgba(16,9,4,0.08)'); s.addColorStop(1, 'rgba(16,9,4,0.3)'); c.fillStyle = s; c.fillRect(0, y - sh, w, sh);
+      for (let x = 3; x < w - 9;) {
+        const kind = r(), n = 1 + (r() * 3 | 0), col = INK[r() * 7 | 0], bh = sh * (0.42 + r() * 0.34), bw = kind < 0.3 ? 9 + r() * 4 : kind < 0.65 ? 13 + r() * 8 : 16 + r() * 14;
+        for (let q = 0; q < n && x < w - bw; q++, x += bw + 1.5) {
+          if (kind < 0.3) { solid(x, y - bh * 0.68, bw, bh * 0.68, ['#26402e', '#5a3416', '#3c4a48'][n - 1], 2); solid(x + bw * 0.33, y - bh, bw * 0.34, bh * 0.36, '#2a2a20', 1); c.fillStyle = 'rgba(214,198,150,0.75)'; c.fillRect(x + 1, y - bh * 0.45, bw - 2, bh * 0.24); }
+          else if (kind < 0.65) { solid(x, y - bh * 0.8, bw, bh * 0.8, n > 1 ? col : '#9c8a62', 3); solid(x + 1, y - bh * 0.9, bw - 2, bh * 0.13, '#6b2a1c', 1.5); c.fillStyle = 'rgba(224,208,162,0.6)'; c.beginPath(); c.ellipse(x + bw / 2, y - bh * 0.4, bw * 0.27, bh * 0.15, 0, 0, 7); c.fill(); }
+          else { solid(x, y - bh, bw, bh, col, 0.5); c.strokeStyle = 'rgba(226,206,150,0.45)'; c.lineWidth = 1; c.strokeRect(x + 3, y - bh + 4, bw - 6, bh - 8); }
+        }
+        x += 2 + r() * 7;
+      }
+      c.fillStyle = '#2b1b0e'; c.fillRect(0, y, w, 5); c.fillStyle = 'rgba(255,214,150,0.25)'; c.fillRect(0, y, w, 1);
     }
+    const v = c.createRadialGradient(w / 2, h * 0.3, w * 0.2, w / 2, h * 0.45, w * 0.85); v.addColorStop(0, 'rgba(255,206,130,0.16)'); v.addColorStop(1, 'rgba(10,6,3,0.55)'); c.fillStyle = v; c.fillRect(0, 0, w, h);
   },
   drawers: (c, w, h) => {
     c.fillStyle = '#5a3a20'; c.fillRect(0, 0, w, h);
@@ -170,22 +180,23 @@ export const PICS = {
     for (let i = 1; i < 16; i++) { const s = 1 / (1 + i * 0.6); for (const e of [-1, 1]) { const x = vx + e * w * 0.2 * s, y = vy - vy * 0.92 * s; blot(c, x, y, 46 * s + 4, '255,196,110', 0.9); c.fillStyle = '#fff0cc'; c.fillRect(x - 9 * s, y - 2 * s, 18 * s, 4 * s + 1); blot(c, x, vy + (h - vy) * s * 0.9, 34 * s + 3, '255,180,90', 0.35); } }
     for (const [x, col] of [[-0.05, '255,60,40'], [-0.035, '255,60,40'], [0.07, '255,250,220'], [0.09, '255,250,220']]) blot(c, vx + w * x, vy + 10, 9, col, 1);
   },
-  // the street carrying on past the arch: two house fronts closing on a point, signs and lamps in the wet haze
+  // the street carrying on past the arch: house fronts closing on a point and sinking into wet haze, small lamps, wet road
   street: (c, w, h) => {
     const vx = w * 0.55, vy = h * 0.66, r = rng32(77), g = c.createLinearGradient(0, 0, 0, vy);
-    g.addColorStop(0, '#131d23'); g.addColorStop(1, '#46544f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    for (const e of [-1, 1]) for (let i = 9; i >= 0; i--) {
-      const s0 = 1 / (1 + i * 0.42), s1 = 1 / (1.42 + i * 0.42), W2 = e < 0 ? vx : w - vx, x0 = vx + e * W2 * s0, x1 = vx + e * W2 * s1, hh = 0.8 + r() * 0.5, d = Math.min(1, i / 9);
-      const v = (a, b) => a + (b - a) * d | 0;
-      c.fillStyle = `rgb(${v(26, 62)},${v(27, 74)},${v(26, 74)})`; c.beginPath(); c.moveTo(x0, vy + (h - vy) * s0 * 0.86); c.lineTo(x0, vy - vy * hh * s0); c.lineTo(x1, vy - vy * hh * s1); c.lineTo(x1, vy + (h - vy) * s1 * 0.86); c.fill();
-      const q = (u, k) => [x0 + (x1 - x0) * u, vy - vy * k * (s0 + (s1 - s0) * u)];
-      for (let f = 0; f < 5; f++) for (let k = 0; k < 3; k++) if (r() < 0.5) { const [ax, ay] = q(0.12 + k * 0.3, 0.22 + f * 0.13), [bx, by] = q(0.3 + k * 0.3, 0.29 + f * 0.13); c.fillStyle = r() < 0.7 ? 'rgba(232,196,130,0.75)' : 'rgba(150,190,196,0.5)'; c.fillRect(Math.min(ax, bx), by, Math.abs(bx - ax), Math.max(1, ay - by)); }
-      const [gx, gy] = q(0.5, 0.02); blot(c, gx, gy, 70 * s0, '255,180,100', 0.7);
-      if (i % 2) { const [nx, ny] = q(0.4, 0.42); const col = ['255,90,70', '90,240,190', '250,205,110'][i % 3]; c.fillStyle = `rgb(${col})`; c.fillRect(nx - 8 * s0, ny - 40 * s0, 16 * s0, 80 * s0); blot(c, nx, ny, 80 * s0, col, 0.4); }
+    g.addColorStop(0, '#0f181e'); g.addColorStop(1, '#3a4542'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (const e of [-1, 1]) for (let i = 11; i >= 0; i--) {
+      const s0 = 1 / (1 + i * 0.36), s1 = 1 / (1.36 + i * 0.36), W2 = e < 0 ? vx : w - vx, x0 = vx + e * W2 * s0, x1 = vx + e * W2 * s1, hh = 1.0 + r() * 0.55, d = Math.min(1, i / 10), v = (a, b) => a + (b - a) * d | 0;
+      const f = c.createLinearGradient(0, vy - vy * s0, 0, vy + 10); f.addColorStop(0, `rgb(${v(12, 44)},${v(16, 54)},${v(18, 56)})`); f.addColorStop(0.75, `rgb(${v(20, 58)},${v(22, 64)},${v(22, 62)})`); f.addColorStop(1, `rgb(${v(58, 84)},${v(44, 76)},${v(28, 60)})`);
+      c.fillStyle = f; c.beginPath(); c.moveTo(x0, vy + (h - vy) * s0 * 0.8); c.lineTo(x0, vy - vy * hh * s0); c.lineTo(x1, vy - vy * hh * s1); c.lineTo(x1, vy + (h - vy) * s1 * 0.8); c.fill();
+      const q = (u, k) => { const s = 1 / (1 + (i + u) * 0.36); return [vx + e * W2 * s, vy - vy * k * s]; }, quad = (u0, u1, k0, k1, col) => { const a = q(u0, k0), b = q(u1, k0), m = q(u1, k1), n = q(u0, k1); c.fillStyle = col; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.lineTo(...m); c.lineTo(...n); c.fill(); };
+      for (let y = 0; y < 5; y++) for (let k = 0; k < 4; k++) { const lit = r(); quad(0.1 + k * 0.22, 0.24 + k * 0.22, 0.24 + y * 0.17, 0.34 + y * 0.17, lit < 0.3 ? `rgba(222,178,106,${0.7 - 0.4 * d})` : lit < 0.38 ? `rgba(130,168,170,${0.45 - 0.2 * d})` : 'rgba(6,10,12,0.4)'); }
+      quad(0.04, 0.96, -0.1, 0.11, `rgba(226,170,96,${0.5 - 0.2 * d})`); quad(0.04, 0.96, 0.11, 0.15, 'rgba(14,14,12,0.8)');
+      if (i % 3 === 1) { const [nx, ny] = q(0.4, 0.4), col = ['255,96,70', '92,214,176', '240,190,96'][(i / 3 | 0) % 3]; c.fillStyle = `rgba(${col},0.85)`; c.fillRect(nx - e * 9 * s0 - 3 * s0, ny - 26 * s0, 7 * s0, 56 * s0); blot(c, nx - e * 6 * s0, ny, 46 * s0, col, 0.22); }
     }
-    c.fillStyle = '#161c1f'; c.beginPath(); c.moveTo(-w, h); c.lineTo(vx - 5, vy + 3); c.lineTo(vx + 5, vy + 3); c.lineTo(w * 2, h); c.fill();
-    for (let i = 1; i < 12; i++) { const s = 1 / (1 + i * 0.55); for (const e of [-1, 1]) { blot(c, vx + e * w * 0.3 * s, vy - vy * 0.62 * s, 30 * s + 3, '255,206,130', 0.95); blot(c, vx + e * w * 0.3 * s, vy + (h - vy) * 0.7 * s, 44 * s + 3, '255,180,100', 0.3); } }
-    blot(c, vx, vy, w * 0.14, '190,170,130', 0.5);
+    const road = c.createLinearGradient(0, vy, 0, h); road.addColorStop(0, '#59594e'); road.addColorStop(0.25, '#23292a'); road.addColorStop(1, '#11171a'); c.fillStyle = road; c.beginPath(); c.moveTo(-w * 0.5, h); c.lineTo(vx - 4, vy + 2); c.lineTo(vx + 4, vy + 2); c.lineTo(w * 1.5, h); c.fill();
+    for (let i = 1; i < 7; i++) { const s = 1 / (1 + i * 0.75); for (const e of [-1, 1]) { const x = vx + e * w * 0.27 * s, y = vy - vy * 0.6 * s; c.strokeStyle = 'rgba(10,12,12,0.8)'; c.lineWidth = Math.max(1, 4 * s); c.beginPath(); c.moveTo(x, y); c.lineTo(x, vy + (h - vy) * s * 0.5); c.stroke(); blot(c, x, y, 26 * s + 2, '255,214,146', 0.5); c.fillStyle = '#ffe9be'; c.beginPath(); c.arc(x, y, 4.5 * s + 0.8, 0, 7); c.fill();
+      const l = c.createLinearGradient(0, vy + (h - vy) * s * 0.5, 0, vy + (h - vy) * s * 0.95); l.addColorStop(0, 'rgba(255,190,110,0)'); l.addColorStop(0.5, 'rgba(255,190,110,0.3)'); l.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = l; c.fillRect(x - 5 * s, vy + (h - vy) * s * 0.5, 10 * s, (h - vy) * s * 0.45); } }
+    blot(c, vx, vy - 6, w * 0.2, '150,142,116', 0.5);
   },
   stripes: (c, w, h) => { c.fillStyle = '#e8e4d8'; c.fillRect(0, 0, w, h); for (let i = -2; i < 8; i++) { c.fillStyle = i % 2 ? '#9a2f28' : '#2f5a78'; c.beginPath(); c.moveTo(0, i * h / 6); c.lineTo(w, i * h / 6 - h / 6); c.lineTo(w, i * h / 6 - h / 6 + h / 13); c.lineTo(0, i * h / 6 + h / 13); c.fill(); } },
   chevron: (c, w, h) => { c.fillStyle = '#d8d0b8'; c.fillRect(0, 0, w, h); c.fillStyle = '#8c2a20'; for (let i = -1; i < 9; i += 2) { c.beginPath(); c.moveTo(i * w / 8, h); c.lineTo((i + 1) * w / 8, h); c.lineTo((i + 2) * w / 8, 0); c.lineTo((i + 1) * w / 8, 0); c.fill(); } },
@@ -211,6 +222,13 @@ const latinText = (text, fg, bg) => (c, w, h) => {
 export const NOISE = `float vh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vh(i), vh(i + vec2(1.0, 0.0)), f.x), mix(vh(i + vec2(0.0, 1.0)), vh(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 
+// what years of rain do to a wall: slow changes of tone, runs under the eaves, damp and green at the foot. Needs vWp and NOISE.
+export const WEATHER_WALL = `{ vec2 q = vec2(vWp.x + vWp.z, vWp.y); float big = vn(q * vec2(0.55, 0.4) + 3.0), mid = vn(q * vec2(2.1, 1.3)), fine = vn(q * 9.0);
+  float foot = 1.0 - smoothstep(0.0, 0.55 + 1.3 * big, vWp.y - 0.12 + 0.3 * (mid - 0.5) + 0.14 * (fine - 0.5));
+  float lo = vn(vec2(q.x * 2.9, q.y * 0.16)), hi = vn(vec2(q.x * 13.0 + 5.0, q.y * 0.35)), run = smoothstep(0.45, 0.85, lo * 0.65 + hi * 0.35) * (0.5 + 0.5 * mid);
+  diffuseColor.rgb *= 0.72 + 0.46 * big + 0.12 * (mid - 0.5) + 0.06 * (fine - 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.41, 0.36), run * 0.85);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.25, 0.3, 0.23), foot * (0.75 + 0.25 * fine)); }`;
+
 // ---------- the kit ----------
 export function makeKit(THREE, seed) {
   const rnd = rng32(seed);
@@ -235,11 +253,7 @@ export function makeKit(THREE, seed) {
       inner(s);
       s.vertexShader = s.vertexShader.replace('varying vec3 vLit;', 'varying vec3 vLit;\nvarying vec3 vWp;').replace('vLit = lit;', 'vLit = lit;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('varying vec3 vLit;', `varying vec3 vLit;\nvarying vec3 vWp;\n${NOISE}`).replace('#include <map_fragment>', '#include <map_fragment>\n' + (kind === 'wall' ? `
-        { vec2 q = vec2(vWp.x + vWp.z, vWp.y); float big = vn(q * vec2(0.55, 0.4) + 3.0), mid = vn(q * vec2(2.1, 1.3)), fine = vn(q * 9.0);
-          float foot = 1.0 - smoothstep(0.0, 0.5 + 1.1 * big, vWp.y - 0.12 + 0.22 * (mid - 0.5) + 0.1 * (fine - 0.5));
-          float run = smoothstep(0.62, 0.95, vn(vec2(q.x * 3.7, q.y * 0.22))) * (0.35 + 0.65 * vn(vec2(q.x * 15.0, q.y * 0.6)));
-          diffuseColor.rgb *= 0.8 + 0.36 * big; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.52, 0.53, 0.47), run * 0.75);
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.27, 0.31, 0.25), foot * (0.75 + 0.25 * fine)); }` : ''));
+${WEATHER_WALL}` : ''));
       if (kind === 'ground') s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         { float w = smoothstep(0.56, 0.7, vn(vWp.xz * vec2(1.1, 0.8)) * 0.75 + vn(vWp.xz * 3.1) * 0.25); roughnessFactor = mix(roughnessFactor, 0.16, w); diffuseColor.rgb *= mix(1.0, 0.5, w); }`);
     };
@@ -486,12 +500,12 @@ export function streakMesh(THREE, rows) {
       float a = D * k / (k + h * 1.9), b = D * k / (k + h * 0.45); // the mirror point, smeared along the line of sight
       float s = mix(a, b, corner.y * 0.5 + 0.5), graze = k / length(vec2(k, s));
       vec3 p = vec3(e.x + u.x * s, G, e.z + u.y * s) + vec3(-u.y, 0.0, u.x) * corner.x * wide * (0.35 + 0.65 * s / D);
-      vC = corner; vP = p; vT = tint * low * (0.22 + 0.78 * pow(1.0 - graze, 1.5)) * (1.0 - smoothstep(24.0, 48.0, D));
+      vC = corner; vP = p; vT = tint * low * smoothstep(1.2, 3.2, s) * (0.12 + 0.88 * pow(1.0 - graze, 1.3)) * (1.0 - smoothstep(24.0, 48.0, D));
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, `
     varying vec2 vC; varying vec3 vT; varying vec3 vP;
     ${NOISE}
     void main() { float r = vn(vP.xz * 9.0) * 0.55 + vn(vP.xz * 23.0) * 0.45, x = vC.x + (r - 0.5) * 1.1;
-      float wet = smoothstep(0.25, 0.65, r) * (0.3 + 0.7 * smoothstep(0.25, 0.7, vn(vP.xz * 0.9 + 7.0)));
+      float wet = smoothstep(0.18, 0.72, r) * (0.3 + 0.7 * smoothstep(0.25, 0.7, vn(vP.xz * 0.9 + 7.0)));
       float a = exp(-5.0 * x * x) * (1.0 - smoothstep(0.75, 1.0, abs(vC.x))) * smoothstep(-1.0, -0.2, vC.y) * (1.0 - smoothstep(0.2, 1.0, vC.y));
       vec3 c = vT * a * wet * 1.5; gl_FragColor = vec4(c / (1.0 + 0.45 * max(c.r, max(c.g, c.b))), 1.0); ${OUT} }`));
   m.name = 'streaks'; m.renderOrder = 3; return m;
