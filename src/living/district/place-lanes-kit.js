@@ -373,7 +373,7 @@ function bake(b, lamps, twoSided) {
 
 // Shelf-packed canvas shared by every sign and picture; repainted once the sign font has arrived.
 function makeAtlas(THREE) {
-  const W = 4096, H = 2048, cells = new Map(), rows = [];
+  const W = 4096, H = 2048, cells = new Map(), rows = [{ x: 0, y: 0, h: 480 }, { x: 0, y: 488, h: 360 }]; // tall shelves first: blade signs and doors
   if (HEADLESS) return { tex: null, cell: () => null, done() {}, cells };
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv);
@@ -385,7 +385,7 @@ function makeAtlas(THREE) {
       let k = cells.get(id);
       if (!k) {
         let r = rows.find((q) => q.h >= h && q.h < h * 1.3 + 8 && q.x + w + 8 <= W); // first shelf of about the right height
-        if (!r) { const y = rows.reduce((m, q) => m + q.h + 8, 0); if (y + h + 8 > H) { console.warn('lanes atlas full', id); return [0, 0, 0.001, 0.001]; } rows.push(r = { x: 0, y, h }); }
+        if (!r) { const y = rows.reduce((m, q) => m + q.h + 8, 0); if (y + h + 8 > H) r = rows.find((q) => q.h >= h && q.x + w + 8 <= W); else rows.push(r = { x: 0, y, h }); if (!r) { console.warn('lanes atlas full', id); return [0, 0, 0.001, 0.001]; } }
         k = { x: r.x + 4, y: r.y + 4, w, h, draw }; cells.set(id, k); r.x += w + 8;
       }
       return [(k.x + 1) / W, 1 - (k.y + k.h - 1) / H, (k.x + k.w - 1) / W, 1 - (k.y + 1) / H];
