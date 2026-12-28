@@ -57,7 +57,7 @@ FLOORS = ("ped_*", "colormap*", "veh*paint*", "veh*body*")
 RIG = {
     "cap": 40, "cars": 7, "gain": 1.6, "headlamp": 220.0, "tail": 7.0,
     "sky": 0.8, "skyTint": [0.55, 1.0, 1.25], "occlusion": 1.6, "occlusionDistance": 2.2, "occlusionSamples": 3,
-    "moon": 0.35, "clamp": 1.5, "share": 0.95, "soft": 0.75, "shine": 0.15, "minimum": 0.004,
+    "moon": 0.35, "clamp": 1.5, "share": 0.95, "soft": 0.75, "shine": 0.15, "minimum": 0.004, "needed": 0.3,
 }
 
 
@@ -487,7 +487,7 @@ def apply(cfg, scene):
         if sofar > rig["share"] * total and len(keep) >= 8:
             break
     ranked = [x for x in keep if x[2]["kind"] != "lens" or x[0] > 0.02 * total]
-    if not ranked:
+    if not ranked or ranked[0][0] < rig["needed"]:  # e.g. the harbour: the street is there, but far behind the picture
         scene.frame_set(here)
         return None
     kinds = {}
