@@ -49,45 +49,51 @@ export function drawMap(ctx, k, shape) {
     ctx.save(); ctx.translate(x, y); ctx.scale(1, sq); ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.restore();
   };
-  // a polyline drawn by an unsteady hand: resampled, nudged, and pressed unevenly
-  const stroke = (pts, width, color, jit = 1.2, vary = 0.44) => {
-    ctx.strokeStyle = color;
-    let prev = null;
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-      const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 7));
-      for (let j = prev ? 1 : 0; j <= n; j++) {
-        const q = [ax + (bx - ax) * j / n + (rnd() - 0.5) * jit, ay + (by - ay) * j / n + (rnd() - 0.5) * jit];
-        if (prev) {
-          ctx.lineWidth = width * (1 - vary / 2 + rnd() * vary);
-          ctx.beginPath(); ctx.moveTo(...prev); ctx.lineTo(...q); ctx.stroke();
-        }
-        prev = q;
-      }
-    }
+  // slow noise along a line, -0.5..0.5
+  const drift = (scale) => {
+    const v = Array.from({ length: 64 }, () => rnd() - 0.5);
+    return (s) => { const t = s / scale, i = Math.floor(t), u = (t - i) * (t - i) * (3 - 2 * (t - i)); return v[i & 63] * (1 - u) + v[(i + 1) & 63] * u; };
   };
-  // pencil: two light passes that do not quite agree, pressed unevenly and lifted now and then
-  const pencil = (pts, width, rgb, alpha = 0.7, jit = 1.6) => {
-    for (let pass = 0; pass < 2; pass++) {
-      const ox = (rnd() - 0.5) * jit * pass * 2, oy = (rnd() - 0.5) * jit * pass * 2;
-      let prev = null, press = 0.8;
-      for (let i = 1; i < pts.length; i++) {
-        const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-        const len = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(len / 6));
-        const bow = (rnd() - 0.5) * Math.min(5, len * 0.07), nx = -(by - ay) / (len || 1), ny = (bx - ax) / (len || 1);
-        for (let j = prev ? 1 : 0; j <= n; j++) {
-          const u = j / n, b = Math.sin(u * Math.PI) * bow;
-          const q = [ax + (bx - ax) * u + nx * b + ox + (rnd() - 0.5) * jit * 0.6, ay + (by - ay) * u + ny * b + oy + (rnd() - 0.5) * jit * 0.6];
-          if (prev && rnd() > (pass ? 0.3 : 0.04)) {
-            press = Math.max(0.35, Math.min(1, press + (rnd() - 0.5) * 0.4));
-            ctx.strokeStyle = `rgba(${rgb},${alpha * press * (pass ? 0.6 : 1)})`;
-            ctx.lineWidth = width * (0.6 + press * 0.55);
-            ctx.beginPath(); ctx.moveTo(...prev); ctx.lineTo(...q); ctx.stroke();
-          }
-          prev = q;
-        }
+  // one movement of the hand: a smooth curve through the points, wavering slowly, its width and weight swelling and thinning
+  // with the pressure. Filled as a single shape, so that no joints show.
+  const stroke = (pts, width, color, jit = 1.2, vary = 0.44, sharp = false) => {
+    const line = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const b = pts[i], c = pts[i + 1], a = sharp ? b : pts[i - 1] || b, d = sharp ? c : pts[i + 2] || c;
+      const n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 1.6));
+      for (let j = i ? 1 : 0; j <= n; j++) {
+        const t = j / n;
+        line.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)));
       }
     }
+    if (line.length < 2) return;
+    const wx = drift(11), wy = drift(11), press = drift(17), L = [], R = [];
+    let len = 0;
+    const q = line.map((p, i) => { if (i) len += Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]); return [p[0] + wx(len) * jit, p[1] + wy(len) * jit, len]; });
+    q.forEach((p, i) => {
+      const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+      const ends = Math.min(1, 0.7 + p[2] / 14, 0.55 + (len - p[2]) / 14);
+      const w = width / 2 * ends * (1 + press(p[2]) * vary * 1.7);
+      L.push([p[0] - dy / l * w, p[1] + dx / l * w]); R.push([p[0] + dy / l * w, p[1] - dx / l * w]);
+    });
+    const a = q[0], b = q[q.length - 1];
+    const g = ctx.createLinearGradient(a[0], a[1], b[0] + 0.01, b[1] + 0.01), was = ctx.globalAlpha;
+    for (let i = 0; i <= 4; i++) {
+      ctx.globalAlpha = was * (0.72 + rnd() * 0.28); ctx.fillStyle = color;                  // let the canvas parse the colour
+      const m = /^rgba\(([^)]*),([^,)]*)\)$/.exec(color);
+      const rgb = m ? m[1] : [1, 3, 5].map((k) => parseInt(color.slice(k, k + 2), 16)).join(',');
+      g.addColorStop(i / 4, `rgba(${rgb},${(m ? +m[2] : 1) * ctx.globalAlpha})`);
+    }
+    ctx.globalAlpha = was; ctx.fillStyle = g;
+    ctx.beginPath();
+    L.concat(R.reverse()).forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+    ctx.closePath(); ctx.fill();
+    for (const [p, w] of [[a, 0.33], [b, 0.26]]) { ctx.beginPath(); ctx.arc(p[0], p[1], width * w, 0, 7); ctx.fill(); }
+  };
+  // pencil: two light passes that do not quite agree
+  const pencil = (pts, width, rgb, alpha = 0.7, jit = 1.6) => {
+    stroke(pts, width * 1.15, `rgba(${rgb},${Math.min(1, alpha * 1.25)})`, jit * 0.7, 0.55);
+    stroke(pts.map(([x, y]) => [x + (rnd() - 0.5) * jit, y + (rnd() - 0.5) * jit]), width * 0.6, `rgba(${rgb},${alpha * 0.45})`, jit * 1.4, 0.9);
   };
   const poly = (pts, color) => { ctx.fillStyle = color; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill(); };
   // crayon: short hatching strokes clipped to a shape
@@ -110,7 +116,7 @@ export function drawMap(ctx, k, shape) {
   ctx.fillStyle = '#d8d3c4'; ctx.fillRect(PAGE.x0, PAGE.y0, PAGE.w, PAGE.h);
   for (let i = 0; i < 260; i++) blot(rnd() * 1280, rnd() * 660 - 20, 30 + rnd() * 90, rnd() < 0.6 ? '128,112,76' : '236,230,210', 0.05 + rnd() * 0.1, 0.4 + rnd() * 0.6);
   for (let i = 0; i < 9000; i++) {
-    ctx.fillStyle = rnd() < 0.6 ? `rgba(96,84,58,${0.08 + rnd() * 0.22})` : `rgba(248,244,228,${0.1 + rnd() * 0.25})`;
+    ctx.fillStyle = rnd() < 0.6 ? `rgba(96,84,58,${0.05 + rnd() * 0.13})` : `rgba(248,244,228,${0.06 + rnd() * 0.14})`;
     ctx.fillRect(rnd() * 1280, rnd() * 660 - 20, 0.6 + rnd() * 1.8, 0.6 + rnd() * 1.4);
   }
   for (const path of [shape.TOP, shape.RIGHT, shape.BOTTOM, shape.LEFT]) {
@@ -119,69 +125,83 @@ export function drawMap(ctx, k, shape) {
       const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 14));
       for (let j = 0; j < n; j++) {
         const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n;
-        blot(x, y, 34 + rnd() * 40, '104,86,54', 0.09 + rnd() * 0.1);
+        blot(x, y, 24 + rnd() * 44, '104,86,54', 0.04 + rnd() * 0.08);
         if (rnd() < 0.3) blot(x + (rnd() - 0.5) * 24, y + (rnd() - 0.5) * 24, 6 + rnd() * 12, '86,66,40', 0.16 + rnd() * 0.2);
       }
     }
   }
-  // folds: a soft shade on one side of each crease, a thin worn line on the fold itself
-  const line = (path, dx, dy, width, color) => {
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
-    path.forEach(([x, y], i) => (i ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy))); ctx.stroke();
-  };
-  for (const [path, h] of shape.CREASES) {
-    const side = h > 0 ? 1 : -1;
-    for (const [w, off, a] of [[34, 12, 0.036], [20, 7, 0.052], [9, 3.5, 0.078]]) line(path, off * side, off * 0.8, w, `rgba(104,96,76,${a})`);
-    line(path, -5 * side, -4, 10, 'rgba(246,242,228,0.10)');
+  // cloudy stains: water and fingers, each a cluster of soft patches with a darker tide line in places
+  for (const [x, y, r, a] of [[130, 120, 90, 0.07], [330, 545, 120, 0.05], [760, 90, 110, 0.05], [1120, 220, 100, 0.08], [1080, 560, 130, 0.08], [700, 590, 80, 0.05], [90, 470, 70, 0.09], [520, 420, 150, 0.035]]) {
+    for (let i = 0; i < 26; i++) blot(x + (rnd() - 0.5) * r * 1.6, y + (rnd() - 0.5) * r, r * (0.15 + rnd() * 0.45), '116,96,62', a * (0.4 + rnd()), 0.5 + rnd() * 0.5);
+    for (let i = 0; i < 40; i++) { const t = rnd() * 6.283; blot(x + Math.cos(t) * r * (0.75 + 0.1 * Math.sin(t * 5)), y + Math.sin(t) * r * 0.55, 3 + rnd() * 6, '112,90,56', a * 0.9 * rnd()); }
+  }
+  // the torn edge: brown, with pale fibres standing out of it
+  for (const path of [shape.TOP, shape.RIGHT, shape.BOTTOM, shape.LEFT]) {
     for (let i = 1; i < path.length; i++) {
-      const [ax, ay] = path[i - 1], [bx, by] = path[i];
-      for (let u = 0; u < 1; u += 0.14) {
-        line([[ax + (bx - ax) * u, ay + (by - ay) * u], [ax + (bx - ax) * (u + 0.14), ay + (by - ay) * (u + 0.14)]],
-          0, 0, 1 + rnd() * 1.4, `rgba(250,247,234,${0.08 + rnd() * 0.3})`);
-        if (rnd() < 0.3) blot(ax + (bx - ax) * u, ay + (by - ay) * u, 4 + rnd() * 9, '110,92,60', 0.08 + rnd() * 0.14);
+      const [ax, ay] = path[i - 1], [bx, by] = path[i], len = Math.hypot(bx - ax, by - ay);
+      for (let u = 0; u < len; u += 1.6) {
+        const x = ax + (bx - ax) * u / len, y = ay + (by - ay) * u / len;
+        if (rnd() < 0.07) blot(x + (rnd() - 0.5) * 10, y + (rnd() - 0.5) * 10, 2 + rnd() * 9, '70,52,30', 0.1 + rnd() * 0.3);
+        ctx.fillStyle = rnd() < 0.55 ? `rgba(240,232,212,${0.3 + rnd() * 0.5})` : `rgba(80,62,40,${0.2 + rnd() * 0.4})`;
+        ctx.fillRect(x + (rnd() - 0.5) * 6, y + (rnd() - 0.5) * 6, 0.6 + rnd() * 1.6, 0.6 + rnd() * 1.6);
       }
     }
   }
 
-  // the sea: pale blue scribbles, the coast, and a little river mouth
-  for (let i = 0; i < 26; i++) blot(100 + rnd() * 220, 250 + rnd() * 200, 40 + rnd() * 60, '122,142,150', 0.1, 0.45);
-  for (let i = 0; i < 230; i++) {
-    const x = 66 + rnd() * 240, y = 224 + rnd() * 240;
-    stroke([[x, y], [x + 22 + rnd() * 48, y + (rnd() - 0.5) * 6]], 3 + rnd() * 4, `rgba(112,142,158,${0.07 + rnd() * 0.14})`, 2);
+  // everything the child drew goes on a layer of its own, so that the tooth of the paper can be taken out of it afterwards
+  const sheet = ctx, layer = document.createElement('canvas');
+  layer.width = sheet.canvas.width; layer.height = sheet.canvas.height;
+  ctx = layer.getContext('2d');
+  ctx.setTransform(k, 0, 0, k, -PAGE.x0 * k, -PAGE.y0 * k);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+  // the sea: a grey-teal wash smeared about with the side of the hand, and a few wavy lines over it
+  for (let i = 0; i < 70; i++) blot(70 + rnd() * 250 - (rnd() < 0.3 ? 20 : 0), 240 + rnd() * 190, 18 + rnd() * 46, '108,138,142', 0.05 + rnd() * 0.08, 0.3 + rnd() * 0.3);
+  for (let i = 0; i < 170; i++) {
+    const x = 56 + rnd() * 250, y = 230 + rnd() * 216;
+    stroke([[x, y], [x + 16 + rnd() * 30, y + (rnd() - 0.5) * 5], [x + 40 + rnd() * 50, y + (rnd() - 0.5) * 7]], 3 + rnd() * 8, `rgba(${80 + rnd() * 30 | 0},132,142,${0.05 + rnd() * 0.11})`, 3, 0.8);
   }
-  for (let row = 0; row < 17; row++) {
-    const y = 226 + row * 14.5;
-    let x = 62 + rnd() * 26;
-    const end = 340 - Math.max(0, 60 - Math.abs(row - 5) * 14) + rnd() * 24 - (row > 12 ? (row - 12) * 34 : 0);
+  for (let row = 0; row < 14; row++) {
+    const y = 232 + row * 16.5;
+    let x = 60 + rnd() * 40;
+    const end = 330 - Math.max(0, 60 - Math.abs(row - 4) * 14) + rnd() * 20 - (row > 9 ? (row - 9) * 34 : 0);
     while (x < end) {
-      const len = 24 + rnd() * 60;
-      const pts = [];
-      for (let u = 0; u <= len; u += 9) pts.push([x + u, y + Math.sin(u * 0.19 + row) * 3.2 + (rnd() - 0.5) * 2]);
-      if (pts.length > 1) stroke(pts, 1.7 + rnd() * 1.2, `rgba(104,116,116,${0.28 + rnd() * 0.3})`, 1);
-      x += len + 5 + rnd() * 26;
+      const len = 30 + rnd() * 70, pts = [];
+      for (let u = 0; u <= len; u += 8) pts.push([x + u, y + Math.sin(u * 0.2 + row) * (row % 3 ? 2.2 : 4) + (rnd() - 0.5) * 2]);
+      if (pts.length > 2) stroke(pts, 1.6 + rnd() * 1.4, `rgba(80,106,114,${0.22 + rnd() * 0.34})`, 1.5, 0.8);
+      x += len + 8 + rnd() * 44;
     }
   }
   const coast = [[350, 196], [345, 218], [326, 240], [300, 262], [283, 292], [286, 318], [312, 336], [345, 350], [372, 366], [382, 384], [372, 402], [345, 420], [325, 446], [318, 470], [304, 497]];
-  stroke(coast.map(([x, y]) => [x - 9, y + 1]), 6, 'rgba(128,146,150,0.4)', 2);
-  stroke(coast, 3, '#66726f', 2.4);
+  stroke(coast.map(([x, y]) => [x - 7, y + 1]), 10, 'rgba(84,118,128,0.3)', 3, 0.8);
+  stroke(coast.map(([x, y]) => [x - 4, y]), 4, 'rgba(84,112,122,0.42)', 3, 0.9);
+  stroke(coast, 2.9, 'rgba(52,66,68,0.92)', 1.8, 0.75);
   stroke([[56, 436], [96, 428], [128, 434], [156, 452], [188, 470], [204, 492], [236, 506], [256, 526], [262, 558], [252, 598]], 2.4, 'rgba(96,112,110,0.7)', 5);
 
-  // the junk: two ribbed red sails and a dark hull
-  const sailA = [[138, 274], [160, 268], [189, 270], [197, 298], [206, 336], [176, 334], [150, 337], [142, 306]];
-  const sailB = [[197, 237], [224, 240], [246, 248], [263, 262], [272, 296], [270, 337], [240, 334], [206, 338], [203, 290]];
-  for (const sail of [sailA, sailB]) {
-    poly(sail, 'rgba(190,108,78,0.26)');
-    crayon(sail, '192,96,68', 1.42, 3.8, 3.4);
-    crayon(sail, '174,82,58', 0.22, 10, 3);
-    for (let i = 0; i < 2; i++) poly(sail.map(([x, y]) => [x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 9]), 'rgba(188,110,84,0.09)');   // smudged by a small hand
-    for (let i = 0; i < 34; i++) {
-      const k = rnd() * (sail.length - 1) | 0, t = rnd(), x = sail[k][0] + (sail[k + 1][0] - sail[k][0]) * t, y = sail[k][1] + (sail[k + 1][1] - sail[k][1]) * t;
-      stroke([[x - 5, y + (rnd() - 0.5) * 7], [x + 3 + rnd() * 7, y + (rnd() - 0.5) * 7]], 1 + rnd() * 2, `rgba(172,78,52,${0.18 + rnd() * 0.3})`, 2);
+  // the junk: two fan sails, their free edge scalloped out between the battens, and a dark hull
+  const fan = (mast, leech, foot) => {
+    const out = [...mast];
+    for (let i = 1; i < leech.length; i++) {
+      const [ax, ay] = leech[i - 1], [bx, by] = leech[i];
+      out.push([ax, ay], [(ax + bx) / 2 + 6, (ay + by) / 2 - 3]);
     }
-    pencil([...sail, sail[0]], 1.8, '110,50,38', 0.6, 2.4);
+    return [...out, leech[leech.length - 1], ...foot];
+  };
+  const sails = [
+    { pts: fan([[143, 272]], [[162, 272], [183, 283], [197, 301], [206, 334]], [[180, 337], [152, 339], [145, 310]]), from: [143, 273], ribs: [[186, 287], [198, 304], [204, 322]] },
+    { pts: fan([[196, 242]], [[213, 244], [240, 258], [263, 280], [273, 304], [277, 327]], [[243, 335], [209, 342], [201, 298]]), from: [197, 243], ribs: [[236, 256], [259, 277], [272, 300], [276, 320]] },
+  ];
+  for (const { pts: sail, ribs } of sails) {
+    poly(sail, 'rgba(150,62,40,0.55)');
+    crayon(sail, '146,56,38', 1.45, 3.6, 3.4);
+    crayon(sail, '112,40,30', 0.2, 9, 3);
+    crayon(sail, '168,80,50', 1.1, 8, 4);
+    ctx.globalCompositeOperation = 'destination-out';                                          // the battens are paper left bare
+    ribs.forEach(([x, y], i) => { const lx = sail[0][0] - 4 + i * 2; stroke([[lx, y + 6], [(lx + x) / 2, (y + 6 + y) / 2 + 5], [x + 6, y]], 1.9, 'rgba(0,0,0,0.6)', 2.5, 0.8); });
+    ctx.globalCompositeOperation = 'source-over';
+    ribs.forEach(([x, y], i) => { const lx = sail[0][0] - 2 + i * 2; stroke([[lx, y + 9], [(lx + x) / 2, (y + 6 + y) / 2 + 8], [x + 4, y + 3]], 1.3, 'rgba(92,34,26,0.6)', 2, 0.8); });
+    pencil([...sail, sail[0]], 1.6, '98,40,30', 0.62, 2.0);
   }
-  for (const y of [286, 302, 318]) stroke([[141, y - 3], [202, y + 2]], 1.8, 'rgba(222,196,160,0.62)', 2.4);
-  for (const y of [256, 274, 294, 314]) stroke([[200, y - 3], [270, y + 4]], 1.8, 'rgba(222,196,160,0.62)', 2.4);
   stroke([[186, 232], [192, 344]], 2.4, '#3c3026'); stroke([[152, 262], [156, 344]], 2, '#3c3026'); stroke([[180, 236], [204, 238]], 2, '#3c3026');
   const hull = [[126, 335], [170, 342], [238, 346], [281, 341], [258, 366], [220, 370], [168, 364], [142, 355]];
   poly(hull, '#463a2c'); crayon(hull, '52,40,28', 0.05, 4, 3); stroke([...hull, hull[0]], 2.4, '#2c241c');
@@ -235,9 +255,10 @@ export function drawMap(ctx, k, shape) {
 
   // the banyan: bundled trunk, spreading roots, hanging roots and a scribbled crown
   stroke([[640, 340], [830, 344], [1000, 352], [1180, 362]], 1.4, 'rgba(90,100,82,0.45)', 2);
-  poly([[905, 290], [938, 288], [944, 372], [968, 410], [880, 412], [900, 370]], 'rgba(112,78,56,0.62)');
-  for (const [x0, x1, x2] of [[906, 902, 866], [912, 911, 892], [919, 917, 912], [925, 926, 934], [931, 934, 956], [937, 941, 978], [909, 906, 852]]) {
-    stroke([[x0, 288], [x1, 372], [(x1 + x2) / 2, 396], [x2, 411]], 3.8, '#5d4030', 2.2);
+  poly([[906, 290], [937, 288], [942, 372], [964, 408], [884, 410], [900, 370]], 'rgba(118,84,58,0.2)');
+  for (const [x0, x1, x2] of [[906, 902, 866], [912, 911, 892], [919, 917, 912], [925, 926, 934], [931, 934, 956], [937, 941, 978], [909, 906, 852], [922, 920, 898], [928, 931, 944], [934, 937, 962]]) {
+    const dx = (rnd() - 0.5) * 5;
+    stroke([[x0 + dx, 284 + rnd() * 16], [x1 + dx * 0.4, 340 + rnd() * 20], [x1, 376], [(x1 + x2) / 2, 397], [x2, 412 - rnd() * 6]], 1.6 + rnd() * 3, `rgba(${76 + rnd() * 30 | 0},${46 + rnd() * 20 | 0},32,${0.55 + rnd() * 0.4})`, 4, 0.9);
   }
   stroke([[914, 300], [884, 262]], 5, '#5d4030'); stroke([[928, 296], [962, 258]], 5, '#5d4030'); stroke([[920, 292], [918, 236]], 5, '#5d4030');
   stroke([[846, 412], [890, 409], [940, 414], [996, 410]], 2, 'rgba(80,66,48,0.8)', 3);
@@ -245,19 +266,20 @@ export function drawMap(ctx, k, shape) {
     const lump = 1 + 0.13 * Math.sin(a * 6 + 1) + 0.08 * Math.sin(a * 11);
     return [921 + Math.cos(a) * r * 106 * lump, 259 + Math.sin(a) * r * 46 * lump];
   };
-  for (let i = 0; i < 70; i++) { const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()) * 0.9); blot(x, y, 14 + rnd() * 20, '112,126,88', 0.1 + rnd() * 0.1, 0.7); }
+  for (let i = 0; i < 70; i++) { const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()) * 0.9); blot(x, y, 14 + rnd() * 22, '96,108,70', 0.1 + rnd() * 0.12, 0.7); }
+  for (let i = 0; i < 90; i++) { const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()) * 0.95), dx = 8 + rnd() * 14; stroke([[x - dx, y + 3], [x, y - 2], [x + dx, y + rnd() * 6]], 4 + rnd() * 8, `rgba(96,110,68,${0.07 + rnd() * 0.12})`, 4, 0.9); }
   // loose loops of the crayon going round and round, thickest inside
   for (let i = 0; i < 520; i++) {
     const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()) * (i < 80 ? 1.08 : 0.98));
     const r = 3.5 + rnd() * 8, a0 = rnd() * 6.283, sweep = 3 + rnd() * 3.6;
-    const shade = y > 268 ? 0 : 16;
+    const shade = y > 268 ? -22 : -6;
     const pts = Array.from({ length: 8 }, (_, k) => { const t = a0 + sweep * k / 7; return [x + Math.cos(t) * r * 1.2, y + Math.sin(t) * r * 0.8]; });
-    stroke(pts, 1.2 + rnd() * 1.3, `rgba(${90 + shade + rnd() * 34 | 0},${108 + shade + rnd() * 34 | 0},${72 + rnd() * 22 | 0},${0.26 + rnd() * 0.42})`, 2);
+    stroke(pts, 1.2 + rnd() * 1.3, `rgba(${112 + shade + rnd() * 36 | 0},${130 + shade + rnd() * 36 | 0},${86 + rnd() * 24 | 0},${0.22 + rnd() * 0.4})`, 2);
   }
   for (let i = 0; i < 520; i++) {
     const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()));
     const t = -1 + (rnd() - 0.5) * 1.6, l = 6 + rnd() * 12;
-    stroke([[x, y], [x + Math.cos(t) * l, y + Math.sin(t) * l]], 1.8, `rgba(${76 + rnd() * 50 | 0},${94 + rnd() * 50 | 0},${64 + rnd() * 24 | 0},${0.3 + rnd() * 0.36})`, 2.6);
+    stroke([[x, y], [x + Math.cos(t) * l, y + Math.sin(t) * l]], 1.8, `rgba(${78 + rnd() * 50 | 0},${92 + rnd() * 50 | 0},${56 + rnd() * 24 | 0},${0.3 + rnd() * 0.36})`, 2.6);
   }
   for (const [x, y0, y1] of [[836, 280, 340], [853, 286, 312], [871, 296, 372], [953, 298, 352], [966, 294, 330], [990, 284, 346]]) stroke([[x, y0], [x + 2, y1]], 1.5, 'rgba(84,62,44,0.8)', 1.6);
 
@@ -268,14 +290,6 @@ export function drawMap(ctx, k, shape) {
   pencil(O(1051, 378, 6.5, 7, 20, 420, 10), 1.9, '132,58,46', 0.85);
   poly([[1051, 388], [1041, 408], [1062, 408]], 'rgba(138,63,48,0.2)'); pencil([[1051, 386], [1040, 408], [1062, 409], [1051, 386]], 1.8, '132,58,46', 0.8);
   pencil([[1037, 390], [1051, 394], [1066, 383]], 1.7, '132,58,46', 0.8); pencil([[1046, 408], [1045, 419]], 1.7, inkRgb, 0.75); pencil([[1057, 408], [1058, 419]], 1.7, inkRgb, 0.75);
-
-  // a hand rounds its corners: put a smooth curve through a letter's points (Catmull-Rom)
-  const round = (p) => (p.length < 3 ? p : p.flatMap((b, i) => {
-    const c = p[i + 1];
-    if (!c) return [b];
-    const a = p[i - 1] || b, d = p[i + 2] || c;
-    return [0, 0.34, 0.67].map((t) => [0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)));
-  }));
 
   // handwriting: each word is fitted to its own box; every letter has its own size, lean, height, shape and pressure
   const word = (text, x0, y0, x1, y1, cap, width) => {
@@ -290,13 +304,13 @@ export function drawMap(ctx, k, shape) {
       const lean = (rnd() - 0.42) * 0.36, turn = (rnd() - 0.5) * 0.2 + (y1 - y0) / (x1 - x0);
       const heavy = 0.72 + rnd() * 0.42;
       for (const raw of strokes) {
-        const s = 'MvwyT7fr'.includes(ch) ? raw : round(raw);
-        const pts = s.map(([gx, gy]) => {
+        const pts = raw.map(([gx, gy]) => {
           const X = (gx + gy * lean * 0.5) * wide + (rnd() - 0.5) * cap * 0.03;
           return [bx + X, by - gy * size + X * turn + (rnd() - 0.5) * cap * 0.03];
         });
-        stroke(pts, width * 0.68 * heavy, `rgba(52,45,37,${0.6 + rnd() * 0.3})`, width * 0.1, 0.14);
-        pencil(pts, width * 0.24, '52,45,37', 0.45, 2.2);
+        const sharp = 'MvwT7'.includes(ch) || (ch === 'y' && raw.length === 2);
+        stroke(pts, width * 0.93 * heavy, `rgba(30,28,26,${0.9 + rnd() * 0.1})`, width * 0.2, 0.55, sharp);
+        stroke(pts, width * 0.3, 'rgba(30,28,26,0.55)', width * 0.7, 0.9, sharp);
       }
       u += adv + gap;
     }
@@ -309,8 +323,36 @@ export function drawMap(ctx, k, shape) {
   word('Mei,', 887, 560, 989, 570, 31, 4.4); word('age', 1006, 569, 1072, 572, 30, 4.2); word('7', 1092, 563, 1111, 563, 34, 4.2);
 
   // the grain of the paper shows through the wax and graphite
+  // the paper's tooth shows through whatever was drawn: crayon and pencil catch on the high spots only
+  const N = 256, tile = document.createElement('canvas'); tile.width = tile.height = N;
+  const t = tile.getContext('2d'), img = t.createImageData(N, N), cells = Array.from({ length: 128 * 128 }, () => rnd());
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const n = (cells[(y >> 1) * 128 + (x >> 1)] + cells[(((y + 1) >> 1) & 127) * 128 + (((x + 1) >> 1) & 127)] + rnd()) / 3;
+    img.data[(y * N + x) * 4 + 3] = 8 + Math.max(0, n - 0.57) * 400;
+  }
+  t.putImageData(img, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = ctx.createPattern(tile, 'repeat'); ctx.fillRect(0, 0, layer.width, layer.height);
+  ctx = sheet;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(layer, 0, 0); ctx.restore();
+  stroke([[134, 346], [200, 353], [272, 350]], 2, 'rgba(178,150,84,0.8)', 2);                  // the gold line on the hull
+
+  // folds: ink and colour are rubbed off the ridge, the paper is bruised pale on one lip and grimed beside it
+  for (const { path, amp } of shape.CREASES) {
+    const strong = Math.min(1, Math.abs(amp) / 0.0014), wear = drift(23);
+    for (let i = 1; i < path.length; i++) {
+      const [ax, ay] = path[i - 1], [bx, by] = path[i], len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len;
+      for (let u = 0; u < len; u += 1.3) {
+        const x = ax + (bx - ax) * u / len, y = ay + (by - ay) * u / len, w = 0.55 + wear(u + i * 17);
+        if (rnd() < 0.85 * w) blot(x + (rnd() - 0.5) * 2.4, y + (rnd() - 0.5) * 2.4, 1.1 + rnd() * 2.2 * strong, '226,219,200', (0.35 + rnd() * 0.6) * strong * w);
+        if (rnd() < 0.22) blot(x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12, 2 + rnd() * 5, '92,76,50', 0.07 + rnd() * 0.14);
+      }
+      stroke([[ax, ay], [bx, by]], 0.9 + 1.2 * strong, `rgba(246,240,224,${0.65 * strong * Math.max(0.2, 0.6 + wear(i * 31))})`, 1, 0.9);
+    }
+  }
   for (let i = 0; i < 16000; i++) {
-    ctx.fillStyle = `rgba(214,208,192,${0.2 + rnd() * 0.45})`;
-    ctx.fillRect(70 + rnd() * 1040, 120 + rnd() * 450, 0.7 + rnd() * 1.6, 0.6 + rnd() * 1.2);
+    ctx.fillStyle = rnd() < 0.55 ? `rgba(66,54,34,${0.04 + rnd() * 0.15})` : `rgba(250,246,232,${0.04 + rnd() * 0.12})`;
+    ctx.fillRect(70 + rnd() * 1040, 20 + rnd() * 600, 0.5 + rnd() * 1.3, 0.5 + rnd() * 1.3);
   }
 }
