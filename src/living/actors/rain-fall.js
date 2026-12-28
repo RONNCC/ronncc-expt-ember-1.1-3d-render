@@ -1,7 +1,8 @@
 // Falling rain and what it does to light. A drop has no light of its own: it bends the lamps, signs and sky around it
 // towards the eye, for the 1/30 s of a film frame. So a streak is a soft smear whose brightness is
 // (light at the drop) x (share of the pixel it covers): bright against a lamp, faint in the dark, wide and see-through
-// near the lens (out of focus), and gone into the general mist a few metres on.
+// near the lens (out of focus), and gone into the general mist a few metres on. It covers what is behind it with the light
+// around it, so against an open sky as bright as itself it does not show.
 // The drops fill a box that wraps round the camera but stand still in the world: walk and they pass you.
 // All of it is a pure function of (seed, t, camera). sandbox/living/rain_fall.py draws the same drops in Blender.
 
@@ -10,8 +11,8 @@ export const FALL = {
   lampBox: [6, 5.4, 6], lampDrops: 420, lampCount: 6, // rain lit up under the nearest lamps, seen from further off
   shutter: 1 / 30, aperture: 0.006, focus: 11, // s; m: lens opening, distance in focus
   minPx: 0.9, near: 0.5, fade: [6.5, 11.8],  // px; m: closer drops are off the lens; m: drops merge into the mist
-  gain: 60, sky: 0.8, back: 0.05, forward: 2, // light a drop sends on: from the sky; from a lamp behind the eye .. behind the drop
-  halo: 0.011, haloCount: 40, haloFar: 110, haloR: [1.6, 0.07], haloCore: 0.12, haloPull: 0.72, // glow of the wet air round a light
+  gain: 50, sky: 0.36, back: 0.2, forward: 2.5, // light a drop sends on: from the sky; from a lamp behind the eye .. behind the drop
+  halo: 0.013, haloCount: 40, haloFar: 110, haloR: [2.4, 0.1], haloCore: 0.28, haloPull: 0.72, // glow of the wet air round a light
 };
 const LAMPS = 12;
 const erf = (x) => { const s = Math.sign(x), a = Math.abs(x), k = 1 / (1 + 0.3275911 * a); return s * (1 - ((((1.061405429 * k - 1.453152027) * k + 1.421413741) * k - 0.284496736) * k + 0.254829592) * k * Math.exp(-a * a)); };
@@ -43,7 +44,7 @@ vec3 dropLight( vec3 p, vec3 toEye ) {
 	for ( int i = 0; i < ${LAMPS}; i ++ ) {
 		vec3 d = p - uP[ i ].xyz; float r2 = dot( d, d );
 		float f = max( 0.0, 0.5 + 0.5 * dot( d, toEye ) / sqrt( r2 + 1e-4 ) ); f *= f; f *= f * f;
-		c += uE[ i ] * ( ${FALL.back.toFixed(3)} + ${FALL.forward.toFixed(3)} * f ) / ( r2 + 0.3 );
+		c += mix( vec3( dot( uE[ i ], vec3( 0.3333 ) ) ), uE[ i ], 0.4 ) * ( ${FALL.back.toFixed(3)} + ${FALL.forward.toFixed(3)} * f ) / ( r2 + 0.3 );
 	}
 	return c;
 }`;
@@ -51,10 +52,10 @@ const DROP_VS = `
 attribute vec4 aDrop; attribute vec4 aHome; // aHome: centre of a lamp's box and 1, or 0 for the box round the camera
 uniform float uT, uRain, uPx, uShutter; uniform vec2 uDrift, uWind; uniform sampler2D uCover; uniform vec4 uMap; uniform vec2 uCells;
 uniform vec4 uCar[ 10 ]; uniform vec3 uCarSize[ 10 ];
-varying vec2 vUv; varying vec3 vCol;
+varying vec2 vUv; varying vec4 vCol;
 ${LIGHT}
 void main() {
-	gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); vUv = position.xy; vCol = vec3( 0.0 );
+	gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); vUv = position.xy; vCol = vec4( 0.0 );
 	if ( fract( aDrop.w * 97.31 ) > uRain ) return;
 	vec3 box = aHome.w > 0.5 ? vec3( ${FALL.lampBox.map((v) => v.toFixed(2))} ) : vec3( ${FALL.box.map((v) => v.toFixed(2))} );
 	vec3 c = aHome.w > 0.5 ? aHome.xyz : cameraPosition;
@@ -74,17 +75,17 @@ void main() {
 	float k = ${FALL.gain.toFixed(2)} * D / w * D / length( run );
 	k *= aHome.w > 0.5 ? smoothstep( ${FALL.fade[0]}, ${FALL.fade[1]}, d ) : 1.0 - smoothstep( ${FALL.fade[0]}, ${FALL.fade[1]}, d );
 	k *= smoothstep( ${FALL.near.toFixed(2)}, ${(FALL.near * 3).toFixed(2)}, d );
-	vCol = dropLight( p, e ) * k;
+	vCol = vec4( dropLight( p, e ), min( k, 1.0 ) );
 	// a drop falling straight at the eye is still as long as it is wide
 	vec3 along = run * 0.5 + normalize( cross( e, side ) ) * w * 0.5 * sign( dot( cross( e, side ), run ) + 1e-6 );
 	p += side * position.x * w + along * position.y;
 	gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 );
 }`;
 const DROP_FS = `
-varying vec2 vUv; varying vec3 vCol;
+varying vec2 vUv; varying vec4 vCol;
 void main() {
 	float a = max( 0.0, 1.0 - vUv.x * vUv.x ), b = max( 0.0, 1.0 - vUv.y * vUv.y ); // soft sides, softer ends
-	gl_FragColor = vec4( vCol * a * a * b, 1.0 );
+	gl_FragColor = vec4( vCol.rgb, vCol.a * a * a * b );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`;
@@ -115,8 +116,8 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     return g;
   };
-  const add = (name, g, vs, fs, uniforms) => {
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, vertexShader: vs, fragmentShader: fs, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  const add = (name, g, vs, fs, uniforms, blending) => {
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name, vertexShader: vs, fragmentShader: fs, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending }));
     m.name = name; m.frustumCulled = false; m.userData.liveOnly = true; m.renderOrder = 5; group.add(m);
     return m;
   };
@@ -132,10 +133,10 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
   const dg = quad();
   dg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds, 4));
   const homes = new THREE.InstancedBufferAttribute(home, 4); dg.setAttribute('aHome', homes);
-  const drops = add('rain', dg, DROP_VS, DROP_FS, U);
+  const drops = add('rain', dg, DROP_VS, DROP_FS, U, THREE.NormalBlending);
   const hg = quad(), iPos = new THREE.InstancedBufferAttribute(new Float32Array(FALL.haloCount * 3), 3), iE = new THREE.InstancedBufferAttribute(new Float32Array(FALL.haloCount * 3), 3);
   hg.setAttribute('iPos', iPos); hg.setAttribute('iE', iE);
-  const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain });
+  const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
   const posts = lamps.filter((l) => l.p[1] > 3 && l.e[0] + l.e[1] + l.e[2] > 8);
   return {
     group, drops, halos, uniforms: U,

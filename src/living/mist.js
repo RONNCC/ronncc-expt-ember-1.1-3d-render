@@ -2,7 +2,7 @@
 // sandbox/living/blender_living.py), patched into three's fog chunks so every fogged material gets it on top of the
 // scene's linear fog, which it takes over from beyond 400 m. air: thin everywhere, denser low down. bank: the cloud sitting on the hills north of the city.
 export const MIST = { density: 0.0008, height: 150, air: [0.034, 0.049, 0.061], bank: 0.0075, bankFrom: -500, bankHeight: 85, low: [0.060, 0.092, 0.114], high: [0.028, 0.051, 0.071],
-  street: 0.011, streetFrom: [0, 20], streetAir: [0.020, 0.052, 0.058] }; // rain in the air between the houses, lit by the signs
+  street: 0.006, streetFrom: [0, 20], streetAir: [0.022, 0.046, 0.050] }; // rain in the air between the houses, lit by the signs
 
 const f = (v) => Number(v).toFixed(6), v3 = (c) => `vec3(${c.map(f).join(', ')})`;
 export function installMist(THREE, m = MIST) {

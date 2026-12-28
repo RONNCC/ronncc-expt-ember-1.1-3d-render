@@ -46,9 +46,10 @@ def cover_map(cfg):
     return at
 
 
-def light_material(name, falloff=None):
+def light_material(name, falloff=None, over=False):
     """Additive light with no surface: emission from the 'Col' colour attribute over full transparency.
-    falloff(nt, uv_socket) may return a 0..1 socket that shapes it across the quad."""
+    falloff(nt, uv_socket) may return a 0..1 socket that shapes it across the quad.
+    over=True: the colour covers what is behind it instead, by falloff x the attribute's alpha."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -62,8 +63,18 @@ def light_material(name, falloff=None):
         uv = nt.nodes.new("ShaderNodeUVMap")
         uv.uv_map = "UVMap"
         nt.links.new(falloff(nt, uv.outputs[0]), em.inputs["Strength"])
-    nt.links.new(em.outputs[0], add.inputs[0])
-    nt.links.new(tr.outputs[0], add.inputs[1])
+    if over:
+        nt.nodes.remove(add)
+        add, cover = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeMath")
+        cover.operation = "MULTIPLY"
+        shape = em.inputs["Strength"].links[0]
+        nt.links.new(shape.from_socket, cover.inputs[0])
+        nt.links.remove(shape)
+        em.inputs["Strength"].default_value = 1.0
+        nt.links.new(col.outputs["Alpha"], cover.inputs[1])
+        nt.links.new(cover.outputs[0], add.inputs[0])
+    nt.links.new((tr if over else em).outputs[0], add.inputs[int(over)])
+    nt.links.new((em if over else tr).outputs[0], add.inputs[1 + int(over)])
     nt.links.new(add.outputs[0], out.inputs["Surface"])
     return m
 
@@ -79,7 +90,7 @@ def light_object(scene, name, mat):
 
 
 def set_quads(ob, verts, colours):
-    """Replace the mesh with n quads. verts (n, 4, 3) in Blender axes, colours (n, 3) linear light."""
+    """Replace the mesh with n quads. verts (n, 4, 3) in Blender axes, colours (n, 3) linear light, or (n, 4) with cover."""
     import numpy as np
     me, n = ob.data, len(verts)
     me.clear_geometry()
@@ -95,7 +106,8 @@ def set_quads(ob, verts, colours):
     uv.data.foreach_set("uv", np.tile(np.array([0, 0, 1, 0, 1, 1, 0, 1], np.float32), n))
     ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
     rgba = np.ones((n, 4, 4), np.float32)
-    rgba[:, :, :3] = np.asarray(colours, np.float32)[:, None, :]
+    c = np.asarray(colours, np.float32)
+    rgba[:, :, :c.shape[1]] = c[:, None, :]
     ca.data.foreach_set("color", rgba.ravel())
     me.update(calc_edges=True)
 

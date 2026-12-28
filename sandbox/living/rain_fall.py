@@ -73,12 +73,13 @@ def setup(scene, cfg):
     F, S = film.get("fall"), film.get("splash")
     if not F or not S:
         return None
-    drops = rain.light_object(scene, "rain.drops", rain.light_material("rain.drops", streak))
+    drops = rain.light_object(scene, "rain.drops", rain.light_material("rain.drops", streak, over=True))
     # one core size for all halos: they differ in radius by less than the eye sees
     glow = rain.light_object(scene, "rain.halo", rain.light_material("rain.halo", halo(F["haloCore"] / 3)))
     lamps, amb = np.array(S["lamps"], float).reshape(-1, 6), np.array(S["ambient"], float) / math.pi
     power = lamps[:, 3:].sum(1)
     posts = lamps[(lamps[:, 1] > 3) & (power > 8)]
+    pale = lamps[:, 3:] * 0.4 + lamps[:, 3:].mean(1, keepdims=True) * 0.6  # many lamps at once: a drop shows them nearly white
     n = F["drops"]
     seeds = drop_seeds(F["seed"], n + F["lampDrops"] * F["lampCount"])
     cover, cam, moving = rain.cover_map(cfg), scene.camera, Moving()
@@ -103,7 +104,7 @@ def setup(scene, cfg):
         tx, px = ty * W / H, 2 * ty / H
         drift = wind_drift(F["gusts"], t)
         a = P + Fw * [5, 0, 5]  # the lamps that matter most to the ground ahead, as in rain-splash.js
-        near = lamps[np.argsort(-power / ((lamps[:, 0] - a[0]) ** 2 + lamps[:, 1] ** 2 + (lamps[:, 2] - a[2]) ** 2 + 1))[:12]]
+        near = np.column_stack([lamps[:, :3], pale])[np.argsort(-power / ((lamps[:, 0] - a[0]) ** 2 + lamps[:, 1] ** 2 + (lamps[:, 2] - a[2]) ** 2 + 1))[:12]]
         # a moving camera drags every streak: the drops smear past a tram window
         v = (eye_at(frame + 0.5) - eye_at(frame - 0.5)) * cfg["fps"]
         ride = np.array([v[0], v[2], -v[1]])
@@ -141,7 +142,7 @@ def setup(scene, cfg):
             along = run * 0.5 + ax * (w * 0.5 * np.sign((ax * run).sum(1) + 1e-6))[:, None]
             s = side * w[:, None]
             quads.append(np.stack([p - s - along, p + s - along, p + s + along, p - s + along], 1))
-            light.append(col * k[:, None])
+            light.append(np.column_stack([col, np.minimum(k, 1)]))
         rain.set_quads(drops, flip(np.concatenate(quads)) if quads else [], np.concatenate(light) if light else [])
 
         d = np.linalg.norm(lamps[:, :3] - P, axis=1)

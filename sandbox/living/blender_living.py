@@ -335,7 +335,7 @@ def mist_group(a):
 
 
 MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
-        "street": 0.011, "streetFrom": [0.0, 20.0], "streetAir": [0.020, 0.052, 0.058],  # three z: from the quay to the first houses
+        "street": 0.006, "streetFrom": [0.0, 20.0], "streetAir": [0.022, 0.046, 0.050],  # three z: from the quay to the first houses
         "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0],
         "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147]}
 

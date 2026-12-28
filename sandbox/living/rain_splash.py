@@ -237,7 +237,7 @@ def glints(sl, x0, y0, size, P, lamps, sky, lit):
         return rgb * (0.02 + 0.98 * (1 - np.maximum(c, 0)) ** 5)[:, None]
     N = np.stack([sl[at, 0], np.ones(len(at)), -sl[at, 1]], 1)
     N /= np.linalg.norm(N, axis=1)[:, None]
-    out[at] = np.maximum(0, water(N) - water(np.array([[0.0, 1.0, 0.0]]).repeat(len(at), 0))) + lit(W[:, 0], W[:, 2]) * sl[at, 2:] * 0.2
+    out[at] = np.maximum(0, water(N) - water(np.array([[0.0, 1.0, 0.0]]).repeat(len(at), 0))) + lit(W[:, 0], W[:, 2]) * sl[at, 2:] * 0.06
     return out
 
 
@@ -381,7 +381,7 @@ def setup(scene, cfg):
             return i[ok], j[ok], g[ok], D[ok]
 
         def lit(x, z):
-            return (moving.beams(x, z, lights(x, z)) + S["ambient"]) * 0.22
+            return (moving.beams(x, z, lights(x, z)) + S["ambient"]) * 0.13
 
         def blob(to, x, y, z, w, h, d, k, e):
             Wd, Hd = np.maximum(w, 0.6 * d * pix), np.maximum(h, 0.6 * d * pix)

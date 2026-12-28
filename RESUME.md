@@ -118,6 +118,8 @@ Never label the file in `reference/` or a still that is still to be scored.
 | People, umbrellas, ferry, traffic, rain | `src/living/actors/` | |
 | Water on window glass (tram, windscreens) | `src/living/actors/rain-glass.js`, `sandbox/living/rain_glass.py` | |
 | Night lighting | `src/living/lighting.js` | |
+| Rain: falling drops, glow round lights | `src/living/actors/rain-fall.js` (constants and live view), `sandbox/living/rain_fall.py` (the same drops in Blender) | |
+| Rain landing, dry places under roofs | `rain-splash.js`, `rain-cover.js`, `sandbox/living/rain_splash.py` | |
 | Blender look of the living world (wet ground, rain) | `sandbox/living/blender_living.py` | |
 
 ## Backlog (biggest first, from the baseline sheet)

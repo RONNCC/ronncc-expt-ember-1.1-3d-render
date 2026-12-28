@@ -299,7 +299,7 @@ void main() {
   float r = length(vP); vec2 d = vP / max(r, 1e-4);
   vec2 h = vR.y * (ridge(r, vR.x) + 0.6 * ridge(r, vR.x * 0.62)); float s = 1.4 * h.x;
   vec3 v = normalize(cameraPosition - vW), k = water(normalize(vec3(-d.x * s, 1.0, -d.y * s)), v) - water(vec3(0.0, 1.0, 0.0), v);
-  gl_FragColor = vec4((max(k, 0.0) + vL * h.y * 0.2) * uWet, 1.0); // the crest also gathers the even light around it
+  gl_FragColor = vec4((max(k, 0.0) + vL * h.y * 0.06) * uWet, 1.0); // the crest also gathers the even light around it
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -348,7 +348,7 @@ export function createSplashes(THREE, district, cover) {
       const lit = (x, z, out) => {
         lightAt(light, x, z, out);
         for (const c of cars) beamAt(c, x, z, out);
-        for (let i = 0; i < 3; i++) out[i] = (out[i] + amb[i]) * 0.22; // share of the light a sheet of spray throws back
+        for (let i = 0; i < 3; i++) out[i] = (out[i] + amb[i]) * 0.13; // share of the light a sheet of spray throws back
         return out;
       };
       const open = (x, z) => {
