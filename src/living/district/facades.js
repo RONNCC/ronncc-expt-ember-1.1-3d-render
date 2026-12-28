@@ -19,7 +19,6 @@ function rngOf(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // ---------- sign atlas: one canvas for every board, blade, poster and price card ----------
 // Only glyphs of the subset font (assets/fonts/wk-sign.woff2).
@@ -369,14 +368,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
 
   // ---------- awnings ----------
   function clothAwning(u, y, w, out, drop, a, b) { // striped canvas over a pipe frame: sags between the ribs, scalloped edge
-    const ribs = Math.max(2, Math.round(w / 1.15)), seg = D > 1 ? 6 : 2, nu = ribs * seg, st = Math.max(8, Math.round(w / 0.19)), grime = r() * 9;
+    const ribs = Math.max(2, Math.round(w / 1.15)), n = Math.max(8, Math.round(w / 0.19)), grime = r() * 9;
     const sag = (s, t) => Math.sin(Math.PI * ((s * ribs) % 1)) * 0.055 * Math.sin(Math.PI * Math.min(1, t * 1.1));
-    const colour = (s, t) => { const c = Math.floor(s * st + 1e-4) % 2 ? a : b, f = 0.7 + 0.2 * Math.sin(s * 23 + grime) * Math.sin(t * 5 + grime) - 0.25 * t; return [c[0] * f, c[1] * f, c[2] * f]; };
-    const N = Math.max(nu, st * 2); // vertices on both sides of a stripe edge would double the count: stripes are cut per column instead
-    for (let k = 0; k < st; k++) { const s0 = k / st, s1 = (k + 1) / st, c = k % 2 ? a : b; void N;
-      sheet(M.cloth, 1 + (D > 1), D > 1 ? 5 : 1, (s, t) => { const q = s0 + (s1 - s0) * s; return [u - w / 2 + w * q, y - drop * (1 - t) - sag(q, 1 - t), 0.05 + out * (1 - t)]; }, (s, t) => { const f = colour(s0 + (s1 - s0) * s * 0.99, 1 - t), g = Math.floor((s0 + (s1 - s0) * 0.5) * st) % 2 ? a : b; return f.map((v, i) => v / Math.max(g[i], 1e-3) * c[i]); });
-      // valance: one scallop per stripe
-      sheet(M.cloth, D > 1 ? 4 : 1, 1, (s, t) => { const q = s0 + (s1 - s0) * s; return [u - w / 2 + w * q, y - drop - sag(q, 1) - (1 - t) * (0.12 + 0.06 * Math.sin(Math.PI * s)), 0.05 + out + 0.015 * Math.sin(q * 60) * (1 - t)]; }, c.map((v) => v * 0.72)); }
+    for (let k = 0; k < n; k++) { // one strip per stripe, each with its scallop, so the colours change on a clean edge
+      const c = k % 2 ? a : b, S0 = (s) => (k + s) / n;
+      sheet(M.cloth, D > 1 ? 2 : 1, D > 1 ? 5 : 1, (s, t) => { const q = S0(s); return [u - w / 2 + w * q, y - drop * (1 - t) - sag(q, 1 - t), 0.05 + out * (1 - t)]; },
+        (s, t) => { const f = 0.7 + 0.2 * Math.sin(S0(s) * 23 + grime) * Math.sin((1 - t) * 5 + grime) - 0.25 * (1 - t); return [c[0] * f, c[1] * f, c[2] * f]; });
+      sheet(M.cloth, D > 1 ? 4 : 1, 1, (s, t) => { const q = S0(s); return [u - w / 2 + w * q, y - drop - sag(q, 1) - (1 - t) * (0.12 + 0.06 * Math.sin(Math.PI * s)), 0.05 + out + 0.015 * Math.sin(q * 60) * (1 - t)]; }, c.map((v) => v * 0.72));
+    }
     const fr = C('#55524a'); tube(M.metal, [[u - w / 2, y - drop - 0.01, out + 0.03], [u + w / 2, y - drop - 0.01, out + 0.03]], 0.018, 5, fr);
     for (let k = 0; k <= ribs; k++) { const x = u - w / 2 + (w * k) / ribs; tube(M.metal, [[x, y - 0.02, 0.03], [x, y - drop - 0.015, out + 0.03], [x, y - drop - 0.35, 0.03]], 0.013, 4, fr); }
     if (D > 1) for (let k = 0; k < 7; k++) { const x = u - w / 2 + w * r(); lathe(M.glass, x, y - drop - 0.24 - r() * 0.12, out + 0.05, [[0.001, 0], [0.006, 0.012], [0.001, 0.035]], 4, C('#fff')); } // drips
@@ -466,7 +465,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       goods(g0 + 0.1, g1 - 0.1, B + 0.04, -0.2, 0.34, pal, sh, { rows: 2 }); box(M.room, (g0 + g1) / 2, B, -0.25, g1 - g0, 0.04, 0.4, wood, { sh });
       if (D > 1) for (let k = 0; k < 3; k++) { const x = g0 + 0.25 + r() * (g1 - g0 - 0.5); if (r() < 0.7) poster(x, between(1.4, 1.95), f + 0.012, between(0.2, 0.32)); }
       const ajar = r() < 0.5 ? 0.9 : 0; // door leaf: stiles, kick plate, push bar
-      const hu = dc - (du * dw) / 2 * -1, s = -du, P = (a) => [hu + s * Math.cos(ajar) * a, f - Math.sin(ajar) * a], ry = s * ajar; const leaf = (a, y, ww, hh, e = 0.045) => { const [x, dd] = P(a); box(M.metal, x, y, dd, ww, hh, e, fr, { ry, back: true }); };
+      const hu = dc + (du * dw) / 2, s = -du, P = (a) => [hu + s * Math.cos(ajar) * a, f - Math.sin(ajar) * a], ry = s * ajar; const leaf = (a, y, ww, hh, e = 0.045) => { const [x, dd] = P(a); box(M.metal, x, y, dd, ww, hh, e, fr, { ry, back: true }); };
       leaf(0.04, (F + dy) / 2, 0.08, dy - F - 0.04); leaf(dw - 0.05, (F + dy) / 2, 0.08, dy - F - 0.04); leaf(dw / 2, F + 0.2, dw, 0.36); leaf(dw / 2, dy - 0.06, dw, 0.1); leaf(dw / 2, 1.15, dw, 0.05, 0.09);
       const a = P(0.05), b = P(dw - 0.05), A = s > 0 ? a : b, Bq = s > 0 ? b : a; quad(M.glass, [A[0], F + 0.38, A[1]], [Bq[0], F + 0.38, Bq[1]], [Bq[0], dy - 0.1, Bq[1]], [A[0], dy - 0.1, A[1]], C('#fff'));
     }
