@@ -1,70 +1,64 @@
 name: film
 
-# The 20-second film, frames 0-599, from the four opening cameras of the living world. Started by hand, or by a push to
-# film/**. 1280x640, denoised (tools/ci/good.env).
-# At most 10 jobs at a time, so that render-views keeps room on the free limit of 20.
+# The 20-second film, or one shot of it, for people to watch: 1920x960, denoised, with sound and labels.
+# Started by a push to film/<harbour, crossing, map, tram or film>[-<note>], or film/<shot>@<a>-<b> for a few frames;
+# see tools/ci/film-plan.py. The videos are the artifact `film`, and tools/ci/fetch.sh --film <branch> gets them.
 
 on:
   push:
     branches: ['film/**']
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
+  # One at a time, so that a shot is finished before the next one starts.
   group: film
   cancel-in-progress: false
 
+env:
+  RES: 1920x960 # 3840x1920 works too, at about 4 times the time a frame
+  SAMPLES: 4 # with the denoiser
+
 jobs:
-  frames:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      range: ${{ steps.plan.outputs.range }}
+      name: ${{ steps.plan.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: python3 tools/ci/film-plan.py "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+
+  frames:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
     strategy:
-      max-parallel: 10
+      max-parallel: 14 # of the free limit of 20, so that render-views keeps room
       matrix:
-        part:
-          - harbour:0-30
-          - harbour:31-62
-          - harbour:63-93
-          - harbour:94-124
-          - harbour:125-156
-          - harbour:157-187
-          - crossing:188-214
-          - crossing:215-241
-          - crossing:242-268
-          - crossing:269-295
-          - crossing:296-323
-          - crossing:324-350
-          - crossing:351-377
-          - crossing:378-404
-          - map:405-434
-          - map:435-464
-          - map:465-494
-          - map:495-524
-          - map:525-554
-          - map:555-584
-          - tram:585-599
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     name: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/good-setup
-      # held to 2 of the 4 CPUs, as everywhere in this project; 0 and 1 are one physical core, so 0 and 2
-      # 4 samples: with the denoiser it looks like 8 and takes little more than half the time
-      - run: taskset -c 0,2 tools/ci/render-good.sh out/frames ${{ matrix.part }}
-        env: { SAMPLES: 4 }
+      - run: tools/ci/render-good.sh out/frames ${{ matrix.part }}
       - id: name
         run: echo "name=frames-$(echo '${{ matrix.part }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.name.outputs.name }}
           path: out/frames/
-          retention-days: 3
+          compression-level: 0
+          retention-days: 7
 
   join:
-    needs: frames
+    needs: [plan, frames]
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -82,12 +76,12 @@ jobs:
           path: out/film/frames
           merge-multiple: true
       - run: >
-          docker run --rm --cpus=2 --memory=4g --entrypoint python3 -v "$PWD:/repo" -w /repo ember3d-pil
-          tools/ci/film.py out/film/frames out/film/videos
+          docker run --rm --cpus=2 --memory=8g --entrypoint python3 -v "$PWD:/repo" -w /repo ember3d-pil
+          tools/ci/film.py out/film/frames out/film/videos ${{ needs.plan.outputs.range }} opening20_${{ needs.plan.outputs.name }}
       - uses: actions/upload-artifact@v4
         with:
           name: film
           path: out/film/videos/
-          retention-days: 14
+          retention-days: 30
       - name: Files for tools/ci/fetch.sh
         run: tools/ci/to-log.sh out/film/videos/*.mp4

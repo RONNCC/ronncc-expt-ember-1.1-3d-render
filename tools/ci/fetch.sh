@@ -1,10 +1,10 @@
 #!/bin/sh
-# Get the files of the newest render-views (or film, or high-res) run of a branch. Needs only `gh api`.
-# Usage: tools/ci/fetch.sh [--film | --high-res] [<branch>] [<out dir>]     (defaults: the current branch, out/ci-fetch/<branch>)
+# Get the files of the newest render-views (or film) run of a branch. Needs only `gh api`.
+# Usage: tools/ci/fetch.sh [--film] [<branch>] [<out dir>]     (defaults: the current branch, out/ci-fetch/<branch>)
 # Exit 0: finished run saved. Exit 3: still going, or no run yet; carry on and ask again later.
 set -eu
 workflow=render-views; last=sheet
-case ${1:-} in --film|--high-res) workflow=${1#--}; last=join; shift ;; esac
+if [ "${1:-}" = --film ]; then workflow=film; last=join; shift; fi
 branch=${1:-$(git rev-parse --abbrev-ref HEAD)}
 out=${2:-out/ci-fetch/$branch}
 repo=repos/RONNCC/ronncc-expt-ember-1.1-3d-render

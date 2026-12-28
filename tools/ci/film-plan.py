@@ -1,6 +1,6 @@
-"""Split one shot, or all four, for .github/workflows/high-res.yml: hires-plan.py <branch>
+"""Split one shot, or all four, for .github/workflows/film.yml: film-plan.py <branch>
 
-<branch> is high-res/<shot>[-<anything>] with shot harbour, crossing, map, tram or film, or high-res/<shot>@<a>-<b>[-<anything>]
+<branch> is film/<shot>[-<anything>] with shot harbour, crossing, map, tram or film, or film/<shot>@<a>-<b>[-<anything>]
 for a few of its frames. Prints `parts=<JSON list of view:a-b>`, `range=<a>-<b>` and `name=<shot>` for $GITHUB_OUTPUT."""
 import json
 import re
@@ -11,9 +11,9 @@ SHOTS = {'harbour': (0, 187, 14), 'crossing': (188, 404, 7), 'map': (405, 584, 1
 
 
 def plan(branch):
-    m = re.fullmatch(r'high-res/(harbour|crossing|map|tram|film)(?:@(\d+)-(\d+))?(?:-[\w.-]+)?', branch)
+    m = re.fullmatch(r'film/(harbour|crossing|map|tram|film)(?:@(\d+)-(\d+))?(?:-[\w.-]+)?', branch)
     if not m:
-        sys.exit(f'{branch}: not high-res/<harbour, crossing, map, tram or film>[@a-b][-note]')
+        sys.exit(f'{branch}: not film/<harbour, crossing, map, tram or film>[@a-b][-note]')
     name, a, b = m.groups()
     first, last = (0, 599) if name == 'film' else SHOTS[name][:2]
     if a:
