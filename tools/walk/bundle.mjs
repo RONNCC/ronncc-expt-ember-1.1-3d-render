@@ -11,7 +11,8 @@ const BASE = 'https://walk.invalid/'; // where the bundled files pretend to be; 
 const list = (d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js')).map((f) => `./${d}/${f}`);
 const modules = [...list('district'), ...list('actors'), './sim/tape.js'];
 const files = [...fs.readdirSync(path.join(ROOT, 'assets')).filter((f) => f.endsWith('.glb') && f !== 'ped-rogue.glb').map((f) => `assets/${f}`),
-  ...fs.readdirSync(path.join(ROOT, 'assets/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`), 'story/opening20.json'];
+  ...fs.readdirSync(path.join(ROOT, 'assets/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`), 'story/opening20.json',
+  ...['harbour', 'crossing', 'map', 'tram'].map((s) => `shots/opening_${s}.json`)];
 const MIME = { '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 const entry = `

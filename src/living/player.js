@@ -181,10 +181,11 @@ function setTime(t) {
   }
   locals?.update(curT, camera);
   for (const v of views) v.view.apply(state, curT, camera);
-  if (walk) { walk.setMovers(state); if (WALK) reader.sim.visitor = walk.feet; }
+  if (walk) { walk.setMovers(state); if (WALK) reader.sim.visitor = walk.away ? [0, 0, 9999] : walk.feet; }
   if (skinnedPeds) skinnedPeds.apply(curT);
   const w = state.get('weather');
-  if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
+  if (walk?.clear) scene.fog.far = 1e6; // the walk page's brighter light: no mist either (mist.js)
+  else if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
   const L = lightingAt(curT, TOD);
   if (L) {
     if (skyDome) skyDome.visible = false; // the dome is a night storm; time of day paints its own sky
@@ -309,7 +310,7 @@ if (WALK && district) {
   const { batchStatic } = await import('./district/batch.js');
   for (const g of district.group.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: (o) => /ferris|water/.test(o.name) });
   for (const g of views.find((v) => v.name === 'props')?.view.group.children ?? []) if (!g.isMesh) batchStatic(THREE, g);
-  runWalk({ THREE, renderer, camera, walk, reader, params, setTime, now: () => curT });
+  runWalk({ THREE, scene, renderer, camera, walk, reader, params, setTime, now: () => curT });
 }
 
 window.__shot = shot;

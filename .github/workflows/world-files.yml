@@ -1,0 +1,49 @@
+name: world-files
+
+# The world as files to open on your own computer. `html`: one HTML file (walk, look round, zoom), opened in Chrome from disk
+# like a double click and tried with real clicks. Pictures come out with tools/ci/fetch-world.sh, the file is the run's artifact.
+
+on:
+  push:
+    branches: [main, 'walk/world-files', 'world/**']
+    paths: ['src/living/**', 'tools/walk/**', 'tools/world/**', '.github/workflows/world-files.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-files-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  html:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [keys, views]
+    defaults:
+      run:
+        working-directory: src/living
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/living/package.json
+      - run: npm install --no-audit --no-fund
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/es" --no-audit --no-fund esbuild@0.28
+          NODE_PATH="$RUNNER_TEMP/es/node_modules" node ../../tools/walk/bundle.mjs out/world.html
+      - run: node qa/fly-look.mjs --part ${{ matrix.part }} --file out/world.html --out out/look
+      - if: always()
+        run: |
+          for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done
+      - if: matrix.part == 'keys'
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-html
+          path: src/living/out/world.html

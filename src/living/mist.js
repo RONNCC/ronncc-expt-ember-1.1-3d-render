@@ -21,7 +21,7 @@ export function installMist(THREE, m = MIST) {
 		float bank = mL * ( 1.0 - t0 ) * ${f(m.bank)} * mistMean( mix( h0, h1, t0 ), h1, ${f(m.bankHeight)} ) * ( 0.4 + 1.4 * mistNoise( vMistPos * vec3( 0.012, 0.03, 0.008 ) ) );
 		vec3 mistC = mix( ${v3(m.low)}, ${v3(m.high)}, smoothstep( 50.0, 260.0, h1 ) );
 		float street = mL * ${f(m.street)} * smoothstep( ${f(m.streetFrom[0])}, ${f(m.streetFrom[1])}, vMistPos.z );
-		float tau = air + street + bank;
+		float tau = ( air + street + bank ) * step( fogFar, 1e5 );
 		mistC = mix( mix( ${v3(m.air)}, ${v3(m.streetAir)}, street / max( air + street, 1e-5 ) ), mistC, bank / max( tau, 1e-5 ) );
 		#ifdef TONE_MAPPING
 			mistC = toneMapping( mistC );
