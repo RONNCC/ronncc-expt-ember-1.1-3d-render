@@ -50,7 +50,7 @@ export function drawMap(ctx, k, shape) {
     ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.restore();
   };
   // a polyline drawn by an unsteady hand: resampled, nudged, and pressed unevenly
-  const stroke = (pts, width, color, jit = 1.2) => {
+  const stroke = (pts, width, color, jit = 1.2, vary = 0.44) => {
     ctx.strokeStyle = color;
     let prev = null;
     for (let i = 1; i < pts.length; i++) {
@@ -59,7 +59,7 @@ export function drawMap(ctx, k, shape) {
       for (let j = prev ? 1 : 0; j <= n; j++) {
         const q = [ax + (bx - ax) * j / n + (rnd() - 0.5) * jit, ay + (by - ay) * j / n + (rnd() - 0.5) * jit];
         if (prev) {
-          ctx.lineWidth = width * (0.78 + rnd() * 0.44);
+          ctx.lineWidth = width * (1 - vary / 2 + rnd() * vary);
           ctx.beginPath(); ctx.moveTo(...prev); ctx.lineTo(...q); ctx.stroke();
         }
         prev = q;
@@ -170,9 +170,10 @@ export function drawMap(ctx, k, shape) {
   const sailA = [[138, 274], [160, 268], [189, 270], [197, 298], [206, 336], [176, 334], [150, 337], [142, 306]];
   const sailB = [[197, 237], [224, 240], [246, 248], [263, 262], [272, 296], [270, 337], [240, 334], [206, 338], [203, 290]];
   for (const sail of [sailA, sailB]) {
-    poly(sail, 'rgba(186,96,64,0.36)');
-    crayon(sail, '184,80,50', 1.42, 3.4, 3.6);
-    crayon(sail, '166,66,42', 0.22, 9, 3);
+    poly(sail, 'rgba(190,108,78,0.26)');
+    crayon(sail, '192,96,68', 1.42, 3.8, 3.4);
+    crayon(sail, '174,82,58', 0.22, 10, 3);
+    for (let i = 0; i < 2; i++) poly(sail.map(([x, y]) => [x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 9]), 'rgba(188,110,84,0.09)');   // smudged by a small hand
     for (let i = 0; i < 34; i++) {
       const k = rnd() * (sail.length - 1) | 0, t = rnd(), x = sail[k][0] + (sail[k + 1][0] - sail[k][0]) * t, y = sail[k][1] + (sail[k + 1][1] - sail[k][1]) * t;
       stroke([[x - 5, y + (rnd() - 0.5) * 7], [x + 3 + rnd() * 7, y + (rnd() - 0.5) * 7]], 1 + rnd() * 2, `rgba(172,78,52,${0.18 + rnd() * 0.3})`, 2);
@@ -291,11 +292,11 @@ export function drawMap(ctx, k, shape) {
       for (const raw of strokes) {
         const s = 'MvwyT7fr'.includes(ch) ? raw : round(raw);
         const pts = s.map(([gx, gy]) => {
-          const X = (gx + gy * lean * 0.5) * wide + (rnd() - 0.5) * cap * 0.045;
-          return [bx + X, by - gy * size + X * turn + (rnd() - 0.5) * cap * 0.045];
+          const X = (gx + gy * lean * 0.5) * wide + (rnd() - 0.5) * cap * 0.03;
+          return [bx + X, by - gy * size + X * turn + (rnd() - 0.5) * cap * 0.03];
         });
-        stroke(pts, width * 0.7 * heavy, `rgba(52,45,37,${0.62 + rnd() * 0.3})`, width * 0.24);
-        if (rnd() < 0.42) pencil(pts, width * 0.26, '52,45,37', 0.55, 2.6);
+        stroke(pts, width * 0.68 * heavy, `rgba(52,45,37,${0.6 + rnd() * 0.3})`, width * 0.1, 0.14);
+        pencil(pts, width * 0.24, '52,45,37', 0.45, 2.2);
       }
       u += adv + gap;
     }
