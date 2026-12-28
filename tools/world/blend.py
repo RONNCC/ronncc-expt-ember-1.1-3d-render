@@ -666,7 +666,10 @@ def main():
     rep["collections"] = tidy(scene)
     back = scene.camera, scene.frame_current
     scene.camera = bpy.data.objects["Film: tram"]
-    rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592]}, scene)  # after tidy: her lamps go by her collection
+    with open(CAMS) as f:
+        tram = next(c for c in json.load(f) if c["name"] == "tram")  # she drifts with the camera during her shot only
+    shot = {"frame0": tram["frame0"], "frame1": tram["frame0"] + len(tram["frames"]) - 1}
+    rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592], **shot}, scene)  # after tidy: her lamps go by her collection
     scene.cycles.use_light_tree = True  # sim_rider.py turns it off for the film's few lamps; with the world's 190 the light would come out noisy and washed out
     scene.camera = back[0]
     scene.frame_set(back[1])
