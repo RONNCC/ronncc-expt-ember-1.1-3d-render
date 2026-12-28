@@ -194,7 +194,7 @@ def road(t, paint=None, patch=False, gutter=False):
     """Asphalt with whatever is laid on it, as one height field, so water covers paint, patch and stone alike."""
     p = t.pos()
     x, _, z = t.xyz(p)
-    near, mid = t.near(3.0, 11.0), t.near(9.0, 34.0)
+    near, mid = t.near(2.5, 8.5), t.near(4.0, 9.5)
     # the lie of the land, metres: long swells, ruts under the wheels, a fall toward the kerb
     main = t.mul(t.m("GREATER_THAN", z, 26.0), t.m("LESS_THAN", z, 38.0))
     off = t.m("ABSOLUTE", t.sub(t.m("ABSOLUTE", t.sub(t.m("FLOORED_MODULO", t.sub(z, 26.0), 3.0), 1.5)), 0.75))
@@ -209,10 +209,10 @@ def road(t, paint=None, patch=False, gutter=False):
     tone = t.xyz(t.mix(s2, v1[1], v2[1]))
     wear = t.noise(p, 0.9, 5.0, 0.65)
     bare = t.ramp(t.add(wear, t.mul(rut, 0.10)), 0.36, 0.66)  # binder worn off the stone tops
-    grey = t.add(0.028, t.mul(t.m("POWER", tone[1], 2.2), 0.17))
+    grey = t.add(0.052, t.mul(t.m("POWER", tone[1], 1.7), 0.085))
     chips = t.mix(tone[2], (0.86, 0.97, 1.12), (1.12, 1.0, 0.86))
-    c = t.mix(t.mul(stone, t.lerp(bare, 0.25, 0.9)), (0.0155, 0.0185, 0.0225) if not patch else (0.0105, 0.012, 0.0145), t.tint(chips, grey if not patch else t.mul(grey, 0.7)))
-    c = t.mix(near, (0.036, 0.0425, 0.050) if not patch else (0.021, 0.0245, 0.029), c)  # far off, the mean of the same stones
+    c = t.mix(t.mul(stone, t.lerp(bare, 0.25, 0.9)), (0.026, 0.031, 0.037) if not patch else (0.017, 0.0195, 0.023), t.tint(chips, grey if not patch else t.mul(grey, 0.7)))
+    c = t.mix(near, (0.047, 0.056, 0.066) if not patch else (0.029, 0.034, 0.040), c)  # far off, the mean of the same stones
     c = t.tint(c, t.add(0.55, t.mul(t.noise(p, 6.0, 5.0, 0.7), 0.9)))
     crack = t.cells(t.new_warp(p, 0.10, 3.0), 0.9, "DISTANCE_TO_EDGE")[0]
     cracked = t.mul(t.ramp(crack, 0.010, 0.003), t.ramp(t.noise(p, 0.5, 2.0), 0.55, 0.62), near)
@@ -224,7 +224,7 @@ def road(t, paint=None, patch=False, gutter=False):
         g = wet_concrete(t, p, (0.135, 0.14, 0.132))
         c, h = g["color"], g["height"]
         lie = t.sub(lie, 0.004)
-    rough = t.lerp(t.mul(bare, stone), 0.46, 0.30)
+    rough = t.lerp(near, 0.17, t.lerp(t.mul(bare, stone), 0.40, 0.26))
     laid = 0.0
     if paint:
         edge = t.new("ShaderNodeAttribute", attribute_name="Color").outputs["Alpha"]  # 0 at the rim .. 1 five cm in
@@ -236,17 +236,17 @@ def road(t, paint=None, patch=False, gutter=False):
         crazed = t.lerp(t.ramp(t.noise(p, 1.3, 2.0), 0.45, 0.6), 1.0, craze)
         laid = t.mul(rim, solid, crazed)
         tyre = t.ramp(t.noise(t.scale(p, (0.16, 1.0, 5.0)), 1.6, 5.0, 0.7), 0.38, 0.68)
-        fade = t.mul(t.add(0.5, t.mul(t.noise(p, 5.0, 6.0, 0.75), 1.0)), t.lerp(tyre, 0.42, 1.12))
+        fade = t.mul(t.add(0.5, t.mul(t.noise(p, 5.0, 6.0, 0.75), 1.0)), t.lerp(tyre, 0.6, 1.2))
         bead = t.mul(t.ramp(t.cells(p, 420.0)[0], 0.22, 0.12), near)  # glass beads
         pc = t.mix(t.mul(grime(t, p, 1.6), 0.45), t.tint(paint, t.add(fade, t.mul(bead, 0.5))), t.tint((0.030, 0.027, 0.022), fade))
         c = t.mix(laid, c, pc)
         h = t.lerp(laid, h, t.add(0.0032, t.mul(h, 0.45), t.mul(chew, 0.0008)))
-        rough = t.lerp(laid, rough, 0.34)
+        rough = t.lerp(laid, rough, t.lerp(near, 0.17, 0.30))
     water, damp = puddles(t, p, t.add(lie, t.mul(h, 1.2), t.mul(laid, 0.0025)), -0.0065)
     c = t.tint(c, t.mul(t.lerp(damp, 1.18, 0.84), t.lerp(water, 1.0, 0.62)))
     rough = t.lerp(water, t.mul(rough, t.lerp(damp, 1.0, 0.72)), 0.035)
     h = t.lerp(water, h, ripples(t, p))
-    return {"color": c, "rough": rough, "height": h, "strength": t.lerp(mid, 0.25, 1.0)}
+    return {"color": c, "rough": rough, "height": h, "strength": t.lerp(mid, 0.18, 1.0)}
 
 
 def _warp(self, p, amount, scale):  # push the coordinates about, so that a cell edge reads as a crack
@@ -279,7 +279,7 @@ def paving(t, size=(0.4, 0.2), tones=((0.150, 0.155, 0.150), (0.215, 0.215, 0.20
     base = t.mix(t.m("GREATER_THAN", t.xyz(f["id"])[1], 0.86), base, tones[2])
     c = t.mix(1.0, base, s["color"], "MULTIPLY")
     stain = t.ramp(t.noise(p, 1.3, 6.0, 0.7), 0.50, 0.68)
-    c = t.tint(c, t.sub(1.0, t.mul(stain, 0.42)))
+    c = t.tint(c, t.mul(t.add(0.62, t.mul(t.noise(p, 14.0, 5.0, 0.75), 0.76)), t.sub(1.0, t.mul(stain, 0.5))))
     g = t.cells(p, 2.6)  # chewing gum, trodden black
     gum = t.mul(t.ramp(t.add(g[0], t.mul(t.noise(p, 30.0, 1.0), 0.02)), 0.062, 0.050), t.m("GREATER_THAN", t.xyz(g[1])[0], 0.45))
     c = t.mix(t.mul(gum, 0.75), c, (0.040, 0.040, 0.038))
@@ -288,10 +288,10 @@ def paving(t, size=(0.4, 0.2), tones=((0.150, 0.155, 0.150), (0.215, 0.215, 0.20
     c = t.mix(top, joint, c)
     h = t.add(f["height"], t.mul(s["height"], top), t.mul(gum, 0.0012), t.mul(t.sub(1.0, top), moss, 0.0022))
     lie = t.add(h, t.mul(t.sub(t.noise(p, 0.55, 3.0, 0.5), 0.5), 0.052))
-    water, damp = puddles(t, p, lie, -0.0038, 0.0016)
-    film = t.mul(top, t.ramp(t.noise(p, 3.2, 4.0, 0.62), 0.40, 0.60))
-    c = t.tint(c, t.mul(t.lerp(damp, 1.1, 0.80), t.lerp(water, 1.0, 0.62), t.lerp(film, 1.0, 0.85)))
-    rough = t.lerp(water, t.lerp(film, t.lerp(k, 0.44, 0.34), 0.19), 0.04)
+    water, damp = puddles(t, p, lie, 0.0002, 0.0012)
+    film = t.mul(top, t.ramp(t.add(t.noise(p, 3.2, 5.0, 0.68), t.mul(t.sub(k, 0.5), 0.12)), 0.40, 0.56))
+    c = t.tint(c, t.mul(t.lerp(damp, 1.1, 0.80), t.lerp(water, 1.0, 0.62), t.lerp(film, 1.0, 0.72)))
+    rough = t.lerp(water, t.lerp(film, t.lerp(k, 0.40, 0.28), 0.13), 0.035)
     return {"color": c, "rough": rough, "height": t.lerp(water, h, t.add(-0.0002, ripples(t, p, 0.5))), "strength": t.lerp(near, 0.55, 1.0)}
 
 
@@ -320,9 +320,16 @@ def kerb(t):
     c = t.tint(s["color"], t.mul(t.add(0.72, t.mul(r, 0.56)), t.lerp(foot, 1.0, 0.45)))
     speck = t.xyz(t.cells(p, 260.0)[1])[0]  # granite
     c = t.tint(c, t.lerp(t.near(2.5, 8.0), 1.0, t.add(0.62, t.mul(speck, 0.76))))
+    ox, _, _ = t.xyz(t.new("ShaderNodeTexCoord").outputs["Object"])  # -0.5 .. 0.5 along the stone
+    end = t.add(t.sub(0.5, t.m("ABSOLUTE", ox)), t.mul(t.sub(t.noise(p, 22.0, 3.0, 0.7), 0.5), 0.02))
+    joint = t.ramp(end, 0.011, 0.004)
+    c = t.mix(t.mul(joint, 0.9), c, (0.012, 0.012, 0.010))
+    run = t.ramp(t.noise(t.scale(p, (1.0, 0.15, 1.0)), 7.0, 5.0, 0.7), 0.46, 0.66)  # dirt washed down the face
+    c = t.tint(c, t.sub(1.0, t.mul(run, 0.45)))
     rub = t.mul(t.ramp(t.noise(t.scale(p, (0.5, 6.0, 0.5)), 3.0, 4.0, 0.7), 0.60, 0.66), t.ramp(y, 0.03, 0.09), t.ramp(y, 0.165, 0.13))
     c = t.mix(t.mul(rub, 0.7), c, (0.013, 0.013, 0.014))  # tyre rubber
-    return {**s, "color": c}
+    h = t.sub(t.add(s["height"], t.mul(t.noise(p, 11.0, 3.0), 0.005)), t.mul(joint, 0.006))
+    return {**s, "color": c, "height": h}
 
 
 def iron(t):
@@ -364,10 +371,11 @@ def dress(mat, s):
     look.feed(mat, "Roughness", s["rough"])
     if "alpha" in s:
         look.feed(mat, "Alpha", s["alpha"])
+    look.feed(mat, "Specular IOR Level", 0.25)  # a film of water: 2 % straight on, most of the light at a grazing angle
     look.feed(mat, "Normal", t.bump(s["height"], s.get("strength", 1.0)))
 
 
-ZEBRA, WHITE, YELLOW = (0.300, 0.172, 0.040), (0.36, 0.37, 0.345), (0.32, 0.19, 0.038)
+ZEBRA, WHITE, YELLOW = (0.44, 0.245, 0.062), (0.44, 0.45, 0.42), (0.40, 0.23, 0.045)
 GROUND = {
     "asphalt": road, "asphalt.patch": lambda t: road(t, patch=True), "asphalt.tar": tar, "gutter": lambda t: road(t, gutter=True),
     "zebra": lambda t: {**road(t, ZEBRA), "alpha": 1.0}, "paint": lambda t: {**road(t, WHITE), "alpha": 1.0},
