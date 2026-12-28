@@ -280,7 +280,7 @@ void main() {
     float s = (exp(-pow((x - 0.8) / 0.2, 2.0)) * (0.35 + 0.65 * h) + 0.12 * exp(-x * x)) * smoothstep(1.0, 0.6, h + 0.18 * cos(vP.x * 9.0)) + 0.5 * exp(-pow(h / 0.25, 2.0) - 3.0 * vP.x * vP.x);
     a = mix(s, exp(-pow((r - 0.65) / 0.2, 2.0)) + 0.4 * exp(-8.0 * r * r), vC.a - 1.0);
   }
-  gl_FragColor = vec4(vC.rgb * max(a, 0.0), 1.0);
+  gl_FragColor = vec4(1.7 * vC.rgb * max(a, 0.0), 1.0); // 1.7: the live view is exposed darker than the renders
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
