@@ -157,9 +157,11 @@ if (!PROCEDURAL && reader) {
 }
 
 // On foot the nearest of the people with a job or pastime are real figures too; the film keeps them as they were.
-if (WALK && locals && skinnedPeds?.pack) {
+// So is everybody in the world as a file (tools/world), held at the moment `everyone`.
+if ((WALK || shot?.everyone) && locals && skinnedPeds?.pack) {
   const m = await tryImport('./district/locals-people.js');
   if (m) locals.useFigures(m.createLocalPeople(skinnedPeds.pack));
+  if (m && shot?.everyone) scene.add(locals.still(shot.everyone, skinnedPeds.pack.material));
 }
 
 // Real lamps, one shadow map and a night to reflect, for walking only (time of day drives its own lights).
