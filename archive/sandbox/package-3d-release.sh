@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Zip the 3D assets from volume ember3d-restore and publish them as release v2.1.0-3d-assets.
 # Default is a dry run (lists planned zips and sizes, volume mounted read-only).
-# Usage: sandbox/package-3d-release.sh [--dry-run | --publish] [--out DIR]
+# Usage: archive/sandbox/package-3d-release.sh [--dry-run | --publish] [--out DIR]
 set -euo pipefail
 
 TAG=v2.1.0-3d-assets

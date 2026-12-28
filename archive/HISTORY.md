@@ -1,5 +1,5 @@
 > The front page of this repository until 2026-12-27, kept as history. It describes several versions at once and parts of it are
-> out of date. Start at [the front page](../README.md).
+> out of date. The old folders it names are now in this one, under the same names. Start at [the front page](../README.md).
 
 # Twelve Steps from the Sea — 3D Recreation
 
@@ -34,7 +34,7 @@ assets in the rebuild.
 
 ## Living world film (20 s, 4K)
 
-[![Living world, 20 s 4K night street](../docs/living-world-m2-poster.png)](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/living-world-2026-12-18)
+[![Living world, 20 s 4K night street](docs/living-world-m2-poster.png)](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/living-world-2026-12-18)
 
 20 s procedural night-street cut (rainy tram street, red umbrella hero, driver
 POV, tram telephoto, hero follow, low reverse), rendered 3840×1920 at 30 fps.
@@ -157,7 +157,7 @@ harbour/crossing/camera-post approach.
 
 The remote sandbox is gone. Every lane that survives (full film, first-10 s
 three.js, PIL 2D, v1 check, tools) is rebuilt locally in Docker; see
-[`sandbox/README.md`](../sandbox/README.md) and run `sandbox/restore-all.sh`.
+[`sandbox/README.md`](sandbox/README.md) and run `sandbox/restore-all.sh`.
 To open the 3D shots (glTF / .blend) in Blender, see [`sandbox/blender/BLENDER-GUIDE.md`](../sandbox/blender/BLENDER-GUIDE.md).
 
 ## Known gaps (honest)

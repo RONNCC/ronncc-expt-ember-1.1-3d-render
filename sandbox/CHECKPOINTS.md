@@ -13,7 +13,7 @@ sandbox/checkpoint.sh --tag checkpoint-YYYY-MM-DD --publish   # tag defaults to 
 
 - Needs Docker, `gh` (logged in) and `jq` on the host. The volume is mounted read-only.
 - One asset per top-level dir: `restore-<dir>.zip`. Empty dirs are skipped.
-- `film/frames/` is left out (1.2 GB, regenerable with `sandbox/restore-all.sh film`).
+- `film/frames/` is left out (1.2 GB, regenerable with `archive/sandbox/restore-all.sh film`).
   `film/ref/` is included only below 300 MB; otherwise the manifest notes it and the reference
   film comes from the `v1.0.0-full-film` release.
 - A zip over 1.9 GB is split into `restore-<dir>.zip.part00`, `.part01`, ... (GitHub's limit is 2 GiB).
@@ -68,7 +68,7 @@ sandbox/restore-checkpoint.sh checkpoint-YYYY-MM-DD --verify-only --asset restor
 
 It downloads the assets, checks every sha256 against `SHA256SUMS`, joins split zips and unzips into
 the volume (creating it if missing, overwriting existing files). Then regenerate `film/frames` with
-`sandbox/restore-all.sh film` if you need them.
+`archive/sandbox/restore-all.sh film` if you need them.
 
 ## Checkpoints
 
