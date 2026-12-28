@@ -632,7 +632,7 @@ def tear(mat, N, pos):
     v = N.m("ABSOLUTE", N.m("SUBTRACT", N.m("FLOORED_MODULO", N.m("SUBTRACT", z, z0 - period / 2), period), period / 2))
     end = N.m("MINIMUM", N.m("SUBTRACT", x, x0), N.m("SUBTRACT", x1, x))
     inside = N.m("MINIMUM", N.m("SUBTRACT", half, v), end)  # metres in from the edge
-    gone = N.m("ADD", N.m("MULTIPLY", N.ramp(N.noise(pos, 11.0, 4.0), 0.38, 0.68, 0.0, 1.0), 0.055), N.m("MULTIPLY", N.ramp(N.noise(pos, 45.0, 2.0), 0.4, 0.65, 0.0, 1.0), 0.022))
+    gone = N.m("ADD", N.m("MULTIPLY", N.ramp(N.noise(pos, 11.0, 4.0), 0.38, 0.68, 0.0, 1.0), 0.038), N.m("MULTIPLY", N.ramp(N.noise(pos, 45.0, 2.0), 0.4, 0.65, 0.0, 1.0), 0.016))
     here = N.m("GREATER_THAN", end, -0.05)  # another zebra lies elsewhere
     keep = N.m("MAXIMUM", N.ramp(N.m("SUBTRACT", inside, gone), 0.0, 0.006, 0.0, 1.0), N.m("SUBTRACT", 1.0, here))
     out = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeOutputMaterial" and n.is_active_output)
