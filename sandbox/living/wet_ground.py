@@ -46,7 +46,7 @@ def ripple_slopes():
     x, y = np.meshgrid(np.arange(n) + 0.5, np.arange(n) + 0.5)
     s, e = np.zeros((n, n, 2)), 0
     for i in range(WET["waves"]):
-        a, ln = 0.5 + (rnd(i, 0) - 0.5) * 1.5, 5 + 17 * rnd(i, 1) ** 1.5
+        a, ln = rnd(i, 0) * 2 * math.pi, 5 + 17 * rnd(i, 1) ** 1.5
         kx, kz = math.floor(ln * math.cos(a) + 0.5), math.floor(ln * math.sin(a) + 0.5)
         k = math.hypot(kx, kz) or 1
         w = k ** -0.3

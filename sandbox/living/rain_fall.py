@@ -102,7 +102,7 @@ def setup(scene, cfg):
     F, S = film.get("fall"), film.get("splash")
     if not F or not S:
         return None
-    drops = rain.light_object(scene, "rain.drops", rain.light_material("rain.drops", streak, over=True))
+    drops = rain.light_object(scene, "rain.drops", rain.light_material("rain.drops", streak, over=F["hides"]))
     glow, cones, curtains = (rain.light_object(scene, "rain." + k, rain.light_material("rain." + k, f))
                              for k, f in (("halo", halo(F["haloCore"])), ("cone", cone), ("sheet", sheet)))
     lamps, amb = np.array(S["lamps"], float).reshape(-1, 6), np.array(S["ambient"], float) / math.pi
@@ -145,7 +145,10 @@ def setup(scene, cfg):
         ride = np.array([v[0], v[2], -v[1]])
 
         by = posts[np.argsort(((posts[:, :3] - P) ** 2).sum(1))[:F["lampCount"]]]
-        sets = [(seeds[:n], P, np.array(F["box"], float), False)]
+        zoom = max(1, F["lens"] / ty)
+        lens = max(1, min(zoom, (P[1] - 2) / max(-Fw[1], 0.01) / F["ahead"]))
+        hole = max(0, F["ahead"] * (lens - 2) + 1)
+        sets = [(seeds[:n], P + Fw * F["ahead"] * (lens - 1), np.array(F["box"], float), False)]
         sets += [(seeds[n + j * F["lampDrops"]:n + (j + 1) * F["lampDrops"]], l[:3] - [0, 1.9, 0], np.array(F["lampBox"], float), True) for j, l in enumerate(by)]
         quads, light = [], []
         for u, c, box, post in sets:
@@ -157,7 +160,7 @@ def setup(scene, cfg):
             to = P - p
             d = np.linalg.norm(to, axis=1)
             f = -(to @ Fw)
-            ok = ((u[:, 3] * 97.31) % 1 <= air * (F["thin"] + (1 - F["thin"]) * g)) & (d > F["near"][0]) & (p[:, 1] > 0.05) & (f > 0.1) & (np.abs(to @ Rt) < f * tx + 0.5) & (np.abs(to @ Up) < f * ty + 0.5) & (post | (d < F["fade"][1]))
+            ok = ((u[:, 3] * 97.31) % 1 <= air * (F["thin"] + (1 - F["thin"]) * g)) & (d > F["near"][0] * lens) & (p[:, 1] > 0.05) & (f > 0.1) & (np.abs(to @ Rt) < f * tx + 0.5) & (np.abs(to @ Up) < f * ty + 0.5) & (post | (d < F["fade"][1] * lens))
             p, D, fall, to, d, h = p[ok], D[ok], fall[ok], to[ok], d[ok], (u[ok, 3:] * [431.7, 773.1, 1291.3]) % 1
             ok = (cover(p[:, 0], p[:, 2]) <= p[:, 1]) & moving.above(p)
             p, D, fall, e, d, h = p[ok], D[ok], fall[ok], to[ok] / d[ok][:, None], d[ok], h[ok]
@@ -167,9 +170,9 @@ def setup(scene, cfg):
             side = np.cross(run, e)
             ln = np.maximum(np.linalg.norm(side, axis=1), 1e-5)
             side /= ln[:, None]
-            w = np.maximum(D + F["aperture"] * np.abs(1 - d / F["focus"]), F["minPx"] * px * H / 640 * d) * (1 + 0.4 * h[:, 2])
-            edge = smooth(*F["fade"], d)
-            k = F["gain"] * D / w * D / np.linalg.norm(run, axis=1) * (edge if post else 1 - edge) * smooth(*F["near"], d) * (1 - smooth(*F["dash"], ln / d)) * (F["faint"] + F["bright"] * h[:, 0] ** 4)
+            w = np.maximum(D + (0 if cam.data.dof.use_dof else F["aperture"]) * np.abs(1 - d / F["focus"]), F["minPx"] * px * H / 640 * d) * (1 + 0.4 * h[:, 2])
+            edge = smooth(*F["fade"], d / lens)
+            k = F["gain"] * D / w * D / np.maximum(ln, 2 * w) * (edge if post else (1 - edge) * (smooth(hole, hole + 1, d) if hole else 1)) * smooth(*F["near"], d / lens) * (1 - smooth(*F["dash"], ln / d * zoom)) * (F["faint"] + F["bright"] * h[:, 0] ** 4)
             col = light_at(p, e, near, 1.0)
             ax = np.cross(e, side)
             along = run * 0.5 + ax * (w * 0.5 * np.sign((ax * run).sum(1) + 1e-6))[:, None]

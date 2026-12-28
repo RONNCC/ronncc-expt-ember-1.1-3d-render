@@ -4,6 +4,7 @@
 import { groundAt } from './rain-cover.js';
 import { lampSites } from '../district/streetlights.js';
 import { WET_GLSL } from './wet-ground.js';
+import { OVERHEAD } from '../district/overhead.js';
 import { lampSites as quayLamps } from '../district/harbour.js';
 import { WALKING } from '../district/walking.js';
 
@@ -320,7 +321,7 @@ void main() {
 
 export function createSplashes(THREE, district, cover) {
   const all = [...emitters(THREE, district), ...(district ? lampLight() : [])], light = groundLight(all);
-  const list = all.filter((l) => l.p[1] < 12 && l.e[0] + l.e[1] + l.e[2] > 0.3);
+  const list = [...all.filter((l) => l.p[1] < 12 && l.e[0] + l.e[1] + l.e[2] > 0.3), ...(district ? OVERHEAD : [])]; // the signs over the zebra light the drops too
   const group = new THREE.Group(); group.name = 'rain.splash';
   const B = splashBuffers(), mesh = (name, vs, fs, uniforms, attrs) => {
     const g = new THREE.InstancedBufferGeometry();

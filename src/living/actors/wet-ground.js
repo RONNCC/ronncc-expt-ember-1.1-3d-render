@@ -40,12 +40,12 @@ export function lowPlaces(size = WET.px) {
   for (let i = 0; i < h.length; i++) h[i] /= sum;
   return h;
 }
-// Slopes of a tile of wind ripples (x, z per texel), rms length 1.
+// Slopes of a tile of small ripples from all sides (x, z per texel), rms length 1.
 export function rippleSlopes(size = WET.ripplePx) {
   const s = new Float32Array(size * size * 2), rnd = (i, k) => hashCell(i, k, 60, 0) / 4294967296;
   let e = 0;
   for (let i = 0; i < WET.waves; i++) {
-    const a = 0.5 + (rnd(i, 0) - 0.5) * 1.5, l = 5 + 17 * rnd(i, 1) ** 1.5, kx = Math.round(l * Math.cos(a)), kz = Math.round(l * Math.sin(a)), f = rnd(i, 2), k = Math.hypot(kx, kz) || 1, w = k ** -0.3;
+    const a = rnd(i, 0) * 2 * Math.PI, l = 5 + 17 * rnd(i, 1) ** 1.5, kx = Math.round(l * Math.cos(a)), kz = Math.round(l * Math.sin(a)), f = rnd(i, 2), k = Math.hypot(kx, kz) || 1, w = k ** -0.3;
     e += w * w / 2;
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       const c = w * Math.cos(2 * Math.PI * ((kx * (x + 0.5) + kz * (y + 0.5)) / size + f));
