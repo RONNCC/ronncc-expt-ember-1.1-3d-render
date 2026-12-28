@@ -41,7 +41,7 @@ SOURCES = [
     ("hang.*",                                  "sign",    9.0,    6.0, None),
     ("wksign*",                                 "sign",    9.0,    6.0, None),
     ("wkvert*",                                 "sign",    9.0,    6.0, None),
-    ("signal.*",                                "lens",    0.4,   12.0, None),
+    ("signal.*",                                "lens",    0.4,    5.0, None),
     ("win*lit*",                                "none",    0.0,    0.0, None),
     ("windim*",                                 "none",    0.0,    0.0, None),
 ]
@@ -56,8 +56,8 @@ FLOORS = ("ped_*", "colormap*", "veh*paint*", "veh*body*")
 
 RIG = {
     "cap": 40, "cars": 7, "gain": 1.6, "headlamp": 220.0, "tail": 7.0,
-    "sky": 1.1, "skyTint": [0.55, 1.0, 1.25], "occlusion": 1.6, "occlusionDistance": 2.2, "occlusionSamples": 3,
-    "moon": 0.35, "clamp": 1.5, "share": 0.95, "soft": 0.6, "shine": 0.15, "minimum": 0.004,
+    "sky": 0.8, "skyTint": [0.55, 1.0, 1.25], "occlusion": 1.6, "occlusionDistance": 2.2, "occlusionSamples": 3,
+    "moon": 0.35, "clamp": 1.5, "share": 0.95, "soft": 0.75, "shine": 0.15, "minimum": 0.004,
 }
 
 
@@ -486,7 +486,7 @@ def apply(cfg, scene):
         sofar += x[0]
         if sofar > rig["share"] * total and len(keep) >= 8:
             break
-    ranked = keep
+    ranked = [x for x in keep if x[2]["kind"] != "lens" or x[0] > 0.02 * total]
     if not ranked:
         scene.frame_set(here)
         return None
@@ -517,7 +517,9 @@ def apply(cfg, scene):
     rep = {"found": len(found), "lights": len(ranked), "kinds": kinds, "best": round(ranked[0][0], 3), "last": round(ranked[-1][0], 4)}
     rep["fakes"] = fakes(scene)
     rep["vehicles"] = vehicles(scene, eye, rig)
-    for ob in bpy.data.objects:  # signs do not stand in their own light
+    for ob in bpy.data.objects:  # signs do not stand in their own light; rain, halos and overlays on the road shut out no sky
+        if ob.type == "MESH" and ob.material_slots and all(s.material and principled(s.material) is None for s in ob.material_slots):
+            ob.visible_shadow = False
         if ob.type == "MESH" and any(s.material and any(r[1] in ("sign", "lens") and fnmatch.fnmatchcase(s.material.name.lower(), r[0]) for r in SOURCES)
                                      for s in ob.material_slots):
             ob.visible_shadow = False
