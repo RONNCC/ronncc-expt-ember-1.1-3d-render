@@ -1,10 +1,10 @@
 { "t": 18, "spots": [
   { "name": "rail", "pos": [48, -31], "look": [30, 8, -440] },
-  { "name": "rail later", "pos": [48, -31], "look": [30, 8, -440], "t": 19.5 },
+  { "name": "junk from the quay", "pos": [-1.5, -32.2], "look": [2.2, 1.6, -38] },
   { "name": "along the wall", "pos": [15, -36.2], "eye": 1.5, "look": [6, -0.2, -34] },
   { "name": "sampan from above", "pos": [44.5, -33.0], "look": [41.5, 0.1, -37] },
-  { "name": "pier", "pos": [-31.5, -60], "look": [10, 0.5, -90] },
-  { "name": "over the harbour", "pos": [30, -46], "eye": 20, "look": [-10, 0, -300], "t": 18 },
-  { "name": "over the harbour later", "pos": [30, -46], "eye": 20, "look": [-10, 0, -300], "t": 19.5 },
-  { "name": "behind the ferry", "pos": [40, -132], "eye": 9, "look": [80, 0, -147], "t": 8 }
+  { "name": "long pier", "pos": [-35, -57], "look": [-34.6, 0.6, -75] },
+  { "name": "pier head", "pos": [-26, -78], "look": [-25.4, 0.9, -92] },
+  { "name": "life ring and bollard", "pos": [45.3, -32.4], "eye": 1.3, "look": [46, 0.8, -33.9] },
+  { "name": "washing in the alley", "pos": [38, 11.5], "look": [38.2, 5.2, 7] }
 ] }

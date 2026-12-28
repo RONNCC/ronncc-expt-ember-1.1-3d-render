@@ -37,6 +37,18 @@ function frame(K, w, { canopy = [0x4a7466, 0xcfc3a4], sign, lit = false, depth =
     K.picture(K.cell(`stall${sign.join()}`, 320, 80, text(sign[0], sign[1], sign[2])), 0, h + 0.3, -0.69, sw, sh, { ry: Math.PI, glow: lit ? 0.75 : 0.16 });
   }
 }
+// On foot: thick and thin bolts, plain, striped and checked, some half sold, wound on boards or rolls, with folded lengths between them
+function boltTable(K, x0, x1) {
+  const roll = (x, y, r) => { const col = K.pick(CLOTHS), L = 0.56 + 0.2 * K.rnd(), z = 0.44 + K.jit(0.05), kind = K.rnd(), q = { rx: Math.PI / 2, seg: 13 }, ry = K.jit(0.035), two = K.pick(CLOTHS);
+    K.at(x, y, z, ry, () => { K.cyl(col, 0, 0, 0, r, r, L, { ...q, coat: 4, base: true }); for (const [k, c] of [[0.8, 0.72], [0.55, 1.12], [0.34, 0.8]]) K.cyl(new K.THREE.Color(col).multiplyScalar(c).getHex(), 0, 0, 0, r * k, r * k, L + 0.004 + (1 - k) * 0.01, { ...q, coat: 4, base: true }); K.cyl(PAPER, 0, 0, 0, 0.017, 0.017, L + 0.07, { rx: Math.PI / 2, seg: 7, base: true });
+      if (kind < 0.4) for (let k = 0; k < 5; k++) K.cyl(two, 0, 0, -L * 0.38 + k * L * 0.19, r * 1.008, r * 1.008, 0.014 + 0.02 * (k % 2), { ...q, open: true, coat: 4 }); else if (kind < 0.62) K.cyl(0xe2d6b4, 0, 0, -L * 0.3, r * 1.012, r * 1.012, 0.05, { ...q, open: true }); }); };
+  let x = x0, prev = null;
+  while (x < x1 - 0.1) {
+    if (K.rnd() < 0.24 && x < x1 - 0.42) { let y = 0.808; const n = 4 + Math.floor(K.rnd() * 5), a = 0.3 + K.rnd() * 0.06; for (let k = 0; k < n; k++) { const h = 0.026 + 0.022 * K.rnd(), c = K.pick(CLOTHS), e = K.jit(0.012); K.box(c, x + a / 2 + e, y + h / 2, 0.4, a, h * 0.92, 0.46, { ry: K.jit(0.03), coat: 4, fine: 0 }); K.cyl(c, x + a / 2 + e, y + h / 2, 0.17, h * 0.46, h * 0.46, a, { rz: Math.PI / 2, seg: 8, coat: 4 }); y += h; } x += a + 0.03; prev = null; continue; } // folded lengths, the fold to the front
+    const r = 0.052 + 0.044 * K.rnd(); roll(x + r, 0.806 + r, r); if (prev && K.rnd() < 0.72) { const [px, pr] = prev, q = 0.05 + 0.03 * K.rnd(), a = pr + q, b = r + q, dx = x + r - px, dy = r - pr, l = Math.hypot(dx, dy), t = (a * a - b * b + l * l) / (2 * l), m = Math.sqrt(Math.max(0, a * a - t * t)); roll(px + (dx * t - dy * m) / l, 0.806 + pr + (dy * t + dx * m) / l, q); } // in the hollow between two
+    prev = [x + r, r]; x += r * 2 + 0.004;
+  }
+}
 const seller = (K, x, z, act, coat, more = {}) => K.who(act, x, z - 0.08, Math.PI, look(coat, 0x2a3238, more));
 const cards = (K, list, x, y, z, ry = Math.PI) => { const [t, bg] = K.pick(list); K.picture(K.cell(`tag${t}`, 96, 64, text(t, '#2a1a12', bg, { border: false })), x, y, z, 0.2, 0.13, { ry, rx: -0.2, glow: 0.05 }); };
 const TAGS = [['平賣', '#e0cf9c'], ['大平', '#d9b86c'], ['新', '#cfd6c0']];
@@ -44,7 +56,8 @@ const TAGS = [['平賣', '#e0cf9c'], ['大平', '#d9b86c'], ['新', '#cfd6c0']];
 const STALLS = {
   cloth(K, w, i) {
     frame(K, w, { canopy: [0x426d78, 0xcfc3a4], sign: ['永興綢緞', '#efe0b8', '#2b4038'], back: 0x4a4038, apron: 0x574233 });
-    for (let k = 0; k < Math.floor((w - 0.4) / 0.19); k++) for (let r = 0; r < 3 - (k % 3 === 2 ? 1 : 0); r++) { // bolts lying end-on to the customer
+    if (WALKING) K.apart(() => boltTable(K, -w / 2 + 0.2, w / 2 - 0.72));
+    else for (let k = 0; k < Math.floor((w - 0.4) / 0.19); k++) for (let r = 0; r < 3 - (k % 3 === 2 ? 1 : 0); r++) { // bolts lying end-on to the customer
       const x = -w / 2 + 0.3 + k * 0.19 + (r % 2) * 0.09; if (x > w / 2 - 0.25) continue;
       const col = K.pick(CLOTHS); K.cyl(col, x, 0.89 + r * 0.155, 0.42, 0.085, 0.085, 0.72 + K.jit(0.06), { rx: Math.PI / 2, seg: WALKING ? 11 : 7, coat: 4 }); K.cyl(PAPER, x, 0.89 + r * 0.155, 0.42, 0.025, 0.025, 0.84, { rx: Math.PI / 2, seg: 4 });
     }

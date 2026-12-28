@@ -6,7 +6,8 @@
 // as a `lit` attribute, and the shader adds albedo * lit to the emitted light. PointLights would cost every material in
 // the scene; these cost nothing.
 import { signText } from './crossing.js';
-import { WALKING, SHADED, glowBlend } from './walking.js';
+import { WALKING, SHADED, glowBlend, signFont } from './walking.js';
+import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { wallMaps, wallMaterial, bakeWalls, billsTexture, BILL } from './place-lanes-walls.js';
 
@@ -312,6 +313,23 @@ export function makeKit(THREE, seed) {
       o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix();
       emit({ p: P, n: [n, n, n, n, n, n].flatMap((k) => [k.x, k.y, k.z]), uv: [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1] }, mat, c, uv);
     },
+    // walking: a smooth sheet from fn(u, v) -> [x, y, z], lighter and darker by shade(u, v)
+    skin(mat, c, nu, nv, fn, shade) {
+      const e = 0.004, g = [], P = [], N = [], U = [], b = bucket(mat); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, w = j / nv; q0.fromArray(fn(u + e, w)).sub(v.fromArray(fn(u - e, w))); q1.fromArray(fn(u, w + e)).sub(v.fromArray(fn(u, w - e))); const n = q0.clone().cross(q1).normalize(); g.push([fn(u, w), n.toArray(), [u, w], shade ? shade(u, w) : 1]); }
+      const at = b.c.length, S = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; for (const k of [a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1]) { P.push(...g[k][0]); N.push(...g[k][1]); U.push(...g[k][2]); S.push(g[k][3]); } }
+      o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); emit({ p: P, n: N, uv: U }, mat, c); for (let i = 0; i < S.length * 3; i++) b.c[at + i] *= S[(i / 3) | 0];
+    },
+    // Turned things as a walker sees them: round without facets, sharp only where the profile bends (or nowhere: soft). paint(turn 0..1, height, colour) may shade the glaze.
+    turned(mat, c, x, y, z, prof, { seg = 18, soft = false, paint = null } = {}) {
+      const col = c?.isColor ? c : C(c), N = prof.slice(1).map(([r, h], j) => { const a = h - prof[j][1], b = prof[j][0] - r, l = Math.hypot(a, b) || 1; return [a / l, b / l]; });
+      const mid = (a, b) => { const q = [a[0] + b[0], a[1] + b[1]], l = Math.hypot(...q) || 1; return [q[0] / l, q[1] / l]; }, at = (j, e) => { const k = j + e; return !soft || k === 0 || k === N.length ? N[j] : mid(N[k - 1], N[k]); };
+      const g = { p: [], n: [], uv: [] }, put = (j, e, t) => { const [r, h] = prof[j + e], [a, b] = at(j, e), s = Math.sin(t * 2 * Math.PI), k = Math.cos(t * 2 * Math.PI); g.p.push(s * r, h, k * r); g.n.push(s * a, b, k * a); g.uv.push(t, h); };
+      for (let q = 0; q < seg; q++) for (let j = 0; j < N.length; j++) { const a = q / seg, b = (q + 1) / seg; if (prof[j][0] > 1e-3) { put(j, 0, a); put(j, 0, b); put(j, 1, b); } if (prof[j + 1][0] > 1e-3) { put(j, 0, a); put(j, 1, b); put(j, 1, a); } }
+      pose(x, y, z, 1, 1, 1); const b = bucket(mat), at0 = b.c.length; emit(g, mat, col); if (paint) for (let q = 0; q < g.uv.length / 2; q++) { const k = paint(g.uv[q * 2], g.uv[q * 2 + 1], col); b.c[at0 + q * 3] = k[0]; b.c[at0 + q * 3 + 1] = k[1]; b.c[at0 + q * 3 + 2] = k[2]; }
+    },
+    mesh(mat, geo) { // any indexed shape with colours of its own, in this frame
+      const g = geo.toNonIndexed(), c = g.attributes.color.array; pose(0, 0, 0, 1, 1, 1); const b = bucket(mat), at0 = b.c.length; emit({ p: g.attributes.position.array, n: g.attributes.normal.array, uv: g.attributes.uv.array }, mat, 0xffffff); for (let i = 0; i < c.length; i++) b.c[at0 + i] = c[i];
+    },
     // an upright sheet cut into cells, so baked light has vertices to live on
     sheet(mat, c, x, y, z, w, h, ry, rx, cell = 0.45) {
       const nx = Math.max(1, Math.round(w / cell)), ny = Math.max(1, Math.round(h / cell));
@@ -348,7 +366,8 @@ export function makeKit(THREE, seed) {
       const id = `${text}|${fg}|${bg}|${kind}|${px}x${py}`;
       K.box(M.metal, cs, x, y, z, w, h, d, ry);
       const nx = Math.sin(ry), nz = Math.cos(ry), e = d / 2 + 0.006, flat = parseInt((kind === 'neon' ? fg : bg).slice(1), 16);
-      const opt = { lit: kind !== 'paint', dim: kind === 'neon' ? 1.5 : 1, flat };
+      const opaline = WALKING && kind === 'box' && [1, 3, 5].every((i) => parseInt(bg.slice(i, i + 2), 16) > 130); // on foot a light box is opal glass, not a hole in the night: its letters stay crisp
+      const opt = { lit: kind !== 'paint', dim: kind === 'neon' ? 1.5 : opaline ? 0.36 : 1, flat };
       K.pic(id, draw, px, py, x + nx * e, y, z + nz * e, w - 0.03, h - 0.03, ry, opt);
       if (both) K.pic(id, draw, px, py, x - nx * e, y, z - nz * e, w - 0.03, h - 0.03, ry + Math.PI, opt);
       if (kind !== 'paint') {
@@ -356,7 +375,7 @@ export function makeKit(THREE, seed) {
         const lc = C(parseInt(col.slice(1), 16));
         for (const s2 of both ? [1, -1] : [1]) K.lamp(x + nx * 0.5 * s2, y, z + nz * 0.5 * s2, lc, light, 4.2);
         K.streak(x + nx * 0.1, y, z + nz * 0.1, lc, Math.min(0.9, Math.max(w, 0.35) * 0.8), kind === 'neon' ? 0.6 : 0.3);
-        K.halo(x + nx * 0.12, y, z + nz * 0.12, Math.max(w, h) * 1.5, lc, 0.12);
+        K.halo(x + nx * (opaline ? -0.1 : 0.12), y, z + nz * (opaline ? -0.1 : 0.12), Math.max(w, h) * 1.5, lc, opaline ? 0.07 : 0.12);
       }
     },
     lamp(x, y, z, c, i = 1, range = 5) { const p = world(x, y, z), k = (c?.isColor ? c.clone() : C(c)); lamps.push([p.x, p.y, p.z, k.r * i, k.g * i, k.b * i, range]); },
@@ -449,7 +468,7 @@ export function bake(b, lamps, twoSided, S = 6) { // S: cell size, at least the 
 function makeAtlas(THREE) {
   const W = 4096, H = 2048, cells = new Map(), rows = [{ x: 0, y: 0, h: 480 }, { x: 0, y: 488, h: 360 }]; // tall shelves first: blade signs and doors
   if (HEADLESS) return { tex: null, cell: () => null, done() {}, cells };
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cv = document.createElement('canvas'); cv.width = W * signScale; cv.height = H * signScale;
   const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const paint = ({ x, y, w, h, draw }) => { c.save(); c.beginPath(); c.rect(x - 2, y - 2, w + 4, h + 4); c.clip(); c.translate(x, y); draw(c, w, h); c.restore(); };
@@ -465,9 +484,10 @@ function makeAtlas(THREE) {
       return [(k.x + 1) / W, 1 - (k.y + k.h - 1) / H, (k.x + k.w - 1) / W, 1 - (k.y + 1) / H];
     },
     done() {
+      if (signScale !== 1) c.scale(signScale, signScale);
       const all = () => { cells.forEach(paint); tex.needsUpdate = true; };
       all();
-      if (typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); all(); }, () => {});
+      if (!signFont.in && typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); all(); }, () => {});
     },
   };
 }
@@ -512,7 +532,7 @@ function haloMesh(THREE, rows) {
   const g = quads(THREE, rows, [['position', 3], ['size', 1], ['tint', 3]]); if (!g) return null;
   const m = new THREE.Mesh(g, fx(THREE, 'halos', {}, `
     attribute vec2 corner; attribute float size; attribute vec3 tint; varying vec2 vC; varying vec3 vT;
-    void main() { ${LOW} vec4 p = viewMatrix * vec4(position, 1.0); p.z += min(0.25, -p.z * 0.3); p.xy += corner * size * 0.5; vC = corner; vT = tint * low * smoothstep(0.4, 1.6, -p.z); gl_Position = projectionMatrix * p; }`, `
+    void main() { ${LOW} vec4 p = viewMatrix * vec4(position, 1.0); p.z += min(0.25, -p.z * 0.3); p.xy += corner * size * 0.5; vC = corner; vT = tint * low * smoothstep(${WALKING ? '1.5, 8.0' : '0.4, 1.6'}, -p.z); gl_Position = projectionMatrix * p; }`, `
     varying vec2 vC; varying vec3 vT; void main() { float r = dot(vC, vC); if (r > 1.0) discard; float a = ${WALKING ? '1.9 / (1.0 + pow(r / 0.034, 0.85))' : 'exp(-3.5 * r)'} * (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vT * a, 1.0); ${OUT} }`));
   Object.assign(m.material, glowBlend(THREE)); m.name = 'halos'; m.renderOrder = 4; return m;
 }
