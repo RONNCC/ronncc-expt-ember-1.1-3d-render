@@ -1,4 +1,5 @@
 // Pictures from a walker's eye in the real page. Usage: node qa/walk-look.mjs --spots qa/spots/tour.json --out out/look [--res 1280x720] [--file walk.html]
+// "strip": 12 (or { "n": 12, "step": 0.12 }) in a spot: that many small pictures one after the other on one sheet, to see things move.
 // Each spot: { name, pos: [x, z], look: [x, y, z], eye: height above the ground (default: a walker's 1.65 m) } plus the file's t (world seconds) and optional "query" for the URL; a spot may have its own later t.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +13,18 @@ console.log('start-up: ' + await page.evaluate(() => (window.__steps ?? []).map(
 await page.evaluate((t) => { for (let u = 0; u < t; u += 0.5) window.__reader.at(u); }, file.t ?? 10);
 for (const [i, s] of file.spots.entries()) {
   const t0 = Date.now();
+  if (s.strip) { // one sheet, four across, 480x270 each, the seconds in the corner
+    const url = await page.evaluate(async (s, t) => {
+      const n = s.strip.n ?? s.strip, step = s.strip.step ?? 0.12, W = 480, H = 270, across = 4;
+      const sheet = Object.assign(document.createElement('canvas'), { width: W * across, height: H * Math.ceil(n / across) }), c = sheet.getContext('2d'), cv = document.querySelector('canvas');
+      window.__walk.place(...s.pos, s.look); for (let u = window.__reader.t; u < t - 0.6; u += 0.5) window.__reader.at(u);
+      for (let u = t - 0.6; u < t; u += 0.1) window.__setTime(u); // what swings is swinging
+      for (let k = 0; k < n; k++) { window.__setTime(t + k * step); const x = (k % across) * W, y = Math.floor(k / across) * H; c.drawImage(cv, x, y, W, H); c.font = '14px sans-serif'; c.fillStyle = '#fff'; c.fillText((k * step).toFixed(2), x + 6, y + 18); }
+      return sheet.toDataURL('image/jpeg', 0.9);
+    }, s, s.t ?? file.t ?? 10);
+    const name = `${String(i + 1).padStart(2, '0')}-${s.name.replace(/[^\w]+/g, '-')}.jpg`; fs.writeFileSync(path.join(out, name), Buffer.from(url.split(',')[1], 'base64'));
+    console.log(name, 'strip', ((Date.now() - t0) / 1000).toFixed(1) + 's'); continue;
+  }
   const r = await page.evaluate(async (s, t) => {
     window.__walk.place(...s.pos, s.look);
     if (s.eye) { const c = window.__camera, [x, y, z] = s.look; c.position.set(s.pos[0], s.eye, s.pos[1]); c.rotation.set(Math.atan2(y - s.eye, Math.hypot(x - s.pos[0], z - s.pos[1])), Math.atan2(s.pos[0] - x, s.pos[1] - z), 0, 'YXZ'); c.updateMatrixWorld(); } // from the air
