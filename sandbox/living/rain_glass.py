@@ -570,7 +570,7 @@ def glints(P, dist, s, c):
         k = (k * c.sum(1)) ** 2 + 1e-12
         at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
     grey = col.mean(1, keepdims=True)
-    return np.minimum(col + (grey - col) * PALE, 4.5), at
+    return np.minimum(0.6 * (col + (grey - col) * PALE), 3.0), at
 
 
 TURN = np.linspace(0, 2 * math.pi, 11)[:-1]
