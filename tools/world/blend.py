@@ -171,6 +171,59 @@ def fill(scene):
 SPILL = 1.0  # how much of their light shop fronts and signs throw on the street
 
 
+def from_above(scene, fronts, k=1.0):
+    """The streets seen from over the roofs: wet asphalt throws the lamps' light away from there and the roads lay grey. Soft discs
+    of light on the ground, one under each lamp and shop, that only show from farther than a street's width (roofs-walk.js does the same)."""
+    spots = []
+    for ob in scene.objects:
+        if ob.type == "LIGHT" and ob.name.startswith("lamp.street"):
+            at, low = ob.matrix_world.translation, ob.matrix_world.translation.z < 3.5
+            spots.append((at.x, at.y, 3.5 if low else 11.0, 3.5 if low else 8.5, (0.30, 0.135, 0.032) if low else (0.40, 0.18, 0.042)))
+        elif ob.type == "LIGHT" and ob.name.startswith("lamp.place"):
+            at = ob.matrix_world.translation
+            if at.z < 6:
+                spots.append((at.x, at.y, 3.4, 3.4, (0.24, 0.11, 0.03)))
+    for s in fronts:
+        if s["normal"] is not None and s["at"][2] < 7:
+            at = s["at"] + np.array(s["normal"]) * 1.9
+            spots.append((at[0], at[1], 3.6, 3.6, tuple(0.24 * v for v in s["tint"])))
+    co, uv, col = [], [], []
+    for x, y, rx, ry, c in spots:
+        for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            co.append((x + u * rx, y + v * ry, 0.32))
+            uv.append((u, v))
+            col.append((*c, 1.0))
+    me = bpy.data.meshes.new("lamp.above")
+    me.from_pydata(co, [], [(i, i + 1, i + 2, i + 3) for i in range(0, len(co), 4)])
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array(uv, np.float32).ravel())
+    me.color_attributes.new("Color", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.array(col, np.float32).ravel())
+    m = bpy.data.materials.new("lamp.above")
+    m.use_nodes = True
+    m.surface_render_method = "BLENDED"
+    m.node_tree.nodes.clear()
+    n = buildings.N(m)
+    at, eye = n.new("ShaderNodeUVMap"), n.new("ShaderNodeCameraData")
+    r = n.new("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+    n.put(r.inputs[0], at.outputs[0])
+    n.put(r.inputs[1], at.outputs[0])
+    soft = n.m("POWER", n.m("SUBTRACT", 1.0, n.m("MINIMUM", r.outputs["Value"], 1.0)), 3.0)
+    far = n.ramp(eye.outputs["View Distance"], 30.0, 75.0)
+    look_down = n.new("ShaderNodeSeparateXYZ")
+    n.put(look_down.inputs[0], n.geo.outputs["Incoming"])
+    steep = n.ramp(look_down.outputs["Z"], 0.12, 0.3)  # not along the street from the far end of it
+    em, clear, both, out = n.new("ShaderNodeEmission"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeAddShader"), n.new("ShaderNodeOutputMaterial")
+    n.put(em.inputs["Color"], n.new("ShaderNodeVertexColor").outputs["Color"])
+    n.put(em.inputs["Strength"], n.m("MULTIPLY", n.m("MULTIPLY", soft, k), n.m("MULTIPLY", far, steep)))
+    n.put(both.inputs[0], clear.outputs[0])
+    n.put(both.inputs[1], em.outputs[0])
+    n.put(out.inputs["Surface"], both.outputs[0])
+    me.materials.append(m)
+    ob = bpy.data.objects.new("lamp.above", me)
+    bpy.data.collections["Lamps"].objects.link(ob)
+    ob.visible_diffuse = ob.visible_glossy = ob.visible_shadow = ob.visible_transmission = False
+    return len(spots)
+
+
 def lamps(scene, most=110):
     """look_lights.py for a free eye: every street lamp, and the strongest shop fronts and signs, as real lights."""
     import look_lights as L
@@ -239,6 +292,7 @@ def lamps(scene, most=110):
     many = L.fronts(scene, {**rig, "gain": rig["gain"] * SPILL})
     many += [{"kind": "bulb", "tint": (1.0, 0.72, 0.42), "at": np.array((at.x, at.y, low - 0.12)), "normal": None, "size": np.array([0.3] * 3),
               "watts": 100 * min(max(area / 0.15, 0.35), 2.2)} for area, at, low in bulbs[90:]]
+    n["above"] = from_above(scene, many)
     if many:
         P = np.array([s["at"] for s in many])
 
