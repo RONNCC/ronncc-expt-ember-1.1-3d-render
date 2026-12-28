@@ -55,7 +55,7 @@ export function dressGeometry(pack, name, look) {
     const v = -((N[3 * b] - N[3 * a]) * x + (N[3 * b + 1] - N[3 * a + 1]) * y + (N[3 * b + 2] - N[3 * a + 2]) * z) / max(1e-5, x * x + y * y + z * z);
     bend[a] += v; bend[b] += v; cnt[a]++; cnt[b]++;
   }
-  for (let i = 0; i < n; i++) if (cnt[i] && cloth(i)) ao[i] *= clamp(1 - 0.011 * (bend[i] / cnt[i] + 6), 0.42, 1.14);
+  for (let i = 0; i < n; i++) if (cnt[i] && cloth(i)) ao[i] *= clamp((1 - 0.011 * (bend[i] / cnt[i] + 5)) * (g.userData.crease ? 0.10 + 1.02 * g.userData.crease[i] : 1), 0.25, 1.18);
   g.userData.fringe?.forEach((_, i) => { ao[i] = 0.62; }); // a fringe lies in no hollow of its own
   const near = (i, j, r) => { const a = rest[I[j]]; return exp(-(((P[3 * i] - a[0]) ** 2 + (P[3 * i + 1] - a[1]) ** 2 + (P[3 * i + 2] - a[2]) ** 2) / (r * r))); };
   const H = look.height, out = new Uint8Array(4 * n), fringe = g.userData.fringe;
@@ -232,8 +232,8 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
             hang += trunk * cS(vec3(p.x * 19.0 + wob, p.y * 3.4 + abs(p.x) * 2.0, p.z * 19.0) + seed + 1.0); }
           float drop = smoothstep(0.62, 0.45, y) * (1.0 - leg * 0.35); // coats and skirts fall in long folds
           h = soft * (cr * (0.0075 * big + 0.0022 * fine) + (1.0 - 0.55 * cr) * hang * (0.0040 + 0.0065 * drop) + 0.0022 * big);
-          float deep = soft * (cr * (0.62 * big + 0.22 * fine) + (1.0 - 0.6 * cr) * hang * (0.40 + 0.30 * drop) + 0.18 * big); // ridges carry the light, valleys lose it
-          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.92 - 0.25 * stiff));
+          float deep = soft * (cr * (0.40 * big + 0.70 * fine) + (1.0 - 0.6 * cr) * hang * (0.40 + 0.30 * drop) + 0.18 * big); // ridges carry the light, valleys lose it
+          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.80 - 0.20 * stiff));
           // seams: shoulder, side, trouser leg; the button side of a front; a pocket; the hem
           float w = 0.0011 + px * 0.6, seam = 0.0, stitch = 0.0;
           seam += trunk * cG(p.z + 0.012, w) * step(0.1, abs(p.x)) + leg * cG(p.z + 0.004, w) * step(0.4, abs(n.x)) * step(cTint, 0.75) + 0.7 * cG(cClo.z - 0.5, fwidth(cClo.z) * 0.8 + 0.012) * step(0.6, y);
@@ -254,7 +254,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
         float wetN = cN3(p * 14.0 + seed), wet = cA[3].x * smoothstep(0.15, 0.55, n.y * 0.8 + 0.35 * wetN + 0.5 * smoothstep(0.74, 0.82, y) - 0.12) ; wet = max(wet, cA[3].x * 0.7 * smoothstep(0.16, 0.04, y + 0.05 * wetN));
         wet = clamp(max(wet * 1.25, 0.75 * min(1.0, 4.0 * cA[3].x) * smoothstep(0.30, 0.06, y + 0.10 * (wetN - 0.5))), 0.0, 1.0); // the street splashes whoever is out in it up to the knee
         c *= 1.0 - 0.50 * wet; cRough = mix(k == 6.0 ? 0.46 : 0.86, k == 6.0 ? 0.26 : 0.42, wet); cShine = k == 6.0 ? 0.9 : 0.55 + 0.75 * wet;
-        c *= mix(0.62, 1.0, smoothstep(0.05, 0.62, y)); // between other people's legs there is less sky
+        c *= mix(0.68, 1.0, smoothstep(0.05, 0.60, y)); // between other people's legs there is less sky
         c *= 0.30 + 0.70 * ao;
       }
     }

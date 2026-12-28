@@ -53,6 +53,12 @@ class Person:
             W = w
         elif W is None:
             W = self.B.near.take(V, self.B.W)
+        # fourth number of the colour: how deep in a fold a point of a garment lies (1 open .. 0.25), read off the full simulated mesh; the walk's
+        # material takes it for shade (people-cloth.js), everything else ignores it
+        crease = np.ones(len(V))
+        if near and len(V) > 2500 and 2.5 < np.median(kd) < 11.5:
+            crease = np.clip(0.90 + 190 * G.smooth(np.einsum("ij,ij->i", V - G.smooth(V, T, 12), G.normals(V, T))[:, None] * (1, 0, 0), T, 1)[:, 0], 0.25, 1)
+        col = np.concatenate([col, crease[:, None]], 1)
         near = near and int(near * FINE)
         if near and len(T) > near:
             t = G.Near(V)
@@ -202,7 +208,7 @@ class Person:
         self._pose = np.stack([R[b] for b in NAMES]), np.stack([at[b] - R[b] @ r[b] for b in NAMES])
         return self._pose
 
-    def crumple(self, V, T, W, pin, slack, stiff, bend, gap, frames=22, most=0.045, gain=1.0):
+    def crumple(self, V, T, W, pin, slack, stiff, bend, gap, frames=22, most=0.045, gain=1.6, crease=0.0085, seed=1, parts=(0.7, 1.0, 0.7)):
         """The folds of a moving body: the garment is put on the bent, turned figure (skinned as in the game) and the cloth simulation runs
         again there, its cut being the cloth as it hung before; then the result is brought back to the rest pose through the same skinning.
         So elbows, armpits, waist and knees carry the creases that bending makes, and they are right where people.js bends them."""
@@ -220,10 +226,13 @@ class Person:
         d = (Q - Q0) * (1 - pin)[:, None]
         l = np.linalg.norm(d, axis=1, keepdims=True)
         d *= np.where(l > most, (most + (l - most) * 0.25) / np.maximum(l, 1e-9), 1.0)
-        d = G.smooth(d, T, 1)
+        d = G.smooth(d, T, 2)
         V2 = V + d
         S = G.smooth(V2, T, 14)
-        return V2 + (V2 - S) * (gain - 1) * (1 - pin)[:, None]
+        V2 = V2 + (V2 - S) * (gain - 1) * (1 - pin)[:, None]
+        # the simulation's cells are a centimetre wide, too coarse for the sharp backs of pressed folds: those are laid on top, where joints bend
+        calm = 1 - 0.85 * ss(0.05, 0.025, np.abs(V[:, 0])) * (V[:, 2] > 0)  # the button side lies flat, a tie on it
+        return V2 + (self.folds(V2, G.normals(V2, T), W, crease, seed, *parts) - V2) * ((1 - pin) * calm)[:, None]
 
     def snug(self, V, m, d=0.007):
         """Move some vertices onto the body, d away from it (waistbands, cuffs)."""
@@ -239,7 +248,7 @@ class Person:
 
     def top(self, col, kind="cloth", ease=0.012, arms=(0.060, 0.051, 0.038), cuff=1.0, hem=0.5, flare=0.0, waist=None, vneck=None, slack=0.06, seed=1,
             tint=1.0, near=3400, smooth=8, neck=0.02, hood=False, long_from=0.72, slope=0.55, bare_arms=False, band=None, stiff=5.0, bend=0.35, gap=0.004,
-            amp=0.0, shoulder=0.008, cinch=0.012, fall=26, cell=0.010, calm=0.9, wear=0.09):
+            amp=0.0, shoulder=0.008, cinch=0.012, fall=26, cell=0.010, calm=0.9, wear=0.09, crease=0.0085):
         """Upper garment as one skin, then hung on the body. hem: height as a share of stature; vneck: depth (m) of an open front;
         arms: sleeve radius at the upper arm, elbow and cuff for a stature of 1.7 m; band: the hem is held (tucked in or ribbed)."""
         B, H = self.B, self.H
@@ -307,7 +316,7 @@ class Person:
             u = ss(0.055, 0.022, np.abs(V[:, 1] - waist[0])) * (arm < 0.3)
             V = V + (G.smooth(V, T, 12) - V) * (0.9 * u)[:, None]
         if wear:
-            V = self.crumple(V, T, W, pin, wear, stiff * 0.7, bend * 0.6, gap)
+            V = self.crumple(V, T, W, pin, wear, stiff * 0.7, bend * 0.6, gap, crease=crease, seed=seed)
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
         V, T, lin = G.hem(V, T)
@@ -408,7 +417,7 @@ class Person:
         pin = ss(top * H - 0.030, top * H - 0.012, V[:, 1])
         V = self.hang(V, T, pin, slack, stiff, bend)
         if wear:
-            V = self.crumple(V, T, B.near.take(V, B.W), pin, wear, stiff * 0.7, bend * 0.6, 0.004)
+            V = self.crumple(V, T, B.near.take(V, B.W), pin, wear, stiff * 0.7, bend * 0.6, 0.004, crease=0.0065, seed=seed, parts=(0.3, 0.0, 1.0))
         V[:, 1] = np.maximum(V[:, 1], 0.012 + 0.004 * G.noise(V * 20, seed))
         W = B.near.take(V, B.W)
         if amp:
@@ -981,7 +990,7 @@ class Glb:
         q = np.round(np.clip(A["V"] / SC, -1, 1) * 32767).astype("<i2")
         pos = np.concatenate([q, np.zeros((len(q), 1), "<i2")], 1).astype("<i2")
         n = np.round(np.concatenate([A["N"], np.zeros((len(q), 1))], 1) * 127).astype("i1")
-        col = np.round(np.clip(np.concatenate([A["col"], np.ones((len(q), 1))], 1), 0, 1) * 255).astype("u1")
+        col = np.round(np.clip(A["col"], 0, 1) * 255).astype("u1")
         uv = np.zeros((len(q), 4), "u1")
         uv[:, 0], uv[:, 1] = np.round(A["kind"] / 16 * 255), np.round(A["tint"] * 255)
         ji = np.argsort(-A["W"], axis=1)[:, :4]

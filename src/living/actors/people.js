@@ -54,6 +54,7 @@ async function readPeople(url) {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
     g.setIndex(new THREE.BufferAttribute(Uint16Array.from(o.geometry.index.array), 1));
     g.userData.base = read(a.color, 3, (y) => (y <= 0.04045 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4)); // stored as sRGB bytes
+    if (WALKING && a.color.itemSize > 3) { g.userData.crease = new Float32Array(n); for (let i = 0; i < n; i++) g.userData.crease[i] = a.color.getW(i); } // how deep in a fold (build_people.py)
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.6);
     geo[o.name] = g;
   });
