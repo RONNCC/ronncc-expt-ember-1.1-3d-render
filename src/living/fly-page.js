@@ -34,11 +34,14 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   const film = { t: null, tape: null, shot: null }, liveAt = reader.at.bind(reader), HOLD = 3; // s a shot is held before it runs again
   reader.at = (t) => (film.t === null ? liveAt(t) : film.tape.at(t));
   const recorded = async () => { film.tape ??= await Promise.all([fetch('./out/opening20.tape.json').then((r) => r.json()), fetch('./out/opening20.tape.bin').then((r) => r.arrayBuffer())]).then(([m, b]) => new TapeReader(loadTape(m, b))); return film.tape; };
+  let ridden = false; // the tram camera sits inside: the film's tram, with its passenger at the window, in place of the walkers' saloon
+  const ride = (on) => { if (on === ridden) return; ridden = on; scene.traverse((o) => o.userData.film?.(on)); };
   const mirror = scene.environmentIntensity;
   let alive = null; // the live world's own time
   const page = { fly, started: false, active: false, paused: false, bright: false, 
     // The world's time for the next picture, called once per frame before tick.
     time(dt) {
+      ride(!!film.shot && film.shot === shots.opening_tram && film.t !== null);
       alive ??= clock();
       if (film.t === null) return alive += dt; // it waits while the film's moment is on
       film.t += dt;
