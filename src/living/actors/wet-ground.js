@@ -10,7 +10,8 @@ export const WET = {
   tile: 16, px: 1024,                                            // m, texels: the map of low places
   octaves: [[8, 1], [16, 0.75], [32, 0.5], [64, 0.3], [128, 0.18], [256, 0.14], [512, 0.3]], // lattice cells per tile, weight
   level: 0.505, edge: 0.018, paint: 0.02,                        // water stands where the map is above level; paint lies higher
-  rippleTile: 1.3, ripplePx: 256, waves: 28, slope: 0.07, fine: 0.010, // m, texels, waves, rms slope, variance of what is finer
+  rippleTile: 1.3, ripplePx: 256, waves: 28, slope: 0.06, fine: 0.010, // m, texels, waves, rms slope, variance of what is finer
+  stones: [0.42, 0.58, 1.7],                                      // threshold from, to; m: size of the tile that mottles it
   drift: [0.11, 0.17],                                           // m/s
   discs: 8,
 };
@@ -74,6 +75,8 @@ export function pickDiscs(list, p, f, n = WET.discs) {
 export const WET_GLSL = `
 uniform sampler2D uLow, uRipple; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform float uTime, uWetness, uPix;
 float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.0 - uWetness); return smoothstep(l - ${WET.edge}, l + ${WET.edge}, texture2D(uLow, p / ${WET.tile.toFixed(1)}).r); }
+// the film is thinnest over the stones and shows them: the mirror image is mottled at the size of a hand and less
+float stones(vec2 p) { return 0.2 + smoothstep(${WET.stones[0]}, ${WET.stones[1]}, texture2D(uLow, p.yx / ${WET.stones[2]} + 0.31).r); }
 vec2 rippleAt(vec2 p) {
   vec2 a = texture2D(uRipple, (p - uTime * vec2(${WET.drift})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
   vec2 q = vec2(${LAYER2[0]} * p.x + ${LAYER2[1]} * p.y, ${LAYER2[0]} * p.y - ${LAYER2[1]} * p.x);
@@ -125,7 +128,7 @@ export function createWetGround(THREE, emitters) {
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           float water = ${own ? 'gWater * uWetness' : `standing(vWetPos.xz, ${raise}); roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.2, water)`};`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          if (water > 0.01 && cameraPosition.y > vWetPos.y) totalEmissiveRadiance += 1.7 * water * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0)); // 1.7 as in rain-splash.js`);
+          if (water > 0.01 && cameraPosition.y > vWetPos.y) totalEmissiveRadiance += 1.7 * water * stones(vWetPos.xz) * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0)); // 1.7 as in rain-splash.js`);
     };
     m.customProgramCacheKey = () => `${key}|wet${raise}`;
     m.needsUpdate = true;

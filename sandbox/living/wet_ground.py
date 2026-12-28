@@ -12,8 +12,8 @@ import rain
 import setup_scene
 
 WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.3)),
-       "level": 0.505, "edge": 0.018, "paint": 0.02, "rippleTile": 1.3, "ripplePx": 256, "waves": 28, "slope": 0.07, "fine": 0.010,
-       "drift": (0.11, 0.17), "discs": 8}
+       "level": 0.505, "edge": 0.018, "paint": 0.02, "rippleTile": 1.3, "ripplePx": 256, "waves": 28, "slope": 0.06, "fine": 0.010,
+       "drift": (0.11, 0.17), "discs": 8, "stones": (0.42, 0.58, 1.7)}
 C2, S2, K2 = 0.8, 0.6, 1.37
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
 CLOTH = 5.0  # W-ish radiance of light coming down through the wet cloth of a coloured umbrella under the crossing's lamps
@@ -153,6 +153,16 @@ def water_mask(nt, mat):
     return n.outputs[0]
 
 
+def _stones(g):
+    """wet-ground.js stones()"""
+    g.interface.new_socket("Share", in_out="OUTPUT", socket_type="NodeSocketFloat")
+    x, y, _ = split(g, g.nodes.new("ShaderNodeNewGeometry").outputs["Position"])
+    lo, hi, T = WET["stones"]
+    h = split(g, sample(g, picture("wet.low", low_places()[..., None]), y / -T + 0.31, x / T + 0.31))[0]
+    u = (h - lo).op("DIVIDE", h - lo, hi - lo, clamp=True)
+    g.links.new((0.2 + u * u * (3.0 - 2.0 * u)).sock, g.nodes.new("NodeGroupOutput").inputs[0])
+
+
 def _mirror(rings):
     def build(g):
         g.interface.new_socket("Light", in_out="OUTPUT", socket_type="NodeSocketColor")
@@ -247,6 +257,7 @@ def setup(cfg, rings):
         em, add = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeAddShader")
         only = nt.nodes.new("ShaderNodeMixShader")  # not an emission strength: where the factor is 0 Cycles skips the branch
         nt.links.new(m.outputs["Light"], em.inputs["Color"])
+        nt.links.new(group_node(nt, "wet.stones", _stones).outputs[0], em.inputs["Strength"])
         nt.links.new(water.sock, only.inputs[0])
         nt.links.new(em.outputs[0], only.inputs[2])
         nt.links.new(lk.from_socket, add.inputs[0])
