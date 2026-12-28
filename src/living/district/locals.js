@@ -659,7 +659,7 @@ export function createLocals(THREE, list) {
   // ---- the nearest people get a real figure. Who has one is settled with some slack, so nobody flips between two bodies in view:
   // they come in at 22 m and leave at 26 m or when out of the picture and somebody else needs the place.
   let figures = null; const IN = 22, OUT = 26, queue = [];
-  function useFigures(f) { figures = f; group.add(f.group); }
+  function useFigures(f) { figures = f; f.plan(people); group.add(f.group); }
   function cast() {
     let n = 0; queue.length = 0;
     for (const q of people) {

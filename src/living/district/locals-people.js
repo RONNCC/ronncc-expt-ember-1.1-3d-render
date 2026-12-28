@@ -31,8 +31,8 @@ export function dress(q) { // look and colours from what locals.js already decid
   const look = q.child ? 'pupil'
     : q.female ? (WORKS.has(q.act) || white ? 'auntie' : q.skirt > 0 ? (q.seated ? 'cardigan' : u < 0.4 ? 'cardigan' : u < 0.7 ? 'trench' : 'hero') : u < 0.6 ? 'auntie' : 'cardigan')
       : q.act === 'cook' || (q.act === 'serve' && u < 0.75) || q.apron >= 0 ? 'cook' : white ? 'elder' : q.wear === 'raincoat' ? 'raincoat'
-        : WORKS.has(q.act) || q.wear === 'singlet' ? (u < 0.7 ? 'cook' : u < 0.85 ? 'office' : 'elder') : q.act === 'fish' ? (u < 0.7 ? 'raincoat' : 'elder')
-          : q.wear === 'shirt' ? 'office' : u < 0.2 ? (q.seated ? 'cook' : 'hoodie') : u < 0.35 && !q.seated ? 'raincoat' : u < 0.82 ? 'office' : 'elder';
+        : WORKS.has(q.act) || q.wear === 'singlet' ? (u < (q.seated && q.act !== 'eat' ? 0 : 0.7) ? 'cook' : u < 0.85 ? 'office' : 'elder') : q.act === 'fish' ? (u < 0.7 ? 'raincoat' : 'elder')
+          : q.wear === 'shirt' ? 'office' : u < 0.2 && !q.seated ? 'hoodie' : u < 0.35 && !q.seated ? 'raincoat' : u < 0.82 ? 'office' : 'elder';
   const w = WEAR[look], want = new THREE.Color(look === 'cook' ? (q.apron >= 0 ? q.apron : 0x4a6470) : q.coat), c = new THREE.Color();
   let coat = w.coat[0], bd = 9;
   for (const h of w.coat) { c.setHex(h); const d = (c.r - want.r) ** 2 + (c.g - want.g) ** 2 + (c.b - want.b) ** 2; if (d < bd) { bd = d; coat = h; } }
@@ -78,8 +78,21 @@ function localMaterial(pack, warm) { // the crowd's material plus the lamp light
 export function createLocalPeople(pack, { max: size = 16 } = {}) {
   const group = new THREE.Group(); group.name = 'local_people';
   const materials = new Map();
+  // Everybody's clothes are settled at once, in list order: nobody within 5 m wears the same thing, where there is a choice.
+  const planned = [];
+  function plan(people) {
+    for (const q of people) {
+      const w = dress(q), near = people.filter((o) => o.i < q.i && planned[o.i] && Math.hypot(o.x - q.x, o.z - q.z) < 5).map((o) => planned[o.i]);
+      const same = (look, coat) => near.filter((n) => n.look === look && (coat == null || n.coat === coat)).length;
+      if (w.look === 'auntie' && same('auntie') && !WORKS.has(q.act)) w.look = same('cardigan') < same('auntie') ? 'cardigan' : 'auntie';
+      const c = WEAR[w.look].coat, k = max(0, c.indexOf(w.coat)); let best = 99;
+      for (let j = 0; j < c.length; j++) { const h = c[(k + j) % c.length], n = same(w.look, h); if (n < best) { best = n; w.coat = h; } }
+      if (!WEAR[w.look].legs.includes(w.legs)) w.legs = WEAR[w.look].legs[0];
+      planned[q.i] = w;
+    }
+  }
   function make(q) {
-    const w = dress(q), p = createPerson(pack, { look: w.look, seed: q.r1, coat: w.coat, legs: w.legs, name: `local_${q.i}` });
+    const w = planned[q.i] ?? dress(q), p = createPerson(pack, { look: w.look, seed: q.r1, coat: w.coat, legs: w.legs, name: `local_${q.i}` });
     const mk = q.warm ? q.warm.join() : ''; if (!materials.has(mk)) materials.set(mk, localMaterial(pack, q.warm));
     p.mesh.material = materials.get(mk); p.mesh.castShadow = p.mesh.receiveShadow = true;
     p.group.visible = false; group.add(p.group);
@@ -166,5 +179,5 @@ export function createLocalPeople(pack, { max: size = 16 } = {}) {
     };
     return fig;
   }
-  return { group, size, make };
+  return { group, size, plan, make };
 }
