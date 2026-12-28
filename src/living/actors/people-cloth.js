@@ -75,22 +75,25 @@ function tailor(P, N, g, look, I) {
   const close = (x, z) => { const q = part(x, z); return q < 1 ? u[0] + (u[1] - u[0]) * q : u[1] + (u[2] - u[1]) * (q - 1); };
   for (let i = 0; i < n; i++) {
     const kd = kind(i), x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2] - axis(y);
-    if (kd === 0 && m && y > nk[1] + 0.004 * k && y < nk[1] + 0.4 * (hd[1] - nk[1]) && base[3 * i + 2] > 0.66 * base[3 * i]) for (let c = 0; c < 3; c++) base[3 * i + c] = (tone[c] / m) * 0.92;
+    if (kd === 0 && m && /office|cook|auntie|elder|raincoat/.test(look.name) && y > nk[1] + 0.004 * k && y < nk[1] + 0.4 * (hd[1] - nk[1]) && base[3 * i + 2] > 0.66 * base[3 * i]) for (let c = 0; c < 3; c++) base[3 * i + c] = (tone[c] / m) * 0.92;
     if (kd === 7 && look.name === 'office' && y > 0.55 * look.height && y < 0.6 * look.height && abs(x) < 0.2) { P[3 * i] *= 0.975; P[3 * i + 2] *= 0.97; if (y < 0.572 * look.height) P[3 * i + 1] -= 0.011; }
     if ((kd === 7 || (kd === 3 && uv[2 * i + 1] < 0.1)) && y > 0.76 * look.height && y < nk[1] + 0.01 && abs(x) > 0.075 && !/office|cook|elder/.test(look.name)) { P[3 * i + 1] += 0.012; continue; } // bag straps lie on the shoulder
     const under = (kd === 0 && abs(x) > 0.13 * k && look.name !== 'cook'); // an arm inside a sleeve
     if (kd === 2 && abs(x) > 0.12 * k && y < nk[1]) { P[3 * i] = Math.sign(x) * 0.11 * k; continue; } // long locks fall behind the shoulder, not through the sleeve
     if ((kd < 3 && !under) || kd === 7 || kd === 8 || kd === 9 || kd === 12) continue;
-    if (collar(i, kd, y)) { const w = (1 + (close(x, z) - 1) * smooth(nk[1] - 0.055 * k, nk[1] + 0.005 * k, y)) * (kd === 11 ? 0.84 : 1); P[3 * i] = x * w; P[3 * i + 2] = axis(y) + z * w; const on = 0.066; if (look.name === 'office' && kd !== 6 && P[3 * i + 2] > on) P[3 * i + 2] = on + (P[3 * i + 2] - on) * 0.3; continue; } // shirt points lie on the shirt
+    if (collar(i, kd, y)) { const w = (1 + (close(x, z) - 1) * smooth(nk[1] - 0.055 * k, nk[1] + 0.005 * k, y)) * (kd === 11 ? 0.84 : 1); P[3 * i] = x * w; P[3 * i + 2] = axis(y) + z * w; const on = 0.066; if ((look.name === 'office' || look.name === 'cook') && kd !== 6 && P[3 * i + 2] > on) P[3 * i + 2] = on + (P[3 * i + 2] - on) * 0.3; continue; } // shirt points lie on the shirt
     let arm = 0; for (let j = 0; j < 4; j++) { const b = si[4 * i + j], w = sw[4 * i + j]; if (b === I.uarmL || b === I.uarmR || b === I.farmL || b === I.farmR || b === I.handL || b === I.handR) arm += w; }
     if (look.name === 'office' && arm < 0.3 && uv[2 * i + 1] > 0.75 && y < 0.574 * look.height) uv[2 * i + 1] = 0.5; // the shirt is tucked in
-    if (look.name === 'office' && base[3 * i] > 0.88 && y > 0.68 * look.height && y < 0.74 * look.height && x > 0.05 && x < 0.13 && arm < 0.3) { for (let c = 0; c < 3; c++) P[3 * i + c] -= N[3 * i + c] * 0.008; continue; } // the breast pocket is drawn: its own patch goes under the shirt
+    if (look.name === 'office' && base[3 * i] > 0.88 && y > 0.68 * look.height && y < 0.74 * look.height && x > 0.05 && x < 0.13 && arm < 0.3) { P[3 * i + 2] -= 0.012; continue; } // the breast pocket is drawn: its own patch goes under the shirt
+    if (look.name === 'raincoat' && base[3 * i] > 0.66 && base[3 * i] < 0.72 && arm < 0.3 && y < 0.56 * look.height && y > 0.5 * look.height) { P[3 * i + 2] -= 0.02; continue; } // so are the coat's
     if (arm < 0.35) continue;
     const sd = x > 0 ? 'L' : 'R', S = rest[I[`uarm${sd}`]], E = rest[I[`farm${sd}`]], W = rest[I[`hand${sd}`]], p = [x, y, P[3 * i + 2]]; // towards the bone, all layers alike
     const on = (A, B) => { const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], q = ((p[0] - A[0]) * d[0] + (p[1] - A[1]) * d[1] + (p[2] - A[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2); return [q, d.map((v, c) => A[c] + v * q)]; };
     let [q, c] = on(S, E); const low = q > 1; if (low) [q, c] = on(E, W); if (under && low && q > 0.6) continue;
-    const f = 1 - smooth(0.35, 0.95, arm) * (low ? 0.15 - 0.09 * smooth(0.3, 1, q) : 0.10 * smooth(-0.2, 0.25, q) + 0.02) - (under ? 0.08 : 0);
-    for (let j = 0; j < 3; j++) P[3 * i + j] = c[j] + (p[j] - c[j]) * f;
+    let f = 1 - smooth(0.35, 0.95, arm) * (low ? 0.15 - 0.09 * smooth(0.3, 1, q) : 0.10 * smooth(-0.2, 0.25, q) + 0.02) - (under ? 0.08 : 0);
+    if (low && kd !== 0 && q > 0.6) { const r = Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) * f, most = (look.name === 'raincoat' ? 0.058 : look.name === 'auntie' || look.name === 'trench' || look.name === 'hero' ? 0.050 : 0.044) * k; if (r > most) f *= (most + (r - most) * 0.2) / r; } // no wide open cuffs
+    const cut = low && kd !== 0 && q > 0.945 ? (0.945 + (q - 0.945) * 0.25 - q) : 0; // cuffs end in one line
+    for (let j = 0; j < 3; j++) P[3 * i + j] = c[j] + (p[j] - c[j]) * f + cut * (W[j] - E[j]);
   }
 }
 
@@ -100,7 +103,9 @@ function eyeOf(pack, look) {
   const k = `${look}`; if (eyes.has(k)) return eyes.get(k);
   const a = pack.geo[`${look}_near`].attributes; let y = 0, z = 0, x = 0, n = 0;
   for (let i = 0; i < a.position.count; i++) if (Math.round(a.uv.getX(i) * 15.94) === 1) { x += abs(a.position.getX(i)); y += a.position.getY(i); z += a.position.getZ(i); n++; }
-  const e = [x / max(1, n), y / max(1, n), z / max(1, n)]; eyes.set(k, e); return e;
+  const e = [x / max(1, n), y / max(1, n), z / max(1, n)], b = pack.geo[`${look}_near`].userData.base; let my = 0, m = 0; // the line of the mouth: its inside is nearly black
+  for (let i = 0; i < a.position.count; i++) { const dy = a.position.getY(i) - e[1]; if (a.uv.getX(i) < 0.03 && b[3 * i] < 0.1 && abs(a.position.getX(i)) < 0.018 && dy < -0.04 && dy > -0.1 && a.position.getZ(i) > e[2] - 0.03) { my += dy; m++; } }
+  e.push(m ? my / m : -0.07 * pack.looks[look].height / 1.7); eyes.set(k, e); return e;
 }
 
 export function person(pack, look, seed, wet = 0) {
@@ -115,7 +120,7 @@ export function person(pack, look, seed, wet = 0) {
     (r(10) - 0.5) * 0.09 * kid, (r(11) - 0.5) * 0.14 * kid, (r(12) - 0.45) * 0.009 * kid, (r(13) - 0.5) * 0.034 * kid, // head width, face length, nose, shoulders
     (r(14) - 0.5) * 0.10 * kid, r(15), man ? 1 : 0, L.rest[pack.index.chest][1], // cheeks, blush, man, height of the chest
     r(16) < 0.5 ? 0.022 : -0.024, r(17), (r(18) - 0.5) * 0.006 * kid, look === 'cook' ? 3 : look === 'office' ? 1 : look === 'raincoat' || look === 'trench' ? 2 : 0, // parting, brows, eye size, shirt or coat
-    L.rest[pack.index.hips][1] + 0.0, 0, 0, 1,
+    L.rest[pack.index.hips][1], e[3] / (L.height / 1.7), 0, 1, // height of the mouth under the eyes
   ]);
 }
 
@@ -128,17 +133,17 @@ float cS(vec3 p){ float n = cN3(p) * 0.65 + cN3(p * 1.9 + 4.7) * 0.35; return sm
 float cG(float x, float w){ x /= w; return exp(-x * x); }
 `;
 const VARY = 'varying vec3 cP; varying vec3 cNr; varying vec4 cClo; varying float cTint; flat varying mat4 cA; flat varying mat4 cB; flat varying float cKd;';
-export const VERTEX_HEAD = `attribute vec4 clo; ${VARY}\n`;
+export const VERTEX_HEAD = `attribute vec4 clo; ${VARY}\nfloat cSq(float x, float w) { x /= w; return exp(-x * x); }\n`;
 // c: the rest position, moved a little so that no two people share a face or a build; the mouth, the eyes and the hands stay where they are
 export const VERTEX_BODY = `
   cP = position; cNr = normal; cClo = clo; cTint = uv.y; cKd = uv.x * 15.94;
   { float k = cA[2].w; vec3 f = (position - vec3(0.0, cA[2].y, cA[2].z)) / k; float hd = smoothstep(-0.165, -0.12, f.y) * step(clo.z, 0.5);
     float jaw = smoothstep(-0.005, -0.075, f.y), front = smoothstep(-0.05, 0.02, f.z);
-    transformed.x *= 1.0 + hd * (cB[0].x + cA[3].z * jaw + cB[1].x * exp(-pow((f.y + 0.03) / 0.022, 2.0)) * front);
+    transformed.x *= 1.0 + hd * (cB[0].x + cA[3].z * jaw + cB[1].x * cSq(f.y + 0.03, 0.022) * front);
     transformed.y += k * hd * cB[0].y * min(0.0, f.y + 0.066) * smoothstep(-0.16, -0.11, f.y) + k * hd * 0.10 * cB[0].x * max(0.0, f.y);
-    transformed.z += k * hd * cB[0].z * exp(-pow((f.y + 0.036) / 0.014, 2.0) - pow(f.x / 0.013, 2.0)) * front;
+    transformed.z += k * hd * cB[0].z * cSq(f.y + 0.036, 0.014) * cSq(f.x, 0.013) * front;
     float y = position.y / (1.7 * k), ax = abs(position.x), tr = (1.0 - clo.z) * (1.0 - 0.7 * clo.w);
-    float belly = cA[3].w * exp(-pow((y - 0.615) / 0.075, 2.0)) * tr;
+    float belly = cA[3].w * cSq(y - 0.615, 0.075) * tr;
     transformed.z += belly * smoothstep(-0.01, 0.07, position.z); transformed.x += sign(position.x) * belly * 0.35 * smoothstep(0.03, 0.12, ax);
     transformed.x += sign(position.x) * cB[0].w * smoothstep(0.05, 0.14, ax) * (1.0 - smoothstep(0.24, 0.42, ax)) * smoothstep(0.68, 0.78, y) * (1.0 - smoothstep(0.83, 0.86, y)); }
 `;
@@ -167,21 +172,25 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
         float lines = cG(ax - 0.030 - 0.35 * (-0.045 - f.y), 0.0022) * smoothstep(-0.078, -0.066, f.y) * smoothstep(-0.040, -0.052, f.y); // from the nose to the corners of the mouth
         lines += age * (cG(fract(f.y * 105.0) - 0.5, 0.13) * smoothstep(0.030, 0.038, f.y) * smoothstep(0.075, 0.055, f.y) * smoothstep(0.045, 0.02, ax) * 0.7 + cG(fract((f.y + ax * 0.5) * 190.0) - 0.5, 0.16) * cG(length(vec2(ax - 0.056, f.y - 0.002)), 0.010));
         c *= 1.0 - near * head * front * clamp(lines, 0.0, 1.0) * (0.10 + 0.40 * age); cBump -= near * head * front * lines * 0.0006 * age;
-        float beard = smoothstep(-0.050, -0.062, f.y) * smoothstep(-0.150, -0.112, f.y) * smoothstep(-0.075, -0.02, f.z) * (1.0 - 0.9 * cG(length(vec2(ax * 0.6, f.y + 0.072)), 0.012)) + 0.7 * cG(length(vec2(ax * 0.55, f.y + 0.054)), 0.006) * front;
+        float my = f.y - cB[3].y, lip = smoothstep(0.025, 0.017, ax) * front * head * near; // the lower lip as wide as the upper, the line between them dark
+        c = mix(c, c * vec3(0.92, 0.60, 0.58), lip * smoothstep(0.0, -0.002, my) * smoothstep(-0.013, -0.008, my) * step(0.24, L) * 0.7); c *= 1.0 - lip * 0.72 * cG(my + 0.0008, 0.0024);
+        float beard = smoothstep(-0.050, -0.062, f.y) * smoothstep(-0.150, -0.112, f.y) * smoothstep(-0.075, -0.02, f.z) * (1.0 - 0.95 * cG(length(vec2(ax * 0.55, my + 0.002)), 0.012)) + 0.7 * cG(length(vec2(ax * 0.5, my - 0.016)), 0.006) * front;
         c = mix(c, c * vec3(0.50, 0.53, 0.58), near * head * cA[1].w * clamp(beard, 0.0, 1.0) * (0.35 + 0.35 * smoothstep(0.35, 0.65, cN3(p * 1400.0)) + 0.2 * m2));
         cBump += near * (m - 0.5) * 0.0003;
       }
-      cRough = mix(0.56, 0.64, cClo.z); c *= mix(vec3(1.0), vec3(0.50, 0.40, 0.40) + ao * vec3(0.5, 0.6, 0.6), 0.9); // light bleeds warm into the hollows of skin
+      cRough = mix(0.56, 0.64, cClo.z); { float in_ = smoothstep(0.015, 0.09, L); cShine = in_ * (0.35 + 0.65 * ao); cBump *= in_; } // no gleam from inside the mouth
+      c *= mix(vec3(1.0), vec3(0.50, 0.40, 0.40) + ao * vec3(0.5, 0.6, 0.6), 0.9); // light bleeds warm into the hollows of skin
     } else if (k < 1.5) { c *= 1.0 - 0.55 * smoothstep(0.001, 0.007, f.y); c *= 0.55 + 0.45 * ao; // the lid's shade on the eye
     } else if (k < 2.5) { // hair: strands out of a whorl at the crown, a parting, grey that comes strand by strand
       float grey = cA[1].y, brow = step(length(f - vec3(0.0, 0.02, 0.0)), 0.062); vec3 w = f - vec3(cB[2].x * 0.6, 0.0, -0.085); float a = atan(w.x, w.z), r = length(w);
       float s1 = cN3(vec3(a * 17.0, r * 9.0 + f.y * 6.0, seed)), s2 = cN3(vec3(a * 62.0 + s1 * 3.0, r * 16.0 + f.y * 12.0, seed + 7.0)), s3 = cN3(vec3(a * 190.0, r * 22.0, seed + 3.0));
-      float fine = 1.0 - smoothstep(0.0009, 0.0030, px), st = mix(0.5, s1 * 0.45 + s2 * 0.4 + mix(0.5, s3, fine) * 0.25, near);
+      float fine = 1.0 - smoothstep(0.0002, 0.0006, px), mid = 1.0 - smoothstep(0.0007, 0.0022, px), low = 1.0 - smoothstep(0.0030, 0.0080, px); s1 = mix(0.5, s1, low); s2 = mix(0.5, s2, mid); s3 = mix(0.5, s3, fine);
+      float st = mix(0.5, s1 * 0.45 + s2 * 0.4 + s3 * 0.25, near);
       c = mix(c, vec3(L) * vec3(1.75, 1.05, 0.68), 0.45 + 0.4 * cA[1].z); c = max(c, vec3(0.0065, 0.0055, 0.0050)); c *= 0.42 + 1.75 * st * st + 0.25 * cA[1].z;
       c = mix(c, vec3(0.30, 0.295, 0.285) * (0.35 + 1.0 * st), clamp(grey * 1.5 * smoothstep(0.75 - grey, 1.15 - grey * 0.6, s2 + 0.35 * smoothstep(0.03, -0.02, f.y)), 0.0, 0.9) * (1.0 - 0.6 * brow));
-      if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0042 + (s2 - 0.5) * 0.0021 + (s3 - 0.5) * 0.0006 * fine);
+      if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0042 + (s2 - 0.5) * 0.0021 + (s3 - 0.5) * 0.0006);
         float pt = cG(f.x - cB[2].x - 0.004 * sin(f.z * 90.0), 0.0016 + px * 0.5) * smoothstep(0.055, 0.075, f.y) * smoothstep(-0.055, -0.03, f.z); c = mix(c, vec3(0.16, 0.085, 0.055) * cA[0].rgb, near * pt * 0.3 * step(cB[2].w, 1.5)); cBump -= near * pt * 0.0012; }
-      cRough = 0.50 + 0.22 * s2; cShine = 0.45; c *= 0.35 + 0.65 * ao;
+      cRough = 0.58 + 0.2 * s2; cShine = 0.4; c *= 0.35 + 0.65 * ao;
     } else if (k == 7.0 || k == 8.0 || k == 9.0 || k == 1.0) { float m = near > 0.01 ? cN3(p * 60.0 + seed) : 0.5; c *= (0.88 + 0.24 * m) * (0.45 + 0.55 * ao); cRough = k == 7.0 ? 0.34 + 0.25 * m : k == 9.0 ? 0.35 : 0.8; // leather, soles, metal
     } else { // cloth
       float arm = cClo.z, leg = cClo.w * (1.0 - arm), trunk = max(0.0, 1.0 - arm - leg), cr = cClo.y, stiff = k == 6.0 ? 1.0 : 0.0, soft = k == 4.0 ? 0.6 : 1.0, h = 0.0, y = p.y / H;
@@ -210,7 +219,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
           if (cTint > 0.25 && cTint < 0.75) seam += 0.8 * step(0.5, y) * cG(abs(p.x) - 0.115 - (y - 0.5) * 0.3, w) * step(0.2, n.z); // slanted trouser pockets
           c *= 1.0 - near * (0.55 * clamp(seam, 0.0, 1.0) + 0.22 * clamp(stitch, 0.0, 1.0) * step(0.4, fract(p.y * 220.0))); h -= near * 0.0013 * clamp(seam, 0.0, 1.0);
           // the weave, a hand's breadth from the eye; ribs of knitwear a little further
-          float fw = 1.0 - smoothstep(0.0004, 0.0013, px); if (fw > 0.0 && k != 6.0) { vec2 wv = vec2(p.x + p.z, p.y) * 2900.0; c *= 1.0 + near * fw * 0.16 * sin(wv.x) * sin(wv.y); }
+          float fw = 1.0 - smoothstep(0.0003, 0.0009, px); if (fw > 0.0 && k != 6.0) { vec2 wv = vec2(p.x + p.z, p.y) * 2900.0; c *= 1.0 + near * fw * 0.10 * sin(wv.x) * sin(wv.y); }
           if (k == 4.0) { float rb = 1.0 - smoothstep(0.0006, 0.0016, px); float rr = sin((arm > 0.5 ? b * 1.6 + p.z : atan(p.x, p.z) * 0.13) * 1500.0); c *= 1.0 + near * rb * 0.14 * rr; h += near * rb * rr * 0.0004; }
           cBump += near * h;
         } else c *= 0.87;
