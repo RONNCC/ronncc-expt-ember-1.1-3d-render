@@ -82,10 +82,10 @@ def office(P):
 
 def cardigan(P):
     P.skin((0.83, 0.69, 0.61), brow_w=0.75, lip=(0.66, 0.38, 0.35), inner=(0.83, 0.80, 0.74), open_neck=0.25, legs_to=0.35, tights=(0.20, 0.17, 0.165), age=0.3, line="bun")
-    P.skirt(W, hem=0.265, top=0.60, flare=0.10, ease=0.013, near=1400, under=0.497)
+    P.skirt(W, hem=0.265, top=0.557, flare=0.10, ease=0.013, near=1400, under=0.497, seen=0.521)
     P.shoes((0.10, 0.06, 0.05), style="pump")
     crew(P, (0.83, 0.80, 0.74))
-    P.top(W, "knit", ease=0.013, arms=(0.053, 0.045, 0.035), hem=0.495, vneck=0.20, seed=12, near=2200, neck=0.005, slack=0.055, stiff=5, bend=0.8, band=True, cinch=0.022, calm=1.0)
+    P.top(W, "knit", ease=0.013, arms=(0.053, 0.045, 0.035), hem=0.495, vneck=0.20, seed=12, near=2200, neck=0.005, slack=0.055, stiff=5, bend=0.8, band=True, cinch=0.030, calm=1.0)
     n, H = P.B.rest["neck"], P.H
     for sx in (1, -1):
         P.patch([(n[1] - 0.03, sx * 0.050, sx * 0.075), (n[1] - 0.20, sx * -0.004, sx * 0.022), (0.502 * H, sx * -0.004, sx * 0.022)], (0.84, 0.84, 0.84), "knit", lift=0.004, nx=3, ny=22)
@@ -192,7 +192,7 @@ def auntie(P):
     P.skin((0.78, 0.64, 0.555), lip=(0.66, 0.36, 0.34), inner=(0.35, 0.22, 0.26), open_neck=0.04, brow=(0.16, 0.13, 0.12), age=0.7, line="perm", brow_w=0.8)
     P.trousers(W, seed=83, under=0.457, cut=(0.084, 0.070, 0.060))
     P.shoes((0.10, 0.09, 0.10), "leather", "oxford")
-    P.top(W, "quilt", ease=0.015, shoulder=0.009, arms=(0.060, 0.053, 0.043), hem=0.455, flare=0.06, seed=85, near=2600, neck=0.022, slack=0.075, stiff=8, bend=0.9, smooth=6)
+    P.top(W, "quilt", ease=0.015, shoulder=0.009, arms=(0.060, 0.053, 0.043), hem=0.455, flare=0.09, seed=85, near=2600, neck=0.022, slack=0.015, stiff=15, bend=10, smooth=8)
     n, H = P.B.rest["neck"], P.H
     P.neck_ring([(0.002, -0.045), (0.004, 0.029), (0.009, 0.033), (0.015, 0.029), (0.018, -0.045)], 0.20, W, "quilt")
     P.patch([(n[1] - 0.02, -0.010, 0.010), (0.465 * H, -0.010, 0.010)], (0.8, 0.8, 0.8), "cloth", 1, lift=0.004, thick=0.003, nx=3, ny=18, far=0.3)

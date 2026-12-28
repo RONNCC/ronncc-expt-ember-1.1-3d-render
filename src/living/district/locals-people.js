@@ -46,7 +46,7 @@ export function dress(q) { // look and colours from what locals.js already decid
 }
 
 // how far the fingers close (first joint, second joint, thumb) per act for open hands: [left, right]
-const REST = WALKING ? [0.12, 0.28, 0.06] : [0.36, 0.5, 0.24], PINCH = [0.72, 0.85, 0.5], CUP = [0.42, 0.5, 0.3], FIST = [1.25, 1.5, 0.75], UNDER = [-0.05, 0.28, 0.2], HOLD = [0.95, 1.05, 0.75], HELD = [0.60, 0.80, 0.45]; // UNDER: a bowl on the flat hand
+const REST = WALKING ? [0.12, 0.28, 0.06] : [0.36, 0.5, 0.24], PINCH = [0.72, 0.85, 0.5], CUP = [0.42, 0.5, 0.3], FIST = WALKING ? [1.25, 1.30, 0.15] : [1.25, 1.5, 0.75], UNDER = [-0.05, 0.28, 0.2], HOLD = [0.95, 1.05, 0.75], HELD = [0.60, 0.80, 0.45]; // UNDER: a bowl on the flat hand
 const CURL = { eat: [UNDER, PINCH], draw: [[0.2, 0.3, 0.14], [0.95, 1.15, 0.6]], mend: [CUP, PINCH], play_board: [REST, [0.5, 0.6, 0.45]], smoke: [REST, [0.25, 0.5, 0.35]], serve: [CUP, CUP], choose: [CUP, CUP], phone: [PINCH, CUP], sit_read: [PINCH, PINCH],
   wave: [REST, [0.06, 0.1, 0.05]], taichi: [[0.12, 0.2, 0.1], [0.12, 0.2, 0.1]], lean: [CUP, CUP], sit: [CUP, CUP], cook: [FIST, FIST] };
 
@@ -165,7 +165,7 @@ export function createLocalPeople(pack, { max: room = 16 } = {}) {
         // hand: fingers f, thumb t, palm n; the wrist sits back from the held point by this figure's own hand
         const f = v1.set(-m[3], -m[4], -m[5]), t = v2.set(m[0], m[1], m[2]), n = v3.copy(f).cross(t).multiplyScalar(h.s);
         S.rH.setFromRotationMatrix(m1.makeBasis(f, t, n).multiply(S.inv));
-        T.set(x, y, z).multiplyScalar(k).addScaledVector(t, -lx * k).addScaledVector(f, ly < -0.086 ? -0.5 * (h.len + 0.086 * k) + (ly + 0.086) * k : (ly * h.len) / 0.086).addScaledVector(n, -(grip ? 0.03 : lz) * k);
+        T.set(x, y, z).multiplyScalar(k).addScaledVector(t, -lx * k).addScaledVector(f, grip && WALKING ? -0.84 * h.len : ly < -0.086 ? -0.5 * (h.len + 0.086 * k) + (ly + 0.086) * k : (ly * h.len) / 0.086).addScaledVector(n, -(grip ? (WALKING ? 0.021 : 0.03) : lz) * k);
         // shoulder: the collar bone gives towards a far target, then the arm grows by what is still missing
         S.rClav.copy(R.chest); const cj = v4.copy(S.clav).applyQuaternion(R.chest).add(chest), L = S.a1.length() + S.a2.length();
         const A = v1.copy(S.uarm).applyQuaternion(R.chest), far = v2.copy(T).sub(cj).sub(A).length() - L * grow * 0.97;
@@ -179,7 +179,7 @@ export function createLocalPeople(pack, { max: room = 16 } = {}) {
         S.rF.multiply(q2.setFromAxisAngle(b, a * 0.6));
         const c = grip ? FIST : curls[s];
         S.rA.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[0])); S.rB.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[0] + c[1])); S.rT.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[2]));
-        if (WALKING && (c === REST || c === PINCH || c === HOLD || c === HELD)) thumbIn(S.rT, S.h, c === PINCH ? 0.55 : 0.62);
+        if (WALKING && c !== UNDER && c !== CUP) thumbIn(S.rT, S.h, c === FIST ? 1.0 : c === PINCH ? 0.55 : 0.62);
       },
       end(x, y, z, yawC, yawS, h) {
         p.hips.copy(hips).sub(rest.hips); p.flush();

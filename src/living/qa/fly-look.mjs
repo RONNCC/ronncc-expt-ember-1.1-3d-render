@@ -51,7 +51,8 @@ if (part === 'keys') {
     if (n === 'Film Tram') want(await page.evaluate(() => { let on = false; window.__scene.traverseVisible((o) => { on ||= o.name === 'tram.windowRider'; }); return on; }), "the tram camera sits beside the film's own passenger");
   }
   // As close as a visitor zooms: people, a stall, a shop front, a car, the roofs, the back of a block.
-  const CLOSE = { table: [[37, 1.7, 46.3], [40.5, 1, 48.6]], crowd: [[18.5, 1.7, 26.2], [12, 1.35, 30.5]], face: [[14.6, 1.6, 30.4], [12.2, 1.5, 31]], stall: [[46, 1.8, 72.5], [50, 1.1, 75]], shop: [[14, 1.9, 40], [9, 1.7, 45]], car: [[22, 1.5, 33.5], [26, 0.7, 36]], roofs: [[30, 24, 60], [48, 15, 40]], street: [[24.5, 2.2, 24.6], [12, 1.6, 34]], quay: [[20, 1.8, -34], [10, 1.2, -40]] };
+  const CLOSE = { table: [[37, 1.7, 46.3], [40.5, 1, 48.6]], crowd: [[18.5, 1.7, 26.2], [12, 1.35, 30.5]], face: [[14.6, 1.6, 30.4], [12.2, 1.5, 31]], stall: [[46, 1.8, 72.5], [50, 1.1, 75]], shop: [[14, 1.9, 40], [9, 1.7, 45]], car: [[22, 1.5, 33.5], [26, 0.7, 36]], roofs: [[30, 24, 60], [48, 15, 40]], street: [[24.5, 2.2, 24.6], [12, 1.6, 34]], quay: [[20, 1.8, -34], [10, 1.2, -40]],
+    lane: [[38, 1.7, 18], [37.4, 1.4, 6]], lane2: [[38.2, 1.9, 2], [37.6, 2.2, 12]], tea: [[45.6, 1.7, -15.6], [50, 1.1, -12.6]], hall: [[-20, 1.8, -33], [-27, 2.2, -42]], tramstop: [[21, 1.7, 66.5], [15.5, 1.3, 63.6]], fruit: [[42, 1.6, 74.4], [45.5, 0.9, 76.8]], fronts: [[-16, 2, 49], [-20, 2.1, 55]], side: [[64, 1.8, 14], [62, 1.8, -2]], deck: [[39, 11, 34], [30, 9, 21]] };
   for (const [n, [pos, look]] of Object.entries(CLOSE)) {
     await page.evaluate(([pos, look]) => { const f = window.__fly; if (f.bright) f.light(false); f.film.t = f.film.shot = null; f.fly.goto(pos, look, { fov: 50 }); for (let k = 0; k < 30; k++) { window.__fly.time(0.1); f.tick(0.1); } window.__setTime(window.__fly.time(0)); }, [pos, look]);
     await wait(900); await shoot(`close-${n}`);

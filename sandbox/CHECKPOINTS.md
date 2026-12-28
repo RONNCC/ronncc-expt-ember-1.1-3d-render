@@ -27,7 +27,8 @@ sandbox/checkpoint.sh --tag checkpoint-YYYY-MM-DD --publish   # tag defaults to 
   (new dirs count as changed). The fingerprint is the sha256 of the dir's sorted `path size mtime`
   listing (frames excluded), stored per asset in `CHECKPOINT-MANIFEST.json`. Unchanged assets stay on
   the release; the manifest and `SHA256SUMS` always describe the full asset set. With nothing changed
-  it prints `nothing changed` and uploads nothing. A tag with no release yet gets a full upload.
+  it prints `nothing changed` and uploads nothing. A tag with no release yet gets a full upload,
+  unless the newest checkpoint already holds exactly the same files: then no new release is made.
 
 Run it at the end of every working session, and before closing the laptop or losing a sandbox,
 whenever the volume holds something new (new blends, glbs, renders).
@@ -37,8 +38,8 @@ whenever the volume holds something new (new blends, glbs, renders).
 A launchd agent `com.rghose.ember3d-checkpoint` runs `~/.ember3d/run.sh` at load and every 45 minutes
 (`StartInterval 2700`; launchd catches up after sleep). Each run keeps a clone at `~/.ember3d/repo`
 (`git pull --ff-only main`), skips quietly if Docker or the volume is missing, and runs
-`checkpoint.sh --tag checkpoint-$(date +%F) --publish --changed-only`. The first run of each day makes a
-new tag and uploads the full set (about 1 GB); later runs upload only changed dirs. A lockdir stops
+`checkpoint.sh --tag checkpoint-$(date +%F) --publish --changed-only`. The first run of a day on which something changed makes a
+new tag and uploads the full set (about 1.6 GB); later runs upload only changed dirs. A lockdir stops
 overlapping runs.
 
 ```sh
@@ -54,9 +55,11 @@ tail -f ~/.ember3d/checkpoint.log                    # run log (rotated to check
 next run through the pull; `run.sh` or plist changes need `install.sh` again. The Mac must be awake and
 logged in, with Docker (OrbStack) running; otherwise a run is skipped and the next one catches up.
 
-Retention: every day adds a `checkpoint-YYYY-MM-DD` prerelease of about 1 GB and none is deleted
-automatically. Prune by hand now and then, for example tags older than 7 days:
-`gh release delete checkpoint-2026-12-01 --cleanup-tag --yes`.
+Retention: at most two `checkpoint-YYYY-MM-DD` prereleases, about 1.6 GB each. Every run ends with
+`prune-checkpoints.sh`, which keeps the newest complete one, whatever its age, and the oldest complete one
+from the last 3 days, and deletes the rest. It checks the newest against its manifest first and deletes
+nothing when that fails or anything looks odd. The first time it finds something to delete on a computer it
+only lists it in the log. To see what it would do: `sandbox/prune-checkpoints.sh --dry-run`.
 
 ## Restore one
 
@@ -70,8 +73,6 @@ It downloads the assets, checks every sha256 against `SHA256SUMS`, joins split z
 the volume (creating it if missing, overwriting existing files). Then regenerate `film/frames` with
 `archive/sandbox/restore-all.sh film` if you need them.
 
-## Checkpoints
+## Which ones exist
 
-| tag | repo sha | contents |
-|---|---|---|
-| [checkpoint-2026-12-15](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/checkpoint-2026-12-15) | 4d7fed2 | blender, blender-next, film (no frames), first10s, gltf, gltf-next, living, pil, tools, v1: 10 zips, about 1.0 GB |
+The [releases page](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases) lists them. Each one's notes name its folders, sizes and commit.
