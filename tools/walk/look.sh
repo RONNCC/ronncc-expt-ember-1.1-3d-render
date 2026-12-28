@@ -12,7 +12,7 @@ if [ -n "${RUN:-}" ]; then run="$RUN	completed"; else run=$(gh api -X GET "$repo
 echo "$run"
 [ "$(echo "$run" | cut -f2)" = completed ] || exit 3
 rm -rf "./$out"; mkdir -p "$out"
-gh api "$repo/actions/runs/$(echo "$run" | cut -f1)/jobs?per_page=50" --jq '.jobs[] | select(.name | startswith("look")) | [.id, .name] | @tsv' |
+gh api "$repo/actions/runs/$(echo "$run" | cut -f1)/jobs?per_page=50" --jq '.jobs[] | select(.name | test("^(look|frame)")) | [.id, .name] | @tsv' |
 while read -r id name; do
   n=$(echo "$name" | sed 's/.*(\(.*\)).*/\1/')
   gh api "$repo/actions/jobs/$id/logs" | tr -d '\r' | sed 's/^[^ ]*Z //' > "$out/$n.log"
@@ -27,6 +27,6 @@ for line in open(p, errors='replace'):
     else: keep.append(line)
 open(p, 'w').write('\n'.join(keep))
 P
-  grep -E '^(ok|FAIL)|draws|PAGE|Error|PROBLEMS|ready in|processor|MB$' "$out/$n.log" | head -30 || true
+  grep -E '^(ok|FAIL)|draws|PAGE|Error|PROBLEMS|ready in|processor|MB$|ms a frame|programs' "$out/$n.log" | head -30 || true
 done
 ls "$out"

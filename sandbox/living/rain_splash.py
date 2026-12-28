@@ -31,7 +31,7 @@ def hash_cell(i, j, k, c):
 
 
 def impacts(S, i, j, k, t, wet_air):
-    """Impact of slot k of the cells (i, j): x, z, age, size, seed, falling (False = the slot rests)."""
+    """Impact of slot k of the cells (i, j): x, z, age, size, seed, rank 0..1 among those falling (1 or more = the slot rests)."""
     ph = t / S["period"] + hash_cell(i, j, k, 0x7FFF) / 4294967296
     c = np.floor(ph).astype(np.int64)
     h = hash_cell(i, j, k, c)
@@ -39,7 +39,7 @@ def impacts(S, i, j, k, t, wet_air):
     u = (g & 1023) / 1024
     size = 0.6 + 0.6 * u * u if k == 0 else 0.3 + 0.35 * u
     return ((i + (h & 2047) / 2048) * S["cell"], (j + ((h >> 11) & 2047) / 2048) * S["cell"], (ph - c) * S["period"], size,
-            (g >> 10) / 4194304, (h >> 22) / 1024 < wet_air)
+            (g >> 10) / 4194304, (h >> 22) / 1024 / max(wet_air, 1e-6))
 
 
 def ground_map(c):
@@ -292,7 +292,7 @@ def setup(scene, cfg):
         ty = cam.data.sensor_height / 2 / cam.data.lens if cam.data.sensor_fit == "VERTICAL" else math.tan(cam.data.angle_y / 2)
         tx, pix = ty * W / H, 2 * ty / H
         down = min(1.0, abs(F[1]))
-        flat, blobs.gain = math.sqrt(1 - down * down), 1 - 0.93 * down * down
+        flat, blobs.gain = math.sqrt(1 - down * down), S["spray"] * (1 - 0.93 * down * down)
         crowns.gain = blobs.gain
         image("rain.crown", side * (1 - down) + top * down)
 
@@ -332,10 +332,10 @@ def setup(scene, cfg):
                 ph = t / S["beadLife"] + unit(20, 0)
                 g = np.floor(ph).astype(int)
                 h, life = hash_cell(i, n, 21, g), ph - g
-                run, f = np.maximum(0, life - 0.85) / 0.15, np.sqrt((h & 1023) / 1024)
-                s = 0.0008 + 0.0014 * np.minimum(1, life * 2) * ((h >> 20) / 4096)
-                put(((h >> 10) & 1023) / 1024, f + (1 - f) * run * run, 0.002, s, s * (1 + 5 * run), 1.5 + 16 * unit(22, g) ** 6)
-                n = np.arange(45)
+                run, f = np.maximum(0, life - 0.85) / 0.15, ((h & 1023) / 1024) ** 0.25
+                s = 0.0006 + 0.001 * np.minimum(1, life * 2) * ((h >> 20) / 4096)
+                put(((h >> 10) & 1023) / 1024, f + (1 - f) * run * run, 0.002, s, s * (1 + 5 * run), 3 + 24 * unit(22, g) ** 6)
+                n = np.arange(12)
                 ph = t / S["period"] + unit(23, 0)
                 g = np.floor(ph).astype(int)
                 h, k = hash_cell(i, n, 24, g), 1 - (ph - g) * S["period"] / 0.12
@@ -357,13 +357,15 @@ def setup(scene, cfg):
         rings = []
         ci, cj, cg, cd = cells(S["cell"], 0, S["far"])
         for k in range(S["slots"]):
-            x, z, age, s, seed, on = impacts(S, ci, cj, k, t, fall)
-            on &= (age < S["ringLife"]) & moving.open(x, z)
-            x, z, age, s, seed, g, d = (a[on] for a in (x, z, age, s, seed, cg, cd))
+            x, z, age, s, seed, rank = impacts(S, ci, cj, k, t, fall)
+            on = (rank < max(S["show"], S["ringShow"])) & (age < S["ringLife"]) & moving.open(x, z)
+            x, z, age, s, seed, rank, g, d = (a[on] for a in (x, z, age, s, seed, rank, cg, cd))
             if k == 0:
-                R = s * S["ringR"] * np.sqrt(age / S["ringLife"])
-                ok = R * (P[1] - g) > 0.5 * d * d * pix
-                rings = [a[ok] for a in (x, z, R, (1 - age / S["ringLife"]) ** 1.5 * np.minimum(1, s) * wet)]
+                R = s * S["ringR"] * (0.5 + seed) * np.sqrt(age / S["ringLife"])
+                ok = (rank < S["ringShow"]) & (R * (P[1] - g) > 0.5 * d * d * pix)
+                rings = [a[ok] for a in (x, z, R, S["ring"] * (1 - age / S["ringLife"]) ** 1.5 * np.minimum(1, s) * wet)]
+            b = rank <= S["show"]
+            x, z, age, s, seed, g, d = (a[b] for a in (x, z, age, s, seed, g, d))
             e, h, w = lit(x, z), 0.03 * s, 0.022 * s
             f = 1 - age / (1.6 * S["crownLife"])
             b = (d > S["near"]) & (f > 0)

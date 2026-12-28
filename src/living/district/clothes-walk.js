@@ -3,6 +3,7 @@
 //   hoodie  loses its rucksack and white trainers: a windcheater       pupil   carries a brown leather satchel instead of a nylon rucksack
 //   elder   no steel zip down the padded waistcoat                     child   new: a pupil without a bag, cardigan and skirt in a colour of choice
 import * as THREE from 'three';
+import { closeNape } from '../actors/nape.js';
 
 const kindAt = (uv, i) => Math.round(uv[2 * i] * 15.94);
 // Rucksack, its straps and zips, by surface kind, colour and place (colours are linear). H: height of the figure.
@@ -19,7 +20,7 @@ function without(g, H, test) { // the same buffers, an index that leaves some tr
   for (let i = 0; i < idx.length; i += 3) if (!(drop.has(idx[i]) && drop.has(idx[i + 1]) && drop.has(idx[i + 2]))) keep.push(idx[i], idx[i + 1], idx[i + 2]);
   for (const k of Object.keys(g.attributes)) out.setAttribute(k, g.attributes[k]);
   out.setIndex(new THREE.BufferAttribute(Uint16Array.from(keep), 1)); out.boundingSphere = g.boundingSphere;
-  out.userData.base = g.userData.base.slice(); return out;
+  out.userData.base = g.userData.base.slice(); out.userData.faces = g.userData.faces; return out;
 }
 
 // The open neck of the pupil's cardigan shows its dark inside: a white shirt front, sewn to the chest.
@@ -30,12 +31,15 @@ function shirtFront(g, chest) {
     if (i && j) { const d = n + i * 5 + j, a = d - 6, b = d - 5, c = d - 1; T.push(a, c, b, b, c, d); } } });
   for (const [k, more, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['skinIndex', S, 4], ['skinWeight', W, 4]]) { const old = g.attributes[k].array, arr = new old.constructor(old.length + more.length); arr.set(old); arr.set(more, old.length); out.setAttribute(k, new THREE.BufferAttribute(arr, size)); }
   out.setIndex(new THREE.BufferAttribute(Uint16Array.from([...g.index.array, ...T]), 1)); out.boundingSphere = g.boundingSphere;
+  const pad = (a, k) => { const o = new Float32Array(a.length + rows.length * 5 * k); o.set(a); return o; }; // no hair card, and still while the face changes
+  out.setAttribute('uv1', new THREE.BufferAttribute(pad(g.attributes.uv1.array, 2), 2)); out.userData.faces = (g.userData.faces ?? []).map((a) => pad(a, 3));
   out.userData.base = Float32Array.from([...g.userData.base, ...C]); return out;
 }
 
 export function periodClothes(pack) {
   if (pack.looks.child) return pack; // done
   pack.looks.child = { ...pack.looks.pupil, name: 'child' };
+  for (let h = 0; h < (pack.looks.pupil.hairs ?? 0); h++) pack.geo[`child_h${h}`] = pack.geo[`pupil_h${h}`];
   for (const lod of ['near', 'far']) {
     pack.geo[`pupil_${lod}`] = shirtFront(pack.geo[`pupil_${lod}`], pack.index.chest);
     const H = pack.looks.pupil.height, child = without(pack.geo[`pupil_${lod}`], H, bag.pupil), uv = child.attributes.uv.array.slice(), c = child.userData.base;
@@ -51,5 +55,6 @@ export function periodClothes(pack) {
     const e = pack.geo[`elder_${lod}`], ec = e.userData.base, eu = e.attributes.uv.array;
     each(e, 0, (i, k, tint, r, g, b, y, z) => { if (k === 9 && z > 0 && r < 0.2) { ec.fill(0.6, 3 * i, 3 * i + 3); eu[2 * i + 1] = 1; eu[2 * i] = 10 / 15.94; } });
   }
+  if (!pack.draped) for (const [n, g] of Object.entries(pack.geo)) { const look = n.replace(/_(near|far)$/, ''); pack.geo[n] = closeNape(THREE, g, { ...pack.looks[look], name: look }, pack.index); }
   return pack;
 }

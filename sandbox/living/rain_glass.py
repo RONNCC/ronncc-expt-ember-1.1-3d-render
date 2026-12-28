@@ -25,10 +25,12 @@ LAMPS, RAY = 6, (0.17, 0.0024)  # length and half width of the longest ray, radi
 WATER = 1.33
 LENS = 0.42  # bend at the rim of a bead, radians per unit of the profile
 SCATTER = 0.5  # share of the light that thick film throws into its fan
-SMOOTH, THREAD = 0.3, 1.4  # of that, by the patches as a whole and by their threads
+SMOOTH, THREAD = 0.75, 0.45  # of that, by the patches as a whole and by their threads
 VEIL = (0.014, 0.036, 0.038)  # share of the light on the pane that the condensation passes on; old window glass is green
+GLINT = 0.4  # radius of the image of the lights in a bead, in bead radii
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
 SPREAD, NARROW = 0.55, 0.014  # radians: how far off the pane a light still counts, half width of the fan near it
+RHO = np.linspace(0, 1, 33)
 SOURCES = 400  # brightest surface samples per pane and frame
 RAYCASTS = 60  # and how many looks at whether they can be seen
 REACH = 90.0  # m
@@ -177,7 +179,8 @@ class Nodes:
 
 
 def bead_material():
-    """UV is the place in bead radii: the drop is the unit disc at 0, its run goes up to y = tail (attribute)."""
+    """UV is the place in bead radii: the drop is the unit disc at 0, its run goes up to y = tail (attribute).
+    Glint: colour of the lights in the drop, at (gx, gy)."""
     N = Nodes("wetGlass.beads")
     sep = N.nt.nodes.new("ShaderNodeSeparateXYZ")
     N.nt.links.new(N.uv(), sep.inputs[0])
@@ -185,7 +188,8 @@ def bead_material():
     rho = N.m("SQRT", N.m("ADD", N.m("MULTIPLY", x, x), N.m("MULTIPLY", y, y)))
     drop = N.m("LESS_THAN", rho, 1.0)
     up = N.m("DIVIDE", y, N.m("MAXIMUM", tail, 0.001))
-    half = N.m("MULTIPLY", 0.42, N.m("SUBTRACT", 1.0, N.m("MULTIPLY", up, 0.75)))
+    half = N.m("MULTIPLY", N.m("ADD", 0.2, N.m("MULTIPLY", 0.7, N.m("POWER", math.exp(-1), N.m("MAXIMUM", y, 0.0)))),
+               N.m("SUBTRACT", 1.0, N.m("MULTIPLY", up, 0.4)))  # a drop that hangs is drawn out into its run
     run = N.m("MULTIPLY", N.m("MULTIPLY", N.m("GREATER_THAN", y, 0.0), N.m("LESS_THAN", up, 1.0)),
               N.m("MULTIPLY", N.m("LESS_THAN", N.m("ABSOLUTE", x), half), N.m("GREATER_THAN", tail, 1.0)))
     prof = N.m("MULTIPLY", N.m("ADD", 1.0, N.m("MULTIPLY", 0.6, N.m("MULTIPLY", rho, rho))), -LENS)
@@ -194,7 +198,10 @@ def bead_material():
     rim = N.new("MapRange", rho, 0.75, 1.0, 2.2, 0.6)  # steep water reflects instead of passing the light on
     pass_ = N.new("Mix", drop, None, 2.0, rim)
     tr = N.new("BsdfTransparent")
-    return N.surface(N.new("MixShader", N.m("MAXIMUM", drop, run), tr, N.bent(bx, by, N.new("CombineColor", pass_, pass_, pass_))))
+    gx, gy = N.m("SUBTRACT", x, N.attr("gx")), N.m("SUBTRACT", y, N.attr("gy"))
+    spot = N.m("POWER", math.exp(-1 / GLINT ** 2), N.m("ADD", N.m("MULTIPLY", gx, gx), N.m("MULTIPLY", gy, gy)))
+    water = N.new("AddShader", N.bent(bx, by, N.new("CombineColor", pass_, pass_, pass_)), N.new("Emission", N.attr("Glint", "Color"), N.new("Mix", drop, None, 0.25, spot)))  # a run draws the same lights out to a line
+    return N.surface(N.new("MixShader", N.m("MAXIMUM", drop, N.m("MULTIPLY", run, N.m("SUBTRACT", 1.0, N.m("MULTIPLY", up, 0.8)))), tr, water))
 
 
 def film_material(strands):
@@ -452,7 +459,21 @@ def fill(ob, verts, quads, uv, attrs, uv2=None):
     me.update(calc_edges=True)
 
 
-def draw_beads(ob, rows, lean, side):
+def glints(P, dist, s, c):
+    """The lights a drop at P gathers beyond what the painted world gives: (colour, place in the drop). s, c: draw_film's lights"""
+    col, at = np.zeros((len(P), 3)), np.zeros((len(P), 2))
+    if len(s) and len(P):
+        a = (s[None] - P[:, None]) / dist
+        ang = np.hypot(a[..., 0], a[..., 1])
+        rho = np.interp(ang, LENS * (RHO + 0.6 * RHO ** 3), RHO)  # where the lens profile bends by that much
+        k = np.exp(-(ang / 0.6) ** 4)
+        col = (HEADROOM - 1) * k @ c / (LENS * GLINT) ** 2 / math.pi
+        k = (k * c.sum(1)) ** 2 + 1e-12  # the strongest sign wins
+        at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
+    return col / (1 + 1.7 * col.max(1, keepdims=True)), at
+
+
+def draw_beads(ob, rows, lean, side, dist, lights):
     n = len(rows)
     x, y, r, tail = rows.T
     top = 1.1 + tail / np.maximum(r, 1e-6)
@@ -463,7 +484,9 @@ def draw_beads(ob, rows, lean, side):
     px = x[:, None] + (q[:, :, 0] - 0.45 * lean * np.maximum(0, q[:, :, 1])) * r[:, None]
     py = y[:, None] + q[:, :, 1] * r[:, None]
     v = np.stack([px, np.full_like(px, -0.0015 * side), py], 2)
-    fill(ob, v.reshape(-1, 3), np.arange(4 * n).reshape(-1, 4), q.reshape(-1, 2), {"tail": np.repeat(tail / np.maximum(r, 1e-6), 4)})
+    col, at = glints(rows[:, :2], dist, *lights)
+    fill(ob, v.reshape(-1, 3), np.arange(4 * n).reshape(-1, 4), q.reshape(-1, 2),
+         {"tail": np.repeat(tail / np.maximum(r, 1e-6), 4), "Glint": np.repeat(col, 4, 0), "gx": np.repeat(at[:, 0], 4), "gy": np.repeat(at[:, 1], 4)})
 
 
 def fade(a):
@@ -520,8 +543,9 @@ def draw_rays(ob, M, pane, dg, eye, wet, lights, lamps):
 
 
 def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
-    """eye: camera in pane axes (x, y, z) with z the distance. Returns the number of lights used."""
+    """eye: camera in pane axes (x, y, z) with z the distance. Returns the lights used: where on the pane, colour."""
     w, h, lean = pane["w"], pane["h"], pane["lean"]
+    none = np.zeros((0, 2)), np.zeros((0, 3))
     fr = [Vector(c) for c in cam.data.view_frame(scene=scene)]
     rays = [M.inverted().to_3x3() @ (cam.matrix_world.to_3x3() @ c) for c in fr]
     # corners of the view on the pane; a corner ray that runs away from the pane reaches to its end
@@ -543,7 +567,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     hi = [min(hi[0], w / 2), min(hi[1], h / 2)]
     if not hits or lo[0] >= hi[0] or lo[1] >= hi[1]:
         ob.data.clear_geometry()
-        return 0
+        return none
     step = min(0.1, max(0.007, dist * 0.013))
     nx, ny = max(2, math.ceil((hi[0] - lo[0]) / step) + 1), max(2, math.ceil((hi[1] - lo[1]) / step) + 1)
     gx, gy = np.meshgrid(np.linspace(lo[0], hi[0], nx), np.linspace(lo[1], hi[1], ny))
@@ -552,7 +576,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     e = np.array(cam.matrix_world.translation)
     S = lights.at(dg, e)
     col, air = np.zeros((len(P), 3)), np.tile(sky, (len(P), 1))
-    used = 0
+    used = none
     if len(S):
         Mi = np.array(M.inverted())
         q = S[:, :3] @ Mi[:3, :3].T + Mi[:3, 3]  # Blender local (x, -z, y)
@@ -577,9 +601,8 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         seen = np.zeros(len(share), bool)
         seen[ask] = lights.clear(dg, a, S[first[ask], :3])
         ok = seen[cell]
-        used = int(ok.sum())
-        if used:
-            s, c = s[ok], S[ok, 3:]
+        if ok.any():
+            used = s, c = s[ok], S[ok, 3:]
             col = glare(P, fan_at(lean, P[:, 0], P[:, 1]), dist, s, c)
             near = ((P[:, None, 0] - s[None, :, 0]) ** 2 + (P[:, None, 1] - s[None, :, 1]) ** 2) / (0.35 * dist) ** 2
             air = air + 3.0 * HEADROOM * (1 / (1 + near)) @ c
@@ -634,8 +657,9 @@ def setup(scene, cfg):
             e = mw.inverted() @ cam.matrix_world.translation
             eye = (e.x, e.z, -e.y)
             side = math.copysign(1.0, eye[2])
-            draw_beads(beads, beads_at(g["beads"], f / cfg["fps"], g["lean"], wet), g["lean"], side)
-            n = draw_film(film, mw, g, sc, dg, cam, eye, wet, lights, sky)
+            seen = draw_film(film, mw, g, sc, dg, cam, eye, wet, lights, sky)
+            draw_beads(beads, beads_at(g["beads"], f / cfg["fps"], g["lean"], wet), g["lean"], side, abs(eye[2]), seen)
+            n = len(seen[0])
             if n:
                 draw_rays(rays, mw, g, dg, eye, wet, lights, lamps)
             else:

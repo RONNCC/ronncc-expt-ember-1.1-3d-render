@@ -3,6 +3,8 @@
 // a: a0 wake intensity 0..1, a1 bob phase (rad), a2 variant, a3 0.
 import { BERTHS, FERRY } from '../district/harbour.js';
 import { survey } from '../district/city.js';
+import { SHADED } from '../district/walking.js';
+import { seaAt, SHIP } from '../district/sea.js';
 import { fbm } from '../district/sky.js';
 
 const ID = 'ferry.0';
@@ -216,6 +218,13 @@ export function createView(THREE, district, tapeMeta) {
     boat.position.y = Math.sin(ph) * 0.28;
     boat.rotation.x = Math.sin(t * 0.9 + 0.6) * 0.008;
     boat.rotation.z = Math.sin(ph + 1.2) * 0.006;
+    if (SHADED) { // on foot she rides the water that is drawn, and her wake is part of it (harbour-water-walk.js)
+      const [x, , z] = st.pos, c = 1 - 2 * st.quat[1] ** 2, s = 2 * st.quat[1] * st.quat[3], w = (a, b) => seaAt(x + c * a + s * b, z - s * a + c * b, t), a = w(15, 0), b = w(-15, 0), l = w(0, 3.5), r = w(0, -3.5);
+      boat.position.y = (a + b + l + r) / 4; boat.rotation.z = (a - b) / 30 + wk * 0.006; boat.rotation.x = -(l - r) / 7 * 0.6 + Math.sin(t * 0.9 + 0.6) * 0.006;
+      SHIP.at[0] = x; SHIP.at[1] = z; SHIP.at[2] = c; SHIP.at[3] = -s; SHIP.run[0] = wk;
+      far.position.y = seaAt(fx, -384, t); far.rotation.x = 0.012 * Math.sin(0.8 * t); lighter.position.y = seaAt(lx, -396, t);
+      wake.visible = false; for (const v of [...skirts, ...bows]) v.visible = false; return;
+    }
     const wl = 8 + wk * 60;
     wake.scale.set(wl, FERRY.beam * (1.3 + wk * 1.1), 1);
     wake.position.set(-FERRY.len / 2 - wl / 2, 0.4, 0);

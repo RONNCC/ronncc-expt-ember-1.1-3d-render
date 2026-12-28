@@ -4,8 +4,10 @@
 // water z -34..-460; far shore z -438.., skyline z ~-445, ridges z -520..-660 (low-poly, distant).
 
 import { buildCity, buildHills, survey } from './city.js';
-import { WALKING } from './walking.js';
-import { walkWater } from './harbour-water-walk.js';
+import { WALKING, SHADED } from './walking.js';
+import { walkWater, seaWall } from './harbour-water-walk.js';
+import { cityNight } from './city-night-walk.js';
+import { seaAt, seaGeometry } from './sea.js';
 
 const SW = 0.15;                       // walk surface top (matches crossing sidewalks)
 const BX0 = -40, BX1 = 80;             // promenade x span = crossing bounds
@@ -34,6 +36,7 @@ function rng32(seed) {
 // Closed-form water height: sum of 3 travelling sines (view-side, seekable from t).
 // Calm by the sea wall: full height would wash over the pier decks.
 export function waveHeight(x, z, t) {
+  if (SHADED) return seaAt(x, z, t); // on foot: the waves the graphics card makes (sea.js)
   const u = Math.min(1, Math.max(0, (-130 - z) / 90)), k = 0.35 + 0.65 * u * u * (3 - 2 * u);
   return k * (0.18 * Math.sin(0.11 * x + 0.07 * z + 1.3 * t)
     + 0.10 * Math.sin(-0.05 * x + 0.16 * z + 1.9 * t + 1.7)
@@ -106,14 +109,13 @@ function rippleNormal(THREE) {
     const kv = Math.round(4 + 44 * (i / 25) ** 1.6), ku = Math.round((rng() - 0.5) * 0.7 * kv);
     waves.push([ku, kv, 0.11 * (0.6 + 0.8 * rng()), rng() * 6.283]);   // [ku, kv, slope, phase]
   }
+  const KU = Int32Array.from(waves, (w) => w[0]), KV = Int32Array.from(waves, (w) => w[1]), table = new Float64Array(26 * N); // whole waves to the tile: N heights each are all there are
+  waves.forEach(([, , a, p], k) => { for (let i = 0; i < N; i++) table[k * N + i] = a * Math.cos(2 * Math.PI * i / N + p); });
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    let du = 0, dv = 0;
-    for (const [ku, kv, a, p] of waves) {
-      const c = a * Math.cos(2 * Math.PI * (ku * i + kv * j) / N + p);
-      du += c * ku / kv; dv += c;
-    }
-    const l = Math.hypot(du, dv, 1);
-    px.set([128 - 127 * du / l, 128 - 127 * dv / l, 128 + 127 / l, 255], (j * N + i) * 4);
+    let du = 0, dv = 0; const o = (j * N + i) * 4;
+    for (let k = 0; k < 26; k++) { const c = table[k * N + ((KU[k] * i + KV[k] * j) & (N - 1))]; du += c * KU[k] / KV[k]; dv += c; }
+    const l = Math.sqrt(du * du + dv * dv + 1);
+    px[o] = 128 - 127 * du / l; px[o + 1] = 128 - 127 * dv / l; px[o + 2] = 128 + 127 / l; px[o + 3] = 255;
   }
   let t;
   if (typeof document === 'undefined') {
@@ -229,8 +231,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // ---------- water: open grid, y displaced in update(t) ----------
   const WX0 = -760, WX1 = 760, WZ0 = -442, WZ1 = QUAY_Z;
-  const waterGeo = new THREE.PlaneGeometry(WX1 - WX0, WZ1 - WZ0, 120, 48);
-  waterGeo.rotateX(-Math.PI / 2); waterGeo.translate((WX0 + WX1) / 2, 0, (WZ0 + WZ1) / 2);
+  const waterGeo = SHADED ? seaGeometry(THREE, WX0, WX1, WZ0) : new THREE.PlaneGeometry(WX1 - WX0, WZ1 - WZ0, 120, 48);
+  if (!SHADED) { waterGeo.rotateX(-Math.PI / 2); waterGeo.translate((WX0 + WX1) / 2, 0, (WZ0 + WZ1) / 2); }
   const ripple = rippleNormal(THREE); ripple.repeat.set(24, 8);   // 63 x 51 m tile
   const water = new THREE.Mesh(waterGeo, std(0x0b1218, {
     roughness: 0.16, metalness: 0.1, normalMap: ripple, normalScale: new THREE.Vector2(0.35, 0.35), emissive: 0x111b22,
@@ -238,8 +240,27 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   water.name = 'harbour.water'; group.add(water);
   const wpos = waterGeo.attributes.position;
   let beat = 0;
+  // waveHeight() over the whole grid at once: the sine of a sum, so sines are only taken once for each row and column; slopes from the neighbours
+  const NXW = 121, NZW = 49, W3 = [[0.18, 0.11, 0.07, 1.3, 0], [0.10, -0.05, 0.16, 1.9, 1.7], [0.05, 0.31, -0.23, 2.7, 0.4]], sinX = new Float64Array(3 * NXW), cosX = new Float64Array(3 * NXW);
+  if (WALKING && !SHADED) W3.forEach(([, a], k) => { for (let i = 0; i < NXW; i++) { sinX[k * NXW + i] = Math.sin(a * wpos.getX(i)); cosX[k * NXW + i] = Math.cos(a * wpos.getX(i)); } });
+  function waves(t) {
+    const P = wpos.array, N = waterGeo.attributes.normal.array, sx = 2 * (WX1 - WX0) / (NXW - 1), sz = 2 * (WZ1 - WZ0) / (NZW - 1);
+    for (let j = 0; j < NZW; j++) {
+      const z = P[j * NXW * 3 + 2], u = Math.min(1, Math.max(0, (-130 - z) / 90)), calm = 0.35 + 0.65 * u * u * (3 - 2 * u);
+      const p = 0.07 * z + 1.3 * t, q = 0.16 * z + 1.9 * t + 1.7, r = -0.23 * z + 2.7 * t + 0.4;
+      const s0 = calm * 0.18 * Math.sin(p), c0 = calm * 0.18 * Math.cos(p), s1 = calm * 0.10 * Math.sin(q), c1 = calm * 0.10 * Math.cos(q), s2 = calm * 0.05 * Math.sin(r), c2 = calm * 0.05 * Math.cos(r);
+      for (let i = 0; i < NXW; i++) P[(j * NXW + i) * 3 + 1] = sinX[i] * c0 + cosX[i] * s0 + sinX[NXW + i] * c1 + cosX[NXW + i] * s1 + sinX[2 * NXW + i] * c2 + cosX[2 * NXW + i] * s2;
+    }
+    for (let j = 0; j < NZW; j++) for (let i = 0; i < NXW; i++) {
+      const o = (j * NXW + i) * 3, l = i ? 3 : 0, m = i < NXW - 1 ? 3 : 0, a = j ? NXW * 3 : 0, b = j < NZW - 1 ? NXW * 3 : 0;
+      const nx = (P[o - l + 1] - P[o + m + 1]) / (l && m ? sx : sx / 2), nz = (P[o - a + 1] - P[o + b + 1]) / (a && b ? sz : sz / 2), k = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
+      N[o] = nx * k; N[o + 1] = k; N[o + 2] = nz * k;
+    }
+  }
   function update(t) {
+    if (SHADED) { wheel.rotation.z = t * 0.05; glitterT.value = t; return; } // the waves are the shader's
     if (WALKING && (!water.visible || beat++ % 2)) { wheel.rotation.z = t * 0.05; glitterT.value = t; return; } // walking: no waves behind houses (walk-merge.js), else every other frame
+    if (WALKING) { waves(t); wpos.needsUpdate = waterGeo.attributes.normal.needsUpdate = true; wheel.rotation.z = t * 0.05; glitterT.value = t; return; }
     for (let i = 0; i < wpos.count; i++) wpos.setY(i, waveHeight(wpos.getX(i), wpos.getZ(i), t));
     wpos.needsUpdate = true; waterGeo.computeVertexNormals();
     wheel.rotation.z = t * 0.05; glitterT.value = t;
@@ -253,7 +274,6 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const lamps = city.lights.map(([x, z, , rgb, p]) => { const c = new THREE.Color().setRGB(...rgb.map((v) => v / 255), THREE.SRGBColorSpace); return [x, z, c.r, c.g, c.b, p]; });
   const glitterT = addGlitter(THREE, water.material, lamps);
   water.userData.lamps = lamps.flat();
-  if (WALKING) water.material = walkWater(THREE, { ripple, time: glitterT, shoreZ: SHORE_Z }); // seen from the rail: its own surface
 
   // ---------- ferris wheel on far shore ----------
   const FER = [ferX, 16, SHORE_Z - 2];
@@ -266,6 +286,15 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, g = new THREE.Mesh(box, fMat); g.scale.set(0.9, 1.1, 0.9); g.position.set(Math.cos(a) * fR, Math.sin(a) * fR, 0); wheel.add(g); }
   wheel.add(new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), fMat));
   for (const s of [-1, 1]) { const leg = new THREE.Mesh(box, fMat); leg.scale.set(0.35, 16, 0.35); leg.position.set(s * 3.5, -7.5, -1); leg.rotation.z = s * 0.22; ferris.add(leg); }
+
+  if (SHADED) { // seen from the rail: a brighter shore, and water that moves and mirrors it
+    for (const [k, v] of Object.entries({ flats: 1.4, homes: 1.1, bands: 1.45, glass: 1.25, crown: 0.9, shops: 2.4 })) city.material[k].emissiveIntensity = v;
+    for (const [k, v] of Object.entries({ cool: 1.1, red: 2.2, trim: 0.5, amber: 7 })) city.glow[k].emissiveIntensity = v;
+    fMat.emissiveIntensity = 2.6;
+    const shore = cityNight(THREE, group, { ...city, seed, shoreZ: SHORE_Z, wheel: { at: FER, r: fR }, time: glitterT });
+    water.material = walkWater(THREE, { ripple, time: glitterT, shoreZ: SHORE_Z, shore }); water.userData.moving = true; // moving: walk-merge.js leaves it whole
+    group.add(seaWall(THREE, { time: glitterT, spans: [[BX0 - 30, nx0], [nx1, BX1 + 30]] }));
+  }
 
   // ---------- walkable mesh (2 tris per rect, CCW from +y; same layout as crossing.js) ----------
   const positions = new Float32Array(walkRects.length * 12), indices = new Uint32Array(walkRects.length * 6);

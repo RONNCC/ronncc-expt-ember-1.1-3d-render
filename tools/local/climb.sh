@@ -5,6 +5,8 @@
 #   <view>  harbour, crossing, map, tram, or a free camera's .json file (tools/ci/views/)
 # RES=960x480 and SPP=32 give a better look; scores are only comparable with neither set.
 set -eu
+# one render job at a time on this machine (look.sh waits on the same lock): several at once are five times slower
+[ -n "${EMBER_LOCKED:-}" ] || EMBER_LOCKED=1 exec flock "${EMBER_LOCK:-/tmp/ember-look.lock}" "$0" "$@"
 cd "$(dirname "$0")/../.."
 R=$(pwd); C=${EMBER_LOCAL:-$HOME/.cache/ember-local}
 [ -x "$C/py/bin/python" ] && [ -d src/living/node_modules ] || tools/local/setup.sh

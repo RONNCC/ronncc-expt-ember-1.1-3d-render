@@ -26,7 +26,7 @@ for pair in harbour:90 crossing:290 map:480 tram:592; do
     --env-file tools/render-settings.env \
     --entrypoint blender \
     -v "$W/glb:/glb:ro" -v "$R/sandbox/living:/sandbox/living:ro" \
-    -v "$R/sandbox/blender:/sandbox/blender:ro" -v "$W:/w" \
+    -v "$R/sandbox/blender:/sandbox/blender:ro" -v "$R/tools/assets/vehicles:/tools/assets/vehicles:ro" -v "$W:/w" \
     ember3d-blender -b -t 2 --factory-startup --python-exit-code 1 \
     -P /sandbox/living/blender_living.py -- /glb/opening_$s.glb opening_$s clip $f /w/still_$s.mp4 \
     > "$W/$s.log" 2>&1 || { tail -30 "$W/$s.log"; exit 1; }

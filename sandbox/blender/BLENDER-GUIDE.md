@@ -1,13 +1,13 @@
 # Opening the ember3d 3D scenes in Blender (Mac)
 
 For a Mac with Blender 4.3 or newer installed. All numbers here come from
-[`SCENE-REPORT.md`](SCENE-REPORT.md), [`../gltf/REPORT.md`](../gltf/REPORT.md),
-[`../first10s/GLTF-REPORT.md`](../first10s/GLTF-REPORT.md) and the shard reports in
+[`SCENE-REPORT.md`](SCENE-REPORT.md), [`../gltf/REPORT.md`](../../archive/sandbox/gltf/REPORT.md),
+[`../first10s/GLTF-REPORT.md`](../../archive/sandbox/first10s/GLTF-REPORT.md) and the shard reports in
 [`shards/`](shards/).
 
 ## What files exist
 
-Release `v2.1.0-3d-assets` (built by [`sandbox/package-3d-release.sh`](../package-3d-release.sh)):
+Release `v2.1.0-3d-assets` (built by [`archive/sandbox/package-3d-release.sh`](../../archive/sandbox/package-3d-release.sh)):
 
 | asset | contents |
 |---|---|

@@ -8,6 +8,7 @@ import { buildChildMap, CHILD } from './child-map.js';
 import { createGround } from './ground.js';
 import { facadeKit } from './facades.js';
 import { WALKING, QUAY_SHOPS } from './walking.js';
+import { buildAbove } from './roofs-walk.js';
 
 const SW = 0.15;              // sidewalk / plaza top
 const CW = 0.02;              // crosswalk walk-surface height (the paint itself is flat, at PAINT_Y)
@@ -138,7 +139,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const std = (name, color, o) => new THREE.MeshStandardMaterial(Object.assign({ name, color, roughness: 0.9, metalness: 0.05 }, o));
   const M = {
     planter: std('planter', 0x8f8f88, { roughness: 0.7 }),
-    rail: std('rail', 0x9aa0a6, { roughness: 0.3, metalness: 0.85 }),
+    rail: std('rail', WALKING ? 0x4e5456 : 0x9aa0a6, WALKING ? { roughness: 0.78, metalness: 0.08 } : { roughness: 0.3, metalness: 0.85 }), // on foot: not one long red neon tube
     roof: std('roof', 0x4b5450),
     awnGreen: std('awnGreen', 0x3fa17a, { roughness: 0.8 }),
     awnRed: std('awnRed', 0x8e2f1c, { roughness: 0.8 }),
@@ -273,7 +274,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const out = Math.max(fx - len / 2 - 44, 6 - fx - len / 2, 0);
     return out < (tag === 'N' ? 1 : 3) ? 2 : 1;
   };
+  const houses = [];
   function building(x0, x1, z0, z1, h, fronts, wall, ends = 'WE') {
+    houses.push([x0, x1, z0, z1, h]);
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
     const faces = [[cx, z1, 0, w, 'S'], [cx, z0, Math.PI, w, 'N'], [x1, cz, Math.PI / 2, d, 'E'], [x0, cz, -Math.PI / 2, d, 'W']];
     const region = (z0 >= 80 ? 'day' : z0 >= 42 ? 'south' : 'north') + (WALKED && z0 >= 42 ? (cx < 16 ? 'W' : 'E') : '');
@@ -314,6 +317,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   row(44, VX1, 42, 52, 8, 22, ['N', 'S', 'W']);
   // day row (front z=80 faces north, toward the tram street)
   row(VX0, VX1, 80, 96, 8, 14, ['N']);
+  if (WALKING) group.add(buildAbove(THREE, houses, { seed })); // decks and street light as seen from above
 
   // ---------- Wing Kee (adapted from street3d.js; shop.position (18.4,0,52)) ----------
   const shop = new THREE.Group(); shop.name = 'shop.wingkee'; shop.position.set(18.4, 0, 52); group.add(shop);
@@ -581,7 +585,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const rectPoly = ([x0, x1, z0, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
   return {
-    group, locals: CHILD,
+    group, locals: [...CHILD, ...kit.keepers],
     ground, // { triangles, drawCalls } of ground.js
     walkable: { positions, indices },
     lanes,

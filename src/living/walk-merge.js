@@ -5,6 +5,8 @@
 // 2. The merged meshes are cut into pieces of CELL metres, so what is behind the walker, or behind a row of houses, is not drawn.
 // 3. Far pieces leave out facets thinner than about half a pixel. Nothing is left out nearer than FINE[0] metres.
 import { batchStatic } from './district/batch.js';
+import { WIND_GLSL, blow } from './actors/cloth-wind.js';
+import { LIVE } from './quality.js';
 
 const CELL = 24, WIDE = 180, SPLIT = 1000, HEAVY = 8000; // m on foot's ground, m over the water and the far city; triangles from which a mesh is worth cutting, and from which a cell is cut in four
 const cellOf = (x, z) => (x > -84 && x < 132 && z > -96 && z < 120 ? Math.floor(x / CELL) * 4096 + Math.floor(z / CELL) : 1e7 + Math.floor(x / WIDE) * 4096 + Math.floor(z / WIDE));
@@ -23,10 +25,14 @@ function paintMaterial(THREE, key, like, glow) { // one shared material per kind
   const basic = like.type === 'MeshBasicMaterial', o = { name: `walk.${basic ? 'flat' : glow ? 'glow' : 'paint'}`, vertexColors: true };
   for (const k of PLAIN) if (like[k] !== undefined) o[k] = like[k];
   const m = basic ? new THREE.MeshBasicMaterial(o) : new THREE.MeshStandardMaterial({ ...o, roughness: 1, metalness: 1 });
-  if (!basic) {
-    m.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aSurf; varying vec2 vSurf;${glow ? ' attribute vec3 aGlow; varying vec3 vGlow;' : ''}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\n vSurf = aSurf;${glow ? ' vGlow = aGlow;' : ''}`);
+  const AIR = ' if (aSurf.z + aSurf.w > 0.0) transformed += bSway(position, aSurf.z, aSurf.w);'; // washing, awnings, lanterns: `sway` of the parts, cloth-wind.js
+  if (basic) {
+    m.onBeforeCompile = (s) => { blow(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aSurf;\n${WIND_GLSL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${AIR}`); };
+    m.customProgramCacheKey = () => 'walk.flat';
+  } else {
+    m.onBeforeCompile = (s) => { blow(s);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND_GLSL}\nattribute vec4 aSurf; varying vec2 vSurf;${glow ? ' attribute vec3 aGlow; varying vec3 vGlow;' : ''}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n vSurf = aSurf.xy;${glow ? ' vGlow = aGlow;' : ''}${AIR}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSurf;${glow ? ' varying vec3 vGlow;' : ''}`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${glow ? 'totalEmissiveRadiance += vGlow;' : ''}`);
@@ -49,7 +55,7 @@ export function paintMerge(THREE, list) {
   for (const { kind, basic, glow, like, list: L } of sets.values()) {
     let nv = 0, ni = 0;
     for (const [o] of L) { const g = o.geometry, n = g.attributes.position.count; nv += n; ni += g.index ? g.index.count : n; }
-    const P = new Float32Array(nv * 3), N = basic ? null : new Float32Array(nv * 3), C = new Float32Array(nv * 3), S = basic ? null : new Uint8Array(nv * 2), G = glow ? new Float32Array(nv * 3) : null, I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    const P = new Float32Array(nv * 3), N = basic ? null : new Float32Array(nv * 3), C = new Float32Array(nv * 3), S = new Uint8Array(nv * 4), G = glow ? new Float32Array(nv * 3) : null, I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     let av = 0, ai = 0;
     for (const [o, m] of L) {
       const g = o.geometry, A = g.attributes, n = A.position.count, M = o.material, col = M.vertexColors && A.color, flip = m.determinant() < 0; nm.getNormalMatrix(m);
@@ -58,7 +64,7 @@ export function paintMerge(THREE, list) {
         v.fromBufferAttribute(A.position, i).applyMatrix4(m); P[q] = v.x; P[q + 1] = v.y; P[q + 2] = v.z;
         if (N) { v.fromBufferAttribute(A.normal, i).applyMatrix3(nm).normalize(); N[q] = v.x; N[q + 1] = v.y; N[q + 2] = v.z; }
         C[q] = M.color.r * (col ? col.getX(i) : 1); C[q + 1] = M.color.g * (col ? col.getY(i) : 1); C[q + 2] = M.color.b * (col ? col.getZ(i) : 1);
-        if (S) { S[(av + i) * 2] = Math.round(M.roughness * 255); S[(av + i) * 2 + 1] = Math.round(M.metalness * 255); }
+        { const s = (av + i) * 4, w = A.sway ? A.sway.getX(i) : 0; if (!basic) { S[s] = Math.round(M.roughness * 255); S[s + 1] = Math.round(M.metalness * 255); } if (w > 0) S[s + 2] = Math.min(255, Math.round(w * 255)); else if (w < 0) S[s + 3] = Math.min(255, Math.round(-w * 255)); }
         if (G) { G[q] = M.emissive.r * M.emissiveIntensity; G[q + 1] = M.emissive.g * M.emissiveIntensity; G[q + 2] = M.emissive.b * M.emissiveIntensity; }
       }
       const k = g.index ? g.index.count : n;
@@ -66,7 +72,7 @@ export function paintMerge(THREE, list) {
       av += n; ai += k;
     }
     const geo = new THREE.BufferGeometry(), put = (k, a, s, norm = false) => geo.setAttribute(k, new THREE.BufferAttribute(a, s, norm));
-    put('position', P, 3); if (N) put('normal', N, 3); put('color', C, 3); if (S) put('aSurf', S, 2, true); if (G) put('aGlow', G, 3);
+    put('position', P, 3); if (N) put('normal', N, 3); put('color', C, 3); put('aSurf', S, 4, true); if (G) put('aGlow', G, 3);
     geo.setIndex(new THREE.BufferAttribute(I, 1));
     const f = L[0][0], mesh = new THREE.Mesh(geo, paintMaterial(THREE, kind, like, glow));
     mesh.name = mesh.material.name; mesh.castShadow = f.castShadow; mesh.receiveShadow = f.receiveShadow; mesh.renderOrder = f.renderOrder; mesh.layers.mask = f.layers.mask;
@@ -143,15 +149,15 @@ function movers(THREE, district) {
 
 // Cut a mesh into pieces by the cell its triangles lie in; the pieces share its vertices. Thin facets go to the end of each.
 function cut(THREE, mesh) {
-  const g = mesh.geometry, P = g.attributes.position.array, ix = g.index?.array ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i), n = ix.length / 3, cells = new Map(), thin = new Float32Array(n), E = mesh.matrixWorld.elements;
+  const g = mesh.geometry, P = g.attributes.position.array, ix = g.index?.array ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i), n = ix.length / 3, cells = new Map(), thin = new Float32Array(n), E = mesh.matrixWorld.elements; let last = null, into = null;
   for (let f = 0; f < n; f++) {
     const a = ix[f * 3] * 3, b = ix[f * 3 + 1] * 3, c = ix[f * 3 + 2] * 3;
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
-    const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.sqrt(nx * nx + ny * ny + nz * nz), long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
     thin[f] = long ? area / long : 0;
     const mx = (P[a] + P[b] + P[c]) / 3, my = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, mz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
     const key = n < SPLIT ? 0 : cellOf(E[0] * mx + E[4] * my + E[8] * mz + E[12], E[2] * mx + E[6] * my + E[10] * mz + E[14]);
-    let l = cells.get(key); if (!l) cells.set(key, l = []); l.push(f);
+    if (key !== last) { last = key; into = cells.get(key); if (!into) cells.set(key, into = []); } into.push(f);
   }
   const mid = (f, k) => (P[ix[f * 3] * 3 + k] + P[ix[f * 3 + 1] * 3 + k] + P[ix[f * 3 + 2] * 3 + k]) / 3;
   for (const [key, l] of [...cells]) if (key && l.length > HEAVY && key < 1e7) { // much in one place (shops, the banyan): quarters
@@ -165,8 +171,9 @@ function cut(THREE, mesh) {
   for (const l of cells.values()) {
     const bins = [[], ...FINE.map(() => [])];
     for (const f of l) { let k = 0; while (k < FINE.length && thin[f] >= FINE[k][1]) k++; bins[FINE.length - k].push(f); } // bins[0]: thick enough for any distance
-    const I = new ix.constructor(l.length * 3), geo = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(), upto = []; let q = 0;
-    for (const b of bins) { for (const f of b) for (let j = 0; j < 3; j++) { const i = ix[f * 3 + j]; I[q++] = i; box.expandByPoint(v.fromArray(P, i * 3)); } upto.push(q); }
+    const I = new ix.constructor(l.length * 3), geo = new THREE.BufferGeometry(), box = new THREE.Box3(), upto = []; let q = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const b of bins) { for (const f of b) for (let j = 0; j < 3; j++) { const i = ix[f * 3 + j], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; I[q++] = i; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } upto.push(q); }
+    box.min.set(x0, y0, z0); box.max.set(x1, y1, z1);
     for (const [k, a] of Object.entries(g.attributes)) geo.setAttribute(k, a);
     geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.boundingBox = box; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     const m = new THREE.Mesh(geo, mesh.material);
@@ -298,7 +305,7 @@ export function mergeForWalk(THREE, { district, views }) {
         const [x0, y0, z0, x1, y1, z1] = p.b, on = !hider.hidden(x0, y0, z0, x1, y1, z1);
         if (on !== p.on) { p.on = on; p.mesh.visible = on; }
         if (!on || !p.upto) continue;
-        const d = Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1), Math.max(z0 - lz, 0, lz - z1));
+        const d = LIVE.lod * Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1), Math.max(z0 - lz, 0, lz - z1));
         let k = 0; while (k < FINE.length && d >= FINE[k][0]) k++;
         p.mesh.geometry.drawRange.count = p.upto[FINE.length - k];
       }

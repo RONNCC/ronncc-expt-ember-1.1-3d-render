@@ -1,5 +1,6 @@
 // The tram stop on the day row side (shelter x 13..21, z 66.5..68.2), the kerb line beside it, and the small life of
 // the shop frontage pavement (z 52..56) outside the tram shot's view (x -5..30).
+import { WALKING } from './walking.js';
 import { SW, text } from './place-tramstreet-kit.js';
 import { crate, stool, bowl, plant } from './place-tramstreet-market.js';
 
@@ -130,14 +131,14 @@ export function buildFrontage(K) {
   });
   for (const x of [45.2, 58.8, 63.2, 70.5]) K.at(x, SW, F + 0.42, 0, () => { plant(K, -0.2, 0, 0.9); plant(K, 0.25, 0.05, 0.6); K.collide(0, 0.4, 0, 0.35, 0.4, 0.15); });
   K.region('frontW');
-  K.at(-16, SW, F, 0, () => { // card game in a doorway
+  K.at(WALKING ? -22.3 : -16, SW, F, 0, () => { // card game in a doorway (on foot place-shops.js has a picture house at -16)
     K.box(0x5a4430, 0, 0.5, 1.15, 0.8, 0.05, 0.8); for (const e of [-1, 1]) for (const f of [-1, 1]) K.rod(0x4a3626, [e * 0.35, 0, 1.15 + f * 0.35], [e * 0.35, 0.5, 1.15 + f * 0.35], 0.02); K.collide(0, 0.26, 1.15, 0.4, 0.26, 0.4);
     for (let k = 0; k < 11; k++) K.box(k % 4 ? 0xe6dfc8 : 0x7a3a2c, K.jit(0.28), 0.532, 1.15 + K.jit(0.28), 0.06, 0.004, 0.09, { ry: K.jit(1.5), fine: 0 }); K.cyl(0xb8a060, 0.3, 0.56, 0.85, 0.03, 0.03, 0.07); K.cyl(0x7a9a90, -0.3, 0.56, 1.45, 0.035, 0.025, 0.06, { m: 'gloss' });
     [[0, 0.42, 0, 0x5a6e74], [0, 1.88, Math.PI, 0x8a7550], [-0.78, 1.15, Math.PI / 2, 0x4c5c50], [0.78, 1.15, -Math.PI / 2, 0x84604c]].forEach(([x, z, a, coat], k) => { stool(K, x, z, 0x7a5a38, 0.38); K.who(k % 2 ? 'sit_talk' : 'play_board', x, z, a, { coat, pants: 0x2e3236, ...(k === 2 ? { hair: 0xb4b0a4 } : {}) }, { seat: 0.38, table: 0.53 }); });
     K.who('stand', 1.15, 0.6, -0.95, { coat: 0x6c7480, pants: 0x2e3034 }); K.bulb(0, 1.95, 1.0, { cord: 0.95, i: 1.2 });
   });
   dog(K, -13.6, 54.85, 2.6, 0x4a3a2c, false); bicycle(K, -20.4, 55.25, 0.04, 0x5a3a2a); bicycle(K, -22.3, 55.25, -0.04, 0x33464f);
-  K.at(-23, SW, F, 0, () => { for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - (r === 2 ? 1 : 0); k++) crate(K, -0.6 + k * 0.6 + r * 0.05, r * 0.31, 0.5, 0.55, 0.3, 0.4, K.jit(0.08)); K.collide(0, 0.45, 0.5, 0.95, 0.45, 0.24); K.who('sweep', 1.9, 1.3, 0.8, { coat: 0x5c5a4c, pants: 0x33363a, hair: 0x9a968c }); });
+  if (!WALKING) K.at(-23, SW, F, 0, () => { for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - (r === 2 ? 1 : 0); k++) crate(K, -0.6 + k * 0.6 + r * 0.05, r * 0.31, 0.5, 0.55, 0.3, 0.4, K.jit(0.08)); K.collide(0, 0.45, 0.5, 0.95, 0.45, 0.24); K.who('sweep', 1.9, 1.3, 0.8, { coat: 0x5c5a4c, pants: 0x33363a, hair: 0x9a968c }); });
   K.at(-29, SW, F, 0, () => { K.box(0x6a4a2c, 0, 0.36, 0.75, 1.1, 0.05, 0.5); for (const e of [-0.45, 0.45]) K.box(0x5a3e26, e, 0.18, 0.75, 0.05, 0.36, 0.44); K.cyl(0x8a5a3c, 0, 0.45, 0.75, 0.09, 0.07, 0.12, { m: 'gloss' }); for (const e of [-0.28, 0.28]) bowl(K, e, 0.385, 0.75); K.collide(0, 0.2, 0.75, 0.55, 0.2, 0.25); stool(K, -0.95, 0.8); stool(K, 0.95, 0.8); K.bulb(0, 2.2, 0.8, { cord: 0.6 }); K.who('sit_talk', -0.95, 0.8, Math.PI / 2 - 0.2, { coat: 0x7a8a7c, pants: 0x34363a, hair: 0xa8a49a }); K.who('sit_talk', 0.95, 0.8, -Math.PI / 2 + 0.2, { coat: 0x8a5c50, pants: 0x34363a }); });
-  for (const x of [-8.2, -11.5, -26, -33]) K.at(x, SW, F + 0.42, 0, () => { plant(K, -0.2, 0, 0.8); plant(K, 0.25, 0.05, 0.6); K.collide(0, 0.4, 0, 0.35, 0.4, 0.15); });
+  for (const x of WALKING ? [-8.2, -26, -33] : [-8.2, -11.5, -26, -33]) K.at(x, SW, F + 0.42, 0, () => { plant(K, -0.2, 0, 0.8); plant(K, 0.25, 0.05, 0.6); K.collide(0, 0.4, 0, 0.35, 0.4, 0.15); });
 }

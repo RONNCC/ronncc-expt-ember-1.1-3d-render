@@ -13,14 +13,16 @@
 // the sky and the far city, and mirrored in the wet ground as streaks (see place-lanes-kit.js).
 // Static geometry is merged per material with vertex colours; motion (boats, steam, bulbs) is closed form in t.
 import { waveHeight } from './harbour.js';
+import { MOORED } from './harbour-water-walk.js';
 import { signText } from './crossing.js';
-import { WALKING, GLARE, glowBlend, onQuayShop } from './walking.js';
+import { WALKING, SHADED, SHRINK, GLARE, glowBlend, onQuayShop } from './walking.js';
 import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
 import { COAT, coatFace, coatMaps, coatOf, lampSide, shadeGrid, wearCoat } from './place-coats.js';
 import { dressPierHall } from './place-harbourfront-hall.js';
 import { BOAT_LAMPS, buildSampan } from './place-harbourfront-boats.js';
 import { buildWaitingRoom } from './place-harbourfront-room.js';
+import { fillGodown } from './place-harbourfront-godown.js';
 import { PEELED, dressQuay } from './place-harbourfront-dress.js';
 import { NOISE, WEATHER_WALL, bake, streakMesh, warmPeople } from './place-lanes-kit.js';
 
@@ -209,7 +211,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // Walking: the crossing's own wet surfaces (ground.js: relief, roughness, standing water, a mirrored night) under this
   // place's baked lamp light, and more of that light, so a walker sees where they walk.
   const wetGround = (name, kind) => {
-    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     Object.assign(m.userData, { metres: kind === 'setts' ? 1.6 : 2.4, lit: true, fine: 1.35 });
     let T = null; // textures are made on the first drawn frame, as in ground.js
     m.userData.dress = () => { if (T) return; T = wetSurface(THREE, kind); Object.assign(m, { map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap, envMap: T.env, needsUpdate: true }); };
@@ -219,7 +221,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLit;\nvarying vec3 vWp;\nuniform sampler2D uMacro;\n${NOISE}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 gA = texture2D(uMacro, vWp.xz / 21.0).rgb, gB = texture2D(uMacro, vWp.zx / 6.7 + 0.37).rgb;
-          float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), lie = 1.0 - (gA.r * 0.7 + gB.r * 0.3), wetAt = smoothstep(0.565, 0.6, lie) * 0.92 * (1.0 - indoor), damp = smoothstep(0.46, 0.565, lie);
+          float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), lie = 1.0 - (gA.r * 0.7 + gB.r * 0.3), wetAt = smoothstep(0.52, 0.68, lie) * 0.8 * (1.0 - indoor), gWater = wetAt, damp = smoothstep(0.46, 0.565, lie);
           float eyeD = distance(cameraPosition, vWp), nearG = 1.0 - smoothstep(9.0, 32.0, eyeD);
           #ifdef USE_MAP
           { vec2 pv = vMapUv * vec2(${kind === 'setts' ? '8.0' : '6.0'}, 12.0); pv.x += mod(floor(pv.y), 2.0) * 0.5; vec2 id = floor(pv), fp = fract(pv); float h1 = vh(id), h2 = vh(id + 17.0); // every paver its own tone, some replaced
@@ -230,7 +232,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
           ${kind === 'setts' ? '' : `{ float w1 = -24.7 + 0.8 * sin(vWp.x * 0.09) + 0.25 * sin(vWp.x * 0.31), w2 = w1 - 1.45, tr = min(abs(vWp.z - w1), abs(vWp.z - w2)); // where the delivery carts and the lorry roll
             diffuseColor.rgb *= 1.0 - 0.5 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
           diffuseColor.rgb *= (0.5 + 1.0 * gB.g) * (0.55 + 0.9 * gA.g) * (1.0 - 0.38 * damp) * (1.0 - 0.45 * wetAt) * 0.6;`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.05, wetAt);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.16, wetAt);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * wetAt));')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { float lk = max(vLit.r, max(vLit.g, vLit.b)); totalEmissiveRadiance += diffuseColor.rgb * vLit * (0.45 + 2.0 * smoothstep(0.12, 0.7, lk)); vec3 V = normalize(cameraPosition - vWp), Nw = inverseTransformDirection(normal, viewMatrix);
@@ -242,7 +244,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     };
     m.customProgramCacheKey = () => `harbourfront.ground.walk.${kind}`; return m;
   };
-  const ground = (name, metres, draw) => WALKING ? wetGround(name, name === 'setts' ? 'setts' : 'paving') : std(name, {
+  const ground = (name, metres, draw) => SHADED ? wetGround(name, name === 'setts' ? 'setts' : 'paving') : std(name, {
     map: canvasTex(THREE, 1024, (c, S) => { draw(c, S, trnd); speckle(c, S, trnd, 5000, 0.07); blotch(c, S, trnd, 12, '40,46,48', 0.12, 0.16); }),
     roughness: 0.6, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   }, metres, true);
@@ -712,10 +714,10 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     for (const z of [-32, -22.9]) { box(M.matte, C.iron, F, 6.4, z, 0.08, 1.5, 1.3); pane(z < -30 ? 'winDark' : 'win', F + 0.06, 6.4, z, 1.15, 1.35, Math.PI / 2, 0.7); }
     box(M.matte, 0x15110d, F + 0.06, 5.5, -27.8, 0.1, 1.35, 4.9); pane('godown', F + 0.13, 5.5, -27.8, 4.7, 1.24, Math.PI / 2, 0.75); B.bar(M.metal, C.iron, [F, 6.6, -27.8], [F + 0.9, 6.7, -27.8], 0.025); lamp(F + 0.9, 6.55, -27.8, 0.12, 0xffd694, 2.6); halo(F + 0.9, 6.5, -27.8, 1.8);
     // open bay: sliding leaf half across, lit stacks inside
-    box(M.plank, 0x7a6a50, F - 2.52, 2.2, -27.8, 0.06, 4.4, 4.8); B.add('box', M.glow, 0xffb060, F - 2.47, 2.4, -27.2, 0.02, 3.4, 3.4, 0, 0, 0, 0.16); box(M.plank, C.greenDark, F + 0.12, 2.15, -30.6, 0.1, 4.3, 2.6); box(M.metal, C.iron, F + 0.12, 4.42, -28.8, 0.12, 0.14, 7.2);
-    B.at(F - 1.6, SW, -27, Math.PI / 2, () => { crates(-0.4, 0, 0, 0, [3, 3, 2, 1]); sacks(1.6, 0.3, 0.3, 0); crates(-2.1, -0.4, 0.1, 0, [1, 1, 1]); }); bulb(F - 1.0, 3.3, -27.2, 1.0, 1.8); pool(X0 + 1.2, -27.2, 3, 2.6, 0.42);
+    if (!WALKING) { box(M.plank, 0x7a6a50, F - 2.52, 2.2, -27.8, 0.06, 4.4, 4.8); B.add('box', M.glow, 0xffb060, F - 2.47, 2.4, -27.2, 0.02, 3.4, 3.4, 0, 0, 0, 0.16); } box(M.plank, C.greenDark, F + 0.12, 2.15, -30.6, 0.1, 4.3, 2.6); box(M.metal, C.iron, F + 0.12, 4.42, -28.8, 0.12, 0.14, 7.2);
+    if (WALKING) fillGodown({ B, M, C, box, post, crate, sack, drum, bulb, person, SW, rnd }, F); else B.at(F - 1.6, SW, -27, Math.PI / 2, () => { crates(-0.4, 0, 0, 0, [3, 3, 2, 1]); sacks(1.6, 0.3, 0.3, 0); crates(-2.1, -0.4, 0.1, 0, [1, 1, 1]); }); bulb(F - 1.0, 3.3, -27.2, 1.0, 1.8); pool(X0 + 1.2, -27.2, 3, 2.6, WALKING ? 0.16 : 0.42);
     for (const z of [-32.6, -23.4, -20.9]) { B.bar(M.metal, C.iron, [F, 3.7, z], [F + 0.25, 4.0, z], 0.02); B.bar(M.metal, C.iron, [F + 0.25, 4.0, z], [F + 0.75, 3.85, z], 0.02); B.add('cone', M.metal, 0x2f5f4e, F + 0.75, 3.76, z, 0.5, 0.2, 0.5); lamp(F + 0.75, 3.64, z, 0.09, 0xffd694, 2.4, 3.6, 9); halo(F + 0.75, 3.62, z, 1.2); }
-    shine(F + 0.4, 2.2, -27.2, 3.2, 9, 0xffa850, 0.4, 0.5); // out of the open bay
+    shine(F + 0.4, 2.2, -27.2, WALKING ? 1.5 : 3.2, 9, 0xffa850, 0.4, 0.5); // out of the open bay
     // painted band where the walk stops, a loading stage
     for (let i = 0; i < 8; i++) box(M.matte, i % 2 ? 0x1c1f20 : 0xb9a04a, F + 0.42, 0.42, -30.0 + i * 0.58 + 0.29, 0.12, 0.1, 0.58); for (const z of [-30, -27.7, -25.4]) post(M.metal, C.iron, F + 0.42, SW, 0.44, z, 0.05);
     block(X0 + 0.06, -27, 0.06, 7, 3);
@@ -782,7 +784,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   BO.add('tub', M.matte, C.basket, 2.1, 0.3, -0.35, 0.4, 0.26, 0.4); BO.add('ball', M.glow, 0xffc070, 1.12, 1.02, 0.1, 0.13, 0.17, 0.13, 0, 0, 0, 2.4); BO.add('ring', M.matte, C.rope, -2.0, 0.2, 0, 0.5, 0.5, 0.7, 0, Math.PI / 2);
   }
   const sampanGeo = BO.geometry(M.matte), sampanGlow = BO.geometry(M.glow);
-  const SAMPANS = [[41.6, -36.6, 0.1], [50.4, -36.4, Math.PI - 0.06], [57.6, -36.9, 0.05], [71.4, -36.5, Math.PI], [20.4, -36.4, 0.08], [-9.6, -36.6, Math.PI + 0.05]];
+  const SAMPANS = MOORED;
   const sampans = [new THREE.InstancedMesh(sampanGeo, M.matte.clone(), SAMPANS.length), new THREE.InstancedMesh(sampanGlow, M.glow, SAMPANS.length)];
   sampans[0].material.side = THREE.DoubleSide;
   sampans.forEach((s, i) => { s.name = `harbourfront.sampans.${i ? 'glow' : 'hull'}`; s.frustumCulled = WALKING; s.boundingSphere = new THREE.Sphere(new THREE.Vector3(31, 0, -36.5), 46); s.userData.moving = true; group.add(s); });
@@ -809,10 +811,14 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   }
   const JUNK = [4.2, -38.6, Math.PI];
   // mooring lines are slack enough not to follow the bob
-  const L2 = makeBatch(THREE, rnd, false);
+  const L2 = makeBatch(THREE, rnd, false), ropes = []; // ropes: on foot their far ends ride with the boats: [y array, rest y, share of the lift, x, z]
   { const lines = [[[-0.6, 0.75, -33.1], [-1.6, 1.9, -36.9]], [[9.4, 0.75, -33.1], [10.0, 2.0, -36.9]], [[24.8, 0.75, -33.1], [22.8, 0.6, -36.3]], [[43, 0.75, -33.1], [44, 0.6, -36.6]], [[51, 0.75, -33.1], [52.8, 0.6, -36.4]], [[60, 0.75, -33.1], [60, 0.6, -36.9]], [[74, 0.75, -33.1], [73.8, 0.6, -36.5]]];
     for (const [a, b] of lines) { let p = a; for (let i = 1; i <= 6; i++) { const u = i / 6, q = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 1.2 * u * (1 - u), a[2] + (b[2] - a[2]) * u]; L2.bar(M.matte, C.rope, p, q, 0.022); p = q; } } }
   L2.flush(group, 'harbourfront.lines');
+  if (SHADED) { const m = group.children.at(-1), P = m.geometry.attributes.position, ends = [-1.6, 10, 22.8, 44, 52.8, 60, 73.8]; m.userData.moving = true; // which line a point is on: the one whose way it lies on
+    const from = [-0.6, 9.4, 24.8, 43, 51, 60, 74], back = [-36.9, -36.9, -36.3, -36.6, -36.4, -36.9, -36.5];
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); let k = 0; for (let j = 1; j < 7; j++) if (Math.abs(x - (from[j] + ends[j]) / 2) < Math.abs(x - (from[k] + ends[k]) / 2)) k = j; ropes.push([P.getY(i), k, Math.min(1, Math.max(0, (z + 33.1) / (back[k] + 33.1)))]); }
+    ropes.move = (t) => { const lift = ends.map((x, k) => waveHeight(x, back[k], t)); ropes.forEach(([y, k, u], i) => P.setY(i, y + u * lift[k])); P.needsUpdate = true; }; }
 
   // ================= lights, glow and steam =================
   for (const [x, y, z, col, i, r] of [[13, 3.0, -21.6, 0xffb060, 34, 15], [-26, 2.3, -33.2, 0xffc27a, 17, 14], [-26, 2.2, -62, 0xffc27a, 13, 14]]) { const l = new THREE.PointLight(col, i, r, 2); l.position.set(x, y, z); l.name = 'harbourfront.light'; group.add(l); }
@@ -820,7 +826,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   const points = (name, n, opacity) => {
     const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['color', 3], ['aSize', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s));
     const m = new THREE.PointsMaterial({ name, map: WALKING && name === 'halo' ? card(GLARE) : radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity, sizeAttenuation: true, ...(name === 'halo' ? glowBlend(THREE) : {}) });
-    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'attribute float aSize;').replace('gl_PointSize = size;', 'gl_PointSize = aSize * projectionMatrix[1][1]; vColor.rgb *= mix(1.0, 0.3, smoothstep(10.0, 55.0, -mvPosition.z));'); };
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'attribute float aSize;').replace('gl_PointSize = size;', 'gl_PointSize = aSize * projectionMatrix[1][1]; vColor.rgb *= mix(1.0, 0.3, smoothstep(10.0, 55.0, -mvPosition.z));'); if (WALKING) s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize *= ${SHRINK};\n#include <logdepthbuf_vertex>`); };
     const p = new THREE.Points(g, m); p.name = `harbourfront.${name}`; p.visible = HAS_DOM; group.add(p); return g;
   };
   const haloGeo = points('halo', halos.length, 1);
@@ -834,13 +840,14 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     const c = Math.cos(yaw), s = Math.sin(yaw), w = (a, b) => waveHeight(x + c * a + s * b, z - s * a + c * b, t);
     const a = w(len / 2, 0), b = w(-len / 2, 0), l = w(0, 0.8), r = w(0, -0.8);
     e.set(-(l - r) / 1.6 * 0.5 * damp + 0.02 * Math.sin(1.1 * t + x), yaw, (a - b) / len * damp, 'YXZ'); q.setFromEuler(e); pv.set(x, (a + b) / 2, z);
-    if (WALKING && len < 10) { pv.y += 0.035 * Math.sin(1.25 * t + x) + 0.02 * Math.sin(2.1 * t + 2.0 * x); q.multiply(sway.setFromEuler(e.set(0.05 * Math.sin(1.45 * t + 1.7 * x), 0.03 * Math.sin(0.37 * t + x), 0.022 * Math.sin(1.05 * t + x)))); } // by the wall the chop slaps back: a moored boat is never still
+    if (SHADED) { if (len < 10) q.multiply(sway.setFromEuler(e.set(0.03 * Math.sin(1.45 * t + 1.7 * x), 0.02 * Math.sin(0.37 * t + x), 0.01 * Math.sin(1.05 * t + x)))); } // on the drawn water, and rolling a little of its own
+    else if (WALKING && len < 10) { pv.y += 0.035 * Math.sin(1.25 * t + x) + 0.02 * Math.sin(2.1 * t + 2.0 * x); q.multiply(sway.setFromEuler(e.set(0.05 * Math.sin(1.45 * t + 1.7 * x), 0.03 * Math.sin(0.37 * t + x), 0.022 * Math.sin(1.05 * t + x)))); } // by the wall the chop slaps back: a moored boat is never still
     return mat4.compose(pv, q, one);
   };
   function update(t) {
     SAMPANS.forEach(([x, z, yaw], i) => { ride(x, z + 0.06 * Math.sin(0.5 * t + i), yaw, 5.6, t, 1); sampans[0].setMatrixAt(i, mat4); sampans[1].setMatrixAt(i, mat4); });
     sampans.forEach((s) => { s.instanceMatrix.needsUpdate = true; });
-    ride(...JUNK, 13, t, 0.7); junk.position.setFromMatrixPosition(mat4); junk.quaternion.setFromRotationMatrix(mat4);
+    ropes.move?.(t); ride(...JUNK, 13, t, 0.7); junk.position.setFromMatrixPosition(mat4); junk.quaternion.setFromRotationMatrix(mat4);
     const P = steamGeo.attributes.position, K = steamGeo.attributes.color, S = steamGeo.attributes.aSize;
     puffs.forEach(([x, y, z, h, g], i) => { for (let k = 0; k < PUFF; k++) { const j = i * PUFF + k, u = ((t * 0.32 + k / PUFF + i * 0.137) % 1 + 1) % 1, a = g * 0.085 * Math.sin(Math.PI * Math.sqrt(u)); P.setXYZ(j, x + 0.22 * u * Math.sin(2.1 * t + k * 2.4 + i) * h + 0.25 * u * h, y + u * 1.7 * h, z + 0.12 * u * Math.cos(1.7 * t + k * 1.9) * h); K.setXYZ(j, a, a * 0.95, a * 0.86); S.setX(j, (0.25 + 0.95 * u) * h); } });
     for (const k of ['position', 'color', 'aSize']) steamGeo.attributes[k].needsUpdate = true;
