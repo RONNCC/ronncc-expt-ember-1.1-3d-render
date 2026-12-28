@@ -18,7 +18,7 @@ export function liveLanes(lanes) {
 const AHEAD = 30, LOOK_ON = 1.6; // m a driver watches; s a person's walk is thought ahead
 
 export function createRoad() {
-  const people = []; // on or stepping onto a carriageway: { x, z, vx, vz }
+  const people = []; // everyone about: { x, z, vx, vz }
   const at = { s: 0, d: 0 };
   // Place on a lane nearest to (x, z), only from s0 to s0 + AHEAD: arc length and distance from the centre line.
   const project = (path, s0, s1, x, z) => {
@@ -38,14 +38,15 @@ export function createRoad() {
       people.length = 0;
       const v = sim.visitor, w = sim.visitorV ?? [0, 0];
       people.push({ x: v[0], z: v[2], vx: w[0], vz: w[1] });
-      for (const p of sim.byKind('ped')) if (p.pos[1] < 0.1 && p.pos[1] > -1 && p.id !== 'visitor') people.push({ x: p.pos[0], z: p.pos[2], vx: 0, vz: 0 });
+      for (const p of sim.byKind('ped')) if (p.pos[1] > -1 && p.id !== 'visitor') people.push({ x: p.pos[0], z: p.pos[2], vx: 0, vz: 0 });
     },
     on: (poly, inside) => people.some((q) => inside(q.x, q.z, poly) || ((q.vx || q.vz) && inside(q.x + q.vx, q.z + q.vz, poly))),
     // Metres from the front bumper to the nearest person in the way of a body of this half width (Infinity: none; <= 0: beside
     // or under the body, which must not move). In the way: standing in it, or walking into it within LOOK_ON seconds.
     gap(path, s, half, wide, v) {
       const front = s + half; let g = Infinity;
-      for (const q of people) for (const u of [0, 0.5, 1, LOOK_ON]) {
+      const [cx, , cz] = path.at(s), far = half + AHEAD + 2;
+      for (const q of people) if (Math.abs(q.x - cx) < far && Math.abs(q.z - cz) < far) for (const u of [0, 0.5, 1, LOOK_ON]) {
         if (u && !(q.vx || q.vz)) break;
         if (!project(path, s - half, front + AHEAD, q.x + q.vx * u, q.z + q.vz * u)) continue;
         const d = at.s - front;

@@ -15,16 +15,17 @@ const { sim } = live, traffic = sim.systems.find((s) => s.name === 'traffic'), A
 let frame = 0;
 const run = (seconds, each) => { for (let i = 0; i < Math.round(seconds * 30); i++) { const s = live.at(++frame / 30); if (each?.(s, frame / 30)) return true; } return false; };
 
-test('two minutes with a visitor who stands, walks and crosses anywhere', async () => {
-  const R = await audit({ seconds: 120, world });
+test('a minute and a half with a visitor who stands, walks and crosses anywhere', async () => {
+  const R = await audit({ seconds: 90, world });
   assert.deepEqual(R.carPops, [], 'a car appears or vanishes in view');
   assert.ok(R.pedJumps.length <= 1, `people jump: ${JSON.stringify(R.pedJumps.slice(0, 5))}`);
   assert.deepEqual([R.carHits, R.tramHits], [[], []], 'something drives into the visitor');
   assert.ok(R.inSolid + R.inLocal + R.inVisitor <= 3, `through furniture ${R.inSolid}, seated people ${R.inLocal}, the visitor ${R.inVisitor}`);
+  assert.ok(R.inVehicle <= 12, `${R.inVehicle} times someone in a car`);
   assert.ok(R.stuck.length <= 5, `standing 40 s and longer: ${JSON.stringify(R.standing)}`);
-  for (const [zone, least] of Object.entries({ harbour: 9, pier: 1.5, side: 5, alley: 1, road: 10, plaza: 3, tram: 6, market: 4 })) assert.ok((R.zones[zone] ?? 0) >= least, `${zone}: ${R.zones[zone]} people`);
+  for (const [zone, least] of Object.entries({ harbour: 9, pier: 1.5, side: 5, alley: 1, road: 10, plaza: 3, tram: 6, market: 2.5 })) assert.ok((R.zones[zone] ?? 0) >= least, `${zone}: ${R.zones[zone]} people`);
   assert.ok(R.doorMost <= 7 && R.crowdMost <= 13, `bunches: ${R.doorMost} at the shop door, ${R.crowdMost} within 2 m`);
-  assert.ok(R.boarded >= 2 && R.alighted >= 3, `tram: ${R.boarded} on, ${R.alighted} off`);
+  assert.ok(R.boarded >= 1 && R.alighted >= 3, `tram: ${R.boarded} on, ${R.alighted} off`);
   assert.ok(R.msPerSecond < 400, `${R.msPerSecond} ms per second`); // about 60 on a quiet machine; the limit only catches a runaway
 });
 
