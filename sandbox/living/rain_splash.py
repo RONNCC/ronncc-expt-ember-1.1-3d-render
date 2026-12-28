@@ -75,7 +75,8 @@ class Moving:
         obs = bpy.data.objects
         self.cars = [o for o in obs if o.name.startswith("traffic.") and o.parent and o.parent.name.startswith("living.traffic")]
         self.tops = [o for o in obs if re.match(r"ped_umbrella_i\d+$", o.name)]
-        self.shape = canopy_shape(self.tops[0].data) if self.tops else None
+        shapes = {o.data.name: canopy_shape(o.data) for o in {o.data.name: o for o in self.tops}.values()}  # no two canopies are alike
+        self.shape = {int(o.name[14:]): shapes[o.data.name] for o in self.tops}
 
     def update(self, S):
         self.beam = np.array(S["beam"])
@@ -322,7 +323,7 @@ def setup(scene, cfg):
             unit = lambda k, c: hash_cell(i, n, k, c) / 4294967296  # noqa: E731
 
             def put(a, f, lift, w, h, k, up=0):
-                p = on_canopy(moving.shape, a, f) + [0, 0, lift]
+                p = on_canopy(moving.shape[i], a, f) + [0, 0, lift]
                 p = p @ m[:3, :3].T + m[:3, 3]
                 one = np.ones(len(p))
                 blob(blobs, p[:, 0], p[:, 2] + up, -p[:, 1], w * one, h * one, d * one, k * one, e)
@@ -347,7 +348,7 @@ def setup(scene, cfg):
             T = 0.35 + 0.5 * unit(25, 0)
             ph = t / T + unit(26, 0)
             age, on = (ph - np.floor(ph)) * T, unit(27, np.floor(ph).astype(int)) <= 0.4 + 0.6 * fall
-            p = on_canopy(moving.shape, n / 8, np.ones(8)) @ m[:3, :3].T + m[:3, 3]
+            p = on_canopy(moving.shape[i], n / 8, np.ones(8)) @ m[:3, :3].T + m[:3, 3]
             y, L, w = p[:, 2] - G / 2 * age * age, G * age * S["shutter"] / 2 + 0.002, max(0.0016, 0.45 * d * pix)
             on &= y > 0.1
             blobs.add(np.stack([p[:, 0], y, -p[:, 1]], 1)[on], np.repeat([[Rt[0] * w, 0, Rt[2] * w]], on.sum(), 0), L[on][:, None] * [0, 1, 0],

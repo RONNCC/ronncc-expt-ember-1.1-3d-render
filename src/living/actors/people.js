@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import SHAPE from './umbrella-shape.js';
 
 const TAU = Math.PI * 2, NEAR_DIST = 13;
 const { sin, cos, sqrt, max, min, atan2, abs, exp, floor, PI } = Math;
@@ -268,22 +269,11 @@ function thighPitch(p, sd) { v4.copy(p.rest[`shin${sd}`]).sub(p.rest[`thigh${sd}
 // Origin at the fist, shaft up +y. Cloth and frame are separate geometries (two materials, two instanced meshes for a whole crowd).
 export const UMBRELLA_R = 0.55;
 export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome = 0.215 } = {}) {
-  const RINGS = 8, SUB = 6, P = [], T = [], put = (x, y, z) => P.push(x, y, z) / 3 - 1;
   const rib = (u) => apex - dome * (0.72 * u * u + 0.28 * u ** 4); // the steel bends more towards the tip
-  // cloth: taut between the ribs, so it sags inwards there and its edge runs in a curve from tip to tip
-  for (let i = 0; i <= RINGS; i++) for (let j = 0; j < ribs * SUB; j++) {
-    const u = i / RINGS, f = (j % SUB) / SUB, s = sin(PI * f), a = (j / (ribs * SUB)) * TAU;
-    const rr = r * u * (1 - 0.055 * s ** 0.8 * u ** 4) * (1 - 0.02 * s * u);
-    put(rr * sin(a), rib(u) - 0.020 * s * (u * (1.25 - u)) * 2.2 + 0.006 * s * u ** 6, rr * cos(a));
-  }
-  const m = ribs * SUB;
-  for (let i = 0; i < RINGS; i++) for (let j = 0; j < m; j++) {
-    const a = i * m + j, b = i * m + ((j + 1) % m), c = a + m, d = b + m;
-    if (i) T.push(a, c, b); T.push(b, c, d);
-  }
-  const cloth = new THREE.BufferGeometry();
-  cloth.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); cloth.setIndex(T); cloth.computeVertexNormals();
-  // crease on the ribs: tilt nothing, split nothing; the sag above is enough for the light to break on each panel
+  // cloth: hung on the ribs and simulated (sandbox/living/sim_umbrellas.py --browser), so it sags between them and at the rim
+  const cloth = new THREE.BufferGeometry(), k = r / SHAPE.r;
+  cloth.setAttribute('position', new THREE.Float32BufferAttribute(SHAPE.position.map((v, i) => (i % 3 === 1 ? v : v * k)), 3));
+  cloth.setIndex(SHAPE.index); cloth.computeVertexNormals();
   const V = [], Q = [], C = [], tube = (pts, rad, col, n = 6) => {
     const rad_ = (i) => (Array.isArray(rad) ? rad[i] : rad), b0 = V.length / 3;
     pts.forEach((q, i) => {
@@ -303,9 +293,6 @@ export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome =
     const a = (k / ribs) * TAU, s = sin(a), c = cos(a), on = (u, dy) => pt(s * r * u, rib(u) + dy, c * r * u);
     tube([on(0.02, -0.007), on(0.35, -0.006), on(0.7, -0.005), on(1.0, -0.003), on(1.022, -0.006)], [0.002, 0.002, 0.0017, 0.0016, 0.0022], steel, 4);
     tube([pt(s * 0.009, run, c * 0.009), on(0.47, -0.008)], 0.0017, steel, 4); // stretcher
-    const b0 = V.length / 3; // sewn seam on top of the cloth
-    for (let i = 0; i <= 6; i++) for (const w of [-1, 1]) { const u = 0.03 + 0.965 * (i / 6), q = on(u, 0.0025); V.push(q.x + c * w * 0.0022, q.y, q.z - s * w * 0.0022); C.push(...black); }
-    for (let i = 0; i < 6; i++) { const b = b0 + 2 * i; Q.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
   }
   const frame = new THREE.BufferGeometry();
   frame.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); frame.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); frame.setIndex(Q); frame.computeVertexNormals();
