@@ -276,7 +276,7 @@ def car(c):
             near.append(seal(S, "front", q, "veh.rubber", 0.007, 0.007, 0.08))
     for x0, x1, z0, z1, mat in c["corner"]:
         q = rounded([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], 0.012, 2)
-        near += both(patch(S, "left", q, 0.007, mat, 0.06))
+        near += both(patch(S, "left", q, 0.011, mat, 0.06))
         near += both(seal(S, "left", q, "veh.rubber", 0.007, 0.007, 0.08))
     y0, y1, z0, z1 = nose["grille"]
     gx = S.hit("front", 0, (z0 + z1) / 2)[0].x
