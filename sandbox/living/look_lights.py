@@ -524,6 +524,8 @@ def apply(cfg, scene):
         if ob.type == "MESH" and any(s.material and any(r[1] in ("sign", "lens") and fnmatch.fnmatchcase(s.material.name.lower(), r[0]) for r in SOURCES)
                                      for s in ob.material_slots):
             ob.visible_shadow = False
+        if ob.type == "MESH" and ob.name.startswith("puddle_"):  # lies 1 cm over the road, and would shade its whole square
+            ob.visible_shadow = False
     rep["sky"] = sky_light(rig)
     if rig["soft"]:
         soft_part([s for _, _, s in ranked if s["kind"] != "lens"], rig["soft"])
