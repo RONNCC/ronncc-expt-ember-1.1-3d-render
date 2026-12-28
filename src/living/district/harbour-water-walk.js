@@ -23,9 +23,9 @@ export function walkWater(THREE, { ripple, time, shoreZ }) {
       vec2 slopeAt(vec2 p, float a, float tile, vec2 v) { float c = cos(a), s = sin(a); mat2 R = mat2(c, s, -s, c); vec2 k = (texture2D(uRip, R * p / tile + v * uT).rg * 2.0 - 1.0); return k * R; } // back into the world's axes
       vec3 rings(vec2 p, float cell, float seed) { // xy: slope, z: how much of a crest
         vec3 o = vec3(0.0); vec2 q = p / cell, b = floor(q);
-        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = b + vec2(float(i), float(j)); float h = wh(c + seed), ph = uT * (0.9 + 0.5 * h) + h * 17.0, k = floor(ph), a = fract(ph);
-          vec2 at = (c + 0.15 + 0.7 * vec2(wh(c + k * 3.1 + seed), wh(c + k * 5.7 + seed + 9.0))) * cell, d = p - at; float r = length(d), x = (r - a * cell * 0.85) / (0.016 + 0.02 * a);
-          float w = exp(-x * x) * (1.0 - a) * (1.0 - a); o.xy += d / max(r, 0.01) * w * -x; o.z += w; }
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = b + vec2(float(i), float(j)); float h = wh(c + seed); float ph = uT * (0.9 + 0.5 * h) + h * 17.0, k = floor(ph), a = fract(ph);
+          if (wh(c + k * 1.3 + seed + 5.0) < 0.5) continue; vec2 at = (c + 0.15 + 0.7 * vec2(wh(c + k * 3.1 + seed), wh(c + k * 5.7 + seed + 9.0))) * cell, d = p - at; float r = length(d), x = (r - a * cell * 0.6) / (0.009 + 0.016 * a);
+          float w = exp(-x * x) * (1.0 - a) * (1.0 - a) * (1.0 - a); o.xy += d / max(r, 0.01) * w * -x; o.z += w; }
         return o; }`)
       .replace('#include <opaque_fragment>', `{
         vec3 E = cameraPosition - vW; float D = length(E); vec3 V = E / D; vec2 p = vW.xz;
@@ -54,7 +54,7 @@ export function walkWater(THREE, { ripple, time, shoreZ }) {
         float quay = clamp((vW.z + 38.5) / 4.5, 0.0, 1.0); // under the lit rail the water takes a little of its colour, and laps at the stones
         deep += vec3(0.020, 0.019, 0.013) * quay * quay * (0.5 + 0.5 * wn(p * vec2(0.8, 2.0) + uT * 0.2)) * step(-41.0, vW.x);
         float lap = smoothstep(-34.32 - 0.12 * wn(vec2(vW.x * 1.7, uT * 0.8)), -34.02, vW.z) * wn(vec2(vW.x * 6.0 + uT * 0.3, vW.z * 9.0));
-        outgoingLight = deep + mir * F + glit * (0.05 + F) * 1.6 + vec3(0.034, 0.042, 0.046) * ring.z * (0.25 + quay) + vec3(0.05, 0.055, 0.05) * lap;
+        outgoingLight = deep + mir * F + glit * (0.05 + F) * 1.6 + vec3(0.022, 0.028, 0.031) * ring.z * (0.25 + quay) + vec3(0.05, 0.055, 0.05) * lap;
       }
       #include <opaque_fragment>`);
   };

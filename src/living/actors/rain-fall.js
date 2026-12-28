@@ -107,7 +107,9 @@ const HALO_FS = `
 varying vec2 vUv; varying vec3 vCol; varying float vR;
 void main() {
 	float q = dot( vUv, vUv ); if ( q > 1.0 ) discard;
-	gl_FragColor = vec4( vCol * ( 1.0 - q ) * ( 1.0 - q ) / ( sqrt( q ) * vR + ${FALL.haloCore.toFixed(3)} ), 1.0 ); // light scattered once by the air on the way past: 1 / distance
+${WALKING ? `	float r = sqrt( q ) * vR, skirt = 1.0 / ( 1.0 + pow( r / 0.17, 1.7 ) ); // a hot core and a skirt that loses its colour in the wet air
+	vec3 c = vCol * 7.5 * skirt * ( 1.0 - q ) * ( 1.0 - q ); gl_FragColor = vec4( mix( vec3( dot( c, vec3( 0.3, 0.5, 0.2 ) ) ) * vec3( 1.0, 1.0, 1.04 ), c, 0.35 + 0.65 * smoothstep( 0.05, 0.5, skirt ) ), 1.0 );` :
+`	gl_FragColor = vec4( vCol * ( 1.0 - q ) * ( 1.0 - q ) / ( sqrt( q ) * vR + ${FALL.haloCore.toFixed(3)} ), 1.0 ); // light scattered once by the air on the way past: 1 / distance`}
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`;
@@ -165,7 +167,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
       home.fill(0);
       by.forEach(([, l], j) => { for (let i = 0; i < FALL.lampDrops; i++) home.set([l.p[0], l.p[1] - 1.9, l.p[2], 1], (n + j * FALL.lampDrops + i) * 4); });
       dg.instanceCount = n + by.length * FALL.lampDrops; homes.needsUpdate = true;
-      const glow = lamps.map((l) => [far(l), l]).filter(([d]) => d < FALL.haloFar ** 2).sort((a, b) => (b[1].e[0] + b[1].e[1] + b[1].e[2]) / (b[0] + 20) - (a[1].e[0] + a[1].e[1] + a[1].e[2]) / (a[0] + 20)).slice(0, FALL.haloCount);
+      const glow = lamps.map((l) => [far(l), l]).filter(([d, l]) => d < FALL.haloFar ** 2 && !l.bare).sort((a, b) => (b[1].e[0] + b[1].e[1] + b[1].e[2]) / (b[0] + 20) - (a[1].e[0] + a[1].e[1] + a[1].e[2]) / (a[0] + 20)).slice(0, FALL.haloCount);
       glow.forEach(([, l], j) => { iPos.setXYZ(j, ...l.p); iE.setXYZ(j, ...l.e); });
       hg.instanceCount = glow.length; iPos.needsUpdate = iE.needsUpdate = true;
     },

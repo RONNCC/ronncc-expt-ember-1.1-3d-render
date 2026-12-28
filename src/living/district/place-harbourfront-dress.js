@@ -4,35 +4,35 @@
 // limewash gone in patches over grey render, darker at the broken edge, rust and soot under the ledges (after WEATHER_WALL)
 export const PEELED = `
   { vec2 q = vec2(vWp.x + vWp.z, vWp.y); float a = vn(q * vec2(0.8, 0.65) + 40.0) * 0.55 + vn(q * 3.1 + 7.0) * 0.3 + vn(q * 11.0) * 0.15;
-    float side = 1.0 - smoothstep(0.3, 0.7, abs(normalize(cross(dFdx(vWp), dFdy(vWp))).y)), low = 1.0 - smoothstep(0.6, 3.2, vWp.y), t = 0.665 - 0.075 * low;
+    float side = 1.0 - smoothstep(0.3, 0.7, abs(normalize(cross(dFdx(vWp), dFdy(vWp))).y)), low = 1.0 - smoothstep(0.6, 3.2, vWp.y), t = 0.672 - 0.072 * low;
     float off = smoothstep(t, t + 0.012, a) * side, rim = smoothstep(t - 0.03, t, a) * (1.0 - off) * side;
-    diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.35 * rim), vec3(0.150, 0.140, 0.120) * (0.55 + 0.7 * vn(q * 17.0)), off);
+    diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.35 * rim), vec3(0.215, 0.205, 0.185) * (0.55 + 0.7 * vn(q * 17.0)), off);
     float drop = min(abs(vWp.y - 7.5), abs(vWp.y - 4.35)), led = (1.0 - smoothstep(0.0, 1.5, min(max(7.55 - vWp.y, 0.0) + step(7.6, vWp.y) * 9.0, max(4.35 - vWp.y, 0.0) + step(4.4, vWp.y) * 9.0))) * smoothstep(0.35, 0.75, vn(vec2(q.x * 3.7, 2.0)) * 0.7 + vn(vec2(q.x * 11.0, 5.0)) * 0.3) * side;
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.36, 0.28), led * 0.8); }`;
 
 export function dressQuay({ B, M, rnd, C, SW, box, post, pane, lamp, shine, halo, pool, bulb, block, sag, bollard, coil, basket, crate, crates, sack, bench, wheel, suitcase, bundle, slab, stool }) {
-  const bar = B.bar, G = SW + 0.018, flat = (mat, col, x, z, w, d, y = G, ry = 0) => B.add('plane', mat, col, x, y, z, w, d, 1, ry, -Math.PI / 2);
+  const bar = B.bar, G = SW + 0.018, flat = (mat, col, x, z, w, d, y = G + 0.01, ry = 0) => B.add('plane', mat, col, x, y, z, w, d, 1, ry, -Math.PI / 2);
 
   // ---------- the ground: bands of setts divide the slab into bays, a slotted drain, ironwork, leaves ----------
   for (const x of [-10, 6, 22, 38, 54, 70]) slab(M.setts, 0x767d7e, x - 0.24, x + 0.24, -33.2, -20.4, G);
   slab(M.setts, 0x767d7e, -40, 80, -22.95, -22.6, G - 0.001);
-  { const z = -31.0; for (let x = -20; x < 80; x += 4) { flat(M.metal, 0x3a4143, x + 2, z, 3.96, 0.2, G + 0.001); for (let k = 0; k < 16; k++) flat(M.matte, 0x040606, x + 0.25 + k * 0.242, z, 0.07, 0.14, G + 0.004); } }
-  const cover = (x, z, r = 0.36) => { B.add('disc', M.matte, 0x101415, x, G + 0.001, z, r * 2.16, r * 2.16, 1, 0, -Math.PI / 2); B.add('disc', M.metal, 0x4a5152, x, G + 0.004, z, r * 2, r * 2, 1, 0, -Math.PI / 2);
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j < 7) flat(M.matte, 0x1c2122, x + i * r * 0.36, z + j * r * 0.36, r * 0.2, r * 0.2, G + 0.007, (i + j) % 2 ? 0.78 : 0); for (const s of [-1, 1]) flat(M.matte, 0x030404, x + s * r * 0.8, z, 0.05, 0.03, G + 0.008); };
+  { const z = -31.0, G = SW + 0.028; for (let x = -20; x < 80; x += 4) { flat(M.metal, 0x3a4143, x + 2, z, 3.96, 0.2, G + 0.001); for (let k = 0; k < 16; k++) flat(M.matte, 0x040606, x + 0.25 + k * 0.242, z, 0.07, 0.14, G + 0.004); } }
+  const cover = (x, z, r = 0.36) => { const G = SW + 0.03; B.add('disc', M.matte, 0x101415, x, G + 0.001, z, r * 2.16, r * 2.16, 1, 0, -Math.PI / 2); B.add('disc', M.metal, 0x4a5152, x, G + 0.004, z, r * 2, r * 2, 1, 0, -Math.PI / 2);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j < 7) flat(M.matte, 0x2b3132, x + i * r * 0.36, z + j * r * 0.36, r * 0.2, r * 0.2, G + 0.007, (i + j) % 2 ? 0.78 : 0); for (const s of [-1, 1]) flat(M.matte, 0x030404, x + s * r * 0.8, z, 0.05, 0.03, G + 0.008); };
   for (const [x, z] of [[33.4, -27.6], [16.2, -27.1], [-4.8, -27.6], [-19.6, -26.8], [44.4, -25.2], [60.2, -24.6], [73.6, -26.0]]) cover(x, z);
-  const lid = (x, z) => { flat(M.matte, 0x0c1011, x, z, 0.64, 0.46, G + 0.001); flat(M.metal, 0x596062, x, z, 0.58, 0.4, G + 0.004); for (const s of [-1, 1]) flat(M.matte, 0x060808, x + s * 0.2, z, 0.06, 0.03, G + 0.007); };
+  const lid = (x, z) => { const G = SW + 0.03; flat(M.matte, 0x0c1011, x, z, 0.64, 0.46, G + 0.001); flat(M.metal, 0x596062, x, z, 0.58, 0.4, G + 0.004); for (const s of [-1, 1]) flat(M.matte, 0x060808, x + s * 0.2, z, 0.06, 0.03, G + 0.007); };
   for (const [x, z] of [[30.4, -28.9], [9.2, -28.4], [-16.4, -27.2], [51.0, -25.0], [66.0, -28.4]]) lid(x, z);
   const LEAF = [0x5a4a22, 0x6e5626, 0x3f4a24, 0x4a3218, 0x7a6430];
   for (const [x, z, R, n] of [[-7, -23.4, 2.6, 26], [-14.2, -24.4, 2.6, 26], [-22.4, -23.2, 2.4, 20], [-34, -23.6, 2.4, 18], [31.8, -23.4, 1.7, 16], [41.8, -26.4, 1.5, 9], [49.5, -26.4, 1.5, 9], [57.2, -26.4, 1.5, 9], [14, -32.9, 7, 14], [2, -31, 5, 12]])
-    for (let i = 0; i < n; i++) { const a = rnd() * 6.3, q = R * (0.35 + 0.65 * Math.sqrt(rnd())); const lx = x + Math.cos(a) * q * (R > 3 ? 1.4 : 1), lz = Math.min(-20.6, Math.max(-33.4, z + Math.sin(a) * q * (R > 3 ? 0.3 : 1))); flat(M.matte, LEAF[(rnd() * 5) | 0], lx, lz, 0.05 + rnd() * 0.05, 0.03 + rnd() * 0.03, G + 0.006 + rnd() * 0.004, rnd() * 6.3); }
-  for (const [x, z] of [[12.0, -22.9], [21.0, -22.7], [6.8, -25.2], [25.4, -26.3], [-12.6, -28.8]]) for (let i = 0; i < 4; i++) flat(M.matte, [0xb9b49c, 0x9a3a2a, 0xa89a70][i % 3], x + (rnd() - 0.5) * 1.4, z + (rnd() - 0.5) * 0.9, 0.07 + rnd() * 0.07, 0.05, G + 0.007, rnd() * 6.3); // wrappers, a ticket
+    for (let i = 0; i < n; i++) { const a = rnd() * 6.3, q = R * (0.35 + 0.65 * Math.sqrt(rnd())); const lx = x + Math.cos(a) * q * (R > 3 ? 1.4 : 1), lz = Math.min(-20.6, Math.max(-33.4, z + Math.sin(a) * q * (R > 3 ? 0.3 : 1))); flat(M.matte, LEAF[(rnd() * 5) | 0], lx, lz, 0.05 + rnd() * 0.05, 0.03 + rnd() * 0.03, G + 0.014 + rnd() * 0.004, rnd() * 6.3); }
+  for (const [x, z] of [[12.0, -22.9], [21.0, -22.7], [6.8, -25.2], [25.4, -26.3], [-12.6, -28.8]]) for (let i = 0; i < 4; i++) flat(M.matte, [0xb9b49c, 0x9a3a2a, 0xa89a70][i % 3], x + (rnd() - 0.5) * 1.4, z + (rnd() - 0.5) * 0.9, 0.07 + rnd() * 0.07, 0.05, G + 0.016, rnd() * 6.3); // wrappers, a ticket
 
   // ---------- tea cart by the way out of the alley ----------
   B.at(26.4, SW, -24.6, Math.PI, () => {
     box(M.plank, 0x7a3a26, 0, 0.62, 0, 1.7, 0.56, 0.78); for (const y of [0.36, 0.88]) box(M.matte, 0xa88a54, 0, y, 0.395, 1.72, 0.035, 0.02); box(M.matte, C.woodPale, 0, 0.93, 0.04, 1.86, 0.05, 1.0);
     for (const s of [-1, 1]) wheel(s * 0.55, 0.36, -0.44, 0.36, 0, 10); for (const s of [-1, 1]) { bar(M.matte, C.wood, [-0.85, 0.7, s * 0.3], [-1.6, 0.86, s * 0.3], 0.028); post(M.matte, C.wood, s * 0.7, 0, 0.36, 0.3, 0.03); } bar(M.matte, C.wood, [-1.6, 0.86, -0.3], [-1.6, 0.86, 0.3], 0.025);
     // two copper urns over a charcoal box, cups on a tray, jars, buns under glass
-    for (const [x, r] of [[0.52, 0.2], [0.08, 0.17]]) { B.add('cylF', M.metal, 0xb0743a, x, 1.17, -0.12, r * 2, 0.42, r * 2); B.add('cylF', M.metal, 0xc48a4a, x, 1.39, -0.12, r * 2.06, 0.03, r * 2.06); B.add('ball', M.metal, 0xb0743a, x, 1.41, -0.12, r * 1.9, 0.16, r * 1.9); B.add('ball', M.matte, 0x1c120c, x, 1.51, -0.12, 0.05, 0.05, 0.05); bar(M.metal, 0xd0a050, [x, 1.05, -0.12 + r], [x, 1.03, -0.02 + r], 0.014); box(M.metal, 0xd0a050, x, 1.075, -0.03 + r, 0.05, 0.012, 0.012); }
+    for (const [x, r] of [[0.52, 0.2], [0.08, 0.17]]) { B.add('cylF', M.metal, 0x7a4526, x, 1.17, -0.12, r * 2, 0.42, r * 2); B.add('cylF', M.metal, 0x946034, x, 1.39, -0.12, r * 2.06, 0.03, r * 2.06); B.add('ball', M.metal, 0x7a4526, x, 1.41, -0.12, r * 1.9, 0.16, r * 1.9); B.add('ball', M.matte, 0x1c120c, x, 1.51, -0.12, 0.05, 0.05, 0.05); bar(M.metal, 0xd0a050, [x, 1.05, -0.12 + r], [x, 1.03, -0.02 + r], 0.014); box(M.metal, 0xd0a050, x, 1.075, -0.03 + r, 0.05, 0.012, 0.012); }
     box(M.metal, 0x8a9294, 0.36, 0.965, 0.34, 0.62, 0.015, 0.26); for (let i = 0; i < 8; i++) { B.add('tub', M.matte, 0xd8d4c4, 0.12 + (i % 4) * 0.16, 1.005, 0.28 + ((i / 4) | 0) * 0.12, 0.09, 0.065, 0.09); B.add('disc', M.matte, 0x7a3a16, 0.12 + (i % 4) * 0.16, 1.025, 0.28 + ((i / 4) | 0) * 0.12, 0.07, 0.07, 1, 0, -Math.PI / 2); }
     for (let i = 0; i < 4; i++) { B.add('cylF', M.metal, [0x7a4a22, 0x4a5a30, 0x8a7a4a, 0x6a2a1c][i], -0.72 + i * 0.17, 1.05, -0.22, 0.14, 0.2, 0.14); B.add('cyl', M.matte, 0xa03a26, -0.72 + i * 0.17, 1.165, -0.22, 0.13, 0.035, 0.13); }
     for (let i = 0; i < 7; i++) B.add('ball', M.matte, 0xc89a58, -0.68 + (i % 4) * 0.15, 1.0, 0.14 + ((i / 4) | 0) * 0.15, 0.14, 0.09, 0.13); for (const [a, b] of [[-0.8, 0.04], [-0.12, 0.04], [-0.8, 0.42], [-0.12, 0.42]]) bar(M.metal, 0x9aa2a0, [a, 0.95, b], [a, 1.2, b], 0.008); for (const z of [0.04, 0.42]) bar(M.metal, 0x9aa2a0, [-0.8, 1.2, z], [-0.12, 1.2, z], 0.008); for (const x of [-0.8, -0.12]) bar(M.metal, 0x9aa2a0, [x, 1.2, 0.04], [x, 1.2, 0.42], 0.008);
@@ -97,7 +97,7 @@ export function dressQuay({ B, M, rnd, C, SW, box, post, pane, lamp, shine, halo
     block(0.1, 0, 0.95, 0.52, 1.2);
   });
   B.at(-22.9, SW, -28.2, 0, () => { // shoulder poles across their loads
-    for (const [z, c] of [[0, 0x9fb0b4], [0.62, 0x5f7a3c]]) { for (const s of [-1, 1]) { basket(s * 0.72, 0, z, 0.27, 0.34, c); for (const k of [-1, 1]) bar(M.matte, C.rope, [s * 0.72 + k * 0.24, 0.34, z], [s * 0.72, 0.86, z], 0.008); } bar(M.matte, 0xb08a4a, [-1.0, 0.84, z], [0, 0.9, z], 0.024); bar(M.matte, 0xb08a4a, [0, 0.9, z], [1.0, 0.84, z], 0.024); }
+    for (const [z, c] of [[0, 0x9fb0b4], [0.62, 0x5f7a3c]]) { for (const s of [-1, 1]) { basket(s * 0.72, 0, z, 0.27, 0.34, c); for (const k of [-1, 1]) { bar(M.matte, C.rope, [s * 0.72 + k * 0.26, 0.34, z], [s * 0.72 + k * 0.1, 0.4, z + 0.06], 0.009); bar(M.matte, C.rope, [s * 0.72 + k * 0.1, 0.4, z + 0.06], [s * 0.72, 0.38, z - 0.1], 0.009); } } bar(M.matte, 0xb08a4a, [-1.15, 0.385, z + 0.05], [1.15, 0.385, z - 0.04], 0.026); } // laid down across their baskets
     block(0, 0.31, 1.05, 0.62, 0.9);
   });
   bundle(-31.0, SW, -28.7, 0x6a3a34); bundle(-31.5, SW, -28.5, 0x4a5a62); suitcase(-31.3, SW, -29.1, 0.2, 0x4a3a2a); block(-31.25, -28.75, 0.5, 0.45, 0.6);

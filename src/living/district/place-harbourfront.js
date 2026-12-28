@@ -14,7 +14,7 @@
 // Static geometry is merged per material with vertex colours; motion (boats, steam, bulbs) is closed form in t.
 import { waveHeight } from './harbour.js';
 import { signText } from './crossing.js';
-import { WALKING, glowBlend, onQuayShop } from './walking.js';
+import { WALKING, GLARE, glowBlend, onQuayShop } from './walking.js';
 import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
 import { BOAT_LAMPS, buildSampan } from './place-harbourfront-boats.js';
@@ -196,7 +196,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // Walking: the crossing's own wet surfaces (ground.js: relief, roughness, standing water, a mirrored night) under this
   // place's baked lamp light, and more of that light, so a walker sees where they walk.
   const wetGround = (name, kind) => {
-    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     Object.assign(m.userData, { metres: kind === 'setts' ? 1.6 : 2.4, lit: true, fine: 1.35 });
     let T = null; // textures are made on the first drawn frame, as in ground.js
     m.userData.dress = () => { if (T) return; T = wetSurface(THREE, kind); Object.assign(m, { map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap, envMap: T.env, needsUpdate: true }); };
@@ -254,11 +254,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     sign: new THREE.MeshBasicMaterial({ name: 'sign', vertexColors: true }),
     pool: new THREE.MeshBasicMaterial({ name: 'pool', vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -8 }),
   };
-  const radial = canvasTex(THREE, 64, (c, S) => {
+  const card = (at) => canvasTex(THREE, 64, (c, S) => {
     const g = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-    for (let i = 0; i <= 16; i++) { const r = i / 16, a = Math.exp(-3 * r * r) * (1 - r * r) ** 2; g.addColorStop(r, `rgba(255,255,255,${a})`); }
+    for (let i = 0; i <= 16; i++) { const r = i / 16, a = at(r); g.addColorStop(r, `rgba(255,255,255,${a})`); }
     c.fillStyle = g; c.fillRect(0, 0, S, S);
   }, { repeat: false });
+  const radial = card((r) => Math.exp(-3 * r * r) * (1 - r * r) ** 2);
   M.pool.map = radial; if (!radial) { M.pool.opacity = 0; }
   for (const k of ['glow', 'sign', 'pool']) M[k].userData.flat = true;
 
@@ -793,12 +794,12 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   // camera-facing glow cards with a size of their own, as one Points object
   const points = (name, n, opacity) => {
     const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['color', 3], ['aSize', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s));
-    const m = new THREE.PointsMaterial({ name, map: radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity, sizeAttenuation: true, ...(name === 'halo' ? glowBlend(THREE) : {}) });
+    const m = new THREE.PointsMaterial({ name, map: WALKING && name === 'halo' ? card(GLARE) : radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity, sizeAttenuation: true, ...(name === 'halo' ? glowBlend(THREE) : {}) });
     m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'attribute float aSize;').replace('gl_PointSize = size;', 'gl_PointSize = aSize * projectionMatrix[1][1]; vColor.rgb *= mix(1.0, 0.3, smoothstep(10.0, 55.0, -mvPosition.z));'); };
     const p = new THREE.Points(g, m); p.name = `harbourfront.${name}`; p.visible = HAS_DOM; group.add(p); return g;
   };
   const haloGeo = points('halo', halos.length, 1);
-  halos.forEach(([x, y, z, s, c], i) => { haloGeo.attributes.position.setXYZ(i, x, y, z); haloGeo.attributes.color.setXYZ(i, c.r, c.g, c.b); haloGeo.attributes.aSize.setX(i, s * 2); });
+  halos.forEach(([x, y, z, s, c], i) => { haloGeo.attributes.position.setXYZ(i, x, y, z); if (WALKING) c.multiplyScalar(1.9); haloGeo.attributes.color.setXYZ(i, c.r, c.g, c.b); haloGeo.attributes.aSize.setX(i, s * 2); });
   haloGeo.computeBoundingSphere();
   const PUFF = 9, steamGeo = points('steam', puffs.length * PUFF, 1);
   steamGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(13, 2, -21), 20);
