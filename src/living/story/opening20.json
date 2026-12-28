@@ -1,4 +1,4 @@
-{"name":"opening20","signalOffsets":{"sig.main.car":12,"sig.main.ped":12,"sig.side.car":12,"sig.side.ped":12},"tramDwell":4.5,"tramStop":-19,"beats":[
+{"name":"opening20","signalOffsets":{"sig.main.car":12,"sig.main.ped":12,"sig.side.car":12,"sig.side.ped":12},"tramDwell":4.5,"tramStop":-23,"beats":[
   {"t":0,"kind":"goal","actor":"ped_hero","from":[14.9,0.15,23.8],"to":[30,0.15,47],"umbrella":true,"as":"hero","stream":{"x":14.93,"z":31.25,"at":9.67,"dir":1,"speed":1.053,"wait":6.7,"come":4.6,"lead":true,"until":16,"drift":-0.08}},
   {"t":0,"kind":"goal","actor":"ped_001","from":[16.26,0.15,23.25],"to":[16.26,0.15,43],"umbrella":true,"with":"ped_hero","off":[1.36,-0.55],"until":16,"look":3,"as":"wander","stream":{"x":19.85,"z":28.84,"at":9.67,"dir":1,"speed":0.966,"row":0,"until":16,"look":2}},
   {"t":0,"kind":"goal","actor":"ped_002","from":[13.71,0.15,22.74],"to":[13.71,0.15,43],"umbrella":true,"with":"ped_hero","off":[-1.19,-1.06],"until":16,"look":2,"as":"wander","stream":{"x":19.85,"z":30.08,"at":9.67,"dir":1,"speed":0.961,"row":0.99,"until":16,"look":1}},

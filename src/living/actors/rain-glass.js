@@ -159,7 +159,7 @@ void main() {
     float px = length(toUv(vClip + along * 0.01) * uRes - uv * uRes) * 100.0, s = 0.02; // pixels per radian
     vec3 glare = vec3(0.0);
     for (int i = 0; i < 7; i++) {
-      float w = s * (1.4 * exp(-s / 0.07) + 0.3 * exp(-s / 0.2)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
+      float w = s * (1.1 * exp(-s / 0.07) + 0.52 * exp(-s / 0.32)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
       for (float g = -1.0; g < 2.0; g += 2.0) {
         vec2 q = toUv(vClip + along * (s * g));
         vec2 in2 = smoothstep(vec2(0.0), vec2(0.06), q) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - q);

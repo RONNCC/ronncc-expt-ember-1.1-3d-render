@@ -756,7 +756,9 @@ export function createLocals(THREE, list) {
     return { act: q.act, h: q.h, reach: err * RH, pelvis: w(px, py, pz), neck: w(nx, ny, nz), mouth: w(mx, my, mz), shoulders: two(SX, SY, SZ), elbows: two(EX, EY, EZ), wrists: two(WX, WY, WZ), asked: two(TX, TY, TZ), knees: two(KX, KY, KZ), ankles: two(AX, AY, AZ), heel: [FP[0], FP[1]], lift: [FL[0] * RH, FL[1] * RH], headYaw: hy };
   }
   // for tests: give person i a figure (made with useFigures' factory) whatever the distance
+  // The world as a file: everybody a real figure, held at one moment.
+  function still(time, material) { for (let i = 0; i < people.length; i++) figure(i); update(time, null); for (const q of people) q.fig.lod(0); return figures.still(material); }
   function figure(i) { const q = people[i]; q.fig ??= figures.make(q); q.figOn = true; return q.fig; }
   update(0);
-  return { group, update, inspect, useFigures, figure, people: people.length };
+  return { group, update, inspect, useFigures, figure, still, people: people.length };
 }
