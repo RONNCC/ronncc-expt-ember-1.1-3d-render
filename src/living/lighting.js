@@ -57,11 +57,12 @@ export const LAMP_REACH = 32; // m from the walker at which a lamp's light has f
 // On the walking page the lamps are lower, a pale amber, and shine wide enough and lean back enough (lean, m at the ground) to light the fronts behind them (near: the one with the
 // shadow map, whose map would get too coarse); signs and shop fronts do the rest, and what no light
 // reaches is a dark blue green in which one still sees where one walks.
-const FOOT = { cd: 62, color: 0xffd3a0, decay: 2.0, angle: 1.48, near: 1.2, lean: 1.9, hemi: 0.74, sky: 0x5f97a6, ground: 0x24343a, moon: 0.76, moonColor: 0x86b4c4, env: 0.5, card: 12 };
+const FOOT = { cd: 62, color: 0xffd3a0, decay: 2.0, angle: 1.48, quay: 1.12, near: 1.2, lean: 1.9, hemi: 0.7, sky: 0x5f97a6, ground: 0x24343a, moon: 0.76, moonColor: 0x86b4c4, env: 0.5, card: 12 };
 const LAMP_CD = WALKING ? FOOT.cd : 85, LAMP_Y = 4.8;
 
-// The lamps' arms reach over the road from the pavement: which way (z) the houses are. North pavement of the main road: north; the others, the quay's too: south.
-export const towardsWall = (z) => (z > 0 && z < 30 ? -1 : 1);
+// The lamps' arms reach over the road from the pavement: which way (z) the houses are. North pavement of the main road: north; the others: south.
+// The quay's lamps (z < 0) hang straight and shine narrower: without a shadow map they would light the tea house through its wall.
+export const towardsWall = (z) => (z < 0 ? 0 : z < 30 ? -1 : 1);
 // Nearest sites first, each with a strength 0..1 that is 0 at the pool's edge, so a lamp never pops when it is swapped.
 export function nearestLamps(sites, x, z, n, reach = LAMP_REACH) {
   const d = sites.map(([sx, sz], i) => ({ i, x: sx, z: sz, d: Math.hypot(sx - x, sz - z) })).sort((a, b) => a.d - b.d || a.i - b.i);
@@ -242,6 +243,7 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
       nearestLamps(sites, pos.x, pos.z, lamps.length).forEach((s, i) => {
         const l = lamps[i];
         l.position.set(s.x, LAMP_Y, s.z); l.target.position.set(s.x, 0, s.z + (WALKING ? FOOT.lean * towardsWall(s.z) : 0));
+        if (WALKING) l.angle = s.z < 0 ? FOOT.quay : i === 0 && l.castShadow ? FOOT.near : FOOT.angle;
         l.intensity = LAMP_CD * s.k;
         if (i === 0) { shade.x = s.x; shade.z = s.z; l.shadow.autoUpdate = s.k > 0; } // a dark lamp needs no shadow map
       });
