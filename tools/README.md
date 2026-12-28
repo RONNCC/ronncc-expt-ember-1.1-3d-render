@@ -4,6 +4,7 @@
 |---|---|
 | [`assets/`](assets) | Builds the models in `src/living/assets/`: people and vehicles |
 | [`ci/`](ci) | What GitHub runs to make pictures and films, and `fetch*.sh` to download them. `views/` has the extra cameras |
+| [`sound/`](sound) | Makes the sound of the film from scratch: a noise bed and struck notes |
 | [`local/`](local) | The same renders on a Linux machine, without Docker. `look.sh` makes large, clean pictures to judge |
 | [`walk/`](walk) | Packs the walk into one HTML file, and fetches pictures of it |
 | [`world/`](world) | Makes the files to open yourself: the HTML page, the Blender file and the `.glb` models |
