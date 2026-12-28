@@ -23,8 +23,8 @@ import rain
 
 SEG, BAND = 11, 5
 STRAND = 6
-RAYS = np.array([[0.02, 1], [math.pi + 0.05, 1], [math.pi - 0.13, 0.7], [math.pi + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [math.pi + 0.95, 0.35], [-0.9, 0.25]])
-LAMPS, RAY = 6, (0.17, 0.0024)  # length and half width of the longest ray, radians
+RAYS = np.array([[-0.14, 1], [-0.26, 0.9], [math.pi - 0.1, 0.2]])
+LAMPS, RAY = 6, (0.24, 0.004)  # length and half width of the longest ray, radians
 WATER = 1.33
 TILT = (0.6428, 0.1483, 0.3, 0.6)  # as in rain-glass.js
 CARRY = 2.2  # index of the stand-in surface that sends a ray where the water does; it can turn a ray by up to acos(1 / CARRY)

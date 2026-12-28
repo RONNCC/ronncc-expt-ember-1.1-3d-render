@@ -17,7 +17,7 @@ export const BAND = 5; // numbers per film patch: x, y, half length, half height
 export const STRAND = 6; // numbers per thread of film: psi, x, half length, half width, amount, slope against its neighbours
 export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: glassLamps()
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
-export const RAYS = [[0.02, 1], [Math.PI + 0.05, 1], [Math.PI - 0.13, 0.7], [Math.PI + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [Math.PI + 0.95, 0.35], [-0.9, 0.25]];
+export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
 const VEIL = [0.15, 0.2, 0.24], DIM = 0.45, HALO = 0.014, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
@@ -175,7 +175,7 @@ void main() {
   vec3 seen = dec(textureLod(tScene, q, 2.0).rgb);
   float amt = a.z * (0.35 + 0.65 * pow(sin(11.0 * c.x + 7.0 * c.y + 2.4 * a.w), 2.0)), ang = uLean + a.y, D = abs(eye.z);
   vL = uGlow[i] * smoothstep(0.2, 0.6, max(seen.r, max(seen.g, seen.b))) * amt * uWet * step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
-  gl_Position = place(c + D * (vec2(cos(ang), sin(ang)) * (position.x * 0.5 + 0.5) * 0.17 * sqrt(amt) + vec2(-sin(ang), cos(ang)) * position.y * 0.0024));
+  gl_Position = place(c + D * (vec2(cos(ang), sin(ang)) * (position.x * 0.5 + 0.5) * 0.24 * sqrt(amt) + vec2(-sin(ang), cos(ang)) * position.y * 0.004));
 }`;
 const RAY_FS = `${VARY} varying vec2 vQ; varying vec3 vL; ${COMMON}
 void main() { float t = vQ.x * 0.5 + 0.5; gl_FragColor = vec4(enc(vL * (1.0 - t) * (1.0 - t) * exp(-6.0 * vQ.y * vQ.y)), 1.0); }`;
