@@ -7,6 +7,7 @@ them. cfg["rain"] is weather.userData.film from the page (cover map, light on th
   rain_fall.py    falling drops and the glow they put round lights
   rain_splash.py  rings and splashes where drops land, beads on umbrellas
   rain_glass.py   wet windows
+  wet_ground.py   standing water on the road and what it mirrors (used by rain_splash.py and by wet_road())
 """
 import importlib
 
