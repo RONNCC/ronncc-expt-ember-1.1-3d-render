@@ -21,7 +21,7 @@ const r4 = (x) => +x.toPrecision(4);
 const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 // density: beads per square metre. Most are about a millimetre; a few are big enough to hang and slide.
-export function beadSpec(seed, w, h, density = 150) {
+export function beadSpec(seed, w, h, density = 240) {
   const r = rng(seed), out = [];
   for (let i = Math.round(w * h * density); i > 0; i--) {
     const big = r(), rad = 0.001 + 0.0025 * big ** 2.5, slides = big > 0.86, hangs = big > 0.6 && r() < 0.6;
@@ -152,7 +152,7 @@ function grab(THREE, renderer, u) {
 
 // Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls
 // towards +x, which is right when the vehicle drives towards +x).
-export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 150, front = false }) {
+export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 240, front = false }) {
   const g = new THREE.Group(); g.name = 'wetGlass';
   const beads = beadSpec(seed, w, h, density), bands = bandSpec(seed, w, h);
   g.userData.wetGlass = { w, h, lean, beads, bands };

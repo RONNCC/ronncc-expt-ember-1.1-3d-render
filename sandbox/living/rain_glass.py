@@ -174,8 +174,8 @@ def film_material():
         n.inputs["Scale"].default_value = 1.0
         n.inputs["Detail"].default_value = 1.0
         N.nt.links.new(mp, n.inputs["Vector"])
-        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.005))
-    bent = N.bent(ripple((0.0, 0.0, 0.0)), ripple((7.3, 2.1, 0.0)), (1, 1, 1, 1), N.m("MULTIPLY", film, 0.012))
+        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.003))
+    bent = N.bent(ripple((0.0, 0.0, 0.0)), ripple((7.3, 2.1, 0.0)), (1, 1, 1, 1), N.m("MULTIPLY", film, 0.02))
     em = N.new("Emission", N.attr("Col", "Color"), 1.0)
     return N.surface(N.new("AddShader", bent, em))
 

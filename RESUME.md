@@ -111,6 +111,7 @@ Never label the file in `reference/` or a still that is still to be scored.
 | Camera | `src/living/shots/opening_<shot>.json` (`pos`, `target`, `fov`) | cheap |
 | Harbour, skyline, streets, map | `src/living/district/` (`harbour.js`, `far.js`, `crossing.js`, `child-map.js`, `streetlights.js`) | |
 | People, umbrellas, ferry, traffic, rain | `src/living/actors/` | |
+| Water on window glass (tram, windscreens) | `src/living/actors/rain-glass.js`, `sandbox/living/rain_glass.py` | |
 | Night lighting | `src/living/lighting.js` | |
 | Blender look of the living world (wet ground, rain) | `sandbox/living/blender_living.py` | |
 
