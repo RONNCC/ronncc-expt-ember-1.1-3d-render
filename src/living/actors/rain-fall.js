@@ -157,7 +157,7 @@ const HALO_FS = `
 varying vec2 vP; varying vec3 vCol; varying float vH;${WALKING ? ' varying float vLamp;' : ''}
 void main() { // light scattered by the air just round the rod: 1 / distance^2 from each piece of it, let down to 0 at the rim
 	float o = max( abs( vP.y ) - vH, 0.0 ), w = max( 0.0, 1.0 - vP.x * vP.x - o * o ), r = sqrt( vP.x * vP.x + ${WALKING ? `mix( ${(FALL.haloCore ** 2).toFixed(5)}, 0.00250, vLamp )` : (FALL.haloCore ** 2).toFixed(5)} );
-	${WALKING ? 'vec3 col = mix( vCol, vCol.r * vec3( 1.0, 0.92, 0.78 ), vLamp * exp( - 38.0 * ( vP.x * vP.x + vP.y * vP.y ) ) ); // near white at the globe, amber where the air is lit thinly' : ''}
+	${WALKING ? 'vec3 col = mix( vCol, vCol.r * vec3( 1.0, 0.92, 0.78 ), vLamp * exp( - 38.0 * ( vP.x * vP.x + vP.y * vP.y ) ) ); // near white at the globe, amber where the air is lit thinly\n\tcol *= mix( 1.0, exp( - 26.0 * ( vP.x * vP.x + vP.y * vP.y ) ), vLamp ); // a street lamp has only its core here: the wide glow is added by streetlights.js, this one is laid over what is behind it and would end in a ring' : ''}
 	gl_FragColor = vec4( ${WALKING ? 'col' : 'vCol'} * w * w * ( atan( ( vP.y + vH ) / r ) - atan( ( vP.y - vH ) / r ) ) / ( 2.0 * vH * r ), 1.0 );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>

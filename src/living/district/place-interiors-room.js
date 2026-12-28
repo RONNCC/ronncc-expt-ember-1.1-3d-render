@@ -61,7 +61,7 @@ export function buildRoom(K, S, R) {
     K.ball(0xffe3b0, x, GLOBE_Y, z, 0.13, 0.125, 0.13, { m: 'glow', glow: 1.55, seg: 14, vary: 0 }); K.light(x, GLOBE_Y - 0.05, z, { color: 0xffc27a, i: 0.62, r: 5 }); K.halo(x, GLOBE_Y, z, 0.55, 0xffb868, 0.2, 0);
   }
   for (const [x, z, l, i] of [[1.1, 5.35, 1.2, 0.5], [3.1, 5.35, 1.2, 0.5], [5.9, 7.0, 1.3, 0.75]]) { K.box(0xd8dcd8, x, H - 0.1, z, l + 0.1, 0.06, 0.14); K.cyl(0xf4fff0, x, H - 0.15, z, 0.018, 0.018, l, { m: 'glow', glow: 1.9, rz: Math.PI / 2, vary: 0 }); K.light(x, H - 0.35, z, { color: 0xffe8c4, i, r: 4.2 }); }
-  for (const [x, z] of [[2, 2.2], [5.2, 2.4], [2.4, 4.4], [6.6, 4.8]]) K.light(x, 0.9, z, { color: 0xffb070, i: 0.2, r: 5 });
+  for (const [x, z] of [[2, 2.2], [5.2, 2.4], [2.4, 4.4], [6.6, 4.8]]) K.light(x, 0.9, z, { color: 0xffb070, i: WALKING ? 0.05 : 0.2, r: 5 });
   // ---- floor: cream and green tiles laid square, a border row round the edge; walls and ceiling
   const nx = 28, nz = 21, v = () => K.rnd() * 0.06;
   const tint = (hex, k) => { const f = (s) => Math.min(255, Math.round(((hex >> s) & 255) * k)); return (f(16) << 16) | (f(8) << 8) | f(0); };

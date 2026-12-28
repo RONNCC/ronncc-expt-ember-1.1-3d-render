@@ -103,9 +103,9 @@ function cluster(THREE) {
 }
 function leaves(K, tips, EAST) {
   const { THREE, rnd } = K, pos = [], nor = [], uv = [], col = [], bake = [], idx = [], v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(), g = new THREE.Color();
-  const card = (x, y, z, size, depth) => { // depth 0 inside .. 1 at the skin
+  let turn = 0; const card = (x, y, z, size, depth) => { // turn: how old and how dry the leaves of this bough are // depth 0 inside .. 1 at the skin
     a.set(rnd() - 0.5, (rnd() - 0.5) * 0.7, rnd() - 0.5).normalize(); n.copy(v).addScaledVector(a, 0.75).normalize(); b.crossVectors(n, a).normalize(); a.crossVectors(b, n).normalize();
-    const o = pos.length / 3, e = 0.6 + 0.6 * rnd(), k = 0.22 + 0.78 * depth * depth; g.setHSL(0.24 + 0.06 * rnd(), 0.34, 0.5).multiplyScalar(e * k * 1.5);
+    const o = pos.length / 3, e = 0.42 + 0.95 * rnd() ** 1.4, k = 0.12 + 0.88 * depth ** 3; g.setHSL(0.20 + 0.09 * turn + 0.07 * rnd(), 0.30 + 0.16 * turn, 0.5).multiplyScalar(e * k * 1.5);
     for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const X = x + (a.x * p + b.x * q) * size, U = y + (a.y * p + b.y * q) * size - 0.06 * Math.abs(p), W = z + (a.z * p + b.z * q) * size; pos.push(Math.min(X, EAST), U, W);
       nor.push(v.x * 0.8 + n.x * 0.3, v.y * 0.8 + n.y * 0.3, v.z * 0.8 + n.z * 0.3); uv.push((p + 1) / 2, (q + 1) / 2); col.push(g.r, g.g, g.b);
@@ -114,6 +114,7 @@ function leaves(K, tips, EAST) {
     idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
   };
   for (const [[x, y, z], s] of tips) {
+    turn = rnd();
     const R = [1.5 * s, 0.95 * s, 1.5 * s], lump = Array.from({ length: 7 }, () => [rnd() * 6.3, rnd() - 0.4]);
     for (const [count, r0, r1, size] of [[46, 0.3, 0.62, 0.3], [120, 0.72, 1.08, 0.23]]) for (let k = 0; k < count * s; k++) {
       v.set(rnd() - 0.5, rnd() - 0.55, rnd() - 0.5).normalize(); const c = lump[k % 7], w = 0.3; v.set(v.x * (1 - w) + Math.cos(c[0]) * w, v.y * (1 - w) + c[1] * w, v.z * (1 - w) + Math.sin(c[0]) * w).normalize(); // gathered in lumps, sky between them
