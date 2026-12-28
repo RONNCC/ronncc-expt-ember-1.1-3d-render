@@ -140,11 +140,11 @@ class Head:
             ix, w = catmull(t * (r - 1), r)
             # across the card: even at the root, gathered into locks towards the tip
             a0 = rng.uniform(-1.35, 1.35, (q, m))
-            nl = 3
+            nl = 5
             home = np.sort(rng.uniform(-1.1, 1.1, (q, nl)), 1)
             which = np.abs(a0[..., None] - home[:, None]).argmin(2)
             to = np.take_along_axis(home, which, 1)
-            hold = (0.86 if wet else 0.60) * rng.uniform(0.6, 1.1, (q, m))
+            hold = (0.80 if wet else 0.48) * rng.uniform(0.35, 1.15, (q, m))
             s = t ** (0.75 if wet else 1.1)
             a = a0[..., None] + (to - a0)[..., None] * np.clip(hold[..., None] * s, 0, 0.94)
             wave = rng.normal(0, 1, (q, m, 1)) * np.sin(t * rng.uniform(2, 6, (q, m, 1)) + rng.uniform(0, 6.3, (q, m, 1)))
@@ -191,9 +191,9 @@ class Head:
         at.new("lock", "FLOAT", "CURVE").data.foreach_set("value", cat("lock").astype("f4"))
         c = cat("col")
         lum = c @ np.array([0.2126, 0.7152, 0.0722])
-        # melanin of the Principled Hair BSDF: black hair about 0.99, grey 0.1; warm colours carry more of the red kind
-        mel = np.interp(np.log10(np.maximum(lum, 1e-3)), np.log10([0.004, 0.012, 0.03, 0.08, 0.2, 0.4]), [0.998, 0.988, 0.955, 0.80, 0.42, 0.10])
-        red = np.clip((c[:, 0] / np.maximum(c[:, 2], 1e-4) - 1.3) * 0.12, 0, 0.5)
+        # melanin of the Principled Hair BSDF: black hair 0.99 and more, grey 0.1; warm colours carry more of the red kind
+        mel = np.interp(np.log10(np.maximum(lum, 1e-3)), np.log10([0.004, 0.012, 0.03, 0.08, 0.2, 0.4]), [0.9996, 0.9985, 0.990, 0.90, 0.48, 0.10])
+        red = np.clip((c[:, 0] / np.maximum(c[:, 2], 1e-4) - 1.5) * 0.06, 0, 0.4)
         at.new("melanin", "FLOAT", "CURVE").data.foreach_set("value", mel.astype("f4"))
         at.new("red", "FLOAT", "CURVE").data.foreach_set("value", red.astype("f4"))
         at.new("tone", "FLOAT_VECTOR", "CURVE").data.foreach_set("vector", c.astype("f4").ravel())
@@ -368,7 +368,7 @@ def apply(scene, frames, people=None):
     share = min(1.0, 5.0 / len(near))
     for i, (ob, d) in enumerate(sorted(near.items(), key=lambda x: x[1])):
         wet = not dry(ob)
-        dens = float(np.clip(150 / max(d, 1.0) ** 0.75, 26, 110)) * max(share, 0.4)
+        dens = float(np.clip(190 / max(d, 1.0) ** 0.75, 30, 130)) * max(share, 0.4)
         h = Head(ob, d, 11 + i, dens, wet)
         if not h.n:
             continue

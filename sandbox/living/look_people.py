@@ -127,7 +127,12 @@ def people(mat):
     hair = t.noise(t.scaled(at, (1.0, 1.0, 0.09)), 330.0, 2.0, 0.6)
     h3 = t.math("MULTIPLY", t.math("MULTIPLY", hair, strand), t.math("MULTIPLY", t.ramp(dist, 3.0, 14.0, 1.0, 0.25), 0.0052))
     h3 = t.math("ADD", t.math("MULTIPLY", h3, t.math("SUBTRACT", 1.0, is_card)), t.math("MULTIPLY", t.math("MULTIPLY", st, is_card), 0.0012))
-    height = t.math("ADD", t.math("ADD", h1, h2), h3)
+    is_skin = t.math("LESS_THAN", uv, 0.5 / 16)
+    rained = t.math("MULTIPLY", is_skin, t.math("SUBTRACT", 1.0, sx))  # a bare face in the rain; sx = 1 under an umbrella
+    pores = t.math("ADD", t.math("MULTIPLY", t.noise(at, 340.0, 2.0, 0.6), 0.00055), t.math("MULTIPLY", t.noise(at, 95.0, 2.0), 0.0011))
+    beads = t.ramp(t.node("ShaderNodeTexVoronoi", {"Vector": at, "Scale": 170.0}).outputs[0], 0.12, 0.40, 1.0, 0.0)
+    h4 = t.math("MULTIPLY", t.math("ADD", t.math("MULTIPLY", pores, is_skin), t.math("MULTIPLY", t.math("MULTIPLY", beads, rained), 0.0007)), t.ramp(dist, 2.0, 6.0, 1.0, 0.0))
+    height = t.math("ADD", t.math("ADD", t.math("ADD", h1, h2), h3), h4)
     old = p.inputs["Normal"].links[0].from_socket if p.inputs["Normal"].links else None
     bump = t.node("ShaderNodeBump", {"Height": height, "Strength": 0.85, "Distance": 1.0})
     if old:
@@ -143,10 +148,10 @@ def people(mat):
     low = t.ramp(t.math("ADD", xyz.outputs[2], t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 0.35)), 0.10, 0.34, 1.0, 0.0)
     wet = t.math("MULTIPLY", t.math("MAXIMUM", top, t.math("MULTIPLY", low, 0.8)), wetc, clamp=True)
     col = t.tone(base, wet, (0.46, 0.48, 0.52, 1))
-    is_skin = t.math("LESS_THAN", uv, 0.5 / 16)
     patch = t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 42.0, 3.0), 0.40, 0.75))
     col = t.tone(col, patch, (1.0, 0.91, 0.89, 1))
     col = t.tone(col, is_skin, (0.98, 0.87, 0.78, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 120.0, 3.0, 0.65), 0.42, 0.70)), (0.90, 0.84, 0.80, 1))  # freckled, uneven
     col = t.tone(col, t.math("MULTIPLY", strand, t.ramp(hair, 0.62, 0.35)), (0.45, 0.42, 0.40, 1))
     col = t.tone(col, t.math("MULTIPLY", is_card, t.ramp(st, 0.75, 0.25)), (0.50, 0.48, 0.46, 1))
     fibre = t.math("MULTIPLY", weave, t.math("MULTIPLY", close, t.ramp(t.noise(at, 260.0, 2.0), 0.45, 0.65)))
@@ -154,6 +159,10 @@ def people(mat):
     look.feed(mat, "Base Color", col)
     r = t.math("SUBTRACT", rough, t.math("MULTIPLY", wet, 0.30))
     r = t.math("ADD", r, t.math("MULTIPLY", t.math("SUBTRACT", t.noise(at, 60.0, 2.0), 0.5), 0.16), clamp=True)
+    # oil on brow, nose and cheeks comes and goes; rain makes the whole face shine
+    oil = t.math("MULTIPLY", is_skin, t.math("MULTIPLY", t.ramp(t.noise(at, 22.0, 2.0), 0.38, 0.66), t.ramp(xyz.outputs[2], 1.40, 1.50)))
+    r = t.math("SUBTRACT", r, t.math("ADD", t.math("MULTIPLY", oil, 0.12), t.math("MULTIPLY", rained, 0.16)), clamp=True)
+    shine = t.math("ADD", t.math("MULTIPLY", oil, 0.16), t.math("MULTIPLY", rained, 0.30))
     t.put(p.inputs["Roughness"], r)
     t.put(p.inputs["Specular IOR Level"], spec)
     t.put(p.inputs["Subsurface Weight"], sss)
@@ -161,7 +170,7 @@ def people(mat):
     p.inputs["Subsurface Scale"].default_value = 0.012
     t.put(p.inputs["Sheen Weight"], sheen)
     p.inputs["Sheen Roughness"].default_value = 0.45
-    t.put(p.inputs["Coat Weight"], t.math("ADD", coat, t.math("MULTIPLY", wet, 0.25), clamp=True))
+    t.put(p.inputs["Coat Weight"], t.math("ADD", t.math("ADD", coat, shine), t.math("MULTIPLY", wet, 0.25), clamp=True))
     p.inputs["Coat Roughness"].default_value = 0.22
     for k in ("Emission Strength",):  # the live view's night floor is not wanted in the film
         if not p.inputs[k].links:

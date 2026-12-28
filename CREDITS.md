@@ -18,6 +18,8 @@ replace the Kenney car kit models (CC0) used before. Lettering is Blender's buil
   `tools/assets/people/body.py` are our own.
 - Clothes (hung with Blender's cloth simulation), hair cards, shoes, bags, colours, umbrellas and all motion are made by our own
   scripts: `tools/assets/people/`, `src/living/actors/people.js`. The extra faces mix the same CC0 targets.
+- `src/living/assets/people-film.glb` is the same people from the same script and the same cloth simulation, thinned out four times less
+  (`PEOPLE_FINE=4` in front of the command below). Only the film export reads it; the page loads `people.glb`.
 - Rebuild: `~/.cache/ember-local/py/bin/python tools/assets/people/build_people.py <makehuman clone> /tmp/people.glb all 3`
   (last number: looks built side by side; `trench,office` instead of `all` rebuilds those only) and then
   `node tools/assets/people/pack.mjs /tmp/people.glb src/living/assets/people.glb`.
