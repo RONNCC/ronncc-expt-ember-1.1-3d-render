@@ -2,39 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { BAND, BEAD, RAYS, STRAND, beadAt, beadSpec, bandSpec, createWetGlass, fanAt, filmAt, glassLamps, lampsFor, psiAt, strandMap, strandSpec, veilAt } from '../actors/rain-glass.js';
+import { SEG } from '../actors/glass-sim.js';
+import { BAND, RAYS, STRAND, TILT, bandSpec, capTilt, createWetGlass, fanAt, filmAt, glassDrops, glassLamps, lampsFor, onPane, psiAt, strandMap, strandSpec, veilAt } from '../actors/rain-glass.js';
 
-test('beads: same seed same pane, most of them still, positions a pure function of t', () => {
-  const b = beadSpec(5, 10, 0.8), n = b.length / BEAD;
-  assert.deepEqual(b, beadSpec(5, 10, 0.8));
-  assert.notDeepEqual(b, beadSpec(6, 10, 0.8));
-  let still = 0;
-  for (let i = 0; i < n; i++) {
-    const p = beadAt(b, i, 3), q = beadAt(b, i, 4);
-    assert.deepEqual(p, beadAt(b, i, 3));
-    still += p.y === q.y;
-    assert.ok(q.r <= 0.0046 && Math.abs(q.x) <= 5.1);
-    assert.ok(Math.abs(q.y - p.y) < 0.12 || p.r < 0.0003 || q.r < 0.0003, 'water crawls, it does not jump');
+const pane = (seed = 5, lean = -0.2) => glassDrops(seed, 10.76, 0.8, lean, 170);
+
+test('drops: a pane shows its strip of glass over and over, each pane from another place, turned round with the air', () => {
+  const d = pane(), e = pane(6), m = pane(5, 0.2);
+  assert.equal(d.seg, e.seg); // one simulation for all of a size
+  assert.ok(d.off !== e.off && m.mirror === -d.mirror && Math.abs(d.tile * d.copies - 10.76) < 1e-9);
+  for (const x of [0, 1.7, d.tile - 1e-6]) {
+    const at = [0, 1, 2].map((k) => onPane(d, x, k));
+    assert.ok(at.every((v) => Math.abs(v) <= 5.38) && Math.abs(at[1] - at[0] - d.tile) < 1e-9);
   }
-  assert.ok(still / n > 0.85);
+  assert.ok(Math.abs(onPane(d, 1.001, 0) - onPane(d, 1, 0) - 0.001) < 1e-9 && Math.abs(onPane(m, 1.001, 0) - onPane(m, 1, 0) + 0.001) < 1e-9);
 });
 
-test('beads: most are tiny, they stand in clumps, and runs are short', () => {
-  const b = beadSpec(5, 10, 0.8), p = [];
-  for (let i = 0; i < b.length; i += BEAD) p.push(b.slice(i, i + BEAD));
-  assert.ok(Math.abs(p.length - 0.75 * 170 * 8) < 20);
-  const size = p.map((q) => q[2]).sort((x, y) => x - y);
-  assert.ok(size[p.length >> 1] < 0.0018 && size.at(-1) > 0.004);
-  assert.ok(p.every((q) => q[3] <= 0.0421) && p.filter((q) => q[3] > 0.02).length < 0.1 * p.length);
-  const near = p.map((q) => Math.min(...p.map((o) => (o === q ? 9 : Math.hypot(o[0] - q[0], o[1] - q[1]))))).reduce((a, d) => a + d) / p.length;
-  assert.ok(near < 0.65 * 0.5 / Math.sqrt(p.length / 8), 'spread evenly by chance this would be 1');
-});
-
-test('a sliding bead goes down, leans back with the airflow, and leaves unseen', () => {
-  const b = [0, 0.2, 0.003, 0, 0.2, 10, 0, 0];
-  const at = [0, 3, 6, 8, 9.99].map((t) => beadAt(b, 0, t, -0.2));
-  for (let i = 1; i < at.length; i++) assert.ok(at[i].y <= at[i - 1].y && at[i].x <= at[i - 1].x);
-  assert.ok(at[1].r === 0.003 && at[0].r === 0 && at[4].r < 1e-5);
+test('water surface: round when it rests, steep below and flat above when it hangs, never beyond upright', () => {
+  assert.ok(Math.abs(Math.hypot(...capTilt(0.6, 0.8, 0)) - Math.sin(50 * Math.PI / 180)) < 1e-3);
+  assert.ok(Math.abs(capTilt(0, -1, 1)[1] + Math.sin(60 * Math.PI / 180)) < 0.03 && capTilt(0, 1, 1)[1] < 0.69);
 });
 
 test('film: patchy, between wiped clear and full', () => {
@@ -74,11 +60,11 @@ test('lamps: small strong lights count, big or dim ones do not; the nearest come
 
 test('the pane exports its water as data and keeps its own meshes to the live view', () => {
   const g = createWetGlass(THREE, { w: 2, h: 0.7 });
-  assert.ok(g.userData.wetGlass.beads.length && g.children.every((m) => m.userData.liveOnly));
+  assert.ok(g.userData.wetGlass.drops.seg.length && g.children.every((m) => m.userData.liveOnly));
   const py = readFileSync(new URL('../../../sandbox/living/rain_glass.py', import.meta.url), 'utf8');
   const js = readFileSync(new URL('../actors/rain-glass.js', import.meta.url), 'utf8');
   const cap = (s, re) => +s.match(re)[1];
-  assert.equal(cap(js, /lit = ([\d.]+) \* max/), cap(py, /HEADROOM = ([\d.]+)/) - 1); // glints
-  assert.equal(cap(js, /lit \/ \(1\.0 \+ ([\d.]+) \*/), cap(py, /col \/ \(1 \+ ([\d.]+) \*/));
-  assert.ok(py.includes(`BEAD, BAND = ${BEAD}, ${BAND}`) && py.includes(`STRAND = ${STRAND}\n`) && RAYS.every(([, k]) => py.includes(`, ${k}]`)));
+  assert.equal(cap(js, /lit = ([\d.]+) \* max/), cap(py, /HEADROOM = ([\d.]+)/) - 1); 
+  assert.ok(py.includes(`TILT = (${TILT.join(', ')})`));
+  assert.ok(py.includes(`SEG, BAND = ${SEG}, ${BAND}`) && py.includes(`STRAND = ${STRAND}\n`) && RAYS.every(([, k]) => py.includes(`, ${k}]`)));
 });

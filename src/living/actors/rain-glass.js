@@ -1,16 +1,17 @@
 // Wet window glass. Water has no colour of its own: it only bends the light that comes through the pane.
-//   beads  each one is a small strong lens, so it shows what is behind the pane upside down; some hang on a thin run,
-//          and now and then one lets go and slides
+//   beads  drops of a simulation (glass-sim.js): they land, stand, merge, hang, run and dry. Each one is a cap of water, a small
+//          strong lens (capTilt), so it shows what is behind the pane upside down
 //   film   a thin uneven layer left by the runs. Its ridges follow the runs (down, and back along the airflow), so it
 //          throws every light out at right angles to them. The film is thick only in threads (strandSpec), so what shows
 //          is bundles of hair-fine lines that start at a light and die out; between the bundles the pane is wiped clear.
 //          A small strong light (a street lamp) also shows a few fine rays of its own, from single scratches and ridges
 //   veil   condensation, thickest low on the pane: it passes on a little of all the light that reaches the pane
-// The layout (beadSpec, bandSpec, strandSpec) is data; beadAt, filmAt, strandMap and veilAt are pure functions of it and of time. The live view bends a
+// The drops' lives and the layout of the film (bandSpec, strandSpec) are data; dropsAt, filmAt, strandMap and veilAt are pure functions of it and of time. The live view bends a
 // copy of the frame drawn so far, which costs no second render. Blender builds the same water from the group's
-// userData (extras in the glTF) in sandbox/living/rain_glass.py: keep beadAt, filmAt, psiAt, strandMap, veilAt, RAYS and the shape and gain of a bead equal there.
+// userData (extras in the glTF) in sandbox/living/rain_glass.py: keep dropsAt, onPane, capTilt, filmAt, psiAt, strandMap, veilAt and RAYS equal there.
 
-export const BEAD = 8; // numbers per bead: x, y, radius, run above it, slide length, period (s), phase, wetness it needs
+import { HANG, SEG, SIM, simulateGlass } from './glass-sim.js';
+
 export const BAND = 5; // numbers per film patch: x, y, half length, half height, amount
 export const STRAND = 6; // numbers per thread of film: psi, x, half length, half width, amount, slope against its neighbours
 export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: glassLamps()
@@ -28,37 +29,23 @@ const rng = (seed) => () => { // mulberry32
 const r4 = (x) => +x.toPrecision(4);
 const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
-// density: beads per square metre. Drops land and join where the glass is already wet, so the beads stand in clumps with clear
-// glass between: one to three big enough to hang (some on a short run, which soon breaks into a string of tiny beads) among
-// tiny ones. A few tiny ones stand alone, and few slide.
-export function beadSpec(seed, w, h, density = 170) {
-  const r = rng(seed), out = [], n = 0.75 * Math.round(w * h * density);
-  const put = (x, y, rad, tail, slide, need) => {
-    const row = [x, y, rad, tail, slide, 14 + 22 * r(), r(), need];
-    if (Math.abs(x) < w / 2 - 0.01 && Math.abs(y) < h / 2 - 0.01) out.push(...row.map(r4));
-  };
-  const tiny = () => 0.0009 + 0.0018 * r() ** 2;
-  while (out.length < 0.15 * n * BEAD) put((r() - 0.5) * w, (r() - 0.5) * h, tiny(), 0, 0, 0.15 + 0.7 * r());
-  while (out.length < n * BEAD) {
-    const cx = (r() - 0.5) * w, cy = (r() ** 1.2 - 0.5) * h, wide = 0.009 + 0.028 * r(), wet = 0.1 + 0.5 * r();
-    for (let i = Math.floor(1 + 3 * r()); i > 0; i--) {
-      const x = cx + (r() - 0.5) * 2.5 * wide, y = cy + (r() - 0.5) * 0.024, rad = 0.002 + 0.0026 * r() ** 2, tail = r() < 0.65 ? 0.008 + 0.034 * r() ** 2 : 0;
-      put(x, y, rad, tail, r() < 0.12 ? 0.05 + 0.2 * r() : 0, wet + 0.2 * r());
-      if (r() < 0.4) for (let k = 2 + Math.floor(3 * r()), up = tail + 2 * rad; k > 0; k--, up += 0.004 + 0.012 * r()) put(x + (r() - 0.5) * 0.002, y + up, 0.0007 + 0.0006 * r(), 0, 0, wet + 0.2);
-    }
-    for (let i = Math.floor(1 + 6 * r() ** 2); i > 0; i--) put(cx + (r() + r() + r() - 1.5) * 2 * wide, cy + (r() + r() + r() - 1.5) * 0.06, tiny(), 0, 0, wet + 0.2 * r());
-  }
-  return out;
-}
 // The airflow leans the runs back, and the smear lies across the ridges they leave: both slopes come from lean.
 export const runLean = (lean) => -0.45 * lean;
-// Where bead i is at time t: {x, y, r, tail}. A slider swells, lets go, slides, and is gone at the end of its period.
-export function beadAt(b, i, t, lean = 0) {
-  const [x, y, r, tail, slide, period, phase] = b.slice(i * BEAD, i * BEAD + 7);
-  if (!slide) return { x, y, r, tail };
-  const u = (((t / period + phase) % 1) + 1) % 1, s = slide * smooth(0.5, 0.95, u);
-  return { x: x - runLean(lean) * s, y: y - s, r: r * smooth(0, 0.3, u) * (1 - smooth(0.95, 1, u)), tail: Math.min(s, 0.045) };
+// A pane shows the simulated strip of glass over and over, from its own starting point (off), the other way round where the air comes from the
+// other side; so panes of one size share a simulation.
+const sims = new Map();
+export function glassDrops(seed, w, h, lean, density) {
+  const key = [w, h, Math.abs(lean), density].map((v) => v.toFixed(4)).join();
+  if (!sims.has(key)) sims.set(key, simulateGlass(29, w, h, lean, density));
+  const { tile, copies, loop, fade, seg } = sims.get(key);
+  return { tile, copies, loop, fade, seg, off: r4(rng(seed ^ 0x2f1d)() * tile), mirror: lean > 0 ? -1 : 1, hang: r4(HANG) };
 }
+// x of a simulated drop on the pane, in copy k of the strip
+export const onPane = ({ tile, copies, off, mirror }, x, k) => ((mirror * x + off) % tile + tile) % tile + (k - copies / 2) * tile;
+// The water surface at q (place in the drop, in radii): the x and y of its unit normal. Even all round it would be a slice of a sphere; the more a
+// drop hangs (g, 0..1), the steeper its lower edge (advancing) and the flatter its upper (receding).
+export const TILT = [Math.sin(SIM.contact * Math.PI / 180), 0.5 * (Math.sin(SIM.advancing * Math.PI / 180) - Math.sin(SIM.receding * Math.PI / 180)), 0.3, 0.6].map(r4); // sines of the slope; how much longer than wide; slope at the edge of a run
+export const capTilt = (qx, qy, g) => [qx, qy].map((q) => q * (TILT[0] - TILT[1] * g * qy));
 
 export function bandSpec(seed, w, h) {
   const r = rng(seed ^ 0x51ed), out = [];
@@ -190,34 +177,40 @@ void main() {
 const RAY_FS = `${VARY} varying vec2 vQ; varying vec3 vL; ${COMMON}
 void main() { float t = vQ.x * 0.5 + 0.5; gl_FragColor = vec4(enc(vL * (1.0 - t) * (1.0 - t) * exp(-6.0 * vQ.y * vQ.y)), 1.0); }`;
 
-const BEAD_VS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade; uniform float uT, uWet, uLean; uniform vec2 uRes; attribute vec4 a; attribute vec4 b; ${PLACE}
+const BEAD_VS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang; uniform float uT, uWet, uLean, uHang; uniform vec2 uRes, uSize; uniform vec3 uLoop; uniform vec4 uStrip; attribute vec4 a, b; attribute vec2 c; ${PLACE}
 void main() {
-  float r = a.z, tail = a.w; vec2 c = a.xy, down = vec2(-0.45 * uLean, 1.0); // runLean
-  if (b.x > 0.0) { // beadAt
-    float u = fract(uT / b.y + b.z), s = b.x * smoothstep(0.5, 0.95, u);
-    c -= down * s; tail = min(s, 0.045); r *= smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.95, 1.0, u));
-  }
-  r *= step(b.w, uWet);
-  vR = max(r, 1e-6); vTail = tail / vR;
-  vQ = vec2(position.x * 1.1, position.y < 0.0 ? -1.1 : 1.1 + vTail);
-  gl_Position = place(c + vQ * r + vec2(down.x, 0.0) * max(0.0, vQ.y) * r);
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vTail = vR = vFade = vHang = 0.0;
+  float now = mod(uT, uLoop.x), late = now + uLoop.x, k = min(1.0, now / uLoop.y); // dropsAt
+  bool early = now >= a.x && now < a.x + a.y, again = k < 1.0 && late >= a.x && late < a.x + a.y;
+  if (!early && !again) return;
+  float s = (early ? now : late) - a.x, u = s / a.y, r = sqrt(mix(b.z * b.z, b.w * b.w, u)) * (early && again ? 1.0 : early ? k : 1.0 - k) * uWet, run = max(0.0, c.x + c.y * s);
+  vec2 p = a.zw + b.xy * u; p.x = mod(uStrip.w * p.x + uStrip.z, uStrip.x) + (float(gl_InstanceID % int(uStrip.y)) - 0.5 * uStrip.y) * uStrip.x; // onPane
+  if (r <= 1e-5 || any(greaterThan(abs(p), 0.5 * uSize - 0.004))) return;
+  vR = r; vTail = run / r; vHang = min(1.0, r * r / (uHang * uHang));
+  float tall = 1.0 + ${TILT[2]} * vHang;
+  vQ = vec2(position.x * 1.05, position.y < 0.0 ? -1.05 : 1.05 + vTail);
+  vec2 q = vQ * r * (vQ.y < 1.0 ? vec2(1.0 / sqrt(tall), tall) : vec2(1.0));
+  gl_Position = place(p + q + vec2(-0.45 * uLean, 0.0) * max(0.0, q.y)); // runLean
   float px = r * projectionMatrix[1][1] * uRes.y * 0.5 / gl_Position.w; // radius on screen: too small to draw fades away
   vFade = smoothstep(0.2, 0.7, px);
 }`;
-const BEAD_FS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade; ${COMMON}
+const BEAD_FS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang; ${COMMON}
 void main() {
-  float up = clamp(vQ.y / max(vTail, 0.001), 0.0, 1.0), rho = length(vQ), w = (0.2 + 0.7 * exp(-max(vQ.y, 0.0))) * (1.0 - 0.4 * up); // the drop is drawn out into its run
+  float up = clamp(vQ.y / max(vTail, 0.001), 0.0, 1.0), rho = length(vQ), w = (0.3 + 0.6 * exp(-max(vQ.y, 0.0))) * (1.0 - 0.4 * up); // the drop is drawn out into its run
   bool run = vQ.y > 0.0 && vTail > 1.0 && vQ.y < vTail && abs(vQ.x) < w;
   if (rho > 1.0 && !run) discard;
-  vec2 lens = rho < 1.0 ? vQ * (1.0 + 0.6 * rho * rho) : vec2(vQ.x / w * 0.9, 0.0);
-  float k = 0.26; // less than the 0.42 of the Blender side: the frame holds only what is near the view
+  vec2 tilt = rho < 1.0 ? vQ * (${TILT[0]} - ${TILT[1]} * vHang * vQ.y) : vec2(vQ.x / w * ${TILT[3]}, 0.0); // capTilt
+  float sn = length(tilt), out1 = 1.33 * sn; // Snell, water to air
+  float ci = sqrt(1.0 - sn * sn), co = sqrt(max(0.0, 1.0 - out1 * out1)), rs = (1.33 * ci - co) / (1.33 * ci + co), rp = (ci - 1.33 * co) / (ci + 1.33 * co);
+  float pass = out1 < 1.0 ? 1.0 - 0.5 * (rs * rs + rp * rp) : 0.0; // Fresnel; past the critical angle nothing gets through
+  vec2 lens = out1 < 1.0 && sn > 0.0 ? tilt / sn * (asin(out1) - asin(sn)) : tilt;
+  float k = 0.6; // less than true: the frame holds only what is near the view
   vec2 uv = toUv(vClip - (lens.x * vCx + lens.y * vCy) * k * vD);
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
-  float lod = min(6.0, log2(max(1.0, k * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
-  vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 3.0 * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: glints()
-  vec3 c = (2.2 * seen + lit / (1.0 + 1.7 * max(lit.r, max(lit.g, lit.b)))) * (1.0 - 0.7 * smoothstep(0.75, 1.0, rho < 1.0 ? rho : 0.0));
-  gl_FragColor = vec4(enc(c), vFade * (rho < 1.0 ? 1.0 : 1.0 - 0.8 * up));
-}`;
+  float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
+  vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 8.0 * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
+  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 1.0 : 1.0 - 0.6 * up));
+}`.replace('GAIN', '1.6');
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and
 // every glowing thing under 0.35 m. e is on the scale of a street lamp, about 16.
@@ -270,8 +263,8 @@ function grab(THREE, renderer, u) {
 // towards +x, which is right when the vehicle drives towards +x).
 export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 170, front = false }) {
   const g = new THREE.Group(); g.name = 'wetGlass';
-  const beads = beadSpec(seed, w, h, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
-  g.userData.wetGlass = { w, h, lean, beads, bands, strands };
+  const drops = glassDrops(seed, w, h, lean, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
+  g.userData.wetGlass = { w, h, lean, drops, bands, strands };
   const nx = Math.min(1024, Math.round(w * 100)), ny = Math.max(8, Math.round(h * 100)), data = new Uint8Array(nx * ny);
   filmInto(data, nx, ny, bands, lean, w, h);
   const tFilm = new THREE.DataTexture(data, nx, ny, THREE.RedFormat);
@@ -279,7 +272,7 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 1
   const tStrand = new THREE.DataTexture(bytes(map.data, 255, 0), map.nx, map.ny, THREE.RedFormat);
   Object.assign(tStrand, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapT: THREE.RepeatWrapping, anisotropy: 4, unpackAlignment: 1, needsUpdate: true });
   const lamp = Array.from({ length: LAMPS }, () => new THREE.Vector4()), glow = Array.from({ length: LAMPS }, () => new THREE.Vector3());
-  const uniforms = { tStrand: { value: tStrand }, uPeriod: { value: map.period }, uH: { value: h }, uSky: glassClock.sky, uSize: { value: new THREE.Vector2(w, h) }, uLamp: { value: lamp }, uGlow: { value: glow }, tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLinear: { value: 0 }, tFilm: { value: tFilm }, uLean: { value: lean }, uT: glassClock.t, uWet: glassClock.wet };
+  const uniforms = { tStrand: { value: tStrand }, uPeriod: { value: map.period }, uH: { value: h }, uSky: glassClock.sky, uSize: { value: new THREE.Vector2(w, h) }, uLamp: { value: lamp }, uGlow: { value: glow }, tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLinear: { value: 0 }, tFilm: { value: tFilm }, uLean: { value: lean }, uT: glassClock.t, uHang: { value: drops.hang }, uLoop: { value: new THREE.Vector3(drops.loop, drops.fade, 0) }, uStrip: { value: new THREE.Vector4(drops.tile, drops.copies, drops.off, drops.mirror) }, uWet: glassClock.wet };
   const mat = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: front ? THREE.FrontSide : THREE.DoubleSide, toneMapped: false });
   const film = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(FILM_VS, FILM_FS));
   const eye = new THREE.Vector3();
@@ -290,18 +283,20 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 1
   };
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
-  const ib = new THREE.InstancedInterleavedBuffer(new Float32Array(beads), BEAD);
-  geo.setAttribute('a', new THREE.InterleavedBufferAttribute(ib, 4, 0)); geo.setAttribute('b', new THREE.InterleavedBufferAttribute(ib, 4, 4));
-  geo.instanceCount = beads.length / BEAD;
+  const rows = drops.seg.length / SEG, si = new Float32Array(rows * 10), unit = [0.01, 0.01, 1e-4, 1e-4, 1e-4, 1e-4, 1e-5, 1e-5, 1e-4, 1e-4]; // a piece without its drop's number, in s and m
+  for (let i = 0; i < rows; i++) for (let j = 0; j < 10; j++) si[i * 10 + j] = drops.seg[i * SEG + j + 1] * unit[j];
+  const ib = new THREE.InstancedInterleavedBuffer(si, 10, drops.copies);
+  for (const [name, n, at] of [['a', 4, 0], ['b', 4, 4], ['c', 2, 8]]) geo.setAttribute(name, new THREE.InterleavedBufferAttribute(ib, n, at));
+  geo.instanceCount = rows * drops.copies;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.hypot(w, h) / 2);
-  const drops = new THREE.Mesh(geo, mat(BEAD_VS, BEAD_FS));
+  const beads = new THREE.Mesh(geo, mat(BEAD_VS, BEAD_FS));
   const rg = new THREE.InstancedBufferGeometry();
   rg.setAttribute('position', geo.attributes.position); rg.setIndex(geo.index); rg.boundingSphere = geo.boundingSphere;
   rg.setAttribute('a', new THREE.InstancedBufferAttribute(new Float32Array(lamp.flatMap((_, i) => RAYS.flatMap(([ang, k], j) => [i, ang, k, j]))), 4));
   rg.instanceCount = LAMPS * RAYS.length;
   const rays = new THREE.Mesh(rg, mat(RAY_VS, RAY_FS)); rays.material.blending = THREE.AdditiveBlending; rays.material.side = THREE.DoubleSide;
-  film.name = 'wetGlass.film'; drops.name = 'wetGlass.beads'; rays.name = 'wetGlass.rays';
-  film.renderOrder = 4; rays.renderOrder = 4.5; drops.renderOrder = 5; // after the street, the pane's tint and the rain, so all of them get bent
-  for (const m of [film, rays, drops]) { m.userData.liveOnly = true; g.add(m); }
+  film.name = 'wetGlass.film'; beads.name = 'wetGlass.beads'; rays.name = 'wetGlass.rays';
+  film.renderOrder = 4; rays.renderOrder = 4.5; beads.renderOrder = 5; // after the street, the pane's tint and the rain, so all of them get bent
+  for (const m of [film, rays, beads]) { m.userData.liveOnly = true; g.add(m); }
   return g;
 }
