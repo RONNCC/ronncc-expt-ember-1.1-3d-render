@@ -231,9 +231,9 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
           if (trunk > 0.02) { q = vec3(p.x * 9.0, p.y * 25.0 + p.x * 16.0 * (fract(seed) - 0.5) + 9.0 * (cN3(p * 4.5 + seed * 1.7) - 0.5), p.z * 9.0) + seed; big += trunk * cS(q); fine += trunk * cR(q * vec3(0.9, 1.4, 0.9) + 9.0);
             hang += trunk * cS(vec3(p.x * 19.0 + wob, p.y * 3.4 + abs(p.x) * 2.0, p.z * 19.0) + seed + 1.0); }
           float drop = smoothstep(0.62, 0.45, y) * (1.0 - leg * 0.35); // coats and skirts fall in long folds
-          h = soft * (cr * (0.0075 * big + 0.0022 * fine) + (1.0 - 0.55 * cr) * hang * (0.0040 + 0.0065 * drop) + 0.0022 * big);
+          h = 0.55 * soft * (cr * (0.0075 * big + 0.0022 * fine) + (1.0 - 0.55 * cr) * hang * (0.0040 + 0.0065 * drop) + 0.0022 * big);
           float deep = soft * (cr * (0.52 * big + 0.26 * fine) + (1.0 - 0.6 * cr) * hang * (0.40 + 0.30 * drop) + 0.18 * big); // ridges carry the light, valleys lose it
-          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.55 - 0.15 * stiff));
+          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.30 - 0.08 * stiff));
           // seams: shoulder, side, trouser leg; the button side of a front; a pocket; the hem
           float w = 0.0011 + px * 0.6, seam = 0.0, stitch = 0.0;
           seam += trunk * cG(p.z + 0.012, w) * step(0.1, abs(p.x)) + leg * cG(p.z + 0.004, w) * step(0.4, abs(n.x)) * step(cTint, 0.75) + 0.7 * cG(cClo.z - 0.5, fwidth(cClo.z) * 0.8 + 0.012) * step(0.6, y);

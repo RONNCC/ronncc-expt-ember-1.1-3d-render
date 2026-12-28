@@ -235,6 +235,23 @@ class Person:
         calm = 1 - 0.85 * ss(0.05, 0.025, np.abs(V[:, 0])) * (V[:, 2] > 0)  # the button side lies flat, a tie on it
         return V2 + (self.folds(V2, G.normals(V2, T), W, crease, seed, *parts) - V2) * ((1 - pin) * calm)[:, None]
 
+    @staticmethod
+    def settle(V, T, rounds=6, keep=None):
+        """Where cloth has folded through itself (a triangle faces against the smoothed cloth round it), let it relax until it no longer does."""
+        for i in range(rounds):
+            S = G.smooth(V, T, 10)
+            n = G.normals(S, T)
+            t = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+            m = n[T].mean(1)
+            bad = (unit(t) * unit(m)).sum(1) < 0.12
+            if not bad.any():
+                break
+            f = np.zeros((len(V), 3))
+            f[T[bad].ravel()] = 1
+            f = np.clip(G.smooth(f, T, 3) * 2.2, 0, 1)
+            V = V + (S - V) * f * (1 if keep is None else (1 - keep)[:, None])
+        return V
+
     def snug(self, V, m, d=0.007):
         """Move some vertices onto the body, d away from it (waistbands, cuffs)."""
         V = V.copy()
@@ -325,7 +342,9 @@ class Person:
                 still = ss(hem * H + 0.040, hem * H + 0.012, V0[:, 1]) * (arm < 0.3)
             if not band and not waist:  # a loose jacket caught on the seat of the trousers and piled up there: below the waist it hangs as before
                 still = 0.92 * ss(0.61 * H, 0.54 * H, V0[:, 1]) * (arm < 0.3)
+            still = np.maximum(still, 0.8 * ss(0.060, 0.022, self.sleeve_cut(V0, W, cuff)) * (arm > 0.6))  # a cuff holds its shape
             V = V + (V0 - V) * still[:, None]
+        V = self.settle(V, T)
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
         V, T, lin = G.hem(V, T)
@@ -429,6 +448,7 @@ class Person:
         under_ = (self.tuck(V, T, under), T)  # what a jacket slides on: the smooth legs, or it catches on their folds and piles up
         if wear:
             V = self.crumple(V, T, B.near.take(V, B.W), pin, wear, stiff * 0.7, bend * 0.6, 0.004, crease=0.0065, seed=seed, parts=(0.3, 0.0, 1.0))
+            V = self.settle(V, T)
         V[:, 1] = np.maximum(V[:, 1], 0.012 + 0.004 * G.noise(V * 20, seed))
         W = B.near.take(V, B.W)
         if amp:
