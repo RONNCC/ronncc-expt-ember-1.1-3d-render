@@ -63,10 +63,13 @@ jobs:
           tools/images.sh living blender
           docker save ember3d-climb-living ember3d-blender | zstd -T0 -3 -o ~/images.tar.zst
       - run: |
-          tools/ci/render-view.sh ${{ matrix.a }}
-          tools/ci/render-view.sh ${{ matrix.b }}
-          mkdir -p out/score; cp out/ci/*/stills/*.png out/score/
-      - uses: actions/upload-artifact@v4
+          bad=0
+          tools/ci/render-view.sh ${{ matrix.a }} || bad=1
+          tools/ci/render-view.sh ${{ matrix.b }} || bad=1
+          mkdir -p out/score; cp out/ci/*/stills/*.png out/score/ || true
+          exit $bad
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
         with:
           name: scoring-only-${{ strategy.job-index }}
           path: out/score/
@@ -128,13 +131,24 @@ jobs:
       - name: Score the check frames, then label the pictures
         run: |
           s=out/renders; mkdir -p $s/scoring-only out/score
+          missing=
           for p in harbour:0090 crossing:0290 map:0480 tram:0592; do
-            cp "out/raw/score/${p%%:*}_f${p##*:}.png" "out/score/f${p##*:}.png" || echo "::error::no still for ${p%%:*}"
+            cp "out/raw/score/${p%%:*}_f${p##*:}.png" "out/score/f${p##*:}.png" || missing="$missing ${p%%:*}"
           done
           run() { docker run --rm --cpus=2 --memory=4g --entrypoint python3 -v "$PWD:/repo" -w /repo ember3d-pil "$@"; }
-          run tools/measure/score.py out/score | sed -e 's/^A /harbour /' -e 's/^B /crossing /' -e 's/^C /map /' -e 's/^D /tram /' | tee $s/score.txt
+          # a scoring render that failed costs its score, never the pictures; a mean of fewer than four shots would mislead
+          if ls out/score/f*.png > /dev/null 2>&1; then
+            run tools/measure/score.py out/score | sed -e 's/^A /harbour /' -e 's/^B /crossing /' -e 's/^C /map /' -e 's/^D /tram /' > $s/score.txt
+          fi
+          if [ -n "$missing" ]; then
+            [ -f $s/score.txt ] && sed -i '/^mean/d' $s/score.txt
+            for v in $missing; do echo "$v MISSING: its scoring render failed, see the score job"; done >> $s/score.txt
+            echo "::error::no score for$missing"
+          fi
+          cat $s/score.txt
           run tools/ci/sheet.py out/raw/views $s
           for f in out/raw/score/*.png; do
+            [ -f "$f" ] || continue
             run tools/label.py "$f" "$s/scoring-only/generated_$(basename "$f")" generated
           done
       - name: Report
