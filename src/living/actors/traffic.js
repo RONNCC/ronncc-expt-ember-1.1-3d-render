@@ -6,6 +6,7 @@
 // browser tapes hash the same.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { carGreen } from './signals.js';
+import { createWetGlass, glassClock } from './rain-glass.js';
 
 export const CAR_COUNT = 12;
 export const TRAM_ID = 'tram0';
@@ -597,8 +598,8 @@ export function createView(THREE, district, meta) {
       g.add(nd);
     }
     for (const dz of [-0.16, 0.16]) box(g, 0.03, 0.03, 0.13, std(0x0d0f11), 1.72, 1.06, dz); // vent slots
-    // windscreen glass filling the opening: feathered tint and a few raindrops.
-    // renderOrder pins the translucent stack (glass, sheen, drops) so it cannot pop.
+    // windscreen glass filling the opening: feathered tint, and rain water on it.
+    // renderOrder pins the translucent stack (glass, sheen, water) so it cannot pop.
     const wGlass = new THREE.Mesh(new THREE.PlaneGeometry(2 * winHW + 0.3, headY - cowlY + 0.3),
       new THREE.MeshBasicMaterial({ color: 0x9fc4cc, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, alphaMap: radialMask(64) }));
     wGlass.position.set(winX, (cowlY + headY) / 2, 0); wGlass.rotation.y = Math.PI / 2; wGlass.renderOrder = 1; g.add(wGlass);
@@ -609,32 +610,8 @@ export function createView(THREE, district, meta) {
         // v=0 is the top edge (flipY=true); feather it so no hard horizontal seam cuts across facades.
         alphaMap: maskTex(64, (u, v) => Math.min(1, v / 0.25) * Math.pow(1 - v, 1.4) * Math.min(1, Math.min(u, 1 - u) / 0.2)) }));
     sheen.position.set(winX - 0.002, (cowlY + headY) / 2, 0); sheen.rotation.y = Math.PI / 2; sheen.renderOrder = 2; g.add(sheen);
-    // Rain: streaks, not dots. One instanced quad, per-instance width/height/tilt, and a
-    // per-instance colour scale (an instanced material has a single opacity, so dimming
-    // stands in for it). Fixed LCG seed: varied but identical on every render.
-    const streakMask = maskTex(64, (u, v) => Math.min(1, Math.min(u, 1 - u) / 0.45) * Math.sin(Math.PI * v)); // tapered ends, soft sides
-    // Small beads clustered on four run lines where water would drain down the glass, not
-    // long bars over the zebra: the glass is ~0.86 m from the eye, so 550 px/m at 640 p and
-    // a 0.036 m cap keeps every bead under 25 px. Fixed LCG seed: identical every render.
-    const NBEAD = 16, runs = [-0.54, -0.20, 0.24, 0.58];
-    const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xe6f2f4, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, alphaMap: streakMask }), NBEAD);
-    drops.renderOrder = 3;
-    const m4 = new THREE.Matrix4(), dq = new THREE.Quaternion(), de = new THREE.Euler(), dS = new THREE.Vector3(), dCol = new THREE.Color(); let ds = 7;
-    const rnd = () => ((ds = (ds * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < NBEAD; i++) {
-      const u = rnd(), v = rnd(), w = rnd(), h = rnd(), o = rnd();
-      de.set(0, Math.PI / 2, (v - 0.5) * 0.14); dq.setFromEuler(de);
-      // Stays on the clear glass: inside the pillars and above the dash sight line (y 1.162
-      // at the glass). y snaps to five bands so beads cluster, and the dim scale rises with
-      // height: droplets pool dark at the cowl and catch light higher up.
-      const band = 1.24 + ((Math.floor(v * 5) + 0.5) / 5 + (v * 5 % 1 - 0.5) * 0.25) * 0.30;
-      m4.makeRotationFromQuaternion(dq).scale(dS.set(0.004 + w * 0.004, (0.012 + h * 0.020) * (0.6 + 0.4 * v), 1))
-        .setPosition(winX - 0.004, band, runs[i % runs.length] + (u - 0.5) * 0.05);
-      drops.setMatrixAt(i, m4);
-      drops.setColorAt(i, dCol.setScalar((0.35 + 0.65 * v) * (0.8 + o * 0.2)));
-    }
-    g.add(drops);
+    const drops = createWetGlass(THREE, { w: 2 * winHW, h: headY - cowlY, seed: 7, lean: 0, density: 70 });
+    drops.position.set(winX - 0.004, (cowlY + headY) / 2, 0); drops.rotation.y = Math.PI / 2; g.add(drops);
     // One group for the whole driver-POV cockpit. The eye sits at the top of the glass
     // cabin and ahead of it, so the frame has to stand over the bonnet; gathered here it
     // is hidden whenever the camera is outside this car (see apply), and exterior shots
@@ -869,22 +846,6 @@ export function createView(THREE, district, meta) {
     })();
     const saloonMats = [0.8, 0.68, 0.92].map((i) => new THREE.MeshBasicMaterial({ map: saloonTex, color: new THREE.Color(i, i, i) }));
     const L = TRAM.len, W = TRAM.wid;
-    // rain on the upper glass: one sparse tile (0.8 m square) of streaks ending in a drop, plus specks
-    const rainMat = (() => {
-      const N = 256, data = new Uint8Array(N * N * 4);
-      let s = 99; const r = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
-      const dot = (x, y, a) => data.set([220, 236, 242, a], ((y % N) * N + (x % N)) * 4);
-      for (let i = 0; i < 45; i++) {
-        const x = Math.floor(r() * N), y = Math.floor(r() * N), len = 6 + Math.floor(r() * 26);
-        for (let k = 2; k < len; k++) dot(x + (k > len / 2 ? 1 : 0), y + k, Math.round(150 * (1 - k / len)) + 30);
-        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) dot(x + dx, y + dy, 230);
-      }
-      for (let i = 0; i < 160; i++) dot(Math.floor(r() * N), Math.floor(r() * N), 170);
-      const map = new THREE.DataTexture(data, N, N);
-      Object.assign(map, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
-      map.repeat.x = (L - 0.24) / 0.8;
-      return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
-    })();
     // Bevelled double-decker body: rounded corner pillars, arched barrel roof, moldings, framed windows.
     box(g, L - 0.12, 0.18, W - 0.08, darkTrim, 0, 0.95, 0);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -904,7 +865,7 @@ export function createView(THREE, district, meta) {
       for (const [y, h] of [[2.05, 0.8], [3.35, 0.8]]) {
         const upper = y > 2.7; // real see-through room (the opening_tram camera sits in it): no fake panels
         const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), tGlass); p.position.set(0, y, sd * (W / 2 + 0.01)); if (sd < 0) p.rotation.y = Math.PI; g.add(p);
-        if (upper) { const wet = new THREE.Mesh(p.geometry, rainMat); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
+        if (upper) { const wet = createWetGlass(THREE, { w: L - 0.24, h, seed: 20 + sd, lean: -0.2 * sd }); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
         // recessed dark window sill/lintel + horizontal hopper transom bar
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y - h / 2 - 0.01, sd * (W / 2 + 0.025));
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y + h / 2 + 0.01, sd * (W / 2 + 0.025));
@@ -1128,6 +1089,7 @@ export function createView(THREE, district, meta) {
     group,
     ready: modelsReady,
     apply(stateMap, t = 0, cam = null) {
+      glassClock.t.value = t; glassClock.wet.value = stateMap.get('weather')?.a[1] ?? 1;
       for (const [id, st] of stateMap) {
         const kind = (meta && meta.actors && meta.actors[id] && meta.actors[id].kind) || st.kind;
         if (kind !== 'car' && kind !== 'tram') continue;
