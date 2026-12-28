@@ -25,7 +25,7 @@ export const SIM = {
   tension: 0.072, weight: 9810, viscosity: 1e-3, // N/m, N/m3, Pa s
   drag: 1 / 260, top: 0.22, kinetic: 0.72,     // speed per (force / viscosity x radius); m/s; pinning of a drop on the move against one at rest
   rain: 1.05e3, size: [1e-3, 4.5e-3], carried: 3e-3, // 1/m, m: raindrop diameters; those much smaller than `carried` follow the air
-  dry: 1.4e-8, least: 0.9e-3,                 // m2/s, m: too small to see
+  dry: 1.4e-8, least: 0.9e-3, fine: 1.6e-3,   // m2/s, m: too small to see; and on a pane with few, soft drops
   run: [0.018, 0.06], recede: 0.0003,          // m: how long a run holds together; m/s: how quickly it dries up behind a drop that has stopped
 };
 export const SEG = 11; // numbers per piece: drop, start, length (10 ms), x, y, dx, dy (0.1 mm), radius at start and end (0.01 mm), run (0.1 mm), its change (0.1 mm/s)
@@ -33,7 +33,7 @@ export const CAP = (() => { const c = cosd(SIM.contact), s = Math.sqrt(1 - c * c
 export const HANG = Math.sqrt(SIM.tension * 2 * (cosd(SIM.receding) - cosd(SIM.advancing)) / (SIM.weight * CAP)); // m: a cap wider than this slides on average glass
 
 // lean: slope of the smears (rain-glass.js); the air drags the runs back by 0.45 of it. density: drops that stand on a square metre, about.
-export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM.least) {
+export function simulateGlass(seed, w, h, lean = 0.2, density = 170, fine = false) {
   const S = SIM, r = rng(seed), n = Math.max(1, Math.round(w / S.tile)), W = w / n, end = S.loop + S.fade, back = 0.45 * Math.abs(lean);
   const X = [], Y = [], A2 = [], T = [], VX = [], V = [], RUN = [], KEEP = [], ROW = [], next = [], cell = [], live = [], moving = [], seg = [];
   const book = { landed: 0, film: 0, dried: 0, left: 0, held: 0, merges: 0, runs: 0 }; // m3 of water, and counts
@@ -45,7 +45,7 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM
       return (v[j * nx + i0] * (1 - a) + v[j * nx + i1] * a) * (1 - b) + (v[(j + 1) * nx + i0] * (1 - a) + v[(j + 1) * nx + i1] * a) * b;
     };
   };
-  const fine = least < S.least, greasy = lattice(fine ? 0.08 : 0.05, r), gust = lattice(0.5, r), dirt = lattice(0.006, () => 0.62 + 0.9 * r() ** 1.5);
+  const least = fine ? S.fine : S.least, greasy = lattice(fine ? 0.08 : 0.05, r), gust = lattice(0.5, r), dirt = lattice(0.006, () => 0.62 + 0.9 * r() ** 1.5);
   const nx = Math.ceil(W / 0.009), ny = Math.ceil(h / 0.009), head = new Int32Array(nx * ny).fill(-1);
   const at = (x, y) => Math.max(0, Math.min(ny - 1, Math.floor((y / h + 0.5) * ny))) * nx + Math.floor(((x / W % 1) + 1) % 1 * nx) % nx;
   const link = (i) => { const c = cell[i] = at(X[i], Y[i]); next[i] = head[c]; head[c] = i; };
@@ -94,20 +94,20 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM
     link(i); open(i, t); wake(touch(i, t, 0.92), t);
   };
   const land = (t, age) => {
-    let D; do D = S.size[0] - Math.log(1 - r()) / S.rain; while (D > S.size[1] || r() > D * D / (D * D + S.carried ** 2));
+    let D; do D = (fine ? 2 * S.size[0] : S.size[0]) - Math.log(1 - r()) / S.rain; while (D > S.size[1] || r() > D * D / (D * D + S.carried ** 2));
     const x = r() * W, y = (r() - 0.5) * (h - 0.01), vol = Math.PI / 6 * D ** 3, wet = greasy(x, y), hit = 0.4 + 1.2 * gust(x, y);
     const a = Math.sqrt(Math.max(0, (vol / CAP) ** (2 / 3) - S.dry * age));
     if (a < least || r() * 1.6 > hit) return;
     book.landed += CAP * a ** 3;
-    if (wet < (fine ? 0.57 : 0.51) + 0.14 * (r() - 0.5)) { book.film += CAP * a ** 3; return; }
+    if (wet < (fine ? 0.55 : 0.51) + 0.14 * (r() - 0.5)) { book.film += CAP * a ** 3; return; }
     let rest = CAP * a ** 3;
-    if (D > 1.3e-3) for (let k = Math.floor(1 + 4 * r() ** 2); k > 0; k--) { // splash
+    if (D > 1.3e-3 && !fine) for (let k = Math.floor(1 + 4 * r() ** 2); k > 0; k--) { // splash
       const b = a * (0.24 + 0.2 * r()), q = 6.283 * r(), far = a * (2.5 + 12 * r() ** 2), yy = y + far * Math.sin(q);
       if (b < least || Math.abs(yy) > h / 2 - 0.004) continue;
       rest -= CAP * b ** 3; add(x + far * Math.cos(q) + back * far, yy, b, t);
     }
     // a drop that strikes an upright pane slides a little before its edge holds, and leaves a trickle above it
-    add(x, y, (rest / CAP) ** (1 / 3), t, fine && r() < 0.7 ? 0.005 + 0.04 * r() ** 2 : 0);
+    add(x, y, (rest / CAP) ** (1 / 3), t, fine && r() < 0.85 ? 0.008 + 0.026 * r() ** 1.5 : 0);
   };
   const rate = density * W * h * 0.022; // tries a second: a drop stands about 40 s, and most tries miss
   for (let i = Math.round(rate * 60); i > 0; i--) land(-S.warm, 110 * r() ** 1.5);
@@ -127,7 +127,7 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM
       if (Y[i] < -h / 2) { const v = CAP * A2[i] ** 1.5; V[i] = 1e-9; remove(i, t); book.left += v; continue; }
       // the far end of the run breaks up: Rayleigh and Plateau's nine radii of thread to a bead; most of them run on into the film
       const b = a * (0.2 + 0.2 * Math.min(1, V[i] / 0.12)) * (0.8 + 0.5 * r()), yy = Y[i] + RUN[i];
-      if (RUN[i] >= KEEP[i] && b > least && r() < s / (24 * b)) {
+      if (RUN[i] >= KEEP[i] && b > least && r() < s / ((fine ? 90 : 24) * b)) {
         close(i, t); A2[i] = (A2[i] ** 1.5 - b ** 3) ** (2 / 3); open(i, t);
         if (yy < h / 2 - 0.004) add(X[i] + f * RUN[i] + (r() - 0.5) * 0.003, yy, b, t); else book.left += CAP * b ** 3;
       }
