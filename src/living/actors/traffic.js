@@ -815,7 +815,7 @@ export function createView(THREE, district, meta) {
     const cap = add(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), std(0x50555c, { roughness: 1, metalness: 0 }), HC.x - 0.004, HC.y + 0.002, 0, RAD.x * 1.04, RAD.y * 1.04, RAD.z * 1.05);
     cap.rotation.z = 0.5;
     // strands: roots over the scalp, combed from the parting down and back, ends lifting off at jaw and nape
-    const shades = [0x454e5c, 0x586272, 0x6c7788, 0x84909f, 0xa3afbc].map((c) => std(c, { roughness: 0.6, metalness: 0.08, side: THREE.DoubleSide }));
+    const shades = [0x2a3342, 0x404c5e, 0x586678, 0x768498, 0xa4b2c6].map((c) => std(c, { roughness: 0.48, metalness: 0.1, side: THREE.DoubleSide }));
     const buf = shades.map(() => ({ pos: [], idx: [] }));
     const v = (x, y, z) => new THREE.Vector3(x, y, z);
     const surf = (p, lift) => { // push p to the ellipsoid shell at HC, `lift` metres out
@@ -823,58 +823,62 @@ export function createView(THREE, district, meta) {
       const n = v(d.x / RAD.x, d.y / RAD.y, d.z / RAD.z).normalize();
       return { p: v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z).addScaledVector(n, lift), n };
     };
-    const tube = (pts, rad, b) => {
+    // one flat ribbon per strand (2 triangles a segment), turned to face out of the head and tapered to the tip
+    const ribbon = (pts, nrm, w, b) => {
       const base = b.pos.length / 3;
       for (let i = 0; i < pts.length; i++) {
         const t = v(0, 0, 0).subVectors(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize();
-        const a = v(0, 1, 0).cross(t); if (a.lengthSq() < 1e-6) a.set(1, 0, 0); a.normalize();
-        const c = v(0, 0, 0).crossVectors(t, a);
-        const rr = rad * (1 - 0.75 * (i / (pts.length - 1)) ** 2);
-        for (let k = 0; k < 3; k++) {
-          const an = (k / 3) * Math.PI * 2;
-          b.pos.push(pts[i].x + (a.x * Math.cos(an) + c.x * Math.sin(an)) * rr, pts[i].y + (a.y * Math.cos(an) + c.y * Math.sin(an)) * rr, pts[i].z + (a.z * Math.cos(an) + c.z * Math.sin(an)) * rr);
-        }
+        const a = v(0, 0, 0).crossVectors(nrm[i], t).normalize();
+        const h = 0.5 * w * (1 - 0.85 * (i / (pts.length - 1)) ** 2);
+        b.pos.push(pts[i].x + a.x * h, pts[i].y + a.y * h, pts[i].z + a.z * h, pts[i].x - a.x * h, pts[i].y - a.y * h, pts[i].z - a.z * h);
       }
-      for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 3; k++) {
-        const p0 = base + i * 3 + k, p1 = base + i * 3 + ((k + 1) % 3);
-        b.idx.push(p0, p1, p0 + 3, p1, p1 + 3, p0 + 3);
-      }
+      for (let i = 0; i < pts.length - 1; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
     };
-    // locks give clumped, combed structure: each strand follows its lock's phase, shade and lift
+    // Groom: flow from a whorl at the back of the crown, swept back then down, ends turning in at jaw and nape.
+    // Locks give clumps: strands of one lock share its flow, shade and lift and draw together toward the tips.
+    const WHORL = v(-0.35, 1, -0.15).normalize();
     const locks = [];
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 170; i++) {
       let d;
       do { d = v(r() * 2 - 1, r() * 1.55 - 0.55, r() * 2 - 1).normalize(); } while ((d.x > 0.3 && d.y < 0.62) || d.y < -0.42);
-      locks.push({ d, shade: Math.min(4, Math.max(0, Math.floor(1 + r() * 3 + (d.y > 0.5 ? 0.8 : 0) + (r() < 0.12 ? 1.5 : 0) - (r() < 0.15 ? 1.5 : 0)))), lift: 0.004 + r() * 0.014, wave: r() * 6.28, sweep: 0.45 + r() * 0.55 });
+      const high = d.y > 0.55 ? 1.1 : d.y < -0.2 ? -1.8 : d.y < 0.12 ? -1 : 0;
+      locks.push({ d, shade: Math.min(4, Math.max(0, Math.floor(1.1 + r() * 2.2 + high + (r() < 0.1 ? 1.5 : 0)))), lift: 0.005 + r() * 0.013, wave: r() * 6.28, sweep: 0.55 + r() * 0.5, swirl: (r() - 0.5) * 0.5 });
     }
-    for (const L0 of locks) for (let j = 0; j < 36; j++) {
-      const jit = v(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.3);
-      const d = L0.d.clone().add(jit).normalize();
-      if ((d.x > 0.38 && d.y < 0.6) || d.y < -0.45) continue;
-      let p = v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z);
-      const lift = L0.lift * (0.5 + r()), len = 0.085 + r() * 0.07, seg = 10, end = 0.47 + r() * 0.045;
-      const pts = [];
-      const dir = v(0, 0, 0);
-      for (let i = 0; i <= seg; i++) {
-        const u = i / seg;
-        const q = surf(p, 0.001 + lift * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.62) + (u > 0.75 ? (u - 0.75) * 0.03 * r() : 0));
-        const wob = Math.sin(u * 9 + L0.wave) * 0.0022 * u;
-        pts.push(q.p.clone().add(v(wob * q.n.z, 0, -wob * q.n.x)));
-        // comb direction: down and back, away from the parting on her right
-        dir.set(-L0.sweep, -0.75 - u * 0.7, (p.z - HC.z > 0.028 ? 0.7 : -0.22));
-        dir.addScaledVector(q.n, -dir.dot(q.n)).normalize();
-        p = p.clone().addScaledVector(dir, len / seg);
-        if (p.y < end) break;
+    const flow = (p, n, L, u) => { // comb direction at p
+      const fromWhorl = v((p.x - HC.x) / RAD.x, (p.y - HC.y) / RAD.y, (p.z - HC.z) / RAD.z).normalize().sub(WHORL);
+      const dir = v(-L.sweep * (1 - 0.55 * u), -0.35 - 1.25 * u, (p.z - HC.z > 0.028 ? 0.55 : -0.2) + L.swirl * (1 - u))
+        .addScaledVector(fromWhorl, 0.5 * Math.max(0, 1 - 1.6 * u));
+      return dir.addScaledVector(n, -dir.dot(n)).normalize();
+    };
+    for (const L0 of locks) {
+      for (let j = 0; j < 70; j++) {
+        const jit = v(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.34);
+        const d = L0.d.clone().add(jit).normalize();
+        if ((d.x > 0.38 && d.y < 0.6) || d.y < -0.45) continue;
+        let p = v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z);
+        const pull = jit.clone().multiplyScalar(-0.03); // toward the lock's spine
+        const lift = L0.lift * (0.45 + 0.8 * r()), len = 0.08 + r() * 0.075, seg = 10, end = 0.465 + r() * 0.04;
+        const pts = [], nrm = [];
+        for (let i = 0; i <= seg; i++) {
+          const u = i / seg;
+          const q = surf(p, 0.0008 + lift * Math.sin(Math.PI * Math.min(0.94, 0.12 + u * 0.82)));
+          const wob = Math.sin(u * 7 + L0.wave) * 0.0026 * u;
+          pts.push(q.p.clone().addScaledVector(pull, u).add(v(wob * q.n.z, 0, -wob * q.n.x)));
+          nrm.push(q.n);
+          p = p.clone().addScaledVector(flow(p, q.n, L0, u), len / seg);
+          if (p.y < end) break;
+        }
+        if (pts.length > 2) ribbon(pts, nrm, 0.00115, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.18 ? 1 : r() < 0.2 ? -1 : 0)))]);
       }
-      if (pts.length > 2) tube(pts, 0.00095, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.2 ? 1 : r() < 0.25 ? -1 : 0)))]);
     }
-    // fly-aways around the crown and nape catch the rim light
-    for (let j = 0; j < 140; j++) {
+    // a few short fly-aways along the outline catch the light
+    for (let j = 0; j < 260; j++) {
       const d = v(r() * 1.4 - 1, r() * 1.3 - 0.3, r() * 2 - 1).normalize();
-      let p = surf(v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z), 0.012).p;
-      const vel = v(d.x * 0.5 - 0.5, d.y * 0.5 - 0.5, d.z * 0.5), pts = [p.clone()];
-      for (let i = 0; i < 5; i++) { vel.y -= 0.18; p = p.clone().addScaledVector(vel.clone().normalize(), 0.008); pts.push(p); }
-      tube(pts, 0.00042, buf[2 + Math.floor(r() * 3)]);
+      const q = surf(v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z), 0.012);
+      let p = q.p;
+      const vel = flow(p, q.n, locks[j % locks.length], r() * 0.6).addScaledVector(q.n, 0.35), pts = [p.clone()], nrm = [q.n];
+      for (let i = 0; i < 4; i++) { vel.y -= 0.12; p = p.clone().addScaledVector(vel.clone().normalize(), 0.0065); pts.push(p); nrm.push(q.n); }
+      ribbon(pts, nrm, 0.0006, buf[2 + Math.floor(r() * 3)]);
     }
     buf.forEach((b, i) => {
       const geo = new THREE.BufferGeometry();

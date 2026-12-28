@@ -1,1 +1,9 @@
-{"exposure": 1.2}
+{
+  "exposure": 1.25,
+  "fog": null,
+  "atmosphere": {
+    "mist": {"density": 0.03, "air": [0.022, 0.044, 0.058], "bank": 0.0, "shafts": 0.55},
+    "clamp": 0.35,
+    "glow": {"threshold": 0.45, "size": 8, "mix": -0.15}
+  }
+}
