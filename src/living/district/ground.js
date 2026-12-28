@@ -140,7 +140,7 @@ function wetPatch(mat, wet, walkTone = 1.6, stone = false) {
   vec3 gA = texture2D(uGroundMacro, vGroundXZ / 21.0).rgb;
   vec3 gB = texture2D(uGroundMacro, vGroundXZ.yx / 6.7 + 0.37).rgb;
 ${WALKING ? `  vec2 gPool = puddle(vGroundXZ, ${wet[0].toFixed(3)}); float gWater = gPool.x;` : `  float gWater = smoothstep(${(wet[0] - wet[1]).toFixed(3)}, ${(wet[0] + wet[1]).toFixed(3)}, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * ${wet[2].toFixed(2)};`}
-  diffuseColor.rgb *= ${WALKING ? '(0.80 + 0.36 * gB.g) * (0.86 + 0.24 * gA.g) * mix(0.82, 0.70, gPool.y) * (1.0 - 0.12 * gWater)' : '(0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater)'} * ${(WALKING ? walkTone : 1.6).toFixed(2)};${WALKING && stone ? ' diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.88, 0.74, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55));' : ''}`) // 1.6: the tiles average about 0.6
+  diffuseColor.rgb *= ${WALKING ? '(0.80 + 0.36 * gB.g) * (0.86 + 0.24 * gA.g) * mix(0.64, 0.55, gPool.y) * (1.0 - 0.12 * gWater)' : '(0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater)'} * ${(WALKING ? walkTone : 1.6).toFixed(2)};${WALKING && stone ? ' diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.88, 0.74, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55));' : ''}`) // 1.6: the tiles average about 0.6
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b)' + (WALKING ? ' * mix(1.2, 1.0, gPool.y), 0.32' : ', 0.05') + ', gWater);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, ' + (WALKING ? '0.80' : '0.94') + ' * gWater));');
   };
@@ -185,7 +185,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const M = {
     asphalt: std('asphalt', 0x4a545e, { roughness: 0.6 }),
     patch: std('asphalt.patch', WALKING ? 0x424b53 : 0x3a4249, { roughness: 0.6, ...flat }),
-    tar: std('asphalt.tar', WALKING ? 0x23282c : 0x14171a, { roughness: WALKING ? 0.4 : 0.22, ...flat, polygonOffsetFactor: -5 }),
+    tar: std('asphalt.tar', WALKING ? 0x15181b : 0x14171a, { roughness: WALKING ? 0.95 : 0.22, ...flat, polygonOffsetFactor: -5 }),
     gutter: std('gutter', 0x6a6e6c, { roughness: 0.6, ...flat }),
     sidewalk: std('sidewalk', 0x8d908b), plaza: std('plaza', 0x978d7e),
     tactile: std('tactile', 0xb08a34, { roughness: 0.6 }),
