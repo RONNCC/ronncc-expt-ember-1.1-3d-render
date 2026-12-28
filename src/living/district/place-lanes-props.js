@@ -4,7 +4,6 @@ import { WALKING } from './walking.js';
 import { sittingCat } from './animals-walk.js';
 import { PICS } from './place-lanes-kit.js';
 import { garment } from './washing-walk.js';
-import { WALKING } from './walking.js';
 
 const PI = Math.PI;
 export function makeProps(K) {
