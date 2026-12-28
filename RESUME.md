@@ -213,6 +213,7 @@ frames and adds the sound of `tools/sound/sound.py`. It needs no branch of its o
 ```sh
 id=$(tools/ci/film.sh film)             # all of it, frames 0-599, from main; or one shot: harbour, crossing, map or tram
 tools/ci/film.sh tram@590-592 climb/x   # a few frames, from another branch
+tools/ci/film.sh harbour main 640x320  # small and quick, to look at movement
 tools/ci/fetch.sh --film $id            # exit 3 = still going
 ```
 
