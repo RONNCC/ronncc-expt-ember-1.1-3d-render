@@ -8,6 +8,8 @@ colours are made here. Every vertex carries: colour (sRGB bytes), uv.x = surface
 (0 none, 0.5 trousers or skirt, 1 main garment), a second uv for hair cards
 (hair.py) and, per extra face of a look, the shift of the vertex to that face (_F1, _F2: 0.1 mm).
 Clothes hang by Blender's cloth simulation on the body (geo.drape), are then thinned out and keep the fine normals.
+The film uses a second pack of the same people, src/living/assets/people-film.glb: same script, same simulation, thinned out
+four times less (PEOPLE_FINE=4). Only tools/local/export.mjs and src/living/export-gltf.mjs read it; the page never does.
 """
 import json
 import os
@@ -27,6 +29,7 @@ from body import BONES, NAMES, Base, Body, J  # noqa: E402
 COMMIT = "a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
 KIND = dict(skin=0, eye=1, hair=2, cloth=3, knit=4, denim=5, shiny=6, leather=7, sole=8, metal=9, quilt=10, lining=11, tights=12)
 ss, unit = G.smoothstep, G.unit
+FINE = float(os.environ.get("PEOPLE_FINE", 1))  # triangle targets of the near figures: 1 for the browser, 4 for the film's pack
 WHITE = (0.92, 0.92, 0.92)
 
 
@@ -50,6 +53,7 @@ class Person:
             W = w
         elif W is None:
             W = self.B.near.take(V, self.B.W)
+        near = near and int(near * FINE)
         if near and len(T) > near:
             t = G.Near(V)
             V2, T2 = G.decimate(V, T, near, keep)
@@ -276,7 +280,13 @@ class Person:
         self.shellW = (G.Near(V), W)
         self.worn = self.worn + [(V, T)]
         kd = np.where(lin > 0.5, KIND["lining"], KIND[kind]).astype(float)
-        return self.add(V, T, c, kd, tint, W, near)
+        return self.add(V, T, c, kd, tint, W, near, keep=self.edges(V, T, lin))
+
+    def edges(self, V, T, lin):
+        """Hems keep their points when the cloth is thinned out, or they look chewed."""
+        k = np.where(lin > 0, 0.8, 0.0)
+        k[np.unique(T[(lin[T] > 0).any(1)])] = 0.8
+        return k
 
     def onshell(self, V):
         return self.shellW[0].take(np.asarray(V, float), self.shellW[1], 4)

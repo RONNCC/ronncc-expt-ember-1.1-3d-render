@@ -160,7 +160,7 @@ def hem(V, T, thick=0.005, depth=0.018):
     for a, b in border:
         link.setdefault(a, []).append(b)
         link.setdefault(b, []).append(a)
-    for _ in range(6):  # an even edge
+    for _ in range(30):  # an even edge: the cut left points at uneven steps and the simulation shook them
         new = {i: V[i] * 0.4 + np.mean([V[j] for j in q], axis=0) * 0.6 for i, q in link.items() if len(q) == 2}
         for i, p in new.items():
             V[i] = p

@@ -7,6 +7,7 @@ with distance, which keeps the picture clean at 4 samples.
 """
 import bpy
 import look
+import look_hair
 
 # kind: roughness, specular, subsurface | wrinkles, weave, strands | sheen, coat, wetness
 KINDS = [
@@ -210,4 +211,7 @@ def apply(cfg, scene):
             rep["people"] += people(mat)
         elif mat.name.startswith("ped_umbrella") and "frame" not in mat.name:
             rep["umbrellas"] += umbrella(mat)
+    if rep["people"]:  # strands instead of cards for whoever comes near (look_hair.py)
+        a, b = cfg.get("frame0", scene.frame_current), cfg.get("frame1", scene.frame_current)
+        rep["hair"] = look_hair.apply(scene, sorted({round(a + (b - a) * i / 8) for i in range(9)}), next(m for m in bpy.data.materials if m.name.split(".")[0] == "people"))
     return rep if any(rep.values()) else None
