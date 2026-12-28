@@ -519,12 +519,12 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     tl = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", tx, tx), m("MULTIPLY", ty, ty))), 1.0)
     rx, ry = m("SUBTRACT", p.outputs["X"], a.outputs["X"]), m("SUBTRACT", p.outputs["Y"], a.outputs["Y"])
     toward = m("DIVIDE", m("ADD", m("MULTIPLY", rx, tx), m("MULTIPLY", ry, ty)), tl)          # metres toward the eye
-    along = m("ADD", m("MULTIPLY", rx, h.outputs["X"]), m("MULTIPLY", ry, h.outputs["Y"]))   # metres along the hull
-    near = m("MULTIPLY", N.ramp(toward, 3.0, 8.0), m("SUBTRACT", 1.0, N.ramp(toward, 10.0, 34.0)))
-    across = m("SUBTRACT", 1.0, N.ramp(m("ABSOLUTE", along), 9.0, 19.0))
-    amp = m("MULTIPLY", m("MULTIPLY", near, across), N.ramp(facets, 0.40, 0.68))
+    aside = m("DIVIDE", m("SUBTRACT", m("MULTIPLY", ry, tx), m("MULTIPLY", rx, ty)), tl)     # metres left or right of her as seen
+    near = m("MULTIPLY", N.ramp(toward, 3.0, 9.0), m("SUBTRACT", 1.0, m("MULTIPLY", N.ramp(toward, 12.0, 52.0), 0.95)))
+    across = m("SUBTRACT", 1.0, N.ramp(m("ABSOLUTE", aside), 7.0, 17.0))
+    amp = m("MULTIPLY", m("MULTIPLY", near, across), N.ramp(facets, 0.38, 0.66))
     sc = N.new("ShaderNodeVectorMath", operation="SCALE")
-    sc.inputs[0].default_value = (0.11, 0.095, 0.07)
+    sc.inputs[0].default_value = (0.185, 0.18, 0.115)
     N.feed(sc.inputs["Scale"], amp)
     return sc.outputs[0], a, h
 
