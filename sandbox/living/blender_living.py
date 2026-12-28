@@ -32,6 +32,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.environ.get("LEGACY_DIR", os.path.join(HERE, "..", "blender")))
 import bpy  # noqa: E402
+import mathutils  # noqa: E402
 
 import setup_scene  # noqa: E402
 
@@ -480,6 +481,22 @@ def light_halos(scene, g):
     return g
 
 
+def warm_lamps(cfg, scene):
+    """Sodium light from real places beside the road (shop fronts, lamp posts): area lights listed per shot as
+    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b]}]
+    in Blender coordinates (x east, y north, z up)."""
+    for i, spec in enumerate(cfg.get("warmLamps") or []):
+        light = bpy.data.lights.new("warm.%d" % i, "AREA")
+        light.shape = "RECTANGLE"
+        light.size, light.size_y = spec["size"]
+        light.energy, light.color = spec["power"], spec["color"]
+        ob = bpy.data.objects.new(light.name, light)
+        ob.location = spec["pos"]
+        ob.rotation_euler = (mathutils.Vector(spec["aim"]) - ob.location).to_track_quat("-Z", "Y").to_euler()
+        scene.collection.objects.link(ob)
+    return len(cfg.get("warmLamps") or [])
+
+
 def wet_road():
     """Rain on the carriageway: standing water in patches, ripple bumps, worn and mottled paint."""
     for mat in bpy.data.materials:
@@ -603,6 +620,7 @@ def main():
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
     wet_road()
+    rep["warmLamps"] = warm_lamps(cfg, scene)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
     if bad:
