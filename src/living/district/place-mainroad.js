@@ -47,15 +47,37 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const K = makeKit(THREE, seed + 77), P = makeProps(K), { M, C, rnd } = K;
   const N = (x, fn) => K.frame(x, 22.14, 0, fn), S = (x, fn) => K.frame(x, 41.86, PI, fn); // north: +x east; south: +x west
   const IRON = 0x24292c, GREEN = 0x2c5446;
+  // wet ground takes many of these on top of each other: keep each one low, or the paving turns white
+  const streak = K.streak, pool = K.pool; K.streak = (x, y, z, c, w = 0.4, a = 0.6) => streak(x, y, z, c, w, a * 0.5); K.pool = (x, y, z, w, h, c, a = 0.25, ry = 0, rx = -PI / 2) => pool(x, y, z, w, h, c, a * (rx ? 0.5 : 0.8), ry, rx);
   const V = (h, k) => C(h).multiplyScalar(k);
   const flat = (id, draw, px, py, x, y, z, w, h, ry = 0, rx = -PI / 2) => { const uv = K.atlas.cell(id, px, py, draw); K.plane(M.paint, uv ? 0xffffff : 0xc8c0a8, x, y, z, w, h, ry, rx, uv); }; // picture lying down
   const drips = (x0, x1) => { for (let x = x0; x < x1; x += 0.7 + rnd() * 0.9) K.drip(x, 2.84, 1.24); };
 
+  // turned things (profile of [radius, height]) and round fruit, finer than the kit's own cylinders and beads
+  const turn = (mat, c, x, y, z, prof, seg = 18) => { for (let j = 0; j + 1 < prof.length; j++) { const [r0, y0] = prof[j], [r1, y1] = prof[j + 1]; for (let i = 0; i < seg; i++) { const a = i / seg * PI * 2, b = (i + 1) / seg * PI * 2, f = (r, t, h) => [x + Math.sin(t) * r, y + h, z + Math.cos(t) * r]; if (r0 > 1e-3) K.quad(mat, c, f(r0, a, y0), f(r0, b, y0), f(r1, b, y1), f(r1, a, y1)); else K.quad(mat, c, f(r1, b, y1), f(r1, a, y1), f(r0, a, y0), f(r0, a, y0)); } } };
+  const fruit = (c, x, y, z, r, ry = r) => K.cyl(M.matte, c, x, y, z, r, ry * 2, 0, 0, 'ball');
+  const basket = (x, y, z, r = 0.24, h = 0.28, c = 0xa08856) => { turn(M.matte, c, x, y, z, [[r * 0.78, 0], [r * 0.95, h * 0.55], [r, h * 0.93], [r * 1.06, h * 0.95], [r * 1.06, h], [r * 0.94, h], [r * 0.86, h * 0.35], [0.0001, h * 0.35]]); for (const k of [0.25, 0.5, 0.75]) turn(M.matte, V(c, 0.7), x, y + h * k, z, [[r * (0.8 + k * 0.22), 0], [r * (0.8 + k * 0.23), 0.012]]); };
+  const lantern = (x, y, z, c, r = 0.18) => {
+    const pr = []; for (let i = 0; i <= 9; i++) { const a = -1.15 + i * 2.3 / 9; pr.push([Math.cos(a) * r, Math.sin(a) * r * 0.9]); } for (let i = 0; i < 9; i++) turn(M.glow, V(c, 0.55 + 0.5 * Math.sin((i + 0.5) / 9 * PI)), x, y, z, [pr[i], pr[i + 1]], 20);
+    for (const e of [-1, 1]) turn(M.matte, 0x2a1810, x, y + e * r * 0.84 - 0.02, z, [[0.0001, 0], [r * 0.45, 0], [r * 0.45, 0.045], [0.0001, 0.045]], 12); K.rod(M.matte, 0x14100c, [x, y + r * 0.85, z], [x, y + r * 0.85 + 0.35, z], 0.006); for (let i = 0; i < 4; i++) K.rod(M.matte, 0xa8602c, [x + (i - 1.5) * 0.008, y - r * 0.85, z], [x + (i - 1.5) * 0.013, y - r * 0.85 - 0.17, z], 0.004);
+    K.lamp(x, y, z, c, 0.45, 3.6); K.halo(x, y, z, r * 6, c, 0.18); K.streak(x, y, z, c, r * 1.5, 0.4);
+  };
+  const bulb = (x, y, z, { i = 1, range = 4.6, halo = 0.7, shade = 0 } = {}) => { // a bulb in a proper enamel shade
+    K.cyl(M.glow, C(0xffd090).multiplyScalar(2), x, y, z, 0.042, 0.1, 0, 0, 'ball'); K.cyl(M.matte, 0x14100c, x, y + 0.075, z, 0.02, 0.06, 0, 0, 'tube');
+    if (shade) { turn(M.metal, shade, x, y + 0.02, z, [[0.2, 0], [0.13, 0.09], [0.045, 0.14], [0.03, 0.2]], 18); turn(M.glow, C(0xffc880).multiplyScalar(0.9), x, y + 0.018, z, [[0.045, 0.13], [0.12, 0.085], [0.19, 0.0]], 18); }
+    K.lamp(x, y, z, WARM, i, range); K.halo(x, y, z, halo, WARM, 0.34); K.streak(x, y, z, WARM, 0.2, 0.7);
+  };
+  const plant = (x, z, h = 0.7, leaf = 0x4a7a4c, pot = 0x7c4a34) => { // long leaves bending over the rim of a glazed pot
+    const r = h * 0.24, ph = h * 0.42; turn(M.metal, pot, x, 0, z, [[r * 0.7, 0], [r * 0.98, ph * 0.7], [r, ph * 0.9], [r * 1.12, ph * 0.92], [r * 1.12, ph], [r * 0.9, ph]], 16); turn(M.matte, 0x241a12, x, 0, z, [[r * 0.92, ph * 0.94], [0.0001, ph * 0.95]], 12);
+    for (let i = 0; i < 13; i++) { const a = i * 2.4 + rnd() * 0.5, out = h * (0.2 + rnd() * 0.34), up = h * (0.45 + rnd() * 0.45), c = V(leaf, 0.65 + rnd() * 0.6), sx = Math.cos(a), sz = Math.sin(a), at = (u, e) => { const w = 0.045 * h * 1.5 * Math.sin(PI * Math.min(1, u * 0.85 + 0.15)) * e; return [x + sx * out * u * u + -sz * w, ph + up * (u * 1.5 - u * u * 0.75), z + sz * out * u * u + sx * w]; };
+      for (let k = 0; k < 4; k++) K.quad(M.cloth, c, at(k / 4, -1), at(k / 4, 1), at((k + 1) / 4, 1), at((k + 1) / 4, -1)); }
+  };
+
   // An open shop under the awning, w wide and d deep: back wall, ceiling, cheeks, a tube and warm ground in front.
   const booth = (w, d, wood, { light = WARM, i = 1.1, back = 'shelves', tone = 50, tubes = 1 } = {}) => {
     K.box(M.matte, V(wood, 0.5), 0, 1.36, 0.1, w, 2.72, 0.04);
-    const n = Math.max(1, Math.round(w / 1.8)); if (back) for (let k = 0; k < n; k++) K.pic(`mr.${back}${tone + k}`, back === 'shelves' ? PICS.shelves(tone + k) : PICS[back], 300, 260, (k - (n - 1) / 2) * (w / n), 1.62, 0.125, w / n - 0.06, 1.8, 0, { lit: false, flat: 0xa07848 });
-    for (const e of [-1, 1]) { K.box(M.matte, wood, e * w / 2, 0.5, d / 2, 0.07, 1.0, d); for (const q of [0.04, d - 0.04]) K.box(M.matte, wood, e * w / 2, 1.86, q, 0.08, 1.72, 0.08); K.box(M.matte, V(wood, 1.3), e * w / 2, 1.02, d / 2, 0.1, 0.05, d + 0.04); }
+    const n = Math.max(1, Math.round(w / 1.8)); if (back) for (let k = 0; k < n; k++) K.pic(`mr.${back}${tone + k}`, back === 'shelves' ? PICS.shelves(tone + k) : PICS[back], 300, 260, (k - (n - 1) / 2) * (w / n), 1.62, 0.125, w / n - 0.06, 1.8, 0, { lit: false, flat: 0xa07848, dim: 0.62 });
+    for (const e of [-1, 1]) { K.box(M.matte, wood, e * w / 2, 0.5, d / 2, 0.07, 1.0, d); for (const q of [0.04, d - 0.04]) K.box(M.matte, wood, e * w / 2, 1.86, q, 0.08, 1.72, 0.08); K.box(M.matte, V(wood, 1.3), e * w / 2, 1.02, d / 2, 0.1, 0.05, d + 0.04); K.box(M.matte, wood, e * w / 2, 1.9, d / 2, 0.05, 0.05, d); const q = tone + e > 60 ? 2 : 0; K.pic(`poster${q}`, PICS.poster(q), 150, 210, e * (w / 2 + 0.042), 0.55, d * 0.5, 0.5, 0.7, e * PI / 2, { lit: false, flat: 0xb09468 }); }
     K.box(M.matte, V(wood, 0.7), 0, 2.72, d / 2, w + 0.08, 0.06, d);
     K.box(M.glow, C(0xffdca8).multiplyScalar(1.5), 0, 2.655, d * 0.55, w * 0.5 * tubes, 0.04, 0.06);
     for (const u of [-0.33, 0, 0.33]) K.lamp(u * w, 2.4, d * 0.8, light, i, 4.8);
@@ -64,11 +86,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const sill = (x, w, text, o = {}) => K.sign(text, { x, y: 2.78, z: 1.12, w, h: 0.44, kind: 'box', fg: '#5a1a14', bg: '#ecd8a4', d: 0.1, light: 0.4, ...o }); // light box on the awning's edge
   // hanging neon, square to the wall and clear of the awning
   const blade = (x, text, y, h, fg) => { K.sign(text, { x, y: y + h / 2, z: 1.75, w: 0.72, h, ry: PI / 2, kind: 'neon', fg, both: true, light: 0.7 }); for (const q of [y + 0.15, y + h - 0.15]) K.rod(M.metal, IRON, [x, q, 0], [x, q, 1.4], 0.025); };
-  const steamers = (x, z, n, r = 0.27, y = 0) => { for (let i = 0; i < n; i++) { const e = (rnd() - 0.5) * 0.03, c = V(0xb89a5c, 0.8 + rnd() * 0.35); K.cyl(M.matte, c, x + e, y + 0.06 + i * 0.125, z + e, r, 0.115); K.cyl(M.matte, 0x5c4826, x + e, y + 0.12 + i * 0.125, z + e, r * 0.94, 0.02); } K.cyl(M.matte, 0xc8ac70, x, y + n * 0.125 + 0.02, z, r * 0.96, 0.03, 0, 0, 'taper'); };
+  const steamers = (x, z, n, r = 0.27, y = 0) => { // bamboo steamers: a hoop, a groove, a hoop; a woven lid on top
+    for (let i = 0; i < n; i++) { const e = (rnd() - 0.5) * 0.03, c = V(0xb0935a, 0.75 + rnd() * 0.4); turn(M.matte, c, x + e, y + i * 0.125, z + e, [[r, 0], [r, 0.06], [r * 0.955, 0.065], [r * 0.955, 0.08], [r, 0.085], [r, 0.115], [r * 0.9, 0.125]], 20); K.box(M.matte, 0x5c4826, x + e + r * Math.sin(i * 1.3), y + i * 0.125 + 0.05, z + e + r * Math.cos(i * 1.3), 0.06, 0.1, 0.012, i * 1.3); }
+    turn(M.matte, 0xc0a468, x, y + n * 0.125, z, [[r, 0], [r, 0.03], [r * 0.8, 0.055], [r * 0.3, 0.075], [0.03, 0.08], [0.03, 0.11], [0.0001, 0.11]], 20);
+  };
   const heap = (x, y, z, c, w, d, r = 0.066) => { // produce heaped in a tray, highest in the middle
     P.crate(x, y, z, w, 0.16, d);
     const nx = Math.floor((w - 0.06) / (r * 1.9)), nz = Math.floor((d - 0.06) / (r * 1.9));
-    for (let k = 0; k < 2; k++) for (let i = 0; i < nx - k; i++) for (let j = 0; j < nz - k; j++) K.ball(M.matte, V(c, 0.78 + rnd() * 0.44), x + (i - (nx - k - 1) / 2) * r * 1.9 + (rnd() - 0.5) * 0.012, y + 0.17 + k * r * 1.35, z + (j - (nz - k - 1) / 2) * r * 1.9 + (rnd() - 0.5) * 0.012, r, r * 0.92, r);
+    for (let k = 0; k < 2; k++) for (let i = 0; i < nx - k; i++) for (let j = 0; j < nz - k; j++) fruit(V(c, 0.78 + rnd() * 0.44), x + (i - (nx - k - 1) / 2) * r * 1.9 + (rnd() - 0.5) * 0.012, y + 0.17 + k * r * 1.35, z + (j - (nz - k - 1) / 2) * r * 1.9 + (rnd() - 0.5) * 0.012, r, r * 0.92);
   };
   const greens = (x, y, z, c, w, d) => { P.crate(x, y, z, w, 0.18, d); for (let i = 0; i < 7; i++) { const u = x + (i - 3) * w / 7.6, a = rnd() * 0.4 - 0.2; K.ball(M.matte, 0xd4dcc0, u, y + 0.21, z + 0.1, 0.035, 0.035, d * 0.3, a); K.ball(M.matte, V(c, 0.75 + rnd() * 0.5), u, y + 0.24, z - 0.07, 0.066, 0.07, d * 0.32, a); } };
 
@@ -77,7 +102,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.rod(M.metal, 0xc8c2ac, [2.7, 0, 3.4], [2.7, 3.0, 3.4], 0.04); K.cyl(M.metal, GREEN, 2.7, 0.3, 3.4, 0.055, 0.6); K.solid(2.7, 3.4, 0.07, 0.07, 3);
     K.box(M.metal, 0x16241f, 2.7, 2.56, 3.02, 0.05, 0.9, 0.62); for (const e of [-1, 1]) K.pic('mr.bus', ART.bus, 180, 260, 2.7 + e * 0.028, 2.56, 3.02, 0.58, 0.86, e * PI / 2, { dim: 0.75, flat: 0xb0a888 });
     K.pic('mr.times', ART.times, 120, 180, 2.7, 1.5, 3.33, 0.3, 0.46, PI, { lit: false, flat: 0xc8c0a0 }); K.pic('mr.times', ART.times, 120, 180, 2.7, 1.5, 3.35, 0.3, 0.46, 0, { lit: false, flat: 0xc8c0a0 });
-    K.rod(M.metal, IRON, [2.7, 3.0, 3.4], [2.7, 3.16, 2.86], 0.018); K.cyl(M.metal, GREEN, 2.7, 3.16, 2.86, 0.16, 0.12, 0, 0, 'cone'); K.bulb(2.7, 3.07, 2.86, { i: 1.3, range: 5.5, halo: 1.0 }); K.pool(2.4, 0.02, 2.6, 4.2, 2.0, WARM, 0.26);
+    K.rod(M.metal, IRON, [2.7, 3.0, 3.4], [2.7, 3.16, 2.86], 0.018); K.cyl(M.metal, GREEN, 2.7, 3.16, 2.86, 0.16, 0.12, 0, 0, 'cone'); bulb(2.7, 3.07, 2.86, { i: 1.3, range: 5.5, halo: 1.0 }); K.pool(2.4, 0.02, 2.6, 4.2, 2.0, WARM, 0.26);
     for (const y of [0.55, 0.98]) K.rod(M.metal, 0x7c8a84, [-2.6, y, 3.56], [2.1, y, 3.56], 0.022); for (let i = 0; i < 5; i++) K.rod(M.metal, 0x7c8a84, [-2.6 + i * 1.175, 0, 3.56], [-2.6 + i * 1.175, 0.98, 3.56], 0.026); K.solid(-0.25, 3.56, 2.4, 0.05, 1);
     const q = -PI / 2; // the bus comes from the west
     K.person(2.05, 3.08, q + 0.25, 'umbrella', { coat: 0x5a6a7a, pants: 0x2e3238, umbrella: 0x27424a, hat: 0x4a4438 });
@@ -90,18 +115,18 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   });
   N(-21.8, () => { // tea house: the door stands open
     P.litDoor(0, 0.14, { w: 1.05, h: 2.15, id: 4, c: 0xffb468, lamp: false }); sill(0, 2.4, '新華茶樓'); K.lamp(0, 2.0, 1.2, WARM, 1.3, 5); K.pool(0, 0.02, 1.8, 3.6, 3.2, 0xffb468, 0.34); K.streak(0, 1.6, 0.4, 0xffb468, 0.9, 0.7);
-    P.pot(-0.95, 0, 0.42, 0.17); P.pot(-1.32, 0, 0.36, 0.13, 0x5a7a40); K.solid(-1.1, 0.4, 0.4, 0.2, 0.7);
-    for (const e of [-1, 1]) P.lantern(e * 1.55, 2.5, 0.95, 0xf0a048, 0.18); drips(-3, 3);
+    plant(-0.95, 0.42, 0.78); plant(-1.32, 0.36, 0.6, 0x5a7a40); K.solid(-1.1, 0.4, 0.4, 0.2, 0.7);
+    for (const e of [-1, 1]) lantern(e * 1.55, 2.5, 0.95, 0xf0a048, 0.18); drips(-3, 3);
   });
   N(-14.3, () => { // news stand: counter of papers, magazines on a line, the seller behind
-    booth(2.7, 1.06, 0x2c5a4a, { back: null, i: 0.9 });
+    booth(2.7, 1.06, 0x30493f, { back: null, i: 0.9 });
     for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) { const k = (r * 3 + i * 5) % 6; K.pic(`mr.cover${k}`, ART.cover(k), 96, 128, -1.13 + i * 0.323, 1.1 + r * 0.47, 0.135, 0.29, 0.41, 0, { lit: false, flat: 0xa06a50 }); }
     K.box(M.matte, 0x3a2c1c, 0, 0.36, 0.8, 2.6, 0.72, 0.5); K.box(M.matte, 0x5c4a30, 0, 0.75, 0.82, 2.66, 0.05, 0.56);
     for (let i = 0; i < 4; i++) K.box(M.matte, 0x2c5a4a, -0.98 + i * 0.655, 0.36, 1.055, 0.6, 0.6, 0.012);
     for (let i = 0; i < 7; i++) { const u = -1.1 + i * 0.367, h = 0.05 + rnd() * 0.12; K.box(M.matte, 0xc4bea8, u, 0.775 + h / 2, 0.84, 0.31, h, 0.42); flat('mr.paper', ART.paper, 150, 210, u, 0.778 + h, 0.84, 0.31, 0.42); }
     K.rod(M.matte, 0x14100c, [-1.32, 2.28, 1.03], [1.32, 2.28, 1.03], 0.006); for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) { const k = (i * 2 + 1) % 6; K.pic(`mr.cover${k}`, ART.cover(k), 96, 128, -1.15 + i * 0.329, 2.08, 1.03, 0.27, 0.37, 0, { lit: false, flat: 0xa06a50 }); }
     K.sign('NEWS  日報', { x: 0, y: 2.62, z: 1.12, w: 2.5, h: 0.3, kind: 'box', fg: '#f0e2b8', bg: '#245040', d: 0.08, light: 0.2 });
-    for (const u of [-0.62, 0.62]) K.bulb(u, 2.32, 0.7, { i: 1.1, shade: 0x2c5a4a, halo: 0.7 });
+    for (const u of [-0.62, 0.62]) bulb(u, 2.32, 0.7, { i: 1.1, shade: 0x2c5a4a, halo: 0.7 });
     K.person(0.05, 0.36, 0.1, 'serve', { sex: 'm', coat: 0x6a7480, pants: 0x34383c, hair: 0x9a968c, apron: 0x3c4a44 }); K.person(1.95, 0.75, -0.5, 'phone', { sex: 'm', coat: 0x8c8468, pants: 0x3a3630, wear: 'jacket' });
     K.solid(0, 0.55, 1.4, 0.55, 2.6); drips(-3, 4); P.puddle(-2.2, 0.016, 1.8, 0.7, 0.3);
   });
@@ -112,24 +137,24 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.lamp(-1.2, 2.2, 2.0, WARM, 0.5, 3);
   });
   N(-9.7, () => { // wine shop: jars with red paper seals, bottles, a zinc counter
-    booth(3.5, 1.02, 0x5a3524, { tone: 61, light: 0xffb868, i: 1.2 });
+    booth(3.5, 1.02, 0x4a352a, { tone: 61, light: 0xffb868, i: 1.2 });
     K.box(M.matte, 0x3c2216, 0.55, 0.45, 0.8, 2.1, 0.9, 0.36); K.box(M.metal, 0xa8a698, 0.55, 0.92, 0.8, 2.2, 0.05, 0.46); for (let i = 0; i < 4; i++) K.box(M.matte, 0x5c3420, -0.22 + i * 0.52, 0.46, 0.985, 0.44, 0.66, 0.015);
     for (let i = 0; i < 7; i++) P.bottle(1.55 - (i % 4) * 0.13, 0.945, 0.7 + (i > 3 ? 0.14 : 0), [0x2c5a3a, 0x7a4a20, 0x8a9a90][i % 3], 0.28); for (let i = 0; i < 3; i++) P.bowl(-0.25 + i * 0.2, 0.945, 0.86, 0xc8ccc0, 0.055);
     const jar = (x, y, z, r) => { K.ball(M.metal, 0x5c3a22, x, y + r * 1.05, z, r, r * 1.1, r); K.cyl(M.metal, 0x4a2e1a, x, y + r * 2.05, z, r * 0.5, r * 0.3); K.box(M.matte, 0xa8341f, x, y + r * 1.15, z + r * 0.93, r * 0.8, r * 0.8, 0.02, 0, -0.1, PI / 4); K.cyl(M.matte, 0xa8482a, x, y + r * 2.25, z, r * 0.62, 0.05); };
     jar(-1.35, 0, 0.8, 0.27); jar(-0.82, 0, 0.72, 0.25); jar(-1.38, 0, 0.35, 0.25); K.box(M.matte, 0x4a2e1c, -1.1, 0.72, 0.42, 1.1, 0.04, 0.4); jar(-1.3, 0.74, 0.42, 0.2); jar(-0.85, 0.74, 0.42, 0.2);
-    sill(0, 2.6, '大生酒莊'); for (const u of [-0.9, 0.9]) K.bulb(u, 2.3, 0.75, { i: 0.9, shade: 0x8a2a1c, halo: 0.7 });
+    sill(0, 2.6, '大生酒莊'); for (const u of [-0.9, 0.9]) bulb(u, 2.3, 0.75, { i: 0.9, shade: 0x8a2a1c, halo: 0.7 });
     K.person(0.6, 0.38, 0.15, 'serve', { sex: 'f', coat: 0x7c8a80, pants: 0x2e3438, style: 'bun', apron: 0x4a6470 }); K.solid(0, 0.55, 1.8, 0.5, 2.6); drips(-2.5, 3);
   });
   N(-3.2, () => { // two friends out of the rain, umbrella dripping against the wall
     K.person(-0.45, 0.62, PI / 2 - 0.25, 'talk', { sex: 'm', coat: 0x76808c, pants: 0x33363c, wear: 'jacket', headwear: 'cap', hat: 0x4a4238 }); K.person(0.42, 0.72, -PI / 2 - 0.1, 'talk', { sex: 'f', coat: 0x9a6a58, pants: 0x34343a, style: 'bob' });
     K.rod(M.matte, 0x27424a, [-1.12, 0.05, 0.5], [-1.2, 0.8, 0.2], 0.035); K.rod(M.matte, 0x8a7448, [-1.2, 0.8, 0.2], [-1.215, 0.98, 0.13], 0.012); P.puddle(-1.05, 0.016, 0.62, 0.22, 0.14);
-    K.rod(M.metal, IRON, [0, 2.85, 0.1], [0, 2.85, 0.75], 0.014); K.cyl(M.metal, GREEN, 0, 2.66, 0.75, 0.2, 0.14, 0, 0, 'cone'); K.bulb(0, 2.56, 0.75, { i: 1.7, range: 5, halo: 1.1 }); K.rod(M.matte, 0x14100c, [0, 2.85, 0.75], [0, 2.7, 0.75], 0.008); K.pool(0, 0.02, 1.0, 3.4, 2.6, WARM, 0.32);
-    P.posters(-2.5, 1.7, 0.16, 1); drips(-1, 4); P.puddle(1.6, 0.016, 2.2, 0.8, 0.35); K.bulb(2.3, 2.5, 0.6, { i: 0.6 });
+    K.rod(M.metal, IRON, [0, 2.85, 0.1], [0, 2.85, 0.75], 0.014); K.cyl(M.metal, GREEN, 0, 2.66, 0.75, 0.2, 0.14, 0, 0, 'cone'); bulb(0, 2.56, 0.75, { i: 1.7, range: 5, halo: 1.1 }); K.rod(M.matte, 0x14100c, [0, 2.85, 0.75], [0, 2.7, 0.75], 0.008); K.pool(0, 0.02, 1.0, 3.4, 2.6, WARM, 0.32);
+    P.posters(-2.5, 1.7, 0.16, 1); drips(-1, 4); P.puddle(1.6, 0.016, 2.2, 0.8, 0.35); bulb(2.3, 2.5, 0.6, { i: 0.6 });
   });
   K.locals.push({ pos: [-30, SW, 24.45], yaw: PI / 2, act: 'stroll', look: { sex: 'm', coat: 0x5a6672, pants: 0x2e3236, umbrella: 0x33505a }, path: [[-30, 24.45], [-17, 24.3], [-3, 24.5]] });
 
   // ================= north side, east part =================
-  N(30.7, () => { P.litDoor(0, 0.14, { w: 1.0, h: 2.1, id: 6, bead: true, lamp: false }); K.lamp(0, 1.8, 1.1, WARM, 0.7, 4); P.pot(0.95, 0, 0.4, 0.17); P.pot(1.3, 0, 0.36, 0.13); K.solid(1.1, 0.4, 0.35, 0.2, 0.7); P.cat(1.9, 0, 0.55, 0.5); P.crate(2.35, 0, 0.42, 0.6, 0.32, 0.42); P.crate(2.32, 0.33, 0.42, 0.6, 0.32, 0.42, 0.1); K.solid(2.35, 0.42, 0.32, 0.22, 0.7); });
+  N(30.7, () => { P.litDoor(0, 0.14, { w: 1.0, h: 2.1, id: 6, bead: true, lamp: false }); K.lamp(0, 1.8, 1.1, WARM, 0.7, 4); plant(0.95, 0.4, 0.78); plant(1.3, 0.36, 0.6); K.solid(1.1, 0.4, 0.35, 0.2, 0.7); P.cat(1.9, 0, 0.55, 0.5); P.crate(2.35, 0, 0.42, 0.6, 0.32, 0.42); P.crate(2.32, 0.33, 0.42, 0.6, 0.32, 0.42, 0.1); K.solid(2.35, 0.42, 0.32, 0.22, 0.7); });
   N(42.7, () => { // letter box
     K.cyl(M.metal, 0x2f6450, 0, 0.66, 3.3, 0.23, 1.32); K.cyl(M.metal, 0x18261f, 0, 0.1, 3.3, 0.26, 0.2); K.cyl(M.metal, 0x2f6450, 0, 1.35, 3.3, 0.27, 0.07); K.ball(M.metal, 0x2f6450, 0, 1.38, 3.3, 0.24, 0.12, 0.24); K.box(M.matte, 0x0c1210, 0, 1.13, 3.075, 0.22, 0.04, 0.03); K.box(M.metal, 0x3a7460, 0, 1.18, 3.06, 0.28, 0.03, 0.05); K.box(M.matte, 0xd8cfae, 0, 0.86, 3.075, 0.17, 0.22, 0.02); K.solid(0, 3.3, 0.24, 0.24, 1.4);
   });
@@ -150,26 +175,26 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.box(M.matte, wood, 0, 0.68, z, 2.0, 0.1, 0.76); K.box(M.matte, V(wood, 0.8), 0, 0.78, z - 0.38, 2.0, 0.12, 0.03);
     [0xe08a2c, 0xc0392b, 0xd8b83a].forEach((c, i) => heap(-0.64 + i * 0.64, 0.74, z - 0.17, c, 0.6, 0.38)); [0x8aa83c, 0xd87a4a, 0x7a3050].forEach((c, i) => heap(-0.64 + i * 0.64, 0.92, z + 0.2, c, 0.6, 0.34, 0.058)); K.box(M.matte, V(wood, 0.7), 0, 0.83, z + 0.2, 1.9, 0.18, 0.34);
     for (let i = 0; i < 9; i++) { const a = -1.0 + i * 0.222, b = a + 0.222, c = i % 2 ? 0xd8ccb0 : 0x2f6a58; K.quad(M.cloth, c, [a, 2.32, z - 0.62], [a, 2.02, z + 0.58], [b, 2.02, z + 0.58], [b, 2.32, z - 0.62]); K.quad(M.cloth, c, [a, 2.32, z - 0.62], [b, 2.32, z - 0.62], [b, 2.17, z - 0.63], [a, 2.17, z - 0.63]); }
-    for (const u of [-0.5, 0.5]) { K.bulb(u, 1.82, z - 0.12, { i: 1.5, shade: 0x8a2a1c, halo: 0.9, range: 4.6 }); K.rod(M.matte, 0x14100c, [u, 1.92, z - 0.12], [u, 2.2, z - 0.12], 0.007); }
+    for (const u of [-0.5, 0.5]) { bulb(u, 1.82, z - 0.12, { i: 1.5, shade: 0x8a2a1c, halo: 0.9, range: 4.6 }); K.rod(M.matte, 0x14100c, [u, 1.92, z - 0.12], [u, 2.2, z - 0.12], 0.007); }
     K.pool(0, 0.02, z - 0.9, 4.4, 3.0, WARM, 0.36); K.drip(-0.8, 2.0, z + 0.58); K.drip(0.6, 2.0, z + 0.58); K.solid(-0.1, z, 1.1, 0.42, 1.4);
     K.rod(M.metal, 0xa8a890, [0.86, 2.05, z - 0.3], [0.86, 1.6, z - 0.3], 0.006); K.cyl(M.metal, 0xb8a060, 0.86, 1.58, z - 0.3, 0.13, 0.03, 0, 0, 'taper');
     K.person(1.42, z - 0.05, -PI / 2 - 0.35, 'talk', { sex: 'm', coat: 0x7a8a8a, pants: 0x34383c, headwear: 'straw', hat: 0xb09a62, apron: 0x5d6b58 }); K.person(-0.3, 2.2, 0.15, 'serve', { sex: 'f', coat: 0xa06a5c, pants: 0x30343a, style: 'bun', apron: -1 });
-    P.basket(-1.35, 0, z + 0.1, 0.22, 0.3); K.solid(-1.35, z + 0.1, 0.2, 0.2, 0.4); P.puddle(-2.4, 0.016, 2.2, 0.7, 0.35);
+    basket(-1.35, 0, z + 0.1, 0.22, 0.3); K.solid(-1.35, z + 0.1, 0.2, 0.2, 0.4); P.puddle(-2.4, 0.016, 2.2, 0.7, 0.35);
   });
 
   // ================= south side, west part (local +x is west) =================
   S(-28.8, () => { // a house door, a bench, somebody's grandmother and a cat
     P.litDoor(0, 0.14, { w: 1.0, h: 2.1, id: 12, bead: true }); K.pool(0, 0.02, 1.7, 3.2, 3.0, 0xffb468, 0.3);
     P.bench(1.75, 0.5, 1.4, 0.42, 0); K.solid(1.75, 0.5, 0.7, 0.18, 0.5); K.person(1.5, 0.52, 0.2, 'sit', { sex: 'f', coat: 0x6a7a80, pants: 0x2c3034, hair: 0xa8a49a, style: 'bun' }, { seat: 0.45 }); P.cat(2.15, 0.445, 0.5, 0.4, 0x8a6a48);
-    P.pot(-1.0, 0, 0.42, 0.18); P.pot(-1.4, 0, 0.38, 0.15, 0x5a7a40); P.pot(-1.75, 0, 0.4, 0.12); K.solid(-1.35, 0.4, 0.55, 0.2, 0.7); K.bulb(1.75, 2.4, 0.6, { i: 1.0, shade: 0x2c5a4a }); drips(-3, 4); P.puddle(-1.2, 0.016, 2.1, 0.8, 0.3);
+    plant(-1.0, 0.42, 0.83); plant(-1.4, 0.38, 0.69, 0x5a7a40); plant(-1.75, 0.4, 0.55); K.solid(-1.35, 0.4, 0.55, 0.2, 0.7); bulb(1.75, 2.4, 0.6, { i: 1.0, shade: 0x2c5a4a }); drips(-3, 4); P.puddle(-1.2, 0.016, 2.1, 0.8, 0.3);
   });
   S(-16.7, () => { // the restaurant: kitchen door, baskets, the cook on his break
     P.litDoor(0, 0.14, { w: 1.1, h: 2.15, id: 15, c: 0xffb868, lamp: false }); K.steam(0.1, 1.9, 0.5, 8, 0.8, 1.3, 0xd8c8a8, 0.16); K.lamp(0, 2.0, 1.2, WARM, 1.6, 5.5); K.pool(0, 0.02, 1.7, 4.4, 3.4, 0xffb868, 0.4); K.streak(0, 1.5, 0.4, 0xffb868, 1.0, 0.8);
     steamers(-1.02, 0.45, 9); steamers(-1.6, 0.42, 6); steamers(-1.42, 0.92, 3, 0.24); K.solid(-1.35, 0.5, 0.6, 0.35, 1.2); P.sack(-2.15, 0, 0.45, 0xa89a78, 0.26); P.sack(-2.6, 0, 0.42, 0x9a8c6c, 0.24); K.solid(-2.35, 0.45, 0.45, 0.25, 0.6);
     for (let i = 0; i < 3; i++) K.box(M.metal, i % 2 ? 0x8a9288 : 0xa08a50, 2.75 + (i % 2) * 0.3, 0.18 + (i > 1 ? 0.36 : 0), 0.38, 0.24, 0.34, 0.24, 0.05 * i); K.solid(2.9, 0.38, 0.3, 0.16, 0.7);
     K.person(1.95, 0.62, 0.45, 'smoke', { sex: 'm', wear: 'singlet', pants: 0x4a4c50, apron: 0xc8c4b4, headwear: 'cap', hat: 0xd8d4c8 }, { phase: 2 });
-    K.person(-2.0, 1.12, -0.3, 'crouch', { sex: 'm', coat: 0x7e9098, pants: 0x34383c }); P.basket(-2.75, 0, 1.0, 0.2, 0.22);
-    sill(-0.1, 3.0, '大明酒樓', { bg: '#f0d898' }); blade(3.4, '酒樓', 3.75, 1.9, '#ff7a4a'); for (const u of [-2.2, 2.1]) P.lantern(u, 2.45, 0.95, 0xf08a3c, 0.2); drips(-4, 5);
+    K.person(-2.0, 1.12, -0.3, 'crouch', { sex: 'm', coat: 0x7e9098, pants: 0x34383c }); basket(-2.75, 0, 1.0, 0.2, 0.22);
+    sill(-0.1, 3.0, '大明酒樓', { bg: '#f0d898' }); blade(3.4, '酒樓', 3.75, 1.9, '#ff7a4a'); for (const u of [-2.2, 2.1]) lantern(u, 2.45, 0.95, 0xf08a3c, 0.2); drips(-4, 5);
     P.puddle(0.9, 0.016, 2.0, 0.9, 0.4);
   });
   S(-13.2, () => { // the bicycle chained to the lamp post (x -14): its owner bends over the saddle
@@ -181,7 +206,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.pic('mr.pawn', ART.pawn, 300, 480, 0, 1.24, 0.15, 1.36, 2.2, 0, { dim: 1.05, flat: 0xc08a48 }); for (const e of [-1, 1]) { K.box(M.stone, 0xb0aa98, e * 0.86, 1.3, 0.24, 0.36, 2.6, 0.32); K.box(M.stone, 0xc4beac, e * 0.86, 0.18, 0.27, 0.46, 0.36, 0.4); K.box(M.stone, 0xc4beac, e * 0.86, 2.36, 0.27, 0.44, 0.14, 0.38); }
     K.box(M.stone, 0xb0aa98, 0, 2.56, 0.24, 2.2, 0.36, 0.34); K.sign('永昌押', { x: 0, y: 2.56, z: 0.44, w: 1.5, h: 0.32, fg: '#f0c860', bg: '#5a1a14', d: 0.05 }); K.box(M.stone, 0xa8a496, 0, 0.07, 0.42, 2.1, 0.14, 0.62);
     K.lamp(0, 1.7, 0.95, WARM, 1.6, 5); K.lamp(0, 2.2, 1.5, WARM, 0.6, 4); K.pool(0, 0.02, 1.7, 3.6, 3.2, 0xffb868, 0.36); K.streak(0, 1.4, 0.4, 0xffb868, 1.1, 0.7);
-    for (const e of [-1, 1]) { P.pot(e * 1.45, 0, 0.42, 0.2, 0x4a7048); K.solid(e * 1.45, 0.42, 0.22, 0.22, 0.8); P.lantern(e * 1.45, 2.45, 0.8, 0xf0a048, 0.18); }
+    for (const e of [-1, 1]) { plant(e * 1.45, 0.42, 0.92, 0x4a7048); K.solid(e * 1.45, 0.42, 0.22, 0.22, 0.8); lantern(e * 1.45, 2.45, 0.8, 0xf0a048, 0.18); }
     K.frame(0, 2.1, PI / 2, () => { // hanging sign, seen from along the street
       const G = C(0x46e0a0).multiplyScalar(1.25), A = C(0xffb43c).multiplyScalar(1.3), back = 0x0b1210, r = 0.44;
       const half = [[0, 0.86], [0.09, 1.0], [0.17, 0.84], [0.42, 0.98], [0.86, 0.94], [0.72, 0.72], [0.62, 0.5], [0.42, 0.56], [0.26, 0.42], [0, 0.4]];
@@ -196,16 +221,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ================= south side, east part =================
   S(48.8, () => { // hotel door, its porter sitting outside
     P.litDoor(0, 0.14, { w: 1.05, h: 2.15, id: 18, c: 0xffb468, lamp: false }); sill(0, 2.4, '海景旅館', { bg: '#d8ead8', fg: '#1d4b3e' }); K.lamp(0, 2.0, 1.2, WARM, 1.2, 5); K.pool(0, 0.02, 1.7, 3.4, 3.0, 0xffb468, 0.34);
-    P.stool(-1.35, 0.55, 0.44); K.person(-1.35, 0.55, 0.35, 'smoke', { sex: 'm', coat: 0x7c7458, pants: 0x32363a, hair: 0x9a968c, wear: 'jacket' }, { seat: 0.45 }); P.pot(1.75, 0, 0.42, 0.18); K.solid(1.75, 0.42, 0.2, 0.2, 0.8); drips(-3, 5); P.puddle(1.6, 0.016, 2.2, 0.8, 0.35);
+    P.stool(-1.35, 0.55, 0.44); K.person(-1.35, 0.55, 0.35, 'smoke', { sex: 'm', coat: 0x7c7458, pants: 0x32363a, hair: 0x9a968c, wear: 'jacket' }, { seat: 0.45 }); plant(1.75, 0.42, 0.83); K.solid(1.75, 0.42, 0.2, 0.2, 0.8); drips(-3, 5); P.puddle(1.6, 0.016, 2.2, 0.8, 0.35);
   });
   S(54.3, () => { // greengrocer: three steps of crates, red lampshades, a woman choosing
-    booth(3.7, 0.7, 0x3c5a44, { tone: 70, i: 1.0 });
+    booth(3.7, 0.7, 0x3a4c40, { tone: 70, i: 1.0 });
     const G = [0x5d8a3c, 0x7a9a44, 0x4a7038];
     for (let r = 0; r < 3; r++) { const y = 0.78 - r * 0.32, z = 0.36 + r * 0.32; K.box(M.matte, 0x4a3826, 0, y / 2, z, 3.5, y, 0.32); for (let i = 0; i < 6; i++) { const x = -1.46 + i * 0.584, k = (i * 2 + r * 5) % 7; if (k < 3) greens(x, y, z, G[k], 0.55, 0.33); else heap(x, y, z, [0xb8402c, 0xd8863a, 0x5c3a5c, 0xd4cdb4][k - 3], 0.55, 0.33, k === 6 ? 0.06 : 0.068); if ((i + r) % 2) { K.rod(M.matte, 0x8a7448, [x + 0.16, y + 0.2, z + 0.1], [x + 0.16, y + 0.42, z + 0.1], 0.006); K.box(M.matte, 0xe8dcb8, x + 0.16, y + 0.44, z + 0.105, 0.15, 0.1, 0.008); } } }
-    for (const u of [-1.2, 0, 1.2]) { K.bulb(u, 1.98, 0.85, { i: 1.5, shade: 0x9a2c1c, halo: 0.9, range: 4.6 }); K.rod(M.matte, 0x14100c, [u, 2.1, 0.85], [u, 2.7, 0.7], 0.007); }
+    for (const u of [-1.2, 0, 1.2]) { bulb(u, 1.98, 0.85, { i: 1.5, shade: 0x9a2c1c, halo: 0.9, range: 4.6 }); K.rod(M.matte, 0x14100c, [u, 2.1, 0.85], [u, 2.7, 0.7], 0.007); }
     for (let i = 0; i < 5; i++) { const u = -1.5 + i * 0.16; K.rod(M.matte, 0xd8d0b0, [u, 2.35, 0.95], [u, 2.15, 0.95], 0.01); for (let j = 0; j < 3; j++) K.ball(M.matte, 0xd8cca8, u + (j - 1) * 0.035, 2.13 - (j % 2) * 0.05, 0.95, 0.04); } K.rod(M.matte, 0x8a7448, [-1.8, 2.36, 0.95], [1.8, 2.36, 0.95], 0.014); // garlic on a pole
     sill(0.3, 2.6, '大生菜行', { bg: '#d8e6c0', fg: '#24502c' }); K.solid(0, 0.6, 1.8, 0.6, 1.6);
-    K.person(0.55, 1.62, PI - 0.1, 'serve', { sex: 'f', wear: 'dress', coat: 0x5a7a94, style: 'bun', apron: -1 }); P.basket(1.05, 0, 1.55, 0.19, 0.24); K.person(-2.2, 0.85, 0.7, 'talk', { sex: 'm', coat: 0x8a8468, pants: 0x34383c, apron: 0x4a6a58 });
+    K.person(0.55, 1.62, PI - 0.1, 'serve', { sex: 'f', wear: 'dress', coat: 0x5a7a94, style: 'bun', apron: -1 }); basket(1.05, 0, 1.55, 0.19, 0.24); K.person(-2.2, 0.85, 0.7, 'talk', { sex: 'm', coat: 0x8a8468, pants: 0x34383c, apron: 0x4a6a58 });
     K.pool(0, 0.02, 1.7, 5.4, 3.2, WARM, 0.3); drips(-3, 3); P.puddle(-1.6, 0.016, 2.6, 0.9, 0.3);
   });
   S(60.4, () => { // the sweeper and his barrow
@@ -213,7 +238,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const z = 3.2; for (const e of [-1, 1]) { K.ring(M.matte, 0x17191a, -1.5, 0.3, z + e * 0.3, 0.29); for (let i = 0; i < 3; i++) { const a = i * PI / 3; K.rod(M.metal, 0x6a7270, [-1.5 + Math.cos(a) * 0.28, 0.3 + Math.sin(a) * 0.28, z + e * 0.3], [-1.5 - Math.cos(a) * 0.28, 0.3 - Math.sin(a) * 0.28, z + e * 0.3], 0.01); } K.rod(M.metal, 0x5c6a62, [-1.9, 0.34, z + e * 0.22], [-0.55, 0.95, z + e * 0.22], 0.02); K.rod(M.metal, 0x5c6a62, [-0.95, 0.72, z + e * 0.2], [-0.95, 0, z + e * 0.2], 0.018); }
     for (const x of [-1.72, -1.24]) { K.cyl(M.metal, 0x7c8a80, x, 0.72, z, 0.22, 0.62, 0, 0, 'taper'); K.ring(M.metal, 0xa0aca0, x, 1.03, z, 0.22, 0, PI / 2); K.ball(M.matte, 0x5a5236, x, 1.0, z, 0.19, 0.09, 0.19); } K.rod(M.matte, 0x8a7448, [-1.2, 0.8, z - 0.2], [-1.95, 1.75, z - 0.12], 0.014); K.solid(-1.4, z, 0.55, 0.36, 1.1);
     for (let i = 0; i < 26; i++) { const a = rnd() * 6.3, q = Math.sqrt(rnd()) * 0.34; K.box(M.matte, [0x6a5a34, 0x8a7a50, 0x5a6a3c, 0xb8b09a][i % 4], -0.25 + Math.cos(a) * q, 0.012 + rnd() * 0.05 * (1 - q * 2), 2.62 + Math.sin(a) * q * 0.6, 0.09, 0.008, 0.06, rnd() * 3, rnd() * 0.5); }
-    P.shutter(0.3, 0.14, 1.55, 2.4, 0x5e6c68, 0); K.rod(M.metal, IRON, [0.3, 2.8, 0.1], [0.3, 2.8, 0.8], 0.014); K.cyl(M.metal, GREEN, 0.3, 2.62, 0.8, 0.2, 0.14, 0, 0, 'cone'); K.bulb(0.3, 2.52, 0.8, { i: 1.8, range: 5.5, halo: 1.1 }); K.pool(0.2, 0.02, 1.5, 4.2, 3.4, WARM, 0.3); drips(-3, 3); P.puddle(2.2, 0.016, 2.4, 0.9, 0.4);
+    P.shutter(0.3, 0.14, 1.55, 2.4, 0x5e6c68, 0); K.rod(M.metal, IRON, [0.3, 2.8, 0.1], [0.3, 2.8, 0.8], 0.014); K.cyl(M.metal, GREEN, 0.3, 2.62, 0.8, 0.2, 0.14, 0, 0, 'cone'); bulb(0.3, 2.52, 0.8, { i: 1.8, range: 5.5, halo: 1.1 }); K.pool(0.2, 0.02, 1.5, 4.2, 3.4, WARM, 0.3); drips(-3, 3); P.puddle(2.2, 0.016, 2.4, 0.9, 0.4);
   });
   S(65.0, () => { // shoe-shine: high chair, foot rest, brushes; the customer reads
     const w = 0x6a3a22; K.box(M.matte, w, 0, 0.14, 0.55, 0.86, 0.28, 0.9); K.box(M.matte, w, 0, 0.5, 0.36, 0.62, 0.46, 0.5); K.box(M.matte, 0x2f5a50, 0, 0.75, 0.38, 0.6, 0.06, 0.52); K.box(M.matte, w, 0, 1.12, 0.13, 0.66, 0.9, 0.07); K.box(M.matte, 0x2f5a50, 0, 1.14, 0.175, 0.5, 0.66, 0.03); for (const e of [-1, 1]) { K.box(M.matte, w, e * 0.33, 1.0, 0.36, 0.06, 0.05, 0.5); K.rod(M.matte, w, [e * 0.33, 0.7, 0.58], [e * 0.33, 1.0, 0.58], 0.022); }
@@ -222,7 +247,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     P.stool(0.12, 1.6, 0.3, 0x5a4630, 0.16); K.person(0.12, 1.6, PI + 0.1, 'mend', { sex: 'm', coat: 0x5c6a58, pants: 0x34363a, hair: 0x8c8880, apron: 0x3a2c20 }, { seat: 0.3 });
     K.box(M.matte, 0x7a4a2a, 0.85, 0.16, 1.05, 0.44, 0.3, 0.3); K.rod(M.matte, 0x4a2c18, [0.66, 0.42, 1.05], [1.04, 0.42, 1.05], 0.02); for (let i = 0; i < 4; i++) { K.cyl(M.metal, [0x1c1c1c, 0x7a3a20, 0xb0a060, 0x2a3a4a][i], 0.72 + i * 0.09, 0.335, 1.12, 0.036, 0.04); if (i < 3) K.box(M.matte, 0x5a3a22, 0.72 + i * 0.13, 0.34, 0.98, 0.09, 0.05, 0.16, 0.2); }
     for (let i = 0; i < 6; i++) { const x = -0.75 - (i % 3) * 0.24, z = 0.42 + (i > 2 ? 0.36 : 0) ; K.ball(M.metal, [0x1a1614, 0x5a3020, 0x2a2624][i % 3], x, 0.05, z + 0.05, 0.05, 0.05, 0.13); K.ball(M.metal, [0x1a1614, 0x5a3020, 0x2a2624][i % 3], x, 0.1, z - 0.05, 0.045, 0.055, 0.06); }
-    K.sign('SHOE SHINE', { x: 1.35, y: 1.75, z: 0.2, w: 1.0, h: 0.3, fg: '#f0e2b8', bg: '#5a2018', d: 0.04 }); K.rod(M.metal, IRON, [0, 2.85, 0.1], [0, 2.85, 0.95], 0.014); K.cyl(M.metal, GREEN, 0, 2.6, 0.95, 0.2, 0.14, 0, 0, 'cone'); K.rod(M.matte, 0x14100c, [0, 2.85, 0.95], [0, 2.64, 0.95], 0.008); K.bulb(0, 2.5, 0.95, { i: 2.0, range: 5, halo: 1.1 }); K.pool(0, 0.02, 1.2, 3.8, 3.0, WARM, 0.36); drips(-3, 4);
+    K.sign('SHOE SHINE', { x: 1.35, y: 1.75, z: 0.2, w: 1.0, h: 0.3, fg: '#f0e2b8', bg: '#5a2018', d: 0.04 }); K.rod(M.metal, IRON, [0, 2.85, 0.1], [0, 2.85, 0.95], 0.014); K.cyl(M.metal, GREEN, 0, 2.6, 0.95, 0.2, 0.14, 0, 0, 'cone'); K.rod(M.matte, 0x14100c, [0, 2.85, 0.95], [0, 2.64, 0.95], 0.008); bulb(0, 2.5, 0.95, { i: 2.0, range: 5, halo: 1.1 }); K.pool(0, 0.02, 1.2, 3.8, 3.0, WARM, 0.36); drips(-3, 4);
   });
   S(73.8, () => { // coffee house at the corner of the road works
     P.litDoor(0, 0.14, { w: 1.05, h: 2.15, id: 21, c: 0xffb060, lamp: false }); sill(0.2, 2.6, '香海咖啡', { bg: '#f0d898' }); K.lamp(0, 2.0, 1.2, WARM, 1.2, 5); K.pool(0, 0.02, 1.7, 3.6, 3.0, 0xffb468, 0.34); blade(2.2, '咖啡', 3.75, 1.7, '#5fe0b4');
