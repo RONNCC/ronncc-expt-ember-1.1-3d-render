@@ -4,8 +4,8 @@
 // trading junk: planked hull closed at both ends, painted eyes, rubbing strakes, battened tan sails, deck house. Bow at +x, waterline y 0.
 import { COAT } from './place-coats.js';
 import { garment } from './washing-walk.js';
-export const BOAT_LAMPS = [[0.98, 1.05, -0.12, 6.2, 3.7, 1.75, 4.6], [0.1, 0.95, 0, 2.6, 1.5, 0.7, 2.6], [1.72, 0.62, -0.32, 0.9, 0.3, 0.08, 1.6], [0, 2.6, 2.6, 1.5, 1.0, 0.6, 7], [0, 2.6, -2.6, 1.5, 1.0, 0.6, 7], [-2.4, 2.4, 2.2, 1.0, 0.7, 0.42, 6], [-2.4, 2.4, -2.2, 1.0, 0.7, 0.42, 6]];
-export const JUNK_LAMPS = [[-1.9, 2.75, 0.0, 7, 4.2, 2.0, 8], [3.2, 2.35, 0.0, 6, 3.6, 1.7, 7], [-6.1, 3.5, 0, 4, 2.4, 1.1, 5], [-4, 2.2, 3.2, 2.2, 1.35, 0.65, 5], [-4, 2.2, -3.2, 2.2, 1.35, 0.65, 5], [2, 3, -4.6, 3.2, 2.0, 1.1, 9], [-3, 3, -4.6, 3.2, 2.0, 1.1, 9], [6, 3, -3.6, 2.4, 1.5, 0.8, 8], [-8.6, 2.2, -1.5, 2.6, 1.6, 0.85, 7], [2, 3, 4.6, 1.0, 0.7, 0.5, 8], [-3, 3, 4.6, 1.0, 0.7, 0.5, 8]]; // its own lanterns, then the quay's lamps and the light off the water
+export const BOAT_LAMPS = [[0.98, 1.05, -0.12, 6.2, 3.7, 1.75, 4.6], [0.1, 0.95, 0, 2.6, 1.5, 0.7, 2.6], [1.72, 0.62, -0.32, 0.9, 0.3, 0.08, 1.6], [0, 2.6, 2.6, 0.95, 0.68, 0.46, 7], [0, 2.6, -2.6, 0.95, 0.68, 0.46, 7], [-2.4, 2.4, 2.2, 0.6, 0.45, 0.3, 6], [-2.4, 2.4, -2.2, 0.6, 0.45, 0.3, 6]];
+export const JUNK_LAMPS = [[-1.9, 2.75, 0.0, 5, 3.1, 1.6, 7], [3.2, 2.35, 0.0, 4.4, 2.7, 1.35, 6], [-6.1, 3.5, 0, 3, 1.9, 0.9, 5], [-4, 2.2, 3.2, 1.5, 0.95, 0.5, 5], [-4, 2.2, -3.2, 1.5, 0.95, 0.5, 5], [2, 3, -4.6, 1.7, 1.15, 0.72, 9], [-3, 3, -4.6, 1.7, 1.15, 0.72, 9], [6, 3, -3.6, 1.2, 0.8, 0.5, 8], [-8.6, 2.2, -1.5, 1.2, 0.8, 0.5, 7], [2, 3, 4.6, 1.0, 0.7, 0.5, 8], [-3, 3, 4.6, 1.0, 0.7, 0.5, 8]]; // its own lanterns, then the quay's lamps and the light off the water
 const HEM = (BO, m, x, y, z, kind, seed, col, fine = 0.8) => { const g = garment(kind, seed, fine); for (const p of g.parts) BO.skin(m, col, p.nu, p.nv, (u, v) => { const [a, d, e] = p.at(u, v); return [x + a, y - d, z + e]; }, { coat: COAT.cloth, su: 0.7, sv: 0.8, shade: p.shade }); for (const a of g.pegs) BO.add('box', m, 0xa88a58, x + a, y - 0.01, z, 0.014, 0.07, 0.03); };
 
 export function buildSampan(BO, M, C) {
@@ -13,13 +13,13 @@ export function buildSampan(BO, M, C) {
   const sec = (u) => { const e = Math.abs(u), k = 1 - 0.42 * e ** 2.6; return [u * L / 2 * (1 + 0.02 * e), 0.62 * k, 0.86 * k, -0.24 + 0.4 * e ** 3.2, 0.4 + (u < 0 ? 0.42 : 0.3) * u * u]; }; // half section at u -1..1: [x, half beam at the floor, at the gunwale, floor y, gunwale y]
   const at = (s, v, side, out = 0) => { const [x, a, b, y0, y1] = s, q = Math.sin(v * 1.57); return [x, y0 + (y1 - y0) * v, side * (a + (b - a) * q + 0.07 * Math.sin(v * 3.14) + out)]; };
   // strakes: tarred below, two worn bare, the top one painted; each laps over the one below
-  const S = 5, STRAKE = [0x3c2e22, 0x6a5138, 0x74583a, 0x6c5236, 0x2f6a5c];
+  const S = 5, STRAKE = [0x3c2e22, 0x6a5138, 0x74583a, 0x6c5236, 0x24504a];
   for (const s of [-1, 1]) { for (let j = 0; j < S; j++) BO.skin(m, STRAKE[j], N, 1, (u, v) => at(sec(u * 2 - 1), (j + v) / S, s, 0.026 * (1 - v)), { coat: j === 4 || j === 0 ? HP : H, su: L, sv: 0.17, flip: s > 0, gain: 1.15 });
     BO.skin(m, 0x8a6e4a, N, 1, (u, v) => at(sec(u * 2 - 1), 0.36 + 0.66 * v, s, -0.035), { coat: COAT.planks, su: L, sv: 0.45, flip: s < 0, gain: 0.95 }); // inside
     BO.skin(m, 0xa07c4e, N, 3, (u, w) => { const p = at(sec(u * 2 - 1), 1, s), k = Math.min(3, w * 3); return [p[0], p[1] + (k > 0.99 && k < 2.01 ? 0.03 : -0.035), p[2] + s * (k < 1.5 ? 0.04 : -0.045)]; }, { coat: COAT.wood, su: L, sv: 0.18, flip: s < 0 }); // gunwale, rubbed pale
     BO.skin(m, 0x4a3a28, N, 2, (u, w) => { const p = at(sec(u * 2 - 1), 0.79, s); return [p[0], p[1] + 0.03 - 0.06 * w, p[2] + s * (0.012 + 0.045 * Math.sin(Math.min(1, Math.max(0, w)) * Math.PI))]; }, { coat: COAT.wood, su: L, sv: 0.12, flip: s > 0 }); }
   BO.skin(m, 0x8a7048, N, 1, (u, v) => { const q = sec(u * 2 - 1); return [q[0], q[3] + 0.14, (v * 2 - 1) * (q[1] + 0.05)]; }, { coat: COAT.planks, su: L, sv: 1.25, flip: true, gain: 0.95 }); // floorboards
-  for (const e of [-1, 1]) { const s = sec(e); for (const o of [0, 1]) BO.skin(m, o ? 0x7a6040 : 0x2f6a5c, 2, 3, (u, v) => { const p = at(s, v, 1); return [p[0] + (o ? -e * 0.03 : e * 0.015), p[1], p[2] * (u * 2 - 1)]; }, { coat: o ? COAT.planks : HP, su: s[2] * 2, sv: s[4] - s[3], flip: (e > 0) === !o ? true : false }); BO.add('box', m, 0xa07c4e, s[0], s[4] + 0.02, 0, 0.1, 0.07, s[2] * 2 + 0.12); }
+  for (const e of [-1, 1]) { const s = sec(e); for (const o of [0, 1]) BO.skin(m, o ? 0x7a6040 : 0x24504a, 2, 3, (u, v) => { const p = at(s, v, 1); return [p[0] + (o ? -e * 0.03 : e * 0.015), p[1], p[2] * (u * 2 - 1)]; }, { coat: o ? COAT.planks : HP, su: s[2] * 2, sv: s[4] - s[3], flip: (e > 0) === !o ? true : false }); BO.add('box', m, 0xa07c4e, s[0], s[4] + 0.02, 0, 0.1, 0.07, s[2] * 2 + 0.12); }
   // foredeck and stern deck, thwarts, ribs
   for (const [u0, u1, col] of [[0.64, 0.98, 0x927448], [-0.98, -0.6, 0x86693f]]) for (let k = 0; k < 3; k++) { const s = sec(u0 + (u1 - u0) * (k + 0.5) / 3), w = Math.abs(sec(u1)[0] - sec(u0)[0]) / 3; BO.add('box', m, col, s[0], s[4] - 0.07, 0, s[2] * 1.92, 0.035, w - 0.006, Math.PI / 2); }
   for (const u of [0.45, 0.62]) { const s = sec(u); BO.add('box', m, 0xa07c4e, s[0], s[4] - 0.12, 0, 0.2, 0.035, s[2] * 1.9); }
@@ -62,17 +62,18 @@ export function buildJunk(JB, M, C, win) {
   const sec = (u) => { const k = 1 - Math.max(0, u) ** 3 * 0.68 - Math.max(0, -u) ** 4 * 0.25; return [u * L / 2, 2.1 * k, -0.7 + 0.8 * u ** 4, 1.0 + (u < 0 ? 1.5 * u * u : 0.95 * u * u)]; };
   const side = (u, v, s, out = 0) => { const [x, w, b, t] = sec(Math.min(1, Math.max(-1, u))); return [x + (u - Math.min(1, Math.max(-1, u))) * L / 2 + 0.55 * Math.max(0, u) ** 6 * v, b + (t - b) * v, s * (w * (0.5 + 0.5 * Math.sin(Math.min(1.02, v) * 1.57)) + out)]; };
   // planking: tarred bottom, oiled strakes, a red band under the rail
-  const RUN = [[0, 0.3, 0x4a3a2a, HP, 2], [0.3, 0.5, 0x7a5a3a, H, 1], [0.5, 0.7, 0x84623e, H, 1], [0.7, 0.84, 0x74563a, H, 1], [0.84, 1, 0x9a4630, HP, 1]];
+  const RUN = [[0, 0.3, 0x4a3a2a, HP, 2], [0.3, 0.5, 0x7a5a3a, H, 1], [0.5, 0.7, 0x84623e, H, 1], [0.7, 0.84, 0x74563a, H, 1], [0.84, 1, 0x7a3626, HP, 1]];
   for (const s of [-1, 1]) {
     for (const [v0, v1, col, coat, nv] of RUN) for (let k = 0; k < (nv > 1 ? 2 : 1); k++) { const a = v0 + (v1 - v0) * k / 2, b = nv > 1 ? a + (v1 - v0) / 2 : v1; JB.skin(m, col, N, 1, (u, v) => side(u * 2 - 1, a + (b - a) * v, s, 0.03 * (1 - v)), { coat, su: L, sv: 0.3, flip: s > 0, gain: 1.35 }); }
-    for (const v of [0.4, 0.6, 0.77]) JB.skin(m, 0x2a2018, N, 1, (u, w) => side(u * 2 - 1, v - 0.004 + 0.008 * w, s, 0.026), { coat: 0, flip: s > 0 }); // caulked seams
+    for (const v of [0.4, 0.6, 0.77]) JB.skin(m, 0x2a2018, N, 1, (u, w) => side(u * 2 - 1, v - 0.004 + 0.008 * w, s, 0.036), { coat: 0, flip: s > 0 }); // caulked seams
     for (const [v, r, col] of [[0.7, 0.07, 0x5a4330], [0.86, 0.055, 0x5a4330], [1.0, 0.075, 0xa08454]]) JB.skin(m, col, N, 3, (u, w) => { const p = side(u * 2 - 1, v, s), b = 2 * Math.PI * w; return [p[0], p[1] + Math.cos(b) * r, p[2] + s * Math.sin(b) * r]; }, { coat: COAT.wood, su: L, sv: 0.4, flip: s < 0, gain: 1.2 }); // rubbing strakes and rail
     JB.skin(m, 0x8a6c48, N, 1, (u, v) => side(u * 2 - 1, 0.72 + 0.28 * v, s, -0.07), { coat: COAT.planks, su: L, sv: 0.7, flip: s < 0 }); // bulwark, inside
     { const P = side(0.74, 0.74, s, 0.02), Q = side(0.9, 0.74, s, 0.02), tx = Q[0] - P[0], tz = Q[2] - P[2], l = Math.hypot(tx, tz); // the eye, on the bow's own curve
       const eye = (r0, r1, col, off, dx = 0) => JB.skin(m, col, 14, 1, (u, w) => { const a = u * 2 * Math.PI, r = r0 + (r1 - r0) * w, q = (dx + Math.cos(a) * r) / (L / 2) * 1.02; return side(0.81 + q, 0.70 + Math.sin(a) * r * 0.62, s, off); }, { coat: COAT.paint, su: 0.4, sv: 0.2, flip: s > 0, gain: 1.4 });
-      eye(0.37, 0.3, 0x1c1814, 0.045); eye(0.31, 0.001, 0xe4dcc4, 0.05); eye(0.155, 0.001, 0x14100e, 0.06, 0.05); }
+      eye(0.37, 0.3, 0x1c1814, 0.045); eye(0.31, 0.001, 0xc4b898, 0.05); eye(0.16, 0.001, 0x14100e, 0.06, 0.07); eye(0.04, 0.001, 0xc4b898, 0.068, 0.12); }
   }
-  for (const e of [-1, 1]) for (const o of [0, 1]) JB.skin(m, o ? 0x8a6c48 : 0x9a4630, 6, 5, (u, v) => { const p = side(e, v, 1, 0.03 * (1 - v)); return [p[0] + (o ? -e * 0.05 : 0), p[1], p[2] * (u * 2 - 1)]; }, { coat: o ? COAT.planks : HP, su: 3, sv: 2.4, flip: (e > 0) !== !!o, gain: 1.25 }); // bow and stern boards, closed to the planking
+  for (const e of [-1, 1]) for (const o of [0, 1]) JB.skin(m, o ? 0x8a6c48 : 0x6a4e34, 6, 5, (u, v) => { const p = side(e, v, 1, 0.03 * (1 - v)); return [p[0] + (o ? -e * 0.05 : 0), p[1], p[2] * (u * 2 - 1)]; }, { coat: COAT.planks, su: 3, sv: 2.4, flip: (e > 0) !== !!o, gain: 1.1 }); // bow and stern boards, closed to the planking
+  JB.skin(m, 0x7a3626, 6, 1, (u, v) => { const p = side(-1, 0.8 + 0.2 * v, 1, 0.004); return [p[0] - 0.02, p[1], p[2] * (u * 2 - 1)]; }, { coat: COAT.paint, su: 3, sv: 0.48, flip: true, gain: 1.1 });
   JB.skin(m, 0x9a7c50, 4, N, (v, u) => { const p = side(u * 2 - 1, 0.6, 1), q = Math.min(sec(Math.min(1, Math.max(-1, u * 2 - 1)))[3] - 0.35, 1.0); return [p[0], q + 1e-5 * u, (v * 2 - 1) * Math.abs(side(u * 2 - 1, 0.78, 1)[2]) * 0.98]; }, { coat: COAT.planks, su: 4, sv: L, flip: false, gain: 1.1 }); // deck
   for (const x of [-6.52]) { for (const z of [-0.9, 0, 0.9]) JB.add('box', m, 0x5a4330, x, 1.3, z, 0.07, 2.3, 0.12); JB.add('box', m, 0x5a4330, x - 0.02, 1.62, 0, 0.09, 0.12, 2.9); JB.add('box', m, 0x3a2c20, x - 0.35, 0.3, 0, 0.75, 1.9, 0.09); } // stern timbers and the rudder
   // deck house: boarded, two windows a side, a tarred roof with a lip, a door to the deck
@@ -85,7 +86,7 @@ export function buildJunk(JB, M, C, win) {
   const sail = (mx, y0, y1, w, n, col) => { const z = 0.17, W = (v) => w * (1 - 0.28 * v * v), P = (u, v, e = 0) => [mx + W(v) * (0.28 - u) , y0 + (y1 - y0) * v + u * (0.25 + v * 0.5), z + e]; // u 0 luff .. 1 leech
     for (let i = 0; i < n; i++) for (const s of [1, -1]) JB.skin(m, col, 5, 3, (u, v) => { const c = Math.min(1, Math.max(0, v)); return P(u, (i + v) / n, 0.13 * Math.sin(c * Math.PI) * (0.5 + 0.5 * Math.sin(u * 5 + i)) + s * 0.006 + 0.03 * Math.sin(u * 9 + i * 2)); }, { coat: COAT.sail, su: w, sv: (y1 - y0) / n, flip: s > 0, gain: 1.15 * (0.92 + 0.08 * (i % 2)) });
     for (let i = 0; i <= n; i++) { JB.bar(m, i === n ? 0x8a6c42 : 0xb89a5c, P(-0.02, i / n, 0.05), P(1.03, i / n, 0.05), i === n || !i ? 0.055 : 0.03); if (i < n) JB.bar(m, C.rope, P(1.02, i / n, 0.05), [mx - w * 0.9, 1.6, 0.3], 0.008); } };
-  sail(1.75, 2.7, 7.2, 4.4, 6, 0xa0603c); sail(4.8, 2.3, 3.5, 2.6, 2, 0xa0603c);
+  sail(1.75, 2.7, 7.2, 4.4, 6, 0x8a5438); sail(4.8, 2.3, 3.5, 2.6, 2, 0x8a5438);
   for (const [a, b] of [[[1.85, 9.8, 0], [6.9, 1.9, 0]], [[1.85, 9.8, 0], [-6.2, 2.5, 0]], [[4.9, 6.6, 0], [6.9, 1.9, 0]], [[1.8, 8, 0], [1.2, 1.1, 1.9]], [[1.8, 8, 0], [1.2, 1.1, -1.9]]]) JB.bar(m, 0x5a5240, a, b, 0.014);
   for (const [x, y] of [[-1.9, 2.75], [3.2, 2.35], [-6.1, 3.5]]) { JB.bar(m, 0x1a1c1c, [x, y + 0.5, 0], [x, y + 0.16, 0], 0.01); JB.add('cyl', m, 0x3a4440, x, y + 0.17, 0, 0.2, 0.06, 0.2); JB.add('cyl', M.glow, 0xffc070, x, y, 0, 0.16, 0.26, 0.16, 0, 0, 0, 2.6); JB.add('cyl', m, 0x3a4440, x, y - 0.16, 0, 0.2, 0.06, 0.2); } JB.bar(m, 0x5a4330, [-6.1, 2.4, 0], [-6.1, 4.02, 0], 0.03); JB.bar(m, 0x5a4330, [-1.9, 2.75 + 0.5, 0], [-2.4, 2.8, 0], 0.02); JB.bar(m, 0x5a4330, [3.2, 2.85, 0], [2.0, 3.0, 0], 0.015);
   for (let i = 0; i < 4; i++) JB.add('box', m, C.woodPale, 3.0 + (i % 2) * 0.8, 1.28 + ((i / 2) | 0) * 0.5, 0.9 - (i % 2) * 0.1, 0.7, 0.5, 0.6, 0.1 * i);
