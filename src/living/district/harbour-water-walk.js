@@ -64,7 +64,7 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         // sky: slate overhead, a little paler over the city
         float north = smoothstep(-0.05, 0.35, -R.z), sig = sqrt(rough);
         vec3 sky = mix(vec3(0.078, 0.106, 0.124), vec3(0.058, 0.077, 0.090), smoothstep(0.0, 0.6, R.y)) * (0.75 + 0.25 * north) * mix(0.9, 1.0, smoothstep(5.0, 45.0, D));
-        sky *= mix(1.0, 0.55 + 1.5 * smoothstep(-0.055, 0.075, dot(s, V.xz) / max(length(V.xz), 0.05)), 1.0 - smoothstep(60.0, 180.0, D)) * vec3(0.93, 1.03, 1.08) * min(2.1, 0.24 / (0.02 + 0.98 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0))) * mix(1.0, 0.5, smoothstep(30.0, 110.0, D)); // the side of a wave turned away takes the pale sky low over the hills, the side turned to the eye the dark overhead
+        sky *= mix(1.0, 0.55 + 1.5 * smoothstep(-0.055, 0.075, dot(s, V.xz) / max(length(V.xz), 0.05)), 1.0 - smoothstep(60.0, 180.0, D)) * vec3(1.07, 1.10, 1.10) * min(2.1, 0.24 / (0.02 + 0.98 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0))) * mix(1.0, 0.62, smoothstep(7.0, 16.0, D)) * mix(1.0, 0.45, smoothstep(18.0, 90.0, D)); // the side of a wave turned away takes the pale sky low over the hills, the side turned to the eye the dark overhead
         // the far shore where the mirrored ray meets it: lamps and signs low down, the lit fronts above them, smeared by what the pixel cannot show
         float way = (vW.z - (${shoreZ.toFixed(1)})) / max(-Rc.z, 0.06), hx = vW.x + Rc.x * way, hy = R.y * way, up = 3.0 + 2.0 * max(sig, 0.035) * way, wide = 1.2 + 2.0 * sig * way * max(V.y, 0.035), lod = log2(max(wide * uShore.y * 2048.0, 1.0));
         vec2 at = vec2((hx - uShore.x) * uShore.y, 0.5); vec3 low = textureLod(uLow, at, lod).rgb, high = textureLod(uHigh, at, lod + 2.0).rgb;
@@ -76,7 +76,7 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         city += (far1 * far1 * 4.2 + far2 * far2 * 0.16) * tail * (0.08 + 2.2 * smoothstep(0.004, 0.05, -face)) * (0.35 + 0.9 * wn(vec2(hx * 0.05, D * 0.35 - uT * 0.5)));
         // thin columns, one under each cluster of lamps, with dark water between them, and each in pieces: whole swells turn away
         float col = wn(vec2(hx * 0.135, 3.0)) * 0.65 + wn(vec2(hx * 0.41, 9.0)) * 0.35, piece = wn(vec2(hx * 0.10 + 5.0, log2(D) * 41.0 - uT * 0.5));
-        city *= (0.05 + 1.35 * smoothstep(0.46, 0.74, col)) * mix(1.0, 0.25 + 1.2 * smoothstep(0.35, 0.65, piece), smoothstep(25.0, 90.0, D)) * 0.46;
+        city *= (0.05 + 1.35 * smoothstep(0.46, 0.74, col)) * mix(1.0, 0.25 + 1.2 * smoothstep(0.35, 0.65, piece), smoothstep(25.0, 90.0, D)) * 0.40;
         vec3 mir = sky + city * north;
         // lamps this side: how near this facet is to the one that would mirror the lamp
         vec3 glit = vec3(0.0); float sg = 0.0030 + 2.0 * rough;

@@ -76,7 +76,7 @@ export const streakShaders = (attributes, head) => ({
       float a = exp(-x * x) * exp(-tilt * tilt / mix(0.026, 0.0045, pool)) * smoothstep(vK.x, vK.x * 1.6, s) * smoothstep(vK.y, mix(vK.y, vK.x, 0.6), s) * (1.0 - smoothstep(2.2, 3.1, abs(x)));
       if (vP.z < -34.1 && vP.x > -14.0) a *= 0.3; // on the harbour, beside what its own water mirrors (harbour-water-walk.js)
       float px = fwidth(vP.x) + fwidth(vP.z), grain = mix(sn(vP.xz * 85.0) * 0.6 + sn(vP.xz * 31.0 + 3.0) * 0.4, 0.5, smoothstep(0.006, 0.03, px));
-      a *= mix(0.34 * (0.15 + 1.7 * smoothstep(0.35, 0.75, grain)), 1.15 * (0.55 + 0.6 * smoothstep(0.2, 0.7, r)), pool) * (0.65 + 0.35 * sn(vP.xz * 0.8 + 7.0)) * (0.16 + 0.84 * pow(1.0 - k / length(vec2(k, s)), 1.6));
+      a *= mix(0.27 * (0.15 + 1.7 * smoothstep(0.35, 0.75, grain)), 1.15 * (0.55 + 0.6 * smoothstep(0.2, 0.7, r)), pool) * (0.65 + 0.35 * sn(vP.xz * 0.8 + 7.0)) * (0.16 + 0.84 * pow(1.0 - k / length(vec2(k, s)), 1.6));
       vec3 c = vT * a * 1.25 * folkFree(vP, (r - 0.5) * 0.2); gl_FragColor = vec4(c / (1.0 + 3.6 * max(c.r, max(c.g, c.b))), 1.0); // soft ceiling, so that a streak keeps its colour
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
