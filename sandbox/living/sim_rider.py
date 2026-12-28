@@ -475,7 +475,8 @@ def groom():
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
     mass, face = (next(P for name, P, _, _ in sets if name == k) for k in ("cut.mass", "cut.face"))
-    crown = mass[:2500][np.argsort(np.linalg.norm(mass[:2500, 0] - WHORL * SKULL.mean(), axis=1))[:70]]   # nothing bald where they all start
+    bare = onto_head(np.array([[28.0, 122.0], [75.0, 100.0]]), np.full(2, 0.01))                           # nothing bald where they all start
+    crown = np.concatenate([mass[:2500][np.argsort(np.linalg.norm(mass[:2500, 2] - b, axis=1))[:45]] for b in bare])
     cut = np.concatenate([mass[2500:2700], crown, face[:24]])
     return sets, (np.concatenate([locks, cut]), np.concatenate([np.where(even[:, 2] > 0.35, 3, 1), np.full(len(cut), 3)]))
 
@@ -505,7 +506,7 @@ def hair_material():
     mat, node, surface = material("rider.hair.strand")
     tone = node("ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]
     ramp = node("ShaderNodeValToRGB", {0: tone})
-    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.060, 0.078, 0.10, 1), (0.60, 0.68, 0.72, 1)
+    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.110, 0.140, 0.172, 1), (0.60, 0.68, 0.72, 1)
     b = node("ShaderNodeBsdfHairPrincipled", model="CHIANG", parametrization="COLOR")
     b.inputs["Roughness"].default_value = 0.55
     b.inputs["Radial Roughness"].default_value = 0.75
@@ -678,10 +679,10 @@ def hair(col, parent):
 
 
 LAMPS = [  # place, aim, size, watts, colour
-    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.6, (1.0, 0.90, 0.79)),
-    ("rider.rim", (0.40, 0.62, 0.80), (0.08, 0.02, 0.62), (0.12, 0.4), 2.2, (1.0, 0.85, 0.66)),  # the bright signs: they only graze her outline
+    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (1.0, 0.90, 0.79)),
+    ("rider.rim", (0.40, 0.62, 0.80), (0.08, 0.02, 0.62), (0.12, 0.4), 2.0, (1.0, 0.85, 0.66)),  # the bright signs: they only graze her outline
     ("rider.sky", (0.16, 0.02, 1.12), (0.02, 0.0, 0.62), (0.5, 0.4), 2.6, (0.76, 0.82, 0.88)),  # what little of it the ceiling gives back
-    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 2.6, (0.58, 0.72, 0.86)),  # the dim car behind her
+    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 3.0, (0.58, 0.72, 0.86)),  # the dim car behind her
     ("rider.seats", (0.05, -1.20, 0.25), (0.0, 0.0, 0.52), (1.6, 0.6), 2.4, (0.50, 0.64, 0.84)),  # and what its floor and seats give back from below
     ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.18, (1.0, 0.55, 0.26)),
 ]
