@@ -1,4 +1,8 @@
 """Small numpy/bpy geometry kit for build_people.py: morphs, voxel cloth volumes, clipping, folds, lofts, decimation."""
+import hashlib
+import os
+import tempfile
+
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -108,7 +112,7 @@ def decimate(V, T, target, weight=None):
         for lv in np.unique(np.round(weight, 1)):
             idx = np.nonzero(np.round(weight, 1) == lv)[0]
             g.add([int(i) for i in idx], float(1 - lv), "REPLACE")
-        m.vertex_group, m.vertex_group_factor = "w", 6.0
+        m.vertex_group, m.vertex_group_factor = "w", 3.0
     return baked(ob)
 
 
@@ -284,3 +288,51 @@ def rounded_box(size, r=0.03, seg=3, puff=0.0):
         q = V / (np.array(size) / 2)
         V = V + unit(V) * (puff * np.clip(1 - np.abs(q), 0, 1).max(1))[:, None]
     return V, outward(V, T)
+
+
+def drape(V, T, body, pin=None, slack=0.04, frames=28, stiff=6.0, bend=0.4, mass=0.25, quality=5, gap=0.004, damping=2.0):
+    """Let cloth hang: Blender's cloth simulation of a garment on a still body. slack: how much wider the cloth is than its
+    cut (that is what makes folds); pin: 0..1 per vertex, 1 stays where it is."""
+    key = hashlib.sha1(repr((V.tobytes(), T.tobytes(), np.asarray(body[0]).tobytes(), None if pin is None else np.round(pin, 1).tobytes(), slack, frames, stiff, bend, mass, quality, gap, damping)).encode()).hexdigest()
+    keep = os.path.join(tempfile.gettempdir(), "people-drape", key + ".npy")  # a simulation is the slow part: never run one twice
+    if os.path.exists(keep):
+        return np.load(keep)
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = 1, frames
+    sc.gravity = (0, -9.81, 0)
+    bo = obj_from(*body)
+    bo.modifiers.new("c", "COLLISION")
+    bo.collision.thickness_outer, bo.collision.thickness_inner, bo.collision.cloth_friction = 0.002, 0.03, 12
+    ob = obj_from(V, T)
+    m = ob.modifiers.new("cloth", "CLOTH")
+    s, c = m.settings, m.collision_settings
+    s.quality, s.mass, s.air_damping = quality, mass, damping
+    s.tension_stiffness = s.compression_stiffness = s.shear_stiffness = stiff
+    s.tension_damping = s.compression_damping = 8
+    s.bending_model, s.bending_stiffness, s.bending_damping = "ANGULAR", bend, 0.6
+    s.shrink_min, s.shrink_max = -slack, 0.0  # none where it is held
+    if pin is not None:
+        g = ob.vertex_groups.new(name="pin")
+        for lv in np.unique(np.round(pin, 1)):
+            if lv > 0:
+                g.add([int(i) for i in np.nonzero(np.round(pin, 1) == lv)[0]], float(lv), "REPLACE")
+        s.vertex_group_mass, s.pin_stiffness = "pin", 1.0
+        s.vertex_group_shrink = "pin"
+    c.use_collision, c.distance_min, c.collision_quality, c.use_self_collision = True, gap, 3, False
+    m.point_cache.frame_start, m.point_cache.frame_end = 1, frames
+    for f in range(1, frames + 1):
+        sc.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = ob.evaluated_get(dg).to_mesh()
+    out = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", out)
+    ob.evaluated_get(dg).to_mesh_clear()
+    for o in (ob, bo):
+        d = o.data
+        bpy.data.objects.remove(o)
+        bpy.data.meshes.remove(d)
+    out = out.reshape(-1, 3)
+    out = out if np.isfinite(out).all() and np.abs(out - V).max() < 0.4 else V
+    os.makedirs(os.path.dirname(keep), exist_ok=True)
+    np.save(keep, out)
+    return out
