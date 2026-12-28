@@ -18,6 +18,7 @@ export const WET = {
   level: 0.505, edge: 0.018, paint: 0.02,                        // water stands where the map is above level; paint lies higher
   patch: [0.44, 0.56, 3.1],                                      // where the second scale of the tile takes over: map from, to, m: size of the map there
   drain: [0.38, 0.66, 2.3], bare: 0.4,                          // high places have shed their film: map from, to, m; share of the image that is left there
+  steep: 1.8, grain: 0.4,                                        // the unevenness that is seen, exaggerated; share of the finest stones' spread that the film leaves: light breaks into dabs and does not wash out
   still: 0.12, fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
   discs: WALKING ? 12 : 8,
 };
@@ -86,9 +87,9 @@ vec2 wetSurface(vec2 p, float water) {${WALKING ? ' if (uRipples < 0.5) { wetVar
   vec2 a = p / ${SIM.tile}, b = (vec2(${LAYER2[0]} * p.x + ${LAYER2[1]} * p.y, ${LAYER2[0]} * p.y - ${LAYER2[1]} * p.x) * ${LAYER2[2]} + vec2(0.37, 0.0)) / ${SIM.tile};
   vec3 s = texture2D(uSim, a).rgb, t = texture2D(uSim, b).rgb; t.xy = turn * t.xy; s = mix(s, t, w);
   vec2 r = mix(texture2D(uWaves, a).rg, turn * texture2D(uWaves, b).rg, w) * ${WAVE_RANGE.toFixed(1)} - ${WAVE_RANGE.toFixed(1)} * 0.50196;
-  wetVar = max(s.z - dot(s.xy, s.xy), 0.0) * still + ${WET.fine};
+  wetVar = max(s.z - dot(s.xy, s.xy), 0.0) * still * ${WET.grain} + ${WET.fine};
   wetFilm = mix(${WET.bare}, 1.0, max(water, smoothstep(${WET.drain[0]}, ${WET.drain[1]}, lowAt(p.yx / ${WET.drain[2]} + 0.31) + 0.02 - s.z))); // where stones stand bare first
-  return s.xy * still + r;
+  return s.xy * still * ${WET.steep.toFixed(2)} + r;
 }
 vec2 rippleAt(vec2 p) { return wetSurface(p, 1.0); } // for the rings of rain-splash.js, which are drawn on standing water
 // mirrored light at w seen along v (to the eye), surface tilted by s; extra: further tilt
@@ -155,7 +156,7 @@ export function createWetGround(THREE, emitters, district) {
     m.customProgramCacheKey = () => `${key}|wet${raise}`;
     m.needsUpdate = true;
   }
-  let root = null;
+  let root = null, arm = [];
   // The lit saloon of the tram runs along with her: a bar of windows on either side (on foot).
   const saloon = [1, -1].map((side) => ({ side, p: [0, 1e3, 0], n: [0, 0, 1], r: 0.6, e: [16, 11.5, 6.8], t: [0, 0] })), all = WALKING ? [...list, ...saloon] : list;
   const tram = (state) => {
@@ -171,7 +172,8 @@ export function createWetGround(THREE, emitters, district) {
     apply(group, t, wet, eye, state = null) {
       if (WALKING) tram(state);
       let top = group; while (top.parent) top = top.parent;
-      if (top !== root) { root = top; root.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach(patch); }); }
+      if (top !== root) { root = top; root.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach(patch); }); arm = []; root.traverse((o) => { if (o.name === 'overhead.arm') arm.push(o); }); }
+      if (!WALKING) for (const o of arm) o.visible = eye.p[1] < 12; // the mast's arm hangs in the way of the shots from above
       uniforms.uWetness.value = wet;
       const w = uniforms.uWaves.value, f = frames && frames[waveFrame(t)];
       if (w && w.image.data !== f) { w.image.data = f; w.needsUpdate = true; }
