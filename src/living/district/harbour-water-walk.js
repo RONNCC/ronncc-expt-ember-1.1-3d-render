@@ -33,8 +33,8 @@ export function walkWater(THREE, { time, shoreZ, shore }) {
       float lace(vec2 p) { float a = abs(wn(p) - 0.5), b = abs(wn(p * 2.3 + 7.0) - 0.5); return smoothstep(0.13, 0.0, a) * 0.6 + smoothstep(0.12, 0.0, b) * 0.4; } // foam: a net of thin threads
       vec2 dn(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); float a = wh(i), b = wh(i + vec2(1.0, 0.0)), c = wh(i + vec2(0.0, 1.0)); return 6.0 * f * (1.0 - f) * (vec2(b - a, c - a) + (a - b - c + wh(i + 1.0)) * u.yx); } // slope of the noise
       vec2 chop(vec2 p, float foot) { // short waves, five sizes that cross one another, each a little longer than wide; those finer than a pixel are left out
-        vec2 o = vec2(0.0); float a = 0.6, len = 1.3, k = 0.10;
-        for (int i = 0; i < 5; i++) { float c = cos(a), n = sin(a), w = 1.0 - smoothstep(0.3, 0.95, foot / len); if (w <= 0.0) break; mat2 R = mat2(c, n, -n, c); vec2 q = p * R * vec2(1.0, 0.62) / len; o += k * w * (R * (dn(q + vec2(uT * 0.75 / sqrt(len), float(i) * 7.3)) * vec2(1.0, 0.62))); a += 1.15 + 0.4 * float(i); len *= 0.56; k *= 1.10; }
+        vec2 o = vec2(0.0); float a = 0.35, len = 0.62, k = 0.085; // lying across the view from the quay, much longer than deep
+        for (int i = 0; i < 5; i++) { float c = cos(a), n = sin(a), w = 1.0 - smoothstep(0.3, 0.95, foot / len); if (w <= 0.0) break; mat2 R = mat2(c, n, -n, c); vec2 q = p * R * vec2(0.26, 1.0) / len; o += k * w * (R * (dn(q + vec2(float(i) * 7.3, uT * 0.75 / sqrt(len))) * vec2(0.26, 1.0))); a = -a * 0.8 + 0.07 * float(i); len *= 0.56; k *= 1.10; }
         return o; }
       vec3 rings(vec2 p, float cell, float seed) { // xy: slope, z: how much of a crest
         vec3 o = vec3(0.0); vec2 q = p / cell, b = floor(q);
@@ -51,7 +51,7 @@ export function walkWater(THREE, { time, shoreZ, shore }) {
         // no crest runs on in a straight line: the place each long wave is read at wanders, and over them goes a short chop from all sides, in patches
         vec2 bend = vec2(wn(p * 0.071 + 3.0), wn(p * 0.083 + 40.0)) * 7.0 + vec2(wn(p * 0.31 + uT * 0.05), wn(p * 0.27 + 17.0 - uT * 0.04)) * 2.2;
         vec3 big = seaSlope(vR.x + bend.x, vR.y + bend.y, uT, foot); vec2 small = chop(p + bend * 0.2, foot);
-        vec2 s = big.xy * (0.25 + 0.55 * wn(p * vec2(0.05, 0.08) + 21.0)) + small * (0.35 + 1.3 * wn(p * 0.13 + vec2(uT * 0.05, 60.0))) * gust;
+        vec2 s = big.xy * (0.10 + 0.24 * wn(p * vec2(0.05, 0.08) + 21.0)) + small * (0.45 + 1.1 * wn(p * 0.13 + vec2(uT * 0.05, 60.0))) * gust;
         float rough = big.z + 0.0028 * gust * gust * smoothstep(0.03, 0.9, foot) + 0.0002;
         float nearEye = 1.0 - smoothstep(7.0, 20.0, D); vec3 ring = vec3(0.0);
         if (nearEye > 0.0 && uRings > 0.5) ring = (rings(p, 0.62, 1.0) + rings(p + 0.31, 0.41, 40.0)) * nearEye;
@@ -70,7 +70,7 @@ export function walkWater(THREE, { time, shoreZ, shore }) {
         // sky: slate overhead, a little paler over the city
         float north = smoothstep(-0.05, 0.35, -R.z), sig = sqrt(rough);
         vec3 sky = mix(vec3(0.066, 0.079, 0.085), vec3(0.040, 0.049, 0.054), smoothstep(0.0, 0.6, R.y)) * (0.75 + 0.25 * north) * mix(0.9, 1.0, smoothstep(5.0, 45.0, D));
-        sky *= mix(1.0, 0.44 + 1.08 * smoothstep(-0.13, 0.22, dot(s, V.xz) / max(length(V.xz), 0.05)), 1.0 - smoothstep(60.0, 180.0, D)) * vec3(1.07, 1.10, 1.10) * min(2.1, 0.24 / (0.02 + 0.98 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0))) * mix(1.0, 0.44, smoothstep(8.0, 22.0, D)) * mix(1.0, 0.45, smoothstep(18.0, 90.0, D)); // the side of a wave turned away takes the pale sky low over the hills, the side turned to the eye the dark overhead
+        sky *= mix(1.0, 0.36 + 0.86 * smoothstep(-0.13, 0.22, dot(s, V.xz) / max(length(V.xz), 0.05)), 1.0 - smoothstep(60.0, 180.0, D)) * vec3(1.07, 1.10, 1.10) * min(2.1, 0.24 / (0.02 + 0.98 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0))) * mix(1.0, 0.44, smoothstep(8.0, 22.0, D)) * mix(1.0, 0.45, smoothstep(18.0, 90.0, D)); // the side of a wave turned away takes the pale sky low over the hills, the side turned to the eye the dark overhead
         // the far shore where the mirrored ray meets it: lamps and signs low down, the lit fronts above them, smeared by what the pixel cannot show
         float way = (vW.z - (${shoreZ.toFixed(1)})) / max(-Rc.z, 0.06), hx = vW.x + Rc.x * way, hy = R.y * way, up = 3.0 + 2.0 * max(sig, 0.035) * way, wide = 1.2 + 2.0 * sig * way * max(V.y, 0.035), lod = log2(max(wide * uShore.y * 2048.0, 1.0));
         vec2 at = vec2((hx - uShore.x) * uShore.y, 0.5); vec3 low = textureLod(uLow, at, lod).rgb, high = textureLod(uHigh, at, lod + 2.0).rgb;
