@@ -17,6 +17,8 @@ import { signText } from './crossing.js';
 import { WALKING, onQuayShop } from './walking.js';
 import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
+import { coatFace, coatMaps, coatOf, lampSide, shadeGrid, wearCoat } from './place-coats.js';
+import { dressPierHall } from './place-harbourfront-hall.js';
 import { BOAT_LAMPS, buildSampan } from './place-harbourfront-boats.js';
 import { buildWaitingRoom } from './place-harbourfront-room.js';
 import { NOISE, WEATHER_WALL, bake, streakMesh, warmPeople } from './place-lanes-kit.js';
@@ -50,12 +52,17 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
   const cut = new Map(); // boxes and planes in pieces, so that baked light has vertices to live on
   const pieces = (kind, mat, sx, sy, sz) => {
     if (!mat.userData.lit || (kind !== 'box' && kind !== 'plane')) return tpl[kind];
-    const d = kind === 'box' ? [sx, sy, sz] : [sx, sy], big = [...d].sort((a, b) => b - a), c = big[1] > 0.5 ? (mat.userData.fine ?? 2.5) : 9, far = Math.abs(o.position.x - 20) > 63 ? 2.2 : 1;
+    const px = m.elements[12], pz = m.elements[14], near = mat.userData.coat && ((px > -39 && px < -12 && pz > -47 && pz < -31) || (px > -2 && px < 28 && pz > -28 && pz < -18)); // where walkers stand among the things
+    const d = kind === 'box' ? [sx, sy, sz] : [sx, sy], big = [...d].sort((a, b) => b - a), c = big[1] > 0.5 ? (mat.userData.fine ?? (near ? 0.7 : 2.5)) : near ? 1.2 : 9, far = Math.abs(o.position.x - 20) > 63 ? 2.2 : 1;
     const n = d.map((v) => Math.min(110, Math.max(1, Math.round(v / c / far))));
     if (n.every((v) => v === 1)) return tpl[kind];
     const id = kind + n.join(); if (!cut.has(id)) cut.set(id, (kind === 'box' ? new THREE.BoxGeometry(1, 1, 1, ...n) : new THREE.PlaneGeometry(1, 1, ...n)).toNonIndexed());
     return cut.get(id);
   };
+  const kinds = new Map(); let things = 0;
+  const coatId = (hex, kind, mat, s) => { const d = [s.x, s.y, kind === 'plane' ? 0 : s.z].sort((a, b) => b - a), id = `${hex}${kind}${mat.name}${d[1] > 0.32}${d[1] > 0.4}`; if (!kinds.has(id)) kinds.set(id, coatOf(THREE, hex, mat.name === 'metal', kind === 'plane' ? 'box' : /ball/.test(kind) ? 'ball' : kind === 'box' ? 'box' : 'round', d)); return (next ?? kinds.get(id)) + 0.02 + 0.96 * ((++things * 0.618034) % 1); };
+  let next = null; // the coat asked for by coated()
+  const zones = []; // shade of the solids where a walker stands among them: [grid, x0, x1, z0, z1]
   const buckets = new Map(), stack = [new THREE.Matrix4()], yaws = [0];
   const o = new THREE.Object3D(), m = new THREE.Matrix4(), c = new THREE.Color(), v = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
@@ -71,6 +78,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
       const [w, h, d] = o.scale.toArray(), span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
       for (let i = 0; i < n; i++) { const N = T.attributes.normal, [a, b] = kind === 'box' ? span[Math.abs(N.getX(i)) > 0.5 ? 0 : Math.abs(N.getY(i)) > 0.5 ? 2 : 4] : [w, h]; uv.setXY(i, uv.getX(i) * a / metres, uv.getY(i) * b / metres); }
     }
+    if (mat.userData.coat) coatFace(g, T, kind === 'plane' ? 'sheet' : kind === 'box' ? 'box' : /ball/.test(kind) ? 'ball' : /ring|wheel|free|prism|hood/.test(kind) ? null : 'round', o.scale.x, o.scale.y, o.scale.z, coatId(hex, kind, mat, o.scale));
     if (uvRect) for (let i = 0; i < n; i++) uv.setXY(i, uvRect[0] + uv.getX(i) * uvRect[2], uvRect[1] + uv.getY(i) * uvRect[3]);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     if (!buckets.has(mat)) buckets.set(mat, []);
@@ -83,6 +91,8 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
   };
   return {
     add,
+    coated(kind, fn) { const was = next; next = WALKING ? kind : null; fn(); next = was; },
+    shadeIn(lo, hi, size) { const tris = []; for (const [mat, gs] of buckets) if (mat.userData.lit && mat.name !== 'leaf') for (const g of gs) tris.push([g.attributes.position.array, null]); zones.push([shadeGrid(tris, size, lo, hi), lo[0], hi[0], lo[2], hi[2], hi[1]]); },
     // round bar between two points
     bar(mat, hex, a, b, r, gain = 1) {
       dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = dir.length();
@@ -117,6 +127,8 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
       if (mat.userData.lit) { // lamps, then the night itself: a cool sky from above, the lights of the other shore from the north
         const N = out.attributes.normal.array, L = bake({ p: out.attributes.position.array, n: N }, lamps, mat.side === THREE.DoubleSide, 14);
         for (let i = 0; i < L.length; i += 3) { const u = 0.5 + 0.5 * N[i + 1], c = Math.max(0, -N[i + 2]); const top = Math.max(L[i], L[i + 1], L[i + 2]), k = 1 / (1 + 0.3 * top); L[i] *= k; L[i + 1] *= k; L[i + 2] *= k; L[i] += 0.018 + 0.05 * u + 0.03 * c; L[i + 1] += 0.024 + 0.066 * u + 0.036 * c; L[i + 2] += 0.03 + 0.085 * u + 0.042 * c; }
+        if (mat.userData.coat) { const f = new Float32Array(L.length / 3 * 4), q = new Float32Array(L.length / 3); let at = 0; for (const g of geos) { f.set(g.attributes.face.array, at * 4); q.set(g.attributes.coat.array, at); at += q.length ? g.attributes.coat.count : 0; } out.setAttribute('face', new THREE.BufferAttribute(f, 4)); out.setAttribute('coat', new THREE.BufferAttribute(q, 1)); }
+        if (mat.userData.coat || zones.length) { const D = lampSide(out.attributes.position.array, N, lamps, zones, L, out.attributes.color.array, mat.userData.coat, mat.side === THREE.DoubleSide); if (mat.userData.coat) out.setAttribute('lampDir', new THREE.BufferAttribute(D, 3)); }
         out.setAttribute('lit', new THREE.BufferAttribute(L, 3));
       }
       out.computeBoundingSphere(); out.computeBoundingBox();
@@ -176,10 +188,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- materials ----------
   const std = (name, o, metres, wet) => {
     const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0.05, ...o }); if (metres) m.userData.metres = metres;
-    const worn = name === 'plaster' || name === 'brick'; m.userData.lit = true; if (wet) m.userData.fine = 1.35;
+    const worn = name === 'plaster' || name === 'brick', coats = WALKING && (name === 'matte' || name === 'metal') ? coatMaps(THREE) : null; m.userData.lit = true; if (WALKING && (name === 'matte' || name === 'metal')) m.userData.coat = true; if (wet) m.userData.fine = 1.35;
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit; vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLit;\nvarying vec3 vWp;${wet || worn ? `\n${NOISE}\nfloat wetAt;` : ''}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit;' + (wet ? `
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLit;\nvarying vec3 vWp;${wet || worn ? `\n${NOISE}\nfloat wetAt;` : ''}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + (coats ? '' : '\ntotalEmissiveRadiance += diffuseColor.rgb * vLit;') + (wet ? `
         { vec3 V = normalize(cameraPosition - vWp); vec2 rip = vec2(vn(vWp.xz * vec2(7.0, 3.0)), vn(vWp.xz * vec2(5.0, 9.0) + 4.0)) - 0.5; rip /= 1.0 + 0.05 * distance(cameraPosition, vWp); // the far shore and the sky, mirrored in the wet stone
           vec3 R = normalize(vec3(-V.x + rip.x * 0.05, V.y + rip.y * 0.05, -V.z)); float el = max(R.y, 0.0), az = R.x / max(-R.z, 0.08), north = smoothstep(0.02, 0.3, -R.z);
           float col = vn(vec2(az * 26.0, 2.0)) * 0.6 + vn(vec2(az * 71.0, 5.0)) * 0.4, k = 0.04 + 0.96 * pow(1.0 - V.y, 5.0);
@@ -188,8 +200,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       if (worn) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${WEATHER_WALL}`);
       if (wet) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float d1 = vn(vWp.xz * 0.45 + 11.0), d2 = vn(vWp.xz * 2.7), d3 = vn(vWp.xz * 14.0); diffuseColor.rgb *= 0.52 + 0.5 * d1 + 0.2 * d2 + 0.14 * d3; }');
       if (wet) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nwetAt = smoothstep(0.42, 0.66, vn(vWp.xz * vec2(0.55, 0.8)) * 0.7 + vn(vWp.xz * 2.3) * 0.3); roughnessFactor = mix(0.68, 0.42, wetAt); diffuseColor.rgb *= mix(1.0, 0.68, wetAt);');
+      if (coats) wearCoat(s, coats, 'vLit');
     };
-    m.customProgramCacheKey = () => `harbourfront.lit${wet ? '.wet' : worn ? '.worn' : ''}`;
+    m.customProgramCacheKey = () => `harbourfront.lit${coats ? '.coat' : ''}${wet ? '.wet' : worn ? '.worn' : ''}`;
     return m;
   };
   // Walking: the crossing's own wet surfaces (ground.js: relief, roughness, standing water, a mirrored night) under this
@@ -261,7 +274,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     jobs.push([ax, ay, w, h, draw]); regions.set(name, r); ax += w + 4; ah = Math.max(ah, h);
     return r;
   }
-  const CREAM = '#efe2c0', GREEN = '#1d4a3c', DARK = '#1a1612';
+  const FACE = '"WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",sans-serif', CREAM = '#efe2c0', GREEN = '#1d4a3c', DARK = '#1a1612';
   region('pier', 1200, 170, (c, w, h) => { // name of the pier over the entrance
     c.fillStyle = GREEN; c.fillRect(0, 0, w, h); c.strokeStyle = CREAM; c.lineWidth = 6; c.strokeRect(9, 9, w - 18, h - 18);
     c.fillStyle = CREAM; c.textBaseline = 'middle'; c.textAlign = 'left';
@@ -313,6 +326,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   lit('win', 128, 160, '#e9c684', '#94703f', (c, w, h) => { c.fillStyle = 'rgba(80,60,36,0.6)'; c.fillRect(0, 0, w, h * 0.3); c.fillRect(w * 0.76, 0, w * 0.24, h); panes(c, w, h, 2, 3, 6); });
   lit('winCool', 128, 160, '#8fb0a4', '#3f5a54', (c, w, h) => { c.fillStyle = '#22302e'; c.fillRect(18, 90, 40, 60); panes(c, w, h, 2, 3, 6); });
   lit('winDark', 128, 160, '#26343a', '#10181b', (c, w, h) => panes(c, w, h, 2, 3, 6));
+  if (WALKING) { // printed matter for the hall, at a size one can read
+    const line = (c, s, x, y, px, col, f = FACE, al = 'center') => { c.fillStyle = col; c.font = `700 ${px}px ${f}`; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(s, x, y); }, old = (c, w, h) => { c.fillStyle = 'rgba(120,88,40,0.2)'; c.fillRect(0, 0, w, h); for (let k = 0; k < 90; k++) { c.fillStyle = `rgba(${k % 3 ? '52,38,22' : '232,220,190'},${0.05 + (k * 7 % 10) / 70})`; c.fillRect((k * 131) % w, (k * 77) % h, 2 + (k * 13) % 26, 1 + (k * 5) % 5); } c.strokeStyle = 'rgba(30,22,14,0.28)'; c.lineWidth = 1.4; for (const q of [0.5]) { c.beginPath(); c.moveTo(0, h * q); c.lineTo(w, h * q + 2); c.moveTo(w * q, 0); c.lineTo(w * q - 1, h); c.stroke(); } };
+    region('hallMap', 420, 300, (c, w, h) => { c.fillStyle = '#d6c79c'; c.fillRect(0, 0, w, h); c.fillStyle = '#7fa09a'; c.fillRect(14, 48, w - 28, h - 62); c.fillStyle = '#cdb983'; for (const [y0, s] of [[48, 1], [h - 14, -1]]) { c.beginPath(); c.moveTo(14, y0); for (let x = 14; x <= w - 14; x += 7) c.lineTo(x, y0 + s * (52 + 15 * Math.sin(x * 0.031 + s) + 7 * Math.sin(x * 0.11))); c.lineTo(w - 14, y0); c.fill(); c.strokeStyle = '#5a4a2c'; c.lineWidth = 1.5; c.stroke(); } c.setLineDash([7, 5]); c.lineWidth = 3; for (const [a, b, col] of [[96, 130, '#8a2418'], [230, 190, '#24435a'], [330, 372, '#8a2418']]) { c.strokeStyle = col; c.beginPath(); c.moveTo(a, 118); c.quadraticCurveTo((a + b) / 2 + 22, 160, b, 214); c.stroke(); c.setLineDash([]); for (const [x, y] of [[a, 116], [b, 216]]) { c.fillStyle = col; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); } c.setLineDash([7, 5]); } c.setLineDash([]); line(c, '海港渡輪航線圖', w / 2, 25, 25, '#2a2016'); line(c, 'HARBOUR FERRY ROUTES', w / 2, 168, 15, '#26383a', 'Georgia,serif'); old(c, w, h); });
+    region('hallShip', 260, 370, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, 240); g.addColorStop(0, '#25465a'); g.addColorStop(0.6, '#c98d56'); g.addColorStop(1, '#e6c98a'); c.fillStyle = '#ddcfa6'; c.fillRect(0, 0, w, h); c.fillStyle = g; c.fillRect(14, 14, w - 28, 236); c.fillStyle = '#22566a'; c.fillRect(14, 196, w - 28, 54); c.fillStyle = '#141a1c'; c.beginPath(); c.moveTo(40, 150); c.lineTo(224, 128); c.lineTo(200, 210); c.lineTo(66, 214); c.fill(); c.fillStyle = '#8a2418'; c.beginPath(); c.moveTo(63, 200); c.lineTo(204, 196); c.lineTo(200, 210); c.lineTo(66, 214); c.fill(); c.fillStyle = '#e8dcba'; c.beginPath(); c.moveTo(74, 144); c.lineTo(196, 130); c.lineTo(192, 98); c.lineTo(84, 106); c.fill(); c.fillStyle = '#2a3a40'; for (let k = 0; k < 9; k++) { c.fillRect(88 + k * 11.5, 112 - k * 0.8, 6, 7); c.fillRect(84 + k * 12, 128 - k * 1.3, 6, 7); } for (const x of [112, 152]) { c.fillStyle = '#a83420'; c.beginPath(); c.moveTo(x, 102); c.lineTo(x + 24, 99); c.lineTo(x + 20, 50); c.lineTo(x + 2, 52); c.fill(); c.fillStyle = '#14181a'; c.fillRect(x + 2, 49, 19, 11); } c.strokeStyle = '#e8dcba'; c.lineWidth = 3; for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(20 + k * 10, 218 + k * 7); c.lineTo(236 - k * 14, 216 + k * 7); c.globalAlpha = 0.35; c.stroke(); c.globalAlpha = 1; } line(c, '海國輪', w / 2, 284, 52, '#8a2418'); line(c, 'TO THE ISLANDS', w / 2, 326, 21, '#1f3a44', 'Georgia,serif'); line(c, 'EVERY SUNDAY · 9 A.M.', w / 2, 350, 13, '#1f3a44', 'Georgia,serif'); old(c, w, h); });
+    region('hallTea', 260, 370, (c, w, h) => { c.fillStyle = '#7e2a1c'; c.fillRect(0, 0, w, h); c.fillStyle = '#e2c678'; c.fillRect(16, 16, w - 32, h - 32); c.fillStyle = '#1f4f48'; c.beginPath(); c.ellipse(w / 2, 142, 92, 108, 0, 0, 7); c.fill(); c.fillStyle = '#e9dcb4'; c.beginPath(); c.moveTo(74, 152); c.lineTo(186, 152); c.quadraticCurveTo(178, 216, 130, 218); c.quadraticCurveTo(82, 216, 74, 152); c.fill(); c.lineWidth = 9; c.strokeStyle = '#e9dcb4'; c.beginPath(); c.arc(190, 174, 17, -1.4, 1.6); c.stroke(); c.fillStyle = '#8a4a20'; c.beginPath(); c.ellipse(130, 153, 54, 10, 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(240,230,200,0.75)'; c.lineWidth = 5; for (const x of [108, 132, 156]) { c.beginPath(); c.moveTo(x, 134); c.bezierCurveTo(x - 16, 112, x + 16, 96, x, 66); c.stroke(); } line(c, '蓮香茶', w / 2, 284, 56, '#7e2a1c'); line(c, 'A CUP FOR THE CROSSING', w / 2, 328, 15, '#2a2016', 'Georgia,serif'); old(c, w, h); });
+    region('hallRules', 200, 280, (c, w, h) => { c.fillStyle = '#e0d6b6'; c.fillRect(0, 0, w, h); c.strokeStyle = '#24443c'; c.lineWidth = 5; c.strokeRect(8, 8, w - 16, h - 16); c.fillStyle = '#24443c'; c.fillRect(8, 8, w - 16, 46); line(c, '乘客須知', w / 2, 32, 29, '#efe4c0'); line(c, 'NOTICE TO PASSENGERS', w / 2, 72, 13, '#1f2a28', 'Georgia,serif'); for (let k = 0; k < 11; k++) { c.fillStyle = 'rgba(34,34,30,0.75)'; for (let x = 22, n = 0; x < (k % 4 === 3 ? 110 : 172); n++) { const l = 5 + ((k * 31 + n * 17) % 5) * 3; c.fillRect(x, 92 + k * 14.5, l, 4.5); x += l + 3.5; } } c.strokeStyle = '#8a2418'; c.lineWidth = 3; c.beginPath(); c.arc(146, 240, 19, 0, 7); c.stroke(); line(c, '印', 146, 241, 20, '#8a2418'); old(c, w, h); });
+    region('gateNo', 130, 90, (c, w, h) => { c.fillStyle = '#efe6cc'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a2418'; c.lineWidth = 6; c.strokeRect(5, 5, w - 10, h - 10); line(c, '入閘', w / 2, 32, 34, '#8a2418'); line(c, '10 CENTS', w / 2, 68, 17, '#1f2a28', 'Georgia,serif'); });
+  }
   region('poster0', 150, 210, (c, w, h) => { c.fillStyle = '#d8c39a'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f5a5e'; c.fillRect(10, 10, w - 20, 120); c.fillStyle = '#e8d9ae'; c.beginPath(); c.arc(100, 50, 20, 0, 6.3); c.fill(); c.fillStyle = '#7a1f16'; c.beginPath(); c.moveTo(24, 104); c.lineTo(128, 104); c.lineTo(112, 122); c.lineTo(40, 122); c.fill(); c.fillRect(60, 60, 5, 44); c.beginPath(); c.moveTo(68, 58); c.lineTo(68, 98); c.lineTo(104, 98); c.fill(); c.font = '700 40px "WingKeeSign",sans-serif'; c.textAlign = 'center'; c.fillText('海國', w / 2, 180); });
   region('poster1', 150, 210, (c, w, h) => { c.fillStyle = '#7e2a1c'; c.fillRect(0, 0, w, h); c.fillStyle = '#e8c86a'; c.beginPath(); c.arc(w / 2, 78, 46, 0, 6.3); c.fill(); c.fillStyle = '#7e2a1c'; head(c, w / 2, 62, 16); c.fillStyle = '#f0e2b4'; c.font = '700 44px "WingKeeSign",sans-serif'; c.textAlign = 'center'; c.fillText('香茶', w / 2, 185); });
   if (HAS_DOM) {
@@ -547,7 +568,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (const [x, z, ry] of [[-26, -35.94, 0], [-23.94, -38, Math.PI / 2], [-28.06, -38, -Math.PI / 2], [-26, -40.06, Math.PI]]) { pane('clock', x, 12.1, z, 2.3, 2.3, ry, 1.15); }
     halo(-26, 12.1, -35.6, 3.2, 0xffe2a8, 0.18); halo(-23.6, 12.1, -38, 3.2, 0xffe2a8, 0.18);
     // turnstiles either side of the open middle gate
-    for (const [a, n] of [[-29.45, 3], [-24.45, 3]]) for (let i = 0; i < n; i++) { const x = a + i * 0.95; box(M.metal, trim, x, SW + 0.5, -37.2, 0.26, 1.0, 1.1); box(M.metal, 0x9aa2a4, x, SW + 1.02, -37.2, 0.3, 0.05, 1.16); if (i < n - 1) for (let k = 0; k < 3; k++) { const q = k * 2.09 + 0.5; B.bar(M.metal, 0x9aa2a4, [x + 0.15, SW + 0.86, -37.2], [x + 0.72, SW + 0.86 + Math.cos(q) * 0.25, -37.2 + Math.sin(q) * 0.34], 0.018); } }
+    if (WALKING) dressPierHall({ B, M, box, pane, post, trim, C, SW }); else for (const [a, n] of [[-29.45, 3], [-24.45, 3]]) for (let i = 0; i < n; i++) { const x = a + i * 0.95; box(M.metal, trim, x, SW + 0.5, -37.2, 0.26, 1.0, 1.1); box(M.metal, 0x9aa2a4, x, SW + 1.02, -37.2, 0.3, 0.05, 1.16); if (i < n - 1) for (let k = 0; k < 3; k++) { const q = k * 2.09 + 0.5; B.bar(M.metal, 0x9aa2a4, [x + 0.15, SW + 0.86, -37.2], [x + 0.72, SW + 0.86 + Math.cos(q) * 0.25, -37.2 + Math.sin(q) * 0.34], 0.018); } }
     block(-28.58, -37.2, 1.32, 0.58, 1.1); block(-23.32, -37.2, 1.28, 0.58, 1.1);
     for (const [x, ry] of [[-29.35, Math.PI / 2], [-22.65, -Math.PI / 2]]) { bench(x, -42.6, ry, SW, 2.2); }
 suitcase(-28.6, SW, -43.3, 1.3); bundle(-28.6, SW, -41.4, 0x4a6a72);
@@ -718,6 +739,9 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
 
   for (const [x, z, i] of [[-20, -33.2, 2.2], [-16, -33.2, 2.2], [-13.2, -39, 1.6], [-35.4, -30.9, 1.6]]) if (!(WALKING && x > -22 && x < -13)) shine(x, 2.2, z, i, 8, 0xffc88a, 0.35, 0.5); // out of the waiting room and the ticket windows
   for (const x of [4, 13, 22]) { shine(x, 1.7, -19.1, 1.8, 7, 0xffa850, 0.45, 0.6); shine(x, 1.5, -17.2, 0.8, 5, 0xffa850, 0); }
+  if (WALKING) { // shade of the hall, the waiting room and the cooked-food stalls
+    B.shadeIn([-38, 0.1, -46.5], [-13, 4.6, -31], 0.1); B.shadeIn([-2, 0.1, -28], [28, 3.6, -18], 0.1);
+  }
   B.flush(group, 'harbourfront');
   // (streaks and halos fade out for the high film cameras)
   { const m = streakMesh(THREE, streaks); m.name = 'harbourfront.streaks'; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = HAS_DOM; group.add(m); }
