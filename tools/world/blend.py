@@ -151,6 +151,9 @@ def one_crowd(scene):
     return len(obs)
 
 
+SPILL = 1.0  # how much of their light shop fronts and signs throw on the street
+
+
 def lamps(scene, most=110):
     """look_lights.py for a free eye: every street lamp, and the strongest shop fronts and signs, as real lights."""
     import look_lights as L
@@ -200,13 +203,39 @@ def lamps(scene, most=110):
                         bulbs.append((float(a[g].sum()), Vector(((c[g] * a[g, None]).sum(axis=0) / a[g].sum()).tolist()), float(lo[2])))
     bulbs.sort(key=lambda b: -b[0])
     for area, at, low in bulbs[:90]:
-        ob = L.add_light(scene, "lamp.place", "POINT", 100 * min(max(area / 0.15, 0.35), 2.2), (1.0, 0.72, 0.42), Matrix.Translation((at.x, at.y, low - 0.12)), shadow_soft_size=0.12)
+        ob = L.add_light(scene, "lamp.place", "POINT", 130 * min(max(area / 0.15, 0.6), 2.2), (1.0, 0.72, 0.42), Matrix.Translation((at.x, at.y, low - 0.12)), shadow_soft_size=0.12)
         ob.data.use_shadow = False  # it hangs inside its own shade or stands on its post
         ob.data.use_custom_distance, ob.data.cutoff_distance = True, 11.0
         scene.collection.objects.unlink(ob)
         col.objects.link(ob)
     n["bulbs"] = [min(len(bulbs), 90), len(bulbs)]
     L.sky_light(rig)
+    # The other shop fronts, light boxes, hanging signs and bulbs, some hundreds: their light is summed once on a grid over the
+    # district and looked up by the materials, so it costs no lamps and the viewport stays quick.
+    many = L.fronts(scene, {**rig, "gain": rig["gain"] * SPILL})
+    many += [{"kind": "bulb", "tint": (1.0, 0.72, 0.42), "at": np.array((at.x, at.y, low - 0.12)), "normal": None, "size": np.array([0.3] * 3),
+              "watts": 100 * min(max(area / 0.15, 0.35), 2.2)} for area, at, low in bulbs[90:]]
+    if many:
+        P = np.array([s["at"] for s in many])
+
+        class Wide:
+            pass
+        Wide.P = np.concatenate((P, [P.min(axis=0) - 6, P.max(axis=0) + 6] * (1 + len(P) // 40)))
+        grid = L.light_grid
+
+        def light_grid(eye, lights, share):  # up to the roofs; six bits of each number are plenty and pack to a fifth of the size
+            im, *rest = grid(eye, lights, share, floor=1.25, top=30.0, most=200)
+            px = np.empty(im.size[0] * im.size[1] * 4, np.float32)
+            im.pixels.foreach_get(px)
+            px[px < 2e-4] = 0
+            px = (px.view(np.int32) & ~0x1FFFF).view(np.float32)
+            im.pixels.foreach_set(px)
+            im.update()
+            im.pack()
+            return (im, *rest)
+        L.light_grid = light_grid
+        n["grid"] = L.soft_part(Wide, many, 1.0)
+        L.light_grid = grid
     L.floors()
     for ob in scene.objects:  # a sign or a lamp globe does not stand in its own light
         if ob.type == "MESH" and any(s.material and any(r[1] in ("sign", "lens", "globe") and fnmatch.fnmatchcase(s.material.name.lower(), r[0]) for r in L.SOURCES)
@@ -322,6 +351,57 @@ def screens(eye):
                 r.view_location = m.translation + q @ Vector((0, 0, -110))
 
 
+def wet_places():
+    """Rain on the paving of the quay and the lanes: the film never goes there, so its wet road stops at the kerb. Damp stones
+    with standing water in the hollows, joints that catch the light."""
+    done = []
+    for m in bpy.data.materials:
+        p = look.principled(m)
+        if p is None or not re.fullmatch(r"(flags|setts|plank)(_\d+)?", m.name) or not p.inputs["Base Color"].is_linked or p.inputs["Roughness"].is_linked:
+            continue
+        nt, src = m.node_tree, p.inputs["Base Color"].links[0].from_socket
+
+        def node(kind, *args, **props):
+            x = nt.nodes.new(kind)
+            for k, v in props.items():
+                setattr(x, k, v)
+            for i, v in enumerate(args):
+                if v is not None:
+                    nt.links.new(v, x.inputs[i]) if hasattr(v, "is_output") else setattr(x.inputs[i], "default_value", v)
+            return x
+
+        def noise(scale, detail):
+            x = node("ShaderNodeTexNoise", at)
+            x.inputs["Scale"].default_value, x.inputs["Detail"].default_value = scale, detail
+            return x.outputs[0]
+
+        def span(v, a, b, c, d):
+            return node("ShaderNodeMapRange", v, a, b, c, d, interpolation_type="SMOOTHSTEP").outputs[0]
+        at = node("ShaderNodeNewGeometry").outputs["Position"]
+        water = span(noise(0.42, 3.0), 0.52, 0.60, 0.0, 1.0)
+        if m.name.startswith("plank"):
+            water = node("ShaderNodeMath", water, 0.35, operation="MULTIPLY").outputs[0]
+        patch = span(noise(1.7, 4.0), 0.3, 0.7, 0.30, 0.52)
+        rough = node("ShaderNodeMix", water)
+        nt.links.new(patch, rough.inputs[2])
+        rough.inputs[3].default_value = 0.045
+        nt.links.new(rough.outputs[0], p.inputs["Roughness"])
+        dark = node("ShaderNodeMath", water, -0.42, 0.86, operation="MULTIPLY_ADD").outputs[0]
+        tone = node("ShaderNodeVectorMath", src, operation="SCALE")
+        nt.links.new(dark, tone.inputs["Scale"])
+        nt.links.new(tone.outputs[0], p.inputs["Base Color"])
+        grey = node("ShaderNodeRGBToBW", src).outputs[0]
+        lift = node("ShaderNodeMath", grey, node("ShaderNodeMath", 1.0, water, operation="SUBTRACT").outputs[0], operation="MULTIPLY").outputs[0]
+        ripple = node("ShaderNodeMath", noise(9.0, 2.0), water, operation="MULTIPLY").outputs[0]
+        bump = node("ShaderNodeBump")
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.6, 0.02
+        nt.links.new(node("ShaderNodeMath", ripple, 0.12, lift, operation="MULTIPLY_ADD").outputs[0], bump.inputs["Height"])
+        nt.links.new(bump.outputs[0], p.inputs["Normal"])
+        p.inputs["Specular IOR Level"].default_value = 0.5
+        done.append(m.name)
+    return done
+
+
 def lighter():
     """Leave out what the file does not need: texture coordinates nobody reads, and keys on a straight line."""
     reads = {"UVMAP", "TEX_IMAGE", "ATTRIBUTE", "NORMAL_MAP", "TANGENT", "VERTEX_COLOR"}
@@ -403,17 +483,35 @@ def main():
     rep = living.apply_living({**cfg, "camera": {}}, scene)
     rep["sky"] = living.storm_sky(cfg)
     living.point_lamps(scene)
+    rep["sea"] = living.sea.apply(cfg, scene)
+    bpy.data.objects["harbour.water"].modifiers["Ocean"].viewport_resolution = 10  # quicker while playing; a render has all of it
     rep["glitter"] = living.glitter_paths(cfg, scene)
     group = living.mist_group({**living.MIST, **cfg["atmosphere"]["mist"], "shafts": 0.0})
     rep["misted"] = sum(bool(setup_scene.add_fog(m, group)) for m in bpy.data.materials if m.use_nodes and m.name != "sky.dome")
+    rep["umbrellas"] = living.sim_umbrellas.swap()  # the film's cloth on bent ribs
+    rep["umbrellaCloth"] = living.umbrella_cloth()
+    for m in bpy.data.materials:  # clear vinyl: made for a view from above; seen from under it the milky patches hide the street
+        if m.name.startswith("ped_umbrella") and m.use_nodes:
+            for mix in [n for n in m.node_tree.nodes if n.type == "MIX_SHADER" and n.inputs[1].is_linked and n.inputs[1].links[0].from_node.type == "BSDF_TRANSPARENT" and n.inputs[0].is_linked]:
+                less = m.node_tree.nodes.new("ShaderNodeMath")
+                less.operation, less.inputs[1].default_value = "MULTIPLY", 0.4
+                m.node_tree.links.new(mix.inputs[0].links[0].from_socket, less.inputs[0])
+                m.node_tree.links.new(less.outputs[0], mix.inputs[0])
     os.environ["EMBER_LOOK_SKIP"] = "look_lights"  # that part ranks the lamps by what one camera sees
     rep["look"] = look.apply(cfg, scene)
+    living.umbrella_glow()
+    rep["wetPlaces"] = wet_places()
     rep["lamps"] = lamps(scene)
     rep["warmLamps"] = living.warm_lamps(cfg, scene)
     follow_view()
     with open(CAMS) as f:
         eye = film_cameras(scene, json.load(f))
     rep["collections"] = tidy(scene)
+    back = scene.camera, scene.frame_current
+    scene.camera = bpy.data.objects["Film: tram"]
+    rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592]}, scene)  # after tidy: her lamps go by her collection
+    scene.camera = back[0]
+    scene.frame_set(back[1])
     rep["lighter"] = lighter()
     plain_colours()
     scene.render.engine = "BLENDER_EEVEE_NEXT"

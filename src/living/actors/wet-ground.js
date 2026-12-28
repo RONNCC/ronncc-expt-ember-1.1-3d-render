@@ -9,7 +9,7 @@ import { hashCell } from './rain-splash.js';
 import { lampSites } from '../district/streetlights.js';
 import { OVERHEAD } from '../district/overhead.js';
 import { WALKING } from '../district/walking.js';
-import { FOLK, FOLK_GLSL, WET_NOW, colourful } from '../district/wet-streaks.js';
+import { FOLK, FOLK_GLSL, PUDDLE_GLSL, WET_NOW, colourful } from '../district/wet-streaks.js';
 import { lampSites as quayLamps } from '../district/harbour.js';
 import { LIVE, LIVE_U, texSize } from '../quality.js';
 
@@ -23,9 +23,10 @@ export const WET = {
   drift: [0.11, 0.17],                                           // m/s
   discs: WALKING ? 12 : 8,
 };
-// On foot: long soft streaks. How far the wet stones tilt, across the line of sight and along it (as variances, twice), and the
-// slope of the ripples: calmer short ones, livelier long ones.
-const STREAK = { across: 0.0022, along: 0.040 }, SLOPE = WALKING ? [0.035, 0.050] : WET.slope;
+// On foot: puddles hold the image itself, a little stirred; the wet ground between them only long faint streaks, broken by its grain.
+// How far the surface tilts across the line of sight and along it (as variances, twice), on the ground and in a puddle; how strong
+// the streak on the ground is; how far the grain's own relief (the normal map) tilts it; and the slope of the ripples.
+const STREAK = { across: [0.0030, 0.0003], along: [0.030, 0.0024], dry: 0.22, grain: 0.30 }, SLOPE = WALKING ? [0.018, 0.032] : WET.slope;
 export const LAYER2 = [0.8, 0.6, 0.2]; // cos, sin, scale of the second ripple layer: waves of 0.3 to 1 m that chop the far images
 
 // Height of the ground in the tile, 0..1 with mean 0.5.
@@ -124,9 +125,9 @@ export function pickDiscs(list, p, f, n = WET.discs) {
 }
 
 // Shared by the road and by the rings of rain-splash.js.
-export const WET_GLSL = `
-uniform sampler2D uLow, uRipple; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform vec2 uBar[${WET.discs}]; uniform float uTime, uWetness, uPix;${WALKING ? ' uniform float uDiscs, uFilm, uRipples;' : ''}
-float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.0 - uWetness); return smoothstep(l - ${WET.edge}, l + ${WET.edge}, texture2D(uLow, p / ${WET.tile.toFixed(1)}).r); }
+export const WET_GLSL = `${WALKING ? PUDDLE_GLSL : ''}
+uniform sampler2D ${WALKING ? '' : 'uLow, '}uRipple; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform vec2 uBar[${WET.discs}]; uniform float uTime, uWetness, uPix;${WALKING ? ' uniform float uDiscs, uFilm, uRipples;' : ''}
+float standing(vec2 p, float raise) { ${WALKING ? 'return puddle(p, raise).x; ' : ''}float l = ${WET.level} + raise + 0.3 * (1.0 - uWetness); return smoothstep(l - ${WET.edge}, l + ${WET.edge}, texture2D(uLow, p / ${WET.tile.toFixed(1)}).r); }
 // where the film is smooth (1) and where the stones break it (0): places a few decimetres across
 float gloss(vec2 p) { return smoothstep(${WET.gloss[0]}, ${WET.gloss[1]}, texture2D(uLow, p.yx / ${WET.gloss[2]} + 0.31${WALKING ? ', 2.5' : ''}).r); }
 float blurred(vec3 toEye) { float f = dot(toEye, toEye) * uPix / max(toEye.y, 0.05 * length(toEye)) / 0.022; return f * f; } // a pixel on the road against the short waves
@@ -138,8 +139,8 @@ vec2 rippleAt(vec2 p) {${WALKING ? ' if (uRipples < 0.5) return vec2(0.0);' : ''
   return ${SLOPE[0]} / (1.0 + f) * a + ${SLOPE[1]} / (1.0 + f * ${(LAYER2[2] ** 2).toFixed(4)}) * vec2(${LAYER2[0]} * b.x - ${LAYER2[1]} * b.y, ${LAYER2[1]} * b.x + ${LAYER2[0]} * b.y);
 }
 // mirrored light at w seen along v (to the eye), surface tilted by s (= n.xz / n.y); extra: further tilt that is never blurred
-vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
-  float f = blurred(cameraPosition - w), a = 1.0 / (1.0 + f), b = 1.0 / (1.0 + f * ${(LAYER2[2] ** 2).toFixed(4)}), g = gloss(w.xz);
+vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra${WALKING ? ', float pool' : ''}) {
+  float f = blurred(cameraPosition - w), a = 1.0 / (1.0 + f), b = 1.0 / (1.0 + f * ${(LAYER2[2] ** 2).toFixed(4)}), g = ${WALKING ? '1.0' : 'gloss(w.xz)'};
   float s2 = ${WALKING ? '0.0' : `mix(${WET.fine[0]}, ${WET.fine[1]}, g)`} + ${(SLOPE[0] ** 2).toFixed(6)} * (1.0 - a * a) + ${(SLOPE[1] ** 2).toFixed(6)} * (1.0 - b * b); vec3 c = vec3(0.0);
   s += extra;${WALKING ? `
   vec2 far = v.xz / max(length(v.xz), 1e-3), wide = vec2(-far.y, far.x); // along and across the line of sight
@@ -147,14 +148,14 @@ vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
   for (int i = 0; i < ${WET.discs}; i++) {${WALKING ? ' if (float(i) >= uDiscs) break;' : ''}
     vec3 l = uDisc[i].xyz - w; float d2 = dot(l, l), d = sqrt(d2); l /= d;
 ${WALKING ? '    if (dot(uFace[i], l) >= 0.0) continue; // it shines the other way\n' : ''}    vec3 h = l + v; float r = uDisc[i].w / (d * h.y), k = s2 + 0.5 * r * r, ch = h.y / length(h); vec2 q = h.xz / h.y - s, t = (uBar[i] - l.xz * dot(l.xz, uBar[i])) / (d * h.y); float t2 = dot(t, t) + 1e-9;
-${WALKING ? `    float ka = k + ${STREAK.along.toFixed(4)}, kc = k + ${STREAK.across.toFixed(4)}; vec2 m = 1.0 / sqrt(vec2(ka, kc)); // measured in units of the streak's own length and width
+${WALKING ? `    float ka = k + mix(${STREAK.along.map((v) => v.toFixed(4))}, pool), kc = k + mix(${STREAK.across.map((v) => v.toFixed(4))}, pool); vec2 m = 1.0 / sqrt(vec2(ka, kc)); // measured in units of the streak's own length and width
     q = vec2(dot(q, far), dot(q, wide)) * m; t = vec2(dot(t, far), dot(t, wide)) * m; t2 = dot(t, t) + 1e-9; k = 1.0; float whole = sqrt(ka * kc);
-` : ''}    q -= t * clamp(dot(q, t) / t2, -1.0, 1.0); // nearest point of the bar
+` : ''}${WALKING ? '    vec2 q0 = q;\n' : ''}    q -= t * clamp(dot(q, t) / t2, -1.0, 1.0); // nearest point of the bar
 ${WALKING ? '    if (dot(q, q) > 9.0) continue; // nothing of it here\n' : ''}    float F = 0.02 + 0.98 * pow(1.0 - dot(v, h) / length(h), 5.0);
-    ${WALKING ? 'vec3 one =' : 'c +='} uGlow[i] * (max(0.0, -dot(uFace[i], l)) / d2 * F * exp(-dot(q, q) / k) / (${WALKING ? 'whole * ' : ''}(${(4 * Math.PI).toFixed(4)} * k + ${(8 * Math.sqrt(Math.PI)).toFixed(4)} * sqrt(k * t2)) * ch * ch * ch * ch * max(v.y, 0.05)));${WALKING ? '\n    one *= 1.25; c += one / (1.0 + 3.4 * max(one.r, max(one.g, one.b))); // a soft ceiling: a streak keeps its colour' : ''}
+    ${WALKING ? 'vec3 one =' : 'c +='} uGlow[i] * (max(0.0, -dot(uFace[i], l)) / d2 * F * ${WALKING ? 'exp(-dot(q, q) * mix(1.0, dot(q, q), 0.45 * pool)) / (whole * ' : 'exp(-dot(q, q) / k) / ('}(${(4 * Math.PI).toFixed(4)} * k + ${(8 * Math.sqrt(Math.PI)).toFixed(4)} * sqrt(k * t2)) * ch * ch * ch * ch * max(v.y, 0.05)));${WALKING ? '\n    if (pool > 0.02) one *= mix(1.0, 0.22 + 1.45 * smoothstep(0.42, 0.64, textureLod(uLow, q0 * vec2(0.05, 0.11) + float(i) * 0.37, 3.0).r), pool); // a sign or a shop is no plain board: letters, shelves, dark gaps\n    one *= 1.25; c += one / (1.0 + mix(3.4, 1.7, pool) * max(one.r, max(one.g, one.b))); // a soft ceiling: a streak keeps its colour' : ''}
   }
-  return (${WALKING ? '0.7 + 0.3 * g' : '0.25 + 0.75 * g'}) * min(c, vec3(4.0));
-}`;
+  return (${WALKING ? '1.0' : '0.25 + 0.75 * g'}) * min(c, vec3(4.0));
+}${WALKING ? '\nvec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) { return mirrored(w, v, s, extra, 1.0); }' : ''}`;
 
 const RAISE = { ...(WALKING ? { flags: 0.05, setts: 0.02 } : {}), asphalt: 0, zebra: WET.paint, sidewalk: 0.05, plaza: 0.05, 'asphalt.patch': 0, gutter: 0, paint: WET.paint, paintYellow: WET.paint };
 export function createWetGround(THREE, emitters, district) {
@@ -168,6 +169,7 @@ export function createWetGround(THREE, emitters, district) {
     uBar: { value: Array.from({ length: N }, () => new THREE.Vector2()) }, uTime: { value: 0 }, uWetness: { value: 0 }, uPix: { value: 0.001 },
     ...(WALKING ? { uDiscs: LIVE_U.discs, uFilm: LIVE_U.film, uRipples: LIVE_U.ripples } : {}),
   };
+  if (WALKING) WET_NOW.uLow.value = uniforms.uLow.value;
   if (live) { const s = rippleSlopes(), d = uniforms.uRipple.value.image.data; for (let i = 0; i < s.length / 2; i++) for (let c = 0; c < 2; c++) d[i * 4 + c] = Math.max(0, Math.min(255, (s[i * 2 + c] / 8 + 0.5) * 255 + 0.5)); }
   const done = new WeakSet();
   function patch(m) {
@@ -184,14 +186,16 @@ export function createWetGround(THREE, emitters, district) {
           wp = instanceMatrix * wp;
         #endif
         vWetPos = (modelMatrix * wp).xyz; }`);
+      if (WALKING && own) sh.fragmentShader = sh.fragmentShader.replace(PUDDLE_GLSL, ''); // it comes with WET_GLSL, which stands before it
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWetPos;${WET_GLSL}${WALKING ? FOLK_GLSL : ''}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          float water = ${own ? 'gWater * uWetness' : `standing(vWetPos.xz, ${raise}); roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.2, water)`};`)
+          float water = ${own ? 'gWater * uWetness' : WALKING ? `0.0; { vec2 pool = puddle(vWetPos.xz, 0.0) * uWetness; water = pool.x; roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.1, water); diffuseColor.rgb *= mix(0.8, 0.55, pool.y) * (1.0 - 0.45 * water); }` : `standing(vWetPos.xz, ${raise}); roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.2, water)`};`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${WALKING ? '\nmaterial.specularF90 *= mix(0.6, 0.3, water); material.specularColorBlended *= mix(1.0, 0.5, water); // lamps and signs are mirrored below: of the general glow of the night a puddle keeps little, or it lies there as a pale rag' : ''}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float film = ${WALKING ? 'uWetness * mix(0.72 * uFilm, 1.0, water)' : `max(water, ${WET.film} * uWetness)`};
-          if (film > 0.01 && cameraPosition.y > vWetPos.y) ${WALKING ? `{ vec2 rip = rippleAt(vWetPos.xz); float free = cameraPosition.y < 6.0 ? folkFree(vWetPos, dot(rip, vec2(1.2))) : 1.0;
+          float film = ${WALKING ? `uWetness * mix(${STREAK.dry} * uFilm * clamp(1.0 + 9.0 * (texture2D(uLow, vWetPos.xz / 3.1).r - textureLod(uLow, vWetPos.xz / 3.1, log2(float(textureSize(uLow, 0).x) / 64.0)).r), 0.1, 2.4), 1.0, water)` : `max(water, ${WET.film} * uWetness)`};
+          if (film > 0.01 && cameraPosition.y > vWetPos.y) ${WALKING ? `{ vec2 rip = rippleAt(vWetPos.xz); vec3 gn = inverseTransformDirection(normal, viewMatrix); vec2 stones = gn.xz / max(gn.y, 0.4) * ${STREAK.grain.toFixed(2)} * (1.0 - water); float free = cameraPosition.y < 6.0 ? folkFree(vWetPos, dot(rip, vec2(1.2))) : 1.0;
             diffuseColor.rgb *= 0.55 + 0.45 * free; // the dark of who stands there, broken by the ripples
-            totalEmissiveRadiance += 1.7 * film * free * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rip, vec2(0.0)); }` : 'totalEmissiveRadiance += 1.7 * film * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));'} // 1.7 as in rain-splash.js`);
+            totalEmissiveRadiance += 1.7 * film * free * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rip, stones, water); }` : 'totalEmissiveRadiance += 1.7 * film * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));'} // 1.7 as in rain-splash.js`);
     };
     m.customProgramCacheKey = () => `${key}|wet${raise}`;
     m.needsUpdate = true;
