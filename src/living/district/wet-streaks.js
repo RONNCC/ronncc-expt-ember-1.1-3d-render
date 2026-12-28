@@ -12,12 +12,14 @@ export const WET_NOW = { uLow: { value: null }, uStreakT: { value: 0 }, uFolk: {
 // from the map of low places (wet-ground.js) read coarse, the ragged outline from the same map read fine. More of it in the
 // gutters and the wheel tracks; on paving each slab lies a little higher or lower and the joints fill first.
 // x: water stands here; y: the soaked ground round it, 0 dry-ish .. 1 at the edge. raise: how much higher the thing lies.
-export const POOL = { level: 0.115, paving: 0.02, soaked: 0.10, big: [71, 47], mid: [23, 15], fine: 2.9 };
+export const POOL = { level: 0.115, paving: 0.02, soaked: 0.10, big: [71, 47], mid: [23, 15], fine: 2.9,
+  low: [[61.5, 36.3, 4.6, 1.0, 0.30], [66.5, 34.6, 2.2, 0.7, 0.26], [37.2, 46.9, 1.9, 0.8, 0.34], [33.6, 45.9, 0.9, 0.5, 0.30]] }; // places where the ground has sunk: x, z, half length, half width, how deep
 export const PUDDLE_GLSL = `
 uniform sampler2D uLow;
 vec2 puddle(vec2 p, float raise) {
   float coarse = log2(float(textureSize(uLow, 0).x) / 32.0);
   float h = (textureLod(uLow, p / vec2(${POOL.big.map((v) => v.toFixed(1))}) + 0.17, coarse).r - 0.5) + (textureLod(uLow, p.yx / vec2(${[POOL.mid[1], POOL.mid[0]].map((v) => v.toFixed(1))}) + 0.4, coarse).r - 0.5) * 0.8 + (texture2D(uLow, p / ${POOL.fine.toFixed(1)}).r - 0.5) * 0.22;
+${POOL.low.map(([x, z, a, b, d]) => `  { vec2 e = (p - vec2(${x.toFixed(1)}, ${z.toFixed(1)})) / vec2(${a.toFixed(1)}, ${b.toFixed(1)}); h += ${d.toFixed(2)} * exp(-dot(e, e)); }`).join('\n')}
   vec2 q = p / vec2(0.4, 0.2); float soft = max(0.010, fwidth(h) * 0.8), foot = max(fwidth(q.x), fwidth(q.y)), level = ${POOL.level} + raise;
   bool road = (p.y > 26.0 && p.y < 38.0) || (p.y > 56.0 && p.y < 66.0) || (p.y > -10.0 && p.y < 26.0 && p.x > 58.0 && p.x < 70.0);
   if (road) {
