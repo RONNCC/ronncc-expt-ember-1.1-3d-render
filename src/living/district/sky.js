@@ -33,12 +33,16 @@ export function skyRadiance(az, el) {
   const n = fbm(x * 0.42 + 1.5 * wx, y * 0.42 + 1.5 * wy, 3, 6);
   const wisp = fbm(az * 6 + 1.6 * wx, el * 11 + 2 * wy, 29, 6);
   // The cloud base sags and lifts along the horizon: its lower edge is torn, not a ring.
-  const edge = 0.238 + 0.10 * (fbm(Math.cos(az) * 3.2, Math.sin(az) * 3.2, 41, 4) - 0.5) + 0.07 * (wisp - 0.5);
+  // Rounded cloud masses a few degrees across: ragged lumps that break the lower edge and mottle the dark belly.
+  const lump = fbm(az * 15 + 1.4 * wx, el * 27 + 1.6 * wy, 53, 5) - 0.5;
+  const edge = 0.228 + 0.10 * (fbm(Math.cos(az) * 3.2, Math.sin(az) * 3.2, 41, 4) - 0.5) + 0.05 * (wisp - 0.5) - 0.04 * lump;
   const under = 1 - smooth(edge - 0.075, edge + 0.075, el);        // 1 in the lit band below the cloud
   let c = mix(BELLY, BODY, smooth(0.36, 0.70, n));
   c = mix(c, TORN, 0.3 * smooth(0.60, 0.85, n) + 0.22 * smooth(0.5, 0.75, wisp));
   const glow = mix(TORN, HAZE, smooth(0.30, 0.72, wisp * 0.6 + n * 0.4));
   c = mix(c, glow, under);
+  const puff = 1 + 0.6 * lump * smooth(0.04, 0.16, el) * (1 - 0.6 * smooth(0.45, 0.8, el));
+  c = c.map((v) => v * puff);
   return mix(c, TORN, 0.35 * (1 - smooth(0.0, 0.10, el)));            // thicker air low down
 }
 
