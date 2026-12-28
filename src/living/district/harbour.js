@@ -179,7 +179,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const nx0 = PIERS.near[0], nx1 = LANDING_X1;
   for (const [a, b] of [[BX0, nx0], [nx1, BX1]]) {
     add(box, M.rail, (a + b) / 2, SW + 1.05, QUAY_Z + 0.3, b - a, 0.08, 0.08);
-    collide((a + b) / 2, SW + 0.55, QUAY_Z + 0.3, (b - a) / 2, 0.55, 0.1);
+    const c = a === BX0 ? a : PIERS.near[1]; // the recorded walkers keep off the landing stage: it is not in their world
+    collide((c + b) / 2, SW + 0.55, QUAY_Z + 0.3, (b - c) / 2, 0.55, 0.1);
   }
   for (let x = BX0; x <= BX1; x += 2) if (x < nx0 || x > nx1) add(box, M.rail, x, SW + 0.55, QUAY_Z + 0.3, 0.06, 1.1, 0.06);
   // Lamp posts every 16 m on the landward side of the promenade.

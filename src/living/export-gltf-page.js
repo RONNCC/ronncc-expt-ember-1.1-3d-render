@@ -71,7 +71,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
   const report = { converted: [], dropped: [], renamedLights: 0, renamedMaterials: 0 };
 
   // ---- prep: names, exportable materials ------------------------------------------------------------
-  const objs = [];
+  const objs = [], inPlace = (o) => { for (let p = o; p; p = p.parent) if (p.name?.startsWith('place.')) return true; return false; };
   scene.traverse((o) => {
     if (o === scene) return;
     const p = o.parent;
@@ -79,6 +79,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     objs.push(o);
     if (o.isSprite || o.isPoints) report.dropped.push(`${o.name} (${o.type}: no glTF form)`);
     if (!o.material) return;
+    if (o.material.isShaderMaterial && inPlace(o)) { o.visible = false; report.dropped.push(`${o.name} (glow and wet shine of a place: live view only)`); return; }
     // GLTFExporter writes only Standard/Physical (PBR) and Basic (unlit); Lambert/Phong/Shader become Standard
     const conv = (m) => {
       if (EXPORTABLE_MAT(m)) return m;
@@ -240,6 +241,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     if (snapSet.has(o) || instanceNodes[o.name] !== undefined || !o.instanceColor || Array.isArray(o.material) || !o.material.color) continue;
     const matOf = colourMats(o), groups = new Map();
     for (let a = 0; a < o.count; a++) { const m = matOf(a); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(a); }
+    if (!groups.size) continue; // nobody in view
     const list = [...groups], mtx = new THREE.Matrix4();
     const mk = (m, at) => { const x = new THREE.InstancedMesh(o.geometry, m, at.length); at.forEach((a, i) => x.setMatrixAt(i, o.getMatrixAt(a, mtx))); return x; };
     list.slice(1).forEach(([m, at], i) => { const ch = mk(m, at); ch.name = `${o.name}_c${i + 1}`; o.add(ch); });
