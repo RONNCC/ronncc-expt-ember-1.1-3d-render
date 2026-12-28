@@ -95,7 +95,7 @@ const flipTo = (buf, off, prev) => { // keep quaternion hemisphere continuous so
   if (buf[off] * prev[0] + buf[off + 1] * prev[1] + buf[off + 2] * prev[2] + buf[off + 3] * prev[3] < 0) for (let c = 0; c < 4; c++) buf[off + c] = -buf[off + c];
 };
 
-const GLTF_ATTR = new Set(['position', 'normal', 'uv', 'uv1', 'color', 'tangent']);
+const GLTF_ATTR = new Set(['position', 'normal', 'uv', 'uv1', 'color', 'tangent', 'skinIndex', 'skinWeight']);
 window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ?? 0, t1 = shot?.t1 ?? 60, fps = shot?.fps || 30, snapshotMax = 6000 } = {}) => {
   const tag = name;
   const f0 = Math.round(t0 * fps), N = Math.round((t1 - t0) * fps); // frames f0 .. f0+N-1 (shot.js frameCount)
@@ -112,7 +112,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     if (o.userData.liveOnly) { o.visible = false; report.dropped.push(`${o.name} (live view only: Blender builds its own)`); }
     if (o.isSprite || o.isPoints) report.dropped.push(`${o.name} (${o.type}: no glTF form)`);
     if (!o.material) return;
-    if (inPlace(o) && Object.keys(o.geometry.attributes).some((k) => !GLTF_ATTR.has(k))) { // baked light and per-person data for the live shaders
+    if ((inPlace(o) || (globalThis.__wholeWorld && !o.userData.liveOnly && !o.material.isShaderMaterial)) && Object.keys(o.geometry.attributes).some((k) => !GLTF_ATTR.has(k))) { // baked light and per-person data for the live shaders
       const g = o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!GLTF_ATTR.has(k)) g.deleteAttribute(k);
       o.geometry = g;
     }
@@ -348,7 +348,8 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     if (hdr.has(m)) return hdr.get(m);
     const kk = Math.max(m.color.r, m.color.g, m.color.b);
     const s = m.isMeshStandardMaterial ? m.clone() : new THREE.MeshStandardMaterial({ map: m.map || null, transparent: m.transparent, opacity: m.opacity, side: m.side, roughness: 1, metalness: 0 });
-    s.name = m.name; s.color.copy(m.color).multiplyScalar(1 / kk); s.emissive.copy(s.color); s.emissiveMap = m.map || null; s.emissiveIntensity = kk;
+    s.name = m.name; s.color.copy(m.color).multiplyScalar(1 / kk); if (m.isMeshStandardMaterial && kk < 1.5) { hdr.set(m, s); return s; } // a lit thing a shade too pale (a pigeon) is not a lamp
+    s.emissive.copy(s.color); s.emissiveMap = m.map || null; s.emissiveIntensity = kk;
     hdr.set(m, s); hdrNames.push(`${m.name} x${kk.toFixed(2)}`);
     return s;
   };

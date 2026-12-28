@@ -432,6 +432,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   function poster(u, y, d, w, rz = 0, i = Math.floor(r() * 12)) { const h = w * 1.375, c = Math.cos(rz), s = Math.sin(rz), P = (a, b) => [u + a * c - b * s, y + a * s + b * c, d]; quad(M.paint, P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), C('#fff'), { uv: uvOf(RECT.poster(i)) }); }
 
+  // panels: what an open front throws on the wet road (actors/wet-ground.js), {p, n, r, t, e: rgb radiance x m2}
+  const panels = [];
   function shop(u0, u1, top, board, st, near) {
     const u = (u0 + u1) / 2, w = u1 - u0, F = 0.16, trade = board < 0 ? 'shut' : BOARDS[board][4], dep = Math.min(near, D > 1 ? 3.2 : 2), d1 = -dep, H = top - 0.02, detail = D;
     const cool = trade === 'pharmacy' || trade === 'hardware' || (trade === 'paper' && r() < 0.5), lampC = cool ? TUBE : trade === 'food' ? DAYL : WARM;
@@ -444,6 +446,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const flat0 = lightOf(L, lampC.map((v) => v * 0.02)) , // lamplight falls away into the corners and towards the floor
       sh = (a, y, d, p, m, e) => { const l = flat0(a, y, d, p, m, e), k = Math.min(1.25, Math.max(l[0], l[1])), q = (0.42 + 0.6 * k) * (d > -0.3 ? 1 : 0.7 + 0.3 * Math.min(1, Math.max(0, (y - F) / 1.5))); return [l[0] * q, l[1] * q, l[2] * q * 0.96]; }, wood = cool ? [0.62, 0.66, 0.62] : [0.5, 0.36, 0.26], tiled = trade === 'food' || trade === 'barber' || cool;
     const wallC = C(cool ? pick(['#a8b8ac', '#b4b4a0', '#94aca8']) : pick(['#a89468', '#8a9678', '#a07c5c', '#7c8a7a']));
+    { const { x, z, nx, nz } = site, half = Math.max(0, w / 2 - 0.8); panels.push({ p: [x + u * nz, 1.5, z - u * nx], n: [nx, 0, nz], r: 0.9, t: [half * nz, -half * nx], e: lampC.map((v, i) => v * wallC[i] * 1.5 * w * H) }); }
     roomShell(u0, u1, F, H, 0, d1, wallC, C('#8a7a68'), C('#c6c0b0'), sh, D > 1 ? 7 : 2);
     if (D > 1) { // printed tile floor, tiled dado, brown line of grease and hands above it
       const nu = Math.max(1, Math.round(w / 1.2)), nd = Math.max(1, Math.round(dep / 1.2)), ft = Q.g('floorTile', cool ? 1 : 0);

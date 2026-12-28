@@ -1,12 +1,13 @@
-# RESUME — keep hill-climbing the opening 20 seconds
+# RESUME: how to work on this
 
-This file is the whole brief. Older notes: [`docs/RESUME-history.md`](docs/RESUME-history.md).
+For whoever works on the code, people and agents. [README.md](README.md) says what the project is, where to see it and what each
+folder is. The goal there comes first: one 3D world to walk through, with every shot a camera filming it.
+Older notes: [`archive/docs/RESUME-history.md`](archive/docs/RESUME-history.md).
 
-## Goal
+## The four shots
 
-**One persistent 3D world that can be walked through later, with people doing things in it.** Each shot is
-a camera filming that world. Make the first 20 seconds look like
-[`reference/original-gold-video.mp4`](reference/original-gold-video.mp4).
+Make the first 20 seconds look like [`reference/original-gold-video.mp4`](reference/original-gold-video.mp4). What was measured in
+it is in [`reference/shot-lists/`](reference/shot-lists).
 
 | Shot file (`opening_…`) | Frames | Content | Check frame |
 |---|---|---|---|
@@ -146,7 +147,9 @@ Never label the file in `reference/` or a still that is still to be scored.
 - The renders use 4 samples, so they are noisy. More samples is not progress.
 - Run everything in Docker, one climb at a time.
 - This repository is public. No binaries in git: put videos and images on a release.
-- CI: no runners larger than 2 vCPU. Never delete the Docker volume `ember3d-restore`.
+- CI: only GitHub's standard free runners, with all 4 of their CPUs, and as many at once as the account allows (20) while helpers
+  still get some (Ronnie, 2026-12-27: more machines are fine within GitHub's terms). Nothing larger or paid, no way round the
+  limits, no duplicate runs, and cancel runs that newer ones have overtaken. Never delete the Docker volume `ember3d-restore`.
 
 ## Walk the world
 
@@ -186,16 +189,17 @@ walkers' one and is switched on for the tram camera (`tram-walk.js`, `userData.f
 
 ## Full film (after real gains)
 
-`.github/workflows/film.yml` renders frames 0-599 through the four opening cameras in 21 parts, joins them and
-adds the sound of `rebuild/sound.py`. Start it by hand, or push the commit to a `film/**` branch:
+`.github/workflows/film.yml` renders the film through the four opening cameras at 1920x960, or only one shot, joins the
+frames and adds the sound of `tools/sound/sound.py`. It needs no branch of its own:
 
 ```sh
-git push origin HEAD:refs/heads/film/<topic>
-tools/ci/fetch.sh --film film/<topic>       # exit 3 = still going
+id=$(tools/ci/film.sh film)             # all of it, frames 0-599, from main; or one shot: harbour, crossing, map or tram
+tools/ci/film.sh tram@590-592 climb/x   # a few frames, from another branch
+tools/ci/fetch.sh --film $id            # exit 3 = still going
 ```
 
-It writes `opening20_generated.mp4` and `opening20_original-top_generated-bottom.mp4`, both labelled. Size and
-samples are in `tools/ci/good.env`. One film runs at a time, on at most 10 jobs, so the helpers' renders keep room.
+It writes `opening20_<shot>_generated.mp4` and `opening20_<shot>_original-top_generated-bottom.mp4`, both labelled. Size and
+samples are at the top of the workflow. One run at a time, on at most 14 jobs, so the helpers' renders keep room.
 Watch it move: flicker, popping and jumps at the cuts do not show in the check frames.
 
 The last full draft (before per-shot exposure, brightened in the video) is on the pre-release

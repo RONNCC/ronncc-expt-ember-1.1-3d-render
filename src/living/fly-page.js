@@ -32,13 +32,14 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   // A film camera needs the film's own moment: the crowd on the crossing, the tram before the watch shop. The live world has long
   // moved on, so it steps aside for the recorded one (the tape the film is rendered from) and comes back when that ends.
   const film = { t: null, tape: null, shot: null }, liveAt = reader.at.bind(reader), HOLD = 3; // s a shot is held before it runs again
+  const RUN = { opening_tram: [15.5, 20.2] }; // the tram waits before the neon street and pulls off as the shot ends: from there it would drive out of it
   reader.at = (t) => (film.t === null ? liveAt(t) : film.tape.at(t));
   const recorded = async () => { film.tape ??= await Promise.all([fetch('./out/opening20.tape.json').then((r) => r.json()), fetch('./out/opening20.tape.bin').then((r) => r.arrayBuffer())]).then(([m, b]) => new TapeReader(loadTape(m, b))); return film.tape; };
   let ridden = false; // the tram camera sits inside: the film's tram, with its passenger at the window, in place of the walkers' saloon
   const ride = (on) => { if (on === ridden) return; ridden = on; scene.traverse((o) => o.userData.filmTram?.(on)); };
   const mirror = scene.environmentIntensity;
   let alive = null; // the live world's own time
-  const page = { fly, started: false, active: false, paused: false, bright: false, 
+  const page = { fly, film, started: false, active: false, paused: false, bright: false, 
     // The world's time for the next picture, called once per frame before tick.
     time(dt) {
       ride(!!film.shot && film.shot === shots.opening_tram && film.t !== null);
@@ -46,7 +47,8 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
       if (film.t === null) return alive += dt; // it waits while the film's moment is on
       film.t += dt;
       const end = film.tape.tape.meta.frames / film.tape.tape.meta.fps - 0.1, s = film.shot;
-      if (s && film.t > Math.min(end, s.t1 + HOLD)) film.t = s.t0;
+      const [from, to] = RUN[s?.name] ?? [s?.t0, s?.t1 + HOLD];
+      if (s && film.t > Math.min(end, to)) film.t = from;
       if (film.t <= end) return film.t;
       film.t = null; return alive;
     },
@@ -81,7 +83,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
     page.set(true);
     try { shots[id] ??= await fetch(`./shots/${id}.json`).then((r) => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }); } catch (e) { console.warn(e.message); return; }
     let tape = null; try { tape = await recorded(); } catch (e) { console.warn('no recorded film moment', e.message); } // served without a tape: from the live world
-    fly.play(shots[id]); film.shot = tape && shots[id]; film.t = tape ? shots[id].t0 : null; // after play: it lets go of the shot before
+    fly.play(shots[id]); film.shot = tape && shots[id]; film.t = tape ? (RUN[id]?.[0] ?? shots[id].t0) : null; // after play: it lets go of the shot before
     tell(`Film camera: ${name}`);
   };
   const overview = (seconds) => { page.set(true); fly.goto(OVERVIEW.pos, OVERVIEW.target, { seconds }); };
