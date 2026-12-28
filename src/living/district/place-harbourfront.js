@@ -14,7 +14,7 @@
 // Static geometry is merged per material with vertex colours; motion (boats, steam, bulbs) is closed form in t.
 import { waveHeight } from './harbour.js';
 import { signText } from './crossing.js';
-import { WALKING, GLARE, glowBlend, onQuayShop } from './walking.js';
+import { WALKING, SHADED, GLARE, glowBlend, onQuayShop } from './walking.js';
 import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
 import { COAT, coatFace, coatMaps, coatOf, lampSide, shadeGrid, wearCoat } from './place-coats.js';
@@ -242,7 +242,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     };
     m.customProgramCacheKey = () => `harbourfront.ground.walk.${kind}`; return m;
   };
-  const ground = (name, metres, draw) => WALKING ? wetGround(name, name === 'setts' ? 'setts' : 'paving') : std(name, {
+  const ground = (name, metres, draw) => SHADED ? wetGround(name, name === 'setts' ? 'setts' : 'paving') : std(name, {
     map: canvasTex(THREE, 1024, (c, S) => { draw(c, S, trnd); speckle(c, S, trnd, 5000, 0.07); blotch(c, S, trnd, 12, '40,46,48', 0.12, 0.16); }),
     roughness: 0.6, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   }, metres, true);
