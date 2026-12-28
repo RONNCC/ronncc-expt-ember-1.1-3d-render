@@ -224,6 +224,12 @@ def lamps(scene, most=110):
         ob.data.use_custom_distance, ob.data.cutoff_distance = True, 11.0
         scene.collection.objects.unlink(ob)
         col.objects.link(ob)
+    for x, z in ((1.95, 1.0), (3.85, 1.0), (5.75, 1.0), (2.2, 3.55), (4.75, 3.55), (7.35, 2.7), (7.35, 4.6)):  # the tea house: GLOBES in place-interiors-room.js, from ROOM's corner
+        ob = L.add_light(scene, "lamp.teahouse", "POINT", 20, (1.0, 0.68, 0.36), Matrix.Translation((43.3 + x, 18.1 - z, 2.22)), shadow_soft_size=0.13)
+        ob.data.use_shadow = False
+        ob.data.use_custom_distance, ob.data.cutoff_distance = True, 6.0
+        scene.collection.objects.unlink(ob)
+        col.objects.link(ob)
     n["bulbs"] = [min(len(bulbs), 90), len(bulbs)]
     fill(scene)
     L.sky_light(rig)
@@ -419,6 +425,55 @@ def wet_places():
     return done
 
 
+def bark(scene):
+    """The banyan: ribs that run up its trunk and down its hanging roots, brown in the hollows, wet on the ribs. Its planter stays."""
+    ob = scene.objects.get("tramstreet.banyan.solid")
+    if ob is None or look.principled(ob.material_slots[0].material) is None:
+        return False
+    m = ob.material_slots[0].material.copy()
+    m.name = "banyan.bark"
+    ob.data.materials[0] = m
+    p, nt = look.principled(m), m.node_tree
+
+    def node(kind, *args, **props):
+        x = nt.nodes.new(kind)
+        for k, v in props.items():
+            setattr(x, k, v)
+        for i, v in enumerate(args):
+            if v is not None:
+                nt.links.new(v, x.inputs[i]) if hasattr(v, "is_output") else setattr(x.inputs[i], "default_value", v)
+        return x
+
+    def noise(scale, detail, along, bend):
+        x = node("ShaderNodeTexNoise", node("ShaderNodeVectorMath", at, (1.0, 1.0, along), operation="MULTIPLY").outputs[0])
+        x.inputs["Scale"].default_value, x.inputs["Detail"].default_value, x.inputs["Distortion"].default_value = scale, detail, bend
+        return x.outputs[0]
+
+    def span(v, a, b, c, d):
+        return node("ShaderNodeMapRange", v, a, b, c, d, interpolation_type="SMOOTHSTEP").outputs[0]
+    at = node("ShaderNodeNewGeometry").outputs["Position"]
+    tree = span(node("ShaderNodeSeparateXYZ", at).outputs["Z"], 0.58, 0.8, 0.0, 1.0)
+    rib = span(noise(8.0, 5.0, 0.09, 0.5), 0.36, 0.64, 0.0, 1.0)
+    grain = noise(34.0, 3.0, 0.22, 0.0)
+    tone = node("ShaderNodeVectorMath", (0.95, 0.67, 0.43), span(rib, 0.0, 1.0, 0.5, 1.9), operation="SCALE")
+    nt.links.new(span(rib, 0.0, 1.0, 0.5, 1.9), tone.inputs["Scale"])
+    src = p.inputs["Base Color"].links[0].from_socket if p.inputs["Base Color"].is_linked else None
+    if src is None:
+        return False
+    whole = node("ShaderNodeMix", tree, data_type="VECTOR")
+    whole.inputs[4].default_value = (1, 1, 1)
+    nt.links.new(tone.outputs[0], whole.inputs[5])
+    nt.links.new(node("ShaderNodeVectorMath", src, whole.outputs[1], operation="MULTIPLY").outputs[0], p.inputs["Base Color"])
+    height = node("ShaderNodeMath", grain, 0.25, rib, operation="MULTIPLY_ADD").outputs[0]
+    bump = node("ShaderNodeBump")
+    bump.inputs["Distance"].default_value = 0.05
+    nt.links.new(node("ShaderNodeMath", tree, 0.9, operation="MULTIPLY").outputs[0], bump.inputs["Strength"])
+    nt.links.new(height, bump.inputs["Height"])
+    nt.links.new(bump.outputs[0], p.inputs["Normal"])
+    nt.links.new(span(rib, 0.4, 1.0, 0.85, 0.45), p.inputs["Roughness"])
+    return True
+
+
 def lighter():
     """Leave out what the file does not need: texture coordinates nobody reads, and keys on a straight line."""
     reads = {"UVMAP", "TEX_IMAGE", "ATTRIBUTE", "NORMAL_MAP", "TANGENT", "VERTEX_COLOR"}
@@ -517,7 +572,7 @@ def main():
     os.environ["EMBER_LOOK_SKIP"] = "look_lights"  # that part ranks the lamps by what one camera sees
     rep["look"] = look.apply(cfg, scene)
     living.umbrella_glow()
-    rep["wetPlaces"] = wet_places()
+    rep["wetPlaces"], rep["bark"] = wet_places(), bark(scene)
     rep["lamps"] = lamps(scene)
     rep["warmLamps"] = living.warm_lamps(cfg, scene)
     follow_view()
