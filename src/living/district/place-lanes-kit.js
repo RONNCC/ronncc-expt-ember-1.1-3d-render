@@ -178,6 +178,11 @@ const neonText = (text, col, vertical) => (c, w, h) => {
   else put(text, w / 2, h * 0.52, Math.min(h * 0.62, w * 0.86 / (/[ -~]/.test(text) ? text.length * 0.62 : text.length)));
 };
 
+const latinText = (text, fg, bg) => (c, w, h) => {
+  c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = fg; c.lineWidth = Math.max(2, h * 0.03); c.strokeRect(h * 0.07, h * 0.07, w - h * 0.14, h - h * 0.14);
+  c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${Math.min(h * 0.62, w * 0.86 / (text.length * 0.66))}px "WingKeeSign",Arial,sans-serif`; c.fillText(text, w / 2, h * 0.53);
+};
+
 // ---------- the kit ----------
 export function makeKit(THREE, seed) {
   const rnd = rng32(seed);
@@ -284,8 +289,8 @@ export function makeKit(THREE, seed) {
     },
     // board with lettering on one or both faces. kind: neon | box (light box) | paint
     sign(text, { x, y, z, w, h, ry = 0, kind = 'paint', fg = '#efe3c8', bg = '#233026', both = false, d = 0.08, vertical = h > w, case: cs = 0x15191a, light = 0.55 }) {
-      const s = 220 / Math.min(w, h), px = Math.min(700, Math.round(w * s)), py = Math.min(700, Math.round(h * s));
-      const draw = kind === 'neon' ? neonText(text, fg, vertical) : signText(text, fg, bg, vertical);
+      const s = Math.min(200, 180 / Math.min(w, h), 480 / Math.max(w, h)), px = Math.round(w * s), py = Math.round(h * s);
+      const draw = kind === 'neon' ? neonText(text, fg, vertical) : /^[ -~]+$/.test(text) ? latinText(text, fg, bg) : signText(text, fg, bg, vertical);
       const id = `${text}|${fg}|${bg}|${kind}|${px}x${py}`;
       K.box(M.metal, cs, x, y, z, w, h, d, ry);
       const nx = Math.sin(ry), nz = Math.cos(ry), e = d / 2 + 0.006, flat = parseInt((kind === 'neon' ? fg : bg).slice(1), 16);
@@ -368,23 +373,22 @@ function bake(b, lamps, twoSided) {
 
 // Shelf-packed canvas shared by every sign and picture; repainted once the sign font has arrived.
 function makeAtlas(THREE) {
-  const S = 2048, cells = new Map();
+  const W = 4096, H = 2048, cells = new Map(), rows = [];
   if (HEADLESS) return { tex: null, cell: () => null, done() {}, cells };
-  const cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  let x = 0, y = 0, row = 0;
   const paint = ({ x, y, w, h, draw }) => { c.save(); c.beginPath(); c.rect(x - 2, y - 2, w + 4, h + 4); c.clip(); c.translate(x, y); draw(c, w, h); c.restore(); };
   return {
     tex, cells,
     cell(id, w, h, draw) {
       let k = cells.get(id);
       if (!k) {
-        if (x + w + 8 > S) { x = 0; y += row; row = 0; }
-        if (y + h + 8 > S) { console.warn('lanes atlas full', id); return [0, 0, 0.01, 0.01]; }
-        k = { x: x + 4, y: y + 4, w, h, draw }; cells.set(id, k); x += w + 8; row = Math.max(row, h + 8);
+        let r = rows.find((q) => q.h >= h && q.h < h * 1.3 + 8 && q.x + w + 8 <= W); // first shelf of about the right height
+        if (!r) { const y = rows.reduce((m, q) => m + q.h + 8, 0); if (y + h + 8 > H) { console.warn('lanes atlas full', id); return [0, 0, 0.001, 0.001]; } rows.push(r = { x: 0, y, h }); }
+        k = { x: r.x + 4, y: r.y + 4, w, h, draw }; cells.set(id, k); r.x += w + 8;
       }
-      return [(k.x + 1) / S, 1 - (k.y + k.h - 1) / S, (k.x + k.w - 1) / S, 1 - (k.y + 1) / S];
+      return [(k.x + 1) / W, 1 - (k.y + k.h - 1) / H, (k.x + k.w - 1) / W, 1 - (k.y + 1) / H];
     },
     done() {
       const all = () => { cells.forEach(paint); tex.needsUpdate = true; };
@@ -397,7 +401,7 @@ function makeAtlas(THREE) {
 // ---------- shader-only things ----------
 // Low eye only: from the film cameras (3.4 m and up) these fade out, so the shots keep their look.
 const LOW = 'float low = 1.0 - smoothstep(2.6, 3.3, cameraPosition.y);';
-const OUT = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
+const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n'; // includes are only seen at the start of a line
 function quads(THREE, rows, attrs) {
   if (!rows.length) return null;
   const g = new THREE.BufferGeometry(), n = rows.length, idx = [], corner = [];

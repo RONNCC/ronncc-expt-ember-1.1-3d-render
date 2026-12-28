@@ -43,7 +43,7 @@ export function makeProps(K) {
     meters(x, y, z) { K.box(M.matte, 0x4a4438, x, y, z + 0.03, 0.9, 0.6, 0.05); for (let i = 0; i < 3; i++) { K.box(M.metal, 0x2c3230, x - 0.28 + i * 0.28, y + 0.08, z + 0.1, 0.2, 0.26, 0.12); K.cyl(M.matte, 0xb8b4a0, x - 0.28 + i * 0.28, y + 0.12, z + 0.165, 0.065, 0.01, PI / 2); K.rod(M.matte, 0x18181a, [x - 0.28 + i * 0.28, y - 0.05, z + 0.08], [x - 0.2 + i * 0.2, y - 0.9, z + 0.04], 0.012); } },
     window(x, y, z, w = 1, h = 1.1, { lit = 0.8, id = 0, cage = true } = {}) {
       K.box(M.matte, 0x2a2a24, x, y, z + 0.03, w + 0.14, h + 0.14, 0.06);
-      if (lit) { K.pic(`shelves${id}`, PICS.shelves(40 + id), 200, 200, x, y, z + 0.065, w, h, 0, { dim: lit, flat: 0xd09a58 }); K.lamp(x, y, z + 0.5, 0xffb870, 0.4 * lit, 3); K.streak(x, y, z + 0.1, 0xffb060, 0.5, 0.22 * lit); }
+      if (lit) { K.pic(`shelves${id}`, PICS.shelves(40 + id), 180, 180, x, y, z + 0.065, w, h, 0, { dim: lit, flat: 0xd09a58 }); K.lamp(x, y, z + 0.5, 0xffb870, 0.4 * lit, 3); K.streak(x, y, z + 0.1, 0xffb060, 0.5, 0.22 * lit); }
       else K.plane(M.metal, 0x141c20, x, y, z + 0.065, w, h);
       K.box(M.matte, 0x35322a, x, y, z + 0.08, 0.05, h, 0.03); K.box(M.matte, 0x35322a, x, y + h * 0.18, z + 0.08, w, 0.05, 0.03);
       K.box(M.stone, 0x9a9688, x, y - h / 2 - 0.09, z + 0.09, w + 0.24, 0.08, 0.2);
@@ -51,7 +51,7 @@ export function makeProps(K) {
     },
     // open doorway with a lit room behind it, a step and a lamp; the light falls out on the ground
     litDoor(x, z, { w = 0.95, h = 2.1, id = 0, c = 0xffb060, bead = false, lamp = true } = {}) {
-      K.pic(`room${id}`, PICS.room(id + 3), 220, 440, x, h / 2 + 0.12, z + 0.03, w, h, 0, { dim: 1.05, flat: 0xd89850 });
+      K.pic(`room${id}`, PICS.room(id + 3), 180, 360, x, h / 2 + 0.12, z + 0.03, w, h, 0, { dim: 1.05, flat: 0xd89850 });
       for (const e of [-1, 1]) K.box(M.matte, 0x4a5a50, x + e * (w / 2 + 0.06), h / 2 + 0.12, z + 0.09, 0.12, h + 0.12, 0.18);
       K.box(M.matte, 0x4a5a50, x, h + 0.2, z + 0.09, w + 0.24, 0.14, 0.18); K.box(M.stone, 0xa8a496, x, 0.06, z + 0.22, w + 0.3, 0.12, 0.44);
       if (bead) for (let i = 0; i < 9; i++) K.rod(M.matte, pick([0x8c4a30, 0x2f5a48, 0xc8a860]), [x - w / 2 + (i + 0.5) * w / 9, h + 0.1, z + 0.12], [x - w / 2 + (i + 0.5) * w / 9, h * (0.42 + 0.1 * Math.sin(i * 1.7)), z + 0.12], 0.012);
