@@ -166,7 +166,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const [x, a] of [[-18.27, 0.9], [-15.35, 1.0]]) { slab(tubes, x - 0.028, x + 0.028, a, 1.42, 52.68, 52.72); slab(tubes, x - 0.028, x + 0.028, 1.5, 2.12, 52.68, 52.72); slab(iron, x - 0.07, x + 0.07, 0, 2.2, 52.4, 52.67); }
   sign('明星', -16.9, -16.24, 1.88, 2.09, 52.74, '#ffb070', '#a01208', { k: 1.4 });
   // red neon blade: bent tube round every stroke
-  sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff4a22', '#860e08', { vertical: true, tube: true, rail: true, k: 1.6, halo: 0xff2010, ho: 0.4, wall: B, pad: 0.13 });
+  sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff8a5c', '#a01009', { vertical: true, tube: true, rail: true, k: 1.7, halo: 0xff2010, ho: 0.62, wall: B, pad: 0.13 });
   sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06 });
   // hardware shop
   sign('日昌五金', -12.98, -12.44, 3.33, 5.72, 53.2, '#33443e', '#e6f6ee', { vertical: true, k: 1.0, shade: 0.12, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09 }); sign('WO KEE', -12.98, -12.44, 2.96, 3.27, 53.2, '#b8f0cc', '#0e3324', { k: 0.8, latin: true, pad: 0.08 });

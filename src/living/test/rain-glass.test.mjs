@@ -37,10 +37,10 @@ test('the smear runs along the lines of equal psi', () => {
   }
 });
 
-test('wiped bands: soft, 6 mm to 2.5 cm wide, and most of the pane is clear of them', () => {
+test('wiped bands: soft, some fine as a hair, some 3 cm wide, and most of the pane is clear of them', () => {
   const s = strandSpec(3, bandSpec(3, 10, 0.8), -0.2), m = strandMap(s, 10, 0.8);
   assert.equal(s.length % STRAND, 0);
-  for (let i = 0; i < s.length; i += STRAND) assert.ok(s[i + 3] >= 0.003 && s[i + 3] <= 0.012);
+  for (let i = 0; i < s.length; i += STRAND) assert.ok(s[i + 3] >= 0.0012 && s[i + 3] <= 0.016);
   assert.ok(m.period > 0.8 && m.data.every((v) => v >= 0 && v <= 1));
   assert.ok(m.data.filter((v) => v > 0.1).length < 0.4 * m.data.length && Math.max(...m.data.subarray(0, 1e5)) > 0.2);
 });
