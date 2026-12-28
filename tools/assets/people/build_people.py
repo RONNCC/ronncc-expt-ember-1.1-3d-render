@@ -252,6 +252,30 @@ class Person:
             V = V + (S - V) * f * (1 if keep is None else (1 - keep)[:, None])
         return V
 
+    def over(self, V, T, gap=0.0035, free=None, rounds=3):
+        """Cloth lies on what is worn below it: whatever ended up under those folds is lifted out again. free: 1 where it is tucked in."""
+        for t in getattr(self, "layers", []):
+            for _ in range(rounds):
+                up = np.zeros((len(V), 3))
+                for i, v in enumerate(V.tolist()):
+                    q, n, _, d = t.find_nearest(v, 0.035)
+                    if q is None:
+                        continue
+                    h = (V[i] - np.array(q)) @ np.array(n)
+                    if h < gap:
+                        up[i] = np.array(n) * (gap - h)
+                if free is not None:
+                    up *= (1 - free)[:, None]
+                if not up.any():
+                    break
+                soft = G.smooth(up, T, 2) * 1.5
+                bigger = np.linalg.norm(soft, axis=1) > np.linalg.norm(up, axis=1)
+                V = V + np.where(bigger[:, None], soft, up)
+        return V
+
+    def lay(self, V, T):
+        self.layers = getattr(self, "layers", []) + [G.bvh(V, T)]
+
     def snug(self, V, m, d=0.007):
         """Move some vertices onto the body, d away from it (waistbands, cuffs)."""
         V = V.copy()
@@ -347,6 +371,9 @@ class Person:
         V = self.settle(V, T)
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
+        if band and cinch < 0:  # a shirt tucked into the trousers
+            V = self.over(V, T, free=low * 1.0)
+        self.lay(V, T)
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
         W = self.skirt_weights(V, W, 0.53 * H, 0.62 if hem < 0.45 else 0.80) if hem < 0.52 else W  # a jacket's short hem lies right on the thighs
@@ -454,6 +481,7 @@ class Person:
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed, 0.4, 0, 1)
         V = self.tuck(V, T, under)
+        self.lay(V, T)
         V, T, lin = G.hem(V, T, 0.004, 0.02)
         self.worn = self.worn + [under_]
         W = B.near.take(V, B.W)
@@ -499,6 +527,7 @@ class Person:
             V = V + r * (wave * (0.004 + 0.012 * dn))[:, None]
         V = self.hang(V, T, ss(0.07, 0.03, dn), slack, 5.0, 0.8 if pleats else 0.35)
         V = self.tuck(V, T, under, 0.022)
+        self.lay(V, T)
         V, T, lin = G.hem(V, T, 0.003, 0.03)
         self.worn = self.worn + [(V, T)]
         W = self.skirt_weights(V, self.B.near.take(V, self.B.W), 0.54 * H)

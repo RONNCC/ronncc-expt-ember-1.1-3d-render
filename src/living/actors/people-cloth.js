@@ -184,7 +184,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
     float px = max(length(dFdx(p)), length(dFdy(p))), H = 1.7 * cA[2].w, ao = cClo.x, side = p.x < 0.0 ? -1.0 : 1.0;
     vec3 f = (p - vec3(0.0, cA[2].y, cA[2].z)) / cA[2].w; float L = dot(c, vec3(0.3, 0.6, 0.1));
     if (k < 0.5) { // skin
-      c *= cA[0].rgb; { float g = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(g), c, 0.62) * vec3(0.90, 0.97, 1.04); } // the painted tones are for a lamp's white light: under the street's warm ones they went orange
+      c *= cA[0].rgb; { float g = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(g), c, 0.88) * vec3(0.97, 0.99, 1.01); } // the painted tones are for a lamp's white light: under the street's warm ones they went orange
       float head = step(cClo.z, 0.5) * smoothstep(-0.17, -0.13, f.y), ax = abs(f.x), front = smoothstep(-0.03, 0.02, f.z);
       if (near > 0.01) {
         float m = cN3(p * 95.0 + seed), m2 = cN3(p * 26.0 + seed), blush = 0.55 + 0.6 * cB[1].y, age = cA[1].x;

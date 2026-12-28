@@ -62,7 +62,7 @@ def office(P):
     P.ring(0.564 * P.H, 0.030, (0.06, 0.05, 0.05), "leather", lift=0.003, out=0.004)
     P.patch([(0.564 * P.H + 0.017, -0.020, 0.020), (0.564 * P.H - 0.017, -0.020, 0.020)], (0.55, 0.52, 0.46), "metal", 0, lift=0.010, thick=0.003, nx=3, ny=3, far=0)
     P.shoes()
-    P.top(W, ease=0.007, shoulder=0.0035, arms=(0.053, 0.046, 0.034), cuff=0.985, hem=0.552, seed=8, near=2300, neck=0.022, slack=0.085, stiff=3, bend=0.05, band=True, cinch=0.002, smooth=5, cell=0.0085, gap=0.003, calm=0.8)
+    P.top(W, ease=0.007, shoulder=0.0035, arms=(0.053, 0.046, 0.034), cuff=0.985, hem=0.552, seed=8, near=2300, neck=0.022, slack=0.085, stiff=3, bend=0.05, band=True, cinch=-0.004, smooth=5, cell=0.0085, gap=0.003, calm=0.8)
     shirt_collar(P)
     n, H = P.B.rest["neck"], P.H
     P.patch([(n[1] - 0.02, -0.014, 0.014), (0.565 * H, -0.016, 0.016)], (0.97, 0.97, 0.97), lift=0.002, thick=0.002, nx=3, ny=18, far=0)
