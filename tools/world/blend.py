@@ -318,7 +318,7 @@ def film_cameras(scene, cams):
 
 def tidy(scene):
     """Top-level things go into named collections, so a kind can be hidden with one click."""
-    groups = {"People": ("people.at.work", "pedestrians", "skinned_peds", "locals"), "Traffic": ("living.traffic", "traffic.", "living.signals", "signal."), "Harbour and far shore": ("harbour", "ferries", "far", "sky"),
+    groups = {"People": ("people.at.work", "people.still", "pedestrians", "skinned_peds", "locals"), "Traffic": ("living.traffic", "traffic.", "living.signals", "signal."), "Harbour and far shore": ("harbour", "ferries", "far", "sky"),
               "Places": ("place.",), "Rain puddles": ("weather",)}
     root = next((c for c in scene.collection.children if c.name.startswith("Collection")), None) or scene.collection
     made = {}

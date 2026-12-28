@@ -191,5 +191,24 @@ export function createLocalPeople(pack, { max: room = 16 } = {}) {
     };
     return fig;
   }
-  return { group, get size() { return Math.min(room, LIVE.figures); }, plan, make };
+  // The world as a file: whoever has a figure, frozen as it stands, as plain meshes without bones.
+  function still(material) {
+    const out = new THREE.Group(), p = new THREE.Vector3(), n = new THREE.Vector3(), rel = new THREE.Matrix4(); out.name = 'people.still'; group.updateMatrixWorld(true);
+    group.traverse((o) => {
+      if (!o.isSkinnedMesh) return;
+      let own = o; while (own.parent !== group) own = own.parent; if (!own.visible) return;
+      o.skeleton.update(); rel.copy(own.matrixWorld).invert().multiply(o.matrixWorld);
+      const { position, normal, index, uv, uv1, color } = { ...o.geometry.attributes, index: o.geometry.index }, N = position.count, P = new Float32Array(N * 3), Q = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) {
+        o.applyBoneTransform(i, p.fromBufferAttribute(position, i)); p.applyMatrix4(rel);
+        n.fromBufferAttribute(normal, i).multiplyScalar(1e-3); n.x += position.getX(i); n.y += position.getY(i); n.z += position.getZ(i);
+        o.applyBoneTransform(i, n); n.applyMatrix4(rel).sub(p).normalize(); p.toArray(P, i * 3); n.toArray(Q, i * 3);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); g.setIndex(index);
+      for (const [k, a] of Object.entries({ uv, uv1, color })) if (a) g.setAttribute(k, a);
+      const m = new THREE.Mesh(g, material); m.name = `ped_still_${out.children.length}`; m.position.copy(own.position); m.quaternion.copy(own.quaternion); m.scale.copy(own.scale); out.add(m);
+    });
+    group.removeFromParent(); return out;
+  }
+  return { group, still, get size() { return Math.min(room, LIVE.figures); }, plan, make };
 }
