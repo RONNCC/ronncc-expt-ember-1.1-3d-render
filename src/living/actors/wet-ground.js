@@ -2,6 +2,7 @@
 // the lamps and signs above and beside the street. Everywhere else the wet road is dark and matt.
 // The mirror image is worked out, not sampled: each source is a disc, ripples are a slope of the surface, and ripples finer
 // than a pixel only widen the image (Gaussian slopes). sandbox/living/wet_ground.py is the same thing in Blender: keep equal.
+import { bytes } from './rain-glass.js';
 import { hashCell } from './rain-splash.js';
 import { lampSites } from '../district/streetlights.js';
 import { OVERHEAD } from '../district/overhead.js';
@@ -28,11 +29,12 @@ export function lowPlaces(size = WET.px) {
     sum += w;
     const g = new Float32Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) g[j * n + i] = hashCell(i, j, 40 + o, 0) / 4294967296;
-    const at = Array.from({ length: size }, (_, i) => { const u = ((i + 0.5) / size) * n, k = Math.floor(u), f = u - k; return [k, (k + 1) % n, f * f * (3 - 2 * f)]; });
+    const K = new Uint16Array(size), L = new Uint16Array(size), F = new Float64Array(size);
+    for (let i = 0; i < size; i++) { const u = ((i + 0.5) / size) * n, k = Math.floor(u), f = u - k; K[i] = k; L[i] = (k + 1) % n; F[i] = f * f * (3 - 2 * f); }
     for (let y = 0; y < size; y++) {
-      const [j, J, b] = at[y];
+      const j = K[y], J = L[y], b = F[y];
       for (let x = 0; x < size; x++) {
-        const [i, I, a] = at[x], p = g[j * n + i], q = g[J * n + i];
+        const i = K[x], I = L[x], a = F[x], p = g[j * n + i], q = g[J * n + i];
         h[y * size + x] += w * ((p + (g[j * n + I] - p) * a) * (1 - b) + (q + (g[J * n + I] - q) * a) * b);
       }
     }
@@ -113,8 +115,8 @@ export function createWetGround(THREE, emitters) {
   const tex = (data, size, format) => { const t = new THREE.DataTexture(data, size, size, format); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
   const live = typeof document !== 'undefined'; // tests need no picture
   const uniforms = {
-    uLow: { value: live ? tex(Uint8Array.from(lowPlaces(), (v) => v * 255 + 0.5), WET.px, THREE.RedFormat) : null },
-    uRipple: { value: live ? tex(Uint8Array.from({ length: WET.ripplePx ** 2 * 4 }, () => 255), WET.ripplePx, THREE.RGBAFormat) : null },
+    uLow: { value: live ? tex(bytes(lowPlaces(), 255, 0.5), WET.px, THREE.RedFormat) : null },
+    uRipple: { value: live ? tex(new Uint8Array(WET.ripplePx ** 2 * 4).fill(255), WET.ripplePx, THREE.RGBAFormat) : null },
     uDisc: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uFace: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uGlow: { value: Array.from({ length: N }, () => new THREE.Vector3()) },
     uTime: { value: 0 }, uWetness: { value: 0 }, uPix: { value: 0.001 },
   };

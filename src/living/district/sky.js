@@ -21,7 +21,7 @@ export function fbm(x, y, s, oct = 5) {
   return f / n;
 }
 const smooth = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
-const mix = (a, b, u) => a.map((x, i) => x + (b[i] - x) * u);
+const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 
 // v 0..1 -> elevation: half of the rows cover the lowest 30 degrees, where every camera looks.
 const elev = (v) => DOME.elMin + (Math.PI / 2 - DOME.elMin) * (0.42 * v + 0.58 * v ** 3);

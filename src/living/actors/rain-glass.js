@@ -101,6 +101,7 @@ export function filmAt(bands, lean, x, y) {
   return Math.min(1, f);
 }
 
+export function bytes(a, k, c) { const d = new Uint8Array(a.length); for (let i = 0; i < d.length; i++) d[i] = a[i] * k + c; return d; } // many times quicker than Uint8Array.from(a, f)
 // 255 * filmAt() over a whole pane: each patch only touches the points it reaches.
 function filmInto(data, nx, ny, bands, lean, w, h) {
   const f = new Float64Array(nx * ny).fill(0.02), c = Math.cos(lean), s = Math.sin(lean), X = Float64Array.from({ length: nx }, (_, i) => ((i + 0.5) / nx - 0.5) * w);
@@ -259,7 +260,7 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 1
   filmInto(data, nx, ny, bands, lean, w, h);
   const tFilm = new THREE.DataTexture(data, nx, ny, THREE.RedFormat);
   Object.assign(tFilm, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
-  const tStrand = new THREE.DataTexture(Uint8Array.from(map.data, (v) => 255 * v), map.nx, map.ny, THREE.RedFormat);
+  const tStrand = new THREE.DataTexture(bytes(map.data, 255, 0), map.nx, map.ny, THREE.RedFormat);
   Object.assign(tStrand, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapT: THREE.RepeatWrapping, anisotropy: 4, unpackAlignment: 1, needsUpdate: true });
   const lamp = Array.from({ length: LAMPS }, () => new THREE.Vector4()), glow = Array.from({ length: LAMPS }, () => new THREE.Vector3());
   const uniforms = { tStrand: { value: tStrand }, uPeriod: { value: map.period }, uH: { value: h }, uSky: glassClock.sky, uSize: { value: new THREE.Vector2(w, h) }, uLamp: { value: lamp }, uGlow: { value: glow }, tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLinear: { value: 0 }, tFilm: { value: tFilm }, uLean: { value: lean }, uT: glassClock.t, uWet: glassClock.wet };
