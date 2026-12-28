@@ -30,6 +30,18 @@ export const FAR_HEAD = `
       vec3 rooms = mix(farPanes(uv / s, seed, lit, vec2(0.2, 0.26), soft), farPanes(uv / (s * 2.0), seed, lit, vec2(0.2, 0.26), soft), l - k);
       float shop = exp(-max(W.y, 0.0) / 3.2), lamp = exp(-max(W.y, 0.0) / 7.0);
       c *= 0.55 + 0.45 * fn(W.xy * vec2(0.5, 0.12) + seed); c *= 0.75 + 0.25 * step(0.1, fract(W.y / 3.05));
+      float close = 1.0 - smoothstep(0.03, 0.11, max(fw.x, fw.y)); // near enough to make out frames, sills, coolers and balconies
+      if (close > 0.0 && W.y > 3.05) {
+        vec2 id = floor(uv), f = fract(uv), q = abs(f - vec2(0.5)) / vec2(0.3, 0.24); float d = max(q.x, q.y), h = fh(id * 1.3 + seed + 5.0), t = max(fw.x, fw.y) + 0.004;
+        float hole = 1.0 - smoothstep(1.0 - t * 2.0, 1.0 + t * 2.0, d), bar = max(1.0 - smoothstep(0.016, 0.016 + t, abs(f.x - 0.5)), 1.0 - smoothstep(0.018, 0.018 + t, abs(f.y - 0.6)));
+        vec3 w = c * (0.78 + 0.44 * fn(vec2(W.x * 2.6, W.y * 0.3) + seed)); // rain has run down the plaster
+        w *= 1.0 + 0.5 * smoothstep(0.19 - t, 0.19, f.y) * (1.0 - smoothstep(0.235, 0.235 + t, f.y)) * step(q.x, 1.14) - 0.35 * smoothstep(0.06, 0.19, f.y) * (1.0 - smoothstep(0.19, 0.19 + t, f.y)) * step(q.x, 1.1);
+        w *= 1.0 + 0.35 * step(0.985, fract(W.y / 3.05 + 0.02)) - 0.5 * step(0.94, fract(W.x / 8.7 + fh(vec2(seed, 1.0)))) * step(0.05, fract(W.y / 3.05)); // floor ledge, drain pipe
+        w = mix(w, vec3(0.012, 0.020, 0.026) * (0.5 + h + 0.9 * f.y), hole); w = mix(w, C * 1.5, hole * bar * 0.8); // dark glass, frame
+        if (h < 0.34) { vec2 a = abs(f - vec2(0.36, 0.1)) / vec2(0.13, 0.075); float in1 = 1.0 - smoothstep(0.96, 1.04, max(a.x, a.y)); w = mix(w, vec3(0.06, 0.066, 0.064) * (1.0 - 0.6 * step(length((f - vec2(0.33, 0.1)) * vec2(2.9, 3.05)), 0.19)), in1); } // a cooler under the sill
+        if (fh(vec2(id.x, seed + 4.0)) < 0.3 && h > 0.2) { float rail = step(f.y, 0.3) * max(step(0.27, f.y), step(0.6, fract(f.x * 9.0)) * 0.7); w = mix(w, C * 0.45, rail * step(0.06, f.x) * step(f.x, 0.94)); w *= 1.0 + 0.7 * step(f.y, 0.045); } // balconies one above another
+        c = mix(c, w, close); rooms *= mix(1.0, (1.0 - 0.85 * bar) * (0.62 + 0.5 * f.y), close);
+      }
       c += C * vec3(1.9, 1.25, 0.7) * lamp + rooms * 0.55 * step(3.0, W.y);
       c += farRoom(floor(vec2(W.x / 5.0, 1.0)), seed) * step(0.35, fh(vec2(floor(W.x / 5.0), seed))) * shop * 0.15;
     } else if (W.w < 2.5) { float w = fn(P.xz * 0.22); c *= 0.6 + 0.6 * fn(P.xz * 0.9); c = mix(c, vec3(0.03, 0.043, 0.055), 0.5 * smoothstep(0.55, 0.75, w)); // wet decks

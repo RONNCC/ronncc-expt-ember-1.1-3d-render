@@ -151,6 +151,9 @@ def one_crowd(scene):
     return len(obs)
 
 
+SPILL = 1.0  # how much of their light shop fronts and signs throw on the street
+
+
 def lamps(scene, most=110):
     """look_lights.py for a free eye: every street lamp, and the strongest shop fronts and signs, as real lights."""
     import look_lights as L
@@ -207,6 +210,21 @@ def lamps(scene, most=110):
         col.objects.link(ob)
     n["bulbs"] = [min(len(bulbs), 90), len(bulbs)]
     L.sky_light(rig)
+    # The other shop fronts, light boxes, hanging signs and bulbs, some hundreds: their light is summed once on a grid over the
+    # district and looked up by the materials, so it costs no lamps and the viewport stays quick.
+    many = L.fronts(scene, {**rig, "gain": rig["gain"] * SPILL})
+    many += [{"kind": "bulb", "tint": (1.0, 0.72, 0.42), "at": np.array((at.x, at.y, low - 0.12)), "normal": None, "size": np.array([0.3] * 3),
+              "watts": 100 * min(max(area / 0.15, 0.35), 2.2)} for area, at, low in bulbs[90:]]
+    if many:
+        P = np.array([s["at"] for s in many])
+
+        class Wide:
+            pass
+        Wide.P = np.concatenate((P, [P.min(axis=0) - 6, P.max(axis=0) + 6] * (1 + len(P) // 40)))
+        grid = L.light_grid
+        L.light_grid = lambda eye, lights, share: grid(eye, lights, share, most=260)
+        n["grid"] = L.soft_part(Wide, many, 1.0)
+        L.light_grid = grid
     L.floors()
     for ob in scene.objects:  # a sign or a lamp globe does not stand in its own light
         if ob.type == "MESH" and any(s.material and any(r[1] in ("sign", "lens", "globe") and fnmatch.fnmatchcase(s.material.name.lower(), r[0]) for r in L.SOURCES)
