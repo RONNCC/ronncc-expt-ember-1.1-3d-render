@@ -28,7 +28,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'place.tramstreet';
   const K = createKit(THREE, { seed, name: 'tramstreet' });
   buildMarket(K); buildDayRow(K); buildStop(K); buildFrontage(K); buildPlaza(K);
-  if (WALKING) { buildBanyan(K); buildWalls(K); } // crossing.js draws a plain tree and bare walls here for the shots
+  if (WALKING) { group.add(buildBanyan(K)); buildWalls(K); } // crossing.js draws a plain tree and bare walls here for the shots
   const kit = K.finish(group, { grounds: [[-40, 80, 66, 80], [26, 44, 46, 52], [-40, 80, 52, 56]], cell: 0.1, within: [[-40, 0.05, 74.6], [80, 3.5, 80]], solids: [[[-40, SW, 74.6, -40, SW, 80, 80, SW, 80, 80, SW, 74.6], [0, 1, 2, 0, 2, 3]]] });
   const birds = createPigeons(THREE, rngFor(seed, 'pigeons')), fish = createFish(THREE, rngFor(seed, 'fish'), tanks);
   for (const m of [...birds.meshes, fish.mesh]) m.userData.passThrough = true;

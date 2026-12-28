@@ -22,6 +22,7 @@ import { COAT, coatFace, coatMaps, coatOf, lampSide, shadeGrid, wearCoat } from 
 import { dressPierHall } from './place-harbourfront-hall.js';
 import { BOAT_LAMPS, buildSampan } from './place-harbourfront-boats.js';
 import { buildWaitingRoom } from './place-harbourfront-room.js';
+import { fillGodown } from './place-harbourfront-godown.js';
 import { PEELED, dressQuay } from './place-harbourfront-dress.js';
 import { NOISE, WEATHER_WALL, bake, streakMesh, warmPeople } from './place-lanes-kit.js';
 
@@ -713,10 +714,10 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     for (const z of [-32, -22.9]) { box(M.matte, C.iron, F, 6.4, z, 0.08, 1.5, 1.3); pane(z < -30 ? 'winDark' : 'win', F + 0.06, 6.4, z, 1.15, 1.35, Math.PI / 2, 0.7); }
     box(M.matte, 0x15110d, F + 0.06, 5.5, -27.8, 0.1, 1.35, 4.9); pane('godown', F + 0.13, 5.5, -27.8, 4.7, 1.24, Math.PI / 2, 0.75); B.bar(M.metal, C.iron, [F, 6.6, -27.8], [F + 0.9, 6.7, -27.8], 0.025); lamp(F + 0.9, 6.55, -27.8, 0.12, 0xffd694, 2.6); halo(F + 0.9, 6.5, -27.8, 1.8);
     // open bay: sliding leaf half across, lit stacks inside
-    box(M.plank, 0x7a6a50, F - 2.52, 2.2, -27.8, 0.06, 4.4, 4.8); B.add('box', M.glow, 0xffb060, F - 2.47, 2.4, -27.2, 0.02, 3.4, 3.4, 0, 0, 0, 0.16); box(M.plank, C.greenDark, F + 0.12, 2.15, -30.6, 0.1, 4.3, 2.6); box(M.metal, C.iron, F + 0.12, 4.42, -28.8, 0.12, 0.14, 7.2);
-    B.at(F - 1.6, SW, -27, Math.PI / 2, () => { crates(-0.4, 0, 0, 0, [3, 3, 2, 1]); sacks(1.6, 0.3, 0.3, 0); crates(-2.1, -0.4, 0.1, 0, [1, 1, 1]); }); bulb(F - 1.0, 3.3, -27.2, 1.0, 1.8); pool(X0 + 1.2, -27.2, 3, 2.6, 0.42);
+    if (!WALKING) { box(M.plank, 0x7a6a50, F - 2.52, 2.2, -27.8, 0.06, 4.4, 4.8); B.add('box', M.glow, 0xffb060, F - 2.47, 2.4, -27.2, 0.02, 3.4, 3.4, 0, 0, 0, 0.16); } box(M.plank, C.greenDark, F + 0.12, 2.15, -30.6, 0.1, 4.3, 2.6); box(M.metal, C.iron, F + 0.12, 4.42, -28.8, 0.12, 0.14, 7.2);
+    if (WALKING) fillGodown({ B, M, C, box, post, crate, sack, drum, bulb, person, SW, rnd }, F); else B.at(F - 1.6, SW, -27, Math.PI / 2, () => { crates(-0.4, 0, 0, 0, [3, 3, 2, 1]); sacks(1.6, 0.3, 0.3, 0); crates(-2.1, -0.4, 0.1, 0, [1, 1, 1]); }); bulb(F - 1.0, 3.3, -27.2, 1.0, 1.8); pool(X0 + 1.2, -27.2, 3, 2.6, WALKING ? 0.16 : 0.42);
     for (const z of [-32.6, -23.4, -20.9]) { B.bar(M.metal, C.iron, [F, 3.7, z], [F + 0.25, 4.0, z], 0.02); B.bar(M.metal, C.iron, [F + 0.25, 4.0, z], [F + 0.75, 3.85, z], 0.02); B.add('cone', M.metal, 0x2f5f4e, F + 0.75, 3.76, z, 0.5, 0.2, 0.5); lamp(F + 0.75, 3.64, z, 0.09, 0xffd694, 2.4, 3.6, 9); halo(F + 0.75, 3.62, z, 1.2); }
-    shine(F + 0.4, 2.2, -27.2, 3.2, 9, 0xffa850, 0.4, 0.5); // out of the open bay
+    shine(F + 0.4, 2.2, -27.2, WALKING ? 1.5 : 3.2, 9, 0xffa850, 0.4, 0.5); // out of the open bay
     // painted band where the walk stops, a loading stage
     for (let i = 0; i < 8; i++) box(M.matte, i % 2 ? 0x1c1f20 : 0xb9a04a, F + 0.42, 0.42, -30.0 + i * 0.58 + 0.29, 0.12, 0.1, 0.58); for (const z of [-30, -27.7, -25.4]) post(M.metal, C.iron, F + 0.42, SW, 0.44, z, 0.05);
     block(X0 + 0.06, -27, 0.06, 7, 3);

@@ -139,7 +139,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const std = (name, color, o) => new THREE.MeshStandardMaterial(Object.assign({ name, color, roughness: 0.9, metalness: 0.05 }, o));
   const M = {
     planter: std('planter', 0x8f8f88, { roughness: 0.7 }),
-    rail: std('rail', 0x9aa0a6, { roughness: 0.3, metalness: 0.85 }),
+    rail: std('rail', WALKING ? 0x4e5456 : 0x9aa0a6, WALKING ? { roughness: 0.78, metalness: 0.08 } : { roughness: 0.3, metalness: 0.85 }), // on foot: not one long red neon tube
     roof: std('roof', 0x4b5450),
     awnGreen: std('awnGreen', 0x3fa17a, { roughness: 0.8 }),
     awnRed: std('awnRed', 0x8e2f1c, { roughness: 0.8 }),
@@ -585,7 +585,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const rectPoly = ([x0, x1, z0, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
   return {
-    group, locals: CHILD,
+    group, locals: [...CHILD, ...kit.keepers],
     ground, // { triangles, drawCalls } of ground.js
     walkable: { positions, indices },
     lanes,

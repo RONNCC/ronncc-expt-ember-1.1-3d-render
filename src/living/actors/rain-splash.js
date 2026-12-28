@@ -6,7 +6,7 @@ import { lampSites } from '../district/streetlights.js';
 import { WET_GLSL } from './wet-ground.js';
 import { lampSites as quayLamps } from '../district/harbour.js';
 import { WALKING } from '../district/walking.js';
-import { createFastSplashes } from './rain-splash-walk.js';
+import { createFastSplashes, LOOK } from './rain-splash-walk.js';
 
 export const RAIN = {
   cell: 0.25, slots: 3,         // m; one big drop (slot 0, leaves a ring) and two small ones per cell and period
@@ -336,7 +336,7 @@ export function createSplashes(THREE, district, cover) {
   const rings = mesh('ripples', RING_VS, ringFS(), {}, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3), iL: new THREE.InterleavedBufferAttribute(ringBuf, 3, 5) });
   let canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
   const amb = new Float64Array(3), camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
-  const top = [], spare = [], cars = [], brollies = [], fast = WALKING ? createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR }) : null;
+  const top = [], spare = [], cars = [], brollies = [], fast = WALKING ? createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR, look: LOOK }) : null;
   const lit = (x, z, out) => {
     lightAt(light, x, z, out);
     for (const c of cars) beamAt(c, x, z, out);
