@@ -25,7 +25,7 @@ export function installMist(THREE, m = MIST) {
 		vec3 mistC = mix( ${v3(m.low)}, ${v3(m.high)}, smoothstep( 50.0, 260.0, h1 ) );
 		float street = pow( mL * mistMean( h0, h1, ${f(m.streetHeight)} ) / ${f(m.street)}, ${f(m.streetPow)} ) * smoothstep( ${f(m.streetFrom[0])}, ${f(m.streetFrom[1])}, vMistPos.z )${WALKING ? ' * ( 1.0 - 0.6 * smoothstep( 7.0, 26.0, cameraPosition.y ) )' : ''}; // on foot thinner from above: there one looks down through little of it
 		float tau = ( air + street + bank ) * step( fogFar, 1e5 ); // far 1e6: the walk page's brighter light, no mist
-		mistC = mix( mix( ${v3(m.air)}, mix( ${v3(m.streetAir)}, ${v3(m.streetFar)}, smoothstep( ${f(m.streetTurn[0])}, ${f(m.streetTurn[1])}, mL ) ), street / max( air + street, 1e-5 ) ), mistC, bank / max( tau, 1e-5 ) );
+		mistC = mix( mix( ${v3(m.air)}, mix( ${v3(m.streetAir)}, ${v3(m.streetFar)}, smoothstep( ${f(m.streetTurn[0])}, ${f(m.streetTurn[1])}, mL ) )${WALKING ? ' * mix( 1.0, 0.55, smoothstep( 3.0, 20.0, h1 ) )' : ''}, street / max( air + street, 1e-5 ) ), mistC, bank / max( tau, 1e-5 ) );
 		#ifdef TONE_MAPPING
 			mistC = toneMapping( mistC );
 		#endif
