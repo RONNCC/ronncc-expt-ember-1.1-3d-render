@@ -230,7 +230,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     walk(x0, x1, z0, z1, CW);
     crosswalks.push({ id, polygon: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], signalId, crossesLanes });
   }
-  crosswalk('cw.main', 9.6, 18.4, 26, 38, 'sig.main.ped', mainLanes, 0.56, 1.2, 0.76, 0.35);   // hero zebra, centre (14,32)
+  crosswalk('cw.main', 9.6, 18.4, 26, 38, 'sig.main.ped', mainLanes, 0.6, 1.2, 0.76, 0.35);   // hero zebra, centre (14,32)
   crosswalk('cw.east', 35, 41, 26, 38, 'sig.main.ped', mainLanes);   // in line with the alley gap (38,32)
   crosswalk('cw.side', 58, 70, 16, 20, 'sig.side.ped', ['side.sb', 'main.eb.1']);
   crosswalk('cw.tram', 33, 37, 56, 66, 'sig.tram.ped', ['tram']);
