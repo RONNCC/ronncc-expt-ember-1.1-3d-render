@@ -16,7 +16,8 @@ test('walkers get the place; budget, no Light objects, deterministic', () => {
 });
 
 test('nothing below head height stands past the shop line', () => {
-  d.group.traverse((o) => { if (!o.isMesh || /contact|halo|wet|pavementLight/.test(o.name)) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); assert.ok(Number.isFinite(x + y + z), o.name); assert.ok(x > -25.6 && x < -8.2, `${o.name} at x ${x}`); assert.ok(z < 53.6, `${o.name} at z ${z}`); if (y > 0.3 && y < 1.9 && z > 53.45) assert.fail(`${o.name} in the way at ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`); } });
+  d.group.traverse((o) => { if (!o.isMesh || /contact|halo|wet|pavementLight/.test(o.name)) return; // the wine shop's shelves on the main road stay within its booth
+    const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); assert.ok(Number.isFinite(x + y + z), o.name); if (z < 30) { assert.ok(x > -11.5 && x < -7.9 && z > 22.2 && z < 22.5, `${o.name} at ${x}, ${z}`); continue; } assert.ok(x > -25.6 && x < -8.2, `${o.name} at x ${x}`); assert.ok(z < 53.6, `${o.name} at z ${z}`); if (y > 0.3 && y < 1.9 && z > 53.45) assert.fail(`${o.name} in the way at ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`); } });
 });
 
 test('one can walk along the fronts and step up to them', () => {

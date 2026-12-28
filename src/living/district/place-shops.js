@@ -166,7 +166,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const D = 0.55; for (const e of [-0.36, 0.36]) K.box(GREEN, D + e, 1.12, 0.42, 0.08, 2.1, 0.05); for (const [y, h] of [[0.27, 0.4], [1.02, 0.08], [2.13, 0.1]]) K.box(GREEN, D, y, 0.42, 0.66, h, 0.045); K.box(0xa8c8bc, D, 1.2, 0.42, 0.64, 1.7, 0.006, { m: 'glass', fine: 0 }); K.rod(BRASS, [D - 0.26, 1.02, 0.48], [D + 0.26, 1.02, 0.48], 0.013, { m: 'gloss' }); K.picture(P.open, D, 1.62, 0.45, 0.26, 0.16, { glow: 0.3 }); K.picture(P.push, D + 0.14, 1.14, 0.45, 0.15, 0.065, { glow: 0.2 }); K.box(BRASS, D, 0.17, 0.446, 0.6, 0.16, 0.006, { m: 'gloss' }); K.box(0x3a2c20, D, 0.066, 0.64, 0.6, 0.014, 0.3, { coat: COAT.cloth });
     K.light(-0.4, 1.95, 0.34, { i: 0.6, r: 2.6 }); bulbs([[-0.4, 2.06, 0.85, 0.9], [0.62, 2.06, 0.85, 0.8]]);
   });
-  // the gutter pipe down the end pier, and a cat's saucer of odds at its foot
+  // ---------- main road: the wine shop's wall of jars and bottles (its counter, keeper and awning are place-mainroad.js's) ----------
+  K.region('main');
+  K.at(-9.7, SW, 22.14, 0, () => { G.shelves(-1.68, 1.68, [1.36, 1.72, 2.08], 0.205, 0.16, 'jbbj', 0x3c2416); G.shelves(-0.35, 1.68, [0.42, 0.92], 0.205, 0.16, 'jb', 0x3c2416); for (const u of [-0.9, 0.9]) K.light(u, 2.3, 0.75, { i: 1.15, r: 4.2 }); });
+  K.region('fronts');
+  // the gutter pipe down the end pier,
   bay(-8.72, () => { K.rod(0x3a4644, [0.0, 0.1, 0.72], [0.0, 2.55, 0.72], 0.04, { seg: 9 }); for (const y of [0.5, 1.5, 2.3]) K.cyl(0x2e3836, 0, y, 0.72, 0.052, 0.052, 0.05, { seg: 9 }); });
   K.at(0, SW, Z, 0, () => K.who('sweep', -16.1, 2.05, 2.6, { coat: 0x5c5a4c, pants: 0x33363a, hair: 0x9a968c }));
 
