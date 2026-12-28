@@ -215,7 +215,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       float s1 = cN3(vec3(a * 17.0, r * 9.0 + f.y * 6.0, seed)), s2 = cN3(vec3(a * 62.0 + s1 * 3.0, r * 16.0 + f.y * 12.0, seed + 7.0)), s3 = cN3(vec3(a * 190.0, r * 22.0, seed + 3.0));
       float fine = 1.0 - smoothstep(0.0002, 0.0006, px), mid = 1.0 - smoothstep(0.0007, 0.0022, px), low = 1.0 - smoothstep(0.0030, 0.0080, px); s1 = mix(0.5, s1, low); s2 = mix(0.5, s2, mid); s3 = mix(0.5, s3, fine);
       float st = mix(0.5, s1 * 0.45 + s2 * 0.4 + s3 * 0.25, near);
-      c = mix(c, vec3(L) * vec3(1.75, 1.05, 0.68), 0.45 + 0.4 * cA[1].z); c = max(c, vec3(0.0065, 0.0055, 0.0050)); c *= 0.42 + 1.75 * st * st + 0.25 * cA[1].z;
+      c = mix(c, vec3(L) * vec3(1.42, 1.02, 0.78), 0.45 + 0.4 * cA[1].z); c = max(c, vec3(0.0065, 0.0055, 0.0050)); c *= 0.55 + 1.25 * st * st + 0.20 * cA[1].z;
       c = mix(c, vec3(0.30, 0.295, 0.285) * (0.35 + 1.0 * st), clamp(grey * 1.5 * smoothstep(0.75 - grey, 1.15 - grey * 0.6, s2 + 0.35 * smoothstep(0.03, -0.02, f.y)), 0.0, 0.9) * (1.0 - 0.6 * brow));
       if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0022 + (s2 - 0.5) * 0.0017 + (s3 - 0.5) * 0.0006);
         float pt = cG(f.x - cB[2].x - 0.004 * sin(f.z * 90.0), 0.0016 + px * 0.5) * smoothstep(0.055, 0.075, f.y) * smoothstep(-0.055, -0.03, f.z); c = mix(c, vec3(0.16, 0.085, 0.055) * cA[0].rgb, near * pt * 0.3 * step(cB[2].w, 1.5)); cBump -= near * pt * 0.0012; }

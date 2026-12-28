@@ -91,8 +91,8 @@ def cardigan(P):
         P.patch([(n[1] - 0.03, sx * 0.050, sx * 0.075), (n[1] - 0.20, sx * -0.004, sx * 0.022), (0.502 * H, sx * -0.004, sx * 0.022)], (0.84, 0.84, 0.84), "knit", lift=0.004, nx=3, ny=22)
     P.buttons([(0.008, y * H) for y in (0.69, 0.64, 0.59, 0.54)], (0.75, 0.70, 0.62), 0.007)
     P.shoulder_bag((0.55, 0.50, 0.42), 1, (0.09, 0.30, 0.32))
-    P.hairdo("bun", BROWN, 9, fringe=0.030, vol=1.8)
     P.hairdo("bob", DARK, 11, part=-0.3, end=0.0)
+    P.hairdo("bun", BROWN, 9, fringe=0.030, vol=1.8)
 
 
 def hoodie(P):

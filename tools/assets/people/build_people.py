@@ -807,7 +807,8 @@ class Person:
         self.grp = "h%d" % i
         vol = k.get("vol", 1.0)
         if FINE <= 1 and style != "thin":  # the browser: a solid head of hair, on which the cards only draw locks and a broken outline
-            self.hair(old, col, seed, near=560, full=0.86)
+            g_ = 0.6 * k.get("grey", 0)
+            self.hair(old, np.array(col) * (1 - g_) + 0.61 * g_, seed, near=560, full=0.86)
         V, T = HR.undercap(self, S, style, vol, near, seed)
         if FINE > 1 or style == "thin":  # thin hair shows some scalp, but not a bald gap between two locks
             self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.62), "hair", 0, "head", near)
@@ -833,7 +834,9 @@ class Person:
         u = (B.V[:, 2] - zc) / hz
         q = (B.V[:, 1] - chin) / hh
         tk = thick * (0.45 + 0.55 * ss(0.45, 0.85, q)) * (1 + 0.5 * ss(0.2, 0.7, u) * ss(0.75, 0.95, q))
-        hv = B.V + unit(B.V - c0) * (tk * m)[:, None]
+        w = ss(0.2, 0.5, self.ear)[:, None]
+        sk = B.V * (1 - w) + HR.skull(self)[0] * w  # ears ironed flat, or hair grows on them
+        hv = sk + unit(sk - c0) * (tk * m)[:, None]
         parts = [(hv, B.T)]
         low = 0.12
         if style in ("bob", "long"):
@@ -882,6 +885,10 @@ class Person:
         else:
             d = 0.0026 * G.ridged(np.stack([a * 7, q * 1.6, V[:, 2] * 6], 1), seed)
         V = V + N * d[:, None]
+        for i, v in enumerate(V.tolist()):  # smoothing sank it into the skull behind the ears
+            p_, n_, _, _ = self.headtree.find_nearest(v)
+            n_ = np.array(n_) * (1 if np.array(n_) @ (np.array(p_) - c0) > 0 else -1)
+            V[i] += n_ * max(0, 0.003 - (V[i] - np.array(p_)) @ n_)
         V, T, lin = G.hem(V, T, 0.004, 0.006)
         q = (V[:, 1] - chin) / hh
         a = np.arctan2(V[:, 0], V[:, 2] - zc)
