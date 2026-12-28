@@ -49,9 +49,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/good-setup
-      # held to 2 of the runner's 4 CPUs, as everywhere in this project
+      # held to 2 of the 4 CPUs, as everywhere in this project; 0 and 1 are one physical core, so 0 and 2
       # 4 samples: with the denoiser it looks like 8 and takes little more than half the time
-      - run: taskset -c 0,1 tools/ci/render-good.sh out/frames ${{ matrix.part }}
+      - run: taskset -c 0,2 tools/ci/render-good.sh out/frames ${{ matrix.part }}
         env: { SAMPLES: 4 }
       - id: name
         run: echo "name=frames-$(echo '${{ matrix.part }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"

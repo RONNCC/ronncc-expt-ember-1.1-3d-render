@@ -45,6 +45,36 @@ if (new URLSearchParams(location.search).has('skinned') && reader && !window.__s
   window.__skinnedPeds = sp.count;
 }
 
+// glTF has no alphaMap: without this a soft puddle, foot shadow or light mask arrives in Blender as a hard rectangle.
+// The mask (its green channel, as three reads it) moves into the alpha of the colour map. The page is not drawn again.
+const alphaMaps = new Map();
+const texels = (t) => {
+  const i = t.image, w = i.width, h = i.height;
+  if (i.data) return i.data.length === w * h * 4 && i.data.BYTES_PER_ELEMENT === 1 ? i.data : null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+  return g.getImageData(0, 0, w, h).data;
+};
+function alphaIntoMap(m) {
+  const am = m.alphaMap;
+  if (!am || m.map) return; // a material with both keeps its colour map as it is
+  if (!alphaMaps.has(am)) {
+    const src = texels(am);
+    let t = null;
+    if (src) {
+      const px = new Uint8Array(src.length);
+      for (let i = 0; i < px.length; i += 4) { px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = src[i + 1]; }
+      t = new THREE.DataTexture(px, am.image.width, am.image.height, THREE.RGBAFormat);
+      t.colorSpace = THREE.SRGBColorSpace; t.flipY = am.flipY; t.channel = am.channel;
+      t.wrapS = am.wrapS; t.wrapT = am.wrapT; t.repeat.copy(am.repeat); t.offset.copy(am.offset); t.rotation = am.rotation; t.center.copy(am.center);
+      t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+    }
+    alphaMaps.set(am, t);
+  }
+  const t = alphaMaps.get(am);
+  if (t) { m.map = t; m.alphaMap = null; }
+}
+
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
 function trs(o) {
   if (o.matrixAutoUpdate) return [o.position, o.quaternion, o.scale];
@@ -89,6 +119,7 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     if (o.material.isShaderMaterial && inPlace(o)) { o.visible = false; report.dropped.push(`${o.name} (glow and wet shine of a place: live view only)`); return; }
     // GLTFExporter writes only Standard/Physical (PBR) and Basic (unlit); Lambert/Phong/Shader become Standard
     const conv = (m) => {
+      alphaIntoMap(m);
       if (EXPORTABLE_MAT(m)) return m;
       const s = new THREE.MeshStandardMaterial({
         name: m.name || `${o.name}_mat`, color: m.color, map: m.map || null, emissive: m.emissive || 0x000000,
