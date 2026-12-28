@@ -267,6 +267,10 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
         const at = (dz) => { foot.set(x, 0, z + dz).applyMatrix4(g.matrix); return groundAt(foot.x, foot.z); };
         return (Math.max(at(-0.05), at(0.13)) - d.drawn.y) / g.scale.y;
       } : null;
+      if (rise && !WALKING) rise.under = () => { // the ground averaged over a stride: where the body rides (a pure function of place, as the film needs)
+        let y = 0; for (let j = 0; j < 24; j++) for (let k = -2; k < 3; k++) { foot.set(0.09 * k, 0, -0.30 + 0.85 * (j + 0.5) / 24).applyMatrix4(g.matrix); y += groundAt(foot.x, foot.z); }
+        return (y / 120 - d.drawn.y) / g.scale.y;
+      };
       if (slots && dist > 25 && d.posed && (turn + i) % 2) { /* walking: far people move their limbs in every other frame */ } else { let gust = 0; if (dt && dist < 14) { const w = WIND.uBw.value, a = airAt(d.drawn.x, d.drawn.z) / (Math.hypot(w.x, w.y) || 1); gust = a * (2 * (quat[0] * quat[2] + quat[3] * quat[1]) * w.x + (1 - 2 * (quat[0] ** 2 + quat[1] ** 2)) * w.y); }
         poseWalk(p, { phase, speed, t, hold, rise, dt: dist < 14 ? dt : 0, gust, plant: dist < 14 ? f : (f?.feet.forEach((q) => { q.set = false; }), null) }); d.posed = true; }
       if (hold) {

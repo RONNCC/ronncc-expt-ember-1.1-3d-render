@@ -212,7 +212,8 @@ tools/ci/fetch.sh --film $id            # exit 3 = still going
 ```
 
 It writes `opening20_<shot>_generated.mp4` and `opening20_<shot>_original-top_generated-bottom.mp4`, both labelled. Size and
-samples are at the top of the workflow. One run at a time, on at most 14 jobs, so the helpers' renders keep room.
+samples are at the top of the workflow. One run at a time (the short tram may run beside one), on at most 14 jobs, so the
+helpers' renders keep room.
 Watch it move: flicker, popping and jumps at the cuts do not show in the check frames.
 
 The last full draft (before per-shot exposure, brightened in the video) is on the pre-release

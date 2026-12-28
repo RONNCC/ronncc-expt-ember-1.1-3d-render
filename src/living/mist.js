@@ -23,7 +23,7 @@ export function installMist(THREE, m = MIST) {
 		float air = mL * ${f(m.density)} * mistMean( h0, h1, ${f(m.height)} );
 		float bank = mL * ( 1.0 - t0 ) * ${f(m.bank)} * mistMean( mix( h0, h1, t0 ), h1, ${f(m.bankHeight)} ) * ( 0.4 + 1.4 * mistNoise( vMistPos * vec3( 0.012, 0.03, 0.008 ) ) );
 		vec3 mistC = mix( ${v3(m.low)}, ${v3(m.high)}, smoothstep( 50.0, 260.0, h1 ) );
-		float street = pow( mL * mistMean( h0, h1, ${f(m.streetHeight)} ) / ${f(m.street)}, ${f(m.streetPow)} ) * smoothstep( ${f(m.streetFrom[0])}, ${f(m.streetFrom[1])}, vMistPos.z );
+		float street = pow( mL * mistMean( h0, h1, ${f(m.streetHeight)} ) / ${f(m.street)}, ${f(m.streetPow)} ) * smoothstep( ${f(m.streetFrom[0])}, ${f(m.streetFrom[1])}, vMistPos.z )${WALKING ? ' * ( 1.0 - 0.6 * smoothstep( 7.0, 26.0, cameraPosition.y ) )' : ''}; // on foot thinner from above: there one looks down through little of it
 		float tau = ( air + street + bank ) * step( fogFar, 1e5 ); // far 1e6: the walk page's brighter light, no mist
 		mistC = mix( mix( ${v3(m.air)}, mix( ${v3(m.streetAir)}, ${v3(m.streetFar)}, smoothstep( ${f(m.streetTurn[0])}, ${f(m.streetTurn[1])}, mL ) ), street / max( air + street, 1e-5 ) ), mistC, bank / max( tau, 1e-5 ) );
 		#ifdef TONE_MAPPING

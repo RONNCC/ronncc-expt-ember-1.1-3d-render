@@ -22,8 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  # One at a time, so that a shot is finished before the next one starts.
-  group: film
+  # One at a time, so that a shot is finished before the next one starts. The tram is short (8 jobs), so it needn't wait.
+  group: ${{ startsWith(inputs.shot, 'tram') && 'film-tram' || 'film' }}
   cancel-in-progress: false
 
 env:
