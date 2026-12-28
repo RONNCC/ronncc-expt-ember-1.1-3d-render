@@ -195,7 +195,7 @@ def lamps(scene, most=110):
     for _, watts, tint, s in todo[:most]:
         at, w = Vector(s["at"]), watts * rig["gain"]
         if s["kind"] == "globe":  # the wide roads are nearly black and swallow most of it
-            ob = L.add_light(scene, "lamp.street", "SPOT", w * (12 if at.y < -60 else 7 if at.y < -30 else 5), tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
+            ob = L.add_light(scene, "lamp.street", "SPOT", w * (20 if at.y < -60 else 11 if at.y < -30 else 7), tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
         elif s["kind"] == "panel":
             ob = L.add_light(scene, "lamp.shop", "AREA", w * 2, tint, L.facing(at + Vector(s["normal"]) * 0.4, tuple(s["normal"])), shape="RECTANGLE", size=float(max(s["size"][0], s["size"][1], 0.5)), size_y=float(max(s["size"][2], 0.4)))
         else:
@@ -428,7 +428,7 @@ def wet_places():
 
 # How worn the things of a place are whose age is drawn by a shader in the page, and so stays behind there: object -> 0..1.
 WORN = {"lanes.stone": 0.9, "harbourfront.brick": 0.8, "above.roofs": 1.0, "district.roof": 0.9, "shop.wingkee.roof": 0.9, "lanes.matte": 0.7, "harbourfront.matte": 0.6, "mainroad.matte": 0.7,
-        "lanes.metal": 0.8, "harbourfront.metal": 0.7, "mainroad.metal": 0.8, "tramstreet.*.solid": 0.6, "shops.*.solid": 0.7, "street.marketStall.stallWood": 0.8, "interiors.*solid": 0.35}
+        "lanes.metal": 0.8, "harbourfront.metal": 0.7, "mainroad.metal": 0.8, "tramstreet.*.solid": 0.6, "shops.*.solid": 0.7, "street.marketStall.stallWood": 0.8, "interiors.*solid": 0.35, "harbourfront.junk.matte": 1.0, "harbourfront.sampans.*": 1.0}
 PLASTER = ["lanes.plaster", "harbourfront.plaster", "shop.wingkee.wkWall"]  # old render: paint lost, cracks, bare brick
 
 
