@@ -1,9 +1,9 @@
-"""Refit harbour GRADE and LIGHT in rebuild/render.py. Set them to identity and zeros first."""
+"""Refit harbour GRADE and LIGHT in rebuild/render.py. Set them to identity and zeros first. Run from archive/."""
 import subprocess, sys, os, numpy as np
 sys.path.insert(0, 'rebuild')
 import render
 from multiprocessing import Pool
-G='reference/original-gold-video.mp4'
+G='../reference/original-gold-video.mp4'
 if __name__ == '__main__':
     render._built[render.Harbour] = render.Harbour()
     idx = list(range(0, 188, 5))
