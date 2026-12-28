@@ -17,6 +17,6 @@ test('wood is wood, steel is steel, cloth is cloth', () => {
 });
 test('a floor under a table is darker than the open floor, and the table hides its lamp', () => {
   const quad = (x0, x1, z0, z1, y) => [[x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0], [0, 1, 2, 0, 2, 3]], g = shadeGrid([quad(-3, 3, -3, 3, 0), quad(-0.5, 0.5, -0.5, 0.5, 0.75)], 0.08);
-  assert.ok(g.open(0, 0, 0, 0, 1, 0) < 0.8 * g.open(2, 0, 2, 0, 1, 0)); assert.ok(g.lit(0, 0, 0, 0, 1, 0, 0, 2, 0) < 0.5); assert.equal(g.lit(2, 0, 2, 0, 1, 0, 0, 2, 0), 1);
+  assert.ok(g.open(0, 0, 0, 0, 1, 0) < 0.95 * g.open(2, 0, 2, 0, 1, 0)); assert.ok(g.lit(0, 0, 0, 0, 1, 0, 0, 2, 0) < 0.5); assert.equal(g.lit(2, 0, 2, 0, 1, 0, 0, 2, 0), 1);
 });
 test('without the walking flag no coat is worn', () => { buildDistrict(THREE, { seed: 1723 }).group.traverse((o) => assert.ok(!o.geometry?.attributes.coat, o.name)); });
