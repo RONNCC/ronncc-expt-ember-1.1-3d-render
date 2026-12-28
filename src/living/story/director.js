@@ -20,8 +20,9 @@ export function createSystem(story) {
   const run = {
     goal(sim, b) {
       const peds = sys(sim, 'pedestrians');
-      if (b.from) peds.place(b.actor, point(sim, b.from), b.umbrella);
+      if (b.from) peds.place(b.actor, point(sim, b.from), b.umbrella, b.speed);
       peds.setGoal(b.actor, point(sim, b.to), b.as ?? (b.actor === 'ped_hero' ? 'hero' : 'wander'));
+      if (b.with) peds.escort(b.actor, b.with, b.off, b.until, b.look);
     },
     // Needs open tram doors: waits (returns false) until the tram dwells with doors fully open.
     alight(sim, b) {
