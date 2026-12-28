@@ -5,7 +5,7 @@
 // Cars appear at x -40 and x 80 (their noses 2.3 m further in), so the road openings close on a picture of what lies
 // beyond at x -37.4 and 77.4: a car is only ever seen coming out of it.
 import { PICS, SW } from './place-lanes-kit.js';
-import { WALKING } from './walking.js';
+import { WALKING, SHADED } from './walking.js';
 
 const PI = Math.PI;
 // On foot: what one sees through the upper windows of the tram gatehouses. One clerk still at his desk behind a half drawn blind, one room with the lamp left on over the lockers.
@@ -53,8 +53,8 @@ export function buildEnds(K, P) {
     slab(M.stone, 0xb8b4a6, X - 0.3, X + 0.25, 6.0, 6.22, 21.8, 42.2); slab(M.stone, 0xb8b4a6, X - 0.5, X + 0.3, TOP, TOP + 0.3, 21.8, 42.2);
     slab(M.stone, 0x6c6a60, -58, X - 0.02, 6.12, TOP, 21.8, 42.2);                                        // the hill the tunnel goes under
     for (let z = 22; z <= 42; z += 1.25) slab(M.stone, 0x9a978a, X - 0.2, X, TOP + 0.3, TOP + 1.05, z - 0.09, z + 0.09); slab(M.stone, 0xb0ac9e, X - 0.25, X + 0.05, TOP + 1.05, TOP + 1.2, 21.8, 42.2);
-    // road bore: painted distance, lit lining
-    K.frame(-37.4, 32, PI / 2, () => K.pic('tunnel', PICS.tunnel, 640, 330, 0, 2.7, 0, 11.4, 5.5, 0, { flat: 0x3a342a }), 0);
+    // road bore: painted distance, lit lining. On foot: tunnel-walk.js, and so the leaves on the terrace; the chances drawn for the plain ones are still drawn
+    if (!SHADED) K.frame(-37.4, 32, PI / 2, () => K.pic('tunnel', PICS.tunnel, 640, 330, 0, 2.7, 0, 11.4, 5.5, 0, { flat: 0x3a342a }), 0);
     for (const z of [26.42, 37.58]) { K.frame(X - 1, z, z < 32 ? 0 : PI, () => { K.sheet(M.stone, 0xc0bcae, 0, 1.6, 0.0, 2.2, 3.2, 0, 0, 0.5); K.box(M.glow, C(0xffc070).multiplyScalar(1.4), 0.2, 2.75, 0.08, 0.5, 0.1, 0.08); K.lamp(0.2, 2.7, 0.5, 0xffb860, 1.2, 4); K.streak(0.2, 2.7, 0.1, 0xffb060, 0.4, 0.6); }, 0); }
     K.lamp(X + 0.6, 4.6, 32, 0xffc080, 0.9, 6); K.lamp(X - 1, 4.2, 29, 0xffb060, 1.0, 5); K.lamp(X - 1, 4.2, 35, 0xffb060, 1.0, 5); K.pool(-33.6, 0.02, 32, 5, 13, 0xffb060, 0.22);
     // name, height bar, three lane lamps
@@ -76,8 +76,9 @@ export function buildEnds(K, P) {
     // policeman's box and a barrier on the kerb: why nobody walks into the road bore
     for (const z of [26.05, 37.95]) { K.frame(-33.2, z, 0, () => { for (let i = 0; i < 3; i++) { K.rod(M.metal, 0xc8c4b0, [-2 + i * 1.6, 0, 0], [-2 + i * 1.6, 0.95, 0], 0.04); } for (const y of [0.55, 0.92]) K.rod(M.metal, 0x8a8c84, [-2.2, y, 0], [1.3, y, 0], 0.025); K.solid(-0.45, 0, 1.8, 0.06, 1); }, 0.15); }
     // terrace on top: trees and a lit house, so the sky above the tunnel is not empty
-    for (let i = 0; i < 9; i++) { const x = -37.5 - rnd() * 5, z = 23 + i * 2.2, r = 1 + rnd() * 0.9; K.cyl(M.matte, 0x3b2f24, x, TOP + 1, z, 0.12, 2.2); for (let k = 0; k < 4; k++) K.ball(M.matte, C(0x24382c).multiplyScalar(0.7 + rnd() * 0.8), x + (rnd() - 0.5) * r, TOP + 2 + rnd() * r, z + (rnd() - 0.5) * r * 1.4, r * 0.8, r * 0.6, r * 0.8, rnd() * 3); }
-    for (let i = 0; i < 26; i++) { const z = 22.4 + rnd() * 19, l = 0.8 + rnd() * 2.2; if (z > 28 && z < 36.5) continue; K.rod(M.matte, 0x2e3a2c, [X + 0.04, TOP + 0.3, z], [X + 0.05 + rnd() * 0.06, TOP + 0.3 - l, z + (rnd() - 0.5) * 0.7], 0.02 + rnd() * 0.02); K.ball(M.matte, 0x2c4632, X + 0.08, TOP + 0.3 - l * rnd(), z, 0.16, 0.24, 0.24); }
+    const none = () => {}, leaf = WALKING ? none : K.ball;
+    for (let i = 0; i < 9; i++) { const x = -37.5 - rnd() * 5, z = 23 + i * 2.2, r = 1 + rnd() * 0.9; if (!WALKING) K.cyl(M.matte, 0x3b2f24, x, TOP + 1, z, 0.12, 2.2); for (let k = 0; k < 4; k++) leaf(M.matte, C(0x24382c).multiplyScalar(0.7 + rnd() * 0.8), x + (rnd() - 0.5) * r, TOP + 2 + rnd() * r, z + (rnd() - 0.5) * r * 1.4, r * 0.8, r * 0.6, r * 0.8, rnd() * 3); }
+    for (let i = 0; i < 26; i++) { const z = 22.4 + rnd() * 19, l = 0.8 + rnd() * 2.2; if (z > 28 && z < 36.5) continue; (WALKING ? none : K.rod)(M.matte, 0x2e3a2c, [X + 0.04, TOP + 0.3, z], [X + 0.05 + rnd() * 0.06, TOP + 0.3 - l, z + (rnd() - 0.5) * 0.7], 0.02 + rnd() * 0.02); leaf(M.matte, 0x2c4632, X + 0.08, TOP + 0.3 - l * rnd(), z, 0.16, 0.24, 0.24); }
     if (!WALKING) { // on foot: two houses of the facade kit (crossing.js)
     slab(M.plaster, 0x6e7468, -56, -45, TOP, 27, 22.5, 33); slab(M.plaster, 0x857a66, -57, -47, TOP, 21, 33, 41.5); slab(M.stone, 0x5a5a52, -56.2, -44.7, 27, 27.4, 22.3, 33.2); slab(M.stone, 0x5a5a52, -57.2, -46.7, 21, 21.4, 32.8, 41.7);
     K.frame(-45, 27.75, PI / 2, () => windows(10, TOP + 2.2, 26), 0); K.frame(-47, 37.25, PI / 2, () => windows(8, TOP + 2.2, 20), 0);
