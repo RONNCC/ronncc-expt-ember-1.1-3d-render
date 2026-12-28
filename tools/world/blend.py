@@ -403,17 +403,34 @@ def main():
     rep = living.apply_living({**cfg, "camera": {}}, scene)
     rep["sky"] = living.storm_sky(cfg)
     living.point_lamps(scene)
+    rep["sea"] = living.sea.apply(cfg, scene)
+    bpy.data.objects["harbour.water"].modifiers["Ocean"].viewport_resolution = 10  # quicker while playing; a render has all of it
     rep["glitter"] = living.glitter_paths(cfg, scene)
     group = living.mist_group({**living.MIST, **cfg["atmosphere"]["mist"], "shafts": 0.0})
     rep["misted"] = sum(bool(setup_scene.add_fog(m, group)) for m in bpy.data.materials if m.use_nodes and m.name != "sky.dome")
+    rep["umbrellas"] = living.sim_umbrellas.swap()  # the film's cloth on bent ribs
+    rep["umbrellaCloth"] = living.umbrella_cloth()
+    for m in bpy.data.materials:  # clear vinyl: made for a view from above; seen from under it the milky patches hide the street
+        if m.name.startswith("ped_umbrella") and m.use_nodes:
+            for mix in [n for n in m.node_tree.nodes if n.type == "MIX_SHADER" and n.inputs[1].is_linked and n.inputs[1].links[0].from_node.type == "BSDF_TRANSPARENT" and n.inputs[0].is_linked]:
+                less = m.node_tree.nodes.new("ShaderNodeMath")
+                less.operation, less.inputs[1].default_value = "MULTIPLY", 0.4
+                m.node_tree.links.new(mix.inputs[0].links[0].from_socket, less.inputs[0])
+                m.node_tree.links.new(less.outputs[0], mix.inputs[0])
     os.environ["EMBER_LOOK_SKIP"] = "look_lights"  # that part ranks the lamps by what one camera sees
     rep["look"] = look.apply(cfg, scene)
+    living.umbrella_glow()
     rep["lamps"] = lamps(scene)
     rep["warmLamps"] = living.warm_lamps(cfg, scene)
     follow_view()
     with open(CAMS) as f:
         eye = film_cameras(scene, json.load(f))
     rep["collections"] = tidy(scene)
+    back = scene.camera, scene.frame_current
+    scene.camera = bpy.data.objects["Film: tram"]
+    rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592]}, scene)  # after tidy: her lamps go by her collection
+    scene.camera = back[0]
+    scene.frame_set(back[1])
     rep["lighter"] = lighter()
     plain_colours()
     scene.render.engine = "BLENDER_EEVEE_NEXT"
