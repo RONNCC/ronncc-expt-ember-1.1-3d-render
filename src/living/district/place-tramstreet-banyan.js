@@ -2,6 +2,7 @@
 // roots over the planter, aerial roots down from the limbs, and a crown of single leaves lit from below by the bulbs hung in it.
 import { plant } from './place-tramstreet-market.js';
 import { COAT } from './place-coats.js';
+import { sprays, SPRAY, CUT, BARK_UV } from './plants-walk.js';
 
 const TAU = Math.PI * 2;
 
@@ -86,43 +87,41 @@ export function buildBanyan(K) {
   return leaves(K, tips, EAST);
 }
 
-// The crown: cards of leaf clusters (cut out of one picture made here) in layers round every tip, dark inside, lit from below
-// by the bulbs and the planter's lamps, and let through where a lamp is behind them.
-function cluster(THREE) {
-  if (typeof document === 'undefined') return null;
-  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'); let q = 77; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
-  c.fillStyle = 'rgba(70,92,50,0.004)'; c.fillRect(0, 0, S, S);
-  const leaf = (x, y, a, l, k) => { c.save(); c.translate(x, y); c.rotate(a); const w = l * 0.27, g = c.createLinearGradient(0, -w, 0, w), v = (e) => `rgb(${Math.round(118 * k * e)},${Math.round(142 * k * e)},${Math.round(74 * k * e)})`; g.addColorStop(0, v(1.12)); g.addColorStop(0.49, v(0.92)); g.addColorStop(0.51, v(0.66)); g.addColorStop(1, v(0.8)); c.fillStyle = g;
-    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(l * 0.22, -w * 1.25, l * 0.66, -w * 1.1, l, 0); c.bezierCurveTo(l * 0.66, w * 1.1, l * 0.22, w * 1.25, 0, 0); c.fill(); c.strokeStyle = `rgba(190,205,130,${0.35 * k})`; c.lineWidth = 0.9; c.beginPath(); c.moveTo(0, 0); c.lineTo(l * 0.95, 0); c.stroke(); c.restore(); };
-  for (let layer = 0; layer < 3; layer++) for (let t = 0; t < 7; t++) { // twigs out from the middle, leaves in two rows along each, the last layer brightest
-    const a = (t + 0.4 * layer + 0.5 * r()) / 7 * TAU, L = 92 + 26 * r() - layer * 14, bend = (r() - 0.5) * 0.7, k = 0.42 + 0.27 * layer; c.strokeStyle = `rgb(${50 * k},${44 * k},${30 * k})`; c.lineWidth = 2; c.beginPath(); c.moveTo(S / 2, S / 2); let x = S / 2, y = S / 2, d = a; const P = [];
-    for (let j = 1; j <= 8; j++) { d += bend / 8; x += Math.cos(d) * L / 8; y += Math.sin(d) * L / 8; c.lineTo(x, y); P.push([x, y, d]); } c.stroke();
-    P.forEach(([u, v, e], j) => { for (const s of [-1, 1]) if (j > 0 || layer) leaf(u, v, e + s * (0.75 + 0.35 * r()), 19 + 8 * r(), k * (0.8 + 0.35 * r())); if (j === 7) leaf(u, v, e, 24, k * 1.1); });
-  }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
+// The crown: twigs out of every bough's end, and along each of them sprays of small leaves cut out of one picture (plants-walk.js) that hang
+// by their own weight; sky between the twigs, dark towards the wood. Lit by the bulbs and by what the planter's lamps and the wet paving
+// throw up, and coloured at the rim by the two signs across the plaza.
+const lampAt = (x, y, z, c, r) => ({ p: { x, y, z }, c, r });
+const BELOW = [[39.4, 3.2, 45.6], [40.6, 3.0, 42.6], [42.3, 3.2, 46.2]].map((p) => lampAt(...p, [2.3, 1.62, 0.86], 8)), SIGNS = [lampAt(43.4, 4.4, 48.6, [0.2, 3.0, 1.7], 7), lampAt(43.2, 6.2, 50.2, [3.6, 0.4, 0.3], 7.5)];
 function leaves(K, tips, EAST) {
-  const { THREE, rnd } = K, pos = [], nor = [], uv = [], col = [], bake = [], idx = [], v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(), g = new THREE.Color();
-  let turn = 0; const card = (x, y, z, size, depth) => { // turn: how old and how dry the leaves of this bough are // depth 0 inside .. 1 at the skin
-    a.set(rnd() - 0.5, (rnd() - 0.5) * 0.7, rnd() - 0.5).normalize(); n.copy(v).addScaledVector(a, 0.75).normalize(); b.crossVectors(n, a).normalize(); a.crossVectors(b, n).normalize();
-    const o = pos.length / 3, e = 0.42 + 0.95 * rnd() ** 1.4, k = 0.12 + 0.88 * depth ** 3; g.setHSL(0.20 + 0.09 * turn + 0.07 * rnd(), 0.30 + 0.16 * turn, 0.5).multiplyScalar(e * k * 1.5);
-    for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const X = x + (a.x * p + b.x * q) * size, U = y + (a.y * p + b.y * q) * size - 0.06 * Math.abs(p), W = z + (a.z * p + b.z * q) * size; pos.push(Math.min(X, EAST), U, W);
-      nor.push(v.x * 0.8 + n.x * 0.3, v.y * 0.8 + n.y * 0.3, v.z * 0.8 + n.z * 0.3); uv.push((p + 1) / 2, (q + 1) / 2); col.push(g.r, g.g, g.b);
-      const A = K.irradiance(X, U, W, v.x, v.y - 0.25, v.z, 0.5), D = K.irradiance(X, U, W, null, 0, 0); bake.push(...A.map((c, i) => (c * 1.0 + D[i] * 0.35) * 1.2 + 0.012)); // lit side, and light through the leaf
-    }
-    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  const { THREE, rnd } = K, pos = [], nor = [], uv = [], col = [], bake = [], idx = [], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), side = V(), n = V(), p = V(), UP = V(0, 1, 0);
+  const vert = (q, N, u, v, c, k) => { // c: tint, k: how open to the light it hangs
+    pos.push(Math.min(q.x, EAST), q.y, q.z); nor.push(N.x, N.y, N.z); uv.push(u, v); col.push(c[0] * k, c[1] * k, c[2] * k);
+    const A = K.irradiance(q.x, q.y, q.z, N.x, N.y - 0.25, N.z, 0.5), D = K.irradiance(q.x, q.y, q.z, null, 0, 0), E = K.irradiance(q.x, q.y, q.z, N.x, N.y - 0.5, N.z, 0.2, BELOW), S = K.irradiance(q.x, q.y, q.z, N.x, N.y, N.z, 0.1, SIGNS);
+    bake.push(...A.map((a, i) => a * 1.1 + D[i] * 0.35 + E[i] + S[i] + 0.012)); // lit side, light through the leaf, from below, from the signs
   };
+  const faces = (o, rows) => { for (let j = 0; j < rows; j++) { const a = o + j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } };
+  const spray = (root, d, len, sag, away, c, k0, k1) => { // away: outwards from the bough
+    const o = pos.length / 3, [u, v] = SPRAY[Math.floor(rnd() * 4)], roll = (rnd() - 0.5) * 1.5; side.crossVectors(d, UP).normalize().applyAxisAngle(d, roll); n.crossVectors(side, d).multiplyScalar(0.5).addScaledVector(away, 0.8).normalize();
+    for (let j = 0; j <= 2; j++) for (const e of [-1, 1]) { const t = j / 2; p.copy(root).addScaledVector(d, len * t).addScaledVector(side, e * len * 0.5); p.y -= sag * len * t * t; vert(p, n, u + 0.25 + e * 0.25, v + t * 0.5, c, k0 + (k1 - k0) * t); }
+    faces(o, 2);
+  };
+  const hue = (turn) => { const y = rnd() ** 3, e = 0.75 + 0.6 * rnd(); return [e * (0.85 + 0.2 * turn + 0.4 * y), e * (1 + 0.12 * y), e * (0.95 - 0.25 * turn)]; }, at = V(), d = V(), away = V(), dir = V();
   for (const [[x, y, z], s] of tips) {
-    turn = rnd();
-    const R = [1.5 * s, 0.95 * s, 1.5 * s], lump = Array.from({ length: 7 }, () => [rnd() * 6.3, rnd() - 0.4]);
-    for (const [count, r0, r1, size] of [[46, 0.3, 0.62, 0.3], [120, 0.72, 1.08, 0.23]]) for (let k = 0; k < count * s; k++) {
-      v.set(rnd() - 0.5, rnd() - 0.55, rnd() - 0.5).normalize(); const c = lump[k % 7], w = 0.3; v.set(v.x * (1 - w) + Math.cos(c[0]) * w, v.y * (1 - w) + c[1] * w, v.z * (1 - w) + Math.sin(c[0]) * w).normalize(); // gathered in lumps, sky between them
-      const d = r0 + (r1 - r0) * rnd(), px = x + v.x * R[0] * d, py = y + 0.15 + v.y * R[1] * d, pz = z + v.z * R[2] * d; if (px > EAST - 0.1) continue; card(px, py, pz, size * (0.8 + 0.5 * rnd()), Math.min(1, d));
+    const turn = rnd(), N = Math.round(15 * s); // turn: how old and how dry the leaves of this bough are
+    for (let b = 0; b < N; b++) {
+      const a = (b + 0.7 * rnd()) / N * TAU * 3, el = -0.3 + 1.25 * rnd() ** 1.3, L = (0.85 + 0.75 * rnd()) * s * (1.15 - 0.3 * Math.max(0, el)), sag = 0.18 + 0.25 * rnd(); dir.set(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
+      const on = (t) => at.set(x, y, z).addScaledVector(dir, L * t).setY(y + dir.y * L * t - sag * L * t * t), o = pos.length / 3;
+      if (x + dir.x * L > EAST) continue;
+      for (const t of [0, 0.5, 1]) for (const e of [-1, 1]) { on(t); at.y += e * 0.011 * (1.1 - t); vert(at, dir, BARK_UV[0], BARK_UV[1], [1, 1, 1], 0.7); } faces(o, 2);
+      for (let j = 0; j < 10; j++) { const t = 0.22 + 0.078 * (j + rnd() * 0.6), q = a + (j === 9 ? 0 : (j % 2 ? 1 : -1) * (0.5 + 0.7 * rnd())); on(t); d.set(Math.cos(q), 0.35 * dir.y - 0.35 * rnd(), Math.sin(q)).normalize(); away.set(at.x - x, (at.y - y) * 1.4, at.z - z).normalize(); const k = 0.1 + 0.9 * t * t; if (at.y > 3.7) spray(at, d, 0.36 + 0.2 * rnd(), 0.25 + 0.5 * rnd(), away, hue(turn), k * 0.7, Math.min(1.1, k * 1.25)); }
     }
+  }
+  // what has seeded itself along the bed's rim and hangs over the stones, away from where people sit
+  for (const [x0, x1, z0, z1, ox, oz] of [[40.12, 40.2, 42.25, 43.55, -1, 0], [43.0, 43.8, 45.8, 45.88, 0, 1], [40.15, 40.95, 45.8, 45.88, 0, 1]]) for (let i = 0; i < 26; i++) {
+    at.set(x0 + (x1 - x0) * rnd(), 0.63 + 0.05 * rnd(), z0 + (z1 - z0) * rnd()); const q = (rnd() - 0.5) * 1.8; d.set(ox + oz * q, 0.15 + 0.5 * rnd(), oz + ox * q).normalize(); away.set(ox, 0.5, oz).normalize(); spray(at, d, 0.2 + 0.2 * rnd(), 0.5 + 0.9 * rnd(), away, hue(0.3), 0.3, 1);
   }
   const geo = new THREE.BufferGeometry(); for (const [k, q, m] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['bake', bake, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(q, m)); geo.setIndex(idx);
-  const map = cluster(THREE), mat = new THREE.MeshStandardMaterial({ name: 'tramstreet.leaves', vertexColors: true, roughness: 0.55, metalness: 0, map, alphaTest: map ? 0.45 : 0, side: THREE.DoubleSide });
+  const map = sprays(THREE), mat = new THREE.MeshStandardMaterial({ name: 'tramstreet.leaves', vertexColors: true, roughness: 0.5, metalness: 0, map, alphaTest: map ? CUT : 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bake;\nvarying vec3 vBake;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBake = bake;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vBake;');

@@ -2,6 +2,7 @@
 // each), a lane behind them (z 77.6..79.6) to the shopfronts, and the dressing of those fronts.
 import { SW, text } from './place-tramstreet-kit.js';
 import { WALKING } from './walking.js';
+import { plantShape } from './plants-walk.js';
 
 const WOOD = 0x5a4430, DARK = 0x2a2018, IRON = 0x24292c, PAPER = 0xd8c9a4, CREAM = 0xd9ccb0, STEEL = 0x9aa2a4;
 const CLOTHS = [0x3f7f78, 0xb8863c, 0x355a86, 0x8c4638, 0xcdbb94, 0x5d7f4e, 0x77506e, 0xc9a35a, 0x4c8b9a, 0xa7a38f];
@@ -320,5 +321,6 @@ export function buildDayRow(K) {
 }
 export function plant(K, x, z, h = 0.7) {
   K.cyl(0x8a5638, x, 0.13, z, 0.14, 0.1, 0.26); K.cyl(0x1c1612, x, 0.255, z, 0.125, 0.125, 0.01);
+  if (WALKING) return K.mesh(plantShape(K.THREE, K.rnd() * 99, h * 0.95, true), null, { coat: 0 }, new K.THREE.Matrix4().makeTranslation(x, 0.255, z));
   for (let k = 0; k < 7; k++) { const a = k * 2.4 + x, l = h * (0.5 + 0.5 * K.rnd()); K.cloth(K.pick([0x3f6a45, 0x4f7a4a, 0x35583c]), (u, v) => [x + Math.cos(a) * l * 0.55 * v * v + (u - 0.5) * 0.09 * Math.sin(v * 2.6 + 0.3) * Math.sin(a), 0.25 + l * (v - 0.35 * v * v * v), z + Math.sin(a) * l * 0.55 * v * v * (z > 0 ? 0.6 : 1) + (u - 0.5) * 0.09 * Math.sin(v * 2.6 + 0.3) * Math.cos(a)], 1, 3); }
 }

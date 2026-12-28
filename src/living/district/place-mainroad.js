@@ -10,6 +10,7 @@
 import { makeKit, PICS, SW } from './place-lanes-kit.js';
 import { makeProps } from './place-lanes-props.js';
 import { WALKING } from './walking.js';
+import { plantShape } from './plants-walk.js';
 
 const PI = Math.PI, WARM = 0xffc078, FAM = '"WingKeeSign","Noto Sans CJK TC",Arial,sans-serif';
 
@@ -91,10 +92,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     } else if (shade) { turn(M.metal, shade, x, y + 0.02, z, [[0.2, 0], [0.13, 0.09], [0.045, 0.14], [0.03, 0.2]], 18); turn(M.glow, C(0xffc880).multiplyScalar(0.9), x, y + 0.018, z, [[0.045, 0.13], [0.12, 0.085], [0.19, 0.0]], 18); }
     K.lamp(x, y, z, WARM, i, range); K.halo(x, y - (WALKING && shade ? 0.05 : 0), z + (WALKING && shade ? 0.12 : 0), halo, WARM, 0.34); K.streak(x, y, z, WARM, 0.2, 0.7);
   };
+  let plants = 0;
   const plant = (x, z, h = 0.7, leaf = 0x4a7a4c, pot = 0x7c4a34) => { // long leaves bending over the rim of a glazed pot
     const r = h * 0.24, ph = h * 0.42; turn(M.metal, pot, x, 0, z, [[r * 0.7, 0], [r * 0.98, ph * 0.7], [r, ph * 0.9], [r * 1.12, ph * 0.92], [r * 1.12, ph], [r * 0.9, ph]], 16); turn(M.matte, 0x241a12, x, 0, z, [[r * 0.92, ph * 0.94], [0.0001, ph * 0.95]], 12);
     for (let i = 0; i < 13; i++) { const a = i * 2.4 + rnd() * 0.5, out = h * (0.2 + rnd() * 0.34), up = h * (0.45 + rnd() * 0.45), c = V(leaf, 0.65 + rnd() * 0.6), sx = Math.cos(a), sz = Math.sin(a), at = (u, e) => { const w = 0.045 * h * 1.5 * Math.sin(PI * Math.min(1, u * 0.85 + 0.15)) * e; return [x + sx * out * u * u + -sz * w, ph + up * (u * 1.5 - u * u * 0.75), z + sz * out * u * u + sx * w]; };
-      for (let k = 0; k < 4; k++) K.quad(M.cloth, c, at(k / 4, -1), at(k / 4, 1), at((k + 1) / 4, 1), at((k + 1) / 4, -1)); }
+      if (!WALKING) for (let k = 0; k < 4; k++) K.quad(M.cloth, c, at(k / 4, -1), at(k / 4, 1), at((k + 1) / 4, 1), at((k + 1) / 4, -1)); }
+    if (WALKING) K.mesh(M.cloth, plantShape(THREE, plants++ + 0.5, h * 0.82).translate(x, ph * 0.95, z));
   };
 
   // An open shop under the awning, w wide and d deep: back wall, ceiling, cheeks, a tube and warm ground in front.
