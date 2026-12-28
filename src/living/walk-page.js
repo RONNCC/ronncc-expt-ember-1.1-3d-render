@@ -23,7 +23,7 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
   addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key.length === 1 || e.key.startsWith('Arrow')) begin(); if (e.key === 'h' || e.key === 'H') help?.classList.toggle('show'); });
   const tell = (name) => { if (!sign || !name) return; sign.textContent = name; sign.classList.add('show'); shown = performance.now(); };
   walk.onJump = (p) => { area = p.name; tell(p.name); };
-  const fly = installFly({ THREE, scene, camera, renderer, walk, reader, params, tell, begin: (lock) => { begin(); if (lock) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } }); // looking round from the air
+  const fly = installFly({ THREE, scene, camera, renderer, walk, reader, params, tell, clock: now, begin: (lock) => { begin(); if (lock) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } }); // looking round from the air
   if (started) fly.start(); window.__fly = fly;
   start?.classList.remove('loading');
 
@@ -35,8 +35,8 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
     const ms = t - last; last = t;
     const dt = Math.min(0.1, Math.max(0, ms / 1000));
     walk.enabled = started && !fly.active;
-    const next = now() + (fly.paused ? 0 : dt);
-    if (!fly.tick(dt, next)) walk.tick(dt);
+    const next = fly.time(fly.paused ? 0 : dt);
+    if (!fly.tick(dt)) walk.tick(dt);
     setTime(next);
     if (started) {
       const a = fly.active ? '' : walk.area();

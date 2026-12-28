@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const esbuild = createRequire(import.meta.url)('esbuild');
 
@@ -13,11 +14,19 @@ const modules = [...list('district'), ...list('actors'), './sim/tape.js', './ski
 const files = [...fs.readdirSync(path.join(ROOT, 'assets')).filter((f) => f.endsWith('.glb') && f !== 'ped-rogue.glb').map((f) => `assets/${f}`),
   ...fs.readdirSync(path.join(ROOT, 'assets/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`), 'story/opening20.json',
   ...['harbour', 'crossing', 'map', 'tram'].map((s) => `shots/opening_${s}.json`)];
+// The film's own 24 s, for the film cameras (fly-page.js): recorded here, ten samples a second.
+const TAPE = 'out/opening20', tape = await (async () => {
+  const sum = execFileSync(process.execPath, ['record.mjs', '--story', 'story/opening20.json', '--seconds', '24', '--out', 'out/bundle-film'], { cwd: ROOT }); if (!sum) throw new Error('no tape');
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'out/bundle-film.tape.json'))), bin = fs.readFileSync(path.join(ROOT, 'out/bundle-film.tape.bin')), row = bin.length / meta.frames, step = Math.round(meta.fps / 10);
+  const rows = []; for (let f = 0; f < meta.frames; f += step) rows.push(bin.subarray(f * row, (f + 1) * row));
+  return { json: JSON.stringify({ ...meta, fps: meta.fps / step, frames: rows.length }), bin: Buffer.concat(rows) };
+})();
 const MIME = { '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 const entry = `
 globalThis.__walkPage = true;
 const files = ${JSON.stringify(Object.fromEntries(files.map((f) => [f, `data:${MIME[path.extname(f)]};base64,${fs.readFileSync(path.join(ROOT, f)).toString('base64')}`])))};
+files['${TAPE}.tape.json'] = 'data:application/json;base64,${Buffer.from(tape.json).toString('base64')}'; files['${TAPE}.tape.bin'] = 'data:application/octet-stream;base64,${tape.bin.toString('base64')}';
 const names = Object.keys(files), find = (u) => { const s = String(u?.url ?? u); return s.startsWith('data:') || s.startsWith('blob:') ? undefined : files[names.find((n) => s === n || s.endsWith('/' + n))]; }; // a Request has made the address a file:// one
 const bytes = (d) => Uint8Array.from(atob(d.slice(d.indexOf(',') + 1)), (c) => c.charCodeAt(0));
 const realFetch = globalThis.fetch.bind(globalThis);

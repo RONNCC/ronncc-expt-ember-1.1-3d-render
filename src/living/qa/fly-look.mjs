@@ -38,17 +38,17 @@ if (part === 'keys') {
   want(!(await page.evaluate(() => performance.getEntriesByType('resource').some((r) => /^http/.test(r.name)))), 'nothing is fetched from the network');
   await shoot('after');
 } else {
-  await page.evaluate(() => { for (let u = 0; u < 12; u += 0.5) window.__reader.at(u); });
+  await page.evaluate(() => { for (let u = 0; u < 40; u += 0.5) { window.__reader.at(u); window.__fly.time(0.5); } }); // well past the film's 20 s: its cameras must bring their moment back
   const names = await page.evaluate(() => [...document.querySelectorAll('#fly button')].map((b) => (b.parentNode.textContent.startsWith('Film') ? 'Film ' : '') + b.textContent));
   const cost = [];
   for (const [i, n] of names.filter((n) => !/^(Look around|Walk|Stop time|Brighter)$/.test(n)).concat(['Overview', 'Brighter']).entries()) {
     await page.evaluate((n) => { const b = [...document.querySelectorAll('#fly button')].find((b) => (b.parentNode.textContent.startsWith('Film') ? 'Film ' : '') + b.textContent === n); b.click(); }, n);
-    await wait(300);
-    const r = await page.evaluate(() => { let t = window.__reader.t; for (let k = 0; k < 24; k++) window.__fly.tick(0.1, t); window.__setTime(t + 0.05); const i = window.__renderer.info.render, t0 = performance.now(); window.__fly.fly.pick(0, 0); return { calls: i.calls, tris: i.triangles, pick: performance.now() - t0 }; });
+    await wait(900);
+    const r = await page.evaluate(() => { let t; const s = window.__fly.fly.film?.includes('tram') ? 0.012 : 0.1; for (let k = 0; k < 24; k++) { t = window.__fly.time(s); window.__fly.tick(0.1); } window.__setTime(t); const i = window.__renderer.info.render, t0 = performance.now(); window.__fly.fly.pick(0, 0); return { calls: i.calls, tris: i.triangles, pick: performance.now() - t0 }; });
     cost.push(r.pick); console.log(n, 'draws', r.calls, 'tris', r.tris, `click ${r.pick.toFixed(0)} ms`);
     await shoot(`${String(i + 1).padStart(2, '0')}-${n.replace(/\W+/g, '-').toLowerCase()}`);
   }
-  await page.evaluate(() => { [...document.querySelectorAll('#fly button')].find((b) => b.textContent === 'The plaza' || b.textContent === 'Plaza').click(); for (let k = 0; k < 24; k++) window.__fly.tick(0.1, window.__reader.t); window.__setTime(window.__reader.t); });
+  await page.evaluate(() => { [...document.querySelectorAll('#fly button')].find((b) => b.textContent === 'The plaza' || b.textContent === 'Plaza').click(); for (let k = 0; k < 24; k++) window.__fly.tick(0.1); window.__setTime(window.__fly.time(0)); });
   await shoot('99-plaza-bright');
   want(Math.max(...cost) < 400, 'a click finds its point quickly');
 }

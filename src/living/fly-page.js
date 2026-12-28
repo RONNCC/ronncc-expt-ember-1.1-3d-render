@@ -3,6 +3,7 @@
 import { createFly } from './camera/fly-mode.js';
 import { PLACES } from './camera/walk-mode.js';
 import { groundAt } from './camera/walk.js';
+import { loadTape, TapeReader } from './sim/tape.js';
 
 export const OVERVIEW = { pos: [-32, 44, 98], target: [26, 4, 14] };
 const VIEWS = { crossing: { pos: [28, 4.6, 32], look: [13, 1.2, 31.5] }, teahouse: { pos: [42.4, 1.75, -15.85], look: [49.5, 1.35, -13.9] } }; // places whose spot, seen from higher up, is inside an awning or a roof
@@ -23,15 +24,31 @@ const HELP = {
   fly: 'Drag to turn, scroll to zoom to what is under the mouse, right-drag to slide<br>Double click to go there. W A S D to fly, E and Q for up and down, Shift for faster<br>F walks from here, L is brighter light, P stops time, B hides the bar',
 };
 
-export function installFly({ THREE, scene, camera, renderer, walk, reader, params, begin, tell }) {
+export function installFly({ THREE, scene, camera, renderer, walk, reader, params, begin, tell, clock }) {
   const dom = renderer.domElement, $ = (id) => document.getElementById(id), help = $('help'), walkHelp = help?.innerHTML;
   const world = () => scene.children.filter((o) => o.isGroup && !/^(weather|pedestrians|locals|ferries|living\.(traffic|signals))$/.test(o.name));
-  const fly = createFly({ THREE, camera, dom, roots: world, actors: () => reader.at(page.t) });
+  const fly = createFly({ THREE, camera, dom, roots: world, stage: reader, clock: () => film.t });
   fly.enabled = false;
-  // t: the time the next picture will show, so a camera that rides along is where its tram is.
+  // A film camera needs the film's own moment: the crowd on the crossing, the tram before the watch shop. The live world has long
+  // moved on, so it steps aside for the recorded one (the tape the film is rendered from) and comes back when that ends.
+  const film = { t: null, tape: null, shot: null }, liveAt = reader.at.bind(reader), HOLD = 3; // s a shot is held before it runs again
+  reader.at = (t) => (film.t === null ? liveAt(t) : film.tape.at(t));
+  const recorded = async () => { film.tape ??= await Promise.all([fetch('./out/opening20.tape.json').then((r) => r.json()), fetch('./out/opening20.tape.bin').then((r) => r.arrayBuffer())]).then(([m, b]) => new TapeReader(loadTape(m, b))); return film.tape; };
   const mirror = scene.environmentIntensity;
-  const page = { fly, t: 0, started: false, active: false, paused: false, bright: false, tick(dt, t) {
-    page.t = t; if (!page.active) return false;
+  let alive = null; // the live world's own time
+  const page = { fly, started: false, active: false, paused: false, bright: false, 
+    // The world's time for the next picture, called once per frame before tick.
+    time(dt) {
+      alive = (alive ?? clock()) + dt;
+      if (film.t === null) return alive;
+      film.t += dt;
+      const end = film.tape.tape.meta.frames / film.tape.tape.meta.fps - 0.1, s = film.shot;
+      if (s && film.t > Math.min(end, s.t1 + HOLD)) film.t = s.t0;
+      if (film.t <= end) return film.t;
+      film.t = null; return alive;
+    },
+    tick(dt) {
+    if (!page.active) return false;
     fly.tick(dt);
     // The painted night that wet ground mirrors (lighting.js nightRoom) stands round a walker; from above it would lie on the harbour as big patches.
     const u = Math.min(1, Math.max(0, (camera.position.y - 6) / 10)); scene.environmentIntensity = mirror * (1 - 0.85 * u * u * (3 - 2 * u));
@@ -47,7 +64,9 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
     bar.append(g);
   };
   const press = (id, on) => buttons[id]?.setAttribute('aria-pressed', String(on));
-  const place = (p) => { // a little above a walker's head and behind their spot, for a view of the place and not of one back
+  const live = () => { film.t = film.shot = null; }; // to a place: the living world again
+  const place = (p) => {
+    live(); // a little above a walker's head and behind their spot, for a view of the place and not of one back
     if (!page.active) { walk.goto(p.id); walk.onJump?.(p); return; }
     const v = VIEWS[p.id];
     if (v) { fly.goto(v.pos, v.look, { fov: 58 }); return tell(p.name); }
@@ -58,6 +77,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   const shot = async (id, name) => {
     page.set(true);
     try { shots[id] ??= await fetch(`./shots/${id}.json`).then((r) => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }); } catch (e) { console.warn(e.message); return; }
+    try { await recorded(); film.shot = shots[id]; film.t = shots[id].t0; } catch (e) { console.warn('no recorded film moment', e.message); film.t = null; } // served without a tape: from the live world
     fly.play(shots[id]); tell(`Film camera: ${name}`);
   };
   const overview = (seconds) => { page.set(true); fly.goto(OVERVIEW.pos, OVERVIEW.target, { seconds }); };
@@ -66,7 +86,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   group('Film cameras', SHOTS.map(([id, name]) => [id, name, () => shot(id, name)]));
   group('', [['bright', 'Brighter', () => page.light(), 'L'], ['pause', 'Stop time', () => page.pause(), 'P']]);
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style); document.body.append(bar);
-  fly.onFilm = (name) => { for (const [id] of SHOTS) press(id, id === name); };
+  fly.onFilm = (name) => { if (!name) film.shot = null; for (const [id] of SHOTS) press(id, id === name); };
   fly.onGo = (x, y) => { // double click: most of the way there, and turned to it
     const to = fly.pick(x, y), from = camera.position.clone(), d = from.distanceTo(to), stay = Math.min(d, Math.max(2.2, d * 0.28));
     const pos = to.clone().add(from.sub(to).setLength(stay)); pos.y = Math.max(pos.y, 0.8);
@@ -84,6 +104,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   page.start = () => { page.started = true; bar.classList.remove('off'); };
   page.pause = (on = !page.paused) => { page.paused = on; press('pause', on); };
   page.set = (on) => {
+    if (!on) live();
     press('look', on); press('foot', !on);
     if (on === page.active) return;
     page.active = fly.enabled = walk.away = on; walk.enabled = !on && page.started; walk.held.clear();

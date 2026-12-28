@@ -5,11 +5,11 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { createFly } from '../camera/fly-mode.js';
 
-const setup = (actors) => {
+const setup = (at = () => new Map()) => {
   const wall = new THREE.Mesh(new THREE.BoxGeometry(40, 40, 1), new THREE.MeshStandardMaterial()), root = new THREE.Group();
   wall.position.set(0, 10, -20); root.add(wall); root.updateMatrixWorld(true);
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 5000); camera.position.set(0, 10, 20);
-  const fly = createFly({ THREE, camera, roots: () => [root], actors }); fly.begin();
+  const fly = createFly({ THREE, camera, roots: () => [root], stage: { at } }); fly.begin();
   return { fly, camera };
 };
 const run = (fly, s) => { for (let i = 0; i < s * 60; i++) fly.tick(1 / 60); };

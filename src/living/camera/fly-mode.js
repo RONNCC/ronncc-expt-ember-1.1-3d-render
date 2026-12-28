@@ -8,8 +8,9 @@ const KEYS = { KeyW: [0, 0, -1], ArrowUp: [0, 0, -1], KeyS: [0, 0, 1], ArrowDown
 const FLOOR = 0.3, CEILING = 420, REACH = 1500, STEEP = 1.553, NEAREST = 0.5; // m, m, m, rad, m: closer than this the wheel pushes on through
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (u) => u * u * (3 - 2 * u);
 
-// roots(): what a click can hit. actors(): Map(id -> { pos }) as drawn now, for shots that follow somebody.
-export function createFly({ THREE, camera, dom = null, roots = () => [], actors = () => new Map() }) {
+// roots(): what a click can hit. stage: { at(t) -> Map(id -> { pos }) } for shots that follow somebody, clock() the time it is there
+// (without a clock a shot keeps its own time).
+export function createFly({ THREE, camera, dom = null, roots = () => [], stage = { at: () => new Map() }, clock = () => null }) {
   const held = new Set(), V = () => new THREE.Vector3(), ray = new THREE.Raycaster(), euler = new THREE.Euler(0, 0, 0, 'YXZ');
   const vel = V(), pivot = V(), dir = V(), a = V(), b = V(), q = new THREE.Quaternion(), qi = new THREE.Quaternion();
   let yaw = 0, pitch = 0, zoom = 0, aimed = false, trip = null, film = null, fov = 50;
@@ -48,7 +49,7 @@ export function createFly({ THREE, camera, dom = null, roots = () => [], actors 
       trip = { from: camera.position.clone(), end, q0: camera.quaternion.clone(), q1: turn, f0: camera.fov, f1: to, t: 0, seconds };
       if (!seconds) api.tick(0);
     },
-    // The camera of a film shot (shots/*.json), run once from its start and then held, still riding along with whom it follows.
+    // The camera of a film shot (shots/*.json), from its start, and then held.
     play(shot) { stop(); zoom = 0; vel.set(0, 0, 0); film = { shot, t: shot.t0 }; api.onFilm?.(shot.name); },
     aimAt(x, y) { pivot.copy(pick(x, y)); aimed = true; },
     turnRound(dx, dy) { // round the pivot, which stays where it is in the picture
@@ -79,7 +80,7 @@ export function createFly({ THREE, camera, dom = null, roots = () => [], actors 
         camera.position.lerpVectors(trip.from, trip.end, e); camera.quaternion.slerpQuaternions(trip.q0, trip.q1, e); lens(trip.f0 + (trip.f1 - trip.f0) * e);
         if (u >= 1) { trip = null; take(); }
       } else if (film) {
-        const s = film.shot, now = actors(), c = evalShot(s, film.t = Math.min(s.t1, film.t + dt), { at: () => now });
+        const s = film.shot, c = evalShot(s, film.t = clock() ?? film.t + dt, stage); // past its last key the camera holds, still riding along
         camera.position.fromArray(c.pos); camera.up.set(0, 1, 0); camera.lookAt(...c.target);
         const wide = (s.res?.[0] ?? 2) / (s.res?.[1] ?? 1), half = Math.tan(c.fov * Math.PI / 360); // a narrower window shows the full width of the shot
         lens(360 / Math.PI * Math.atan(half * Math.max(1, wide / camera.aspect)));
