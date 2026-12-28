@@ -1,0 +1,81 @@
+name: walk-look
+
+# Pictures from a walker's eye, taken in the real page (walk.html) in Chrome. On walk/<name> it takes the spots of
+# src/living/qa/spots/<name>.json, on other branches all of them. Get them with tools/walk/look.sh <branch>.
+
+on:
+  push:
+    branches: ['walk/**', 'climb/walk*']
+    paths: ['src/living/**', '.github/workflows/walk-look.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walk-look-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.n.outputs.names }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: n
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          cd src/living/qa/spots
+          if [ -f "${BRANCH#walk/}.json" ]; then l="${BRANCH#walk/}.json"; else l=$(ls ./*.json | sed 's|^\./||'); fi
+          echo "names=$(echo "$l" | sed 's/\.json$//' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+  # The page as a visitor meets it: keys, mouse, jumps. Then the one-file build, opened from disk like a double click.
+  look-keys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/living
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/living/package.json
+      - run: npm install --no-audit --no-fund
+      - run: node qa/walk-keys.mjs --out out/look
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/es" --no-audit --no-fund esbuild@0.28
+          NODE_PATH="$RUNNER_TEMP/es/node_modules" node ../../tools/walk/bundle.mjs out/walk.html
+          echo '{ "t": 6, "spots": [ { "name": "one-file", "pos": [38, 24.5], "look": [37.6, 1.6, 8] } ] }' > out/one.json
+          node qa/walk-look.mjs --spots out/one.json --out out/look --file out/walk.html
+      - if: always()
+        run: |
+          for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done
+  look:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.list.outputs.names) }}
+    defaults:
+      run:
+        working-directory: src/living
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/living/package.json
+      - run: npm install --no-audit --no-fund
+      - run: node qa/walk-look.mjs --spots "qa/spots/${{ matrix.name }}.json" --out out/look
+      # tools/walk/look.sh reads the pictures from the job log: artifacts live on a host that some helpers cannot reach.
+      - if: always()
+        run: |
+          for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done
