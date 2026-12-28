@@ -9,6 +9,7 @@ import bpy
 import numpy as np
 import look
 import look_hair
+import look_open
 
 # kind: roughness, specular, subsurface | wrinkles, weave, strands | sheen, coat, wetness
 KINDS = [
@@ -182,6 +183,12 @@ def people(mat):
     fibre = t.math("MULTIPLY", weave, t.math("MULTIPLY", close, t.ramp(t.noise(at, 260.0, 2.0), 0.45, 0.65)))
     col = t.tone(col, t.math("MULTIPLY", fibre, t.math("SUBTRACT", 1.0, is_skin)), (0.80, 0.80, 0.80, 1))
     look.feed(mat, "Base Color", col)
+    # the sky does not get into sockets, folds and armpits (look_open.py); lamps find their own way there
+    hollow = t.node("ShaderNodeAttribute", attribute_name="hollow").outputs["Fac"]
+    shut = t.ramp(hollow, 0.10, 0.85, 0.0, 1.0)
+    for n in mat.node_tree.nodes:
+        if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith("Ember3dHemi") and "Base Color" in n.inputs:
+            t.put(n.inputs["Base Color"], t.tone(col, shut, (0.10, 0.08, 0.08, 1)))
     r = t.math("SUBTRACT", rough, t.math("MULTIPLY", wet, 0.46))
     r = t.math("ADD", r, t.math("MULTIPLY", t.math("SUBTRACT", t.noise(at, 60.0, 2.0), 0.5), 0.16), clamp=True)
     # oil on brow, nose and cheeks comes and goes; rain makes the whole face shine
@@ -290,5 +297,6 @@ def apply(cfg, scene):
         rep["quilts"] = quilt_ways()
         # strands instead of cards for whoever comes near (look_hair.py)
         a, b = cfg.get("frame0", scene.frame_current), cfg.get("frame1", scene.frame_current)
+        rep["hollows"] = look_open.bake(scene, round((a + b) / 2))
         rep["hair"] = look_hair.apply(scene, sorted({round(a + (b - a) * i / 8) for i in range(9)}), next(m for m in bpy.data.materials if m.name.split(".")[0] == "people"))
     return rep if any(rep.values()) else None

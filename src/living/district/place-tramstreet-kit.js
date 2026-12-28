@@ -6,6 +6,7 @@ import { WALKING, SHADED, GLARE, SHRINK, glowBlend, signFont } from './walking.j
 import { streakShaders, streakBlend, WET_NOW } from './wet-streaks.js';
 import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
+import { cornerShade } from './room-light.js';
 import { COAT, coatMaps, coatOf, shadeGrid, wearCoat } from './place-coats.js';
 
 export const SW = 0.15; // pavement top, same as crossing.js
@@ -221,7 +222,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
   }
 
   // grounds: [x0, x1, z0, z1] pavement rectangles that catch the baked light; dim(x, z) -> 0..1 for shade under tables.
-  function finish(group, { grounds = [], exposure = 1.7, solids = [], within, cell = 0.08 } = {}) {
+  function finish(group, { grounds = [], exposure = 1.7, solids = [], within, cell = 0.08, mood } = {}) { // mood(e, open, x, y, z) -> true: on foot, a room; it grades the light (room-light.js)
     // lights binned in 6 m columns along x: each vertex only looks at the lamps near it
     const bins = new Map();
     lights.forEach((l) => { for (let k = Math.floor((l.p.x - l.r) / 6); k <= Math.floor((l.p.x + l.r) / 6); k++) { if (!bins.has(k)) bins.set(k, []); bins.get(k).push(l); } });
@@ -265,10 +266,10 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
         const g = b.glow[i];
         if (g < 0) { bake.fill(-g, i * 3, i * 3 + 3); continue; } // a lamp: light of its own only
         if (dir) {
-          const x = b.pos[i * 3], y = b.pos[i * 3 + 1], z = b.pos[i * 3 + 2], u = b.nor[i * 3], v = b.nor[i * 3 + 1], w = b.nor[i * 3 + 2], e = lampsAt(x, y, z, u, v, w, near(x), grid), k = 0.28 + 0.72 * Math.min(1, grid.open(x, y, z, u, v, w) * 1.12);
+          const x = b.pos[i * 3], y = b.pos[i * 3 + 1], z = b.pos[i * 3 + 2], u = b.nor[i * 3], v = b.nor[i * 3 + 1], w = b.nor[i * 3 + 2], e = lampsAt(x, y, z, u, v, w, near(x), grid), seen = grid.open(x, y, z, u, v, w), k = mood?.(e, seen, x, y, z) ? cornerShade(seen) : 0.28 + 0.72 * Math.min(1, seen * 1.12);
           for (let q = 0; q < 3; q++) { bake[i * 3 + q] = e[q] * exposure + g; dir[i * 3 + q] = e[3 + q]; if (g < 0.5) col[i * 3 + q] *= k; } continue;
         }
-        const e = irradiance(b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2], b.nor[i * 3], b.nor[i * 3 + 1], b.nor[i * 3 + 2], 0.25, near(b.pos[i * 3]));
+        const e = irradiance(b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2], b.nor[i * 3], b.nor[i * 3 + 1], b.nor[i * 3 + 2], 0.25, near(b.pos[i * 3])); if (WALKING) mood?.(e, 1, b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2]);
         for (let k = 0; k < 3; k++) bake[i * 3 + k] = e[k] * exposure + g;
       }
       const geo = new THREE.BufferGeometry();

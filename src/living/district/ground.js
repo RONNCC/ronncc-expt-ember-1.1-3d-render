@@ -78,9 +78,9 @@ const SURFACES = {
     const row = Math.floor(v * 12), x = u * 6 + (row % 2) * 0.5, c = mod(Math.floor(x), 6);
     const fx = x - Math.floor(x), fy = v * 12 - row, n = fbm(u, v, 32, 5);
     const e = Math.min(Math.min(fx, 1 - fx) * 0.4, Math.min(fy, 1 - fy) * 0.2) - (WALKING ? 0.0022 : 0.0035) - 0.004 * Math.max(0, n - 0.62) * 6;
-    const top = sstep(0, 0.005, e), k = hash(c, row, 7), sand = hash(Math.floor(u * 1024), Math.floor(v * 1024), 3);
+    const top = WALKING ? sstep(-0.002, 0.009, e + 0.004 * (n - 0.5)) : sstep(0, 0.005, e), k = hash(c, row, 7), sand = hash(Math.floor(u * 1024), Math.floor(v * 1024), 3); // on foot: edges worn round, joints filled with grit
     const h = top * 0.005 + (k - 0.5) * 0.003 + top * ((fx - 0.5) * (hash(c, row, 8) - 0.5) + (fy - 0.5) * (hash(c, row, 9) - 0.5)) * 0.004 + sand * 0.0003;
-    return [h, (0.5 + 0.2 * k + 0.1 * (sand - 0.5) + (fbm(u, v, 4, 6) - 0.5) * 0.4) * (0.3 + 0.7 * top), 0.62 - 0.2 * k + 0.2 * (n - 0.5), 0.04 * (hash(c, row, 12) - 0.3)];
+    return [h, (0.5 + 0.2 * k + 0.1 * (sand - 0.5) + (fbm(u, v, 4, 6) - 0.5) * 0.4) * (WALKING ? (0.46 + 0.54 * top) * (1 - 0.34 * sstep(0.52, 0.72, fbm(u, v, 9, 15))) : 0.3 + 0.7 * top), 0.62 - 0.2 * k + 0.2 * (n - 0.5), 0.04 * (hash(c, row, 12) - 0.3)];
   }),
   stone: (T) => surface(T, texSize(512, 256), TILE.stone, (u, v) => { // granite and cast concrete
     const n = fbm(u, v, 24, 41), s = hash(Math.floor(u * 512), Math.floor(v * 512), 43), pit = sstep(0.7, 0.8, fbm(u, v, 48, 44, 2));
@@ -361,7 +361,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
       const p = walk(-1.8, 0, 0, 3.6), q = p[Math.floor(p.length * (0.35 + 0.3 * r()))];
       ribbon(m, p, 0.036); ribbon(m, walk(q[0], q[1], 0.9, 1.1), 0.028); return m;
     };
-    [[17.4, 27.4, 0.2], [20.6, 31.4, 0.5], [25.4, 28.4, 1.3], [28.8, 30.4, 0], [0, 28.8, 0.3], [6.6, 28.4, 1.2], [21.4, 35.7, 0.1], [31, 35.4, -1.3], [-7, 35, 0], [48, 28.4, 0.2], [51.4, 32.2, 1.3], [-19, 30, 0.1], [-12.4, 34.1, 0.3], [1.6, 34.9, 0.6], [9, 59, 0.2], [22, 64, 0.1]]
+    [[17.4, 27.4, 0.2], [-25.6, 31.4, 0.5], [25.4, 28.4, 1.3], [28.8, 30.4, 0], [0, 28.8, 0.3], [6.6, 28.4, 1.2], [21.4, 35.7, 0.1], [31, 35.4, -1.3], [-7, 35, 0], [48, 28.4, 0.2], [51.4, 32.2, 1.3], [-19, 30, 0.1], [-12.4, 34.1, 0.3], [1.6, 34.9, 0.6], [9, 59, 0.2], [22, 64, 0.1]]
       .forEach(([x, z, a], i) => many(`tarCrack${i % 3}`, 'tar', crack, mtx(x, 0.0032, z, -a + (r() < 0.5 ? Math.PI : 0), 0.8 + r() * 0.5, 1, 0.8 + r() * 0.6)));
     // yellow no-stopping lines along the main road
     for (const z of [26.47, 26.62, 37.53, 37.38]) for (const [a, b] of [[-70, 8.4], [19.6, 33.8], [42.2, 56.5], [71.5, 110]]) api.paint('paintYellow', (a + b) / 2, z, b - a, 0.075);

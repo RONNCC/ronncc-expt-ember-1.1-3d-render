@@ -252,6 +252,30 @@ class Person:
             V = V + (S - V) * f * (1 if keep is None else (1 - keep)[:, None])
         return V
 
+    def over(self, V, T, gap=0.0035, free=None, rounds=3):
+        """Cloth lies on what is worn below it: whatever ended up under those folds is lifted out again. free: 1 where it is tucked in."""
+        for t in getattr(self, "layers", []):
+            for _ in range(rounds):
+                up = np.zeros((len(V), 3))
+                for i, v in enumerate(V.tolist()):
+                    q, n, _, d = t.find_nearest(v, 0.035)
+                    if q is None:
+                        continue
+                    h = (V[i] - np.array(q)) @ np.array(n)
+                    if h < gap:
+                        up[i] = np.array(n) * (gap - h)
+                if free is not None:
+                    up *= (1 - free)[:, None]
+                if not up.any():
+                    break
+                soft = G.smooth(up, T, 2) * 1.5
+                bigger = np.linalg.norm(soft, axis=1) > np.linalg.norm(up, axis=1)
+                V = V + np.where(bigger[:, None], soft, up)
+        return V
+
+    def lay(self, V, T):
+        self.layers = getattr(self, "layers", []) + [G.bvh(V, T)]
+
     def snug(self, V, m, d=0.007):
         """Move some vertices onto the body, d away from it (waistbands, cuffs)."""
         V = V.copy()
@@ -347,6 +371,9 @@ class Person:
         V = self.settle(V, T)
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
+        if band and cinch < 0:  # a shirt tucked into the trousers
+            V = self.over(V, T, free=low * 1.0)
+        self.lay(V, T)
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
         W = self.skirt_weights(V, W, 0.53 * H, 0.62 if hem < 0.45 else 0.80) if hem < 0.52 else W  # a jacket's short hem lies right on the thighs
@@ -454,6 +481,7 @@ class Person:
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed, 0.4, 0, 1)
         V = self.tuck(V, T, under)
+        self.lay(V, T)
         V, T, lin = G.hem(V, T, 0.004, 0.02)
         self.worn = self.worn + [under_]
         W = B.near.take(V, B.W)
@@ -499,6 +527,7 @@ class Person:
             V = V + r * (wave * (0.004 + 0.012 * dn))[:, None]
         V = self.hang(V, T, ss(0.07, 0.03, dn), slack, 5.0, 0.8 if pleats else 0.35)
         V = self.tuck(V, T, under, 0.022)
+        self.lay(V, T)
         V, T, lin = G.hem(V, T, 0.003, 0.03)
         self.worn = self.worn + [(V, T)]
         W = self.skirt_weights(V, self.B.near.take(V, self.B.W), 0.54 * H)
@@ -778,7 +807,8 @@ class Person:
         self.grp = "h%d" % i
         vol = k.get("vol", 1.0)
         if FINE <= 1 and style != "thin":  # the browser: a solid head of hair, on which the cards only draw locks and a broken outline
-            self.hair(old, col, seed, near=560, full=0.86)
+            g_ = 0.6 * k.get("grey", 0)
+            self.hair(old, np.array(col) * (1 - g_) + 0.61 * g_, seed, near=560, full=0.86)
         V, T = HR.undercap(self, S, style, vol, near, seed)
         if FINE > 1 or style == "thin":  # thin hair shows some scalp, but not a bald gap between two locks
             self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.62), "hair", 0, "head", near)
@@ -804,7 +834,9 @@ class Person:
         u = (B.V[:, 2] - zc) / hz
         q = (B.V[:, 1] - chin) / hh
         tk = thick * (0.45 + 0.55 * ss(0.45, 0.85, q)) * (1 + 0.5 * ss(0.2, 0.7, u) * ss(0.75, 0.95, q))
-        hv = B.V + unit(B.V - c0) * (tk * m)[:, None]
+        w = ss(0.2, 0.5, self.ear)[:, None]
+        sk = B.V * (1 - w) + HR.skull(self)[0] * w  # ears ironed flat, or hair grows on them
+        hv = sk + unit(sk - c0) * (tk * m)[:, None]
         parts = [(hv, B.T)]
         low = 0.12
         if style in ("bob", "long"):
@@ -853,6 +885,10 @@ class Person:
         else:
             d = 0.0026 * G.ridged(np.stack([a * 7, q * 1.6, V[:, 2] * 6], 1), seed)
         V = V + N * d[:, None]
+        for i, v in enumerate(V.tolist()):  # smoothing sank it into the skull behind the ears
+            p_, n_, _, _ = self.headtree.find_nearest(v)
+            n_ = np.array(n_) * (1 if np.array(n_) @ (np.array(p_) - c0) > 0 else -1)
+            V[i] += n_ * max(0, 0.003 - (V[i] - np.array(p_)) @ n_)
         V, T, lin = G.hem(V, T, 0.004, 0.006)
         q = (V[:, 1] - chin) / hh
         a = np.arctan2(V[:, 0], V[:, 2] - zc)

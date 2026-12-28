@@ -423,10 +423,10 @@ export function createLocals(THREE, list) {
       seatedPose(0.2, 0.45); hp = mix(0.34, 0.05, look); hy = mix(0, p.mate ? clamp(atan2(p.mx, p.mz), -0.9, 0.9) : 0.4, look); visitor = 0.35 * (1 - a); body();
       const bx = 0.035, by = my - 0.115 - 0.02 * (1 - a), bz = mz + 0.115; pole(0, 0.7, -1, -0.2); pole(1, -0.75, -1, -0.1);
       put(K.bowl, CHINA, ID, bx, by, bz, 0.062, 0.055, 0.062); rod(0xd9d6c6, bx, by - 0.012, bz, bx, by - 0.02, bz, 0.056);
-      hand(0, false, bx + 0.012, by - 0.048, bz, -0.75, 0.15, 0.6, 0.6, -0.1, 0.75, 0.0, -0.095, 0.022);
+      hand(0, false, bx + 0.012, by - 0.052, bz, -0.75, 0.15, 0.6, 0.6, -0.1, 0.75, 0.0, -0.095, 0.022);
       const stir = (1 - a) * smooth(0, 0.05, u), tx = mix(bx - 0.012 + 0.016 * sin(t * 7) * stir, mx - 0.004, a), ty = mix(by - 0.005 + 0.008 * sin(t * 9) * stir, my - 0.002, a), tz = mix(bz, mz + 0.004, a); // chopstick tips
-      hand(1, false, tx, ty, tz, mix(0.72, 0.8, a), mix(-0.62, -0.08, a), mix(-0.12, -0.5, a), mix(0.45, 0.1, a), mix(0.75, 1, a), mix(0.35, 0.1, a), 0.024, -0.235, 0.055);
-      for (let k = -1; k <= 1; k += 2) { inHand(1, 0.045 + 0.004 * k, -0.02, 0.0 + 0.004 * k); const x = ox, y = oy, z = oz; inHand(1, 0.024 + 0.002 * k, -0.235, 0.055); rod(0x9c8256, x, y, z, ox, oy, oz, 0.0028); }
+      hand(1, false, tx, ty, tz, mix(0.72, 0.8, a), mix(-0.62, -0.08, a), mix(-0.12, -0.5, a), mix(0.45, 0.1, a), mix(0.75, 1, a), mix(0.35, 0.1, a), 0.020, -0.235, 0.075);
+      for (let k = -1; k <= 1; k += 2) { inHand(1, 0.062, 0.015 + 0.004 * k, -0.017 + 0.005 * k); const x = ox, y = oy, z = oz; inHand(1, 0.020 + 0.002 * k, -0.235, 0.075); rod(0x9c8256, x, y, z, ox, oy, oz, 0.0028); }
     },
     cook() {
       stance(0.5); const u = fract(t / 6.5 + p.r2), toss = pulse(u, 0.7, 0.76, 0.8, 0.9), a = t * 3.4 + p.r1 * 9; cpitch = 0.17; hp = 0.42; hy = mix(0, 0.45 * slow(0.2, 1), 0.4); visitor = 0.6; cyaw = 0.05 * sin(a) * (1 - toss); body();

@@ -5,7 +5,7 @@ import geo as G
 
 W = (0.92, 0.92, 0.92)
 FAIR, MID, TAN, WARM = (0.85, 0.71, 0.63), (0.78, 0.635, 0.54), (0.68, 0.525, 0.425), (0.81, 0.665, 0.575)
-BLACK, DARK, BROWN, WHITEH = (0.105, 0.088, 0.082), (0.13, 0.105, 0.092), (0.20, 0.145, 0.115), (0.62, 0.61, 0.60)
+BLACK, DARK, BROWN, WHITEH = (0.105, 0.088, 0.082), (0.13, 0.105, 0.092), (0.145, 0.108, 0.090), (0.62, 0.61, 0.60)
 
 
 def lapels(P, drop, wide=0.075, col=(0.86, 0.86, 0.86), tint=1.0):
@@ -62,7 +62,7 @@ def office(P):
     P.ring(0.564 * P.H, 0.030, (0.06, 0.05, 0.05), "leather", lift=0.003, out=0.004)
     P.patch([(0.564 * P.H + 0.017, -0.020, 0.020), (0.564 * P.H - 0.017, -0.020, 0.020)], (0.55, 0.52, 0.46), "metal", 0, lift=0.010, thick=0.003, nx=3, ny=3, far=0)
     P.shoes()
-    P.top(W, ease=0.007, shoulder=0.0035, arms=(0.053, 0.046, 0.034), cuff=0.985, hem=0.552, seed=8, near=2300, neck=0.022, slack=0.085, stiff=3, bend=0.05, band=True, cinch=0.002, smooth=5, cell=0.0085, gap=0.003, calm=0.8)
+    P.top(W, ease=0.007, shoulder=0.0035, arms=(0.053, 0.046, 0.034), cuff=0.985, hem=0.552, seed=8, near=2300, neck=0.022, slack=0.085, stiff=3, bend=0.05, band=True, cinch=-0.004, smooth=5, cell=0.0085, gap=0.003, calm=0.8)
     shirt_collar(P)
     n, H = P.B.rest["neck"], P.H
     P.patch([(n[1] - 0.02, -0.014, 0.014), (0.565 * H, -0.016, 0.016)], (0.97, 0.97, 0.97), lift=0.002, thick=0.002, nx=3, ny=18, far=0)
@@ -91,8 +91,8 @@ def cardigan(P):
         P.patch([(n[1] - 0.03, sx * 0.050, sx * 0.075), (n[1] - 0.20, sx * -0.004, sx * 0.022), (0.502 * H, sx * -0.004, sx * 0.022)], (0.84, 0.84, 0.84), "knit", lift=0.004, nx=3, ny=22)
     P.buttons([(0.008, y * H) for y in (0.69, 0.64, 0.59, 0.54)], (0.75, 0.70, 0.62), 0.007)
     P.shoulder_bag((0.55, 0.50, 0.42), 1, (0.09, 0.30, 0.32))
-    P.hairdo("bun", BROWN, 9, fringe=0.030, vol=1.8)
     P.hairdo("bob", DARK, 11, part=-0.3, end=0.0)
+    P.hairdo("bun", BROWN, 9, fringe=0.030, vol=1.8)
 
 
 def hoodie(P):
