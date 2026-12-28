@@ -29,7 +29,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           cd src/living/qa/spots
-          if [ -f "${BRANCH#walk/}.json" ]; then l="${BRANCH#walk/}.json"; else l=$(ls ./*.json | sed 's|^\./||'); fi
+          if [ -f "${BRANCH#walk/}.json" ]; then l="${BRANCH#walk/}.json"; else l=$(printf '%s.json\n' tour wet sea brolly bits shops sky); fi # the other spot files: when their own branch asks
           echo "names=$(echo "$l" | sed 's/\.json$//' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
   # The page as a visitor meets it: keys, mouse, jumps. Then the one-file build, opened from disk like a double click.
   look-keys:

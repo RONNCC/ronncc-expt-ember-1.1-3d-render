@@ -211,7 +211,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // Walking: the crossing's own wet surfaces (ground.js: relief, roughness, standing water, a mirrored night) under this
   // place's baked lamp light, and more of that light, so a walker sees where they walk.
   const wetGround = (name, kind) => {
-    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     Object.assign(m.userData, { metres: kind === 'setts' ? 1.6 : 2.4, lit: true, fine: 1.35 });
     let T = null; // textures are made on the first drawn frame, as in ground.js
     m.userData.dress = () => { if (T) return; T = wetSurface(THREE, kind); Object.assign(m, { map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap, envMap: T.env, needsUpdate: true }); };
@@ -221,7 +221,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLit;\nvarying vec3 vWp;\nuniform sampler2D uMacro;\n${NOISE}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 gA = texture2D(uMacro, vWp.xz / 21.0).rgb, gB = texture2D(uMacro, vWp.zx / 6.7 + 0.37).rgb;
-          float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), lie = 1.0 - (gA.r * 0.7 + gB.r * 0.3), wetAt = smoothstep(0.565, 0.6, lie) * 0.92 * (1.0 - indoor), damp = smoothstep(0.46, 0.565, lie);
+          float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), lie = 1.0 - (gA.r * 0.7 + gB.r * 0.3), wetAt = smoothstep(0.52, 0.68, lie) * 0.8 * (1.0 - indoor), gWater = wetAt, damp = smoothstep(0.46, 0.565, lie);
           float eyeD = distance(cameraPosition, vWp), nearG = 1.0 - smoothstep(9.0, 32.0, eyeD);
           #ifdef USE_MAP
           { vec2 pv = vMapUv * vec2(${kind === 'setts' ? '8.0' : '6.0'}, 12.0); pv.x += mod(floor(pv.y), 2.0) * 0.5; vec2 id = floor(pv), fp = fract(pv); float h1 = vh(id), h2 = vh(id + 17.0); // every paver its own tone, some replaced
@@ -232,7 +232,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
           ${kind === 'setts' ? '' : `{ float w1 = -24.7 + 0.8 * sin(vWp.x * 0.09) + 0.25 * sin(vWp.x * 0.31), w2 = w1 - 1.45, tr = min(abs(vWp.z - w1), abs(vWp.z - w2)); // where the delivery carts and the lorry roll
             diffuseColor.rgb *= 1.0 - 0.5 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
           diffuseColor.rgb *= (0.5 + 1.0 * gB.g) * (0.55 + 0.9 * gA.g) * (1.0 - 0.38 * damp) * (1.0 - 0.45 * wetAt) * 0.6;`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.05, wetAt);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.16, wetAt);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * wetAt));')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { float lk = max(vLit.r, max(vLit.g, vLit.b)); totalEmissiveRadiance += diffuseColor.rgb * vLit * (0.45 + 2.0 * smoothstep(0.12, 0.7, lk)); vec3 V = normalize(cameraPosition - vWp), Nw = inverseTransformDirection(normal, viewMatrix);

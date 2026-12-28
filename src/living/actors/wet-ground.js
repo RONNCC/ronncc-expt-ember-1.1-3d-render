@@ -7,6 +7,7 @@ import { hashCell } from './rain-splash.js';
 import { lampSites } from '../district/streetlights.js';
 import { OVERHEAD } from '../district/overhead.js';
 import { WALKING } from '../district/walking.js';
+import { lampSites as quayLamps } from '../district/harbour.js';
 import { LIVE, LIVE_U, texSize } from '../quality.js';
 
 export const WET = {
@@ -62,7 +63,9 @@ export function rippleSlopes(size = WET.ripplePx) {
 // Everything the road can mirror: the lamps, what hangs over the crossing, and the lit signs near the ground.
 export function mirrorDiscs(emitters) {
   const lamps = lampSites().map(([x, z]) => ({ p: [x, 5.05, z], n: [0, -1, 0], r: 0.25, e: [16, 11.5, 6.5] }));
-  const signs = emitters.filter((l) => l.n && Math.abs(l.n[1]) < 0.5 && l.p[1] < 9 && l.e[0] + l.e[1] + l.e[2] > 1).map((l) => ({ ...l, r: 0.8 }));
+  // on foot: the promenade's lamps too, and lit shop fronts as wide as they are, so that they lay their colour on the road
+  if (WALKING) lamps.push(...quayLamps().map(([x, z]) => ({ p: [x, 4.75, z], n: [0, -1, 0], r: 0.22, e: [10, 7, 3.8] })));
+  const signs = emitters.filter((l) => l.n && Math.abs(l.n[1]) < 0.5 && l.p[1] < 9 && l.e[0] + l.e[1] + l.e[2] > 1).map((l) => (WALKING && l.p[1] < 4.2 ? { ...l, r: 1.1, e: l.e.map((v) => v * 2.4) } : { ...l, r: 0.8 }));
   return [...OVERHEAD, ...lamps, ...signs];
 }
 // The WET.discs that matter most to the ground ahead of the eye p looking along f. The last ones fade to nothing, so a
@@ -110,7 +113,7 @@ vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
   return min(c, vec3(4.0));
 }`;
 
-const RAISE = { asphalt: 0, zebra: WET.paint, sidewalk: 0.05, plaza: 0.05, 'asphalt.patch': 0, gutter: 0, paint: WET.paint, paintYellow: WET.paint };
+const RAISE = { ...(WALKING ? { flags: 0.05, setts: 0.02 } : {}),  asphalt: 0, zebra: WET.paint, sidewalk: 0.05, plaza: 0.05, 'asphalt.patch': 0, gutter: 0, paint: WET.paint, paintYellow: WET.paint };
 export function createWetGround(THREE, emitters) {
   const list = mirrorDiscs(emitters), N = WET.discs;
   const tex = (data, size, format) => { const t = new THREE.DataTexture(data, size, size, format); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
@@ -131,7 +134,7 @@ export function createWetGround(THREE, emitters) {
     m.onBeforeCompile = (sh, r) => {
       before?.call(m, sh, r);
       Object.assign(sh.uniforms, uniforms);
-      const own = sh.fragmentShader.includes('float gWater'); // district/ground.js has puddles of its own: only their mirror image is missing
+      const own = sh.fragmentShader.includes('gWater'); // district/ground.js has puddles of its own: only their mirror image is missing
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWetPos;').replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 wp = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
@@ -151,13 +154,24 @@ ${WALKING ? `
     m.needsUpdate = true;
   }
   let root = null;
+  // The lit saloon of the tram runs along with her: three patches of window a side (on foot).
+  const saloon = Array.from({ length: 6 }, () => ({ p: [0, 1e3, 0], n: [0, 0, 1], r: 1.3, e: [7, 5, 2.9] })), all = WALKING ? [...list, ...saloon] : list;
+  const tram = (state) => {
+    const s = state?.get?.('tram0'), on = s && s.pos[1] > -2;
+    for (let i = 0; i < 6; i++) {
+      const d = saloon[i]; if (!on) { d.p[1] = 1e3; continue; }
+      const [qx, qy, qz, qw] = s.quat, fx = 1 - 2 * (qy * qy + qz * qz), fz = 2 * (qx * qz - qw * qy), a = ((i % 3) - 1) * 3.3, side = i < 3 ? 1 : -1;
+      d.n[0] = -fz * side; d.n[2] = fx * side; d.p[0] = s.pos[0] + fx * a + d.n[0] * 1.15; d.p[1] = 2.1; d.p[2] = s.pos[2] + fz * a + d.n[2] * 1.15;
+    }
+  };
   return {
     uniforms, list,
-    apply(group, t, wet, eye) {
+    apply(group, t, wet, eye, state = null) {
+      if (WALKING) tram(state);
       let top = group; while (top.parent) top = top.parent;
       if (top !== root) { root = top; root.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach(patch); }); }
       uniforms.uTime.value = t; uniforms.uWetness.value = wet; uniforms.uPix.value = eye.px;
-      const s = pickDiscs(list, eye.p, eye.f, WALKING ? LIVE.discs : N);
+      const s = pickDiscs(all, eye.p, eye.f, WALKING ? LIVE.discs : N);
       for (let i = 0; i < N; i++) {
         const d = s[i];
         uniforms.uDisc.value[i].set(...(d ? d.p : [0, 1e3, 0]), d ? d.r : 1); uniforms.uFace.value[i].set(...(d ? d.n : [0, -1, 0]));
