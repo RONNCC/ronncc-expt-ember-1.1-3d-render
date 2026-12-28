@@ -310,7 +310,7 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
           if (!red) c.stopFor.delete(x.cw.id);
           else if (c.stopFor.has(x.cw.id) || dist >= (c.v * c.v) / (2 * B_COMMIT)) c.stopFor.add(x.cw.id);
           // live: wait before the stripes when the queue beyond leaves no room
-          const full = road && lead && lead.v < 2 && lead.s - lead.len / 2 < x.sExit + c.len + 1.2 && dist >= (c.v * c.v) / (2 * B_COMMIT);
+          const full = road && lead && lead.s - lead.len / 2 + (lead.v * lead.v) / 5 < x.sExit + c.len + 1.2 && dist >= (c.v * c.v) / (2 * B_COMMIT);
           if (full || x.cw.occupied || c.stopFor.has(x.cw.id)) a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, dist, c.v, 1.0));
           if (x.cw.occupied) c.hold = Math.min(c.hold, Math.max(front, x.sEntry - 0.3));
         }
@@ -380,7 +380,7 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
           if (sim.live) {
             const road = sim.live.road, brake = (d, least) => { const need = (t.v * t.v) / (2 * Math.max(d, 1e-3)); if (need >= least || d < 0.3) a = Math.min(a, -Math.min(4.5, need * 1.05 + 0.1)); };
             const d = road.gap(t.path, t.s, TRAM.len / 2, TRAM.wid / 2, t.v);
-            if (d < Infinity) brake(d - 0.9, 0.8);
+            if (d < Infinity) { brake(d - 0.9, 0.8); if (d < 4 && t.v < 1) a = Math.min(a, -1); } // does not set off towards someone
             t.crossings ??= crosswalks.map((c) => ({ c, span: laneSpanIn(t.path, c.polygon) })).filter((x) => x.span);
             for (const { c, span } of t.crossings) {
               const to = span[0] - 1 - t.s - TRAM.len / 2, need = (t.v * t.v) / (2 * Math.max(to, 1e-3));

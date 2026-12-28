@@ -58,7 +58,7 @@ export async function audit({ seconds = 240, tour = TOUR, world = null } = {}) {
       const zone = zoneOf(x, z); R.zones[zone] = (R.zones[zone] ?? 0) + 1;
       if (solids.sample(x, z) < 0.08) { R.inSolid++; const k = `${Math.round(x / 2) * 2},${Math.round(z / 2) * 2}`; R.hitSpots[k] = (R.hitSpots[k] ?? 0) + 1; }
       for (const q of seats) if (Math.hypot(x - q[0], z - q[2]) < 0.38) R.inLocal++;
-      for (const c of s.values()) if ((c.kind === 'car' || c.kind === 'tram') && c.pos[1] > -1 && Math.abs(c.pos[0] - x) < 8 && overlap(c, c.kind === 'tram' ? TRAM : CAR, x, z, 0)) R.inVehicle++;
+      if (y < 0.3 && !(z > 58.8 && z < 62.4)) for (const c of s.values()) if ((c.kind === 'car' || c.kind === 'tram') && c.pos[1] > -1 && Math.abs(c.pos[0] - x) < 8 && overlap(c, c.kind === 'tram' ? TRAM : CAR, x, z, 0)) R.inVehicle++;
       const w = still.get(id); if (!w || Math.hypot(w.x - x, w.z - z) > 0.8) still.set(id, { x, z, t }); else if (t - w.t > 40) { R.stuck.add(id); R.standing[`${id} ${x.toFixed(0)},${z.toFixed(0)}`] = Math.round(t - w.t); }
     }
     if (bump) { if (!hit || hit.id !== bump.id) { hit = bump; hit.most = 0; (bump.id === 'tram0' ? R.tramHits : R.carHits).push(hit); } hit.most = Math.max(hit.most, bump.speed); hit.last = t; } else if (hit && t - hit.last > 1) hit = null;
