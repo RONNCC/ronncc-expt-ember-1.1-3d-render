@@ -181,7 +181,7 @@ def shell(p, lift):
 WHORL = unit(np.array([-0.50, -0.05, 0.86]))  # crown the hair falls away from, a little left as the shot's camera sees it
 NP = 14
 N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 58000, 6000, 900, 5000
-RADIUS = 0.00008
+RADIUS = 0.00010
 
 
 def scalp_roots(rng, n, low=-0.60):
@@ -304,9 +304,9 @@ def groom():
     lift = lift + 0.002 * top * smooth(0, 0.020, s) * (1 - 0.6 * smooth(0.06, 0.16, s))    # the crown stands up from the root
     lift = lift + 0.011 * np.exp(-((1 - d @ WHORL) / 0.14))[:, None] * (1 - smooth(0.02, 0.12, s))  # and has no hollow where hair parts
     ahead = (P @ H)[..., 1] / SKULL[1]
-    lift = lift * (1 - 0.75 * smooth(0.35, 0.85, ahead) * smooth(0.065, 0.02, P[..., 2]))   # beside the face it lies close, under the fringe
+    lift = lift * (1 - 0.55 * smooth(0.35, 0.85, ahead) * smooth(0.065, 0.02, P[..., 2]))   # beside the face it lies close, under the fringe
     lift = lift + 0.017 * fringe(d)[:, None] * smooth(0.45, 1.0, u)
-    lift = lift * (1 - 0.72 * smooth(0.0, -0.095, P[..., 2]))             # its own weight lays it close from the ear down, ends in
+    lift = lift * (1 - 0.56 * smooth(0.0, -0.095, P[..., 2]))             # its own weight lays it close from the ear down, ends in
     Q, N = shell(P, np.maximum(lift, 0.001))
     T = unit(np.gradient(Q, axis=1))
     S = np.cross(N, T)
@@ -323,7 +323,7 @@ def groom():
     k = (cut - i0)[..., None]
     Q = np.take_along_axis(Q, i0[..., None], 1) * (1 - k) + np.take_along_axis(Q, i0[..., None] + 1, 1) * k
     R = RADIUS * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.7 * u ** 3) * np.where(wild, 0.8, 1)
-    tone = np.clip(0.5 + rng.normal(0, 0.10, N_LOCKS)[li] + rng.normal(0, 0.26, n), 0, 1)
+    tone = np.clip(0.5 + rng.normal(0, 0.15, N_LOCKS)[li] + rng.normal(0, 0.32, n), 0, 1)
     sets = [("length", Q, R, tone)]
     # the nape: short, fine and thinning out downward, so the hairline has no edge
     d = scalp_roots(rng, 60000, -0.86)
@@ -528,9 +528,9 @@ def hair(col, parent):
 
 
 LAMPS = [  # place, aim, size, watts, colour
-    ("rider.window", (0.58, 0.86, 0.72), (0.06, 0.02, 0.60), (0.3, 0.5), 3.0, (1.0, 0.92, 0.84)),
+    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 3.2, (1.0, 0.92, 0.84)),
     ("rider.sky", (-0.02, -0.12, 1.12), (-0.02, 0.0, 0.62), (0.7, 0.4), 2.0, (0.66, 0.74, 1.0)),  # what little of it the ceiling gives back
-    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 1.1, (0.74, 0.80, 1.0)),  # the dim car behind her
+    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 2.0, (0.66, 0.77, 1.0)),  # the dim car behind her
     ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.12, (1.0, 0.55, 0.26)),
 ]
 
