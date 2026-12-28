@@ -1,8 +1,8 @@
-"""Label the stills of one CI run and join them into one contact sheet.
+"""Label the pictures of one CI run and join them into one contact sheet.
 
-  sheet.py <dir with <view>_f<frame>.png> <out dir>      (run from the repo root, after scoring)
+  sheet.py <dir with <view>_f<frame>.png> <out dir>      (run from the repo root)
 
-Writes generated_<view>_f<frame>.png, original_<view>_f<frame>.png for the opening shots, and
+Writes generated_<view>_f<frame>.jpg, original_<view>_f<frame>.jpg for the opening shots, and
 generated-and-original_sheet.jpg: one row per opening shot, then the free cameras (generated only)."""
 import os
 import re
@@ -16,13 +16,13 @@ from label import draw_label  # noqa: E402
 
 REF = 'reference/original-gold-video.mp4'
 SHOTS = {'harbour': 90, 'crossing': 290, 'map': 480, 'tram': 592}  # check frames, as in tools/climb.sh
-W, H = 480, 240
+W, H = 640, 320  # one cell of the sheet
 
 
 def original(frame):
-    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', REF, '-vf', f'select=eq(n\\,{frame}),scale={W}:{H}', '-frames:v', '1',
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', REF, '-vf', f'select=eq(n\\,{frame})', '-frames:v', '1',
                           '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True).stdout
-    return Image.frombytes('RGB', (W, H), raw)
+    return Image.frombytes('RGB', (1280, 640), raw)
 
 
 def main(src, out):
@@ -31,10 +31,11 @@ def main(src, out):
 
     def cell(kind, view, frame):
         im = original(frame) if kind == 'original' else Image.open(os.path.join(src, f'{view}_f{frame:04d}.png')).convert('RGB')
-        note = f'{view} f{frame}' + (' (scored)' if kind == 'generated' and SHOTS.get(view) == frame else '')
-        draw_label(im, (0, 0, *im.size), kind, note)
-        im.save(os.path.join(out, f'{kind}_{view}_f{frame:04d}.png'))
-        return im.resize((W, H))
+        small = im.resize((W, H), Image.LANCZOS)
+        for pic in (im, small):
+            draw_label(pic, (0, 0, *pic.size), kind, f'{view} f{frame}')
+        im.save(os.path.join(out, f'{kind}_{view}_f{frame:04d}.jpg'), quality=90)
+        return small
 
     rows = []
     for view, check in SHOTS.items():
@@ -47,7 +48,7 @@ def main(src, out):
     for y, row in enumerate(rows):
         for x, im in enumerate(row):
             sheet.paste(im, (x * W, y * H))
-    sheet.save(os.path.join(out, 'generated-and-original_sheet.jpg'), quality=85)
+    sheet.save(os.path.join(out, 'generated-and-original_sheet.jpg'), quality=88)
 
 
 main(*sys.argv[1:3])

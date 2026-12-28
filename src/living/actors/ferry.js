@@ -86,7 +86,7 @@ export function buildBoat(THREE, rng) {
   const g = new THREE.Group(); g.name = 'ferry.model';
   const mat = (name, color, o) => new THREE.MeshStandardMaterial({ name: 'ferry.' + name, color, roughness: 0.6, metalness: 0, ...o });
   const M = {
-    hull: mat('hull', 0x4a7d66, { roughness: 0.42 }), belt: mat('belt', 0x14281f), white: mat('white', 0xdfeae6), pale: mat('pale', 0x9db6b2),
+    hull: mat('hull', 0x456c5e, { roughness: 0.42 }), belt: mat('belt', 0x14281f), white: mat('white', 0xdfeae6), pale: mat('pale', 0x9db6b2),
     deck: mat('deck', 0x3b4440, { roughness: 0.35 }), rail: mat('rail', 0x74827f), wood: mat('wood', 0x3f2219), people: mat('people', 0x0d0e11, { roughness: 0.9 }),
     lamp: mat('lamp', 0x202020, { emissive: 0xfff0d0, emissiveIntensity: 5 }), green: mat('green', 0x062014, { emissive: 0x2cb890, emissiveIntensity: 0.05 }),
   };
@@ -195,12 +195,15 @@ export function createView(THREE, district, tapeMeta) {
   const foamMap = dataTex(THREE, 512, 96, (u, v) => {
     const edge = 1 - (2 * v - 1) ** 2;
     const churn = fbm(u * 26, v * 7, 5, 4), streak = fbm(u * 7, v * 22, 8, 3);
-    return [230, 238, 240, 255 * u ** 1.3 * edge * Math.min(1, Math.max(0, (0.55 * churn + 0.45 * streak - 0.42) * 5))];
+    return [236, 244, 246, 255 * u ** 0.9 * edge * Math.min(1, Math.max(0, (0.55 * churn + 0.45 * streak - 0.36) * 3.6))];
   });
-  const foam = new THREE.MeshBasicMaterial({ name: 'ferry.foam', color: 0x7d8b92, map: foamMap, transparent: true, opacity: 0, depthWrite: false });
+  const foam = new THREE.MeshBasicMaterial({ name: 'ferry.foam', color: 0x94a3aa, map: foamMap, transparent: true, opacity: 0, depthWrite: false });
   const wakeGeo = new THREE.PlaneGeometry(1, 1, 8, 1), wp = wakeGeo.attributes.position;
   for (let i = 0; i < wp.count; i++) wp.setY(i, wp.getY(i) * (0.25 + 0.75 * (wp.getX(i) + 0.5)));   // full width at stern (+x)
   const wake = new THREE.Mesh(wakeGeo, foam); wake.rotation.x = -Math.PI / 2; root.add(wake);
+  // churned water along both sides of the hull, breaking at the bow
+  const skirtMat = foam.clone(); skirtMat.name = 'ferry.foam.skirt';
+  const skirts = [-1, 1].map((sd) => { const v = new THREE.Mesh(new THREE.PlaneGeometry(FERRY.len * 0.9, 1.3), skirtMat); v.rotation.x = -Math.PI / 2; v.position.set(2, 0.36, sd * (FERRY.beam / 2 + 0.45)); root.add(v); return v; });
   const bowMat = foam.clone();
   const bows = [-1, 1].map((sd) => { const v = new THREE.Mesh(new THREE.PlaneGeometry(20, 1.5), bowMat); v.rotation.x = -Math.PI / 2; v.rotation.z = sd * 0.32; v.position.set(FERRY.len / 2 - 6, 0.4, sd * (FERRY.beam / 2 + 1)); root.add(v); return v; });
 
@@ -214,9 +217,10 @@ export function createView(THREE, district, tapeMeta) {
     boat.rotation.x = Math.sin(t * 0.9 + 0.6) * 0.008;
     boat.rotation.z = Math.sin(ph + 1.2) * 0.006;
     const wl = 8 + wk * 60;
-    wake.scale.set(wl, FERRY.beam * (0.8 + wk * 0.6), 1);
+    wake.scale.set(wl, FERRY.beam * (1.3 + wk * 1.1), 1);
     wake.position.set(-FERRY.len / 2 - wl / 2, 0.4, 0);
-    foam.opacity = wk * 0.95; bowMat.opacity = wk * 0.7;
+    foam.opacity = wk; bowMat.opacity = wk * 0.85; skirtMat.opacity = wk * 0.75;
+    for (const v of skirts) v.visible = wk > 0.02;
     for (const b of bows) b.visible = wk > 0.02;
   }
   return { group, apply };

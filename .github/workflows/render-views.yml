@@ -1,8 +1,10 @@
 name: render-views
 
-# Renders the four opening shots and four free cameras of the living world in Blender and scores the shots.
-# Every job uses the free standard runner, with the containers held to 2 CPUs as in tools/climb.sh.
-# arm64, like the Mac that wrote the baseline in docs/climb-log.tsv.
+# Two kinds of picture of the living world:
+#   score  the four check frames, 480x240 and noisy, exactly as tools/climb.sh renders them. Only for the scores.
+#          arm64, like the Mac that wrote the baseline in docs/climb-log.tsv.
+#   view   the four opening shots and four free cameras at 1280x640, denoised (tools/ci/good.env). These are for looking at.
+# Every job uses a free standard runner and is held to 2 CPUs.
 
 on:
   push:
@@ -13,11 +15,13 @@ on:
       - 'sandbox/blender/**'
       - 'sandbox/pil/**'
       - 'tools/ci/**'
+      - 'tools/local/**'
       - 'tools/images.sh'
       - 'tools/label.py'
       - 'tools/render-settings.env'
       - 'tools/measure/score.py'
       - '.github/workflows/render-views.yml'
+      - '.github/actions/good-setup/**'
   pull_request:
     paths: *paths
   workflow_dispatch:
@@ -31,7 +35,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  view:
+  score:
     # A climb/** branch is already rendered by its push.
     if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'climb/')
     runs-on: ubuntu-24.04-arm
@@ -40,17 +44,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # opening shots: check frame first (the only scored one), then one more
-          - { view: harbour, frames: 90 170 }
-          - { view: crossing, frames: 290 380 }
-          - { view: map, frames: 480 420 }
-          - { view: tram, frames: 592 586 }
-          # free cameras, at the moment of a check frame
-          - { view: street, frames: 290 }
-          - { view: overhead, frames: 290 }
-          - { view: harbourfront, frames: 90 }
-          - { view: tramside, frames: 592 }
-    name: view (${{ matrix.view }})
+          - { a: 'harbour 90', b: 'crossing 290' }
+          - { a: 'map 480', b: 'tram 592' }
+    name: score (${{ matrix.a }}, ${{ matrix.b }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -66,22 +62,51 @@ jobs:
         run: |
           tools/images.sh living blender
           docker save ember3d-climb-living ember3d-blender | zstd -T0 -3 -o ~/images.tar.zst
-      - run: tools/ci/render-view.sh ${{ matrix.view }} ${{ matrix.frames }}
+      - run: |
+          tools/ci/render-view.sh ${{ matrix.a }}
+          tools/ci/render-view.sh ${{ matrix.b }}
+          mkdir -p out/score; cp out/ci/*/stills/*.png out/score/
       - uses: actions/upload-artifact@v4
         with:
-          name: view-${{ matrix.view }}
-          path: out/ci/${{ matrix.view }}/stills/
+          name: scoring-only-${{ strategy.job-index }}
+          path: out/score/
           retention-days: 3
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: log-${{ matrix.view }}
-          path: out/ci/${{ matrix.view }}/*.log
+          name: log-score-${{ strategy.job-index }}
+          path: out/ci/*/*.log
           if-no-files-found: ignore
           retention-days: 3
 
+  view:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'climb/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # opening shots: check frame, then one more; free cameras: at the moment of a check frame
+        views:
+          - harbour:90,170
+          - crossing:290,380
+          - map:480,420
+          - tram:592,586
+          - street:290 overhead:290
+          - harbourfront:90 tramside:592
+    name: view (${{ matrix.views }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/good-setup
+      - run: taskset -c 0,1 tools/ci/render-good.sh out/views ${{ matrix.views }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: view-${{ strategy.job-index }}
+          path: out/views/
+          retention-days: 3
+
   sheet:
-    needs: view
+    needs: [score, view]
     if: ${{ !cancelled() && needs.view.result != 'skipped' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
@@ -97,37 +122,34 @@ jobs:
       - run: tools/images.sh pil && docker save ember3d-pil | zstd -T0 -3 -o ~/pil.tar.zst
         if: steps.images.outputs.cache-hit != 'true'
       - uses: actions/download-artifact@v4
-        with:
-          pattern: view-*
-          path: out/ci/raw
-          merge-multiple: true
-      - name: Score the check frames, then label
+        with: { pattern: scoring-only-*, path: out/raw/score, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: view-*, path: out/raw/views, merge-multiple: true }
+      - name: Score the check frames, then label the pictures
         run: |
-          mkdir -p out/ci/score out/ci/sheet
+          s=out/renders; mkdir -p $s/scoring-only out/score
           for p in harbour:0090 crossing:0290 map:0480 tram:0592; do
-            cp "out/ci/raw/${p%%:*}_f${p##*:}.png" "out/ci/score/f${p##*:}.png" || echo "::error::no still for ${p%%:*}"
+            cp "out/raw/score/${p%%:*}_f${p##*:}.png" "out/score/f${p##*:}.png" || echo "::error::no still for ${p%%:*}"
           done
           run() { docker run --rm --cpus=2 --memory=4g --entrypoint python3 -v "$PWD:/repo" -w /repo ember3d-pil "$@"; }
-          run tools/measure/score.py out/ci/score | tee out/ci/sheet/score.txt
-          run tools/ci/sheet.py out/ci/raw out/ci/sheet
+          run tools/measure/score.py out/score | sed -e 's/^A /harbour /' -e 's/^B /crossing /' -e 's/^C /map /' -e 's/^D /tram /' | tee $s/score.txt
+          run tools/ci/sheet.py out/raw/views $s
+          for f in out/raw/score/*.png; do
+            run tools/label.py "$f" "$s/scoring-only/generated_$(basename "$f")" generated
+          done
       - name: Report
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
-          s=out/ci/sheet
-          sed -i -e 's/^A /harbour /' -e 's/^B /crossing /' -e 's/^C /map /' -e 's/^D /tram /' $s/score.txt
           {
             echo '### Scores (check frames only)'
-            echo '```'; cat $s/score.txt; echo '```'
+            echo '```'; cat out/renders/score.txt; echo '```'
             echo "Pictures: artifact \`renders\`, or \`tools/ci/fetch.sh $BRANCH\`."
           } >> "$GITHUB_STEP_SUMMARY"
-          # tools/ci/fetch.sh reads these from the job log: artifacts live on a host that some helpers cannot reach.
-          echo "::group::sheet"
-          echo "SCORES-BEGIN"; cat $s/score.txt; echo "SCORES-END"
-          echo "SHEET-BEGIN"; base64 -w 1000 $s/generated-and-original_sheet.jpg; echo "SHEET-END"
-          echo "::endgroup::"
       - uses: actions/upload-artifact@v4
         with:
           name: renders
-          path: out/ci/sheet/
+          path: out/renders/
           retention-days: 14
+      - name: Files for tools/ci/fetch.sh
+        run: tools/ci/to-log.sh out/renders/score.txt out/renders/generated*.jpg

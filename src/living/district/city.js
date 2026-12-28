@@ -18,15 +18,15 @@ export function survey(px, py, Z) {
 
 // ---------- facade textures: one tile = 32 x 58 m = 24 windows x 32 floors ----------
 const TW = 32, TH = 58, COLS = 24, ROWS = 32;
-const WARM = [255, 190, 112], ORANGE = [255, 138, 66], WHITE = [255, 236, 206], COOL = [178, 222, 244];
+const WARM = [255, 200, 140], ORANGE = [255, 148, 84], WHITE = [240, 240, 232], COOL = [186, 224, 244];
 const pick = (r, set) => { let v = r; for (const [c, w] of set) { if (v < w) return c; v -= w; } return set[set.length - 1][0]; };
 const STYLES = {
-  flats: { wall: [20, 26, 32], lit: 0.28, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.45], [ORANGE, 0.2], [WHITE, 0.25], [COOL, 0.1]] },
-  homes: { wall: [15, 19, 24], lit: 0.24, run: 1, w: [0.1, 0.8], h: [0.2, 0.84], mix: [[WARM, 0.3], [ORANGE, 0.1], [WHITE, 0.4], [COOL, 0.2]] },   // hillside flats, read through the mist
-  bands: { wall: [23, 28, 34], lit: 0.5, run: 4, w: [0, 0.94], h: [0.34, 0.74], mix: [[WARM, 0.36], [ORANGE, 0.34], [WHITE, 0.22], [COOL, 0.08]] },
+  flats: { wall: [20, 26, 32], lit: 0.33, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.25], [ORANGE, 0.1], [WHITE, 0.45], [COOL, 0.2]] },
+  homes: { wall: [15, 19, 24], lit: 0.28, run: 1, w: [0.1, 0.8], h: [0.2, 0.84], mix: [[WARM, 0.2], [ORANGE, 0.05], [WHITE, 0.45], [COOL, 0.3]] },   // hillside flats, read through the mist
+  bands: { wall: [23, 28, 34], lit: 0.46, run: 2, w: [0.08, 0.8], h: [0.34, 0.74], mix: [[WARM, 0.28], [ORANGE, 0.18], [WHITE, 0.36], [COOL, 0.18]] },
   glass: { wall: [24, 36, 45], lit: 0.42, run: 3, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
   crown: { wall: [34, 54, 66], lit: 0.72, run: 2, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
-  shops: { wall: [27, 28, 31], lit: 0.55, run: 5, w: [0, 0.96], h: [0.22, 0.8], mix: [[WARM, 0.34], [ORANGE, 0.26], [WHITE, 0.24], [COOL, 0.16]] },
+  shops: { wall: [27, 28, 31], lit: 0.55, run: 3, w: [0.06, 0.86], h: [0.22, 0.8], mix: [[WARM, 0.3], [ORANGE, 0.16], [WHITE, 0.34], [COOL, 0.2]] },
 };
 function facadeTex(THREE, rng, st) {
   const cw = 16, ch = 16, W = COLS * cw, H = ROWS * ch, px = new Uint8Array(W * H * 4);

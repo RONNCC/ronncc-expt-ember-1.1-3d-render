@@ -1,0 +1,93 @@
+name: film
+
+# The 20-second film, frames 0-599, from the four opening cameras of the living world. Started by hand, or by a push to
+# film/**. 1280x640, denoised (tools/ci/good.env).
+# At most 10 jobs at a time, so that render-views keeps room on the free limit of 20.
+
+on:
+  push:
+    branches: ['film/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: film
+  cancel-in-progress: false
+
+jobs:
+  frames:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      max-parallel: 10
+      matrix:
+        part:
+          - harbour:0-30
+          - harbour:31-62
+          - harbour:63-93
+          - harbour:94-124
+          - harbour:125-156
+          - harbour:157-187
+          - crossing:188-214
+          - crossing:215-241
+          - crossing:242-268
+          - crossing:269-295
+          - crossing:296-323
+          - crossing:324-350
+          - crossing:351-377
+          - crossing:378-404
+          - map:405-434
+          - map:435-464
+          - map:465-494
+          - map:495-524
+          - map:525-554
+          - map:555-584
+          - tram:585-599
+    name: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/good-setup
+      # held to 2 of the runner's 4 CPUs, as everywhere in this project
+      # 4 samples: with the denoiser it looks like 8 and takes little more than half the time
+      - run: taskset -c 0,1 tools/ci/render-good.sh out/frames ${{ matrix.part }}
+        env: { SAMPLES: 4 }
+      - id: name
+        run: echo "name=frames-$(echo '${{ matrix.part }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: out/frames/
+          retention-days: 3
+
+  join:
+    needs: frames
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: images
+        with:
+          path: ~/pil.tar.zst
+          key: images-pil-v1-${{ hashFiles('sandbox/pil/*', 'render_first10s.py') }}
+      - run: zstd -dc ~/pil.tar.zst | docker load
+        if: steps.images.outputs.cache-hit == 'true'
+      - run: tools/images.sh pil && docker save ember3d-pil | zstd -T0 -3 -o ~/pil.tar.zst
+        if: steps.images.outputs.cache-hit != 'true'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: out/film/frames
+          merge-multiple: true
+      - run: >
+          docker run --rm --cpus=2 --memory=4g --entrypoint python3 -v "$PWD:/repo" -w /repo ember3d-pil
+          tools/ci/film.py out/film/frames out/film/videos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film
+          path: out/film/videos/
+          retention-days: 14
+      - name: Files for tools/ci/fetch.sh
+        run: tools/ci/to-log.sh out/film/videos/*.mp4
