@@ -288,7 +288,7 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
       for (const c of crosswalks) c.occupied = ps.some((p) => onCrosswalk(p.pos[0], p.pos[2], c.polygon));
 
       const road = sim.live?.road; // the live walk: people may be anywhere (sim/live-roads.js)
-      road?.look(sim);
+      if (road) { road.look(sim); for (const c of crosswalks) c.occupied = road.on(c.polygon, pointInPoly); } // on the stripes, not waiting at the kerb
       for (const c of cars) {
         const lane = lanes[c.lane], front = c.s + c.len / 2;
         let a = idmAccel(c.v, c.v0, c.aMax, Infinity, 0);

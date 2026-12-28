@@ -40,6 +40,7 @@ export function createRoad() {
       people.push({ x: v[0], z: v[2], vx: w[0], vz: w[1] });
       for (const p of sim.byKind('ped')) if (p.pos[1] < 0.1 && p.pos[1] > -1 && p.id !== 'visitor') people.push({ x: p.pos[0], z: p.pos[2], vx: 0, vz: 0 });
     },
+    on: (poly, inside) => people.some((q) => inside(q.x, q.z, poly) || ((q.vx || q.vz) && inside(q.x + q.vx, q.z + q.vz, poly))),
     // Metres from the front bumper to the nearest person in the way of a body of this half width (Infinity: none; <= 0: beside
     // or under the body, which must not move). In the way: standing in it, or walking into it within LOOK_ON seconds.
     gap(path, s, half, wide, v) {
