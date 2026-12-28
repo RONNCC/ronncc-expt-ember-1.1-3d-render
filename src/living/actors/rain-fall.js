@@ -18,7 +18,7 @@ export const FALL = {
   shutter: 1 / 48, aperture: 0.004, focus: 11, // s; m: lens opening, distance in focus
   minPx: 0.7, near: [0.6, 1.8], fade: [3.5, 7.9], // px; m: close drops are too far out of focus to see; m: drops merge into the mist
   dash: [0.03, 0.055],                     // rad: a drop that runs further across the view while the shutter is open leaves no trace
-  lee: 0.3, most: WALKING ? 0.3 : 0.2, hides: 0.3, glare: WALKING ? 0.7 : 0.4,          // share of the wind that gets down between the houses; strength and light of the clearest streak; water is clear: how much of what is behind a streak it takes away
+  lee: 0.3, most: WALKING ? 0.3 : 0.09, hides: 0.3, glare: WALKING ? 0.7 : 0.4,          // share of the wind that gets down between the houses; strength and light of the clearest streak; water is clear: how much of what is behind a streak it takes away
   lens: 0.364, ahead: 8,                    // tan of half the angle of the lens these distances are for (40 degrees); a longer lens sees as many drops as much further off, so the box (m) moves ahead
   gain: WALKING ? 27 : 20, sky: [0.45, WALKING ? 3 : 1.2], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
                                              // from a lamp behind the eye .. behind the drop

@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const launch = () => puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 150000,
+const launch = () => puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 300000,
   args: ['--no-sandbox', '--window-size=1280,640', '--force-device-scale-factor=1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 const t0 = Date.now(), log = (...a) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s`, ...a);

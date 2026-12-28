@@ -558,7 +558,7 @@ def road_grain():
         N = Nodes(mat.node_tree)
         pos = N.new("ShaderNodeNewGeometry").outputs["Position"]
         paint = mat.name.startswith("zebra")
-        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.45, 1.6), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.6, 1.45))
+        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.65, 1.35), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.8, 1.2))
         k = N.ramp(N.noise(pos, 1.7, 3.0), 0.35, 0.65, 0.35, 0.8 if paint else 1.0)  # how bare the stones lie
         gain = N.m("ADD", N.m("MULTIPLY", grain, k), N.m("SUBTRACT", 1.0, k))
         if paint:  # trodden and driven over: grey dirt lies in it, thicker in some places
