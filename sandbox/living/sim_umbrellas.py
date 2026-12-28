@@ -52,7 +52,7 @@ def variants():
         a, d = rng.uniform(0, 2 * math.pi), rng.uniform(0.02, 0.06)
         v["crown"] = (d * math.cos(a), d * math.sin(a))
         v["slack"] = [rng.uniform(0.012, 0.06) for _ in range(RIBS)]
-        v["hem"] = [rng.uniform(0.006, 0.036) for _ in range(RIBS)]
+        v["hem"] = [rng.uniform(0.0, 0.014) for _ in range(RIBS)]  # nearly straight from tip to tip
         v["seam"] = [rng.choice((0.75, 0.82, 0.9, 0.95, 1.0)) for _ in range(RIBS)]
         lean = (i * 0.381966 + rng.uniform(-0.05, 0.05)) * 2 * math.pi  # spread round the circle
         to = Vector((math.cos(lean), math.sin(lean), 0.0))  # the side that hangs lower
@@ -198,7 +198,7 @@ def bent_frame(source, v):
                 drop += part
                 continue
             for x, r in zip(part, rad):
-                u = r / R
+                u = min(r / R, 0.985)  # the tips end inside the hem, no spikes
                 x.co = tilted(v, rib_point(v, k, u) + (x.co - rib_point(zero, k, u)))
         elif far > 0.15 and low > 0.3:  # a stretcher, from the runner to the middle of a rib
             move = tilted(v, rib_point(v, k, 0.47)) - rib_point(zero, k, 0.47)
