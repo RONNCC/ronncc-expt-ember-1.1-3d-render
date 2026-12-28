@@ -1,6 +1,8 @@
 """Hair as layered cards: roots on the scalp behind a hairline, each card combed along a flow field, held off the skull by its
 own volume and pulled down once it hangs free. The strands inside a card are cut out by the material (uv1: x = (card + across) / 8,
 y = root 0.02 .. tip 1; y = 0 marks everything that is not a card)."""
+import os
+
 import numpy as np
 from mathutils import Vector
 
@@ -151,19 +153,23 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
             a = rng.uniform(0, 6.28) + np.linspace(0, curl[1], len(pts))
             for i in range(len(pts)):
                 x = unit(np.cross(nrm[i], dirs[i]))
-                pts[i] += (x * np.cos(a[i]) + nrm[i] * (0.6 + 0.6 * np.sin(a[i]))) * curl[0]
+                pts[i] += (x * np.cos(a[i]) + nrm[i] * (0.6 + 0.6 * np.sin(a[i]))) * curl[0] * min(1, 0.15 + i / 2.5)  # out of the hair below, not beside it
         D = unit(np.gradient(pts, axis=0))
         b, card = len(VV), rng.integers(0, 8)
         flip = rng.random() < 0.5
         tone = shade * rng.uniform(1 - vary, 1 + vary)
         g_ = grey * rng.uniform(0.35, 0.85)  # grey comes hair by hair, so no lock is white beside a black one
         base = np.array(col) * (1 - g_) + np.array((0.62, 0.61, 0.60)) * g_
+        was = None
         for i, (p, n_, d) in enumerate(zip(pts, nrm, D)):
             t = i / (len(pts) - 1)
             soft = unit(unit(p - S.c) * 0.5 + n_ * 0.5)
             soft = unit(soft - d * (soft @ d) * 0.85)
             x = unit(np.cross(d, soft))
-            ww = 0.5 * w * k * (1 - (1 - taper) * t) * (0.7 + 0.3 * min(1, t * 4)) * (1 - 0.8 * ss(0.62, 1.0, t))  # a lock ends in a point
+            if curl:  # a curl turns with its hair: a card that flips over from one step to the next is pinched into arrowheads
+                x = x if was is None else unit(was - d * (was @ d) + 0.35 * x * np.sign(x @ was))
+                was = x
+            ww = 0.5 * w * k * (1 - (1 - taper) * t) * ((0.7 if not curl else 0.15) + (0.3 if not curl else 0.85) * min(1, t * 4)) * (1 - 0.8 * ss(0.62, 1.0, t))  # a lock ends in a point
             for sx in (-1, 1):
                 VV.append(p + x * sx * ww - soft * 0.0012 * abs(sx))
                 NN.append(unit(soft + x * sx * 0.45))
@@ -257,11 +263,12 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
                     pts.append(c + (ax * -np.sin(tilt) + (x * np.cos(a) + y * np.sin(a)) * np.cos(tilt)) * r * (1, 1, 0.82))
                 raw(pts, None, 0.015, rng, VV, NN, UV, FF, CC, col, k, centre=c)
     elif style == "perm":
+        light = 0.72 if float(os.environ.get("PEOPLE_FINE", 1)) <= 1 else 1  # the browser's triangles
         for lay in range(3):
-            for p in roots(N((100, 118, 118)[lay]), 0.0, 1):
+            for p in roots(N((100, 118, 118)[lay] * light), 0.0, 1):
                 u, q = S.uq(p)
                 L = rng.uniform(0.045, 0.075)
-                strand(p, L, 0.0125, 0.004 + 0.008 * lay * ss(0.35, 0.7, q), (0.007 + 0.006 * lay) * vol * (0.5 + 0.5 * ss(0.3, 0.6, q)), 6, jit=0.5, curl=(0.0065, rng.choice([-1, 1]) * rng.uniform(5, 8)), shade=0.88 + 0.07 * lay, taper=0.8, vary=0.08)
+                strand(p, L, 0.0105, 0.003 + 0.005 * lay * ss(0.35, 0.7, q), (0.007 + 0.006 * lay) * vol * (0.5 + 0.5 * ss(0.3, 0.6, q)), 8, jit=0.5, curl=(0.0065, rng.choice([-1, 1]) * rng.uniform(5, 8)), shade=0.88 + 0.07 * lay, taper=0.45, vary=0.08)
         edge(N(40), 0.025)
     return np.array(VV), np.array(NN), np.array(UV), G.tris(FF), np.array(CC)
 
@@ -293,7 +300,7 @@ def undercap(P, S, style, vol=1.0, near=420, seed=1):
     T = B.T[m[B.T].all(1)]
     V, T, N = G.compact(*(lambda q: (q[0], T, q[1]))(skull(P)))
     s = S.line(V, style, seed)
-    _, q = S.uq(V)
+    u, q = S.uq(V)
     lift = dict(part=0.006, fringe=0.006, thin=0.0045, bob=0.008, long=0.008, pony=0.004, bun=0.004, perm=0.013, crop=0.004)[style] * vol
     h = 0.0012 + lift * ss(0.004, 0.035, s) * (0.4 + 0.6 * ss(0.5, 0.85, q))
     e = np.zeros(len(B.V), bool)
@@ -301,8 +308,12 @@ def undercap(P, S, style, vol=1.0, near=420, seed=1):
     out = ((B.V[e] - V) * N).sum(1)  # how far the real ear stands off the ironed one: the cap stays under it, in its hollow too
     h = np.where(P.ear[e] > 0.3, np.minimum(h, out - 0.002), np.maximum(h, out + 0.0015))  # and outside the skin beside it
     V = V + N * h[:, None]
-    V, T = G.clip(V, T, s - 0.005)
+    V, T = G.clip(V, T, s - 0.005 + (0.016 if style == "thin" else 0.0) * ss(0.40, 0.60, u))  # smoothing and thinning out draw the rim back; nothing else covers it on thin hair
     lab = P.biggest(V, T)
     V, T = G.compact(V, lab)
     V = G.smooth(V, T, 3)
+    for i, v in enumerate(V):  # smoothing sinks the rim on a round forehead: skin came through as a bald band behind the fringe
+        _, n, d = S.near(v)
+        if d < 0.0016 and S.uq(v)[0] > 0.5:
+            V[i] = v + n * (0.0016 - d)
     return V, T

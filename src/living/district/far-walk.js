@@ -55,7 +55,7 @@ export const FAR_HEAD = `
     } else if (W.w < 3.5) { float g = farStreet(P.xz) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); c += vec3(0.21, 0.125, 0.06) * g * (0.35 + 1.3 * fn(P.xz * 0.05));
     } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); vec2 g = fract(P.xz / 9.0) - 0.5; c += vec3(0.5, 0.3, 0.14) * 0.9 * step(0.972, e) * smoothstep(0.22, 0.04, length(g)) * (1.0 - smoothstep(60.0, 130.0, P.y)); }
     // haze: thin over the roofs, thick low down, and a faint warmth where the street lamps are
-    float low = exp(-max(P.y, 0.0) / 45.0), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low);
+    float low = exp(-max(P.y, 0.0) / 45.0), high = smoothstep(8.0, 30.0, E.y), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low) * mix(1.0, 0.25 + 0.75 * smoothstep(50.0, 330.0, D), high); // from above it builds with distance, or it would begin at the first house of the far city
     vec3 air = mix(vec3(0.044, 0.060, 0.072), vec3(0.054, 0.068, 0.078), low) + vec3(0.012, 0.006, 0.001) * low;
     if (W.w > 3.5) air *= mix(vec3(1.0), vec3(0.60, 0.65, 0.70), smoothstep(-15.0, -25.0, E.z)); // the hills beside the harbour, for eyes on the quay: as dark as those behind the city,
     if (W.w > 3.5) { float bank = exp(-max(P.y, 0.0) / 55.0) * (0.3 + 1.2 * fn(P.xz * 0.004 + P.y * 0.012)); tau *= 0.62; air += vec3(0.016, 0.021, 0.023) * bank; } // with mist lying at their feet
@@ -63,7 +63,7 @@ export const FAR_HEAD = `
     // the rain in the air of the streets (mist.js "street"), as the houses in front of these have it; capped, so that far lights still come through
     float h0 = max(E.y, 0.0), dh = max(P.y, 0.0) - h0; dh = (dh < 0.0 ? -1.0 : 1.0) * max(abs(dh), 0.05);
     float wet = pow(D * (exp(-h0 / ${num(MIST.streetHeight)}) - exp(-(h0 + dh) / ${num(MIST.streetHeight)})) * ${num(MIST.streetHeight)} / dh / ${num(MIST.street)}, ${num(MIST.streetPow)});
-    return mix(c, mix(${vec(MIST.streetAir)}, ${vec(MIST.streetFar)}, smoothstep(20.0, 90.0, D)), uStreet * step(W.w, 3.5) * (1.0 - 0.55 * smoothstep(8.0, 30.0, E.y)) * smoothstep(${num(MIST.streetFrom[0])}, ${num(MIST.streetFrom[1])}, P.z) * (1.0 - 0.7 * smoothstep(260.0, 800.0, D)) * (1.0 - exp(-1.5 * (1.0 - exp(-wet / 1.5))))); }`;
+    return mix(c, mix(${vec(MIST.streetAir)}, ${vec(MIST.streetFar)}, smoothstep(20.0, 90.0, D)), uStreet * step(W.w, 3.5) * (1.0 - high * (0.55 + 0.38 * (1.0 - smoothstep(70.0, 300.0, D)))) * smoothstep(${num(MIST.streetFrom[0])}, ${num(MIST.streetFrom[1])}, P.z) * (1.0 - 0.7 * smoothstep(260.0, 800.0, D)) * (1.0 - exp(-1.5 * (1.0 - exp(-wet / 1.5))))); }`;
 
 export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.far'; const rng = rng32(seed + 31);
