@@ -24,7 +24,7 @@ export const FALL = {
   gain: WALKING ? 27 : 20, sky: [0.45, WALKING ? 3 : 1.2], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
                                              // from a lamp behind the eye .. behind the drop
   thin: 0.7, faint: 0.6, bright: 2,       // share of the drops left in the thin places; most drops are faint, a few flash
-  halo: 0.013, haloNeon: [0.6, 4], haloRoom: 0.25, haloLamp: 0.17, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
+  halo: 0.013, haloNeon: WALKING ? [0.6, 4] : [0.6, 1.2], haloRoom: 0.25, haloLamp: 0.17, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
   cone: WALKING ? 0.0008 : 0.0014, coneW: 2.4, coneCount: 10,   // lit rain under a street lamp; m: half its width on the ground
   sheets: 320, sheetBox: 120, sheetFade: [13, 24, 48, 60], sheetW: [0.25, 1.5], sheetH: [2.5, 4.5], sheet: WALKING ? 0.24 : 0.16, // curtains; m: half sizes
 };
