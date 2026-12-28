@@ -39,11 +39,11 @@ function sit(THREE, p, { hip = 0.52, reach = 0.46, turn = 0, nod = 0.06, lean = 
     p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, up, V(s * 0.7, -1, -0.3)); p.follow(`hand${sd}`);
   }
 }
-function stand(THREE, p, { turn = 0, up = 1.6, side = 1 }) { // hanging on a strap
+function stand(THREE, p, { turn = 0, up = 1.44, side = 1 }) { // a hand in the strap in front
   const V = (x, y, z) => new THREE.Vector3(x, y, z); p.reset(); p.hips.set(0, -0.012, 0);
   for (const [s, sd] of [[1, 'L'], [-1, 'R']]) {
     p.reach(`thigh${sd}`, `shin${sd}`, `foot${sd}`, V(s * 0.12, p.rest.footL.y, 0.05 * s), V(s * 0.2, 0, 1)); p.world(`foot${sd}`, 0, s * 0.15); p.follow(`toe${sd}`); p.follow(`clav${sd}`);
-    if (s === side) p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, V(s * 0.22, up, 0.16), V(s, -0.2, 0.4)); else { p.aim(`uarm${sd}`, `farm${sd}`, V(s * 0.12, -1, 0.05)); p.aim(`farm${sd}`, `hand${sd}`, V(s * 0.03, -1, 0.3)); }
+    if (s === side) p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, V(s * 0.24, up, 0.28), V(s * 0.5, -1, 0.3)); else { p.aim(`uarm${sd}`, `farm${sd}`, V(s * 0.12, -1, 0.05)); p.aim(`farm${sd}`, `hand${sd}`, V(s * 0.03, -1, 0.3)); }
     p.follow(`hand${sd}`);
   }
   p.world('neck', 0.08, turn * 0.5); p.world('head', 0.05, turn);
@@ -62,7 +62,7 @@ function riders(K, pack) {
   for (const [x, z, o, look] of [[-4.2, 1, { turn: 0.5 }], [-3.55, 1, { hands: 'paper', nod: 0.25 }, 'office'], [-2.2, 1, { turn: -0.6, hands: 'bag' }, 'auntie'], [-1.65, 1, { turn: 0.55, tilt: 0.06 }, 'cardigan'], [0.3, 1, { nod: 0.42, tilt: 0.2, lean: 0.06 }, 'elder'], [1.9, 1, { turn: 0.2, hands: 'bag' }],
     [-3.9, -1, { turn: -0.4 }, 'trench'], [-2.7, -1, { nod: 0.3, tilt: -0.15 }], [-0.9, -1, { hands: 'paper', nod: 0.22 }, 'hero'], [0.1, -1, { turn: 0.6 }, 'pupil'], [0.62, -1, { turn: -0.5, hands: 'bag' }, 'auntie'], [2.1, -1, { turn: 0.3, hands: 'chin' }, 'office']])
     put(sit, o, x, FLOOR, z * 1.08, z > 0 ? Math.PI : 0, look, look === 'pupil' ? 0.85 : 1);
-  for (const [x, z, a, side, look] of [[-0.35, 0.28, Math.PI + 0.2, 1, 'office'], [1.25, -0.25, 0.3, -1, 'hoodie'], [2.95, 0.25, Math.PI - 0.5, 1, 'cardigan']]) put(stand, { side, turn: K.jit(0.5) }, x, FLOOR, z, a, look, 0.97);
+  for (const [x, z, a, side, look] of [[-0.54, 0.25, 0, 1, 'office'], [0.86, -0.25, Math.PI, -1, 'hoodie'], [2.26, 0.25, 0, 1, 'cardigan']]) put(stand, { side, turn: K.jit(0.5) }, x, FLOOR, z, a, look, 0.97);
   // above: pairs of seats facing forward, and the grey-haired rider of the tram shot on her seat facing back
   const up = { hip: 0.29, reach: 0.68 }, F = Math.PI / 2;
   for (const [x, z, o, look] of [[-4.4, 1.12, { turn: 0.5 }], [-3.45, 1.12, { turn: -0.6, hands: 'chin' }, 'cardigan'], [-3.45, 0.62, { turn: 0.7 }, 'office'], [-1.55, 1.12, { hands: 'paper', nod: 0.25 }, 'office'], [0.35, 1.12, { turn: 0.9, tilt: 0.1 }, 'pupil'], [0.35, 0.64, { turn: 0.5, hands: 'bag' }, 'auntie'], [2.25, 1.12, { nod: 0.4, tilt: 0.18 }, 'elder'], [4.15, 1.12, { turn: 0.3 }, 'trench'],
@@ -127,6 +127,7 @@ function body(K) {
   // ---- saloons
   K.box(0x4a3a2a, 0, FLOOR - 0.03, 0, L - 0.1, 0.06, W - 0.16); for (let k = -3; k <= 3; k++) K.box(0x6a5338, 0, FLOOR + 0.008, k * 0.13, L - 0.4, 0.016, 0.05);
   K.box(0xe8dcc0, 0, 2.53, 0, L - 0.2, 0.02, W - 0.2, { glow: 0.1 }); K.box(0x5a4632, 0, DECK + 0.004, 0, L - 0.3, 0.01, W - 0.22);
+  K.box(0xd8ccb0, 0, 3.963, 0, L - 0.3, 0.008, W - 0.24, { glow: 0.06 });
   for (const s of [-1, 1]) { // benches below, brass grab rails and straps
     for (let k = 0; k < 4; k++) K.box(SLAT, -1, FLOOR + 0.44, s * (1.34 - k * 0.12), 7.8, 0.035, 0.1, { m: 'gloss' }); for (let k = 0; k < 3; k++) K.box(SLAT, -1, FLOOR + 0.58 + k * 0.12, s * 1.38, 7.8, 0.08, 0.03, { m: 'gloss' }); K.box(TEAK, -1, FLOOR + 0.21, s * 1.3, 7.7, 0.42, 0.05);
     K.rod(BRASS, [-4.8, 2.4, s * 0.55], [4.4, 2.4, s * 0.55], 0.016, { seg: 6 });
@@ -190,7 +191,7 @@ export async function dressTram(THREE, it, pack = null) {
   pack ??= await loadPeople();
   const K = createKit(THREE, { name: 'tram', atlasSize: 1024 }), add = new THREE.Group(); add.name = 'tram.saloon';
   body(K); strip(THREE, it, K); K.region('people'); riders(K, pack);
-  const { tris } = K.finish(add, { exposure: 1.5 });
+  const { tris } = K.finish(add, { exposure: 1.3 });
   add.getObjectByName('tram.wet')?.removeFromParent(); // lamp streaks are drawn for lamps that stand still
   it.g.add(add); it.stats = { tris };
 }
