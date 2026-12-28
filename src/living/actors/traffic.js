@@ -922,6 +922,44 @@ export function createView(THREE, district, meta) {
     return { g, wheels, brakeMat, variant, sheen, drops, liner, cab, pools, lod };
   }
 
+  // Her hair on the walk page, seen from half a metre: the same guide strands, but as smooth ribbons lying close, and in each the
+  // shader draws single hairs: a tone, a roundness and an end of its own. Its light runs along the strands like a comb.
+  function fineHair(P) {
+    const M = LOCKS.points, STEPS = 16, ROWS = 6, pos = [], nor = [], at = [], idx = [], V = () => new THREE.Vector3(), mid = new THREE.Vector3(0.01, 0.57, 0);
+    const curve = (l) => new THREE.CatmullRomCurve3(Array.from({ length: M }, (_, i) => new THREE.Vector3().fromArray(P, (l * M + i) * 3)), false, 'centripetal');
+    const p = V(), t = V(), n = V(), side = V(), q = V();
+    for (let l = 0; l < LOCKS.n; l++) {
+      const tip = (l * M + M - 1) * 3; if (P[tip + 1] < 0.575 && P[tip] * 0.77 - P[tip + 2] * 0.64 > 0.055) continue; // keeps her eyes free
+      const line = curve(l), under = +LOCKS.layers[l] > 2 ? 0 : 0.0025;
+      for (let k = 0; k < ROWS; k++) {
+        const h = Math.sin(l * 12.9898 + k * 78.233) * 43758.5453, u = h - Math.floor(h), v = (u * 97.31) % 1, w = 0.0024 + 0.0016 * v, base = pos.length / 3;
+        const off = (k - (ROWS - 1) / 2 + (v - 0.5)) * 0.0036, lift = (u - 0.35) * 0.0045 - under, far = 0.86 + 0.14 * ((u * 31.7) % 1);
+        for (let i = 0; i <= STEPS; i++) {
+          const d = i / STEPS; line.getPoint(d * far, p); line.getTangent(d * far, t); q.copy(p).sub(mid).normalize(); p.addScaledVector(q, lift);
+          n.copy(q).addScaledVector(t, -q.dot(t)).normalize(); side.crossVectors(n, t);
+          const o = off * (1 - 0.5 * d) + Math.sin(d * 5 + v * 6.3) * 0.0011, ww = w * (1 - 0.6 * d * d);
+          for (const s of [-1, 1]) { pos.push(p.x + side.x * (o + s * ww), p.y + side.y * (o + s * ww), p.z + side.z * (o + s * ww)); q.copy(n).addScaledVector(side, s * 0.45).normalize(); nor.push(q.x, q.y, q.z); at.push(s, d, u); }
+        }
+        for (let i = 0; i < STEPS; i++) { const a = base + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('hair', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(idx);
+    const m = std(0x6d7886, { roughness: 0.42, metalness: 0, side: THREE.DoubleSide });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 hair; varying vec3 vHair;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHair = hair;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vHair; float hash1( float x ) { return fract( sin( x * 91.345 ) * 47453.5453 ); }`).replace('#include <color_fragment>', `#include <color_fragment>
+        float across = ( vHair.x * 0.5 + 0.5 ) * 11.0 + sin( vHair.y * 7.0 + vHair.z * 40.0 ) * 0.8, one = floor( across ), own = hash1( one + vHair.z * 517.0 ), round1 = fract( across ) * 2.0 - 1.0;
+        float seen = 1.0 - smoothstep( 0.35, 1.1, fwidth( across ) ); // from farther off the hairs melt into one another
+        if ( own < smoothstep( 0.72, 1.0, vHair.y ) * 1.05 || ( abs( vHair.x ) > 0.8 && own < 0.45 ) ) discard; // every hair ends where it likes
+        diffuseColor.rgb *= mix( 1.0, ( 0.62 + 0.7 * own ) * ( 1.0 - 0.45 * round1 * round1 ), 0.35 + 0.65 * seen ) * ( 0.75 + 0.5 * hash1( vHair.z * 7.0 ) );`)
+        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        normal = normalize( normal + normalize( dFdx( vHair.x ) * dFdx( vViewPosition ) + dFdy( vHair.x ) * dFdy( vViewPosition ) + vec3( 1e-9 ) ) * -round1 * 0.4 * seen );`);
+    };
+    m.customProgramCacheKey = () => 'rider.fineHair';
+    const mesh = new THREE.Mesh(g, m); mesh.name = 'rider.hair'; return mesh;
+  }
+
   // The grey-haired woman at the upper-deck window (seen over the shoulder by opening_tram). Her jacket is a frozen cloth
   // simulation and her hair combed guide strands, both made by sandbox/living/sim_rider.py and thinned out for this view;
   // Blender swaps her for the full version. Local x = right of the shot, y up, z back toward its camera.
@@ -945,6 +983,7 @@ export function createView(THREE, district, meta) {
     const { nu, nv, xyz } = JACKET, idx = [];
     for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) { const a = i * nv + j; idx.push(a, a + nv, a + nv + 1, a, a + nv + 1, a + 1); }
     mesh(surface(triples(xyz), idx), std(0x27484f, { roughness: 0.88, metalness: 0, emissive: 0x08161c, emissiveIntensity: 0.7, side: THREE.DoubleSide }), 'rider.jacket');
+    if (SHADED) { rider.add(fineHair(triples(LOCKS.xyz))); return rider; }
     // every guide strand carries seven thin locks that lie beside and over one another and close towards the tip, two triangles a step
     const P = triples(LOCKS.xyz), M = LOCKS.points, tones = [0x4b5563, 0x616c7b, 0x7a8696].map((c) => std(c, { roughness: 0.55, metalness: 0.08, side: THREE.DoubleSide })), out = tones.map(() => ({ pos: [], idx: [] }));
     const p = new THREE.Vector3(), q = new THREE.Vector3(), n = new THREE.Vector3(), mid = new THREE.Vector3(0.01, 0.57, 0);

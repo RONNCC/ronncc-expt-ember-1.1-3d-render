@@ -45,6 +45,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
     // The world's time for the next picture, called once per frame before tick.
     time(dt) {
       ride(!!film.shot && film.shot === shots.opening_tram && film.t !== null);
+      SHARP.value = page.active && !ridden ? 1 : 0; // that camera looks past her head at the street: her hair may go soft
       CLOSE.value = film.shot && film.t !== null ? 0 : 1; // the film may look from closer than a visitor: the hands on the map stay solid
       alive ??= clock();
       if (film.t === null) return alive += dt; // it waits while the film's moment is on
