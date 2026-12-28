@@ -68,18 +68,17 @@ function tailor(P, N, g, look, I) {
     if (y > nk[1] - 0.05 * k && y < hd[1] + 0.02 && abs(x) < 0.1) { const q = at(y, Math.atan2(x, z)); skin.set(q, min(skin.get(q) ?? 9, Math.hypot(x, z))); }
   }
   const collar = (i, kd, y) => kd > 2 && kd !== 7 && kd !== 8 && kd !== 9 && kd !== 12 && y > nk[1] - 0.045 * k && abs(P[3 * i]) < 0.12 && look.name !== 'raincoat' && (uv[2 * i + 1] > 0.75 || look.name === 'cook' || look.name === 'elder');
-  const u = [0.72, 0.72, 0.72]; // how far the collar can close before it meets the throat: behind, at the sides, in front
+  const u = [0.74, 0.72, 0.64]; // how far the collar can close before it meets the throat: behind, at the sides, in front
   const part = (x, z) => clamp(1 + z / (Math.hypot(x, z) + 1e-6), 0, 2);
   for (let i = 0; i < n; i++) { const y = P[3 * i + 1]; if (!collar(i, kind(i), y) || y < nk[1] + 0.012 * k) continue;
     const x = P[3 * i], z = P[3 * i + 2] - axis(y), r = Math.hypot(x, z), s = skin.get(at(y, Math.atan2(x, z))) ?? 0; if (s > 0.02) { const q = Math.round(part(x, z)); u[q] = max(u[q], min(1, (s + 0.004) / r)); } }
-  if (globalThis.__say) console.log(look.name, u.map((v) => v.toFixed(2)).join());
   const close = (x, z) => { const q = part(x, z); return q < 1 ? u[0] + (u[1] - u[0]) * q : u[1] + (u[2] - u[1]) * (q - 1); };
   for (let i = 0; i < n; i++) {
     const kd = kind(i), x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2] - axis(y);
     if (kd === 0 && m && y > nk[1] + 0.004 * k && y < nk[1] + 0.4 * (hd[1] - nk[1]) && base[3 * i + 2] > 0.66 * base[3 * i]) for (let c = 0; c < 3; c++) base[3 * i + c] = (tone[c] / m) * 0.92;
-    if (kd === 7 && look.name === 'office' && y > 0.55 * look.height && y < 0.6 * look.height && abs(x) < 0.2) { P[3 * i] *= 0.965; P[3 * i + 2] = axis(y) + z * 0.95; }
+    if (kd === 7 && look.name === 'office' && y > 0.55 * look.height && y < 0.6 * look.height && abs(x) < 0.2) { P[3 * i] *= 0.975; P[3 * i + 2] *= 0.97; if (y < 0.572 * look.height) P[3 * i + 1] -= 0.011; }
     if (kd < 3 || kd === 7 || kd === 8 || kd === 9 || kd === 12) continue;
-    if (collar(i, kd, y)) { const w = 1 + (close(x, z) - 1) * smooth(nk[1] - 0.045 * k, nk[1] + 0.02 * k, y); P[3 * i] = x * w; P[3 * i + 2] = axis(y) + z * w; continue; }
+    if (collar(i, kd, y)) { const w = (1 + (close(x, z) - 1) * smooth(nk[1] - 0.055 * k, nk[1] + 0.005 * k, y)) * (kd === 11 ? 0.93 : 1); P[3 * i] = x * w; P[3 * i + 2] = axis(y) + z * w; continue; }
     let arm = 0; for (let j = 0; j < 4; j++) { const b = si[4 * i + j], w = sw[4 * i + j]; if (b === I.uarmL || b === I.uarmR || b === I.farmL || b === I.farmR || b === I.handL || b === I.handR) arm += w; }
     if (look.name === 'office' && arm < 0.3 && uv[2 * i + 1] > 0.75 && y < 0.574 * look.height) uv[2 * i + 1] = 0.5; // the shirt is tucked in
     if (look.name === 'office' && base[3 * i] > 0.88 && y > 0.68 * look.height && y < 0.74 * look.height && x > 0.05 && x < 0.13 && arm < 0.3) { for (let c = 0; c < 3; c++) P[3 * i + c] -= N[3 * i + c] * 0.008; continue; } // the breast pocket is drawn: its own patch goes under the shirt
