@@ -6,7 +6,7 @@ import re
 import sys
 
 # first frame, last frame, frames per job. At 1920x960 on a free runner a frame takes about 80 s (harbour), 2 minutes
-# (crossing) or 3 (tram, 8 samples), and a job 2 to 3 minutes to start.
+# (crossing) or 3 (tram, 8 samples; it has 24 now), and a job 2 to 3 minutes to start.
 SHOTS = {'harbour': (0, 187, 14), 'crossing': (188, 404, 16), 'map': (405, 584, 13), 'tram': (585, 599, 2)}
 
 
