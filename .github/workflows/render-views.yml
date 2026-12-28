@@ -98,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/good-setup
-      - run: taskset -c 0,1 tools/ci/render-good.sh out/views ${{ matrix.views }}
+      - run: taskset -c 0,2 tools/ci/render-good.sh out/views ${{ matrix.views }}
       - uses: actions/upload-artifact@v4
         with:
           name: view-${{ strategy.job-index }}
