@@ -22,7 +22,7 @@ docker run --rm --cpus=2 --memory=4g --name climb-export \
 # Render step
 for pair in harbour:90 crossing:290 map:480 tram:592; do
   s=${pair%%:*}; f=${pair##*:}
-  docker run --rm --cpus=2 --memory=4g --name "climb-$s" \
+  docker run --rm --cpus=2 --memory=7g --name "climb-$s" \
     --env-file tools/render-settings.env \
     --entrypoint blender \
     -v "$W/glb:/glb:ro" -v "$R/sandbox/living:/sandbox/living:ro" \
