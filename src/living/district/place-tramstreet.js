@@ -33,7 +33,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     group,
     walkable: { positions: new Float32Array([x0, SW, z0, x0, SW, z1, x1, SW, z1, x1, SW, z0]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) },
     lanes: [], tramTrack: null, crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] },
-    colliders: K.colliders, anchors: { 'tramstreet.stop': [17, SW, 67.2], 'tramstreet.market': [36, SW, 74], 'tramstreet.chess': [39.6, SW, 49.6] },
+    colliders: K.colliders, anchors: { 'tramstreet.stop': [17, SW, 67.2], 'tramstreet.market': [36, SW, 74], 'tramstreet.chess': [40.15, SW, 49.4] },
     locals: K.locals,
     stats: { triangles: kit.tris, lamps: kit.lamps },
     update: (t) => { kit.update(t); birds.update(t); fish.update(t); },

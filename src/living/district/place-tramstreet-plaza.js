@@ -25,7 +25,7 @@ export function buildPlaza(K) {
   K.region('plaza');
   const L = (coat, pants, more = {}) => ({ coat, pants, ...more });
   // ---- chess: stone table, board, parasol with a lamp, two players, two watching
-  K.at(39.6, SW, 49.6, 0.2, () => {
+  K.at(40.15, SW, 49.4, 0.2, () => {
     K.cyl(0x8a8678, 0, 0.35, 0, 0.16, 0.24, 0.7, { seg: 12 }); K.cyl(0x9c9786, 0, 0.72, 0, 0.5, 0.5, 0.08, { seg: 18 }); K.collide(0, 0.38, 0, 0.44, 0.38, 0.44);
     K.picture(K.cell('chess', 200, 220, (c, w, h) => { c.fillStyle = '#c9a368'; c.fillRect(0, 0, w, h); c.strokeStyle = '#3a2414'; c.lineWidth = 2; for (let j = 0; j < 10; j++) { c.beginPath(); c.moveTo(16, 16 + j * 20.8); c.lineTo(w - 16, 16 + j * 20.8); c.stroke(); } for (let i = 0; i < 9; i++) { const x = 16 + i * 21; c.beginPath(); c.moveTo(x, 16); c.lineTo(x, i % 8 ? 99 : h - 16); c.moveTo(x, 120); c.lineTo(x, h - 16); c.stroke(); } }), 0, 0.764, 0, 0.5, 0.55, { rx: -Math.PI / 2 });
     for (let k = 0; k < 17; k++) { const x = (Math.floor(K.rnd() * 9) - 4) * 0.0525, z = (Math.floor(K.rnd() * 10) - 4.5) * 0.052; K.cyl(0xe0c890, x, 0.775, z, 0.021, 0.021, 0.018, { seg: 9 }); K.cyl(k % 2 ? 0x8a2a1c : 0x1e2a26, x, 0.786, z, 0.013, 0.013, 0.002, { seg: 7 }); }
@@ -43,7 +43,7 @@ export function buildPlaza(K) {
   K.at(40.8, SW, 46.5, 0, () => cage(K, 0, 0.02, 0, 1.4, 0x3a3430));
   K.at(43.45, SW, 46.35, 0, () => { K.cyl(IRON, 0, 1.55, 0, 0.035, 0.05, 3.1, { seg: 8 }); K.cyl(IRON, 0, 0.15, 0, 0.08, 0.12, 0.3, { seg: 8 }); K.collide(0, 1.5, 0, 0.08, 1.5, 0.08); K.cyl(0xffdca0, 0, 3.22, 0, 0.15, 0.1, 0.28, { m: 'glow', glow: 1.5, seg: 6 }); K.cyl(IRON, 0, 3.42, 0, 0.02, 0.2, 0.12, { seg: 6 }); K.light(0, 3.15, 0.25, { color: 0xffc98a, i: 2.6, r: 7 }); K.halo(0, 3.22, 0, 1.1, 0xffc98a, 0.32); });
   // ---- sweets and balloons beside the way through
-  K.at(36.4, SW, 50.7, -0.5, () => {
+  K.at(36.95, SW, 50.8, -0.45, () => {
     for (const e of [-1, 1]) { K.ring(0x17191a, 0.3, 0.27, e * 0.37, 0.26, 0.022, { seg: 16 }); for (let k = 0; k < 6; k++) { const t = k * Math.PI / 3; K.rod(0xb08a44, [0.3, 0.27, e * 0.37], [0.3 + Math.cos(t) * 0.26, 0.27 + Math.sin(t) * 0.26, e * 0.37], 0.009, { seg: 3 }); } }
     K.box(0x3f7a74, 0, 0.58, 0, 1.15, 0.5, 0.66); K.box(0xd6c69a, 0, 0.58, -0.335, 1.0, 0.36, 0.01); K.box(0x2e5a56, 0, 0.85, 0, 1.22, 0.04, 0.72); K.rod(IRON, [-0.45, 0, 0.25], [-0.45, 0.34, 0.25], 0.02); K.rod(IRON, [-0.45, 0, -0.25], [-0.45, 0.34, -0.25], 0.02); K.collide(0, 0.55, 0, 0.6, 0.55, 0.36);
     for (let r = 0; r < 2; r++) for (let k = 0; k < 6; k++) { K.cyl(K.pick([0xd8923a, 0xc4583c, 0x6ab08a, 0xe4d6a0, 0xb87aa0]), -0.47 + k * 0.17, 0.96, -0.18 + r * 0.22, 0.065, 0.065, 0.15, { m: 'gloss', glow: 0.06 }); K.cyl(0x9a7a44, -0.47 + k * 0.17, 1.045, -0.18 + r * 0.22, 0.06, 0.06, 0.025); }
