@@ -58,6 +58,7 @@ RIG = {
     "cap": 40, "cars": 7, "gain": 1.6, "headlamp": 220.0, "tail": 7.0,
     "sky": 0.8, "skyTint": [0.55, 1.0, 1.25], "occlusion": 1.6, "occlusionDistance": 2.2, "occlusionSamples": 3,
     "moon": 0.35, "clamp": 1.5, "share": 0.95, "soft": 0.75, "shine": 0.15, "minimum": 0.004, "needed": 0.3,
+    "real": True,  # False: only the noise-free share ("soft"), for a shot lit by its own few "warmLamps"
 }
 
 
@@ -531,6 +532,18 @@ def apply(cfg, scene):
             ob.data.energy *= rig["moon"]
             ob.data.use_shadow = True
             ob.data.angle = math.radians(12)
+    # Lamps of places far from this picture (the alley, the pier) light nothing here, but every one of them takes samples.
+    rep["far"] = 0
+    for ob in scene.objects:
+        if ob.type == "LIGHT" and ob.data.type != "SUN" and not ob.name.startswith(("light.", "warm.")):
+            d2 = ((eye.P - np.array(ob.matrix_world.translation)) ** 2).sum(axis=1).min()
+            if ob.data.energy / (4 * math.pi ** 2 * max(d2, 0.04)) < 0.004:
+                ob.hide_render = True
+                rep["far"] += 1
+    if not rig["real"]:
+        for ob in scene.objects:
+            if ob.type == "LIGHT" and ob.name.startswith("light."):
+                ob.hide_render = True
     rep["emitters"] = quiet_emitters()
     floors()
     scene.cycles.use_light_tree = True
