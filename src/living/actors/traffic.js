@@ -1055,14 +1055,14 @@ export function createView(THREE, district, meta) {
     for (const sd of [1, -1]) {
       box(g, L - 0.16, 0.7, 0.12, green, 0, 1.3, sd * W / 2);
       box(g, L - 0.16, 0.5, 0.12, green, 0, 2.7, sd * W / 2);
-      box(g, L - 0.16, 0.3, 0.12, cream, 0, 3.9, sd * W / 2);
+      box(g, L - 0.16, sd < 0 ? 0.16 : 0.3, 0.12, cream, 0, sd < 0 ? 3.97 : 3.9, sd * W / 2); // the viewed windows reach a little higher
       // projecting belt moldings and skirt lip wrap the bevelled profile
       box(g, L - 0.1, 0.055, 0.05, cream, 0, 1.63, sd * (W / 2 + 0.065));
       box(g, L - 0.1, 0.055, 0.05, cream, 0, 2.93, sd * (W / 2 + 0.065));
       box(g, L - 0.1, 0.04, 0.04, darkTrim, 0, 0.96, sd * (W / 2 + 0.06));
-      for (const [y, h] of [[2.05, 0.8], [3.35, 0.8]]) {
+      for (const [y, h] of [[2.05, 0.8], sd < 0 ? [3.41, 0.92] : [3.35, 0.8]]) {
+        const openView = sd < 0 && h > 0.9; // the window the opening shot looks through: dark frames, no transom
         const upper = y > 2.7; // real see-through room (the opening_tram camera sits in it): no fake panels
-        const openView = upper && sd < 0; // the window the opening shot looks through: dark frames, no transom
         const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), tGlass); p.position.set(0, y, sd * (W / 2 + 0.01)); if (sd < 0) p.rotation.y = Math.PI; if (!openView) g.add(p); // the viewed window is wound down: rain film only
         { const wet = createWetGlass(THREE, { w: L - 0.24, h, seed: 20 + sd + (upper ? 0 : 5), lean: -0.2 * sd, front: !upper }); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
         // recessed dark window sill/lintel + horizontal hopper transom bar
@@ -1084,17 +1084,18 @@ export function createView(THREE, district, meta) {
           passenger(-L / 2 + 0.2 + (bay + 0.5) * (L - 0.4) / 10, y - h / 2 + 0.02, sd * (W / 2 - 0.18), sd > 0 ? -0.6 : Math.PI + 0.6, k * 1.35, lean, hair, tone);
         }
         for (let i = 0; i <= 10; i++) {
-          const x = -L / 2 + 0.2 + i * (L - 0.4) / 10 + (openView ? 0.272 : 0);
-          if (openView) { // teak-dark post inside, the cream livery only on the outer face
+          const x = -L / 2 + 0.2 + i * (L - 0.4) / 10 + (openView ? 0.56 : 0);
+          if (openView) { // a slim dark post
             if (i === 10) continue;
-            box(g, 0.042, h + 0.04, 0.075, woodDark, x, y, sd * (W / 2 + 0.012));
-            box(g, 0.038, h + 0.04, 0.008, cream, x, y, sd * (W / 2 + 0.056));
+            box(g, 0.022, h + 0.04, 0.04, woodDark, x, y, sd * (W / 2 + 0.012));
+            box(g, 0.02, h + 0.04, 0.008, darkTrim, x, y, sd * (W / 2 + 0.056));
           } else box(g, 0.09, h + 0.04, 0.08, cream, x, y, sd * (W / 2 + 0.015));
         }
         if (openView) { // sash head and sill rail, seen from inside
-          box(g, L - 0.3, 0.07, 0.03, woodDark, 0, y + h / 2 - 0.02, -(W / 2 - 0.02));
-          const sill = box(g, L - 0.3, 0.05, 0.07, woodDark, 0, y - h / 2 + 0.055, -(W / 2 - 0.03)); sill.rotation.z = 0.035;
-          box(g, L - 0.3, 0.008, 0.074, std(0x6a5a3c, { roughness: 0.35, metalness: 0.5 }), 0, y - h / 2 + 0.085, -(W / 2 - 0.03)).rotation.z = 0.035;
+          const brass = std(0x6a5a3c, { roughness: 0.35, metalness: 0.5 }), zi = -(W / 2 - 0.03);
+          box(g, L - 0.3, 0.16, 0.05, woodDark, 0, 3.91, zi); // lining up to the ceiling and down to the floor: no livery shows past the frame
+          box(g, L - 0.3, 0.34, 0.05, woodDark, 0, 2.825, zi);
+          box(g, L - 0.3, 0.01, 0.054, brass, 0, 3.826, zi); box(g, L - 0.3, 0.01, 0.054, brass, 0, 2.999, zi);
         }
       }
     }
@@ -1116,6 +1117,10 @@ export function createView(THREE, district, meta) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.31, 8), poleMat); pole.position.set(x, 3.315, -0.72); g.add(pole);
     }
     const rider = windowRider(); rider.position.set(-0.5, SEAT_Y - 0.026, -1.02); g.add(rider);
+    { // the film looks 20 degrees forward along the street, so that it comes towards us: the seat turns with the view, about the camera (shots/opening_tram.json)
+      const turn = -Math.PI / 9, up = new THREE.Vector3(0, 1, 0), was = new THREE.Vector3(-0.23, 0, -0.55), now = new THREE.Vector3(-0.41, 0, -0.635);
+      rider.position.sub(was).applyAxisAngle(up, turn).add(now); rider.rotation.y += turn;
+    }
     for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W - 0.18, cream, x, 2.5, 0);
     // arched barrel roof (rounded crown + bevelled eaves)
     box(g, L + 0.18, 0.16, W + 0.18, roofMat, 0, 4.10, 0);
