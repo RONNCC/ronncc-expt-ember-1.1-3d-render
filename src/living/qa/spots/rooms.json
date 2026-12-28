@@ -1,0 +1,10 @@
+{ "t": 12, "spots": [
+  { "name": "tea house counter", "pos": [47.0, -16.1], "look": [45.2, 1.45, -11.9] },
+  { "name": "tea house mirror", "pos": [48.9, -14.6], "look": [51.4, 1.6, -13.9] },
+  { "name": "tea house room", "pos": [44.7, -15.9], "look": [50.4, 1.4, -12.7] },
+  { "name": "supper stall", "pos": [47.6, 73.7], "look": [48.6, 1.1, 76.5] },
+  { "name": "cloth stall", "pos": [42.8, 73.6], "look": [40.2, 1.1, 76.2] },
+  { "name": "pier hall", "pos": [-26, -33.2], "look": [-26.6, 1.6, -44] },
+  { "name": "harbour stall", "pos": [15.4, -26.6], "look": [12.6, 1.2, -22.4] },
+  { "name": "tram street east end", "pos": [66, 68], "look": [80, 2.4, 71.5] }
+] }

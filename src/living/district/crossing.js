@@ -4,7 +4,7 @@
 // (legacy film set, untouched). Layout, units and axes per WORLD-CONTRACT §0: x east, y up,
 // +z south, ground y=0. Left-hand traffic (Hong Kong). Layout map: ./README.md.
 
-import { buildChildMap } from './child-map.js';
+import { buildChildMap, CHILD } from './child-map.js';
 import { createGround } from './ground.js';
 import { facadeKit } from './facades.js';
 import { WALKING, QUAY_SHOPS } from './walking.js';
@@ -581,7 +581,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const rectPoly = ([x0, x1, z0, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
   return {
-    group,
+    group, locals: CHILD,
     ground, // { triangles, drawCalls } of ground.js
     walkable: { positions, indices },
     lanes,

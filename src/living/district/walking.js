@@ -5,3 +5,10 @@ export const WALKING = globalThis.__walkPage === true || new URLSearchParams(glo
 // Houses of the north row with open shops on the harbour side, [x0, x1] (the others keep their back doors and shutters).
 export const QUAY_SHOPS = [[-18.7, -4.5], [6.3, 14.6], [23.5, 36.1]];
 export const onQuayShop = (x, pad = 0) => QUAY_SHOPS.some(([a, b]) => x > a - pad && x < b + pad);
+
+// Blending of glow cards round lamps. Added up, a row of lamps seen end on burns out to one white blob, so a walker's cards
+// keep the brightest of what overlaps (MAX) and every lamp stays a lamp: a hot core, then a skirt that falls off fast (GLARE). Alpha is multiplied in by the shader, since MAX has no factors.
+export const glowBlend = (THREE) => WALKING
+  ? { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, premultipliedAlpha: true }
+  : { blending: THREE.AdditiveBlending };
+export const GLARE = (r) => (1 - r * r) ** 2 / (1 + (r / 0.17) ** 1.7); // alpha at r 0..1 of the card, in display values

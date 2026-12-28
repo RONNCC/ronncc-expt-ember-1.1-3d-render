@@ -56,6 +56,10 @@ renderer.toneMappingExposure = 1.25;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
+// Walking: the line on the title screen says what is being done, and is painted before the work starts.
+const goLine = WALK ? document.querySelector('#start .go') : null;
+const say = async (text) => { if (!goLine) return; goLine.dataset.doing = text; await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 60); }); };
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PAL.bg);
 // Linear fog from FOG_NEAR so the harbour skyline (~450-660 m north) still reads; rain pulls the far end in, floored at FOG_MIN_FAR.
@@ -67,10 +71,12 @@ camera.position.set(14, 6, 10);
 // The places (district/places.js) are not in record.mjs: the tapes, and so the shots' walkers, do not depend on them.
 const [crossingMod, harbourMod, farMod, lampsMod, skyMod, neonMod, mergeMod, placesMod, localsMod] = await Promise.all(
   ['crossing', 'harbour', 'far', 'streetlights', 'sky', 'neon-street', 'merge', 'places', 'locals'].map((n) => tryImport(`./district/${n}.js`)));
-const parts = [crossingMod, harbourMod, farMod, lampsMod, skyMod, neonMod, ...(placesMod?.PLACES ?? [])].filter(Boolean).map((m) => m.buildDistrict(THREE, { seed: SEED }));
+const makers = [crossingMod, harbourMod, farMod, lampsMod, skyMod, neonMod, ...(placesMod?.PLACES ?? [])].filter(Boolean), parts = [];
+for (const [i, m] of makers.entries()) { await say(`Building the streets… ${i + 1} of ${makers.length}`); parts.push(m.buildDistrict(THREE, { seed: SEED })); }
 const district = mergeMod && parts.length > 1 ? mergeMod.mergeDistricts(THREE, ...parts) : parts[0] ?? null;
 if (district) scene.add(district.group);
 const skyDome = district?.group.getObjectByName('sky.dome');
+await say('Setting out the people…');
 const locals = district?.locals?.length && localsMod ? localsMod.createLocals(THREE, district.locals) : null;
 if (locals) scene.add(locals.group);
 
@@ -100,6 +106,7 @@ const tapeMod = await tryImport('./sim/tape.js');
 const tapeBase = params.get('tape') || (shotName?.startsWith('opening_') ? './out/opening20' : './out/m1');
 let tape = null, reader = null;
 if (WALK && district) {
+  await say('Finding out where one can walk…');
   const story = await fetchOk('./story/opening20.json', 'json').catch(() => null);
   const [{ createLive }, { loadSystems }] = await Promise.all([import('./sim/live.js'), import('./systems.js')]);
   reader = await createLive(district, { seed: SEED, story, loadSystems: (s) => loadSystems(undefined, s) });
@@ -116,6 +123,7 @@ if (WALK && district) {
 const TOD = parseTodStart(params.get('tod') ?? tape?.meta.tod);
 
 // Actor views (L3/L4/L5/signals): render from tape state only.
+await say('Bringing in cars, tram and rain…');
 const views = [];
 for (const name of VIEWS) {
   if (name === 'pedestrians' && !PROCEDURAL && reader) continue;
@@ -180,6 +188,7 @@ const duration = tape?.meta.seconds ?? (shot ? shot.t1 : 60);
 let curT = parseFloat(params.get('t') ?? shot?.t0 ?? 0) || 0;
 const hud = document.getElementById('hud');
 
+let cheap = null; // walk-merge.js: what is drawn of the still world
 function setTime(t) {
   curT = Math.min(duration, Math.max(0, +t || 0));
   const state = reader ? reader.at(curT) : new Map();
@@ -195,6 +204,7 @@ function setTime(t) {
     if (controls) controls.target.set(...cam.target);
     applyDof(cam.dof);
   }
+  if (cheap) { camera.updateMatrixWorld(); cheap.from(camera); walkLights?.update(camera.position); }
   if (shot?.everyone) locals?.update(shot.everyone, null); // the whole-world file: no one place to look from, and 170 people at their jobs hold still at this second
   else locals?.update(curT, camera);
   for (const v of views) v.view.apply(state, curT, camera);
@@ -223,7 +233,7 @@ function setTime(t) {
   return cam;
 }
 // Walking skips DoF: the shot's focus distance means nothing from a walker's eye.
-const render = () => (walkLights?.update(camera.position), composer && !walking ? composer.render() : renderer.render(scene, camera));
+const render = () => (cheap?.cull(camera), walkLights?.update(camera.position), composer && !walking ? composer.render() : renderer.render(scene, camera));
 
 // Free-cam scouting: user orbit wins once they drag; scrubber/play drive world time only.
 let controls = null, userCam = false, walking = false, scrub = null, tlabel = null, walk = null;
@@ -326,10 +336,11 @@ if (WALK && district) {
   const { runWalk } = await import('./walk-page.js');
   walk = createWalk({ camera, district, dom: renderer.domElement });
   window.__walk = walk;
-  // What never moves is merged, for fewer draw calls. The places are merged as built.
-  const { batchStatic } = await import('./district/batch.js');
-  for (const g of district.group.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: (o) => /ferris|water/.test(o.name) });
-  for (const g of views.find((v) => v.name === 'props')?.view.group.children ?? []) if (!g.isMesh) batchStatic(THREE, g);
+  // What never moves is merged and cut into pieces, and what is behind houses is not drawn.
+  await say('Last touches…');
+  const { mergeForWalk } = await import('./walk-merge.js');
+  cheap = mergeForWalk(THREE, { district, views });
+  camera.userData.hidden = cheap.hider.hidden; camera.userData.lamp = walkLights?.shade ?? null;
   runWalk({ THREE, scene, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: QUALITY_ASKED ? null : walkLights });
 }
 

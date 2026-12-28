@@ -1,0 +1,10 @@
+{ "t": 18, "spots": [
+  { "name": "west", "pos": [36, -24], "look": [8, 2.4, -36] },
+  { "name": "west middle", "pos": [15, -28], "look": [-20, 1.6, -26] },
+  { "name": "along the rail", "pos": [35, -31.6], "look": [70, 1.0, -36] },
+  { "name": "down at the water", "pos": [29, -33.1], "look": [22, -1.2, -41] },
+  { "name": "pier", "pos": [-14, -27], "look": [-27, 3.5, -40] },
+  { "name": "pier forecourt", "pos": [-16, -24.5], "look": [-28, 4.2, -36] },
+  { "name": "tram street lamps", "pos": [36, 71.5], "look": [54, 1.5, 76] },
+  { "name": "tea cart", "pos": [29.5, -28.8], "look": [25, 0.9, -22] }
+] }
