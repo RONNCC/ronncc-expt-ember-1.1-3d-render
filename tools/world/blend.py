@@ -81,9 +81,9 @@ def one_crowd(scene):
                 return True
             ob = ob.parent
         return False
-    obs, first = [], None
+    obs = []
     for ob in scene.objects:
-        if ob.type != "MESH" or not ob.name.startswith("local_") or not under(ob) or ob.animation_data or len(ob.material_slots) != 1:
+        if ob.type != "MESH" or not under(ob) or ob.animation_data or len(ob.material_slots) != 1:
             continue
         p = look.principled(ob.material_slots[0].material)
         if p is None or p.inputs["Alpha"].is_linked or p.inputs["Alpha"].default_value < 1 or p.inputs["Emission Strength"].default_value > 0 and max(p.inputs["Emission Color"].default_value[:3]) > 0:
@@ -99,28 +99,48 @@ def one_crowd(scene):
     c.layer_name = "Col"
     nt.links.new(c.outputs["Color"], p.inputs["Base Color"])
     p.inputs["Roughness"].default_value = 0.8
-    for ob, rgb, _ in obs:
-        ob.data = ob.data.copy()
-        n = len(ob.data.loops)
-        tint = np.ones((n, 4), np.float32)
-        old = ob.data.color_attributes[0] if len(ob.data.color_attributes) else None
-        if old is not None and old.domain == "CORNER":
-            buf = np.empty(n * 4, np.float32)
-            old.data.foreach_get("color", buf)
-            tint = buf.reshape(-1, 4)
-        tint[:, :3] *= rgb
-        while len(ob.data.color_attributes):
-            ob.data.color_attributes.remove(ob.data.color_attributes[0])
-        ob.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER").data.foreach_set("color", tint.ravel())
-        while ob.data.uv_layers:
-            ob.data.uv_layers.remove(ob.data.uv_layers[0])
-        ob.data.materials.clear()
-        ob.data.materials.append(mat)
     bpy.context.view_layer.update()
-    first = obs[0][0]
-    with bpy.context.temp_override(active_object=first, object=first, selected_objects=[o for o, _, _ in obs], selected_editable_objects=[o for o, _, _ in obs]):
-        bpy.ops.object.join()
-    first.name = "people.at.work"
+    known, V, L, T, C, NN, at = {}, [], [], [], [], [], 0
+    for ob, rgb, _ in obs:
+        me = ob.data
+        if me.name not in known:
+            n = len(me.loops)
+            v, li, nn, lt = np.empty(len(me.vertices) * 3), np.empty(n, np.int32), np.empty(n * 3, np.float32), np.empty(len(me.polygons), np.int32)
+            me.vertices.foreach_get("co", v)
+            me.loops.foreach_get("vertex_index", li)
+            me.corner_normals.foreach_get("vector", nn)
+            me.polygons.foreach_get("loop_total", lt)
+            c = np.ones(n * 4, np.float32)
+            if len(me.color_attributes) and me.color_attributes[0].domain == "CORNER":
+                me.color_attributes[0].data.foreach_get("color", c)
+            known[me.name] = v.reshape(-1, 3), li, nn.reshape(-1, 3), lt, c.reshape(-1, 4)
+        v, li, nn, lt, c = known[me.name]
+        m = np.array(ob.matrix_world)
+        if abs(np.linalg.det(m[:3, :3])) < 1e-12:
+            continue
+        V.append(v @ m[:3, :3].T + m[:3, 3])
+        L.append(li + at)
+        T.append(lt)
+        C.append(c * (*rgb, 1))
+        w = nn @ np.linalg.inv(m[:3, :3])
+        NN.append(w / np.maximum(np.linalg.norm(w, axis=1, keepdims=True), 1e-9))
+        at += len(v)
+    V, L, T, C, NN = (np.concatenate(x) for x in (V, L, T, C, NN))
+    me = bpy.data.meshes.new("people.at.work")
+    me.vertices.add(len(V))
+    me.vertices.foreach_set("co", V.astype(np.float32).ravel())
+    me.loops.add(len(L))
+    me.loops.foreach_set("vertex_index", L.astype(np.int32))
+    me.polygons.add(len(T))
+    me.polygons.foreach_set("loop_start", np.concatenate(([0], np.cumsum(T)[:-1])).astype(np.int32))
+    me.update(calc_edges=True)
+    me.color_attributes.new("Col", "BYTE_COLOR", "CORNER").data.foreach_set("color", C.astype(np.float32).ravel())
+    me.normals_split_custom_set(NN.astype(np.float32))
+    me.materials.append(mat)
+    group = next(o for o in scene.objects if o.name.split(".")[0] == "locals")
+    scene.collection.objects.link(bpy.data.objects.new("people.at.work", me))
+    bpy.data.batch_remove([o for o, _, _ in obs])
+    bpy.data.batch_remove([o for o in group.children_recursive if o.type == "EMPTY" and not any(k.type == "MESH" for k in o.children_recursive)])
     bpy.ops.outliner.orphans_purge(do_recursive=True)
     return len(obs)
 
@@ -174,8 +194,9 @@ def lamps(scene, most=110):
                         bulbs.append((float(a[g].sum()), Vector(((c[g] * a[g, None]).sum(axis=0) / a[g].sum()).tolist()), float(lo[2])))
     bulbs.sort(key=lambda b: -b[0])
     for area, at, low in bulbs[:90]:
-        ob = L.add_light(scene, "lamp.place", "POINT", 130 * min(max(area / 0.15, 0.35), 2.2), (1.0, 0.72, 0.42), Matrix.Translation((at.x, at.y, low - 0.12)), shadow_soft_size=0.12)
-        ob.data.use_custom_distance, ob.data.cutoff_distance = True, 14.0
+        ob = L.add_light(scene, "lamp.place", "POINT", 100 * min(max(area / 0.15, 0.35), 2.2), (1.0, 0.72, 0.42), Matrix.Translation((at.x, at.y, low - 0.12)), shadow_soft_size=0.12)
+        ob.data.use_shadow = False  # it hangs inside its own shade or stands on its post
+        ob.data.use_custom_distance, ob.data.cutoff_distance = True, 11.0
         scene.collection.objects.unlink(ob)
         col.objects.link(ob)
     n["bulbs"] = [min(len(bulbs), 90), len(bulbs)]
@@ -245,7 +266,7 @@ def film_cameras(scene, cams):
 
 def tidy(scene):
     """Top-level things go into named collections, so a kind can be hidden with one click."""
-    groups = {"People": ("pedestrians", "skinned_peds", "locals"), "Traffic": ("living.traffic", "traffic.", "living.signals", "signal."), "Harbour and far shore": ("harbour", "ferries", "far", "sky"),
+    groups = {"People": ("people.at.work", "pedestrians", "skinned_peds", "locals"), "Traffic": ("living.traffic", "traffic.", "living.signals", "signal."), "Harbour and far shore": ("harbour", "ferries", "far", "sky"),
               "Places": ("place.",), "Rain puddles": ("weather",)}
     root = next((c for c in scene.collection.children if c.name.startswith("Collection")), None) or scene.collection
     made = {}
