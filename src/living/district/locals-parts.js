@@ -3,7 +3,7 @@
 // lips and eyes, or a jacket with a collar and buttons, is one draw call (a factor may be above 1, e.g. eye whites).
 // Limbs hang from their joint at the origin down -y, +z is the front. Sizes are for a 1.68 m adult.
 
-import { WALKING } from './walking.js';
+import { WALKING, signFont } from './walking.js';
 
 export const SIZE = {
   thigh: 0.42, shin: 0.39, ankle: 0.075, hipX: 0.088, hip: 0.88, waist: 0.12, // hip joint height; waist pivot above the hips
@@ -343,6 +343,43 @@ function canopy(THREE) { // open umbrella, apex at the origin: 8 bowed panels, d
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; m.tube([0, 0.35, 0.7, 1].map((u) => [R * u * Math.sin(a), -H * u ** 1.9 - 0.007, R * u * Math.cos(a)]), [0.0025, 0.0025, 0.0025, 0.002], 3, [0.25, 0.25, 0.25]); }
   m.tube([[0, 0.05, 0], [0, -0.02, 0]], [0.005, 0.007], 6, [0.2, 0.2, 0.2]);
   return m.build(THREE);
+}
+// Real print for the walk, where one can read over somebody's shoulder: columns of small type, headlines, a picture. Only characters the sign font has.
+const TYPE = '一七三上二五今修候價元八公冰出刀前包各和品售四國地報場士多夜大奶好安室家專小山平店座彩房新旅日昌明星景月期毫永沙海渡滑火燈生當發白票立米紅船花茶街行西記豆貨賣車輪迎通酒重金鋪鎖鐘鐵院雨電頭飯館香魚';
+export function newsprint(THREE) {
+  if (!WALKING || typeof document === 'undefined') return null;
+  const W = 2048, H = 1366, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const paint = () => {
+    const c = cv.getContext('2d'); let n = 7; const r = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+    const F = '"WingKeeSign","Noto Sans CJK HK","PingFang TC",sans-serif', ink = '#2b2a2c'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#fbf8ee'; c.fillRect(0, 0, W, H); for (let k = 0; k < 500; k++) { c.fillStyle = `rgba(90,80,60,${0.05 * r()})`; c.fillRect(W * r(), H * r(), 2 + 60 * r(), 1 + 2 * r()); }
+    const down = (t, x, y, px, col = ink) => { c.font = `700 ${px}px ${F}`; c.fillStyle = col; [...t].forEach((q, k) => c.fillText(q, x, y + (k + 0.5) * px * 1.08)); };
+    const across = (t, x, y, px, col = ink) => { c.font = `700 ${px}px ${F}`; c.fillStyle = col; [...t].forEach((q, k) => c.fillText(q, x + (k + 0.5) * px * 1.06, y)); };
+    const type = (x0, x1, y0, y1) => { // set from right to left, now and then the end of a paragraph
+      c.font = `400 15px ${F}`; c.fillStyle = 'rgba(43,42,44,0.82)';
+      for (let x = x1 - 9; x > x0 + 6; x -= 21) { const end = r() < 0.16 ? y0 + (y1 - y0) * (0.2 + 0.6 * r()) : y1; for (let y = y0 + 8; y < end - 6; y += 16.5) c.fillText(TYPE[Math.floor(r() * TYPE.length)], x, y); }
+    };
+    const rule = (x0, y0, x1, y1, w = 2) => { c.fillStyle = 'rgba(43,42,44,0.7)'; c.fillRect(x0, y0, Math.max(w, x1 - x0), Math.max(w, y1 - y0)); };
+    const photo = (x, y, w, h) => { const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#a9a69e'); g.addColorStop(0.55, '#8a8882'); g.addColorStop(1, '#4c4b49'); c.fillStyle = g; c.fillRect(x, y, w, h);
+      c.fillStyle = '#45444a'; for (let k = 0; k < 9; k++) { const a = h * (0.25 + 0.35 * r()); c.fillRect(x + (k * w) / 9, y + h * 0.78 - a, w / 9 - 3, a); } // a skyline over water
+      c.fillStyle = '#2e2d31'; c.fillRect(x + w * 0.3, y + h * 0.72, w * 0.4, h * 0.07); c.fillRect(x + w * 0.42, y + h * 0.6, w * 0.12, h * 0.13);
+      c.fillStyle = 'rgba(250,248,238,0.20)'; for (let j = 0; j < h; j += 4) for (let i = (j / 4) % 2 ? 2 : 0; i < w; i += 4) c.fillRect(x + i, y + j, 2, 2); };
+    // the right page: name of the paper down the edge, the day's headline, its picture
+    down('雨街日報', 1950, 60, 96); rule(1878, 50, 1880, H - 60); down('今夜電車新票價', 1800, 62, 94); down('渡海船票公價八毫', 1700, 70, 50);
+    photo(1090, 70, 520, 380); type(1090, 1610, 470, 800); type(1650, 1860, 830, H - 56); rule(1090, 812, 1860, 814); down('大平賣', 1590, 840, 66); type(1090, 1540, 830, H - 56); type(1900, 2000, 520, H - 56);
+    // the left page: short news in four bands, and what the shops pay for
+    across('大安館茶樓', 80, 100, 78); rule(70, 156, 950, 160, 4); type(70, 950, 176, 440); rule(70, 452, 950, 454); down('米價平', 900, 470, 56); type(70, 850, 470, 720); rule(70, 732, 950, 734);
+    photo(90, 760, 300, 230); type(410, 950, 750, 1000); rule(70, 1012, 950, 1014);
+    for (const [x, t] of [[70, '金輪鐘錶行'], [510, '海景大酒家']]) { rule(x, 1040, x + 430, 1043, 3); rule(x, 1286, x + 430, 1289, 3); rule(x, 1040, x + 3, 1289, 3); rule(x + 427, 1040, x + 430, 1289, 3); across(t, x + 30, 1110, 68); type(x + 24, x + 406, 1170, 1270); }
+    c.fillStyle = 'rgba(70,60,45,0.16)'; c.fillRect(W / 2 - 6, 0, 12, H); tex.needsUpdate = true;
+  };
+  paint(); if (!signFont.in) signFont.ready?.then(() => signFont.in && paint());
+  const m = new Mesher(), w = 0.3, h = 0.2, zAt = (x) => 0.05 * (Math.abs(x) / w) ** 1.3 + 0.006 * Math.sin(Math.abs(x) * 30);
+  for (const side of [1, -1]) m.grid(2, 13, (r, k) => { const x = -w + (2 * w * k) / 12; return [x, r ? h : -h, zAt(x) + side * 0.0006]; }, { wrap: false, flip: side < 0, color: () => [1, 1, 0.98] });
+  const geometry = m.build(THREE), P = geometry.attributes.position, N = geometry.attributes.normal, uv = new Float32Array(2 * P.count);
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i) / (2 * w); uv[2 * i] = 0.5 + (N.getZ(i) > 0 ? x : -x); uv[2 * i + 1] = 0.5 + P.getY(i) / (2 * h); }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return { geometry, map: tex };
 }
 function paper(THREE) { // open newspaper, 0.6 x 0.4, fold on the y axis, print on both faces
   const m = new Mesher(), W = 0.3, H = 0.2, zAt = (x) => 0.05 * (Math.abs(x) / W) ** 1.3 + 0.006 * Math.sin(Math.abs(x) * 30);

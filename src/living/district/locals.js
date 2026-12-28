@@ -20,7 +20,7 @@ import { WALKING } from './walking.js';
 import { WIND, airAt, canopyShader, CLOSE, FADE_GLSL } from '../actors/cloth-wind.js';
 import { LIVE } from '../quality.js';
 import { coarse } from '../walk-merge.js';
-import { PARTS, SIZE as Z, SINGLET, SINGLET_SKIN } from './locals-parts.js';
+import { PARTS, newsprint, SIZE as Z, SINGLET, SINGLET_SKIN } from './locals-parts.js';
 
 export const ACTS = ['stand', 'talk', 'phone', 'smoke', 'sit', 'sit_talk', 'sit_read', 'eat', 'cook', 'serve', 'choose', 'sweep', 'fish', 'lean', 'crouch',
   'mend', 'play_board', 'carry', 'push_cart', 'stroll', 'umbrella', 'taichi', 'wave', 'draw'];
@@ -647,7 +647,7 @@ export function createLocals(THREE, list) {
   const col = new THREE.Color(), baseCol = [], baseWarm = [], warm = [];
   kinds.forEach((name, k) => {
     const n = colors[k].length; if (!n) return;
-    const m = new THREE.InstancedMesh(PARTS[name](THREE), SKIN_PARTS.has(name) ? skinM : name === 'canopy' ? brolly : HARD.has(name) ? hard : cloth, n);
+    const news = name === 'paper' ? newsprint(THREE) : null, m = new THREE.InstancedMesh(news ? news.geometry : PARTS[name](THREE), news ? mat({ map: news.map }) : SKIN_PARTS.has(name) ? skinM : name === 'canopy' ? brolly : HARD.has(name) ? hard : cloth, n);
     m.name = `local_${name}`; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < n; i++) m.setColorAt(i, colors[k][i] === EMBER ? col.setRGB(22, 5, 0.6) : col.setHex(colors[k][i]));
     m.instanceColor.setUsage(THREE.DynamicDrawUsage); baseCol[k] = m.instanceColor.array.slice();

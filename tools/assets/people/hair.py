@@ -263,12 +263,13 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
                     pts.append(c + (ax * -np.sin(tilt) + (x * np.cos(a) + y * np.sin(a)) * np.cos(tilt)) * r * (1, 1, 0.82))
                 raw(pts, None, 0.015, rng, VV, NN, UV, FF, CC, col, k, centre=c)
     elif style == "perm":
-        light = 0.72 if float(os.environ.get("PEOPLE_FINE", 1)) <= 1 else 1  # the browser's triangles
+        light = 0.64 if float(os.environ.get("PEOPLE_FINE", 1)) <= 1 else 1  # the browser's triangles
         for lay in range(3):
             for p in roots(N((100, 118, 118)[lay] * light), 0.0, 1):
                 u, q = S.uq(p)
-                L = rng.uniform(0.045, 0.075)
-                strand(p, L, 0.0105, 0.003 + 0.005 * lay * ss(0.35, 0.7, q), (0.007 + 0.006 * lay) * vol * (0.5 + 0.5 * ss(0.3, 0.6, q)), 8, jit=0.5, curl=(0.0065, rng.choice([-1, 1]) * rng.uniform(5, 8)), shade=0.88 + 0.07 * lay, taper=0.45, vary=0.08)
+                brow = ss(0.42, 0.62, u) * ss(0.60, 0.74, q)
+                L = rng.uniform(0.045, 0.075) * (1 - 0.42 * brow)  # curls stand over the forehead, they are not plastered on it
+                strand(p, L, 0.0105, 0.003 + 0.005 * lay * ss(0.35, 0.7, q), (0.007 + 0.006 * lay) * vol * (0.5 + 0.5 * ss(0.3, 0.6, q)), 8, jit=0.5, curl=(0.0065, rng.choice([-1, 1]) * rng.uniform(5, 8)), shade=0.88 + 0.07 * lay, taper=0.45, vary=0.08, stop=P.mid[1] + 0.034 * k if brow > 0.3 else None)
         edge(N(40), 0.025)
     return np.array(VV), np.array(NN), np.array(UV), G.tris(FF), np.array(CC)
 

@@ -813,7 +813,7 @@ class Person:
             g_ = 0.6 * k.get("grey", 0)
             self.hair(old, np.array(col) * (1 - g_) + 0.61 * g_, seed, near=560, full=0.86)
         V, T = HR.undercap(self, S, style, vol, near, seed)
-        if FINE > 1 or style == "thin":  # thin hair shows some scalp, but not a bald gap between two locks
+        if FINE > 1 or style in ("thin", "perm"):  # thin hair shows some scalp, but not a bald gap between two locks
             self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.62), "hair", 0, "head", near)
         V, N, U, T, C = HR.cards(self, S, style, col, seed, **k)
         W = np.zeros((len(V), len(NAMES)))
