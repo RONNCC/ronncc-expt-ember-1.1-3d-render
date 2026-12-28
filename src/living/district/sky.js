@@ -2,6 +2,7 @@
 // Same interface as far.js (MERGE.md): a static group, nothing walkable. The cloud is a flat ceiling seen in
 // perspective (noise sampled where the view ray meets a plane), so it is large overhead and bunches into
 // streaks toward the horizon, where a pale band of lit haze shows under it. Unlit; writes no depth.
+import { WALKING } from './walking.js';
 export const DOME = { r: 2400, centre: [20, 0, 20], uMax: 3072, vMax: 640, elMin: -0.06 };
 const GAIN = 2.6;   // texture stores radiance x GAIN, so the dark cloud keeps enough 8-bit steps
 
@@ -48,7 +49,8 @@ export function skyRadiance(az, el) {
 
 function skyTex(THREE) {
   if (typeof document === 'undefined') return null;   // headless sim: no renderer, skip the bake
-  const { uMax: W, vMax: H } = DOME, px = new Uint8Array(W * H * 4);
+  const W = DOME.uMax / (WALKING ? 2 : 1), H = DOME.vMax, // the walk opens a second sooner with half the columns; clouds are soft anyway
+    px = new Uint8Array(W * H * 4);
   const enc = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     // Wrap: the last 6% cross-fades into the first, so the azimuth seam does not show in the wisps.

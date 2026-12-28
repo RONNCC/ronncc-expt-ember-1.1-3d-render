@@ -236,7 +236,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   }));
   water.name = 'harbour.water'; group.add(water);
   const wpos = waterGeo.attributes.position;
+  let beat = 0;
   function update(t) {
+    if (WALKING && (!water.visible || beat++ % 2)) { wheel.rotation.z = t * 0.05; glitterT.value = t; return; } // walking: no waves behind houses (walk-merge.js), else every other frame
     for (let i = 0; i < wpos.count; i++) wpos.setY(i, waveHeight(wpos.getX(i), wpos.getZ(i), t));
     wpos.needsUpdate = true; waterGeo.computeVertexNormals();
     wheel.rotation.z = t * 0.05; glitterT.value = t;
