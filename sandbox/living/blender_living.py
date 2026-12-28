@@ -38,6 +38,7 @@ sys.path.insert(0, HERE)
 import rain  # noqa: E402
 import setup_scene  # noqa: E402
 import look  # noqa: E402
+import sim_umbrellas  # noqa: E402
 
 ROAD_GLOBS = ("*road*", "*asphalt*", "*street*", "*sidewalk*", "*pavement*", "*kerb*", "*curb*", "*zebra*", "*crossing*", "*ground*")
 
@@ -626,8 +627,9 @@ CLEAR_VINYL = (0.238, 0.270, 0.254)  # linear 0x868e8a, the look 3 in actors/ped
 
 
 def umbrella_cloth():
-    """Umbrella cloth in the rain: folds that run from the cap to the rim, damp and dirt, a sheen that breaks up where the
-    water runs, a little light through from the other side. No two are alike (Object Info > Random). One look is clear vinyl."""
+    """Umbrella cloth in the rain: matte, wet in patches that carry a soft sheen, a fine weave with small creases, faint
+    seams on some ribs (the "seam" attribute of sim_umbrellas.py). The dark ones are close to black. No two are alike
+    (Object Info > Random). One look is clear vinyl."""
     done = 0
     for mat in bpy.data.materials:
         p = principled(mat)
@@ -637,45 +639,41 @@ def umbrella_cloth():
         done += 1
         red = base[0] > 6 * base[1]
         clear = max(abs(a - b) for a, b in zip(base, CLEAR_VINYL)) < 0.02
+        dark = not red and max(base[:3]) < 0.1
         N = Nodes(mat.node_tree)
         m = N.m
-        info = N.new("ShaderNodeObjectInfo")
-        rnd = info.outputs["Random"]
+        rnd = N.new("ShaderNodeObjectInfo").outputs["Random"]
         q = N.new("ShaderNodeSeparateXYZ")
         N.feed(q.inputs[0], N.new("ShaderNodeTexCoord").outputs["Object"])
         x, y = q.outputs["X"], q.outputs["Y"]
-        r = m("DIVIDE", m("SQRT", m("ADD", m("MULTIPLY", x, x), m("MULTIPLY", y, y))), 0.55)
-        turn = m("DIVIDE", m("ARCTAN2", y, x), 2 * math.pi)
 
-        def at(kx, ky, kr, lift):  # the direction as a point on a circle (no seam), the radius and the umbrella's own number
+        def at(lift):  # a place on the cloth, offset by the umbrella's own number
             c = N.new("ShaderNodeCombineXYZ")
-            a = m("MULTIPLY", turn, 2 * math.pi)
-            N.feed(c.inputs[0], m("MULTIPLY", m("COSINE", a), kx))
-            N.feed(c.inputs[1], m("MULTIPLY", m("SINE", a), ky))
-            N.feed(c.inputs[2], m("ADD", m("MULTIPLY", r, kr), m("ADD", m("MULTIPLY", rnd, 60.0), lift)))
+            N.feed(c.inputs[0], x), N.feed(c.inputs[1], y), N.feed(c.inputs[2], m("ADD", m("MULTIPLY", rnd, 40.0), lift))
             return c.outputs[0]
 
-        folds = N.noise(at(4.0, 4.0, 0.7, 0.0), 1.0, 2.0)       # broad folds
-        runs = N.noise(at(17.0, 17.0, 1.2, 9.0), 1.0, 3.0)      # narrow runs of water
-        c = N.new("ShaderNodeCombineXYZ")
-        N.feed(c.inputs[0], x), N.feed(c.inputs[1], y), N.feed(c.inputs[2], m("MULTIPLY", rnd, 40.0))
-        dirt = N.noise(c.outputs[0], 7.0, 5.0)
-        panel = m("PINGPONG", m("MULTIPLY", turn, 8.0), 0.5)     # 0 on a seam, 0.5 in the middle of a panel
-        shade = m("MULTIPLY", N.ramp(folds, 0.32, 0.68, 0.72, 1.1), N.ramp(dirt, 0.3, 0.7, 0.66, 1.12))
-        shade = m("MULTIPLY", shade, N.ramp(runs, 0.35, 0.7, 0.92, 1.06))
-        shade = m("MULTIPLY", shade, N.ramp(panel, 0.0, 0.12, 0.74, 1.0))
-        shade = m("MULTIPLY", shade, N.ramp(r, 0.55, 1.05, 1.0, 0.78))
+        wet = N.noise(at(0.0), 4.0, 3.0)     # where the water has soaked in
+        dirt = N.noise(at(9.0), 7.0, 5.0)
+        crease = N.noise(at(17.0), 13.0, 2.0)
+        weave = N.noise(at(23.0), 130.0, 1.0)
+        seam = N.new("ShaderNodeAttribute")
+        seam.attribute_name = "seam"
+        shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.82, 1.1), N.ramp(wet, 0.4, 0.62, 1.04, 0.85))
+        shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", seam.outputs["Fac"], 0.28)))
         if not red:
-            shade = m("MULTIPLY", shade, m("ADD", 0.6, m("MULTIPLY", rnd, 0.42)))
+            shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.34)))
+        if dark:
+            shade = m("MULTIPLY", shade, 0.68)
         tint(mat, N, p, shade)
-        N.feed(p.inputs["Roughness"], N.ramp(runs, 0.42, 0.66, 0.66, 0.42))
-        p.inputs["Specular IOR Level"].default_value = 0.22  # wet cloth, not lacquer: dark ones stay dark
+        N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
+        p.inputs["Specular IOR Level"].default_value = 0.16 if dark else 0.25  # wet cloth, not lacquer
+        p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.12, 0.4
         bump = N.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.32, 0.012
-        N.feed(bump.inputs["Height"], m("ADD", folds, m("MULTIPLY", runs, 0.3)))
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.55, 0.012
+        N.feed(bump.inputs["Height"], m("ADD", crease, m("MULTIPLY", weave, 0.12)))
         look.feed(mat, "Normal", bump.outputs["Normal"])
         mat["look_people"] = 1  # look_people.py leaves this one alone
-        mat["glow"] = 0.05 if red else 0.02
+        mat["glow"] = 0.05 if red else 0.006 if dark else 0.02
         if clear:  # see-through where the water is thin, milky where drops and folds gather
             out, lk = setup_scene.surface_link(mat)
             nt = mat.node_tree
@@ -768,6 +766,7 @@ def main():
     cfg["renderFrames"] = [f for f in frames_arg(spec, cfg, mode) if cfg["frame0"] <= f <= cfg["frame1"]]
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
+    rep["umbrellaSim"] = sim_umbrellas.swap()
     rep["umbrellaCloth"] = umbrella_cloth()
     rep["warmLamps"] = warm_lamps(cfg, scene)
     rep["rainParts"] = rain.setup(scene, cfg)
