@@ -20,6 +20,7 @@ os.environ["SHOTS_DIR"] = LOOK
 os.environ["LEGACY_DIR"] = os.path.join(REPO, "sandbox", "blender")
 sys.path.insert(0, os.path.join(REPO, "sandbox", "living"))
 import blender_living as living  # noqa: E402
+import look  # noqa: E402
 import setup_scene  # noqa: E402
 
 EXPOSURE = {"harbour": 2.8, "crossing": 4.0, "map": 1.6, "tram": 2.2}  # per film camera, as stops on the scene's exposure
@@ -67,6 +68,44 @@ def follow_view():
             for fc in [f for f in act.fcurves if "GlitterTime" in f.data_path or "GlitterEye" in f.data_path]:
                 act.fcurves.remove(fc)
         t.driver_add("default_value").driver.expression = "frame/30"
+
+
+def lamps(scene, most=110):
+    """look_lights.py for a free eye: every street lamp, and the strongest shop fronts and signs, as real lights."""
+    import look_lights as L
+    rig = {**L.RIG, "gain": 2.4}
+    bpy.context.view_layer.update()
+    for ob in scene.objects:
+        if ob.type == "MESH" and any(s.material and L.match(s.material.name, L.FAKES) for s in ob.material_slots):
+            ob.hide_render = ob.hide_viewport = True
+    col = bpy.data.collections.new("Lamps")
+    scene.collection.children.link(col)
+    todo = []
+    for s in L.sources(scene):
+        if s["kind"] == "lens":
+            continue
+        k, tint = L.split(s["colour"])
+        strong = s["power"] * (1 if s["kind"] == "globe" else min(k, 3.0) * min(s["area"], 6.0))
+        if s["kind"] == "globe" and max(s["size"]) < 0.1:
+            strong *= 0.08
+        todo.append((s["kind"] == "globe" and strong > 50, strong, tint, s))
+    todo.sort(key=lambda t: (t[0], t[1]), reverse=True)
+    n = {}
+    for _, watts, tint, s in todo[:most]:
+        at, w = Vector(s["at"]), watts * rig["gain"]
+        if s["kind"] == "globe":
+            ob = L.add_light(scene, "lamp.street", "SPOT", w * 2.2, tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
+        elif s["kind"] == "panel":
+            ob = L.add_light(scene, "lamp.shop", "AREA", w, tint, L.facing(at + Vector(s["normal"]) * 0.4, tuple(s["normal"])), shape="RECTANGLE", size=float(max(s["size"][0], s["size"][1], 0.5)), size_y=float(max(s["size"][2], 0.4)))
+        else:
+            ob = L.add_light(scene, "lamp.sign", "POINT", w, tint, L.facing(at, (0, 0, -1)), shadow_soft_size=0.35)
+        ob.data.use_custom_distance, ob.data.cutoff_distance = True, 28.0
+        for c in list(ob.users_collection):
+            c.objects.unlink(ob)
+        col.objects.link(ob)
+        n[s["kind"]] = n.get(s["kind"], 0) + 1
+    L.sky_light(rig)
+    return {"made": n, "of": len(todo)}
 
 
 def film_cameras(scene, cams):
@@ -199,7 +238,9 @@ def main():
     rep["glitter"] = living.glitter_paths(cfg, scene)
     group = living.mist_group({**living.MIST, **cfg["atmosphere"]["mist"], "shafts": 0.0})
     rep["misted"] = sum(bool(setup_scene.add_fog(m, group)) for m in bpy.data.materials if m.use_nodes and m.name != "sky.dome")
-    living.wet_road()
+    os.environ["EMBER_LOOK_SKIP"] = "look_lights"  # that part ranks the lamps by what one camera sees
+    rep["look"] = look.apply(cfg, scene)
+    rep["lamps"] = lamps(scene)
     rep["warmLamps"] = living.warm_lamps(cfg, scene)
     follow_view()
     with open(CAMS) as f:

@@ -5,7 +5,7 @@ name: world-files
 
 on:
   push:
-    branches: [main, 'walk/world-files', 'world/**']
+    branches: [main, 'world/**']
     paths: ['src/living/**', 'tools/walk/**', 'tools/world/**', '.github/workflows/world-files.yml']
   workflow_dispatch:
 

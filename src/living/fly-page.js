@@ -29,7 +29,14 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   const fly = createFly({ THREE, camera, dom, roots: world, actors: () => reader.at(page.t) });
   fly.enabled = false;
   // t: the time the next picture will show, so a camera that rides along is where its tram is.
-  const page = { fly, t: 0, started: false, active: false, paused: false, bright: false, tick(dt, t) { page.t = t; if (!page.active) return false; fly.tick(dt); return true; } };
+  const mirror = scene.environmentIntensity;
+  const page = { fly, t: 0, started: false, active: false, paused: false, bright: false, tick(dt, t) {
+    page.t = t; if (!page.active) return false;
+    fly.tick(dt);
+    // The painted night that wet ground mirrors (lighting.js nightRoom) stands round a walker; from above it would lie on the harbour as big patches.
+    const u = Math.min(1, Math.max(0, (camera.position.y - 6) / 10)); scene.environmentIntensity = mirror * (1 - 0.85 * u * u * (3 - 2 * u));
+    return true;
+  } };
 
   const bar = document.createElement('nav'), buttons = {};
   bar.id = 'fly'; bar.setAttribute('aria-label', 'Camera');
@@ -81,7 +88,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
     page.active = fly.enabled = walk.away = on; walk.held.clear();
     if (help) help.innerHTML = on ? HELP.fly : walkHelp;
     if (on) { document.exitPointerLock?.(); fly.begin(); return; }
-    fly.stop(); fly.held.clear();
+    fly.stop(); fly.held.clear(); scene.environmentIntensity = mirror;
     camera.fov = 62; camera.near = 0.08; camera.updateProjectionMatrix();
     // Down to the street below, or the nearest place to stand.
     const { x, z } = camera.position, open = (u, v) => groundAt(walk.world.walkable, u, v) != null;

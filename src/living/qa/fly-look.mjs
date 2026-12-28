@@ -10,6 +10,7 @@ fs.mkdirSync(out, { recursive: true });
 const want = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) problems.push(what); };
 const auto = part === 'keys', { page, close, errors } = await openWalk({ res: auto ? '800x450' : '1280x720', auto, file, query: auto ? 'scale=0.6' : '' });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (f, s = 20) => { for (let n = 0; n < s * 2; n++) { if (await f()) return true; await wait(500); } return false; }; // a frame takes a second or more without a graphics card
 const state = () => page.evaluate(() => ({ pos: window.__camera.position.toArray(), yaw: window.__fly.fly.yaw, active: window.__fly.active, film: window.__fly.fly.film, fov: window.__camera.fov, t: window.__reader.t, moving: window.__fly.fly.moving }));
 const far = (a, b) => Math.hypot(...a.pos.map((v, k) => v - b.pos[k]));
 const press = (text) => page.evaluate((text) => { const b = [...document.querySelectorAll('#fly button, #start button')].find((b) => b.textContent === text); if (!b) throw new Error(`no button ${text}`); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, text);
@@ -28,11 +29,11 @@ if (part === 'keys') {
   const d = await state(); want(far(c, d) > 2, `a double click goes there (${far(c, d).toFixed(0)} m)`);
   await page.keyboard.down('KeyE'); let e; for (let n = 0; n < 20; n++) { await wait(1000); e = await state(); if (e.pos[1] - d.pos[1] > 1) break; } await page.keyboard.up('KeyE'); await wait(800);
   want(e.pos[1] - d.pos[1] > 1, `E rises (${(e.pos[1] - d.pos[1]).toFixed(1)} m)`);
-  await click('Stop time'); await wait(1000); const p = await state(); await wait(1500); want((await state()).t === p.t, 'time stops'); await click('Stop time'); await wait(1500); want((await state()).t > p.t, 'and goes on');
+  await click('Stop time'); await wait(1000); const p = await state(); await wait(1500); want((await state()).t === p.t, 'time stops'); await click('Stop time'); want(await until(async () => (await state()).t > p.t), 'and goes on');
   await click('Tram'); await wait(4000); const f = await state(); want(f.film === 'opening_tram', 'the tram camera runs');
-  await page.mouse.move(400, 200); await page.mouse.down(); await page.mouse.move(440, 200, { steps: 3 }); await page.mouse.up(); await wait(1000); want((await state()).film === null, 'and lets go when dragged');
+  await page.mouse.move(400, 200); await page.mouse.down(); await page.mouse.move(440, 200, { steps: 3 }); await page.mouse.up(); want(await until(async () => (await state()).film === null), 'and lets go when dragged');
   await page.keyboard.press('KeyF'); await wait(1500); const g = await page.evaluate(() => ({ active: window.__fly.active, feet: window.__walk.feet, eye: window.__camera.position.y })); want(!g.active && g.eye < 3, `F stands on the street (${g.feet.map((v) => v.toFixed(1))})`);
-  await page.keyboard.press('Digit3'); await wait(1500); want((await page.evaluate(() => window.__walk.area())) === 'The harbour front', 'number keys still jump on foot');
+  await page.keyboard.press('Digit3'); want(await until(() => page.evaluate(() => window.__walk.area() === 'The harbour front')), 'number keys still jump on foot');
   await click('Look around'); await wait(1000); want((await state()).active, 'the bar goes back to looking round');
   want(!(await page.evaluate(() => performance.getEntriesByType('resource').some((r) => /^http/.test(r.name)))), 'nothing is fetched from the network');
   await shoot('after');
