@@ -120,11 +120,13 @@ export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) 
   const { cell, slots, near, far, end, ringLife, ringR, crownLife, dropV, shutter } = RAIN;
   const e = [0, 0, 0], q = [];
   B.n = B.rings = 0;
+  const down = Math.min(1, Math.abs(c.f[1])), side = Math.sqrt(1 - down * down); // how much from above the camera looks
+  const seen = 1 - 0.8 * down * down; // water throws light on, not back up: spray is dimmer looked down on
   const quad = (x, y, z, ux, uy, uz, vx, vy, vz, k, shape) => {
     if (B.n >= MAX_QUADS) return;
     const i = B.n++ * 3, j = (B.n - 1) * 4;
     B.pos[i] = x; B.pos[i + 1] = y; B.pos[i + 2] = z; B.u[i] = ux; B.u[i + 1] = uy; B.u[i + 2] = uz; B.v[i] = vx; B.v[i + 1] = vy; B.v[i + 2] = vz;
-    B.col[j] = e[0] * k; B.col[j + 1] = e[1] * k; B.col[j + 2] = e[2] * k; B.col[j + 3] = shape;
+    B.col[j] = e[0] * k * seen; B.col[j + 1] = e[1] * k * seen; B.col[j + 2] = e[2] * k * seen; B.col[j + 3] = shape;
   };
   // camera-facing blob of half size w x h, grown to a pixel and dimmed by as much
   const blob = (x, y, z, w, h, d, k, shape = 0) => {
@@ -143,7 +145,6 @@ export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) 
       if (g >= 0) fn(i, j, g, Math.sqrt(D));
     }
   };
-  const down = Math.min(1, Math.abs(c.f[1])), side = Math.sqrt(1 - down * down); // how much from above the camera looks
   cells(cell, 0, far, (i, j, g, d) => {
     for (let k = 0; k < slots; k++) {
       if (!impact(i, j, k, t, rain, q)) continue;
@@ -157,7 +158,7 @@ export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) 
       const h = 0.03 * s, w = 0.022 * s;
       if (d > near) { // the whole splash as one tuft
         const f = 1 - age / (1.6 * crownLife);
-        if (f > 0) blob(x, g + h * 0.7, z, w * (3.2 - 1.6 * f), 1.4 * h * side + 1.6 * w * down, d, 0.55 * f);
+        if (f > 0) blob(x, g + h * 0.7, z, w * (3.2 - 1.6 * f), 1.4 * h * side + 1.6 * w * down, d, 0.8 * f);
         continue;
       }
       const m = 1 - age / 0.25; // fine mist thrown up round the crown
@@ -187,7 +188,7 @@ export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) 
     lit(x, z, e);
     const h = hashCell(i, j, 9, Math.floor(t / 0.1)) / 4294967296, fade = Math.min(1, (end - d) / 15);
     const H = 0.02 * side + 0.6 * down; // a thin layer: next to nothing when looked through from above
-    blob(x + h - 0.5, g + 0.02, z + ((h * 61) % 1) - 0.5, 0.7, H, d, 0.0024 / H * rain * fade * (0.5 + h));
+    blob(x + h - 0.5, g + 0.02, z + ((h * 61) % 1) - 0.5, 0.7, H, d, 0.005 / H * rain * fade * (0.5 + h));
   });
   if (canopies) wetCanopies(canopies, c, t, rain, lit, e, blob, quad);
   return B;
@@ -239,7 +240,7 @@ function wetCanopies({ shape, matrices, count }, c, t, rain, lit, e, blob, quad)
         const run = Math.max(0, life - 0.85) / 0.15, f = Math.sqrt((h & 1023) / 1024), s = 0.0008 + 0.0014 * Math.min(1, life * 2) * ((h >>> 20) / 4096);
         world(((h >>> 10) & 1023) / 1024, f + (1 - f) * run * run, 0.002);
         const shine = unit(hashCell(i, n, 22, g)); // how well this bead happens to catch a light
-        blob(p[0], p[1], p[2], s, s * (1 + 5 * run), d, 1.5 + 14 * shine ** 4);
+        blob(p[0], p[1], p[2], s, s * (1 + 5 * run), d, 1.5 + 16 * shine ** 6);
       }
       for (let n = 0; n < 45; n++) {
         const ph = t / period + unit(hashCell(i, n, 23, 0)), g = Math.floor(ph), h = hashCell(i, n, 24, g), age = (ph - g) * period, k = 1 - age / 0.12;

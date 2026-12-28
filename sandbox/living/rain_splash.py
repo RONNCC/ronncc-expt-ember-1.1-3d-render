@@ -281,7 +281,7 @@ class Quads:
         if len(p):
             q = np.stack([p - u - v, p + u - v, p + u + v, p - u + v], 1)
             self.v.append(np.stack([q[..., 0], -q[..., 2], q[..., 1]], -1))
-            self.c.append(col)
+            self.c.append(col * self.gain)
 
     def flush(self):
         n = sum(len(v) for v in self.v)
@@ -357,7 +357,8 @@ def setup(scene, cfg):
         ty = cam.data.sensor_height / 2 / cam.data.lens if cam.data.sensor_fit == "VERTICAL" else math.tan(cam.data.angle_y / 2)
         tx, pix = ty * W / H, 2 * ty / H
         down = min(1.0, abs(F[1]))
-        flat = math.sqrt(1 - down * down)
+        flat, blobs.gain = math.sqrt(1 - down * down), 1 - 0.8 * down * down
+        crowns.gain = blobs.gain
         image("rain.crown", side * (1 - down) + top * down)
 
         def cells(s, r0, r1):
@@ -398,7 +399,7 @@ def setup(scene, cfg):
                 h, life = hash_cell(i, n, 21, g), ph - g
                 run, f = np.maximum(0, life - 0.85) / 0.15, np.sqrt((h & 1023) / 1024)
                 s = 0.0008 + 0.0014 * np.minimum(1, life * 2) * ((h >> 20) / 4096)
-                put(((h >> 10) & 1023) / 1024, f + (1 - f) * run * run, 0.002, s, s * (1 + 5 * run), 1.5 + 14 * unit(22, g) ** 4)
+                put(((h >> 10) & 1023) / 1024, f + (1 - f) * run * run, 0.002, s, s * (1 + 5 * run), 1.5 + 16 * unit(22, g) ** 6)
                 n = np.arange(45)
                 ph = t / S["period"] + unit(23, 0)
                 g = np.floor(ph).astype(int)
@@ -431,7 +432,7 @@ def setup(scene, cfg):
             e, h, w = lit(x, z), 0.03 * s, 0.022 * s
             f = 1 - age / (1.6 * S["crownLife"])
             b = (d > S["near"]) & (f > 0)
-            blob(blobs, x[b], (g + h * 0.7)[b], z[b], (w * (3.2 - 1.6 * f))[b], (1.4 * h * flat + 1.6 * w * down)[b], d[b], 0.55 * f[b], e[b])
+            blob(blobs, x[b], (g + h * 0.7)[b], z[b], (w * (3.2 - 1.6 * f))[b], (1.4 * h * flat + 1.6 * w * down)[b], d[b], 0.8 * f[b], e[b])
             m, b = 1 - age / 0.25, (d <= S["near"]) & (age < 0.25)
             r = (s * (1.4 - m))[b]
             blob(blobs, x[b], (g + h * 0.8)[b], z[b], 0.05 * r, 0.045 * r * flat + 0.05 * r * down, d[b], 0.12 * m[b], e[b])
@@ -460,7 +461,7 @@ def setup(scene, cfg):
         h = hash_cell(i, j, 9, math.floor(t / 0.1)) / 4294967296
         layer = 0.02 * flat + 0.6 * down
         blob(blobs, x + h - 0.5, g + 0.02, z + (h * 61) % 1 - 0.5, np.full(len(x), 0.7), np.full(len(x), layer), d,
-             0.0024 / layer * fall * np.minimum(1, (S["end"] - d) / 15) * (0.5 + h), lit(x, z))
+             0.005 / layer * fall * np.minimum(1, (S["end"] - d) / 15) * (0.5 + h), lit(x, z))
         for o in moving.tops:
             canopy(int(o.name[14:]), np.array(rain.world(o)))
         nr = len(rings[0]) if rings else 0
