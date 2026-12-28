@@ -139,9 +139,10 @@ Never label the file in `reference/` or a still that is still to be scored.
 
 ## Rules
 
-- **A branch is a one-off** (Ronnie, 2026-12-27), for parallel work or for a render. Whoever made it deletes it when its work is in
-  `main` or its run is done: `git push origin --delete <branch>`. Some cloud sessions are not allowed to (HTTP 403): then don't look
-  for another way, name the branch in your report. Reuse a branch rather than make one for every small part.
+- **A branch is a one-off** (Ronnie, 2026-12-27), for parallel work or for a render, and it is cleaned up when its work is in
+  `main` or its run is done. Cloud sessions can't delete branches (GitHub answers 403; don't look for another way). So keep to one
+  branch per thread and one per kind of render, and use them again instead of making new ones. When one is finished, add it to
+  `tram-film/finished-branches.txt` in the shared project folder, where Ronnie finds them all.
 - Change the world or the render. **No grading the video, no per-shot 2D drawings or backdrops, no hacks
   that only work on a check frame.** The free walk view must keep working.
 - The original is for measuring only: none of its pixels or audio as assets.
