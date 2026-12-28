@@ -102,6 +102,7 @@ function shape(pack, look, hair, face) {
   let off = 0; const ix = []; for (const a of parts) { for (const i of a.index.array) ix.push(i + off); off += a.attributes.position.count; }
   g.setIndex(new THREE.BufferAttribute(Uint16Array.from(ix), 1));
   g.userData.base = join((a) => a.userData.base, 3);
+  if (WALKING && parts[1]?.userData.crease) g.userData.edge = join((a) => a.userData.crease ?? new Float32Array(a.attributes.position.count).fill(1), 1); // a haircut: how near its edge
   g.boundingSphere = parts[0].boundingSphere;
   if (face > 0 && parts.every((a) => a.userData.faces[face - 1])) { // move the head to the other face and turn its normals by as much as the surface turned
     const d = join((a) => a.userData.faces[face - 1], 3), P = g.attributes.position.array, M = g.attributes.normal.array, q = new THREE.BufferGeometry();
@@ -123,7 +124,7 @@ function shape(pack, look, hair, face) {
 function clothOf(pack, name, src) {
   const body = pack.geo[name].userData.clothed ??= dressGeometry(pack, name, pack.looks[name.replace(/_(near|far)$/, '')]), n = src.attributes.position.count;
   if (body.count === n) return body;
-  const a = new Uint8Array(4 * n); a.set(body.array); for (let i = body.count; i < n; i++) a[4 * i] = 215;
+  const a = new Uint8Array(4 * n); a.set(body.array); for (let i = body.count; i < n; i++) { a[4 * i] = 215; if (src.userData.edge) a[4 * i + 1] = Math.round(255 * (1 - src.userData.edge[i])); } // the edge ends in single locks
   return new THREE.BufferAttribute(a, 4, true);
 }
 
@@ -224,7 +225,7 @@ function curl(p, sd, a, b, th) { // fingers close about the thumb axis
   p.R[p.I[`curlA${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, a));
   p.R[p.I[`curlB${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, a + b));
   p.R[p.I[`thumb${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, th));
-  if (WALKING && a < 1) thumbIn(p.R[p.I[`thumb${sd}`]], h, 0.62);
+  if (a < 1) thumbIn(p.R[p.I[`thumb${sd}`]], h, 0.62);
 }
 // An open hand at ease: the thumb lies along the fingers instead of standing off like a claw.
 export const thumbIn = (R, h, a) => R.multiply(q2.setFromAxisAngle(v3.copy(h.t).cross(h.f).normalize(), a));
@@ -366,12 +367,11 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
     p.aim(`uarm${sd}`, `farm${sd}`, v1.set(s * abd, -cos(fwd), sin(fwd)));
     p.aim(`farm${sd}`, `hand${sd}`, v1.set(s * (abd * 0.35 - 0.05), -cos(fwd + el), sin(fwd + el)));
     R[I[`hand${sd}`]].copy(R[I[`farm${sd}`]]).premultiply(q2.setFromAxisAngle(X, -0.08));
-    if (WALKING) { // the palm turns to the thigh, the thumb ahead; forearm and hand share the turn
+    { // the palm turns to the thigh, the thumb ahead; forearm and hand share the turn
       const h = p.hand[sd], H = R[I[`hand${sd}`]], f = v1.copy(h.f).applyQuaternion(H), th = v2.copy(h.t).applyQuaternion(H), to = v3.set(-s * 0.25, 0, 1); to.addScaledVector(f, -to.dot(f)).normalize();
       const tw = clamp(atan2(v4.crossVectors(th, to).dot(f), th.dot(to)), -1.5, 1.5) * 0.85; q2.setFromAxisAngle(f, tw * 0.45); R[I[`farm${sd}`]].premultiply(q2); H.premultiply(q2.setFromAxisAngle(f, tw));
-      curl(p, sd, 0.16 + 0.32 * hash(seed, 14 + s), 0.38 + 0.30 * hash(seed, 28 + s), 0.10); continue;
+      curl(p, sd, 0.16 + 0.32 * hash(seed, 14 + s), 0.38 + 0.30 * hash(seed, 28 + s), 0.10);
     }
-    curl(p, sd, 0.20 + 0.22 * hash(seed, 14 + s), 0.32 + 0.2 * hash(seed, 28 + s), 0.12);
   }
   const um = p.umbrella ??= { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
   if (hold) {

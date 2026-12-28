@@ -36,6 +36,12 @@ def normals(V, T):
     return unit(n)
 
 
+def border(T):
+    """Edges that only one triangle has."""
+    e, n = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0, return_counts=True)
+    return e[n == 1]
+
+
 def compact(V, T, *attrs):
     used = np.unique(T)
     m = np.full(len(V), -1)

@@ -47,22 +47,33 @@ class Scalp:
         return q, n, (np.asarray(p) - q) @ n
 
 
+def skull(P):
+    """The head with its ears ironed flat: points and normals."""
+    if getattr(P, "_skull", None) is None:
+        B, m = P.B, P.B.w("head") > 0.5
+        V = G.smooth(B.V, B.T, 120, mask=((P.ear > 0.05) & m) * 1.0)
+        P._skull = V, np.where((P.ear > 0.02)[:, None], G.normals(V, B.T), B.N)
+    return P._skull
+
+
 def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, part=None, end=None, grey=0.0, tie=None):
     rng = np.random.default_rng(seed)
     B = P.B
     hh, hw, zc, hz, chin, top = S.hh, S.hw, S.zc, S.hz, S.chin, S.top
     k = hh / 0.225
-    m = (B.w("head") > 0.5) & (B.V[:, 1] > chin) & (P.ear < 0.1)
+    ear = P.ear
+    m = (B.w("head") > 0.5) & (B.V[:, 1] > chin)
     T = B.T[m[B.T].all(1)]
-    A = np.linalg.norm(np.cross(B.V[T[:, 1]] - B.V[T[:, 0]], B.V[T[:, 2]] - B.V[T[:, 0]]), axis=1)
+    SV = skull(P)[0]
+    A = np.linalg.norm(np.cross(SV[T[:, 1]] - SV[T[:, 0]], SV[T[:, 2]] - SV[T[:, 0]]), axis=1)
 
     def roots(n, lo, hi, cond=None, spacing=0.75):
         t = T[rng.choice(len(T), 14000, p=A / A.sum())]
         r = rng.random((len(t), 2))
         r[r.sum(1) > 1] = 1 - r[r.sum(1) > 1]
-        X = B.V[t[:, 0]] + (B.V[t[:, 1]] - B.V[t[:, 0]]) * r[:, :1] + (B.V[t[:, 2]] - B.V[t[:, 0]]) * r[:, 1:]
+        X = SV[t[:, 0]] + (SV[t[:, 1]] - SV[t[:, 0]]) * r[:, :1] + (SV[t[:, 2]] - SV[t[:, 0]]) * r[:, 1:]
         s = S.line(X, style, seed)
-        ok = (s > lo) & (s < hi)
+        ok = (s > lo) & (s < hi) & (ear[t].max(1) < 0.3)  # nothing grows out of the ear itself
         if cond is not None:
             u, q = S.uq(X)
             ok &= cond(X, u, q)
@@ -74,6 +85,7 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
             d = np.minimum(d, np.linalg.norm(X - X[i], axis=1))
             i = int(np.argmax(d * (spacing + (1 - spacing) * rng.random(len(d)))))
         return np.array(out).reshape(-1, 3)
+    lug = B.V[(ear > 0.45) & (B.w("head") > 0.5)] if style in ("part", "crop", "fringe", "thin", "perm") else None
     crown = np.array([0.18 * hw, top, zc - 0.32 * hz])
     px = (0.36 if part is None else part) * hw
     tie = np.array([0, chin + (0.58 if tie is None else tie) * hh, S.zb - 0.012]) if style in ("pony", "bun") else None
@@ -94,7 +106,7 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
         d = unit(d * (1, 0.2, 1)) * ss(0.70, 0.97, q) + down * (1 - ss(0.70, 0.97, q))
         return d
 
-    def strand(p0, L, w, h0, rise, n=5, fall=0.0, jit=0.10, stop=None, shade=1.0, curl=None, d0=None, taper=0.7):
+    def strand(p0, L, w, h0, rise, n=5, fall=0.0, jit=0.10, stop=None, shade=1.0, curl=None, d0=None, taper=0.7, vary=0.20):
         p = np.array(p0, float)
         ju = rng.normal(0, jit)
         pts, nrm, dirs = [], [], []
@@ -113,7 +125,11 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
                     gn = -gn
                 if (p - q) @ gn < 0.010:
                     p = q + gn * (0.010 + 0.004 * rng.random())
+            if lug is not None and i > 1 and ((lug - p) ** 2).sum(1).min() < 0.0045 ** 2:
+                break  # short hair is cut round the ear, never through it
             u, q_ = S.uq(p)
+            if lug is not None and i > 1 and q_ < 0.44 and u > -0.32:
+                break  # nor does it hang below a sideburn
             d = flow(p, nn, u, q_) if d0 is None else np.asarray(d0, float)
             free = fall * ss(0.0, 0.3, t) * ss(0.95, 0.70, q_)
             d = unit(d) * (1 - free) + down * free
@@ -137,19 +153,20 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
         D = unit(np.gradient(pts, axis=0))
         b, card = len(VV), rng.integers(0, 8)
         flip = rng.random() < 0.5
-        tone = shade * rng.uniform(0.80, 1.20)
-        base = np.array(col) * (1 - grey) + np.array((0.62, 0.61, 0.60)) * grey if grey and rng.random() < 0.6 else np.array(col)
+        tone = shade * rng.uniform(1 - vary, 1 + vary)
+        g_ = grey * rng.uniform(0.35, 0.85)  # grey comes hair by hair, so no lock is white beside a black one
+        base = np.array(col) * (1 - g_) + np.array((0.62, 0.61, 0.60)) * g_
         for i, (p, n_, d) in enumerate(zip(pts, nrm, D)):
             t = i / (len(pts) - 1)
             soft = unit(unit(p - S.c) * 0.5 + n_ * 0.5)
             soft = unit(soft - d * (soft @ d) * 0.85)
             x = unit(np.cross(d, soft))
-            ww = 0.5 * w * k * (1 - (1 - taper) * t) * (0.7 + 0.3 * min(1, t * 4))
+            ww = 0.5 * w * k * (1 - (1 - taper) * t) * (0.7 + 0.3 * min(1, t * 4)) * (1 - 0.8 * ss(0.62, 1.0, t))  # a lock ends in a point
             for sx in (-1, 1):
                 VV.append(p + x * sx * ww - soft * 0.0012 * abs(sx))
                 NN.append(unit(soft + x * sx * 0.45))
                 UV.append(((card + (0.02 + 0.96 * ((sx > 0) ^ flip))) / 8, 0.02 + 0.98 * t))
-                CC.append(base * tone * (0.62 + 0.38 * min(1, t * 3)) * (1 + 0.12 * t))
+                CC.append(base * tone * (0.62 + 0.38 * min(1, t * 3) if not curl else 1.0 - 0.3 * t) * (1 + 0.12 * t))
         for i in range(len(pts) - 1):
             FF.append((b + 2 * i, b + 2 * i + 1, b + 2 * i + 3, b + 2 * i + 2))
 
@@ -158,12 +175,13 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
             u, q = S.uq(p)
             strand(p, (L if q > 0.7 else L * 0.6) * rng.uniform(0.6, 1.1), w * rng.uniform(0.6, 1.1), 0.0006, 0.0035, 3, jit=0.25, taper=0.5)
     N = lambda n: int(n * count * 0.86)
+    trim = lambda u, q: 1 - 0.5 * ss(-0.30, -0.15, u) * ss(0.52, 0.42, u) * ss(0.80, 0.66, q)  # cut clear of the ear
     if style in ("part", "crop"):
         lenf = lambda u, q, x: (0.030 + 0.075 * ss(0.74, 0.90, q)) * length
         for lay, (h, r) in enumerate(((0.002, 0.004), (0.004, 0.009))):
             for p in roots(N(70 if lay else 80), 0.002, 1, lambda X, u, q: q < 0.80):
                 u, q = S.uq(p)
-                strand(p, lenf(u, q, p[0]) * rng.uniform(0.8, 1.15), 0.015, h, r * (0.5 + ss(0.45, 0.8, q)), 4)
+                strand(p, lenf(u, q, p[0]) * trim(u, q) * rng.uniform(0.8, 1.15), 0.015, h, r * (0.5 + ss(0.45, 0.8, q)), 4)
         for lay in range(2):
             for p in roots(N(60), 0.001, 1, lambda X, u, q: (q > 0.76)):
                 u, q = S.uq(p)
@@ -175,7 +193,7 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
         for lay in range(2):
             for p in roots(N(78), 0.002, 1, lambda X, u, q: q < 0.80):
                 u, q = S.uq(p)
-                strand(p, (0.034 + 0.02 * ss(0.5, 0.8, q)) * length * rng.uniform(0.8, 1.2), 0.015, 0.002 + 0.002 * lay, (0.005 + 0.004 * lay) * vol, 4)
+                strand(p, (0.034 + 0.02 * ss(0.5, 0.8, q)) * length * trim(u, q) * rng.uniform(0.8, 1.2), 0.015, 0.002 + 0.002 * lay, (0.005 + 0.004 * lay) * vol, 4)
         for lay in range(1 if thin else 2):
             for p in roots(N(34 if thin else 74), 0.001, 1, lambda X, u, q: q > 0.76):
                 u, q = S.uq(p)
@@ -211,7 +229,7 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
             for p in roots(N(26), 0.0, 0.022, lambda X, u, q: (u > 0.5) & (np.abs(X[:, 0]) < 0.72 * hw)):
                 strand(p, 0.085, rng.uniform(0.010, 0.016), 0.004, 0.011, 6, fall=0.6, jit=0.10, d0=(p[0] * 3, -0.3, 1.0), stop=P.mid[1] + (fringe + rng.uniform(-0.004, 0.008)) * k)
         for sx in (1, -1):  # what slipped out of the band
-            for p in roots(5, 0.0, 0.012, lambda X, u, q: (u > 0.12) & (u < 0.55) & (q > 0.55) & (X[:, 0] * sx > 0)):
+            for p in roots(3, 0.0, 0.012, lambda X, u, q: (u > 0.42) & (u < 0.60) & (q > 0.55) & (X[:, 0] * sx > 0)):
                 strand(p, rng.uniform(0.05, 0.10), 0.007, 0.002, 0.006, 6, fall=0.95, jit=0.08)
         if style == "pony":
             for i in range(N(34)):
@@ -238,10 +256,10 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
                 raw(pts, None, 0.015, rng, VV, NN, UV, FF, CC, col, k, centre=c)
     elif style == "perm":
         for lay in range(3):
-            for p in roots(N((88, 88, 74)[lay]), 0.0, 1):
+            for p in roots(N((100, 118, 118)[lay]), 0.0, 1):
                 u, q = S.uq(p)
                 L = rng.uniform(0.045, 0.075)
-                strand(p, L, 0.017, 0.004 + 0.008 * lay * ss(0.35, 0.7, q), (0.007 + 0.006 * lay) * vol * (0.5 + 0.5 * ss(0.3, 0.6, q)), 6, jit=0.5, curl=(0.0065, rng.choice([-1, 1]) * rng.uniform(5, 8)), shade=0.8 + 0.15 * lay, taper=0.8)
+                strand(p, L, 0.0125, 0.004 + 0.008 * lay * ss(0.35, 0.7, q), (0.007 + 0.006 * lay) * vol * (0.5 + 0.5 * ss(0.3, 0.6, q)), 6, jit=0.5, curl=(0.0065, rng.choice([-1, 1]) * rng.uniform(5, 8)), shade=0.88 + 0.07 * lay, taper=0.8, vary=0.08)
         edge(N(40), 0.025)
     return np.array(VV), np.array(NN), np.array(UV), G.tris(FF), np.array(CC)
 
@@ -267,14 +285,20 @@ def raw(pts, face, w, rng, VV, NN, UV, FF, CC, col, k, centre=None):
 def undercap(P, S, style, vol=1.0, near=420, seed=1):
     """The dense hair next to the scalp: closes the view between the cards."""
     B = S.B
-    m = (B.w("head") > 0.5) & (P.ear < 0.1)
+    m = B.w("head") > 0.5
+    # the skull right up to the ear: what counts as ear is wider than the ear itself, and leaving it out shaves the head round it.
+    # So the ear is ironed flat into the skull first; the hairline then cuts off what lies below
     T = B.T[m[B.T].all(1)]
-    V, T, N = G.compact(B.V, T, B.N)
-    V, T2 = V, T
+    V, T, N = G.compact(*(lambda q: (q[0], T, q[1]))(skull(P)))
     s = S.line(V, style, seed)
     _, q = S.uq(V)
-    lift = dict(part=0.006, fringe=0.006, thin=0.0015, bob=0.008, long=0.008, pony=0.004, bun=0.004, perm=0.013, crop=0.004)[style] * vol
-    V = V + N * (0.0012 + lift * ss(0.004, 0.035, s) * (0.4 + 0.6 * ss(0.5, 0.85, q)))[:, None]
+    lift = dict(part=0.006, fringe=0.006, thin=0.0045, bob=0.008, long=0.008, pony=0.004, bun=0.004, perm=0.013, crop=0.004)[style] * vol
+    h = 0.0012 + lift * ss(0.004, 0.035, s) * (0.4 + 0.6 * ss(0.5, 0.85, q))
+    e = np.zeros(len(B.V), bool)
+    e[np.unique(B.T[m[B.T].all(1)])] = True
+    out = ((B.V[e] - V) * N).sum(1)  # how far the real ear stands off the ironed one: the cap stays under it, in its hollow too
+    h = np.where(P.ear[e] > 0.3, np.minimum(h, out - 0.002), np.maximum(h, out + 0.0015))  # and outside the skin beside it
+    V = V + N * h[:, None]
     V, T = G.clip(V, T, s - 0.005)
     lab = P.biggest(V, T)
     V, T = G.compact(V, lab)

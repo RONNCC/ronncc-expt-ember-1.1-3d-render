@@ -4,7 +4,7 @@
 // glow softly so that they do not burn out in the picture.
 import { WALKING } from './walking.js';
 
-const AMBER = [1, 0.52, 0.14], PINK = [1, 0.17, 0.12], PEACH = [1, 0.43, 0.16], COOL = [0.36, 0.76, 1];
+const AMBER = [1, 0.52, 0.14], PINK = [1, 0.17, 0.12], PEACH = [1, 0.49, 0.15], COOL = [0.36, 0.76, 1];
 const down = (x, y, z, r, half, c, k) => ({ p: [x, y, z], n: [0, -1, 0], r, t: [half, 0], e: c.map((v) => v * k) });
 export const OVERHEAD = [down(19.7, 8, 25.4, 0.7, 1.5, AMBER, 48), down(16.8, 8, 25.1, 0.6, 0.2, PINK, 34), ...(WALKING ? [] : [down(15.3, 8, 25.1, 0.55, 0.55, PEACH, 36)]), down(16.9, 12.5, 33.1, 0.9, 0.9, COOL, 28)];
 

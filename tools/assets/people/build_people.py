@@ -41,7 +41,7 @@ class Person:
         self.faces = [Body(base, {**spec["body"], **v, "face": {**spec["body"].get("face", {}), **v.get("face", {})}}) for v in spec.get("faces", [])]
 
     # ---- collect parts ------------------------------------------------------------------------------------
-    def add(self, V, T, col, kind, tint=0.0, W=None, near=None, N=None, keep=None, far=1.0, uv1=None, eye=None):
+    def add(self, V, T, col, kind, tint=0.0, W=None, near=None, N=None, keep=None, far=1.0, uv1=None, eye=None, crease=None):
         """col: rgb or (n,3); W: weights, a bone name, or None (taken from the nearest skin); near: triangle target."""
         V, T = np.asarray(V, float), np.asarray(T, int) if isinstance(T, np.ndarray) else G.tris(T)
         col = np.broadcast_to(np.asarray(col, float), (len(V), 3)).copy()
@@ -55,7 +55,7 @@ class Person:
             W = self.B.near.take(V, self.B.W)
         # fourth number of the colour: how deep in a fold a point of a garment lies (1 open .. 0.25), read off the full simulated mesh; the walk's
         # material takes it for shade (people-cloth.js), everything else ignores it
-        crease = np.ones(len(V))
+        crease = np.ones(len(V)) if crease is None else crease
         if near and len(V) > 2500 and 2.5 < np.median(kd) < 11.5:
             crease = np.clip(0.90 + 190 * G.smooth(np.einsum("ij,ij->i", V - G.smooth(V, T, 12), G.normals(V, T))[:, None] * (1, 0, 0), T, 1)[:, 0], 0.25, 1)
         col = np.concatenate([col, crease[:, None]], 1)
@@ -252,6 +252,30 @@ class Person:
             V = V + (S - V) * f * (1 if keep is None else (1 - keep)[:, None])
         return V
 
+    def over(self, V, T, gap=0.0035, free=None, rounds=3):
+        """Cloth lies on what is worn below it: whatever ended up under those folds is lifted out again. free: 1 where it is tucked in."""
+        for t in getattr(self, "layers", []):
+            for _ in range(rounds):
+                up = np.zeros((len(V), 3))
+                for i, v in enumerate(V.tolist()):
+                    q, n, _, d = t.find_nearest(v, 0.035)
+                    if q is None:
+                        continue
+                    h = (V[i] - np.array(q)) @ np.array(n)
+                    if h < gap:
+                        up[i] = np.array(n) * (gap - h)
+                if free is not None:
+                    up *= (1 - free)[:, None]
+                if not up.any():
+                    break
+                soft = G.smooth(up, T, 2) * 1.5
+                bigger = np.linalg.norm(soft, axis=1) > np.linalg.norm(up, axis=1)
+                V = V + np.where(bigger[:, None], soft, up)
+        return V
+
+    def lay(self, V, T):
+        self.layers = getattr(self, "layers", []) + [G.bvh(V, T)]
+
     def snug(self, V, m, d=0.007):
         """Move some vertices onto the body, d away from it (waistbands, cuffs)."""
         V = V.copy()
@@ -347,6 +371,9 @@ class Person:
         V = self.settle(V, T)
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
+        if band and cinch < 0:  # a shirt tucked into the trousers
+            V = self.over(V, T, free=low * 1.0)
+        self.lay(V, T)
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
         W = self.skirt_weights(V, W, 0.53 * H, 0.62 if hem < 0.45 else 0.80) if hem < 0.52 else W  # a jacket's short hem lies right on the thighs
@@ -454,6 +481,7 @@ class Person:
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed, 0.4, 0, 1)
         V = self.tuck(V, T, under)
+        self.lay(V, T)
         V, T, lin = G.hem(V, T, 0.004, 0.02)
         self.worn = self.worn + [under_]
         W = B.near.take(V, B.W)
@@ -499,6 +527,7 @@ class Person:
             V = V + r * (wave * (0.004 + 0.012 * dn))[:, None]
         V = self.hang(V, T, ss(0.07, 0.03, dn), slack, 5.0, 0.8 if pleats else 0.35)
         V = self.tuck(V, T, under, 0.022)
+        self.lay(V, T)
         V, T, lin = G.hem(V, T, 0.003, 0.03)
         self.worn = self.worn + [(V, T)]
         W = self.skirt_weights(V, self.B.near.take(V, self.B.W), 0.54 * H)
@@ -764,7 +793,7 @@ class Person:
         T = G.tris(F)
         if G.normals(V, T)[:, 2].mean() < 0:
             T = T[:, ::-1]
-        self.add(V, T, np.array(C) * 0.72 + np.array(self.tone) * 0.28, "hair", 0, "head", far=0, uv1=np.array(U), N=np.array(N))
+        self.add(V, T, np.array(C) * (0.72 if FINE <= 1 else 0.52) + np.array(self.tone) * (0.28 if FINE <= 1 else 0.48), "hair", 0, "head", far=0, uv1=np.array(U), N=np.array(N))
 
     def hairdo(self, style, col, seed=2, near=430, **k):
         """One haircut (several per look are allowed: groups h0, h1, ...); the first one also makes the far figure's hair."""
@@ -778,7 +807,8 @@ class Person:
         self.grp = "h%d" % i
         vol = k.get("vol", 1.0)
         if FINE <= 1 and style != "thin":  # the browser: a solid head of hair, on which the cards only draw locks and a broken outline
-            self.hair(old, col, seed, near=560, full=0.86)
+            g_ = 0.6 * k.get("grey", 0)
+            self.hair(old, np.array(col) * (1 - g_) + 0.61 * g_, seed, near=560, full=0.86)
         V, T = HR.undercap(self, S, style, vol, near, seed)
         if FINE > 1 or style == "thin":  # thin hair shows some scalp, but not a bald gap between two locks
             self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.62), "hair", 0, "head", near)
@@ -804,7 +834,9 @@ class Person:
         u = (B.V[:, 2] - zc) / hz
         q = (B.V[:, 1] - chin) / hh
         tk = thick * (0.45 + 0.55 * ss(0.45, 0.85, q)) * (1 + 0.5 * ss(0.2, 0.7, u) * ss(0.75, 0.95, q))
-        hv = B.V + unit(B.V - c0) * (tk * m)[:, None]
+        w = ss(0.2, 0.5, self.ear)[:, None]
+        sk = B.V * (1 - w) + HR.skull(self)[0] * w  # ears ironed flat, or hair grows on them
+        hv = sk + unit(sk - c0) * (tk * m)[:, None]
         parts = [(hv, B.T)]
         low = 0.12
         if style in ("bob", "long"):
@@ -853,14 +885,20 @@ class Person:
         else:
             d = 0.0026 * G.ridged(np.stack([a * 7, q * 1.6, V[:, 2] * 6], 1), seed)
         V = V + N * d[:, None]
+        for i, v in enumerate(V.tolist()):  # smoothing sank it into the skull behind the ears
+            p_, n_, _, _ = self.headtree.find_nearest(v)
+            n_ = np.array(n_) * (1 if np.array(n_) @ (np.array(p_) - c0) > 0 else -1)
+            V[i] += n_ * max(0, 0.003 - (V[i] - np.array(p_)) @ n_)
+        ring = V[np.unique(G.border(T))]
         V, T, lin = G.hem(V, T, 0.004, 0.006)
+        edge = np.array([np.sqrt(((ring - v) ** 2).sum(1).min()) for v in V])
         q = (V[:, 1] - chin) / hh
         a = np.arctan2(V[:, 0], V[:, 2] - zc)
         c = np.array(col, float) * (1 + 0.28 * G.noise(np.stack([a * 16, q * 1.5, 0 * a], 1), seed + 4))[:, None]
         W = np.zeros((len(V), len(NAMES)))
         k = ss(chin + 0.02, chin - 0.12, V[:, 1])
         W[:, J["head"]], W[:, J["chest"]] = 1 - 0.8 * k, 0.8 * k
-        self.add(V, T, c, "hair", 0, W, near)
+        self.add(V, T, c, "hair", 0, W, near, crease=1 - (0.14 + 0.83 * ss(0.45, 0.62, (V[:, 2] - zc) / hz)) * ss(0.015, 0.004, edge))  # the walk lets it end in single locks: a fringe most, round the ear and at the nape hardly
 
     # ---- shoes, bags ----------------------------------------------------------------------------------------------
     def shoes(self, col=(0.07, 0.055, 0.05), kind="leather", style="oxford", sole=(0.05, 0.045, 0.045)):

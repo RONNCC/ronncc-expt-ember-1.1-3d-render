@@ -291,6 +291,11 @@ class Nodes:
         self.feed(n.inputs[0], a)
         return n.outputs[0]
 
+    def axis(self, vec, i):
+        n = self.new("ShaderNodeSeparateXYZ")
+        self.feed(n.inputs[0], vec)
+        return n.outputs[i]
+
     def ramp(self, v, a, b, lo=0.0, hi=1.0):
         n = self.new("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
         for k, x in (("Value", v), ("From Min", a), ("From Max", b), ("To Min", lo), ("To Max", hi)):
@@ -592,13 +597,50 @@ def road_grain():
         N = Nodes(mat.node_tree)
         pos = N.new("ShaderNodeNewGeometry").outputs["Position"]
         paint = mat.name.startswith("zebra")
-        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.65, 1.35), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.8, 1.2))
+        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 38.0 if paint else 64.0, 3.0), 0.36, 0.66, 0.65, 1.38 if paint else 1.5), N.ramp(N.noise(pos, 95.0, 1.0), 0.38, 0.62, 0.7, 1.3))
         k = N.ramp(N.noise(pos, 1.7, 3.0), 0.35, 0.65, 0.35, 0.8 if paint else 1.0)  # how bare the stones lie
         gain = N.m("ADD", N.m("MULTIPLY", grain, k), N.m("SUBTRACT", 1.0, k))
         if paint:  # trodden and driven over: grey dirt lies in it, thicker in some places
-            dirt = N.m("MULTIPLY", N.ramp(N.noise(pos, 2.6, 5.0), 0.36, 0.64, 0.58, 1.12), N.ramp(N.noise(pos, 9.0, 4.0), 0.34, 0.6, 0.62, 1.1))
+            dirt = N.m("MULTIPLY", N.ramp(N.noise(pos, 2.6, 5.0), 0.36, 0.64, 0.84, 1.05), N.ramp(N.noise(pos, 9.0, 4.0), 0.34, 0.6, 0.85, 1.05))
             gain = N.v("SCALE", PAINT_DIRT, N.m("MULTIPLY", gain, dirt))
+        else:  # between the stripes tyres have left more rubber on one lane than on the next, and wet patches lie across them
+            band = N.new("ShaderNodeTexWhiteNoise", noise_dimensions="1D")
+            lane = N.m("FLOOR", N.m("DIVIDE", N.m("SUBTRACT", N.m("MULTIPLY", N.axis(pos, 1), -1.0), STRIPES[0]), STRIPES[1]))  # from the middle of one stripe to the middle of the next
+            on = N.m("LESS_THAN", N.m("ABSOLUTE", N.m("SUBTRACT", N.axis(pos, 0), sum(STRIPES[3]) / 2)), 4.4)  # beyond the ends of the stripes the road is one: dark and brown
+            N.feed(band.inputs["W"], lane)
+            dark = N.m("ADD", N.m("MULTIPLY", band.outputs["Value"], 0.55), N.m("MULTIPLY", N.ramp(N.noise(pos, 0.8, 3.0), 0.35, 0.65, 0.0, 1.0), 0.45))
+            dark = N.m("MULTIPLY", dark, N.m("ADD", N.m("MULTIPLY", on, 0.6), 0.4))
+            shade = N.v("ADD", RUBBER, N.v("SCALE", tuple(b - a for a, b in zip(RUBBER, STONE)), dark))
+            hue = N.new("ShaderNodeTexWhiteNoise", noise_dimensions="1D")  # old asphalt is browner, patches laid later bluer
+            N.feed(hue.inputs["W"], N.m("ADD", lane, 7.3))
+            shade = N.v("MULTIPLY", shade, N.v("ADD", BROWN, N.v("SCALE", tuple(b - a for a, b in zip(BROWN, TEAL)), N.m("MULTIPLY", hue.outputs["Value"], N.m("ADD", N.m("MULTIPLY", on, 0.7), 0.3)))))
+            gain = N.v("SCALE", shade, gain)
         tint(mat, N, p, gain)
+        if paint:
+            tear(mat, N, pos)
+
+
+STRIPES = 26.56, 1.2, 0.38, (9.8, 18.2)  # the big zebra (crossing.js): z of the first stripe, from stripe to stripe, half its width; from x to x
+RUBBER, STONE = (0.36, 0.38, 0.38), (1.35, 1.33, 1.3)
+BROWN, TEAL = (1.4, 1.0, 0.86), (0.72, 1.06, 1.06)
+
+
+def tear(mat, N, pos):
+    """The stripes of the zebra have lost their edges: chips of a few centimetres are gone, and the road shows."""
+    x, z = N.axis(pos, 0), N.m("MULTIPLY", N.axis(pos, 1), -1.0)
+    z0, period, half, (x0, x1) = STRIPES
+    v = N.m("ABSOLUTE", N.m("SUBTRACT", N.m("FLOORED_MODULO", N.m("SUBTRACT", z, z0 - period / 2), period), period / 2))
+    end = N.m("MINIMUM", N.m("SUBTRACT", x, x0), N.m("SUBTRACT", x1, x))
+    inside = N.m("MINIMUM", N.m("SUBTRACT", half, v), end)  # metres in from the edge
+    gone = N.m("ADD", N.m("MULTIPLY", N.ramp(N.noise(pos, 11.0, 4.0), 0.38, 0.68, 0.0, 1.0), 0.038), N.m("MULTIPLY", N.ramp(N.noise(pos, 45.0, 2.0), 0.4, 0.65, 0.0, 1.0), 0.016))
+    here = N.m("GREATER_THAN", end, -0.05)  # another zebra lies elsewhere
+    keep = N.m("MAXIMUM", N.ramp(N.m("SUBTRACT", inside, gone), 0.0, 0.006, 0.0, 1.0), N.m("SUBTRACT", 1.0, here))
+    out = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeOutputMaterial" and n.is_active_output)
+    mix = N.new("ShaderNodeMixShader")
+    N.feed(mix.inputs[0], keep)
+    N.feed(mix.inputs[1], N.new("ShaderNodeBsdfTransparent").outputs[0])
+    N.feed(mix.inputs[2], out.inputs["Surface"].links[0].from_socket)
+    N.feed(out.inputs["Surface"], mix.outputs[0])
 
 
 PAINT_DIRT = (0.74, 0.78, 1.05)
@@ -659,7 +701,7 @@ def umbrella_cloth():
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", N.ramp(pull, 0.5, 0.72), m("MULTIPLY", open_, 0.3))))
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", m("POWER", seam.outputs["Fac"], 4.0), 0.55)))
         if clear:  # an even film: no soaked patches, only the pull of the folds and the rib under it
-            rib = N.ramp(seam.outputs["Fac"], 0.5, 0.72)
+            rib = N.ramp(seam.outputs["Fac"], 0.80, 0.93)
             fold = N.ramp(pull, 0.35, 0.7)
             shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.96, 1.04), m("SUBTRACT", 1.0, m("MULTIPLY", rib, 0.93)))
         if not red:
@@ -682,8 +724,8 @@ def umbrella_cloth():
             out, lk = setup_scene.surface_link(mat)
             nt = mat.node_tree
             mix, tr = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfTransparent")
-            tr.inputs[0].default_value = (0.8, 0.86, 0.86, 1)
-            nt.links.new(m("MAXIMUM", m("ADD", 0.3, m("MULTIPLY", fold, 0.2)), rib), mix.inputs[0])
+            tr.inputs[0].default_value = (0.88, 0.93, 0.93, 1)
+            nt.links.new(m("MAXIMUM", m("ADD", 0.11, m("MULTIPLY", fold, 0.14)), m("MULTIPLY", rib, 0.85)), mix.inputs[0])
             src = lk.from_socket
             nt.links.new(tr.outputs[0], mix.inputs[1])
             nt.links.new(src, mix.inputs[2])
