@@ -33,8 +33,8 @@ still shows the world as it was on December 16, without the walk.
 | [`docs/`](docs) | The log of scores, and design notes |
 | [`archive/`](archive) | Every earlier version, with a page that says what each one was |
 
-Two old things are still at the top because current work uses them: [`rebuild/`](rebuild), an earlier flat version whose sound
-goes into the film, and `render_first10s.py`, which a build step still copies.
+`src/living/`, `sandbox/` and `tools/` each have a README that says what is in them. One earlier version is still at the top,
+[`rebuild/`](rebuild), because the film uses its sound.
 
 ## Change something
 
