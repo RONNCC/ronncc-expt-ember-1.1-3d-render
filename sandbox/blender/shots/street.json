@@ -1,2 +1,4 @@
-{"exposure": 4.0, "fog": null, "atmosphere": {"mist": {}},
- "streetLights": {"gain": 2.4, "sky": 1.2, "soft": 0.7, "shine": 0.05, "headlamp": 130}}
+{"exposure": 4.0, "fog": null,
+ "atmosphere": {"mist": {}, "glow": {"threshold": 0.35, "size": 7, "mix": -0.72}},
+ "lens": {"filter": 1.8},
+ "streetLights": {"gain": 2.4, "sky": 0.5, "soft": 0.7, "shine": 0.05, "headlamp": 130}}

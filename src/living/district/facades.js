@@ -344,6 +344,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (let k = 0; k < n; k++) { const pts = [], N = Math.max(4, Math.round(len / 0.9)), off = r() * 0.12, q = between(0.5, 1.4); for (let i = 0; i <= N; i++) pts.push([-len / 2 + (len * i) / N, y + off - Math.abs(Math.sin((i / N) * Math.PI * Math.round(len / 3))) * sag * q, 0.05 + k * 0.012]); tube(M.prop, pts, 0.007 + r() * 0.006, 3, C('#0f1011')); }
   }
 
+  // ---------- what shines on the street ----------
+  // Every lit shop front (kind 0), light-box board (1) and hanging sign (2) as a flat list, 11 numbers each: x, y, z, normal x, z,
+  // width, height, colour r, g, b (linear), kind. The film rig (sandbox/living/look_lights.py) makes lamps of them; the walking view may.
+  const shining = [];
+  let site = { x: 0, z: 0, nx: 0, nz: 1 };
+  const shine = (kind, u, y, d, w, h, [a, b, c]) => { const { x, z, nx, nz } = site; shining.push(x + u * nz + d * nx, y, z - u * nx + d * nz, nx, nz, w, h, a, b, c, kind); };
+
   // ---------- signs ----------
   function boxSign(rect, u, y, d, w, h, t, mat = M.sign) { // a box with the picture on its front
     box(M.metal, u, y, d, w, h, t, C('#2a2a28'), { ch: 0.02, back: true });
@@ -364,6 +371,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (const s of [-1, 1]) tube(M.metal, [[u, y + h / 2 + 0.05, d1 - 0.1], [u + s * 0.95, y + h / 2 + 0.45, 0.02]], 0.006, 3, st);
     if (D > 1) { box(M.metal, u + 0.2, y - h * 0.3, 0.09, 0.2, 0.3, 0.16, C('#6a6c66'), { ch: 0.01 }); tube(M.prop, [[u + 0.2, y - h * 0.3 - 0.15, 0.1], [u + 0.15, y - h * 0.3 - 0.35, 0.16], [u + 0.05, y - h * 0.3 - 0.2, 0.3], [u, y - h * 0.25, d0]], 0.01, 4, C('#101010')); }
     streak(u, y - h / 2, 0.5, 1.6, C('#3a1c0c'));
+    if (D > 0) shine(2, u, y, (d0 + d1) / 2, w, h, C(neon ? col : BLADES[i][3]));
   }
 
   // ---------- awnings ----------
@@ -419,6 +427,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const u = (u0 + u1) / 2, w = u1 - u0, F = 0.16, trade = board < 0 ? 'shut' : BOARDS[board][4], dep = Math.min(near, D > 1 ? 3.2 : 2), d1 = -dep, H = top - 0.02, detail = D;
     const cool = trade === 'pharmacy' || trade === 'hardware' || (trade === 'paper' && r() < 0.5), lampC = cool ? TUBE : trade === 'food' ? DAYL : WARM;
     if (trade === 'shut') { quad(M.stone, [u0, F, -0.3], [u1, F, -0.3], [u1, F, 0.02], [u0, F, 0.02], st.trim); shutter(u, w, F, H, -0.12, true); return; }
+    shine(0, u, (F + H) / 2, 0.02, w, H - F, lampC);
     if (D < 1) { quad(M.room, [u0, F, 0.01], [u1, F, 0.01], [u1, H, 0.01], [u0, H, 0.01], null, { cols: [[0.06, 0.04, 0.02], [0.06, 0.04, 0.02], lampC.map((v) => v * 0.3), lampC.map((v) => v * 0.3)] }); return; }
     const pw = cool ? 0.5 : 0.55, L = [[u - w * 0.22, H - 0.2, -dep * 0.33, lampC, pw], [u + w * 0.2, H - 0.2, -dep * 0.72, lampC, pw * 0.8]];
     if (!cool) L.push([u, H - 0.55, 0.25, WARM, 0.2]);
@@ -488,7 +497,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       shells.push([Math.min(o.x - hx, o.x - hx + o.nx * deep), Math.max(o.x + hx, o.x + hx + o.nx * deep), Math.min(o.z - hz, o.z - hz + o.nz * deep), Math.max(o.z + hz, o.z + hz + o.nz * deep)]); }
     const { x, z, nx, nz, len, h, ground = 'plain', blank = false, blade = null } = o;
     const pos = Math.round(x * 8) * 73856093 ^ Math.round(z * 8) * 19349663 ^ Math.round(nx * 2 + nz) * 83492791;
-    r = rngOf(seed ^ pos ^ 0x51ab); D = o.detail ?? 2; W.frame({ x, z, nx, nz }); W.region(o.region || 'a');
+    r = rngOf(seed ^ pos ^ 0x51ab); D = o.detail ?? 2; W.frame(site = { x, z, nx, nz }); W.region(o.region || 'a');
     const full = D, kind = o.wall || pick(['render', 'render', 'paint', 'tile', 'tile', 'brick']), tint = jit(o.tint || pick(WALLS[kind]), 0.12).map((v) => v * 0.6), wall = M.wall[kind];
     const trim = kind === 'brick' ? jit('#a8a294', 0.1) : tint.map((v) => v * 0.82 + 0.02);
     const st = { tint, trim, hood: r() < 0.6, solidRail: r() < 0.4, sash: jit(pick(['#5a6a5e', '#8c8f88', '#2f5a4a', '#6a3a2a', '#3c4a5a']), 0.15) };
@@ -556,6 +565,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       const q = bi < 0 ? order[(i + 5) % 12] : bi, lit = r() < 0.55 && bi >= 0;
       if (D < 1) { u += w; continue; }
       boxSign(RECT.board(q), c, 3.2, 0.14, b - a, 0.62, 0.22, lit ? M.sign : M.paint);
+      if (lit) shine(1, c, 3.2, 0.3, b - a, 0.62, C(BOARDS[q][2]).map((v, k) => v * 0.8 + C(BOARDS[q][3])[k] * 0.2));
       if (!lit && D > 1) for (const s of [-0.28, 0.28]) { const x = c + (b - a) * s; tube(M.metal, [[x, 3.5, 0.12], [x, 3.72, 0.35], [x, 3.68, 0.62]], 0.012, 4, C('#2a2a28')); lathe(M.metal, x, 3.58, 0.64, [[0.085, 0], [0.05, 0.08], [0.02, 0.11]], 8, C('#23382e')); lathe(M.lamp, x, 3.585, 0.64, [[0.001, -0.015], [0.05, 0]], 8, [1, 0.75, 0.42]); }
       const cover = r(); if (cover < 0.62) { const pal = pick([['#2c5a44', '#a8a288'], ['#6e261c', '#a89c80'], ['#34485e', '#a09c8c'], ['#7a5a28', '#b0a482']]); clothAwning(c, 2.92, b - a + 0.1, between(0.95, 1.3), between(0.3, 0.48), C(pal[0]), C(pal[1])); }
       else if (cover < 0.8) { const col = jit(pick(['#5c6e66', '#7a5240']), 0.2), aw = b - a, m = Math.round(aw / (D > 1 ? 0.045 : 0.12)); sheet(M.cloth, m, 1, (s, t) => [a + aw * s, 2.9 - 0.3 * (1 - t) + Math.sin(s * m * Math.PI * 0.5) * 0.02, 0.05 + 1.15 * (1 - t)], (s, t) => { const f = 0.7 + 0.2 * t + 0.15 * Math.sin(s * 31); return [col[0] * f, col[1] * f, col[2] * f]; }); for (const s of [0.1, 0.5, 0.9]) tube(M.metal, [[a + aw * s, 2.9, 0.03], [a + aw * s, 2.57, 1.18], [a + aw * s, 2.2, 0.03]], 0.014, 4, C('#3a3a36')); }
@@ -587,11 +597,12 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     if (r() < 0.6) { const v = h + 1.9, a = -w * 0.35, b = w * 0.1, e = d * 0.4; for (const x of [a, b]) tube(M.metal, [[x, h, e], [x, v + 0.1, e]], 0.025, 4, C('#7a7c78')); tube(M.prop, [[a, v, e], [b, v, e]], 0.008, 3, C('#b0b0a8')); let x = a + 0.4; while (x < b - 0.4) x += garment(x, v, e, 1) + 0.12; }
   }
   // the kit's parts, for places that build their own fronts: call at(...) first, then any part in wall coordinates (u, y, d)
-  const at = (x, z, nx, nz, { detail = 2, region = 'a', salt = 0 } = {}) => { W.frame({ x, z, nx, nz }); W.region(region); D = detail; r = rngOf(seed ^ Math.round(x * 97) ^ Math.round(z * 131) ^ salt); };
+  const at = (x, z, nx, nz, { detail = 2, region = 'a', salt = 0 } = {}) => { W.frame(site = { x, z, nx, nz }); W.region(region); D = detail; r = rngOf(seed ^ Math.round(x * 97) ^ Math.round(z * 131) ^ salt); };
   return { front, roof, at, projecting, clothAwning, aircon, plant, balcony, shutter, poster, laundry, pipe, streak, boxSign, materials: M, BOARDS, BLADES, RECT, C, flush: (p, n) => {
     const before = new Set(p.children), r = W.flush(p, n);
     for (const c of p.children) if (!before.has(c)) c.userData.passThrough = true;
     p.userData.shells = [...(p.userData.shells ?? []), ...shells.splice(0)];
+    p.userData.glows = [...(p.userData.glows ?? []), ...shining.splice(0)].map((v) => +v.toFixed(3));
     return r;
   } };
 }

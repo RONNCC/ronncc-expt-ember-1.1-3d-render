@@ -16,11 +16,12 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-SODIUM, TUNGSTEN = (1.0, 0.64, 0.33), (1.0, 0.70, 0.40)
+SODIUM, TUNGSTEN = (1.0, 0.52, 0.19), (1.0, 0.60, 0.28)  # about 2300 K and 2900 K
 # pattern (material name, any case)            kind       reach  power  colour      notes
 #   globe  hanging lamp: a wide soft spot, power in watts (a bulb under 10 cm gets 8 % of it)
 #   panel  lit shop front: area light facing the street
 #   sign   box, blade or neon sign: glow all round                   lens   traffic signal: small coloured glow
+#   front  lit shop, board (light box) or hanging sign from the street-front kit, which lists them itself ("glows", facades.js)
 #   none   glows to the eye only (its light is too weak, or comes from another row)
 #   reach = metres of glowing surface joined into one light; colour None = the material's own (texture included)
 SOURCES = [
@@ -50,7 +51,7 @@ VEHICLES = ("traffic.car*", "traffic.taxi*", "traffic.van*", "traffic.bus*", "tr
 TRAMS = ("traffic.tram*",)
 HEADLAMPS, TAILLAMPS = ("*headlamp*", "*headlight*", "*headlens*"), ("*taillamp*", "*taillight*", "*brake*")
 # Stand-ins for light that the live view paints on the ground; real light and shadow replace them.
-FAKES = ("lamp.pool*", "ped_shadow*", "*headlight.pool*", "*headlamp.pool*", "*blobshadow*")
+FAKES = ("lamp.pool*", "lamp.halo*", "ped_shadow*", "*headlight.pool*", "*headlamp.pool*", "*blobshadow*")
 # Cloth, paint and skin that glow a little so that they are not black under the page's lights.
 FLOORS = ("ped_*", "colormap*", "veh*paint*", "veh*body*")
 
@@ -58,6 +59,10 @@ RIG = {
     "cap": 40, "cars": 7, "gain": 1.6, "headlamp": 220.0, "tail": 7.0,
     "sky": 0.8, "skyTint": [0.55, 1.0, 1.25], "occlusion": 1.6, "occlusionDistance": 2.2, "occlusionSamples": 3,
     "moon": 0.35, "clamp": 1.5, "share": 0.95, "soft": 0.75, "shine": 0.15, "minimum": 0.004, "needed": 0.3,
+    # shop fronts, light boxes and hanging signs: watts each (before gain); how many get a real lamp with shadows (the
+    # others only the noise-free share). "high": the sky light left above the street (its tint from 4 m up to 14 m)
+    "front": 20.0, "board": 8.0, "blade": 9.0, "spill": 0.6, "hardFronts": 9, "high": [0.30, 0.42, 0.62],
+    "globe": 1.5, "halo": 0.45, "haloR": [1.6, 0.07],  # glow of a lamp globe itself; glow of the wet air round it (rain_fall.py)
     "real": True,  # False: only the noise-free share ("soft"), for a shot lit by its own few "warmLamps"
 }
 
@@ -174,6 +179,30 @@ def sources(scene):
     return out
 
 
+def fronts(scene, rig):
+    """What the street-front kit says is lit: x, y, z, normal x, z, width, height, r, g, b, kind (three.js axes)."""
+    out, seen = [], set()
+    for ob in scene.objects:
+        g = ob.get("glows")
+        if g is None:
+            continue
+        for x, y, z, nx, nz, w, h, r, gr, b, kind in np.array(g, float).reshape(-1, 11):
+            key = (round(x, 1), round(y, 1), round(z, 1), kind)
+            if key in seen:
+                continue
+            seen.add(key)
+            kind = ("front", "board", "blade")[int(kind)]
+            # what shines on the street is purer than the lit picture itself: push the colour away from grey
+            col = np.array([r, gr, b]) / max(r, gr, b, 1e-6)
+            col = np.clip(col ** (1.15 if kind == "front" else 1.4), 0.02, 1)
+            n = np.array([nx, -nz, 0.0])
+            at = np.array([x, -z, y]) + n * (0.12 if kind == "front" else 0.0)
+            out.append({"kind": kind, "tint": tuple(float(v) for v in col), "at": at, "normal": None if kind == "blade" else n,
+                        "size": np.array([w * abs(nz) + 0.05, w * abs(nx) + 0.05, h]), "wide": w, "watts": rig["gain"] * rig[kind] * (w / 2.8 if kind != "blade" else 1.0),
+                        "mat": None, "name": "fk." + kind, "area": w * h})
+    return out
+
+
 class Eye:
     """What the camera sees over the shot: hit points of a coarse grid of rays."""
 
@@ -224,8 +253,7 @@ class Eye:
             self.see[mat.name] = p is None or (not p.inputs["Alpha"].is_linked and p.inputs["Alpha"].default_value < 0.7)
         return bool(mat) and self.see[mat.name]
 
-    def rank(self, s):
-        """Light that a source gives to what is seen (mean over the points), 0 when it is walled off from all of it."""
+    def arriving(self, s):
         P, N = self.P, self.N
         at = s["at"] + (s["normal"] * 0.4 if s["normal"] is not None else np.zeros(3))
         L = at - P
@@ -233,7 +261,17 @@ class Eye:
         k = np.maximum((L * N).sum(axis=1) / np.sqrt(d2), 0.0)
         if s["normal"] is not None:
             k = k * np.maximum(-(L @ s["normal"]) / np.sqrt(d2), 0.0)
-        e = k / d2 * s["watts"] * float(np.dot(s["tint"], (0.3, 0.6, 0.1)))
+        return at, k / d2 * s["watts"] * float(np.dot(s["tint"], (0.3, 0.6, 0.1)))
+
+    def reach(self, s):
+        """Light that a source would give to what is seen if nothing stood between: mean and strongest."""
+        e = self.arriving(s)[1]
+        return float(e.mean()) * 10, float(e.max())
+
+    def rank(self, s):
+        """Light that a source gives to what is seen (mean over the points), 0 when it is walled off from all of it."""
+        P, N = self.P, self.N
+        at, e = self.arriving(s)
         best = np.argsort(-e)[:8]
         if e[best[0]] <= 0:
             return 0.0
@@ -354,55 +392,122 @@ def sky_light(rig):
         tint = g.nodes.new("ShaderNodeVectorMath")
         tint.operation = "MULTIPLY"
         g.links.new(em.inputs["Color"].links[0].from_socket, tint.inputs[0])
-        tint.inputs[1].default_value = [c * rig["sky"] for c in rig["skyTint"]]
+        # the street's own lamps no longer reach the upper floors: up there only the dark blue of the cloud is left
+        pos, z, up, mix = (g.nodes.new(k) for k in ("ShaderNodeNewGeometry", "ShaderNodeSeparateXYZ", "ShaderNodeMapRange", "ShaderNodeMix"))
+        g.links.new(pos.outputs["Position"], z.inputs[0])
+        up.interpolation_type = "SMOOTHSTEP"
+        up.inputs["From Min"].default_value, up.inputs["From Max"].default_value = 3.0, 13.0
+        g.links.new(z.outputs["Z"], up.inputs["Value"])
+        mix.data_type = "VECTOR"
+        g.links.new(up.outputs["Result"], mix.inputs[0])
+        mix.inputs[4].default_value = [c * rig["sky"] for c in rig["skyTint"]]
+        mix.inputs[5].default_value = [c * rig["sky"] * h for c, h in zip(rig["skyTint"], rig["high"])]
+        g.links.new(mix.outputs[1], tint.inputs[1])
         g.links.new(tint.outputs[0], em.inputs["Color"])
         n += 1
     return n
 
 
-def soft_part(lights, share):
+def light_grid(eye, lights, share, cell=0.55, floor=0.75, top=14.0, most=170):
+    """The noise-free share of every standing light, summed once on a grid of points over the street: how bright a surface
+    there is that faces east, west, north, south, up or down. As one picture (a tile per height, six rows for the six
+    facings) it costs a material the same few lookups for ten lamps or for a hundred."""
+    lo, hi = np.percentile(eye.P, 1, axis=0) - 3, np.percentile(eye.P, 99, axis=0) + 3
+    n = [int(min(max((hi[i] - lo[i]) / cell, 4), most)) for i in (0, 1)] + [int(top / floor) + 1]
+    size = np.array([(hi[0] - lo[0]) / (n[0] - 1), (hi[1] - lo[1]) / (n[1] - 1), floor])
+    org = np.array([lo[0], lo[1], 0.05])
+    ax = [(org[i] + size[i] * np.arange(n[i])).astype(np.float32) for i in range(3)]
+    Z, Y, X = np.meshgrid(ax[2], ax[1], ax[0], indexing="ij")
+    face = np.zeros((6, 3) + X.shape, np.float32)
+    for s in lights:
+        at = [float(v) for v in s["at"]]
+        L = [at[0] - X, at[1] - Y, at[2] - Z]
+        d2 = L[0] ** 2 + L[1] ** 2 + L[2] ** 2 + 1e-4
+        d = np.sqrt(d2)
+        soft = max(0.6, 0.35 * float(max(s["size"])))
+        k = s.get("share", share) * s["watts"] / (4 * math.pi ** 2) / (d2 + soft * soft) / d
+        if s["normal"] is not None:  # a flat panel shines forward: four times the light of a bare bulb, times the cosine
+            nn = s["normal"]
+            k = k * 4 * np.maximum(-(L[0] * nn[0] + L[1] * nn[1] + L[2] * nn[2]) / d, 0)
+        if s["kind"] in ("front", "board"):  # the lintel and the awning keep it off the floors above
+            k = k * np.clip(1.3 + 2.2 * L[2] / d, 0, 1)
+        elif s["kind"] == "globe":  # the shade does the same for a lamp
+            k = k * np.clip(0.1 + 2.0 * L[2] / d, 0, 1)
+        for i in range(3):
+            up = np.maximum(L[i], 0) * k
+            down = np.maximum(-L[i], 0) * k
+            for c in range(3):
+                face[2 * i, c] += up * s["tint"][c]
+                face[2 * i + 1, c] += down * s["tint"][c]
+    px = np.ones((6 * n[1], n[2] * n[0], 4), np.float32)
+    for f in range(6):
+        px[f * n[1]:(f + 1) * n[1], :, :3] = face[f].transpose(2, 1, 3, 0).reshape(n[1], n[2] * n[0], 3)
+    im = bpy.data.images.new("light.grid", n[2] * n[0], 6 * n[1], float_buffer=True, is_data=True)
+    im.pixels.foreach_set(px.ravel())
+    im.update()
+    im.pack()
+    return im, org, size, n
+
+
+def soft_part(eye, lights, share):
     """`share` of each standing light, worked out in the materials without shadows (as setup_scene does for three's point
     lights) and shut out of corners by the same occlusion: it stands for the light that wet walls and road pass on, and
     has no sampling noise, so a 4-sample frame stays readable. The lamps themselves keep the rest, with real shadows."""
+    if not lights:
+        return None
+    im, org, size, n = light_grid(eye, lights, share)
     for g in bpy.data.node_groups:
         em = next((x for x in g.nodes if x.type == "EMISSION"), None) if g.name.startswith("Ember3dHemi") else None
         gin = next((x for x in g.nodes if x.type == "GROUP_INPUT"), None)
         if em is None or gin is None:
             continue
 
+        def put(sock, v):
+            g.links.new(v, sock) if hasattr(v, "is_output") else setattr(sock, "default_value", v)
+
         def vm(op, *args):
-            n = g.nodes.new("ShaderNodeVectorMath")
-            n.operation = op
+            x = g.nodes.new("ShaderNodeVectorMath")
+            x.operation = op
             for i, v in enumerate(args):
-                sock = n.inputs["Scale"] if op == "SCALE" and i else n.inputs[i]
-                g.links.new(v, sock) if hasattr(v, "is_output") else setattr(sock, "default_value", v)
-            return n.outputs["Value" if op in ("DOT_PRODUCT", "LENGTH") else "Vector"]
+                put(x.inputs["Scale"] if op == "SCALE" and i else x.inputs[i], v)
+            return x.outputs[0]
 
         def m(op, *args):
-            n = g.nodes.new("ShaderNodeMath")
-            n.operation = op
+            x = g.nodes.new("ShaderNodeMath")
+            x.operation = op
             for i, v in enumerate(args):
-                g.links.new(v, n.inputs[i]) if hasattr(v, "is_output") else setattr(n.inputs[i], "default_value", v)
-            return n.outputs[0]
+                put(x.inputs[i], v)
+            return x.outputs[0]
+
+        def xyz(v):
+            x = g.nodes.new("ShaderNodeSeparateXYZ")
+            g.links.new(v, x.inputs[0])
+            return x.outputs
 
         geo = g.nodes.new("ShaderNodeNewGeometry")
+        P = xyz(vm("DIVIDE", vm("SUBTRACT", geo.outputs["Position"], tuple(map(float, org))), tuple(map(float, size))))
+        N, N2 = xyz(geo.outputs["Normal"]), xyz(vm("MULTIPLY", geo.outputs["Normal"], geo.outputs["Normal"]))
+        x, y, z = (m("MINIMUM", m("MAXIMUM", P[i], 0.0), n[i] - 1.001) for i in range(3))
+        tile = m("FLOOR", z)
+        part = m("SUBTRACT", z, tile)
+        u0 = m("DIVIDE", m("ADD", m("MULTIPLY", tile, float(n[0])), m("ADD", x, 0.5)), float(n[0] * n[2]))
+        u1 = m("ADD", u0, 1.0 / n[2])
         total = None
-        for s in lights:
-            to = vm("SUBTRACT", tuple(float(v) for v in s["at"]), geo.outputs["Position"])
-            d = m("MAXIMUM", vm("LENGTH", to), 0.01)
-            k = m("DIVIDE", m("MAXIMUM", vm("DOT_PRODUCT", geo.outputs["Normal"], to), 0.0), d)
-            power = s["watts"] / (4 * math.pi ** 2)
-            if s["normal"] is not None:  # a flat panel shines forward: four times the light of a bare bulb, times the cosine
-                k = m("MULTIPLY", k, m("DIVIDE", m("MAXIMUM", vm("DOT_PRODUCT", to, tuple(-float(v) for v in s["normal"])), 0.0), d))
-                power *= 4
-            elif s["kind"] == "globe":  # the shade keeps it off the upper floors
-                k = m("MULTIPLY", k, m("MINIMUM", m("MAXIMUM", m("ADD", m("DIVIDE", m("MULTIPLY", vm("DOT_PRODUCT", to, (0, 0, 1)), 2.0), d), 0.1), 0.0), 1.0))
-            soft = max(0.6, 0.35 * float(max(s["size"])))
-            k = m("DIVIDE", m("MULTIPLY", k, share * power), m("ADD", m("MULTIPLY", d, d), soft * soft))
-            one = vm("SCALE", s["tint"], k)
-            total = one if total is None else vm("ADD", total, one)
+        for i in range(3):
+            row = m("ADD", m("LESS_THAN", N[i], 0.0), 2.0 * i)
+            v = m("DIVIDE", m("ADD", m("MULTIPLY", row, float(n[1])), m("ADD", y, 0.5)), float(6 * n[1]))
+            for u, w in ((u0, m("SUBTRACT", 1.0, part)), (u1, part)):
+                at = g.nodes.new("ShaderNodeCombineXYZ")
+                g.links.new(u, at.inputs[0])
+                g.links.new(v, at.inputs[1])
+                t = g.nodes.new("ShaderNodeTexImage")
+                t.image, t.interpolation, t.extension = im, "Linear", "EXTEND"
+                g.links.new(at.outputs[0], t.inputs[0])
+                one = vm("SCALE", t.outputs[0], m("MULTIPLY", w, N2[i]))
+                total = one if total is None else vm("ADD", total, one)
         lit = vm("MULTIPLY", total, gin.outputs["Base Color"])
         g.links.new(vm("ADD", em.inputs["Color"].links[0].from_socket, lit), em.inputs["Color"])
+    return [len(lights), *n]
 
 
 def quiet_emitters():
@@ -421,6 +526,32 @@ def quiet_emitters():
                 ob.visible_shadow = ob.visible_glossy = False
             small += 1
     return small
+
+
+def lamp_glow(cfg, rig):
+    """A lamp globe is a small warm core, not a white disc, and the wet air round it glows faintly and in its colour."""
+    n = 0
+    for mat in bpy.data.materials:
+        if not any(r[1] == "globe" and fnmatch.fnmatchcase(mat.name.lower(), r[0]) for r in SOURCES) or principled(mat) is None:
+            continue
+        p = principled(mat)
+        for lk in list(p.inputs["Emission Color"].links):
+            mat.node_tree.links.remove(lk)
+        p.inputs["Emission Color"].default_value = (*SODIUM, 1)
+        p.inputs["Emission Strength"].default_value = rig["globe"]
+        n += 1
+    fall = (cfg.get("rain") or {}).get("fall")
+    if fall:  # read again by rain_fall.py for every frame
+        fall["halo"], fall["haloR"] = fall["halo"] * rig["halo"], rig["haloR"]
+    mat = bpy.data.materials.get("rain.halo")
+    for em in [x for x in mat.node_tree.nodes if x.type == "EMISSION"] if mat and mat.use_nodes else ():
+        src = em.inputs["Color"].links[0].from_socket if em.inputs["Color"].is_linked else None
+        if src:
+            t = mat.node_tree.nodes.new("ShaderNodeVectorMath")
+            t.operation, t.inputs[1].default_value = "MULTIPLY", (1.0, 0.74, 0.46)
+            mat.node_tree.links.new(src, t.inputs[0])
+            mat.node_tree.links.new(t.outputs[0], em.inputs["Color"])
+    return n
 
 
 def fakes(scene):
@@ -452,7 +583,25 @@ def floors():
             p.inputs["Emission Strength"].default_value = 0.0
 
 
+def lens(cfg, scene):
+    """What any real camera does, per shot: "lens": {"filter": px, "shutter": part of a frame}. Its depth of field comes with the camera
+    (shot file, "dof"), its bloom with "atmosphere": {"glow": ...}."""
+    k = cfg.get("lens") or {}
+    if "filter" in k:
+        scene.cycles.pixel_filter_type, scene.cycles.filter_width = "BLACKMAN_HARRIS", k["filter"]
+    if k.get("shutter"):
+        scene.render.use_motion_blur, scene.render.motion_blur_shutter = True, k["shutter"]
+        scene.cycles.motion_blur_position = "CENTER"
+    return k or None
+
+
 def apply(cfg, scene):
+    seen = lens(cfg, scene)
+    rep = rig_up(cfg, scene)
+    return {**(rep or {}), "lens": seen} if rep or seen else None
+
+
+def rig_up(cfg, scene):
     opts = cfg.get("streetLights")
     if opts is False:
         return None
@@ -464,7 +613,8 @@ def apply(cfg, scene):
     scene.frame_set(mid)
     bpy.context.view_layer.update()
     found = sources(scene)
-    if not found:
+    lit = fronts(scene, rig)
+    if not found and not lit:
         return None
     eye = Eye(scene, frames)
     if not eye.points or eye.own > 0.3 * eye.n:
@@ -491,6 +641,17 @@ def apply(cfg, scene):
     if not ranked or ranked[0][0] < rig["needed"]:  # e.g. the harbour: the street is there, but far behind the picture
         scene.frame_set(here)
         return None
+    # Shop fronts and signs: the ones that do most for the picture get a real lamp, the next ones the noise-free share only.
+    for s in lit:
+        s["score"], s["peak"] = eye.reach(s)
+        s["share"] = rig["spill"]
+    lit = sorted((s for s in lit if s["peak"] > 0.02), key=lambda s: -s["score"] - 0.2 * s["peak"])
+    hardest = rig["hardFronts"]
+    for i, s in enumerate(lit[:2 * hardest]):
+        if hardest and eye.rank(s) > rig["minimum"]:
+            del s["share"]
+            ranked.append((s["score"], 1000 + i, s))
+            hardest -= 1
     kinds = {}
     span = range(f0, f1 + 1)
     hard = 1 - rig["soft"] * 0.8
@@ -500,6 +661,10 @@ def apply(cfg, scene):
         if s["kind"] == "globe":
             ob = add_light(scene, name, "SPOT", s["watts"] * hard, s["tint"], facing(at, (0, 0, -1)), spot_size=math.radians(168), spot_blend=0.9,
                            shadow_soft_size=0.16, specular_factor=rig["shine"])
+        elif s["kind"] in ("front", "board"):  # leaves the shop outward and down: pavement, kerb, legs, the underside of the awning
+            n = Vector(s["normal"])
+            ob = add_light(scene, name, "AREA", s["watts"] * hard, s["tint"], facing(at + n * 0.1, n + Vector((0, 0, -0.45))), shape="RECTANGLE",
+                           size=float(s["wide"]) * 0.9, size_y=1.8 if s["kind"] == "front" else 0.5)
         elif s["kind"] == "panel":
             n = Vector(s["normal"])
             wide = float(max(s["size"][0], s["size"][1]))
@@ -510,7 +675,7 @@ def apply(cfg, scene):
                            shadow_soft_size=0.1 if s["kind"] == "lens" else min(max(float(max(s["size"])) * 0.3, 0.2), 0.9))
         if s["kind"] != "globe":
             ob.visible_glossy = False  # the glowing mesh itself is what the wet road mirrors
-        track = strength_track(s["mat"], span)
+        track = strength_track(s["mat"], span) if s["mat"] else None
         if track and max(track) > 0:
             for f, v in zip(span, track):
                 ob.data.energy = s["watts"] * v / max(track)
@@ -526,7 +691,7 @@ def apply(cfg, scene):
             ob.visible_shadow = False
     rep["sky"] = sky_light(rig)
     if rig["soft"]:
-        soft_part([s for _, _, s in ranked if s["kind"] != "lens"], rig["soft"])
+        rep["grid"] = soft_part(eye, [s for _, _, s in ranked if s["kind"] != "lens"] + [s for s in lit if "share" in s], rig["soft"])
     for ob in scene.objects:
         if ob.type == "LIGHT" and ob.data.type == "SUN":
             ob.data.energy *= rig["moon"]
@@ -544,6 +709,8 @@ def apply(cfg, scene):
         for ob in scene.objects:
             if ob.type == "LIGHT" and ob.name.startswith("light."):
                 ob.hide_render = True
+    rep["fronts"] = [len(lit), {k: sum(s["kind"] == k for s in lit) for k in ("front", "board", "blade")}]
+    rep["globes"] = lamp_glow(cfg, rig)
     rep["emitters"] = quiet_emitters()
     floors()
     scene.cycles.use_light_tree = True
