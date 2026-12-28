@@ -62,8 +62,9 @@ def main():
         png = os.path.join(d, 'labels.png')
         layer.save(png)
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', a.src, '-i', png, '-filter_complex',
-                        '[0:v][1:v]overlay=format=auto,format=yuv420p[v]', '-map', '[v]', '-map', '0:a?', '-c:a', 'copy',
-                        '-c:v', 'libx264', '-crf', '16', '-movflags', '+faststart', a.out], check=True)
+                        '[0:v]format=gbrp[p];[p][1:v]overlay=format=gbrp,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]',
+                        '-map', '[v]', '-map', '0:a?', '-c:a', 'copy', '-c:v', 'libx264', '-crf', '16', '-colorspace', 'bt709',
+                        '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', a.out], check=True)
 
 
 if __name__ == '__main__':
