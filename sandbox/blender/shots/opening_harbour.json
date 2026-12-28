@@ -5,8 +5,9 @@
   "mist": {
    "bankFrom": 500,
    "density": 0.00066,
+   "bank": 0.0058,
    "layers": [[540.0, 84.0, 28.0, 0.16], [990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]],
-   "shore": {"from": 420, "depth": 60, "height": 260, "patches": 0.35, "amount": 0.75, "color": [0.05, 0.075, 0.09]}
+   "shore": {"from": 428, "depth": 60, "height": 260, "patches": 0.45, "amount": 0.62, "color": [0.045, 0.068, 0.082]}
   },
   "city": {"windows": 0.8, "lamps": 0.7, "edges": 0.7},
   "clamp": 0.25,

@@ -553,7 +553,7 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     across = m("SUBTRACT", 1.0, N.ramp(m("ABSOLUTE", aside), 7.0, 17.0))
     amp = m("MULTIPLY", m("MULTIPLY", near, across), N.ramp(facets, 0.38, 0.66))
     sc = N.new("ShaderNodeVectorMath", operation="SCALE")
-    sc.inputs[0].default_value = (0.185, 0.18, 0.115)
+    sc.inputs[0].default_value = (0.14, 0.136, 0.088)
     N.feed(sc.inputs["Scale"], amp)
     return sc.outputs[0], a, h
 
