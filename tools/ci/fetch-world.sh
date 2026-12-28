@@ -1,0 +1,30 @@
+#!/bin/sh
+# Save the pictures and logs of the newest world-files run of a branch. Needs only `gh api` and python3.
+# Usage: tools/ci/fetch-world.sh [<branch>] [<out dir>]     Exit 0: saved. Exit 3: still going, or no run yet.
+set -eu
+branch=${1:-$(git rev-parse --abbrev-ref HEAD)}; out=${2:-out/world/$branch}
+repo=repos/RONNCC/ronncc-expt-ember-1.1-3d-render
+run=$(gh api -X GET "$repo/actions/workflows/world-files.yml/runs" -f branch="$branch" -f per_page=1 \
+  --jq '.workflow_runs[0] | select(.) | [.id, .status, .conclusion // "-", .head_sha[:7]] | @tsv')
+[ -n "$run" ] || { echo "no run for $branch yet"; exit 3; }
+echo "$run"
+[ "$(echo "$run" | cut -f2)" = completed ] || exit 3
+mkdir -p "$out"
+gh api "$repo/actions/runs/$(echo "$run" | cut -f1)/jobs?per_page=50" --jq '.jobs[] | [.id, .name] | @tsv' |
+while read -r id name; do
+  n=$(echo "$name" | tr -c 'a-z0-9\n' '-')
+  gh api "$repo/actions/jobs/$id/logs" | tr -d '\r' | sed 's/^[^ ]*Z //' > "$out/$n.log"
+  python3 -I - "$out" "$n" <<'P'
+import base64, re, sys
+out, n = sys.argv[1:]; p = f'{out}/{n}.log'; keep = []; name = None; buf = []
+for line in open(p, errors='replace'):
+    line = line.rstrip('\n')
+    if line.startswith('IMG-BEGIN '): name, buf = re.sub(r'[^\w.-]', '', line[10:]), []
+    elif line == 'IMG-END' and name: open(f'{out}/{n}{name}', 'wb').write(base64.b64decode(''.join(buf))); name = None
+    elif name: buf.append(line)
+    else: keep.append(line)
+open(p, 'w').write('\n'.join(keep))
+P
+  grep -E '^(ok|FAIL)|draws|PAGE|Error|PROBLEMS|ready in|MB$' "$out/$n.log" | head -60 || true
+done
+ls "$out"

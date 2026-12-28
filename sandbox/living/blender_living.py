@@ -640,4 +640,5 @@ def main():
     print("WROTE " + out, flush=True)
 
 
-main()
+if __name__ == "__main__":  # tools/world/blend.py takes parts of it
+    main()

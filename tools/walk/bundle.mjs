@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const esbuild = createRequire(import.meta.url)('esbuild');
 
@@ -11,16 +12,25 @@ const BASE = 'https://walk.invalid/'; // where the bundled files pretend to be; 
 const list = (d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js')).map((f) => `./${d}/${f}`);
 const modules = [...list('district'), ...list('actors'), './sim/tape.js', './skinned-peds.js'];
 const files = [...fs.readdirSync(path.join(ROOT, 'assets')).filter((f) => f.endsWith('.glb') && f !== 'ped-rogue.glb').map((f) => `assets/${f}`),
-  ...fs.readdirSync(path.join(ROOT, 'assets/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`), 'story/opening20.json'];
+  ...fs.readdirSync(path.join(ROOT, 'assets/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`), 'story/opening20.json',
+  ...['harbour', 'crossing', 'map', 'tram'].map((s) => `shots/opening_${s}.json`)];
+// The film's own 24 s, for the film cameras (fly-page.js): recorded here, ten samples a second.
+const TAPE = 'out/opening20', tape = await (async () => {
+  const sum = execFileSync(process.execPath, ['record.mjs', '--story', 'story/opening20.json', '--seconds', '24', '--out', 'out/bundle-film'], { cwd: ROOT }); if (!sum) throw new Error('no tape');
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'out/bundle-film.tape.json'))), bin = fs.readFileSync(path.join(ROOT, 'out/bundle-film.tape.bin')), row = bin.length / meta.frames, step = Math.round(meta.fps / 10);
+  const rows = []; for (let f = 0; f < meta.frames; f += step) rows.push(bin.subarray(f * row, (f + 1) * row));
+  return { json: JSON.stringify({ ...meta, fps: meta.fps / step, frames: rows.length }), bin: Buffer.concat(rows) };
+})();
 const MIME = { '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 const entry = `
 globalThis.__walkPage = true;
 const files = ${JSON.stringify(Object.fromEntries(files.map((f) => [f, `data:${MIME[path.extname(f)]};base64,${fs.readFileSync(path.join(ROOT, f)).toString('base64')}`])))};
-const find = (u) => files[String(u?.url ?? u).replace(${JSON.stringify(BASE)}, '').replace(/^\\.\\//, '').replace(/^.*\\/(?=(assets|story)\\/)/, '')]; // a page opened from disk asks for file:///.../assets/x
+files['${TAPE}.tape.json'] = 'data:application/json;base64,${Buffer.from(tape.json).toString('base64')}'; files['${TAPE}.tape.bin'] = 'data:application/octet-stream;base64,${tape.bin.toString('base64')}';
+const names = Object.keys(files), find = (u) => { const s = String(u?.url ?? u); return s.startsWith('data:') || s.startsWith('blob:') ? undefined : files[names.find((n) => s === n || s.endsWith('/' + n))]; }; // a Request has made the address a file:// one
 const bytes = (d) => Uint8Array.from(atob(d.slice(d.indexOf(',') + 1)), (c) => c.charCodeAt(0));
 const realFetch = globalThis.fetch.bind(globalThis);
-globalThis.fetch = async (u, o) => { const d = find(u); return d ? new Response(bytes(d), { headers: { 'Content-Type': d.slice(5, d.indexOf(';')) } }) : /^(data|blob):/.test(String(u?.url ?? u)) ? realFetch(u, o) : new Response('', { status: 404 }); };
+globalThis.fetch = async (u, o) => { const d = find(u); return d ? new Response(bytes(d), { headers: { 'Content-Type': d.slice(5, d.indexOf(';')) } }) : /^(data|blob):/.test(String(u?.url ?? u)) ? realFetch(u, o) : (globalThis.__missing = (globalThis.__missing ?? 0) + 1, new Response('', { status: 404 })); };
 const Face = globalThis.FontFace;
 globalThis.FontFace = class extends Face { constructor(n, src, d) { const m = /^url\\((.*)\\)$/.exec(src), f = m && find(m[1]); super(n, f ? bytes(f).buffer : src, d); } };
 globalThis.__modules = { ${modules.map((m) => `${JSON.stringify(m)}: () => import(${JSON.stringify(m)})`).join(', ')} };

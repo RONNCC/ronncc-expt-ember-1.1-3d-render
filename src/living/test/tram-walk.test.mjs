@@ -13,7 +13,7 @@ const pack = await loadPeople(new URL('../assets/people.glb', import.meta.url).p
 const { createView } = await import('../actors/traffic.js');
 const { dressTram } = await import('../actors/tram-walk.js');
 
-const count = (g) => { let n = 0, t = 0; g.traverse((o) => { if (o.isMesh || o.isPoints) { n++; if (o.geometry.index) t += o.geometry.index.count / 3; } }); return [n, Math.round(t)]; };
+const count = (g) => { let n = 0, t = 0; g.traverseVisible((o) => { if (o.isMesh || o.isPoints) { n++; if (o.geometry.index) t += o.geometry.index.count / 3; } }); return [n, Math.round(t)]; };
 
 test('the dressed tram', async () => {
   const view = createView(THREE, null, { actors: { tram0: { kind: 'tram' } } }), g = view.group.getObjectByName('traffic.tram0'), before = count(g);
@@ -27,6 +27,8 @@ test('the dressed tram', async () => {
   await dressTram(THREE, it, pack);
   const after = count(g); console.log('meshes, triangles', before, after);
   assert.ok(after[0] < before[0]); assert.ok(after[1] < 110000);
+  g.userData.filmTram(true); assert.deepEqual(count(g), before); assert.ok(g.getObjectByName('tram.windowRider')); // the film's camera inside gets the film's tram
+  g.userData.filmTram(false); assert.deepEqual(count(g), after);
   const people = g.getObjectByName('tram.people.solid'), box = people.geometry.computeBoundingBox() ?? people.geometry.boundingBox;
   for (const v of people.geometry.attributes.position.array) assert.ok(Number.isFinite(v));
   console.log(box);
