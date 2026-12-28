@@ -9,7 +9,7 @@ import bpy
 import look
 import setup_scene
 
-ROOM, LAMP, SIGN = 0.80, 1.9, 0.62  # brightness of rooms, bare lamps and lit boards beside the live view
+ROOM, LAMP, SIGN = 1.0, 1.9, 0.62  # brightness of rooms, bare lamps and lit boards beside the live view
 
 
 class N:
@@ -252,6 +252,8 @@ def glow(mat, gain, dirt, shade=False):
         if shade:
             ao = n.new("ShaderNodeAmbientOcclusion", samples=3)
             ao.inputs["Distance"].default_value = 0.42
+            runs = n.noise(1.0, 4.0, 0.7, n.at(9.0, 9.0, 1.2))
+            k = n.m("MULTIPLY", k, n.ramp(runs, 0.5, 0.75, 1.0, 0.55))
             k = n.m("MULTIPLY", k, n.m("ADD", 0.12, n.m("MULTIPLY", n.m("POWER", ao.outputs["AO"], 1.5), 1.05)))
         n.put(e.inputs["Color"], n.gain(src, k))
         e.inputs["Strength"].default_value *= gain

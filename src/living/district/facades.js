@@ -139,6 +139,7 @@ function drawWall(kind) {
 
 const WALLS = { render: ['#b9a98a', '#a7a392', '#8f9a8c', '#c0b49c', '#93897a'], tile: ['#8fa39a', '#b8b49e', '#8a9698', '#a58f84'], brick: ['#94705e', '#866656', '#9a8270'], paint: ['#7f9a88', '#b09282', '#8c9ca0', '#b8a880'] };
 const ROOM_WALL = ['#c9d6c4', '#d9cfae', '#b9ccd0', '#d8b8a2', '#a9c2a8', '#e2ddcf'];
+const SILKS = ['#7a2c32', '#345470', '#a88c50', '#54405e', '#3a6050', '#b0a898', '#96606a'];
 const CLOTHS = ['#7e3a34', '#465f74', '#b0aa9a', '#56684f', '#9a7c48', '#665062', '#c0bcb0', '#2f3a4c', '#94706c', '#6e6e68'];
 
 export function facadeKit(THREE, { seed = 1723 } = {}) {
@@ -394,12 +395,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // ---------- awnings ----------
   function clothAwning(u, y, w, out, drop, a, b) { // striped canvas over a pipe frame: sags between the ribs, scalloped edge
     const ribs = Math.max(2, Math.round(w / 1.15)), n = Math.max(8, Math.round(w / 0.19)), grime = r() * 9;
-    const sag = (s, t) => Math.sin(Math.PI * ((s * ribs) % 1)) * 0.055 * Math.sin(Math.PI * Math.min(1, t * 1.1));
+    // the cloth hangs in a belly between the ribs, deeper where water has stood in it, and droops at the free edge
+    const belly = Array.from({ length: ribs + 1 }, () => between(0.045, 0.12)), sag = (s, t) => { const q = Math.min(ribs - 1, Math.floor(s * ribs)), f = Math.sin(Math.PI * (s * ribs - q)); return f * belly[q] * (Math.sin(Math.PI * Math.min(1, t * 0.95)) + 0.35 * t) + 0.008 * Math.sin(s * 61 + grime) * t; };
     for (let k = 0; k < n; k++) { // one strip per stripe, each with its scallop, so the colours change on a clean edge
       const c = k % 2 ? a : b, S0 = (s) => (k + s) / n;
       sheet(M.cloth, D > 1 ? 2 : 1, D > 1 ? 5 : 1, (s, t) => { const q = S0(s); return [u - w / 2 + w * q, y - drop * (1 - t) - sag(q, 1 - t), 0.05 + out * (1 - t)]; },
         (s, t) => { const f = 0.7 + 0.2 * Math.sin(S0(s) * 23 + grime) * Math.sin((1 - t) * 5 + grime) - 0.25 * (1 - t); return [c[0] * f, c[1] * f, c[2] * f]; });
-      sheet(M.cloth, D > 1 ? 4 : 1, 1, (s, t) => { const q = S0(s); return [u - w / 2 + w * q, y - drop - sag(q, 1) - (1 - t) * (0.12 + 0.06 * Math.sin(Math.PI * s)), 0.05 + out + 0.015 * Math.sin(q * 60) * (1 - t)]; }, c.map((v) => v * 0.72));
+      sheet(M.cloth, D > 1 ? 4 : 1, 1, (s, t) => { const q = S0(s); return [u - w / 2 + w * q, y - drop - sag(q, 1) - (1 - t) * (0.12 + 0.06 * Math.sin(Math.PI * s) + 0.02 * Math.sin(k * 7.3 + grime)), 0.05 + out + (0.03 * Math.sin(q * 31 + grime) + 0.012 * Math.sin(q * 83)) * (1 - t)]; }, c.map((v) => v * 0.72));
     }
     const fr = C('#55524a'); tube(M.metal, [[u - w / 2, y - drop - 0.01, out + 0.03], [u + w / 2, y - drop - 0.01, out + 0.03]], 0.018, 5, fr);
     for (let k = 0; k <= ribs; k++) { const x = u - w / 2 + (w * k) / ribs; tube(M.metal, [[x, y - 0.02, 0.03], [x, y - drop - 0.015, out + 0.03], [x, y - drop - 0.35, 0.03]], 0.013, 4, fr); }
@@ -423,13 +425,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     if (D < 1) { quad(M.room, [u0, F, 0.01], [u1, F, 0.01], [u1, H, 0.01], [u0, H, 0.01], null, { cols: [[0.06, 0.04, 0.02], [0.06, 0.04, 0.02], lampC.map((v) => v * 0.3), lampC.map((v) => v * 0.3)] }); return; }
     const pw = cool ? 0.72 : 0.8, L = [[u - w * 0.18, H - 0.24, -dep * 0.3, lampC, pw], [u + w * 0.14, H - 0.24, -dep * 0.74, lampC, pw * 0.62]];
     if (!cool) L.push([u, H - 0.55, 0.25, WARM, 0.2]);
-    const sh = lightOf(L, lampC.map((v) => v * 0.022)), wood = cool ? [0.62, 0.66, 0.62] : [0.5, 0.36, 0.26], tiled = trade === 'food' || trade === 'barber' || cool;
+    const flat0 = lightOf(L, lampC.map((v) => v * 0.02)) , // lamplight falls away into the corners and towards the floor
+      sh = (a, y, d, p, m, e) => { const l = flat0(a, y, d, p, m, e), k = Math.min(1.25, Math.max(l[0], l[1])), q = (0.32 + 0.62 * k) * (0.62 + 0.38 * Math.min(1, Math.max(0, (y - F) / 1.5))); return [l[0] * q, l[1] * q, l[2] * q * 0.96]; }, wood = cool ? [0.62, 0.66, 0.62] : [0.5, 0.36, 0.26], tiled = trade === 'food' || trade === 'barber' || cool;
     const wallC = C(cool ? pick(['#a8b8ac', '#b4b4a0', '#94aca8']) : pick(['#a89468', '#8a9678', '#a07c5c', '#7c8a7a']));
     roomShell(u0, u1, F, H, 0, d1, wallC, C('#8a7a68'), C('#c6c0b0'), sh, D > 1 ? 7 : 2);
     if (D > 1) { // printed tile floor, tiled dado, brown line of grease and hands above it
       const nu = Math.max(1, Math.round(w / 1.2)), nd = Math.max(1, Math.round(dep / 1.2)), ft = Q.g('floorTile', cool ? 1 : 0);
       for (let i = 0; i < nu; i++) for (let j = 0; j < nd; j++) { const a = u0 + (w * i) / nu, b = a + w / nu, e = (-dep * j) / nd, f = e - dep / nd; quad(M.room, [a, F + 0.003, e], [b, F + 0.003, e], [b, F + 0.003, f], [a, F + 0.003, f], [0.9, 0.9, 0.9], { sh, uv: ft, div: [3, 3] }); }
-      if (tiled) { const top = 1.5, n = Math.max(1, Math.round(dep / 0.9)), wt = Q.g('wallTile'); for (let j = 0; j < n; j++) for (const q of [0, 1]) { const e = (-dep * j) / n, f = e - dep / n, y0 = F + (q * (top - F)) / 2, y1 = y0 + (top - F) / 2, o = { sh, uv: wt, div: [2, 2] }, c = q ? [1, 1, 1] : [0.8, 0.78, 0.72]; quad(M.room, [u0 + 0.006, y0, e], [u0 + 0.006, y0, f], [u0 + 0.006, y1, f], [u0 + 0.006, y1, e], c, o); quad(M.room, [u1 - 0.006, y0, f], [u1 - 0.006, y0, e], [u1 - 0.006, y1, e], [u1 - 0.006, y1, f], c, o); } }
+      if (tiled) { const top = 1.5, n = Math.max(1, Math.round(dep / 0.9)), wt = Q.g('wallTile'); for (let j = 0; j < n; j++) for (const q of [0, 1]) { const e = (-dep * j) / n, f = e - dep / n, y0 = F + (q * (top - F)) / 2, y1 = y0 + (top - F) / 2, o = { sh, uv: wt, div: [2, 2] }, c = q ? [0.72, 0.7, 0.6] : [0.5, 0.47, 0.38]; quad(M.room, [u0 + 0.006, y0, e], [u0 + 0.006, y0, f], [u0 + 0.006, y1, f], [u0 + 0.006, y1, e], c, o); quad(M.room, [u1 - 0.006, y0, f], [u1 - 0.006, y0, e], [u1 - 0.006, y1, e], [u1 - 0.006, y1, f], c, o); } }
     }
     for (const l of L.slice(0, 2)) { if (cool || trade === 'food' || trade === 'barber') Q.fluorescent(l[0], H, l[2], Math.min(1.15, w * 0.5), cool ? [0.9, 1.1, 1.02] : [1.1, 1.02, 0.86]); else pend(l[0], H - 0.55, l[2], pick([[0.3, 0.03, 0.015], [0.03, 0.12, 0.07]]), H); }
     if (D > 1) { const x = u + w * 0.3; tube(M.room, [[x, H, -dep * 0.5], [x, H - 0.3, -dep * 0.5]], 0.012, 5, C('#c8c8b8'), sh); lathe(M.room, x, H - 0.42, -dep * 0.5, [[0.03, 0], [0.09, 0.03], [0.09, 0.09], [0.02, 0.13]], 10, C('#d8d8c8'), sh); for (let k = 0; k < 3; k++) box(M.room, x + Math.cos(k * 2.094) * 0.32, H - 0.37, -dep * 0.5 + Math.sin(k * 2.094) * 0.32, 0.46, 0.008, 0.11, C('#a8a894'), { sh, ry: -k * 2.094 }); // ceiling fan
@@ -440,8 +443,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       const nx = Math.max(4, Math.round((w - 0.4) / 0.24)), ny = 6; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = u0 + 0.2 + ((w - 0.4) * (i + 0.5)) / nx, y = 0.55 + j * 0.2, c = jit('#a87850', 0.22); box(M.room, x, y, back, (w - 0.4) / nx - 0.014, 0.186, 0.06, c, { sh, uv: Q.g('wood') }); if (D > 1) { box(M.room, x, y - 0.05, back + 0.045, 0.05, 0.014, 0.03, C('#d8b060'), { sh }); quad(M.room, [x - 0.04, y, back + 0.033], [x + 0.04, y, back + 0.033], [x + 0.04, y + 0.07, back + 0.033], [x - 0.04, y + 0.07, back + 0.033], [0.9, 0.85, 0.75], { sh, uv: Q.g('ticket', 5) }); } }
       Q.shelfWall(u0 + 0.2, u1 - 0.2, back, sh, 'herbs', wood, 2, 1.8, 0.45);
     } else if (trade === 'cloth') { // bolts of cloth standing and lying
-      for (let k = 0; k < 4; k++) { box(M.room, u, 0.5 + k * 0.55, back, w - 0.3, 0.03, 0.4, wood, { sh, uv: Q.g('wood') }); let x = u0 + 0.22; while (x < u1 - 0.22) { const R = between(0.05, 0.085), y = 0.52 + k * 0.55, n = 1 + Math.floor(r() * 3), uv = Q.g('cloth'), us = Q.under(sh, y, y + 0.55); for (let j = 0; j < n && (j + 1) * R * 1.7 < 0.5; j++) { const v = y + R + j * R * 1.7, c = jit(pick(PALS.cloth), 0.3).map((q) => q * 1.5 + 0.02); Q.loftRoll ? 0 : box(M.room, x, v, back + 0.04, R * 1.9, R * 1.55, 0.4, c, { sh: us, uv, ch: R * 0.5 }); box(M.room, x, v, back + 0.245, R * 0.7, R * 0.4, 0.012, C('#b89a68'), { sh: us }); } x += R * 2 + 0.01; } }
-      for (let k = 0; k < 5; k++) { const x = u0 + 0.3 + ((w - 0.6) * k) / 4, c = jit(pick(PALS.cloth), 0.2); sheet(M.room, 14, 5, (s, t) => [x - 0.22 + 0.44 * s, 1.0 + 1.5 * t, -0.55 + Math.sin(s * 16 + k + t) * (0.045 - 0.025 * t)], (s, t) => { const f = (0.5 + 0.42 * Math.sin(s * 16 + k + t + 1)) * (0.5 + 0.7 * t); return [c[0] * f, c[1] * f * 0.85, c[2] * f * 0.7]; }, { uv: Q.g('cloth') }); }
+      for (let k = 0; k < 4; k++) { box(M.room, u, 0.5 + k * 0.55, back, w - 0.3, 0.03, 0.4, wood, { sh, uv: Q.g('wood') }); let x = u0 + 0.22; while (x < u1 - 0.22) { const R = between(0.05, 0.085), y = 0.52 + k * 0.55, n = 1 + Math.floor(r() * 3), uv = Q.g('cloth'), us = Q.under(sh, y, y + 0.55); for (let j = 0; j < n && (j + 1) * R * 1.7 < 0.5; j++) { const v = y + R + j * R * 1.7, c = jit(pick(SILKS), 0.3).map((q) => q * 1.5 + 0.02); box(M.room, x, v, back + 0.04, R * 1.9, R * 1.55, 0.4, c, { sh: us, uv, ch: R * 0.5 }); box(M.room, x, v, back + 0.245, R * 0.7, R * 0.4, 0.012, C('#b89a68'), { sh: us }); } x += R * 2 + 0.01; } }
+      for (let k = 0; k < 5; k++) { const x = u0 + 0.3 + ((w - 0.6) * k) / 4, c = jit(pick(SILKS), 0.2); sheet(M.room, 14, 5, (s, t) => [x - 0.22 + 0.44 * s, 1.0 + 1.5 * t, -0.55 + Math.sin(s * 16 + k + t) * (0.045 - 0.025 * t)], (s, t) => { const f = (0.5 + 0.42 * Math.sin(s * 16 + k + t + 1)) * (0.5 + 0.7 * t); return [c[0] * f, c[1] * f * 0.85, c[2] * f * 0.7]; }, { uv: Q.g('cloth') }); }
     } else if (trade === 'food') { // tiled wall, menu boards, glass case with the roasts on their rail, chopping block, tables
       Q.tiledFront(u0, u1, F, 1.9, d1 + 0.02, sh);
       for (let k = 0; k < 2; k++) { const x = u + (k - 0.5) * w * 0.48; box(M.room, x, 2.225, d1 + 0.03, w * 0.44, 0.56, 0.04, C('#3a2418'), { sh }); quad(M.sign, [x - w * 0.21, 1.98, d1 + 0.055], [x + w * 0.21, 1.98, d1 + 0.055], [x + w * 0.21, 2.47, d1 + 0.055], [x - w * 0.21, 2.47, d1 + 0.055], C('#fff'), { uv: uvOf(RECT.menu(Math.floor(r() * 6))) }); }

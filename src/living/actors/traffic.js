@@ -562,9 +562,28 @@ export function createView(THREE, district, meta) {
   const shadowMat = new THREE.MeshBasicMaterial({ name: 'veh.shadow', color: 0x000000, transparent: true, opacity: 0.8, depthWrite: false,
     alphaMap: maskTex(64, (u, v) => Math.min(1, Math.min(u, 1 - u) / 0.12) * Math.min(1, Math.min(v, 1 - v) / 0.24)) });
   const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  // No two cabs alike: another shirt and head of hair at the wheel, the flag lit or down, and stickers on the doors.
+  const SHIRTS = [0x8d9aa3, 0x3b4a63, 0xb8ab8c, 0x5a3630, 0x55614c], HAIRS = [0x0d0b0a, 0x3a3835, 0x17110c];
+  const tinted = (src, key, color, o) => { if (!vehMats.has(key)) { const m = vehMat(src, '').clone(); m.name = key; m.color.setHex(color); Object.assign(m, o); vehMats.set(key, m); } return vehMats.get(key); };
+  const ownMat = (src, vname, idx) => {
+    if (src.name === 'veh.shirt') return tinted(src, `veh.shirt.${idx % 5}`, SHIRTS[idx % 5]);
+    if (src.name === 'veh.hair') return tinted(src, `veh.hair.${idx % 3}`, HAIRS[idx % 3]);
+    if (src.name === 'veh.hire' && idx % 3 === 1) return tinted(src, 'veh.trim.flag', 0x2a0a08, { emissiveIntensity: 0 });
+    return vehMat(src, vname);
+  };
+  const stickerGeo = new THREE.BoxGeometry(1, 1, 1);
+  function stickers(near, idx) {
+    if (LEAN || typeof document === 'undefined') return;
+    for (const side of [-1, 1]) for (const [on, x, y, w, h, z, color, name] of [
+      [true, -0.44, 0.735, 0.1, 0.05, 0.8635, 0xd8d6c8, 'plate'], [true, -0.415, 0.735, 0.03, 0.03, 0.8655, 0x1d6a38, 'mark'],
+      [idx % 2 === 0, -0.62, 0.66, 0.16, 0.065, 0.873, 0xd8b23a, 'ad'], [idx % 3 === 2, 0.58, 0.67, 0.09, 0.09, 0.8725, 0xcfd4d2, 'club']]) if (on) {
+      const m = new THREE.Mesh(stickerGeo, tinted({ name: `sticker.${name}`, color: new THREE.Color(color), roughness: 0.4, metalness: 0, emissive: new THREE.Color(0), emissiveIntensity: 0 }, `veh.plastic.${name}`, color));
+      m.name = `car.sticker.${name}`; m.position.set(x, y, side * z); m.scale.set(w, h, 0.004); m.rotation.x = side * 0.05; near.add(m);
+    }
+  }
   function modelCar(g, model, vname, idx, brakeMat, wheels) {
     const put = (parent, parts) => { for (const [geo, src] of parts) {
-      const m = new THREE.Mesh(geo, src.name === 'veh.brake' ? brakeMat : vehMat(src, vname));
+      const m = new THREE.Mesh(geo, src.name === 'veh.brake' ? brakeMat : ownMat(src, vname, idx));
       m.name = `car.${vname}.${src.name.slice(4)}`;
       if (src.transparent) m.renderOrder = 1;
       parent.add(m);
@@ -577,6 +596,7 @@ export function createView(THREE, district, meta) {
       pivot.position.set(x, r, side * track); w.rotation.y = side > 0 ? Math.PI : 0;
       put(w, model.wheel); pivot.add(w); near.add(pivot); wheels.push(pivot);
     }
+    if (vname === 'taxiRed') stickers(near, idx);
     far.visible = false;
     const V = VARIANTS.find((x) => x.name === vname), sh = new THREE.Mesh(shadowGeo, shadowMat);
     sh.name = 'car.shadow'; sh.position.y = 0.024; sh.scale.set(V.len * 1.09, 1, V.wid * 1.22); // between the 2 cm road paint and the lamp pools

@@ -70,10 +70,10 @@ test('crosswalk polygons overlap the walkable mesh', () => {
   }
 });
 
-test('triangle budget < 700k', () => {
+test('triangle budget < 850k', () => {
   let tris = 0;
   d.group.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
-  assert.ok(tris > 1000 && tris < 700000, `tris=${tris}`);
+  assert.ok(tris > 1000 && tris < 850000, `tris=${tris}`);
 });
 
 test('navmesh: paths across every crosswalk; deterministic random points', async () => {

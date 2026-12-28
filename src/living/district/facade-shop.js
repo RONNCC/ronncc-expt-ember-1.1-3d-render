@@ -15,7 +15,7 @@ export function shopParts({ W, M, jit, pick, between, r, detail }) {
   const MIX = { grocer: 'ttbbjpw', herbs: 'jjjptw', pharmacy: 'ppbbjt', paper: 'sspwp', hardware: 'twwpt', food: 'jbtp', cloth: 'wwp', barber: 'bbbjp' };
   // Goods packed side by side. The run goes along u, or along d on a side wall (o.wall: +1 left wall, facing right; -1 right wall)
   function goods(a0, a1, y, dep, hmax, trade, sh0, o = {}) {
-    const mix = MIX[trade] || 'tbjpw', D = detail(), w0 = o.wall || 0, sh = under(sh0, y, y + hmax + 0.04, !!w0), seg = D > 1 ? (o.near ? 12 : 8) : 5;
+    const mix = MIX[trade] || 'tbjpw', D = detail(), w0 = o.wall || 0, sh = under(sh0, y, y + hmax + 0.04, !!w0), seg = D > 1 ? (o.near ? 12 : w0 ? 6 : 7) : 5;
     const at = (a, off = 0) => (w0 ? [dep + w0 * off, a] : [a, dep + off]), ry = w0 * 1.5708;
     let x = a0;
     while (x < a1 - 0.05) {
@@ -72,18 +72,18 @@ export function shopParts({ W, M, jit, pick, between, r, detail }) {
   // roast meats on steel hooks. y is the rail
   function hook(x, y, d, l, sh) { tube(T, [[x, y + 0.012, d - 0.01], [x + 0.008, y + 0.014, d + 0.012], [x, y - 0.02, d + 0.012], [x, y - l, d], [x + 0.012, y - l - 0.02, d + 0.01], [x + 0.014, y - l + 0.005, d + 0.02]], 0.0035, 4, C('#d0d4d0'), sh); }
   function goose(x, y, d, sh, q = 1) {
-    const uv = g('meat', r() < 0.8 ? 0 : 3), sw = (r() - 0.5) * 0.05, c = tone(0.16).map((v) => v * 1.5), P = (a, h) => [x + sw * (a / 0.7), y - a * q, d + h * q];
+    const uv = g('meat', r() < 0.8 ? 0 : 3), sw = (r() - 0.5) * 0.05, c = tone(0.16).map((v, i) => v * [2.5, 2.1, 1.7][i]), P = (a, h) => [x + sw * (a / 0.7), y - a * q, d + h * q];
     hook(x, y, d, 0.1, sh);
     loft(T, [[0.74, 0, 0.012, 0.01], [0.7, 0.012, 0.045, 0.04], [0.6, 0.02, 0.088, 0.075], [0.5, 0.024, 0.098, 0.088], [0.4, 0.018, 0.078, 0.07], [0.33, 0.008, 0.042, 0.04], [0.27, 0, 0.021, 0.022], [0.2, 0.012, 0.016, 0.017], [0.14, 0.016, 0.017, 0.018], [0.11, 0.02, 0.026, 0.03], [0.085, 0.036, 0.018, 0.024], [0.07, 0.06, 0.006, 0.008]].map(([a, h, ru, rd]) => [...P(a, h), ru * q, rd * q]), 12, c, sh, uv);
     for (const s of [-1, 1]) { loft(T, [[0.62, 0.012, 0.012], [0.56, 0.03, 0.02], [0.47, 0.032, 0.02], [0.42, 0.014, 0.012]].map(([a, ru, rd]) => { const p = P(a, 0.03); return [p[0] + s * 0.092 * q, p[1], p[2], ru * q, rd * q]; }), 7, c, sh, uv); // wing
       loft(T, [[0.83, 0.008, 0.008], [0.79, 0.012, 0.012], [0.72, 0.028, 0.026], [0.65, 0.034, 0.03]].map(([a, ru, rd]) => { const p = P(a, 0.02); return [p[0] + s * 0.045 * q, p[1], p[2], ru * q, rd * q]; }), 7, c, sh, uv); } // leg stump
   }
-  function charsiu(x, y, d, sh) { hook(x, y, d, 0.07, sh); const n = 1 + Math.floor(r() * 3), uv = g('meat', 1); for (let k = 0; k < n; k++) { const u = x + (k - (n - 1) / 2) * 0.05, l = between(0.26, 0.4), ph = r() * 6; loft(T, [0, 0.12, 0.35, 0.6, 0.85, 1].map((t) => [u + Math.sin(t * 5 + ph) * 0.008, y - 0.08 - l * (1 - t), d + Math.sin(t * 4 + ph) * 0.01, (t === 0 || t === 1 ? 0.01 : 0.022) * between(0.85, 1.2), t === 0 || t === 1 ? 0.007 : 0.014]), 8, tone(0.2).map((v) => v * 1.6), sh, uv); } }
+  function charsiu(x, y, d, sh) { hook(x, y, d, 0.07, sh); const n = 1 + Math.floor(r() * 3), uv = g('meat', 1); for (let k = 0; k < n; k++) { const u = x + (k - (n - 1) / 2) * 0.05, l = between(0.26, 0.4), ph = r() * 6; loft(T, [0, 0.12, 0.35, 0.6, 0.85, 1].map((t) => [u + Math.sin(t * 5 + ph) * 0.008, y - 0.08 - l * (1 - t), d + Math.sin(t * 4 + ph) * 0.01, (t === 0 || t === 1 ? 0.01 : 0.022) * between(0.85, 1.2), t === 0 || t === 1 ? 0.007 : 0.014]), 8, tone(0.2).map((v) => v * 2.1), sh, uv); } }
   function porkbelly(x, y, d, sh) { for (const s of [-0.09, 0.09]) hook(x + s, y, d, 0.08, sh); const l = between(0.42, 0.55); box(T, x, y - 0.1 - l / 2, d, 0.28, l, 0.06, tone(0.12).map((v) => v * 1.3), { sh, uv: g('meat', 2), ch: 0.016, back: true, ry: (r() - 0.5) * 0.3 }); }
   function bag(u, y, d, sh, col) { tube(T, [[u, y + 0.34, d], [u, y + 0.2, d]], 0.006, 4, col, sh); loft(T, [[u, y, d, 0.05, 0.03], [u, y + 0.03, d, 0.1, 0.06], [u, y + 0.11, d, 0.1, 0.055], [u, y + 0.18, d, 0.05, 0.03], [u, y + 0.22, d, 0.016, 0.014]], 9, col, sh); }
   function basket(u, y, d, R, sh) { const c = tone(0.15); lathe(T, u, y, d, [[R * 0.6, 0], [R * 0.95, R * 0.7], [R * 1.03, R * 0.72], [R * 0.98, R * 0.76], [R * 0.85, R * 0.68], [0.001, R * 0.3]], 12, [c[0] * 0.8, c[1] * 0.62, c[2] * 0.36], sh, { uv: g('wood') }); }
   function sack(u, y, d, sh, kind = Math.floor(r() * 2)) { const q = between(0.9, 1.1); loft(T, [[u, y, d, 0.2, 0.13], [u, y + 0.05, d, 0.23 * q, 0.16], [u, y + 0.3, d, 0.23 * q, 0.16], [u, y + 0.44, d, 0.19, 0.12], [u, y + 0.5, d, 0.2, 0.06], [u, y + 0.56, d - 0.01, 0.17, 0.02]], 12, tone(0.1), sh, g('sack', kind)); }
-  const tiledFront = (u0, u1, y0, y1, d, sh) => { const n = Math.max(1, Math.round((u1 - u0) / 0.8)); for (let i = 0; i < n; i++) { const a = u0 + ((u1 - u0) * i) / n, b = u0 + ((u1 - u0) * (i + 1)) / n; quad(T, [a, y0, d], [b, y0, d], [b, y1, d], [a, y1, d], WHITE, { uv: g('wallTile'), sh: (u, y, e, p, m, q) => { const l = sh(u, y, e, p, m, q), k = 0.45 + 0.6 * ((y - y0) / (y1 - y0)); return [l[0] * k, l[1] * k, l[2] * k]; }, div: [1, 3] }); } };
+  const tiledFront = (u0, u1, y0, y1, d, sh) => { const n = Math.max(1, Math.round((u1 - u0) / 0.8)); for (let i = 0; i < n; i++) { const a = u0 + ((u1 - u0) * i) / n, b = u0 + ((u1 - u0) * (i + 1)) / n; quad(T, [a, y0, d], [b, y0, d], [b, y1, d], [a, y1, d], [0.74, 0.72, 0.63], { uv: g('wallTile'), sh: (u, y, e, p, m, q) => { const l = sh(u, y, e, p, m, q), k = 0.45 + 0.6 * ((y - y0) / (y1 - y0)); return [l[0] * k, l[1] * k, l[2] * k]; }, div: [1, 3] }); } };
   function fluorescent(u, y, d, l, col, along) { // batten fitting, tube with its two holders, starter
     const o = along ? { ry: 1.5708 } : {}; box(T, u, y - 0.02, d, l + 0.1, 0.045, 0.07, [0.3, 0.31, 0.3], o);
     const p = (q) => (along ? [u, y - 0.075, d + q] : [u + q, y - 0.075, d]); tube(M.lamp, [p(-l / 2), p(l / 2)], 0.014, 8, col); tube(M.lamp, [p(-l / 2), p(-l / 2 + 0.07)], 0.0145, 8, col.map((v) => v * 0.35));

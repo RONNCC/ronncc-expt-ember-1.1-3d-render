@@ -21,7 +21,7 @@ for (const ch of chars) {
     for (const [p, q] of S) { next.set(key(p), key(q)); P.set(key(p), pt(p)); P.set(key(q), pt(q)); }
   }
   const loops = [], thin = (L, e) => { if (L.length < 3) return L; const [p, q] = [L[0], L.at(-1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; let m = 0, at = 0; for (let i = 1; i < L.length - 1; i++) { const d = l < 1.01 ? Math.hypot(L[i][0] - p[0], L[i][1] - p[1]) : Math.abs((q[0] - p[0]) * (p[1] - L[i][1]) - (p[0] - L[i][0]) * (q[1] - p[1])) / l; if (d > m) { m = d; at = i; } } return m <= e ? [p, q] : [...thin(L.slice(0, at + 1), e).slice(0, -1), ...thin(L.slice(at), e)]; };
-  while (next.size) { let k = next.keys().next().value; const L = []; while (next.has(k)) { L.push(P.get(k)); const q = next.get(k); next.delete(k); k = q; } L.push(L[0]); if (L.length > 14) loops.push(thin(L, 1.5)); }
+  while (next.size) { let k = next.keys().next().value; const L = []; while (next.has(k)) { L.push(P.get(k)); const q = next.get(k); next.delete(k); k = q; } L.push(L[0]); if (L.length > 14) loops.push(thin(L, 2.1)); }
   out[ch] = loops.filter((l) => l.length > 3).map((l) => l.flatMap(([x, y]) => [Math.round(((x - N / 2) / EM) * 200), Math.round(((N / 2 - y) / EM) * 200)]));
 }
 fs.writeFileSync(path.join(living, 'district/facade-glyphs.js'), `// Written by tools/assets/neon/glyphs.mjs from the subset font (OFL): closed outlines, x then y, 200 units to the em, origin in the middle.\nexport const GLYPHS = ${JSON.stringify(out).replace(/\]\],/g, ']],\n').replace(/"/g, "'")};\n`);
