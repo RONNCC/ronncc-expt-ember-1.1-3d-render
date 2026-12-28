@@ -1,0 +1,10 @@
+{ "t": 12, "spots": [
+  { "name": "from the market", "pos": [62, 72.6], "look": [75, 2.4, 73] },
+  { "name": "west front", "pos": [69.4, 71.2], "look": [74.3, 1.9, 74] },
+  { "name": "north front from the kerb", "pos": [76.5, 66.6], "look": [78.6, 1.8, 71] },
+  { "name": "at the door", "pos": [73.4, 73.25], "look": [80.5, 1.35, 75.2] },
+  { "name": "counter", "pos": [77.9, 73.4], "look": [76.2, 1.4, 77.2] },
+  { "name": "hatch and mirror", "pos": [75.9, 73.2], "look": [81.4, 1.4, 76.4] },
+  { "name": "a seat by the window", "pos": [80.4, 72.8], "look": [75.6, 1.4, 73.6] },
+  { "name": "from the hatch to the door", "pos": [80.3, 76.4], "look": [75, 1.4, 72.4] }
+] }
