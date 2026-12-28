@@ -1,11 +1,11 @@
 name: film
 
-# The 20-second film, or one shot of it, for people to watch: 1920x960, denoised, with sound and labels.
-# Started by hand, on any branch and without making one:  tools/ci/film.sh <shot> [<branch>]
+# The 20-second film, or one shot of it, for people to watch: 1920x960 unless asked otherwise, denoised, with sound and labels.
+# Started by hand, on any branch and without making one:  tools/ci/film.sh <shot> [<branch> [<size>]]
 # <shot> is harbour, crossing, map, tram or film, or <shot>@<a>-<b> for a few frames; see tools/ci/film-plan.py.
 # The videos are the artifact `film`, and tools/ci/fetch.sh --film <run id> gets them.
 
-run-name: film ${{ inputs.shot }} (${{ github.ref_name }})
+run-name: film ${{ inputs.shot }} ${{ inputs.size }} (${{ github.ref_name }})
 
 on:
   workflow_dispatch:
@@ -14,6 +14,9 @@ on:
         description: harbour, crossing, map, tram or film, or for example tram@590-592
         required: true
         default: film
+      size:
+        description: picture size, twice as wide as high; 640x320 is a quick look at movement
+        default: 1920x960 # 3840x1920 works too, at about 4 times the time a frame
 
 permissions:
   contents: read
@@ -24,7 +27,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RES: 1920x960 # 3840x1920 works too, at about 4 times the time a frame
+  RES: ${{ inputs.size }}
 
 jobs:
   plan:
