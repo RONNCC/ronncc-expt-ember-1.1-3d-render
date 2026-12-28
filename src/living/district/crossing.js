@@ -270,7 +270,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // On foot the tram street and the plaza are as close as the crossing: rooms, balconies and shops there too (the shots keep theirs).
   const WALKED = WALKING;
   const walked = (tag, fx, fz, len) => { // N fronts on the main road stay as they are; past the gatehouses nobody walks
-    if (!WALKED || fz < 41 || (tag === 'N' && fz === 42) || fx - len / 2 > 84 || fx + len / 2 < -44) return 0;
+    if (!WALKED || fz < 41 || fx - len / 2 > 84 || fx + len / 2 < -44) return 0;
+    if (tag === 'N' && fz === 42) return 1; // across the main road: never blank
     const out = Math.max(fx - len / 2 - 44, 6 - fx - len / 2, 0);
     return out < (tag === 'N' ? 1 : 3) ? 2 : 1;
   };

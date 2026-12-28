@@ -6,7 +6,7 @@ import { COAT } from './place-coats.js';
 import { garment } from './washing-walk.js';
 export const BOAT_LAMPS = [[0.98, 1.05, -0.12, 6.2, 3.7, 1.75, 4.6], [0.1, 0.95, 0, 2.6, 1.5, 0.7, 2.6], [1.72, 0.62, -0.32, 0.9, 0.3, 0.08, 1.6], [0, 2.6, 2.6, 0.95, 0.68, 0.46, 7], [0, 2.6, -2.6, 0.95, 0.68, 0.46, 7], [-2.4, 2.4, 2.2, 0.6, 0.45, 0.3, 6], [-2.4, 2.4, -2.2, 0.6, 0.45, 0.3, 6]];
 export const JUNK_LAMPS = [[-1.9, 2.75, 0.0, 5, 3.1, 1.6, 7], [3.2, 2.35, 0.0, 4.4, 2.7, 1.35, 6], [-6.1, 3.5, 0, 3, 1.9, 0.9, 5], [-4, 2.2, 3.2, 1.5, 0.95, 0.5, 5], [-4, 2.2, -3.2, 1.5, 0.95, 0.5, 5], [2, 3, -4.6, 1.7, 1.15, 0.72, 9], [-3, 3, -4.6, 1.7, 1.15, 0.72, 9], [6, 3, -3.6, 1.2, 0.8, 0.5, 8], [-8.6, 2.2, -1.5, 1.2, 0.8, 0.5, 7], [2, 3, 4.6, 1.0, 0.7, 0.5, 8], [-3, 3, 4.6, 1.0, 0.7, 0.5, 8]]; // its own lanterns, then the quay's lamps and the light off the water
-const HEM = (BO, m, x, y, z, kind, seed, col, fine = 0.8) => { const g = garment(kind, seed, fine); for (const p of g.parts) BO.skin(m, col, p.nu, p.nv, (u, v) => { const [a, d, e] = p.at(u, v); return [x + a, y - d, z + e]; }, { coat: COAT.cloth, su: 0.7, sv: 0.8, shade: p.shade }); for (const a of g.pegs) BO.add('box', m, 0xa88a58, x + a, y - 0.01, z, 0.014, 0.07, 0.03); };
+const HEM = (BO, m, x, y, z, kind, seed, col, fine = 0.8) => { const g = garment(kind, seed, fine); BO.hung(y, () => { for (const p of g.parts) BO.skin(m, col, p.nu, p.nv, (u, v) => { const [a, d, e] = p.at(u, v); return [x + a, y - d, z + e]; }, { coat: COAT.cloth, su: 0.7, sv: 0.8, shade: p.shade }); }); for (const a of g.pegs) BO.add('box', m, 0xa88a58, x + a, y - 0.01, z, 0.014, 0.07, 0.03); };
 
 export function buildSampan(BO, M, C) {
   const L = 6.0, m = M.matte, N = 13, H = COAT.hull, HP = COAT.hullPaint;
