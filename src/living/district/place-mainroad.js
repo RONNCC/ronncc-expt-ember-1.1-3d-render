@@ -39,6 +39,7 @@ const ART = {
     c.fillStyle = '#e8c878'; c.beginPath(); c.arc(w / 2, h * 0.64, w * 0.29, 0, 7); c.fill(); put(c, '押', w / 2, h * 0.645, w * 0.4, '#4a1510');
   },
   coin: (c, w, h) => { c.fillStyle = '#0b1210'; c.fillRect(0, 0, w, h); c.shadowColor = '#ffb83a'; c.shadowBlur = w * 0.12; put(c, '押', w / 2, h * 0.52, w * 0.86, '#ffc24e'); c.shadowBlur = 0; put(c, '押', w / 2, h * 0.52, w * 0.84, 'rgba(255,246,214,0.55)'); },
+  tin: (c, w, h) => { c.fillStyle = '#c8a03c'; c.fillRect(0, 0, w, h); c.fillStyle = '#8c2a1c'; c.beginPath(); c.arc(w / 2, h * 0.44, w * 0.36, 0, 7); c.fill(); put(c, '油', w / 2, h * 0.45, w * 0.44, '#f4e4b0'); c.fillStyle = '#3a2a14'; c.fillRect(w * 0.12, h * 0.83, w * 0.76, h * 0.07); },
   slate: (lines) => (c, w, h) => { c.fillStyle = '#1c2a26'; c.fillRect(0, 0, w, h); lines.forEach((s, i) => put(c, s, w / 2, h * (0.16 + i * 0.72 / Math.max(1, lines.length - 1)), Math.min(h * 0.17, w * 0.8 / s.length), i ? '#e8e0c8' : '#f0c860')); },
 };
 
@@ -51,7 +52,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const streak = K.streak, pool = K.pool; K.streak = (x, y, z, c, w = 0.4, a = 0.6) => streak(x, y, z, c, w, a * 0.5); K.pool = (x, y, z, w, h, c, a = 0.25, ry = 0, rx = -PI / 2) => pool(x, y, z, w, h, c, a * (rx ? 0.5 : 0.8), ry, rx);
   const V = (h, k) => C(h).multiplyScalar(k);
   const flat = (id, draw, px, py, x, y, z, w, h, ry = 0, rx = -PI / 2) => { const uv = K.atlas.cell(id, px, py, draw); K.plane(M.paint, uv ? 0xffffff : 0xc8c0a8, x, y, z, w, h, ry, rx, uv); }; // picture lying down
-  const drips = (x0, x1) => { for (let x = x0; x < x1; x += 0.7 + rnd() * 0.9) K.drip(x, 2.84, 1.24); };
+  const drips = (x0, x1) => { for (let x = x0; x < x1; x += 1.5 + rnd() * 1.6) K.drip(x, 2.84, 1.24); };
 
   // turned things (profile of [radius, height]) and round fruit, finer than the kit's own cylinders and beads
   const turn = (mat, c, x, y, z, prof, seg = 18) => { for (let j = 0; j + 1 < prof.length; j++) { const [r0, y0] = prof[j], [r1, y1] = prof[j + 1]; for (let i = 0; i < seg; i++) { const a = i / seg * PI * 2, b = (i + 1) / seg * PI * 2, f = (r, t, h) => [x + Math.sin(t) * r, y + h, z + Math.cos(t) * r]; if (r0 > 1e-3) K.quad(mat, c, f(r0, a, y0), f(r0, b, y0), f(r1, b, y1), f(r1, a, y1)); else K.quad(mat, c, f(r1, b, y1), f(r1, a, y1), f(r0, a, y0), f(r0, a, y0)); } } };
@@ -95,7 +96,21 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const nx = Math.floor((w - 0.06) / (r * 1.9)), nz = Math.floor((d - 0.06) / (r * 1.9));
     for (let k = 0; k < 2; k++) for (let i = 0; i < nx - k; i++) for (let j = 0; j < nz - k; j++) fruit(V(c, 0.78 + rnd() * 0.44), x + (i - (nx - k - 1) / 2) * r * 1.9 + (rnd() - 0.5) * 0.012, y + 0.17 + k * r * 1.35, z + (j - (nz - k - 1) / 2) * r * 1.9 + (rnd() - 0.5) * 0.012, r, r * 0.92);
   };
-  const greens = (x, y, z, c, w, d) => { P.crate(x, y, z, w, 0.18, d); for (let i = 0; i < 7; i++) { const u = x + (i - 3) * w / 7.6, a = rnd() * 0.4 - 0.2; K.ball(M.matte, 0xd4dcc0, u, y + 0.21, z + 0.1, 0.035, 0.035, d * 0.3, a); K.ball(M.matte, V(c, 0.75 + rnd() * 0.5), u, y + 0.24, z - 0.07, 0.066, 0.07, d * 0.32, a); } };
+  const greens = (x, y, z, c, w, d) => { // bunches lying side by side: pale stems to the front, leaves behind
+    P.crate(x, y, z, w, 0.16, d);
+    for (let i = 0; i < 6; i++) {
+      const u = x + (i - 2.5) * w / 6.3, k = V(c, 0.75 + rnd() * 0.5), j = (rnd() - 0.5) * 0.03, y0 = y + 0.18 + rnd() * 0.02;
+      for (const e of [-1, 1]) K.rod(M.matte, 0xb8cc98, [u + e * 0.017 + j, y0 + 0.01, z + d * 0.46], [u + e * 0.026 + j, y0 + 0.03, z + d * 0.02], 0.017); K.box(M.matte, 0x8a5a3a, u + j, y0 + 0.02, z + d * 0.22, 0.085, 0.045, 0.012);
+      for (let q = 0; q < 5; q++) { const f = (q - 2) * 0.026, h = 0.05 + (q % 2) * 0.03, col = V(k, 0.8 + (q % 3) * 0.2); K.quad(M.cloth, col, [u + j + f * 0.5 - 0.02, y0 + 0.03, z + d * 0.06], [u + j + f * 0.5 + 0.02, y0 + 0.03, z + d * 0.06], [u + j + f * 1.5 + 0.042, y0 + h + 0.03, z - d * 0.24], [u + j + f * 1.5 - 0.042, y0 + h + 0.03, z - d * 0.24]); K.quad(M.cloth, col, [u + j + f * 1.5 - 0.042, y0 + h + 0.03, z - d * 0.24], [u + j + f * 1.5 + 0.042, y0 + h + 0.03, z - d * 0.24], [u + j + f * 1.9 + 0.018, y0 + h - 0.02, z - d * 0.46], [u + j + f * 1.9 - 0.018, y0 + h - 0.02, z - d * 0.46]); }
+    }
+  };
+  // a lamp on an arm under the awning, for the dark stretches
+  const armLamp = (x, i = 1.5, z = 0.8) => { K.rod(M.metal, IRON, [x, 2.86, 0.1], [x, 2.86, z], 0.014); K.rod(M.matte, 0x14100c, [x, 2.86, z], [x, 2.6, z], 0.007); bulb(x, 2.4, z, { i, range: 5.2, halo: 0.9, shade: GREEN }); K.pool(x, 0.02, z + 0.5, 3.4, 2.8, WARM, 0.3); };
+  const barber = (x) => { // striped pole on the door post, lit from inside
+    const n = 26, r = 0.085, cols = [0xf0ead8, 0xb03a30, 0xf0ead8, 0x3a5a86]; for (const y of [1.32, 2.12]) turn(M.metal, 0xb8b4a4, x, y, 0.36, [[0.0001, 0], [0.11, 0], [0.11, 0.07], [0.06, 0.12], [0.0001, 0.12]], 16);
+    for (let j = 0; j < n; j++) for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, b = (i + 1) / 16 * PI * 2, y0 = 1.42 + j * 0.7 / n, y1 = y0 + 0.7 / n, f = (t, y) => [x + Math.sin(t) * r, y, 0.36 + Math.cos(t) * r]; if (j % 2) continue; K.quad(M.glow, V(cols[((i >> 2) + (j >> 1)) % 4], 0.85), f(a, y0), f(b, y0), f(b, y1 + 0.7 / n), f(a, y1 + 0.7 / n)); }
+    for (const y of [1.36, 2.18]) K.rod(M.metal, IRON, [x, y, 0], [x, y, 0.36], 0.018); K.lamp(x, 1.8, 0.8, 0xf0e0d0, 0.7, 3); K.halo(x, 1.77, 0.36, 1.2, 0xf0d8c8, 0.16); K.streak(x, 1.7, 0.4, 0xf0c8b8, 0.24, 0.6);
+  };
 
   // ================= north side, west part =================
   N(-23.6, () => { // bus stop: flag, rail along the kerb, the queue
@@ -191,7 +206,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   S(-16.7, () => { // the restaurant: kitchen door, baskets, the cook on his break
     P.litDoor(0, 0.14, { w: 1.1, h: 2.15, id: 15, c: 0xffb868, lamp: false }); K.steam(0.1, 1.9, 0.5, 8, 0.8, 1.3, 0xd8c8a8, 0.16); K.lamp(0, 2.0, 1.2, WARM, 1.6, 5.5); K.pool(0, 0.02, 1.7, 4.4, 3.4, 0xffb868, 0.4); K.streak(0, 1.5, 0.4, 0xffb868, 1.0, 0.8);
     steamers(-1.02, 0.45, 9); steamers(-1.6, 0.42, 6); steamers(-1.42, 0.92, 3, 0.24); K.solid(-1.35, 0.5, 0.6, 0.35, 1.2); P.sack(-2.15, 0, 0.45, 0xa89a78, 0.26); P.sack(-2.6, 0, 0.42, 0x9a8c6c, 0.24); K.solid(-2.35, 0.45, 0.45, 0.25, 0.6);
-    for (let i = 0; i < 3; i++) K.box(M.metal, i % 2 ? 0x8a9288 : 0xa08a50, 2.75 + (i % 2) * 0.3, 0.18 + (i > 1 ? 0.36 : 0), 0.38, 0.24, 0.34, 0.24, 0.05 * i); K.solid(2.9, 0.38, 0.3, 0.16, 0.7);
+    for (let i = 0; i < 3; i++) K.box(M.metal, i % 2 ? 0x8a9288 : 0xa08a50, 2.75 + (i % 2) * 0.3, 0.18 + (i > 1 ? 0.36 : 0), 0.38, 0.24, 0.34, 0.24, 0); for (let i = 0; i < 3; i++) K.pic('mr.tin', ART.tin, 90, 120, 2.75 + (i % 2) * 0.3, 0.18 + (i > 1 ? 0.36 : 0), 0.504, 0.19, 0.27, 0, { lit: false, flat: 0xb08a40 }); K.solid(2.9, 0.38, 0.3, 0.16, 0.7);
     K.person(1.95, 0.62, 0.45, 'smoke', { sex: 'm', wear: 'singlet', pants: 0x4a4c50, apron: 0xc8c4b4, headwear: 'cap', hat: 0xd8d4c8 }, { phase: 2 });
     K.person(-2.0, 1.12, -0.3, 'crouch', { sex: 'm', coat: 0x7e9098, pants: 0x34383c }); basket(-2.75, 0, 1.0, 0.2, 0.22);
     sill(-0.1, 3.0, '大明酒樓', { bg: '#f0d898' }); blade(3.4, '酒樓', 3.75, 1.9, '#ff7a4a'); for (const u of [-2.2, 2.1]) lantern(u, 2.45, 0.95, 0xf08a3c, 0.2); drips(-4, 5);
@@ -224,10 +239,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     P.stool(-1.35, 0.55, 0.44); K.person(-1.35, 0.55, 0.35, 'smoke', { sex: 'm', coat: 0x7c7458, pants: 0x32363a, hair: 0x9a968c, wear: 'jacket' }, { seat: 0.45 }); plant(1.75, 0.42, 0.83); K.solid(1.75, 0.42, 0.2, 0.2, 0.8); drips(-3, 5); P.puddle(1.6, 0.016, 2.2, 0.8, 0.35);
   });
   S(54.3, () => { // greengrocer: three steps of crates, red lampshades, a woman choosing
-    booth(3.7, 0.7, 0x3a4c40, { tone: 70, i: 1.0 });
+    booth(3.7, 0.7, 0x3a4c40, { back: null, tone: 70, i: 0.8 });
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 14; i++) K.box(M.metal, V((i * 5 + j * 3) % 7 ? 0xa8b8a4 : 0x7c9a88, 0.62 + rnd() * 0.1), -1.69 + i * 0.26, 1.2 + j * 0.24, 0.13, 0.25, 0.23, 0.02); P.shelf(0, 1.95, 0.24, 3.4, 0.2, 15); P.shelf(0, 1.55, 0.24, 3.4, 0.2, 13);
     const G = [0x5d8a3c, 0x7a9a44, 0x4a7038];
     for (let r = 0; r < 3; r++) { const y = 0.78 - r * 0.32, z = 0.36 + r * 0.32; K.box(M.matte, 0x4a3826, 0, y / 2, z, 3.5, y, 0.32); for (let i = 0; i < 6; i++) { const x = -1.46 + i * 0.584, k = (i * 2 + r * 5) % 7; if (k < 3) greens(x, y, z, G[k], 0.55, 0.33); else heap(x, y, z, [0xb8402c, 0xd8863a, 0x5c3a5c, 0xd4cdb4][k - 3], 0.55, 0.33, k === 6 ? 0.06 : 0.068); if ((i + r) % 2) { K.rod(M.matte, 0x8a7448, [x + 0.16, y + 0.2, z + 0.1], [x + 0.16, y + 0.42, z + 0.1], 0.006); K.box(M.matte, 0xe8dcb8, x + 0.16, y + 0.44, z + 0.105, 0.15, 0.1, 0.008); } } }
-    for (const u of [-1.2, 0, 1.2]) { bulb(u, 1.98, 0.85, { i: 1.5, shade: 0x9a2c1c, halo: 0.9, range: 4.6 }); K.rod(M.matte, 0x14100c, [u, 2.1, 0.85], [u, 2.7, 0.7], 0.007); }
+    for (const u of [-1.2, 0, 1.2]) { bulb(u, 1.98, 0.85, { i: 1.15, shade: 0x9a2c1c, halo: 0.9, range: 4.6 }); K.rod(M.matte, 0x14100c, [u, 2.1, 0.85], [u, 2.7, 0.7], 0.007); }
     for (let i = 0; i < 5; i++) { const u = -1.5 + i * 0.16; K.rod(M.matte, 0xd8d0b0, [u, 2.35, 0.95], [u, 2.15, 0.95], 0.01); for (let j = 0; j < 3; j++) K.ball(M.matte, 0xd8cca8, u + (j - 1) * 0.035, 2.13 - (j % 2) * 0.05, 0.95, 0.04); } K.rod(M.matte, 0x8a7448, [-1.8, 2.36, 0.95], [1.8, 2.36, 0.95], 0.014); // garlic on a pole
     sill(0.3, 2.6, '大生菜行', { bg: '#d8e6c0', fg: '#24502c' }); K.solid(0, 0.6, 1.8, 0.6, 1.6);
     K.person(0.55, 1.62, PI - 0.1, 'serve', { sex: 'f', wear: 'dress', coat: 0x5a7a94, style: 'bun', apron: -1 }); basket(1.05, 0, 1.55, 0.19, 0.24); K.person(-2.2, 0.85, 0.7, 'talk', { sex: 'm', coat: 0x8a8468, pants: 0x34383c, apron: 0x4a6a58 });
@@ -253,6 +269,21 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     P.litDoor(0, 0.14, { w: 1.05, h: 2.15, id: 21, c: 0xffb060, lamp: false }); sill(0.2, 2.6, '香海咖啡', { bg: '#f0d898' }); K.lamp(0, 2.0, 1.2, WARM, 1.2, 5); K.pool(0, 0.02, 1.7, 3.6, 3.0, 0xffb468, 0.34); blade(2.2, '咖啡', 3.75, 1.7, '#5fe0b4');
     K.pic('mr.slate2', ART.slate(['咖啡', '餅', '飯']), 150, 220, -1.2, 0.55, 0.62, 0.5, 0.76, 0, { lit: false, flat: 0x24342e }); K.box(M.matte, 0x5a4028, -1.2, 0.55, 0.595, 0.58, 0.86, 0.04); K.solid(-1.2, 0.5, 0.3, 0.2, 1);
     P.bicycle(1.9, 3.3, -0.04, 0x5a2e28); K.solid(1.9, 3.3, 0.85, 0.2, 1); drips(-2, 5); P.puddle(0.8, 0.016, 2.3, 0.8, 0.35);
+  });
+
+  // ================= between the scenes: lamps, stacked goods, a barber's pole =================
+  const stack = (x, n, z = 0.42) => { let k = 0; for (let r = 0; k < n; r++) for (let i = 0; i < 3 - r && k < n; i++, k++) P.crate(x + (i - (2 - r) / 2) * 0.64 + (rnd() - 0.5) * 0.05, r * 0.34, z, 0.6, 0.33, 0.44, (rnd() - 0.5) * 0.1); K.solid(x, z, 0.95, 0.26, 0.8); };
+  const sacks = (x, z = 0.45) => { for (let r = 0; r < 3; r++) for (let i = 0; i < 2 - (r > 1 ? 1 : 0); i++) { const u = x + (i - 0.5) * 0.74 + (r > 1 ? 0.37 : 0) + (rnd() - 0.5) * 0.06, c = V(0xb0a07c, 0.85 + rnd() * 0.25); K.cyl(M.matte, c, u, 0.12 + r * 0.2, z, 0.37, 0.25, 0, 0, 'ball'); for (const e of [-1, 1]) K.ball(M.matte, c, u + e * 0.35, 0.13 + r * 0.2, z, 0.05, 0.04, 0.1); } K.solid(x, z, 0.75, 0.32, 0.7); };
+  N(-28.6, () => { armLamp(0); stack(0.4, 5); plant(-1.1, 0.42, 0.75); K.solid(-1.1, 0.42, 0.2, 0.2, 0.7); });
+  N(-18.0, () => { barber(0.3); });
+  N(33.0, () => { armLamp(0.6, 1.2); });
+  N(52.6, () => { armLamp(0); sacks(-0.6); K.pic('mr.slate3', ART.slate(['大米', '香米', '新米']), 150, 220, 0.75, 0.62, 0.24, 0.5, 0.76, 0, { lit: false, flat: 0x24342e }); });
+  S(-23.4, () => { armLamp(-0.3, 1.4); barber(1.3); P.bench(-0.4, 0.42, 1.3, 0.42, 0); K.solid(-0.4, 0.42, 0.65, 0.18, 0.5); });
+  S(-9.5, () => { stack(0, 4); plant(1.35, 0.42, 0.8); K.solid(1.35, 0.42, 0.2, 0.2, 0.7); });
+  S(-1.0, () => { armLamp(0, 1.4); plant(-0.8, 0.4, 0.7); plant(0.9, 0.42, 0.85); K.solid(-0.8, 0.4, 0.2, 0.2, 0.7); K.solid(0.9, 0.42, 0.2, 0.2, 0.7); });
+  S(45.8, () => { barber(0.5); armLamp(-0.7, 1.2); });
+  S(69.9, () => { // rice shop shut for the night but for its lamp, the day's sacks still out
+    armLamp(0, 1.7); sacks(0.7); stack(-1.35, 5);
   });
 
   // lamplight on the people, from the same lamps
