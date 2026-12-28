@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { loadPeople, createPerson, poseWalk, umbrellaGeometry, UMBRELLA_R } from './actors/people.js';
 
+import { WALKING } from './district/walking.js';
+import { periodClothes } from './district/clothes-walk.js';
+
 const HERO_ID = 'ped_hero';
 const VIEW_SEP = 0.92, CANOPY_R = UMBRELLA_R, RADIUS = 0.3, PROP_CLEAR = 0.2; // as in actors/pedestrians.js
 const PROP_R = [0.18, 0.3, 0.25, 0.3, 0.02, 0.12];
@@ -33,6 +36,19 @@ const HAIR = [0xffffff, 0xd8d4d2, 0xfff0e4, 0xffffff, 0xc8c4c4];
 const DRY = ['hoodie', 'office', 'raincoat', 'cardigan', 'elder', 'raincoat', 'auntie', 'hoodie', 'cook', 'trench', 'raincoat', 'pupil', 'office'];
 const UNDER = ['trench', 'office', 'hoodie', 'cardigan', 'elder', 'hero', 'auntie', 'hoodie', 'trench', 'office', 'pupil', 'cardigan', 'hero', 'hoodie'];
 
+// On foot, close up: a street of the 1960s. Coats, padded jackets, shirts and waistcoats; one windcheater; whoever has no umbrella wears something for the rain.
+const DRY_WALK = ['raincoat', 'trench', 'elder', 'raincoat', 'office', 'auntie', 'raincoat', 'trench', 'cook', 'elder', 'raincoat', 'hero', 'hoodie'];
+const UNDER_WALK = ['trench', 'office', 'cardigan', 'elder', 'office', 'auntie', 'hero', 'cardigan', 'office', 'trench', 'auntie', 'pupil', 'office', 'elder', 'cardigan', 'hoodie'];
+const WEAR_WALK = {
+  hoodie: { coat: [0x4a4a3c, 0x3a4048, 0x55483a], legs: [0x2a2b2f, 0x33302c] },
+  trench: { coat: [0xa08a68, 0x7d6f5c, 0x4a4f55, 0x8c7f6a, 0x5a6058, 0x6e4a3c], legs: [0x222222] },
+  office: { coat: [0xc9ccc8, 0x8fa0b0, 0xd5cdb8, 0xb9b6a6, 0x9aa79e], legs: [0x1c1f26, 0x2a2b2f, 0x33302c, 0x45423a] },
+  cardigan: { coat: [0x6b3f48, 0x46595a, 0x8b7a66, 0x3e4660, 0x5c6b4e, 0x9a8a70], legs: [0x2a2a30, 0x4a3d36, 0x353b48] },
+  raincoat: { coat: [0x6f6c4d, 0x5b5040, 0x4e5a4a, 0x7a7566, 0x3c464c], legs: [0x222222] },
+  auntie: { coat: [0x5a2f3c, 0x34445a, 0x5b4b60, 0x3f5d58, 0x6a5c44], legs: [0x232327, 0x2d2a2c] },
+  child: { coat: [0x7a3b38, 0x3f5a52, 0xa08350, 0x4a5a78], legs: [0x2a3040, 0x4a3d36] },
+};
+
 const idHash = (id, salt) => {
   let h = 2166136261 ^ salt;
   for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -56,9 +72,11 @@ function spread(entries, props) {
     for (let i = 0; i < entries.length; i++) {
       const a = entries[i].pos, au = entries[i].umb;
       for (let j = i + 1; j < entries.length; j++) {
+        if (entries[i].party && entries[i].party === entries[j].party) continue; // out together: they keep their own distance
         const b = entries[j].pos, bu = entries[j].umb;
         const sep = au && bu ? CANOPY_R * 2 : au || bu ? Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15) : VIEW_SEP;
         let dx = b.x - a.x, dz = b.z - a.z;
+        if (dx >= sep || dx <= -sep || dz >= sep || dz <= -sep) continue; // most pairs are far apart
         const d = Math.hypot(dx, dz);
         if (d >= sep - 0.005 || Math.abs(a.y - b.y) > 1) continue;
         if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
@@ -71,6 +89,7 @@ function spread(entries, props) {
       for (const q of props) {
         const r = RADIUS + q.r + PROP_CLEAR;
         let dx = a.x - q.x, dz = a.z - q.z;
+        if (dx >= r || dx <= -r || dz >= r || dz <= -r) continue;
         const d = Math.hypot(dx, dz);
         if (d >= r - 0.005 || Math.abs(a.y - q.y) > 1.2) continue;
         if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
@@ -120,7 +139,12 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   const canopy = inst(cloth, 'ped_umbrella', clothMat);
   const sticks = inst(frame, 'ped_umbrella_frame', new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }));
 
-  const first = reader.at(0);
+  if (WALKING) sticks.userData.noShadow = true; // ribs and shaft are finer than a point of the shadow map
+
+  const first = reader.at(0), people = new Map((WALKING && reader._peds || []).map((q) => [q.id, q])); // of the live world: who is out with whom, in what
+  if (WALKING) periodClothes(pack);
+  const dryLooks = WALKING ? DRY_WALK : DRY, underLooks = WALKING ? UNDER_WALK : UNDER, mine = (id, k) => people.get(id)?.[k];
+  const wardrobe = (look) => (WALKING && WEAR_WALK[look]) || WARDROBE[look], own = (look) => !WALKING && OWN[look]; // own: may wear the variant's colour
   // where everyone is at a few moments, so that people who meet differ in outfit, coat colour, face and hair
   const when = reader.tape ? [0, 2.5, 5, 7.5, 9.5, 12, 15, 18] : [0];
   const track = when.map((t) => { const at = reader.at(t); return ids.map((id) => { const q = at.get(id)?.pos; return q ? [q[0], q[2]] : null; }); });
@@ -130,8 +154,8 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   const choose = (id, i, st, umb) => {
     const k = (((Math.round(st?.a[3] ?? 0)) % 7) + 7) % 7, near = chosen.map((c, j) => [c, closeness(i, j)]);
     let best = null;
-    [...new Set(umb ? UNDER : DRY)].forEach((look, n) => {
-      const w = WARDROBE[look], L = pack.looks[look], coats = OWN[look] ? [...w.coat, COAT[k]] : w.coat;
+    (mine(id, 'wear') ? [mine(id, 'wear')] : [...new Set(umb ? underLooks : dryLooks)]).forEach((look, n) => {
+      const w = wardrobe(look), L = pack.looks[look], coats = own(look) ? [...w.coat, COAT[k]] : w.coat;
       coats.forEach((coat, c) => {
         for (let v = 0; v < 3; v++) {
           const face = Math.floor(idHash(id, 31 + v) * (L.faces ?? 1)), hair = L.hairs ? Math.floor(idHash(id, 41 + v) * L.hairs) : 0;
@@ -142,7 +166,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
       });
     });
     used[best.look] = (used[best.look] ?? 0) + 1;
-    const w = WARDROBE[best.look]; best.legs = OWN[best.look] && idHash(id, 23) < 0.4 ? LEGS[k] : w.legs[Math.floor(idHash(id, 24) * w.legs.length)];
+    const w = wardrobe(best.look); best.legs = own(best.look) && idHash(id, 23) < 0.4 ? LEGS[k] : w.legs[Math.floor(idHash(id, 24) * w.legs.length)];
     return best;
   };
   const peds = ids.map((id, i) => {
@@ -155,7 +179,8 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
     p.group.scale.set(wide, tall, wide);
     p.group.visible = false;
     group.add(p.group);
-    return { id, i, p, drawn: new THREE.Vector3(), side: hero || idHash(id, 27) < 0.88 ? 1 : -1, size: hero ? 1.16 : 1.10 + idHash(id, 7) * 0.18, variant: -1 };
+    if (WALKING) { const g = p.group, up = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); }; }
+    return { id, i, p, drawn: new THREE.Vector3(), side: mine(id, 'hand') ?? (hero || idHash(id, 27) < 0.88 ? 1 : -1), size: mine(id, 'canopy') ?? (hero ? 1.16 : 1.10 + idHash(id, 7) * 0.18), party: mine(id, 'party'), variant: -1 };
   });
 
   const walk = district?.walkable?.positions;
@@ -165,6 +190,11 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
     if ((x < 58 || x > 70) && Math.abs(z - 25.9) < 0.15 || Math.abs(z - 38.1) < 0.15 || Math.abs(z - 55.9) < 0.15 || Math.abs(z - 66.1) < 0.15) y = Math.max(y, 0.18);
     return y;
   };
+  // Walking: umbrellas and contact shadows of the people in view only, packed at the front. A person keeps the place while in
+  // view, so the beads of rain on the cloth (rain-splash.js counts them by place) stay put.
+  let turn = 0;
+  const slots = WALKING ? new Int16Array(n).fill(-1) : null, taken = [];
+  const slotOf = (i) => { if (!slots) return i; if (slots[i] < 0) { let s = 0; while (taken[s]) s++; taken[s] = true; slots[i] = s; peds[i].variant = -1; } return slots[i]; };
   const zero = new THREE.Matrix4().makeScale(0, 0, 0), local = new THREE.Matrix4(), out = new THREE.Matrix4(), vp = new THREE.Matrix4();
   const off = new THREE.Vector3(), rq = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), foot = new THREE.Vector3(), col = new THREE.Color();
   const frustum = new THREE.Frustum(), ball = new THREE.Sphere();
@@ -172,23 +202,30 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   // seek-safe: a pure function of tape time and the camera (which only decides who is worth drawing)
   function apply(t, camera) {
     const state = reader.at(t), bake = !!globalThis.__exportReady;
-    const live = [], props = [];
+    const live = [], props = []; turn++;
     for (const [id, st] of state) {
       if ((st.kind === 'prop' || String(id).startsWith('prop:')) && st.pos[1] < 1.5) {
         const isDoorCone = st.a[0] === 0 && st.pos[0] > 18.0 && st.pos[0] < 20.0 && st.pos[2] > 54.0 && st.pos[2] < 56.0;
         props.push({ x: isDoorCone ? 20.9 : st.pos[0], y: st.pos[1], z: st.pos[2], r: PROP_R[Math.round(st.a[0])] ?? 0.2 });
       }
     }
-    for (const d of peds) { const st = state.get(d.id); if (st) live.push({ pos: d.drawn.fromArray(st.pos), umb: st.a[2] > 0.5 }); }
+    for (const d of peds) { const st = state.get(d.id); if (st) live.push({ pos: d.drawn.fromArray(st.pos), umb: st.a[2] > 0.5, party: d.party }); }
     spread(live, props);
     if (camera) { camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    const behind = camera?.userData.hidden, lamp = camera?.userData.lamp; // walking only: hidden behind houses; the lamp that casts shadows
     blobs.visible = !bake; // the film has real shadows
     for (const d of peds) {
       const { p, i } = d, st = state.get(d.id);
       // margin: long shadows and wet reflections of people just outside the picture
-      const seen = !!st && (!camera || frustum.intersectsSphere((ball.center.set(d.drawn.x, d.drawn.y + 0.9, d.drawn.z), ball.radius = bake ? 2.6 : 1.7, ball)));
+      const seen = !!st && !(behind && behind(d.drawn.x - 1.5, d.drawn.y - 0.5, d.drawn.z - 1.5, d.drawn.x + 1.5, d.drawn.y + 2.6, d.drawn.z + 1.5)) && (!camera || frustum.intersectsSphere((ball.center.set(d.drawn.x, d.drawn.y + 0.9, d.drawn.z), ball.radius = bake ? 2.6 : 1.7, ball)));
       p.group.visible = seen;
-      if (!seen) { blobs.setMatrixAt(i, zero); canopy.setMatrixAt(i, zero); sticks.setMatrixAt(i, zero); continue; }
+      if (!seen) {
+        d.posed = false;
+        const s = slots ? slots[i] : i; if (s < 0) continue;
+        blobs.setMatrixAt(s, zero); canopy.setMatrixAt(s, zero); sticks.setMatrixAt(s, zero); if (slots) { slots[i] = -1; taken[s] = false; } continue;
+      }
+      const slot = slotOf(i);
+      if (lamp) p.mesh.castShadow = (d.drawn.x - lamp.x) ** 2 + (d.drawn.z - lamp.z) ** 2 < 170; // m2: outside its cone
       const [phase, speed, umbrella, variantF] = st.a, g = p.group;
       g.position.copy(d.drawn); g.quaternion.fromArray(st.quat); g.updateMatrix();
       const dist = camera ? camera.position.distanceTo(d.drawn) : 5;
@@ -198,17 +235,18 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
         const at = (dz) => { foot.set(x, 0, z + dz).applyMatrix4(g.matrix); return groundAt(foot.x, foot.z); };
         return (Math.max(at(-0.05), at(0.13)) - d.drawn.y) / g.scale.y;
       } : null;
-      poseWalk(p, { phase, speed, t, hold, rise });
+      if (slots && dist > 25 && d.posed && (turn + i) % 2) { /* walking: far people move their limbs in every other frame */ } else { poseWalk(p, { phase, speed, t, hold, rise }); d.posed = true; }
       if (hold) {
         const um = p.umbrella, v = ((Math.round(variantF) % UMBRELLA.length) + UMBRELLA.length) % UMBRELLA.length;
-        if (d.variant !== v) { d.variant = v; canopy.setColorAt(i, col.setHex(UMBRELLA[v])); canopy.instanceColor.needsUpdate = true; }
+        if (d.variant !== v) { d.variant = v; canopy.setColorAt(slot, col.setHex(UMBRELLA[v])); canopy.instanceColor.needsUpdate = true; }
         local.compose(um.pos, um.quat, sv.set(um.scale * d.size, um.scale, um.scale * d.size)); out.multiplyMatrices(g.matrix, local);
-        sticks.setMatrixAt(i, out); canopy.setMatrixAt(i, out);
-      } else { canopy.setMatrixAt(i, zero); sticks.setMatrixAt(i, zero); }
+        sticks.setMatrixAt(slot, out); canopy.setMatrixAt(slot, out);
+      } else { canopy.setMatrixAt(slot, zero); sticks.setMatrixAt(slot, zero); }
       const size = 0.42 + 0.12 * Math.min(1, speed), len = size * (1 + 0.5 * Math.min(1, speed));
       const yaw = Math.atan2(2 * (st.quat[3] * st.quat[1] + st.quat[0] * st.quat[2]), 1 - 2 * (st.quat[1] ** 2 + st.quat[0] ** 2));
-      blobs.setMatrixAt(i, local.compose(off.set(d.drawn.x, d.drawn.y + 0.012, d.drawn.z), rq.setFromEuler(e.set(0, yaw, 0)), sv.set(size, 1, len)));
+      blobs.setMatrixAt(slot, local.compose(off.set(d.drawn.x, d.drawn.y + 0.012, d.drawn.z), rq.setFromEuler(e.set(0, yaw, 0)), sv.set(size, 1, len)));
     }
+    if (slots) { while (taken.length && !taken[taken.length - 1]) taken.pop(); blobs.count = canopy.count = sticks.count = taken.length; }
     for (const m of [blobs, canopy, sticks]) m.instanceMatrix.needsUpdate = true;
   }
   for (const d of peds) canopy.setColorAt(d.i, col.setHex(UMBRELLA[0]));

@@ -24,7 +24,9 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler();
 const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
 
-export async function loadPeople(url = './assets/people.glb') {
+const packs = new Map(); // read once, whoever asks: the crowd, the tram's passengers
+export const loadPeople = (url = './assets/people.glb') => { if (!packs.has(url)) packs.set(url, readPeople(url)); return packs.get(url); };
+async function readPeople(url) {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   const x = gltf.parser.json.extras, geo = {};
   gltf.scene.traverse((o) => {

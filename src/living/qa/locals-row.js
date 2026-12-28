@@ -19,6 +19,7 @@ export function buildDistrict(THREE) {
   p = put(4, 1, 'lean', { look: { sex: 'm' } }); box(dark, p[0], 1.03, ahead(p, 0.42), 1.8, 0.04, 0.06); for (const s of [-1, 1]) box(dark, p[0] + s * 0.85, 0.5, ahead(p, 0.42), 0.05, 1.0, 0.05);
   put(5, 1, 'crouch'); locals.push({ pos: [at(5, 1)[0] + 1.3, Y, 73], yaw: N + 0.3, act: 'crouch', look: { h: 0.7 } });
   put(7, 1, 'mend', { stool: true, look: { sex: 'm' } }); put(8, 1, 'umbrella', { look: { wear: 'dress' } }); put(9, 1, 'taichi'); locals.push({ pos: [-0.8, Y, 73.2], yaw: N, act: 'wave', look: { h: 0.72 } });
+  p = put(-1.2, 1, 'draw', { stool: true, seat: 0.5, table: 0.8, look: { h: 0.76 } }); box(wood, p[0], 0.78, ahead(p, 0.6), 1.0, 0.04, 0.7); box(pale, p[0], 0.803, ahead(p, 0.58), 0.6, 0.004, 0.4);
   locals.push({ pos: [-28, Y, 75.3], yaw: 0, act: 'carry', load: 'pole', path: [[-28.5, 75.3], [-21, 75.3]] }, { pos: [-24, Y, 71.2], yaw: 0, act: 'carry', load: 'box', path: [[-28.5, 71.3], [-21, 71.3]] },
     { pos: [-19, Y, 75.3], yaw: 0, act: 'push_cart', path: [[-18.5, 75.3], [-11.5, 75.3]] }, { pos: [-9, Y, 75.3], yaw: 0, act: 'stroll', path: [[-8.5, 75.3], [-1, 75.3]] }, { pos: [-9, Y, 71.2], yaw: 0, act: 'stroll', look: { wear: 'dress', umbrella: 0x33464f }, path: [[-8.5, 71.2], [-1, 71.2]] });
   return { group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], tramTrack: null, crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders: [], anchors: {}, locals };

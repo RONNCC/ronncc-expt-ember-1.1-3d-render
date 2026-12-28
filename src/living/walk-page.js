@@ -1,5 +1,6 @@
 // The page around the walk (walk.html): start screen, frame loop, place names, and a picture size that keeps it smooth.
 import { PLACES } from './camera/walk-mode.js';
+import { makeWalkGovernor } from './lighting.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -8,9 +9,9 @@ export function runWalk({ renderer, camera, walk, params, setTime, now, lights =
   camera.fov = 62; camera.near = 0.08; camera.updateProjectionMatrix();
   walk.goto(params.get('at') ?? 'crossing');
 
-  // Picture size: start at the screen's own (up to 1.5x), then shrink or grow in steps to hold about 50 frames a second.
-  const most = Math.min(devicePixelRatio || 1, 1.5), least = 0.55;
-  let ratio = params.get('scale') ? +params.get('scale') : Math.min(most, 1.25);
+  // Picture size and lamps: lighting.js has the ladder and the rules for going down and up it.
+  const governor = params.get('scale') || params.get('res') ? null : makeWalkGovernor({ most: Math.min(devicePixelRatio || 1, 1.5) });
+  let ratio = params.get('scale') ? +params.get('scale') : governor ? governor.now.size : 1;
   const fit = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   if (!params.get('res')) { fit(); addEventListener('resize', fit); }
 
@@ -24,7 +25,7 @@ export function runWalk({ renderer, camera, walk, params, setTime, now, lights =
   const tell = (name) => { if (!sign || !name) return; sign.textContent = name; sign.classList.add('show'); shown = performance.now(); };
   walk.onJump = (p) => { area = p.name; tell(p.name); };
 
-  let last = performance.now(), slow = 0, fast = 0, avg = 16, hidden = false;
+  let last = performance.now(), hidden = false;
   document.addEventListener('visibilitychange', () => { hidden = document.hidden; last = performance.now(); });
   const frame = (t) => {
     requestAnimationFrame(frame);
@@ -39,13 +40,10 @@ export function runWalk({ renderer, camera, walk, params, setTime, now, lights =
       if (a && a !== area) { area = a; tell(a); }
       if (shown && t - shown > 2600) { sign?.classList.remove('show'); shown = 0; }
     }
-    if (ms > 250) return; // a hitch says nothing about the picture size
-    avg += (ms - avg) * 0.06;
-    slow = avg > 24 ? slow + 1 : 0; fast = avg < 17.5 ? fast + 1 : 0;
-    if (params.get('scale') || params.get('res')) return;
-    if (slow > 40 && lights && lights.quality !== 'low' && ratio <= Math.min(1, most)) { lights.setQuality(lights.quality === 'high' ? 'medium' : 'low'); slow = 0; avg = 18; } // lamps go before sharpness
-    else if (slow > 40 && ratio > least) { ratio = Math.max(least, ratio * 0.84); slow = 0; avg = 18; fit(); }
-    else if (fast > 600 && ratio < most) { ratio = Math.min(most, ratio * 1.1); fast = 0; fit(); }
+    const rung = started ? governor?.frame(ms) : null; // the first seconds behind the title are for loading
+    if (!rung) return;
+    if (rung.size !== ratio) { ratio = rung.size; fit(); }
+    if (lights && rung.lights !== lights.quality) lights.setQuality(rung.lights);
   };
   window.__places = PLACES;
   if (!auto) requestAnimationFrame(frame);

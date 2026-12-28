@@ -4,6 +4,8 @@
 // so a headless build (record.mjs, tests, the .glb export) never pays for them.
 // Heights: asphalt 0, paint 0.006, sidewalk 0.15. Nothing here is a collider, and nothing stands in a walking area.
 
+import { WALKING } from './walking.js';
+
 const SW = 0.15, PAINT_Y = 0.006;
 
 function rngFor(seed, name) { // same scheme as crossing.js, own streams: the district's stream must not move
@@ -113,7 +115,9 @@ function nightEnv(THREE) { // what a wet street mirrors: dark sky, a warm band o
     const e = (y + 0.5) / H - 0.5, band = Math.exp(-((e - 0.05) ** 2) / 0.0022), shop = hash(x >> 2, y >> 2, 91), sign = hash(x >> 1, y >> 2, 92) > 0.93 && e > 0.02 && e < 0.22;
     const g = Math.max(0, 1 - Math.abs(e) * 2.6), c = [0.012 + 0.03 * g, 0.018 + 0.035 * g, 0.026 + 0.04 * g];
     const w = band * shop * shop * 1.1; c[0] += w; c[1] += w * 0.68; c[2] += w * 0.36;
-    if (sign) { const r = hash(x >> 1, y >> 2, 93) < 0.5; c[0] += r ? 1.5 : 0.1; c[1] += r ? 0.12 : 1.0; c[2] += r ? 0.1 : 0.8; }
+    // on foot a water patch by your shoes mirrors 25 degrees and more above the roofs: a hard-edged sign there reads as a teal rag on the road
+    const k = WALKING ? 0.4 * (1 - sstep(0.05, 0.11, e)) : 1;
+    if (sign) { const r = hash(x >> 1, y >> 2, 93) < 0.5; c[0] += k * (r ? 1.5 : 0.1); c[1] += k * (r ? 0.12 : 1.0); c[2] += k * (r ? 0.1 : 0.8); }
     px.set([...c, 1], (y * W + x) * 4);
   }
   const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.FloatType);

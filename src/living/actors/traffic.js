@@ -8,6 +8,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { carGreen } from './signals.js';
 import { WALKING } from '../district/walking.js';
 import { createWetGlass, glassClock } from './rain-glass.js';
+import { paintUnder } from '../walk-merge.js';
 
 export const CAR_COUNT = 12;
 export const TRAM_ID = 'tram0';
@@ -599,6 +600,10 @@ export function createView(THREE, district, meta) {
     }
     if (vname === 'taxiRed') stickers(near, idx);
     far.visible = false;
+    if (WALKING) { // one mesh for all plain parts of a body, one for each wheel
+      for (const p of wheels) paintUnder(THREE, p);
+      for (const b of [near, far]) paintUnder(THREE, b, { moving: new Set([...wheels, ...b.children.filter((m) => m.material === brakeMat)]) });
+    }
     const V = VARIANTS.find((x) => x.name === vname), sh = new THREE.Mesh(shadowGeo, shadowMat);
     sh.name = 'car.shadow'; sh.position.y = 0.024; sh.scale.set(V.len * 1.09, 1, V.wid * 1.22); // between the 2 cm road paint and the lamp pools
     g.add(near, far, sh);
@@ -1329,7 +1334,8 @@ export function createView(THREE, district, meta) {
     if (it) group.remove(it.g);
     it = kind === 'tram' ? buildTram() : buildCar(variant, +id.replace(/\D/g, '') || 0);
     it.withGlb = kind === 'tram' || carModels.size > 0;
-    if (kind === 'tram' && WALKING) dressed = import('./tram-walk.js').then((m) => m.dressTram(THREE, it)).catch((e) => console.warn('tram', e.message)); // on foot: a real saloon (the shots keep the plain one)
+    if (kind === 'tram' && WALKING) dressed = import('./tram-walk.js').then((m) => m.dressTram(THREE, it)).then(() => { const moving = new Set([...it.wheels, ...it.doors]); it.g.traverse((o) => { if (o.material === it.brakeMat) moving.add(o); }); paintUnder(THREE, it.g, { moving }); for (const w of it.wheels) paintUnder(THREE, w); }).catch((e) => console.warn('tram', e.message)); // on foot: a real saloon (the shots keep the plain one)
+    if (WALKING && it.cab) { it.g.remove(it.cab); it.cab = null; } // nobody on foot sits at the wheel
     it.g.name = `traffic.${id}`; group.add(it.g); items.set(id, it);
     return it;
   };
@@ -1352,12 +1358,17 @@ export function createView(THREE, district, meta) {
     group,
     ready: dressed ? Promise.all([modelsReady, dressed]) : modelsReady,
     apply(stateMap, t = 0, cam = null) {
+      const behind = cam?.userData.hidden;
       glassClock.t.value = t; glassClock.wet.value = stateMap.get('weather')?.a[1] ?? 1;
       for (const [id, st] of stateMap) {
         const kind = (meta && meta.actors && meta.actors[id] && meta.actors[id].kind) || st.kind;
         if (kind !== 'car' && kind !== 'tram') continue;
         const it = ensure(id, kind, Math.round(st.a[2]));
         it.g.position.set(st.pos[0], st.pos[1], st.pos[2]);
+        if (behind) { // walking: not drawn at all behind a row of houses
+          const r = kind === 'tram' ? 6.5 : 4, [x, y, z] = st.pos;
+          if (!(it.g.visible = !behind(x - r, y - 0.5, z - r, x + r, y + (kind === 'tram' ? 6.6 : 3), z + r))) continue;
+        }
         it.g.quaternion.set(st.quat[0], st.quat[1], st.quat[2], st.quat[3]);
         for (const w of it.wheels) {
           w.rotation.z = -st.a[0];
@@ -1366,7 +1377,7 @@ export function createView(THREE, district, meta) {
         // car-local space and require it inside the cabin volume. From any exterior camera
         // the whole cockpit group is hidden, so no dash/wheel/pillar/header sticks out of a
         // car in a chase or wide shot. No camera (tests, offline views) keeps it visible.
-        let inside = true;
+        let inside = !WALKING;
         if (cam && it.cab) {
           _v.copy(cam.position).sub(it.g.position).applyQuaternion(_q.copy(it.g.quaternion).invert());
           const V = VARIANTS[it.variant];

@@ -15,17 +15,19 @@
 //          headwear 'cap' | 'straw'. All optional.
 // Where the work is, so places can put the furniture under it (metres in front of pos, height above it; a child scales by h):
 //   choose: goods 0.5 in front, their height in `table`. lean: rail 0.42 in front, 1.05 high. cook: wok rim 0.93 high, 0.50 in front (stove top at 0.82). serve: hands reach 0.55 in front at 1.1 (counter <= 1.0).
-//   eat: the bowl is held up, table edge from 0.40 in front. play_board: the piece lands 0.50 in front. push_cart: the cart reaches 1.75 in front.
+//   draw: the paper lies on a table (`table` high), its near edge from 0.40, the pencil about 0.65 in front. eat: the bowl is held up, table edge from 0.40 in front. play_board: the piece lands 0.50 in front. push_cart: the cart reaches 1.75 in front.
+import { WALKING } from './walking.js';
+import { coarse } from '../walk-merge.js';
 import { PARTS, SIZE as Z, SINGLET, SINGLET_SKIN } from './locals-parts.js';
 
 export const ACTS = ['stand', 'talk', 'phone', 'smoke', 'sit', 'sit_talk', 'sit_read', 'eat', 'cook', 'serve', 'choose', 'sweep', 'fish', 'lean', 'crouch',
-  'mend', 'play_board', 'carry', 'push_cart', 'stroll', 'umbrella', 'taichi', 'wave'];
+  'mend', 'play_board', 'carry', 'push_cart', 'stroll', 'umbrella', 'taichi', 'wave', 'draw'];
 export const RAIL = [1.05, 0.42]; // height, distance in front, for 'lean'
 export const WOK = [0.93, 0.5];
 
 const EMBER = -2; // a colour far above white: the night floor below makes it glow
 const FAR = 70; // people further from the camera than this are not drawn
-const SEATED = new Set(['sit', 'sit_talk', 'sit_read', 'eat', 'mend', 'play_board']);
+const SEATED = new Set(['sit', 'sit_talk', 'sit_read', 'eat', 'mend', 'play_board', 'draw']);
 const WALKS = new Set(['carry', 'push_cart', 'stroll']);
 const COATS_M = [0x2c3d50, 0x3d4c55, 0x5b4838, 0x50523c, 0x6b6e6c, 0xa9a89c, 0x7690a0, 0x27484b, 0x8d8468];
 const COATS_F = [0x4d6f78, 0x7a5a63, 0x8f8a7a, 0x3f5d6e, 0x6d7f6a, 0xa59b8b, 0x5a4d68];
@@ -497,6 +499,16 @@ export function createLocals(THREE, list) {
       // chin in the other hand, elbow on the knee side
       if (p.r6 > 0.4) { pole(0, 0.5, -1, 0.1); hand(0, false, mx + 0.012, my - 0.052, mz - 0.012, -0.3, 0.9, -0.35, 0.55, 0.45, 0.2, 0.01, -0.11, 0.02); } else onThigh(0, 0.7);
     },
+    draw() { // bent over a sheet on a table: short pencil strokes that wander, now and then the head comes up to look at it whole
+      if (p.stool) stool(); const u = fract(t / 13 + p.r2), up = pulse(u, 0.66, 0.74, 0.88, 0.97), a = t * 1.7 + p.r1 * 9, on = 1 - up;
+      seatedPose(0.2, 0.3); cpitch = mix(0.44, 0.28, up) + 0.01 * slow(0.5, 1); cyaw = 0.08; croll = 0.04; hp = mix(0.8, 0.5, up); hy = 0.02 + 0.04 * slow(0.3, 1); hr = 0.09 * on; visitor = 0.55 * up; body();
+      const y = p.table + 0.004, lift = 0.012 * smooth(0.55, 0.85, sin(a * 0.9)) + 0.05 * up; // the point leaves the paper between strokes
+      const x = -0.045 + 0.05 * sin(a * 0.23) + 0.011 * sin(a * 2.9) * on, z = 0.655 + 0.03 * sin(a * 0.17 + 1) + 0.009 * sin(a * 3.7 + 0.6) * on;
+      const dx = -0.28, dy = 0.86, dz = -0.42; // pencil, point to end
+      pole(1, -0.8, -0.6, -0.2); hand(1, false, x + dx * 0.042, y + lift + dy * 0.042, z + dz * 0.042, 0.42, -0.52, 0.72, 0.62, 0.7, 0.12, 0.018, -0.122, 0.036);
+      rod(0xb8862c, x + dx * 0.165, y + lift + dy * 0.165, z + dz * 0.165, x + dx * 0.02, y + lift + dy * 0.02, z + dz * 0.02, 0.0044); rod(0x1a1a1c, x + dx * 0.021, y + lift + dy * 0.021, z + dz * 0.021, x, y + lift, z, 0.002);
+      pole(0, 0.95, -0.3, -0.3); palm(0, 0.2, y + 0.018, 0.6, -0.42, -0.06, 0.9, -0.9, 0.0, -0.42); // the other hand keeps the sheet still
+    },
     umbrella() { stance(); body(); umbrellaIn(1, SX[1] + 0.03, 1.16, SZ[1] + 0.24, 0.6); if (p.r6 > 0.5) { hang(0); } else { pole(0, 0.9, -0.7, -0.4); palm(0, px + 0.05, py + 0.2, pz + 0.15, -0.95, 0.1, 0.25, 0.1, 0.95, 0.1); } },
     taichi() {
       const a = t * 0.5 + p.r1 * TAU, w = sin(a); FX[0] = 0.27; FX[1] = -0.27; FA[0] = 0.25; FA[1] = -0.25; px = 0.13 * w; py = 0.775; kneeOut = 0.35; cyaw = 0.45 * w; pyaw = 0.12 * w; cpitch = 0.0; hy = 0.75 * w; hp = 0.03; visitor = 0.3; body();
@@ -580,7 +592,7 @@ export function createLocals(THREE, list) {
       apron: L.apron ?? (actName === 'cook' ? 0x9d9b8e : actName === 'serve' ? pick([0x9d9b8e, 0x4a6470, 0x5d6b58], r(19)) : -1), umbrella: L.umbrella ?? (actName === 'umbrella' ? pick([0x26323a, 0x3a4650, 0x2f4a48, 0x6b2f2a], r(21)) : -1),
       shX: (female ? 0.15 : 0.165) * (child ? 0.92 : 1), cs: (female ? 0.86 : 1) * (child ? 0.92 : 1), ps: female ? 0.99 : 0.95, hs: child ? 1 + (0.9 - h) * 1.2 : female ? 0.97 : 1, fs: child ? 1.06 : female ? 0.93 : 1, as: female ? 0.85 : child ? 0.92 : 1,
       seat: (d.seat ?? 0.45) / h, stool: !!d.stool, shadow: true, load: d.load ?? (r(22) < 0.5 ? 'box' : 'pole'), bag: pick([0x8a5a3a, 0x5a6b70, 0x9a8a60], r(23)), wayR: 1,
-      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, base: new Int32Array(NK), start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, fig: null, figOn: false, dist: 1e9, i, warm: d.warm, erhu: L.prop === 'erhu', prop: L.prop, rim: (d.table ?? WOK[0] * h) / h,
+      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, base: new Int32Array(NK), start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, fig: null, figOn: false, dist: 1e9, lit: true, far: false, i, warm: d.warm, erhu: L.prop === 'erhu', prop: L.prop, rim: (d.table ?? WOK[0] * h) / h,
     };
     q.table = (d.table ?? (d.seat ?? 0.45) + 0.3) / h;
     if (WALKS.has(actName) && d.path?.length > 1) q.path = makePath(d.path, h, (actName === 'stroll' ? 0.95 + 0.25 * r(25) : actName === 'carry' ? 0.95 : 0.8) * (0.4 + 0.6 * h), actName === 'push_cart' ? 5 : 2.6, wear === 'dress' ? 0.46 : 0.575);
@@ -616,6 +628,7 @@ export function createLocals(THREE, list) {
   };
   const cloth = mat(), skinM = mat({ roughness: 0.72 }), hard = mat({ roughness: 0.5 });
   const SKIN_PARTS = new Set(['head', 'handL', 'handR', 'gripL', 'gripR', 'farm', 'calf']), HARD = new Set(['bowl', 'shoe', 'canopy']);
+  const fars = [], FAR_BODY = [30, 33]; // m: out at the second, back at the first
   const col = new THREE.Color(), baseCol = [], baseWarm = [], warm = [];
   kinds.forEach((name, k) => {
     const n = colors[k].length; if (!n) return;
@@ -626,7 +639,14 @@ export function createLocals(THREE, list) {
     const w = warm[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); m.geometry.setAttribute('localWarm', w);
     for (const q of people) for (let i = 0; i < q.num[k]; i++) { const o = (q.base[k] + i) * 4; if (q.warm) w.array.set(q.warm, o); w.array[o + 3] = q.yaw; }
     baseWarm[k] = w.array.slice();
+    let all = 0; // the lamp's shadow map draws only the people it shines on, who come first
+    m.onBeforeShadow = () => { all = m.count; m.count = Math.min(all, lit[k]); }; m.onAfterShadow = () => { m.count = all; };
     meshes[k] = m; arr[k] = m.instanceMatrix.array; group.add(m);
+    // Walking: whoever is farther than FAR_BODY is drawn from a second mesh of the same part in fewer triangles (corners 4 cm apart joined).
+    const tris = (m.geometry.index ?? m.geometry.attributes.position).count / 3; if (!WALKING || tris < 100) return;
+    const g = coarse(THREE, m.geometry, 0.04), f = new THREE.InstancedMesh(g, m.material, n); if (g.index.count / 3 > tris * 0.7) return;
+    f.name = `${m.name}_far`; f.frustumCulled = false; f.receiveShadow = true; f.userData.noShadow = true; f.count = 0; f.setColorAt(0, col); f.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('localWarm', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4)); f.raycast = () => {}; group.add(f); fars[k] = f;
   });
   if (blobCount) { // soft contact shadow, like the walkers'
     const S = 32, data = new Uint8Array(S * S * 4);
@@ -638,11 +658,11 @@ export function createLocals(THREE, list) {
 
   function place(q, time) { for (let k = 0; k < NK; k++) cursor[k] = q.start[k]; blobN = q.blob; pose(q, time); }
   // The people in view are packed at the front of each mesh, so nobody else costs a vertex; colours move only when that set changes.
-  const fill = new Int32Array(NK), blobs = meshes[NK] ?? null;
+  const lit = new Int32Array(NK), nigh = new Int32Array(NK), fill = new Int32Array(NK), blobs = meshes[NK] ?? null;
   function pack() {
     fill.fill(0); let nb = 0;
-    for (let i = 0; i < people.length; i++) {
-      const q = people[i]; if (!q.on) continue;
+    for (let round = 0; round < 3; round++, round === 1 ? lit.set(fill) : round === 2 && nigh.set(fill)) for (let i = 0; i < people.length; i++) { // those under the lamp first, the far ones last
+      const q = people[i]; if (!q.on || round !== (q.lit ? 0 : q.far ? 2 : 1)) continue;
       q.blob = nb++;
       for (let k = 0; k < NK; k++) {
         const n = q.num[k]; if (!n) continue;
@@ -653,6 +673,11 @@ export function createLocals(THREE, list) {
       }
     }
     for (let k = 0; k < NK; k++) if (meshes[k]) { meshes[k].count = fill[k]; meshes[k].instanceColor.needsUpdate = true; warm[k].needsUpdate = true; }
+    fars.forEach((f, k) => { // the far ones' own copies; their places are copied every frame
+      const a = nigh[k], b = fill[k]; meshes[k].count = a; f.count = b - a; if (b === a) return;
+      f.instanceColor.array.set(meshes[k].instanceColor.array.subarray(a * 3, b * 3)); f.instanceColor.needsUpdate = true;
+      const w = f.geometry.attributes.localWarm; w.array.set(warm[k].array.subarray(a * 4, b * 4)); w.needsUpdate = true;
+    });
     if (blobs) blobs.count = nb;
   }
   const frustum = new THREE.Frustum(), PV = new THREE.Matrix4(), ball = new THREE.Sphere();
@@ -678,7 +703,7 @@ export function createLocals(THREE, list) {
     }
   }
   function update(time, camera) { // without a camera everybody is drawn; with one, those in view, and people in front of it may look at it
-    let e = null, changed = false;
+    let e = null, changed = false; const behind = camera?.userData.hidden, lamp = camera?.userData.lamp; // walking only
     if (camera) { camera.updateMatrixWorld(); e = camera.matrixWorld.elements; frustum.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     for (let i = 0; i < people.length; i++) {
       const q = people[i]; let on = true; q.near = false;
@@ -688,19 +713,23 @@ export function createLocals(THREE, list) {
         ball.center.set(x, q.y + 1, z); ball.radius = q.path || q.act === 'fish' ? 3.6 : 1.5;
         on = d2 < FAR * FAR && frustum.intersectsSphere(ball); q.dist = sqrt(d2); q.near = on && d2 < 20 && !q.path;
       }
+      if (on && behind && behind(q.x - 1.5, q.y - 0.5, q.z - 1.5, q.x + 1.5, q.y + 2.6, q.z + 1.5) && !q.path) on = false;
       if (on !== q.on) { q.on = on; changed = true; }
+      if (WALKING && e) { const far = q.dist > FAR_BODY[q.far ? 0 : 1]; if (far !== q.far) { q.far = far; if (on) changed = true; } }
+      if (lamp) { const near = (q.x - lamp.x) ** 2 + (q.z - lamp.z) ** 2 < (q.path ? 900 : 170); if (near !== q.lit) { q.lit = near; if (on) changed = true; } }
     }
     if (changed) pack();
     if (figures && e) cast();
     for (let i = 0; i < people.length; i++) {
       const q = people[i]; if (!q.on) continue;
-      if (q.figOn) q.fig.lod(q.dist);
+      if (q.figOn) { q.fig.lod(q.dist); if (lamp) q.fig.shade(q.lit); }
       camOn = q.near;
       if (camOn) { const dx = e[12] - q.x, dz = e[14] - q.z, c = cos(q.yaw), s = sin(q.yaw); camX = (c * dx - s * dz) / q.h; camZ = (s * dx + c * dz) / q.h; camY = (e[13] - q.y) / q.h; }
       place(q, time);
     }
     camOn = false;
     for (let k = 0; k < meshes.length; k++) if (meshes[k]) meshes[k].instanceMatrix.needsUpdate = true;
+    fars.forEach((f, k) => { if (f.count) { f.instanceMatrix.array.set(arr[k].subarray(nigh[k] * 16, fill[k] * 16)); f.instanceMatrix.needsUpdate = true; } });
   }
   function walkAt(q, time) { // roughly where a walker is, for culling
     const P = q.path, T = P.T / 2, tt = (time + q.time) / T, leg = floor(tt), on = min((tt - leg) * T, P.Tw); along(P, clamp(P.v * (on - P.ta / 2), 0, P.L), (leg & 1) !== 0);
