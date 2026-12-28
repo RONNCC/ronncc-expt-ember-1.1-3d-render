@@ -16,10 +16,10 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
   const fit = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   if (!params.get('res')) { fit(); addEventListener('resize', fit); }
 
-  // The lens (bloom, focus, grade: walk-lens.js) is the first thing a slow computer goes without. F sets it by hand, and then it stays so.
+  // The lens (bloom, focus, grade: walk-lens.js) is the first thing a slow computer goes without. C sets it by hand, and then it stays so.
   let lensAsked = false;
   if (lens && governor) lens.on = governor.now.lens;
-  addEventListener('keydown', (e) => { if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || !lens || lens.broken) return; lens.on = !lens.on; lensAsked = true; tell(lens.on ? 'Lens on' : 'Lens off'); });
+  addEventListener('keydown', (e) => { if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || !lens || lens.broken) return; lens.on = !lens.on; lensAsked = true; tell(lens.on ? 'Lens on' : 'Lens off'); });
 
   const start = $('start'), sign = $('sign'), help = $('help');
   let started = auto, area = '', shown = 0;
