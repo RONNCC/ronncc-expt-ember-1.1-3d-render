@@ -227,6 +227,18 @@ function clusters(THREE, mesh, room, rooms, { fine = true, front = Infinity } = 
   return { mesh, src, index, list, blocks: [...blocks.values()], tris: n, at: new THREE.Vector4(1e9, 0, 0, 0), q: new THREE.Quaternion() };
 }
 
+// The corners of the still town in fewer bytes: a colour in three half floats, a normal in three bytes, each filled up to four, as graphics cards want them.
+export function slim(THREE, g) {
+  const one = new Float32Array(1), bits = new Uint32Array(one.buffer);
+  const half = (v) => { one[0] = v; const b = bits[0] + 0x1000, e = ((b >> 23) & 255) - 112; return e <= 0 ? Math.min(1023, Math.round(Math.max(0, v) * 16777216)) : e > 30 ? 0x7bff : (e << 10) | ((b >> 13) & 1023); }; // colours are never below 0
+  for (const [k, A, put] of [['color', Uint16Array, half], ['normal', Int8Array, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 127)]]) {
+    const a = g.attributes[k]; if (!a || a.itemSize !== 3 || !(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute || a.usage !== THREE.StaticDrawUsage) continue;
+    const n = a.count, to = new A(n * 4); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) to[i * 4 + c] = put(a.array[i * 3 + c]);
+    const b = new THREE.InterleavedBuffer(to, 4); if (k === 'color') b.isFloat16BufferAttribute = true;
+    g.setAttribute(k, new THREE.InterleavedBufferAttribute(b, 3, 0, k === 'normal'));
+  }
+}
+
 // The rows of houses as thin upright slabs inside them: what lies wholly behind one cannot be seen. Rooms and shops are up to
 // `room` deep behind the walls, so the slab keeps that far from the fronts. Next houses are joined, up to the lower one's roof.
 export function slabsFrom(district, { room = 4, rooms = [] } = {}) {
@@ -385,6 +397,7 @@ export function mergeForWalk(THREE, { district, views }) {
     o.material = of.get(kind);
   });
 
+  for (const m of big) slim(THREE, m.mesh.geometry);
   const stats = { before: before.meshes, pieces: pieces.length, clusters: big.reduce((a, m) => a + m.list.length, 0), slabs: slabs.length };
   // Which clusters to draw, and how finely, from here and a little around here: one mesh at a time, so that no frame has much to do.
   let lx = 1e9, ly = 0, lz = 0; const q = new THREE.Quaternion(), lp = new THREE.Matrix4(), S = new Float64Array(24), shown = [];
