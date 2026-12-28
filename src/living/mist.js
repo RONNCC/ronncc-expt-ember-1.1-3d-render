@@ -5,7 +5,7 @@ import { WALKING } from './district/walking.js';
 export const MIST = { density: 0.0008, height: 150, air: [0.034, 0.049, 0.061], bank: 0.0075, bankFrom: -500, bankHeight: 85, low: [0.060, 0.092, 0.114], high: [0.028, 0.051, 0.071],
   // Rain in the air between the houses, lit by the signs. It thickens with distance (the near air stays clear), thins out
   // above the roofs, and turns from the teal of the street to the pale violet the city throws on the clouds.
-  street: WALKING ? 47 : 55, streetPow: 1.6, streetHeight: 18, streetFrom: [0, 20], streetAir: WALKING ? [0.030, 0.062, 0.067] : [0.022, 0.046, 0.050], streetFar: WALKING ? [0.056, 0.077, 0.102] : [0.046, 0.059, 0.084], streetTurn: [20, 90] };
+  street: WALKING ? 47 : 55, streetPow: 1.6, streetHeight: WALKING ? 24 : 18, streetFrom: [0, 20], streetAir: WALKING ? [0.037, 0.061, 0.068] : [0.022, 0.046, 0.050], streetFar: WALKING ? [0.063, 0.083, 0.102] : [0.046, 0.059, 0.084], streetTurn: [20, 90] };
 
 const f = (v) => Number(v).toFixed(6), v3 = (c) => `vec3(${c.map(f).join(', ')})`;
 export function installMist(THREE, m = MIST) {

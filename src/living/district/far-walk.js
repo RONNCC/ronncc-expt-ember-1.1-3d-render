@@ -37,7 +37,7 @@ export const FAR_HEAD = `
     } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); vec2 g = fract(P.xz / 9.0) - 0.5; c += vec3(0.5, 0.3, 0.14) * 0.9 * step(0.972, e) * smoothstep(0.22, 0.04, length(g)) * (1.0 - smoothstep(60.0, 130.0, P.y)); }
     // haze: thin over the roofs, thick low down, and a faint warmth where the street lamps are
     float low = exp(-max(P.y, 0.0) / 45.0), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low);
-    vec3 air = mix(vec3(0.030, 0.044, 0.056), vec3(0.040, 0.050, 0.058), low) + vec3(0.012, 0.006, 0.001) * low;
+    vec3 air = mix(vec3(0.044, 0.060, 0.072), vec3(0.054, 0.068, 0.078), low) + vec3(0.012, 0.006, 0.001) * low;
     return mix(c, air, 1.0 - exp(-tau)); }`;
 
 export function buildFarWalk(THREE, { seed = 1723 } = {}) {

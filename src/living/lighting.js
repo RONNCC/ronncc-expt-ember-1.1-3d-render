@@ -54,9 +54,10 @@ export const QUALITY = {
   high: { lamps: 5, points: 5, shadow: 2048, env: true },
 };
 export const LAMP_REACH = 32; // m from the walker at which a lamp's light has faded to nothing
-// On the walking page the lamps are lower and amber and fall off fast; signs and shop fronts do the rest, and what no light
+// On the walking page the lamps are lower, a pale amber, and shine wide enough to reach the fronts behind them (near: the one with the
+// shadow map, whose map would get too coarse); signs and shop fronts do the rest, and what no light
 // reaches is a dark blue green in which one still sees where one walks.
-const FOOT = { cd: 60, color: 0xffab5e, decay: 2.1, angle: 1.2, hemi: 0.66, sky: 0x5f97a6, ground: 0x24343a, moon: 0.76, moonColor: 0x86b4c4, env: 0.5, card: 12 };
+const FOOT = { cd: 62, color: 0xffd3a0, decay: 2.0, angle: 1.48, near: 1.2, hemi: 0.74, sky: 0x5f97a6, ground: 0x24343a, moon: 0.76, moonColor: 0x86b4c4, env: 0.5, card: 12 };
 const LAMP_CD = WALKING ? FOOT.cd : 85, LAMP_Y = 4.8;
 
 // Nearest sites first, each with a strength 0..1 that is 0 at the pool's edge, so a lamp never pops when it is swapped.
@@ -168,7 +169,7 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
   const small = WALKING && THREE.PointLight ? smallLamps(THREE, scene) : null; let points = [];
   const pointsFor = (Q) => (small ? Array.from({ length: Q.points }, () => Object.assign(new THREE.PointLight(0xffffff, 0, 10, 2), { name: 'walk.point' })) : []);
   const lampsFor = (Q) => Array.from({ length: Q.lamps }, (_, i) => {
-      const l = new THREE.SpotLight(WALKING ? FOOT.color : PAL.sodium, 0, LAMP_REACH, i || !Q.shadow ? (WALKING ? FOOT.angle : 1.35) : 1.12, 0.9, WALKING ? FOOT.decay : 1.8);
+      const l = new THREE.SpotLight(WALKING ? FOOT.color : PAL.sodium, 0, LAMP_REACH, i || !Q.shadow ? (WALKING ? FOOT.angle : 1.35) : WALKING ? FOOT.near : 1.12, 0.9, WALKING ? FOOT.decay : 1.8);
       l.name = `walk.lamp${i}`;
       if (i === 0 && Q.shadow) {
         l.castShadow = true;
