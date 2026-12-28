@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildDistrict } from '../district/crossing.js';
-import { buildCover, coverAt, coverForExport } from '../actors/rain-cover.js';
+import { buildCover, coverAt, coverForExport, groundAt } from '../actors/rain-cover.js';
 
 const d = buildDistrict(THREE, { seed: 1723 });
 const c = buildCover(THREE, d);
@@ -14,6 +14,10 @@ test('open over the roads, covered under roofs and awnings', () => {
   const awning = coverAt(c, -20, 22.2);
   assert.ok(awning > 2.5 && awning < 4, `awning over the pavement ${awning}`);
   assert.ok(coverAt(c, 14, 77) > 2, 'market stall canopy');
+});
+
+test('ground height: roads, pavements, and none under a roof or off the map', () => {
+  for (const [x, z, y] of [[14, 32, 0], [14, 28, 0], [30, 64, 0], [20, 58, 0], [14, 24, 0.15], [30, 48, 0.15], [0, 5, -1], [500, 0, -1]]) assert.ok(Math.abs(groundAt(c, x, z) - y) < 0.011 && (y < 0 || groundAt(c, x, z) >= 0), `${x},${z}`);
 });
 
 test('instances and moved meshes count, thin and see-through things do not', () => {

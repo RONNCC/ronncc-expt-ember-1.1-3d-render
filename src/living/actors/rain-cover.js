@@ -61,7 +61,8 @@ export function buildCover(THREE, district) {
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const k = j * 2 * nx + i * 2, y = third(top, k);
     h[j * NX + i] = y < LOW ? 0 : y;
-    g[j * NX + i] = third(low, k);
+    const y0 = third(low, k);
+    g[j * NX + i] = y0 < -0.5 ? NONE : Math.max(0, y0); // a rotated plane at 0 comes out as -1e-15
   }
   return { x0: X0, z0: Z0, cell: CELL, nx: NX, nz: NZ, h, g };
 }

@@ -432,10 +432,10 @@ def setup(scene, cfg):
             e, h, w = lit(x, z), 0.03 * s, 0.022 * s
             f = 1 - age / (1.6 * S["crownLife"])
             b = (d > S["near"]) & (f > 0)
-            blob(blobs, x[b], (g + h * 0.7)[b], z[b], (w * (3.2 - 1.6 * f))[b], (1.4 * h * flat + 1.6 * w * down)[b], d[b], 0.8 * f[b], e[b])
+            blob(blobs, x[b], (g + h * 0.7)[b], z[b], (w * (3.2 - 1.6 * f))[b], (1.4 * h * flat + 1.6 * w * down)[b], d[b], 0.6 * f[b], e[b])
             m, b = 1 - age / 0.25, (d <= S["near"]) & (age < 0.25)
             r = (s * (1.4 - m))[b]
-            blob(blobs, x[b], (g + h * 0.8)[b], z[b], 0.05 * r, 0.045 * r * flat + 0.05 * r * down, d[b], 0.12 * m[b], e[b])
+            blob(blobs, x[b], (g + h * 0.8)[b], z[b], 0.05 * r, 0.045 * r * flat + 0.05 * r * down, d[b], 0.22 * m[b], e[b])
             f = 1 - age / S["crownLife"]
             b = (d <= S["near"]) & (f > 0)
             ch, cw = (h * np.sin(np.pi * np.minimum(1, 0.25 + 0.75 * (1 - f))))[b], (w * (0.45 + 0.75 * np.sqrt(1 - np.clip(f, 0, 1))))[b]

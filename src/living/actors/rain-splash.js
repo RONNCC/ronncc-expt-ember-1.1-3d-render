@@ -158,11 +158,11 @@ export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) 
       const h = 0.03 * s, w = 0.022 * s;
       if (d > near) { // the whole splash as one tuft
         const f = 1 - age / (1.6 * crownLife);
-        if (f > 0) blob(x, g + h * 0.7, z, w * (3.2 - 1.6 * f), 1.4 * h * side + 1.6 * w * down, d, 0.8 * f);
+        if (f > 0) blob(x, g + h * 0.7, z, w * (3.2 - 1.6 * f), 1.4 * h * side + 1.6 * w * down, d, 0.6 * f);
         continue;
       }
       const m = 1 - age / 0.25; // fine mist thrown up round the crown
-      blob(x, g + h * 0.8, z, 0.05 * s * (1.4 - m), 0.045 * s * (1.4 - m) * side + 0.05 * s * (1.4 - m) * down, d, 0.12 * m);
+      blob(x, g + h * 0.8, z, 0.05 * s * (1.4 - m), 0.045 * s * (1.4 - m) * side + 0.05 * s * (1.4 - m) * down, d, 0.22 * m);
       const f = 1 - age / crownLife;
       if (f > 0) {
         const H = h * Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * (1 - f))), W = w * (0.45 + 0.75 * Math.sqrt(1 - f));
