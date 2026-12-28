@@ -20,7 +20,7 @@ export const WET = {
   rippleTile: 0.4, ripplePx: 256, waves: 28, slope: [0.09, 0.02], // m, texels, waves, rms slope of the short and the long waves
   fine: WALKING ? [0.010, 0.003] : [0.014, 0.002],                                          // variance of what is finer still: where the film is dull, glossy
   gloss: WALKING ? [0.34, 0.64, 3.1] : [0.45, 0.56, 2.3], film: 0.6,                           // threshold from, to; m: size of the tile of glossy places; share of the image the film shows
-  drift: [0.11, 0.17],                                           // m/s
+  drift: WALKING ? [0.030, 0.045] : [0.11, 0.17],                // m/s; on foot the whole street shows its ripples, so they go slowly
   discs: WALKING ? 12 : 8,
 };
 // On foot the whole ground carries a film of water: under every sign and lamp a long soft streak about as wide as the sign, broken
@@ -28,7 +28,7 @@ export const WET = {
 // How far the surface tilts across the line of sight and along it (as variances, twice), on the ground and in a puddle; how strong
 // the streak on the ground is; how far the grain's own relief (the normal map) tilts it; and the slope of the ripples.
 // chop: how much more a ripple leaning towards the light shows than one leaning away (in units of their usual slope).
-const STREAK = { across: [0.0022, 0.0007], along: [0.026, 0.0062], dry: 0.50, grain: 0.22, chop: [0.62, 0.30] }, SLOPE = WALKING ? [0.018, 0.032] : WET.slope;
+const STREAK = { across: [0.0022, 0.0007], along: [0.026, 0.0062], dry: 0.45, grain: 0.22, chop: [0.52, 0.28] }, SLOPE = WALKING ? [0.018, 0.032] : WET.slope;
 export const LAYER2 = [0.8, 0.6, 0.2]; // cos, sin, scale of the second ripple layer: waves of 0.3 to 1 m that chop the far images
 
 // Height of the ground in the tile, 0..1 with mean 0.5.
@@ -197,7 +197,7 @@ export function createWetGround(THREE, emitters, district) {
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float film = ${WALKING ? `uWetness * mix(${STREAK.dry} * uFilm * clamp(1.0 + 4.0 * (texture2D(uLow, vWetPos.xz / 3.1).r - textureLod(uLow, vWetPos.xz / 3.1, log2(float(textureSize(uLow, 0).x) / 64.0)).r), 0.55, 1.5), 1.0, water)` : `max(water, ${WET.film} * uWetness)`};
           if (film > 0.01 && cameraPosition.y > vWetPos.y) ${WALKING ? `{ vec2 rip = rippleAt(vWetPos.xz); vec3 gn = inverseTransformDirection(normal, viewMatrix); vec2 stones = gn.xz / max(gn.y, 0.4) * ${STREAK.grain.toFixed(2)} * (1.0 - water); float free = cameraPosition.y < 6.0 ? folkFree(vWetPos, dot(rip, vec2(1.2))) : 1.0;
-            diffuseColor.rgb *= 0.55 + 0.45 * free; // the dark of who stands there, broken by the ripples
+            diffuseColor.rgb *= 0.42 + 0.58 * free; // the dark of who stands there, broken by the ripples
             totalEmissiveRadiance += 1.7 * film * free * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rip, stones, water); }` : 'totalEmissiveRadiance += 1.7 * film * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));'} // 1.7 as in rain-splash.js`);
     };
     m.customProgramCacheKey = () => `${key}|wet${raise}`;
@@ -205,7 +205,7 @@ export function createWetGround(THREE, emitters, district) {
   }
   let root = null;
   // The lit saloon of the tram runs along with her: a bar of windows on either side (on foot).
-  const saloon = [1, -1].map((side) => ({ side, p: [0, 1e3, 0], n: [0, 0, 1], r: 0.6, e: [16, 11.5, 6.8], t: [0, 0] })), all = WALKING ? [...list, ...saloon] : list;
+  const saloon = [1, -1].map((side) => ({ side, p: [0, 1e3, 0], n: [0, 0, 1], r: 0.6, e: [8, 5.75, 3.4], t: [0, 0] })), all = WALKING ? [...list, ...saloon] : list;
   const tram = (state) => {
     const s = state?.get?.('tram0'), on = s && s.pos[1] > -2;
     for (const d of saloon) {
