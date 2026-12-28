@@ -57,7 +57,7 @@ export const FAR_HEAD = `
     // the rain in the air of the streets (mist.js "street"), as the houses in front of these have it; capped, so that far lights still come through
     float h0 = max(E.y, 0.0), dh = max(P.y, 0.0) - h0; dh = (dh < 0.0 ? -1.0 : 1.0) * max(abs(dh), 0.05);
     float wet = pow(D * (exp(-h0 / ${num(MIST.streetHeight)}) - exp(-(h0 + dh) / ${num(MIST.streetHeight)})) * ${num(MIST.streetHeight)} / dh / ${num(MIST.street)}, ${num(MIST.streetPow)});
-    return mix(c, mix(${vec(MIST.streetAir)}, ${vec(MIST.streetFar)}, smoothstep(20.0, 90.0, D)), uStreet * (1.0 - exp(-1.5 * (1.0 - exp(-wet / 1.5))))); }`;
+    return mix(c, mix(${vec(MIST.streetAir)}, ${vec(MIST.streetFar)}, smoothstep(20.0, 90.0, D)), uStreet * step(W.w, 3.5) * (1.0 - 0.7 * smoothstep(140.0, 480.0, D)) * (1.0 - exp(-1.5 * (1.0 - exp(-wet / 1.5))))); }`;
 
 export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.far'; const rng = rng32(seed + 31);
