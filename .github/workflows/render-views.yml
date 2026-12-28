@@ -15,6 +15,8 @@ on:
       - 'sandbox/blender/**'
       - 'sandbox/pil/**'
       - 'tools/ci/**'
+      - '!tools/ci/film*' # these and fetch* change no picture here
+      - '!tools/ci/fetch*'
       - 'tools/local/**'
       - 'tools/images.sh'
       - 'tools/label.py'
@@ -119,7 +121,7 @@ jobs:
         id: images
         with:
           path: ~/pil.tar.zst
-          key: images-pil-v1-${{ hashFiles('sandbox/pil/*', 'render_first10s.py') }}
+          key: images-pil-v1-${{ hashFiles('sandbox/pil/*', 'archive/render_first10s.py') }}
       - run: zstd -dc ~/pil.tar.zst | docker load
         if: steps.images.outputs.cache-hit == 'true'
       - run: tools/images.sh pil && docker save ember3d-pil | zstd -T0 -3 -o ~/pil.tar.zst
