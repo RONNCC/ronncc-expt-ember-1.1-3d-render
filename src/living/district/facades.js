@@ -17,6 +17,7 @@ import { meshWriter } from './facade-mesh.js';
 import { GOODS, drawGoods, uvIn } from './facade-goods.js';
 import { shopParts } from './facade-shop.js';
 import { GLYPHS } from './facade-glyphs.js';
+import { shopCrew } from './facade-people.js';
 
 function rngOf(seed) {
   let a = seed >>> 0;
@@ -55,8 +56,8 @@ function drawAtlas(c) {
   const tubes = (ch, x, y, px, col, on) => { // painted letter on the board under the glass tubes, with the light they throw on it
     c.font = `700 ${px}px ${CJK}`; c.lineJoin = 'round'; c.fillStyle = '#3a342c'; c.fillText(ch, x, y);
     if (!on) return;
-    c.save(); c.globalAlpha = 0.16; c.fillStyle = col; c.fillText(ch, x, y); c.shadowColor = col; c.strokeStyle = col;
-    for (const [blur, a, lw] of [[px * 0.3, 0.34, 0.03], [px * 0.12, 0.3, 0.03], [px * 0.03, 0.3, 0.05]]) { c.shadowBlur = blur; c.globalAlpha = a; c.lineWidth = px * lw; c.strokeText(ch, x, y); } c.restore();
+    c.save(); c.globalAlpha = 0.24; c.fillStyle = col; c.fillText(ch, x, y); c.shadowColor = col; c.strokeStyle = col;
+    for (const [blur, a, lw] of [[px * 0.42, 0.42, 0.03], [px * 0.2, 0.4, 0.03], [px * 0.06, 0.34, 0.05]]) { c.shadowBlur = blur; c.globalAlpha = a; c.lineWidth = px * lw; c.strokeText(ch, x, y); } c.restore();
   };
   c.textAlign = 'center'; c.textBaseline = 'middle';
   BOARDS.forEach(([name, sub, bg, ink], i) => {
@@ -160,7 +161,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     cloth: std('fk.cloth', { side: THREE.DoubleSide, roughness: 0.95 }), leaf: std('fk.leaf', { side: THREE.DoubleSide, roughness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ name: 'fk.glass', color: 0x20292c, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.2, depthWrite: false }),
     room: new THREE.MeshBasicMaterial({ name: 'fk.room', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }),
-    lamp: new THREE.MeshBasicMaterial({ name: 'fk.lamp', color: 0xffffff, vertexColors: true }),
+    lamp: new THREE.MeshBasicMaterial({ name: 'fk.lamp', color: 0xffffff, vertexColors: true }), neon: new THREE.MeshBasicMaterial({ name: 'fk.neon', color: 0xffffff, vertexColors: true }),
     sign: signLit, paint: new THREE.MeshStandardMaterial({ name: 'fk.paintsign', color: 0xffffff, map: signLit.map, roughness: 0.55 }),
     stain,
   };
@@ -173,6 +174,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   const between = (a, b) => a + (b - a) * r();
   const jit = (hex, k = 0.12) => { const c = C(hex), q = 1 + (r() - 0.5) * 2 * k; return [c[0] * q * (1 + (r() - 0.5) * 0.06), c[1] * q, c[2] * q * (1 + (r() - 0.5) * 0.06)]; };
 
+  const crew = shopCrew(THREE, M.room, GOODS.white[0]);
   const Q = shopParts({ W, M, jit, pick, between, r: () => r(), detail: () => D });
 
   // ---------- light inside a room ----------
@@ -388,9 +390,12 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (const s of [-1, 1]) {
       const x = u + s * (t + 0.006), a = d0 + 0.04, b = d1 - 0.04, p = h / 2 - 0.04;
       const A = s > 0 ? b : a, Bq = s > 0 ? a : b; quad(M.sign, [x, y - p, A], [x, y - p, Bq], [x, y + p, Bq], [x, y + p, A], C('#fff'), { uv: uvOf(rect) });
-      if (neon && D > 0) { const q = x + s * 0.035; tube(M.lamp, [[q, y - p, a], [q, y - p, b], [q, y + p, b], [q, y + p, a], [q, y - p + 0.06, a]], 0.013, 5, rim); if (D > 1) for (const v of [-0.6, 0, 0.6]) for (const e of [a, b]) box(M.prop, u + s * (t + 0.02), y + v * p, e, 0.04, 0.03, 0.03, C('#c8c8c0'), { back: true }); 
-        const text = [...BLADES[i][0]], ku = (b - a) / 160, kv = (2 * p) / 640, step = 600 / text.length, px = Math.min(160 * 0.76, step * 0.86) / 200, X = x + s * 0.03, md = (a + b) / 2;
-        text.forEach((ch, k) => { const on = DEAD[i] !== k, cy = y + p - (20 + step * (k + 0.5)) * kv; for (const l of GLYPHS[ch] || []) { const pts = []; for (let n = 0; n < l.length; n += 2) pts.push([X, cy + l[n + 1] * px * kv, md - s * l[n] * px * ku]); tube(on ? M.lamp : M.prop, pts, 0.0095, D > 1 ? 4 : 3, on ? rim : C('#8a8078')); const [e, f, h2] = pts[0]; tube(M.prop, [[u + s * t, f, h2], [X, f, h2]], 0.006, 3, C('#b8b8b0')); } }); }
+      if (neon && D > 0) { const q = x + s * 0.042, hot = (_u, _y, _d, n) => { const f = Math.max(0, n * s) ** 2.5; return g.map((v) => Math.min(1.35, v * (0.34 + 0.62 * f) + 0.2 * f + 0.003)); }; // glass tube: deep colour at its edges, the bright gas along the middle
+        const bent = (pts, R, post) => { const [A, B] = pts, l = Math.hypot(B[1] - A[1], B[2] - A[2]) || 1, k = Math.min(1, 0.045 / l), e = [A[0], A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k], wall = u + s * t; // the end that turns back through the board, painted black
+          tube(M.prop, [[wall, A[1], A[2]], A, e], R * 1.25, 4, C('#070707')); if (!post) return; const m = pts[Math.floor(pts.length / 2)]; tube(M.prop, [[wall, m[1], m[2]], [m[0] - s * R * 1.5, m[1], m[2]], [m[0] + s * R * 0.2, m[1], m[2]]], [0.0045, 0.0045, R * 1.3], 5, C('#9a988c')); }; // glass post with its cup
+        { const loop = [[q, y - p, a], [q, y - p, b], [q, y + p, b], [q, y + p, a], [q, y - p + 0.06, a]]; tube(M.neon, loop, 0.0145, D > 1 ? 8 : 4, [1, 1, 1], hot); bent(loop, 0.0145, true); } if (D > 1) for (const v of [-0.6, 0, 0.6]) for (const e of [a, b]) box(M.prop, u + s * (t + 0.02), y + v * p, e, 0.04, 0.03, 0.03, C('#c8c8c0'), { back: true }); 
+        const text = [...BLADES[i][0]], ku = (b - a) / 160, kv = (2 * p) / 640, step = 600 / text.length, px = Math.min(160 * 0.76, step * 0.86) / 200, X = x + s * 0.034, md = (a + b) / 2;
+        text.forEach((ch, k) => { const on = DEAD[i] !== k, cy = y + p - (20 + step * (k + 0.5)) * kv; for (const l of GLYPHS[ch] || []) { const pts = []; for (let n = 0; n < l.length; n += 2) pts.push([X, cy + l[n + 1] * px * kv, md - s * l[n] * px * ku]); if (on) tube(M.neon, pts, 0.0112, D > 1 ? 5 : 3, [1, 1, 1], hot); else tube(M.prop, pts, 0.0112, D > 1 ? 4 : 3, C('#8a8078')); if (D > 1) bent(pts, 0.0112); } }); }
     }
     for (const v of [y + h / 2 + 0.05, y - h / 2 - 0.05, y + h * 0.18]) { box(M.metal, u, v, (d1 + 0.02) / 2, 0.05, 0.05, d1 + 0.02, st, { back: true }); }
     box(M.metal, u, y, 0.02, 0.2, h + 0.3, 0.03, st); tube(M.metal, [[u, y + h / 2 + 0.05, d1], [u, y + h / 2 + 1.0, 0.02]], 0.007, 3, st);
@@ -479,6 +484,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       box(M.room, cu, 0.6, cd, cw, 0.88, 0.45, wood, { sh: dark, ch: 0.012, uv: Q.g('wood') }); if (cool && D > 1) Q.tiledFront(cu - cw / 2, cu + cw / 2, F, 1.0, cd + 0.24, sh); box(M.room, cu, 1.06, cd, cw + 0.08, 0.04, 0.52, wood.map((v) => v * 1.3), { sh, ch: 0.01, uv: Q.g('wood') }); Q.goods(cu - cw * 0.48, cu - cw * 0.02, 1.08, cd + 0.12, 0.24, trade, sh, { near: true });
       if (D > 1) { const x = cu + cw * 0.28; box(M.room, x, 1.16, cd, 0.3, 0.16, 0.26, C('#4a5a52'), { sh, ch: 0.01 }); box(M.room, x, 1.25, cd - 0.06, 0.26, 0.05, 0.12, C('#8a968c'), { sh, rx: 0.5, ch: 0.008 }); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) box(M.room, x - 0.09 + i * 0.06, 1.25 + j * 0.02, cd + 0.06 - j * 0.04, 0.035, 0.012, 0.022, C(j ? '#e8e0c8' : '#a83020'), { sh }); // till, stool, bags on a nail
         lathe(M.room, cu + cw * 0.2, F, cd + 0.62, [[0.15, 0], [0.13, 0.02], [0.03, 0.05], [0.03, 0.38], [0.16, 0.4], [0.165, 0.43], [0.001, 0.44]], 12, C('#8a3a24'), sh); for (let k = 0; k < 4; k++) Q.bag(u0 + w * (0.2 + k * 0.17), H - 0.6 - r() * 0.15, -0.3 - r() * 0.3, sh, jit(pick(['#c83a2a', '#d8d4c4', '#d8d4c4', '#2a6a8a']), 0.15)); } }
+    if (D > 1) crew.add(W.getFrame(), trade, { u, w, F, d1, side: -sr, counter: [u + w * 0.12 * -sr, -dep * 0.46, w * 0.42], table: [u + w * 0.3, -0.9], rail: [u0 + 0.15, u + w * 0.12], sh });
     // the front: glazed, or open with the stock out on the pavement
     const open = trade === 'grocer' || trade === 'herbs' || trade === 'food' || (trade === 'hardware' && r() < 0.6), fr = C(cool ? '#8a9290' : pick(['#4a2a1a', '#2e4438', '#5a2018']));
     box(M.stone, u, F + 0.03, 0.03, w, 0.07, 0.22, st.trim, { ch: 0.015 }); // threshold
@@ -634,7 +640,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // the kit's parts, for places that build their own fronts: call at(...) first, then any part in wall coordinates (u, y, d)
   const at = (x, z, nx, nz, { detail = 2, region = 'a', salt = 0 } = {}) => { W.frame(site = { x, z, nx, nz }); W.region(region); D = detail; r = rngOf(seed ^ Math.round(x * 97) ^ Math.round(z * 131) ^ salt); };
   return { front, roof, at, projecting, clothAwning, aircon, plant, balcony, shutter, poster, laundry, pipe, streak, boxSign, materials: M, BOARDS, BLADES, RECT, C, flush: (p, n) => {
-    const before = new Set(p.children), r = W.flush(p, n);
+    const before = new Set(p.children), r = W.flush(p, n); crew.fill(p, n);
     for (const c of p.children) if (!before.has(c)) c.userData.passThrough = true;
     p.userData.shells = [...(p.userData.shells ?? []), ...shells.splice(0)];
     p.userData.glows = [...(p.userData.glows ?? []), ...shining.splice(0)].map((v) => +v.toFixed(3));

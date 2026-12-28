@@ -18,6 +18,9 @@ from mathutils.geometry import delaunay_2d_cdt
 from mathutils.interpolate import poly_3d_calc
 
 
+FILM = False  # True while film.py builds the full version: rounder turned parts, raised panel edges, lettering with thickness
+
+
 class Piece:
     def __init__(self, v, f, m, n=None, angle=40):
         self.v = [tuple(p) for p in v]
@@ -341,6 +344,18 @@ def strip(w, h, r=0.35):
 
 def shutline(P, N, paint, closed=False, gap=0.0055, lip=0.007, off=0.0008):
     """Panel gap: a dark line between two rolled panel edges. It lies on the surface; the roll is in the normals."""
+    if FILM:  # the browser fakes the rolled edge with normals; the film gets one, and a slot 4 mm deep that rain and light really fall into
+        h, a, b = 0.0032, gap * 0.5, gap * 0.5 + 0.0022
+        out = []
+        for prof, mat in (([(-b - 0.016, -0.0006), (-b - 0.007, h * 0.62), (-b, h), (-a - 0.0006, h * 0.86), (-a, h * 0.45), (-a, -0.002)], paint),
+                          ([(a, -0.002), (a, h * 0.45), (a + 0.0006, h * 0.86), (b, h), (b + 0.007, h * 0.62), (b + 0.016, -0.0006)], paint),
+                          ([(-a, 0.0004), (0, 0.0002), (a, 0.0004)], "veh.gap")):
+            out.append(sweep(P, N, prof, mat, closed, 80, False))
+        v, f, m, nn = [], [], [], []
+        for p in out:
+            o = len(v)
+            v, f, m, nn = v + p.v, f + [tuple(i + o for i in q) for q in p.f], m + p.m, nn + p.n
+        return Piece(v, f, m, nn)
     v, f, m, nn = [], [], [], []
     n = len(P)
     rows = [(-gap / 2 - lip, 0), (-gap / 2, 0.9), (gap / 2, -0.9), (gap / 2 + lip, 0)]
@@ -368,6 +383,8 @@ def shutline(P, N, paint, closed=False, gap=0.0055, lip=0.007, off=0.0008):
 # ------------------------------------------------------------------------------------------------ free parts
 def rbox(size, at, mat, r=0.02, seg=2, rot=None):
     """Box with rounded edges."""
+    if FILM:  # no real edge is a knife edge: at least 1.2 mm of radius
+        r, seg = max(r, min(0.0012, min(size) * 0.3)), max(3, seg + 2)
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     for w in bm.verts:
@@ -384,7 +401,7 @@ def rbox(size, at, mat, r=0.02, seg=2, rot=None):
 def lathe(prof, seg, mat, axis="y", at=(0, 0, 0), angle=35, arc=None):
     """Profile [(r, a[, material])] turned about an axis; a runs along the axis."""
     v, f, m = [], [], []
-    n = seg
+    n = seg = max(seg, min(72, seg * 3)) if FILM else seg
     for r, a, *_ in prof:
         for i in range(n):
             t = 2 * math.pi * i / n
@@ -401,6 +418,7 @@ def lathe(prof, seg, mat, axis="y", at=(0, 0, 0), angle=35, arc=None):
 
 
 def ellipsoid(size, at, mat, seg=14, rings=8, rot=None):
+    rings = rings * 2 if FILM else rings
     prof = [(max(1e-4, math.sin(math.pi * i / rings)) * 0.5, -0.5 * math.cos(math.pi * i / rings)) for i in range(rings + 1)]
     p = lathe(prof, seg, mat, "z", angle=80)
     p = Piece([(x * size[0], y * size[1], z * size[2]) for x, y, z in p.v], p.f, mat, angle=80)
@@ -411,6 +429,7 @@ def ellipsoid(size, at, mat, seg=14, rings=8, rot=None):
 
 
 def tube(pts, r, mat, seg=6):
+    seg = seg * 2 if FILM else seg
     P = [Vector(p) for p in pts]
     t = (P[-1] - P[0]).normalized()
     up = Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))
@@ -436,6 +455,7 @@ def tube(pts, r, mat, seg=6):
 
 def text(s, height, at, mat, facing, width=None, bold=0.0, font=None, res=1):
     """Flat lettering, centred at `at`, reading correctly from the side it faces ('front' = +x, 'rear', 'left', 'right')."""
+    res = 5 if FILM else res
     cu = bpy.data.curves.new("t", "FONT")
     cu.body, cu.align_x, cu.align_y, cu.resolution_u, cu.offset = s, "CENTER", "CENTER", res, bold
     if font:
@@ -456,6 +476,58 @@ def text(s, height, at, mat, facing, width=None, bold=0.0, font=None, res=1):
     for q in me.polygons:
         q = tuple(q.vertices)
         f.append(q if face_normal(v, q) @ np.array(n) > 0 else q[::-1])
+    if FILM and height > 0.05 and mat != "veh.signText":
+        return pressed(v, f, mat, n, 0.0022)
+    return Piece(v, f, mat, [[n] * len(q) for q in f])
+
+
+def pressed(v, f, mat, n, depth):
+    """Flat outline faces raised by `depth`: pressed plate figures, badges."""
+    count = {}
+    for q in f:
+        for i in range(len(q)):
+            count.setdefault(frozenset((q[i - 1], q[i])), []).append((q[i - 1], q[i]))
+    o, up = len(v), np.array(n) * depth
+    out = [tuple(np.array(p) + up) for p in v] + list(v)
+    g = list(f) + [(e[0][1], e[0][0], e[0][0] + o, e[0][1] + o) for e in count.values() if len(e) == 1]
+    return Piece(out, g, mat, angle=30)
+
+
+# Stroke centre lines of the signs' Chinese characters in a unit square (x right, y up), drawn by hand for these signs
+STROKES = {
+    "的": [[(0.25, 0.99), (0.17, 0.83)], [(0.08, 0.82), (0.08, 0.07)], [(0.08, 0.82), (0.43, 0.82), (0.43, 0.07)], [(0.08, 0.47), (0.43, 0.47)], [(0.08, 0.12), (0.43, 0.12)],
+          [(0.66, 0.99), (0.61, 0.80), (0.51, 0.60)], [(0.60, 0.80), (0.95, 0.80), (0.94, 0.40), (0.88, 0.07), (0.74, 0.11)], [(0.62, 0.55), (0.74, 0.36)]],
+    "士": [[(0.03, 0.62), (0.97, 0.62)], [(0.50, 0.98), (0.50, 0.07)], [(0.17, 0.07), (0.83, 0.07)]],
+    "旺": [[(0.07, 0.86), (0.07, 0.14)], [(0.07, 0.86), (0.34, 0.86), (0.34, 0.14)], [(0.07, 0.51), (0.34, 0.51)], [(0.07, 0.19), (0.34, 0.19)],
+          [(0.45, 0.88), (0.96, 0.88)], [(0.48, 0.50), (0.93, 0.50)], [(0.42, 0.08), (0.99, 0.08)], [(0.705, 0.88), (0.705, 0.08)]],
+    "角": [[(0.36, 0.99), (0.10, 0.70)], [(0.30, 0.87), (0.67, 0.87), (0.54, 0.72)], [(0.22, 0.71), (0.21, 0.32), (0.06, 0.03)], [(0.22, 0.71), (0.87, 0.71), (0.87, 0.06), (0.73, 0.08)],
+          [(0.22, 0.51), (0.87, 0.51)], [(0.22, 0.30), (0.87, 0.30)], [(0.54, 0.71), (0.54, 0.05)]],
+    "巴": [[(0.14, 0.86), (0.82, 0.86), (0.82, 0.46)], [(0.14, 0.88), (0.14, 0.10), (0.90, 0.10), (0.92, 0.27)], [(0.47, 0.86), (0.47, 0.48)], [(0.14, 0.48), (0.84, 0.48)]],
+    "小": [[(0.50, 0.98), (0.50, 0.08), (0.37, 0.14)], [(0.27, 0.66), (0.07, 0.24)], [(0.72, 0.66), (0.94, 0.24)]],
+}
+
+
+def hanzi(s, size, at, mat, facing, bold=0.105, gap=0.12):
+    """A row of characters from STROKES as flat strips, centred at `at`; the packaged fonts of the vehicles hold no Chinese."""
+    X, n = {"front": ((0, 1, 0), (1, 0, 0)), "rear": ((0, -1, 0), (-1, 0, 0)), "left": ((-1, 0, 0), (0, 1, 0)), "right": ((1, 0, 0), (0, -1, 0))}[facing]
+    v, f, w = [], [], bold / 2
+    total = len(s) * (1 + gap) - gap
+    for i, ch in enumerate(s):
+        for k, line in enumerate(STROKES[ch]):
+            o, L = len(v), [np.array(p, float) for p in line]
+            for j, p in enumerate(L):
+                a = L[j] - L[j - 1] if j else L[1] - L[0]
+                b = L[j + 1] - L[j] if j < len(L) - 1 else a
+                a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
+                t = (a + b) / np.linalg.norm(a + b)
+                side = np.array((-t[1], t[0])) * w / max(0.45, t @ a)
+                e = p + (a * -w * 0.6 if j == 0 else a * w * 0.6 if j == len(L) - 1 else 0)
+                for q in (e + side, e - side):
+                    u, z = (q[0] + i * (1 + gap) - total / 2) * size, (q[1] - 0.52) * size
+                    v.append(tuple(np.array(at) + np.array(X) * u + np.array((0, 0, z)) + np.array(n) * k * 0.00012))
+            for j in range(len(L) - 1):
+                q = (o + 2 * j, o + 2 * j + 1, o + 2 * j + 3, o + 2 * j + 2)
+                f.append(q if face_normal(v, q) @ np.array(n) > 0 else q[::-1])
     return Piece(v, f, mat, [[n] * len(q) for q in f])
 
 
