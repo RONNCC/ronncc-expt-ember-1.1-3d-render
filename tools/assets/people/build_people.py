@@ -636,8 +636,10 @@ class Person:
             self.hair(old, col, seed, near=900)
         self.grp = "h%d" % i
         vol = k.get("vol", 1.0)
+        if FINE <= 1 and style != "thin":  # the browser: a solid head of hair, on which the cards only draw locks and a broken outline
+            self.hair(old, col, seed, near=560, full=0.86)
         V, T = HR.undercap(self, S, style, vol, near, seed)
-        if style != "thin":
+        if style != "thin" and FINE > 1:
             self.add(V, T, np.array(col) * 0.55, "hair", 0, "head", near)
         V, N, U, T, C = HR.cards(self, S, style, col, seed, **k)
         W = np.zeros((len(V), len(NAMES)))
@@ -647,7 +649,7 @@ class Person:
         self.grp = None
 
     # ---- hair -------------------------------------------------------------------------------------------------
-    def hair(self, style="short", col=(0.035, 0.028, 0.025), seed=2, near=1150):
+    def hair(self, style="short", col=(0.035, 0.028, 0.025), seed=2, near=1150, full=1.0):
         """short | crop | bob | long | bun | pony | perm. A shell over the scalp cut along a hairline, plus loose locks."""
         B = self.B
         m = B.w("head") > 0.5
@@ -656,7 +658,7 @@ class Person:
         chin = self.my - 0.045
         hh, zc, hz = top - chin, (zf + zb) / 2 - 0.004, (zf - zb) / 2
         hw = np.abs(P[P[:, 1] > self.mid[1]][:, 0]).max()
-        thick = dict(short=0.016, crop=0.008, bob=0.02, long=0.018, bun=0.011, pony=0.011, perm=0.028)[style]
+        thick = dict(short=0.016, crop=0.008, bob=0.02, long=0.018, bun=0.011, pony=0.011, perm=0.028)[style] * full
         c0 = np.array([0, chin + 0.62 * hh, zc])
         u = (B.V[:, 2] - zc) / hz
         q = (B.V[:, 1] - chin) / hh

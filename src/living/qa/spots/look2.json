@@ -1,0 +1,9 @@
+{ "t": 18, "spots": [
+  { "name": "main road shops", "pos": [-12, 39.5], "look": [-24, 1.6, 42] },
+  { "name": "tea house door", "pos": [42.4, -15.85], "look": [49.5, 1.35, -13.9] },
+  { "name": "tea house inside", "pos": [45.2, -15.4], "look": [51, 1.3, -12.5] },
+  { "name": "tram stop", "pos": [26, 69.5], "look": [15, 1.7, 64] },
+  { "name": "crossing kerb", "pos": [20.5, 24.2], "look": [12, 1.6, 36] },
+  { "name": "supper table", "pos": [46.0, 73.9], "look": [46.1, 0.95, 76.0] },
+  { "name": "alley diners", "pos": [37.3, 0.2], "look": [39.3, 1.0, -0.6] }
+] }
