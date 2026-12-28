@@ -986,7 +986,7 @@ VINYL = (0.238, 0.270, 0.254)  # as CLEAR_VINYL in blender_living.py
 def canopies(cfg):
     """Umbrellas close to the lens, only in shots that ask for it ("canopies": true). Runs after umbrella_cloth of
     blender_living.py. Clear vinyl there is mixed with milk by a cloudy noise: here it is clear, with drops, a bright rim and
-    welded seams. Opaque cloth there is one even colour from below: here each panel hangs between its ribs, dark along them,
+    thin dark ribs. Opaque cloth there is one even colour from below: here each panel hangs between its ribs, dark along them,
     with street light coming through the middle, soaked darker towards the hem."""
     n = 0
     for mat in bpy.data.materials if cfg.get("canopies") else ():
@@ -1019,17 +1019,17 @@ def canopies(cfg):
             lw.inputs["Blend"].default_value = 0.35
             edge = lw.outputs["Facing"]
             clear, gloss, mix = t.new("ShaderNodeBsdfTransparent"), t.new("ShaderNodeBsdfGlossy"), t.new("ShaderNodeMixShader")
-            seam = t.ramp(rib, 0.955, 0.985)
-            dim = t.sub(1.0, t.add(t.mul(seam, 0.35), t.mul(hem, 0.25), t.mul(t.ramp(drops, 0.05, 0.5), 0.30)))
+            seam = t.ramp(rib, 0.972, 0.990)
+            dim = t.sub(1.0, t.add(t.mul(seam, 0.75), t.mul(hem, 0.20), t.mul(t.ramp(drops, 0.05, 0.5), 0.30)))
             t.put(clear.inputs["Color"], t.tint((0.90, 0.95, 0.94), dim))
             gloss.inputs["Roughness"].default_value = 0.05
             t.put(gloss.inputs["Color"], (0.9, 0.95, 0.95))
             t.put(gloss.inputs["Normal"], b.outputs[0])
-            t.put(mix.inputs[0], t.m("MINIMUM", t.add(0.08, t.mul(edge, edge, 0.36), t.mul(t.ramp(drops, 0.05, 0.4), 0.34), t.mul(hem, 0.3)), 0.7))
+            t.put(mix.inputs[0], t.m("MINIMUM", t.add(0.04, t.mul(edge, edge, 0.12), t.mul(t.ramp(drops, 0.05, 0.4), 0.16), t.mul(hem, 0.2)), 0.4))
             t.put(mix.inputs[1], clear.outputs[0])
             t.put(mix.inputs[2], gloss.outputs[0])
             em, add = t.new("ShaderNodeEmission"), t.new("ShaderNodeAddShader")  # each drop is a lens full of street light
-            t.put(em.inputs["Color"], t.tint((0.75, 0.95, 1.0), t.add(t.mul(t.ramp(drops, 0.55, 0.95), 0.045), t.mul(hem, 0.045), t.mul(seam, 0.022))))
+            t.put(em.inputs["Color"], t.tint((0.75, 0.95, 1.0), t.add(t.mul(t.ramp(drops, 0.55, 0.95), 0.045), t.mul(hem, 0.035))))
             t.put(add.inputs[0], mix.outputs[0])
             t.put(add.inputs[1], em.outputs[0])
             t.put(out.inputs["Surface"], add.outputs[0])

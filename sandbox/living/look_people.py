@@ -173,6 +173,8 @@ def people(mat):
     col = t.tone(col, t.math("MULTIPLY", is_cloth, t.ramp(fold, 0.50, 0.44)), (0.40, 0.41, 0.44, 1))
     # skin: less orange than the tone it is painted with, blood in some places, sallow and cool in others
     col = t.tone(col, is_skin, (0.81, 0.96, 1.10, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_skin, sx), (0.80, 0.74, 0.70, 1))  # under an umbrella a face is the shaded thing in the picture
+    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(xyz.outputs[2], 1.28, 1.16)), (0.74, 0.70, 0.68, 1))  # hands are darker than faces, and wet
     col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 34.0, 3.0), 0.46, 0.74)), (1.02, 0.91, 0.90, 1))
     col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 19.0, 2.0), 0.52, 0.30)), (0.80, 0.90, 0.98, 1))
     col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 120.0, 3.0, 0.65), 0.42, 0.70)), (0.89, 0.85, 0.83, 1))  # freckled, uneven
