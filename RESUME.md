@@ -1,12 +1,13 @@
-# RESUME — keep hill-climbing the opening 20 seconds
+# RESUME: how to work on this
 
-This file is the whole brief. Older notes: [`docs/RESUME-history.md`](docs/RESUME-history.md).
+For whoever works on the code, people and agents. [README.md](README.md) says what the project is, where to see it and what each
+folder is. The goal there comes first: one 3D world to walk through, with every shot a camera filming it.
+Older notes: [`archive/docs/RESUME-history.md`](archive/docs/RESUME-history.md).
 
-## Goal
+## The four shots
 
-**One persistent 3D world that can be walked through later, with people doing things in it.** Each shot is
-a camera filming that world. Make the first 20 seconds look like
-[`reference/original-gold-video.mp4`](reference/original-gold-video.mp4).
+Make the first 20 seconds look like [`reference/original-gold-video.mp4`](reference/original-gold-video.mp4). What was measured in
+it is in [`reference/shot-lists/`](reference/shot-lists).
 
 | Shot file (`opening_…`) | Frames | Content | Check frame |
 |---|---|---|---|
