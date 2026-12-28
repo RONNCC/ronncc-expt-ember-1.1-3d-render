@@ -235,8 +235,8 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
   const yawC = 0.09 * cos(a) * w * g.arm, old = p.look === 'elder' ? 1 : 0;
   p.world('spine', g.lean * w + 0.01 + 0.10 * old, yawP * 0.35 + yawC * 0.3, rollP * 0.2 - 0.05 * ws * idle);
   p.world('chest', g.lean * 1.5 * w + 0.17 * old - 0.012 * breathe, yawC, -0.022 * sin(a) * w - 0.075 * ws * idle);
-  const nod = g.nod + (hold ? 0 : 0.10) * 0.6;
-  p.world('neck', nod * 0.7 + 0.12 * old, yawC * 0.4 + glance * 0.4 * idle, -0.02 * ws * idle);
+  const nod = g.nod * 0.6 + (hold ? -0.02 : 0.045);
+  p.world('neck', nod * 0.5 + 0.10 + 0.12 * old, yawC * 0.4 + glance * 0.4 * idle, -0.02 * ws * idle);
   p.world('head', nod + 0.012 * cos(2 * a) * w, glance * idle + (hash(seed, 12) - 0.5) * 0.3 * w, 0.03 * ws * idle);
   for (const [s, sd] of fs) {
     p.follow(`clav${sd}`);
@@ -252,8 +252,8 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
   if (hold) {
     const sd = hold > 0 ? 'L' : 'R', H = p.height;
     const ch = p.joint('neck', new THREE.Vector3()).sub(p.rest.neck); // travels with the chest
-    um.pos.set(hold * (0.135 + 0.02 * hash(seed, 16)) * k, (0.675 + 0.015 * hash(seed, 17)) * H, 0.235 * k).add(ch);
-    const up = new THREE.Vector3(-hold * (0.085 + 0.05 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, -(0.10 + 0.08 * hash(seed, 19)) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize();
+    um.pos.set(hold * (0.175 + 0.03 * hash(seed, 16)) * k, (0.655 + 0.02 * hash(seed, 17)) * H, 0.225 * k).add(ch);
+    const up = new THREE.Vector3(-hold * (0.035 + 0.06 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, -(0.10 + 0.08 * hash(seed, 19)) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize();
     um.quat.setFromUnitVectors(v5.set(0, 1, 0), up);
     um.scale = max(0.8, k);
     grip(p, sd, um.pos, up, v5.set(-hold * 0.35, 0.05, 1).clone(), pole.set(hold * 0.55, -1, -0.35).clone());
