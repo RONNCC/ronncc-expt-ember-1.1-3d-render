@@ -34,7 +34,7 @@ def rib_point(v, k, u):
 
 
 def straight():
-    return dict(length=[1.0] * RIBS, drop=[1.0] * RIBS, turn=[0.0] * RIBS, crown=(0.0, 0.0), slack=[0.035] * RIBS, hem=[0.04] * RIBS,
+    return dict(length=[1.0] * RIBS, drop=[1.0] * RIBS, turn=[0.0] * RIBS, crown=(0.0, 0.0), slack=[0.03] * RIBS, hem=[0.02] * RIBS,
                 seam=[0.0] * RIBS, tilt=Matrix.Identity(3))
 
 
@@ -43,17 +43,17 @@ def variants():
     out = []
     for i in range(VARIANTS):
         v = straight()
-        v["length"] = [rng.uniform(0.90, 1.06) for _ in range(RIBS)]
-        v["drop"] = [rng.uniform(0.72, 1.2) for _ in range(RIBS)]
+        v["length"] = [rng.uniform(0.95, 1.04) for _ in range(RIBS)]
+        v["drop"] = [rng.uniform(0.82, 1.14) for _ in range(RIBS)]
         for k in rng.sample(range(RIBS), rng.choice((0, 1, 1, 2))):  # a tired rib: shorter and hanging
-            v["length"][k] *= 0.95
-            v["drop"][k] *= 1.3
+            v["length"][k] *= 0.97
+            v["drop"][k] *= 1.2
         v["turn"] = [math.radians(rng.uniform(-3.5, 3.5)) for _ in range(RIBS)]
         a, d = rng.uniform(0, 2 * math.pi), rng.uniform(0.02, 0.06)
         v["crown"] = (d * math.cos(a), d * math.sin(a))
         v["slack"] = [rng.uniform(0.012, 0.06) for _ in range(RIBS)]
-        v["hem"] = [rng.uniform(0.015, 0.075) for _ in range(RIBS)]
-        v["seam"] = [rng.choice((0.0, 0.0, 0.35, 0.6, 1.0)) for _ in range(RIBS)]
+        v["hem"] = [rng.uniform(0.006, 0.036) for _ in range(RIBS)]
+        v["seam"] = [rng.choice((0.75, 0.82, 0.9, 0.95, 1.0)) for _ in range(RIBS)]
         lean = (i * 0.381966 + rng.uniform(-0.05, 0.05)) * 2 * math.pi  # spread round the circle
         to = Vector((math.cos(lean), math.sin(lean), 0.0))  # the side that hangs lower
         deg = rng.uniform(10, 25)
