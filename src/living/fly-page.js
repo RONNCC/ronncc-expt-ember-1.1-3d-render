@@ -59,7 +59,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
     fly.tick(dt);
     // The painted night that wet ground mirrors (lighting.js nightRoom) stands round a walker; from above it would lie on the harbour as big patches.
     const u = Math.min(1, Math.max(0, (camera.position.y - 6) / 10)); scene.environmentIntensity = mirror * (1 - 0.85 * u * u * (3 - 2 * u));
-    if (!page.bright) renderer.toneMappingExposure = exposure * (1 + 0.45 * u); // and the roofs would be black
+    if (!page.bright) renderer.toneMappingExposure = exposure * (1 - 0.12 * u); // the grade of the lens (walk-lens.js) lifts the middle: up here nearly all is middle, and night would turn to dusk
     return true;
   } };
 
