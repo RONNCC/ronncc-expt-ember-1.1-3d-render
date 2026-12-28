@@ -1,9 +1,1 @@
-{
-  "exposure": 2.6,
-  "fog": null,
-  "atmosphere": {
-    "mist": {"bankFrom": 455, "density": 0.00095},
-    "clamp": 0.25,
-    "glow": {"threshold": 0.25, "size": 7, "mix": -0.1}
-  }
-}
+{"exposure": 2.6, "fog": null, "atmosphere": {"mist": {"bankFrom": 455, "density": 0.00095}, "clamp": 0.25, "glow": {"threshold": 0.25, "size": 7, "mix": -0.1}}, "pixelFilter": 2.2}
