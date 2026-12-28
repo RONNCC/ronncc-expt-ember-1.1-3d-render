@@ -15,7 +15,7 @@ export const QUAY_Z = -34, PROM_Z1 = -20, SHORE_Z = -438;
 // Pier decks [x0, x1, z0, z1] (z0 north end). Near pier from quay; far pier from far shore.
 export const PIERS = {
   near: [-39, -31, -129, QUAY_Z],
-  far: [20, 28, SHORE_Z, -330],
+  far: [20, 28, SHORE_Z, -400],
 };
 // Lamp posts of the promenade [x, z]: lends the walk's real lamps to them (player.js) and lights the rain there.
 export const lampSites = () => { const out = []; for (let x = BX0 + 6; x < BX1; x += 16) out.push([x, PROM_Z1 - 1.2]); return out; };
@@ -203,7 +203,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   if (WALKING) { const l = new THREE.PointLight(0xffa040, 6, 30, 1.8); l.name = 'harbour.pole.light'; l.position.set(33.1, 7.4, QUAY_Z + 1.1); group.add(l); collide(33.1, 4, QUAY_Z + 0.25, 0.36, 4, 0.36); }
   else {
     const HEAD = [POLE[0] + 0.62, 21.4, POLE[2] + 0.85], TOP = 27;
-    const tarred = std(0x3d3630, { roughness: 0.95 }), strut = (x0, y0, x1, y1, z, t) => { const m = add(box, tarred, (x0 + x1) / 2, (y0 + y1) / 2, z, Math.hypot(x1 - x0, y1 - y0), t, t); m.rotation.z = Math.atan2(y1 - y0, x1 - x0); m.updateMatrix(); return m; };
+    const tarred = std(0x171310, { roughness: 0.95 }), strut = (x0, y0, x1, y1, z, t) => { const m = add(box, tarred, (x0 + x1) / 2, (y0 + y1) / 2, z, Math.hypot(x1 - x0, y1 - y0), t, t); m.rotation.z = Math.atan2(y1 - y0, x1 - x0); m.updateMatrix(); return m; };
     add(new THREE.CylinderGeometry(0.8, 0.94, TOP, 16), tarred, POLE[0], SW + TOP / 2, POLE[2]).name = 'harbour.pole';
     for (const y of [15.2, 18.4, 22.6]) add(new THREE.CylinderGeometry(0.93, 0.93, 0.22, 16), M.rail, POLE[0], y, POLE[2]);   // iron bands
     strut(POLE[0] - 3.6, 20.4, POLE[0] - 0.4, 23.6, POLE[2] + 0.6, 0.6); strut(POLE[0] - 7, 25.2, POLE[0] + 0.6, 26, POLE[2] + 0.7, 0.45);
@@ -211,7 +211,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     add(box, M.rail, HEAD[0] - 0.1, HEAD[1] + 0.62, HEAD[2], 0.5, 0.1, 0.1);                       // lamp arm
     add(new THREE.CylinderGeometry(0.29, 0.25, 0.85, 12), M.poleLamp, ...HEAD).name = 'harbour.pole.lamp';
     add(new THREE.CylinderGeometry(0.14, 0.36, 0.2, 12), M.rail, HEAD[0], HEAD[1] + 0.5, HEAD[2]);
-    const poleLight = new THREE.PointLight(0xffa040, 6, 30, 1.8); poleLight.name = 'harbour.pole.light';
+    const poleLight = new THREE.PointLight(0xffa040, 1.2, 6, 1.8); poleLight.name = 'harbour.pole.light';
     poleLight.position.set(HEAD[0] + 0.1, HEAD[1], HEAD[2] + 0.6); group.add(poleLight);
     collide(POLE[0], SW + TOP / 2, POLE[2], 0.8, TOP / 2, 0.8);
   }
@@ -219,10 +219,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- piers (timber decks on piles, side rails) ----------
   for (const [name, [x0, x1, z0, z1]] of Object.entries(PIERS)) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-    add(box, M.timber, cx, SW - 0.2, cz, w, 0.4, d);
-    for (let z = z0 + 2; z < z1; z += 6) for (const x of [x0 + 0.6, x1 - 0.6]) add(new THREE.CylinderGeometry(0.3, 0.3, 4, 8), M.timber, x, -2, z);
+    // On film the near pier ends with the landing stage beside it: the outer deck is there for those who walk it.
+    const head = name === 'near' && !WALKING ? -94 : z0;
+    add(box, M.timber, cx, SW - 0.2, (head + z1) / 2, w, 0.4, z1 - head);
+    for (let z = z0 + 2; z < z1; z += 6) if (z > head) for (const x of [x0 + 0.6, x1 - 0.6]) add(new THREE.CylinderGeometry(0.3, 0.3, 4, 8), M.timber, x, -2, z);
     for (const x of [x0 + 0.1, x1 - 0.1]) {
-      add(box, M.rail, x, SW + 1.05, cz, 0.08, 0.08, d);
+      add(box, M.rail, x, SW + 1.05, (head + z1) / 2, 0.08, 0.08, z1 - head);
       collide(x, SW + 0.55, cz, 0.1, 0.55, d / 2);
     }
     collide(cx, -2, cz, w / 2, 2 + SW, d / 2);       // deck + piles: hull/ped blocker
@@ -277,15 +279,15 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   // ---------- ferris wheel on far shore ----------
   const FER = [ferX, 16, SHORE_Z - 2];
-  const fMat = std(0x30100f, { emissive: 0xff2420, emissiveIntensity: 1.5, roughness: 0.4, metalness: 0.3 });
+  const fMat = std(0x30100f, { name: 'harbour.wheel', emissive: 0xff2420, emissiveIntensity: 0.95, roughness: 0.4, metalness: 0.3 });
   const ferris = new THREE.Group(); ferris.name = 'harbour.ferris'; ferris.position.set(...FER); group.add(ferris);
   const wheel = new THREE.Group(); ferris.add(wheel);
   const fR = 13;
-  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(fR, 0.4, 8, 48), fMat));
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(fR, 0.34, 8, 64), fMat));
   for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, fR * 2, 5), M.rail); sp.rotation.z = i * Math.PI / 8; wheel.add(sp); }
   for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, g = new THREE.Mesh(box, fMat); g.scale.set(0.9, 1.1, 0.9); g.position.set(Math.cos(a) * fR, Math.sin(a) * fR, 0); wheel.add(g); }
-  wheel.add(new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), fMat));
-  for (const s of [-1, 1]) { const leg = new THREE.Mesh(box, fMat); leg.scale.set(0.35, 16, 0.35); leg.position.set(s * 3.5, -7.5, -1); leg.rotation.z = s * 0.22; ferris.add(leg); }
+  wheel.add(new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), fMat));
+  for (const s of [-1, 1]) { const leg = new THREE.Mesh(box, M.rail); leg.scale.set(0.35, 16, 0.35); leg.position.set(s * 3.5, -7.5, -1); leg.rotation.z = s * 0.22; ferris.add(leg); }
 
   if (SHADED) { // seen from the rail: a brighter shore, and water that moves and mirrors it
     for (const [k, v] of Object.entries({ flats: 1.4, homes: 1.1, bands: 1.45, glass: 1.25, crown: 0.9, shops: 2.4 })) city.material[k].emissiveIntensity = v;
