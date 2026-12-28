@@ -3,6 +3,7 @@
 # Needs no Docker or browser: it uses tools/local (x86 Linux; Debian's arm64 Blender has no denoiser).
 # Usage: tools/ci/render-good.sh <out dir> <view>:<frame or a-b>[,<frame or a-b> ...] [<view>:...]
 #   <view>  harbour, crossing, map or tram (an opening shot), or a free camera in tools/ci/views/view_<view>.json
+# RES (default 1280x640) and SAMPLES (default 8) in the environment set size and samples.
 # Writes <out dir>/<view>_f<frame>.png
 set -eu
 cd "$(dirname "$0")/../.."
