@@ -21,7 +21,7 @@ export function dressGeometry(pack, name, look) {
   const g = pack.geo[name];
   if (g.attributes.clo) return g.attributes.clo;
   const P = g.attributes.position.array, N = g.attributes.normal.array, idx = g.index.array, n = P.length / 3, rest = look.rest, I = pack.index, C = 0.02;
-  tailor(P, N, g, look, I);
+  if (!pack.draped) tailor(P, N, g, look, I); // simulated clothes fit as they are
   const key = (x, y, z) => ((floor(x / C) + 60) * 140 + floor(y / C) + 5) * 120 + floor(z / C) + 60;
   const full = new Set(), put = (x, y, z) => full.add(key(x, y, z));
   for (let i = 0; i < idx.length; i += 3) { // corners, middles of the sides, centre

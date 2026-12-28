@@ -2,6 +2,7 @@
 //
 //   const pack = await loadPeople();                              // once; share it
 //   const p = createPerson(pack, { look: 'office', seed: 0.3, coat: 0x2b3a55, legs: 0x22252b });
+//   // also: hair (0..looks[look].hairs - 1), face (0..faces - 1), skin and hairTint (colours multiplied in), dry (under an umbrella)
 //   scene.add(p.group);                                           // group.position / quaternion are yours; faces +z, feet on y = 0
 //   poseWalk(p, { phase, speed, t, hold });                       // walking, standing; hold -1 | 0 | 1 = umbrella in the right / no / left hand
 //   p.reach('L', [x, y, z], [px, py, pz]); p.aim('uarmL', [x, y, z]); p.turn('chest', rx, ry, rz); p.flush();   // or your own acts
@@ -43,6 +44,9 @@ async function readPeople(url) {
     for (let i = 0; i < n; i++) { const l = Math.hypot(nm[3 * i], nm[3 * i + 1], nm[3 * i + 2]) || 1; for (let c = 0; c < 3; c++) nm[3 * i + c] /= l; }
     g.setAttribute('normal', new THREE.BufferAttribute(nm, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(read(a.uv, 2), 2));
+    g.setAttribute('uv1', new THREE.BufferAttribute(a.uv1 ? read(a.uv1, 2) : new Float32Array(2 * n), 2)); // hair cards: strand pattern, root to tip
+    g.userData.faces = []; // how far each vertex moves for the other faces of this look
+    for (let f = 1; a[`_f${f}`]; f++) g.userData.faces.push(read(a[`_f${f}`], 3, (y) => y * x.faceScale));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(read(a.skinIndex, 4)), 4));
     const w = read(a.skinWeight, 4);
     for (let i = 0; i < n; i++) { const l = w[4 * i] + w[4 * i + 1] + w[4 * i + 2] + w[4 * i + 3] || 1; for (let c = 0; c < 4; c++) w[4 * i + c] /= l; }
@@ -54,7 +58,7 @@ async function readPeople(url) {
   });
   const parent = x.bones.map(([, p]) => (p ? x.bones.findIndex(([b]) => b === p) : -1));
   const looks = Object.fromEntries(x.looks.map((l) => [l.name, l]));
-  return { names: x.bones.map(([b]) => b), index: Object.fromEntries(x.bones.map(([b], i) => [b, i])), parent, looks, geo, tinted: new Map(), material: peopleMaterial(), kinds: x.kinds, BufferAttribute: THREE.BufferAttribute };
+  return { names: x.bones.map(([b]) => b), index: Object.fromEntries(x.bones.map(([b], i) => [b, i])), parent, looks, geo, tinted: new Map(), shapes: new Map(), material: peopleMaterial(), kinds: x.kinds, draped: !!looks.office?.hairs, BufferAttribute: THREE.BufferAttribute };
 }
 
 // Wet cloth, skin, hair and leather in one material: the surface kind sits in uv.x (see KIND in build_people.py).
@@ -66,30 +70,82 @@ function peopleMaterial() {
       { float k = floor(vKind + 0.5);
         roughnessFactor = k < 0.5 ? 0.52 : k < 1.5 ? 0.08 : k < 2.5 ? 0.42 : k == 6.0 ? 0.36 : k == 7.0 ? 0.30 : k == 9.0 ? 0.35 : 0.78; }`);
     if (WALKING) wear(s); // folds, strands, faces: seen from close by
+    // a hair card is cut into strands: thin at the hairline and the tips, dense between
+    s.vertexShader = s.vertexShader.replace('varying float vKind;', 'varying float vKind;\nattribute vec2 uv1;\nvarying vec2 vStrand;').replace('vKind = uv.x * 15.94;', 'vKind = uv.x * 15.94; vStrand = uv1;');
+    s.fragmentShader = s.fragmentShader.replace('varying float vKind;', `varying float vKind;
+      varying vec2 vStrand;
+      float hh1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+      float strands(vec2 c) { float x = c.x * 150.0 + 1.6 * sin(c.y * 2.3 + floor(c.x * 8.0) * 2.1), i = floor(x), f = fract(x);
+        return mix(hh1(i), hh1(i + 1.0), f * f * (3.0 - 2.0 * f)); }`).replace('#include <color_fragment>', `#include <color_fragment>
+      if (vStrand.y > 0.01) {
+        float e = abs(fract(vStrand.x * 8.0) * 2.0 - 1.0), n = strands(vStrand), y = vStrand.y;
+        if (n < 0.10 + 0.78 * y * y * (0.8 + 0.2 * y) + 0.45 * e * e * e + 0.35 * (1.0 - smoothstep(0.02, 0.14, y))) discard;
+        diffuseColor.rgb *= 0.62 + 0.62 * n;
+      }`);
   };
   m.customProgramCacheKey = () => 'people';
   return m;
 }
 
-function tinted(pack, name, coat, legs) {
-  const key = `${name}|${coat}|${legs}`;
+// One geometry for a body, one of its haircuts and one of its faces (built once, shared by everyone who has the same).
+function shape(pack, look, hair, face) {
+  const key = `${look}_near|${hair}|${face}`;
+  if (pack.shapes.has(key)) return pack.shapes.get(key);
+  const parts = [pack.geo[`${look}_near`], pack.geo[`${look}_h${hair}`]].filter(Boolean), g = new THREE.BufferGeometry();
+  const N = parts.reduce((q, a) => q + a.attributes.position.count, 0);
+  const join = (get, k, T = Float32Array) => { const o = new T(N * k); let at = 0; for (const a of parts) { const v = get(a); o.set(v, at); at += v.length; } return o; };
+  for (const [k, w, T] of [['position', 3], ['normal', 3], ['uv', 2], ['uv1', 2], ['skinIndex', 4, Uint16Array], ['skinWeight', 4]]) g.setAttribute(k, new THREE.BufferAttribute(join((a) => a.attributes[k].array, w, T), w));
+  let off = 0; const ix = []; for (const a of parts) { for (const i of a.index.array) ix.push(i + off); off += a.attributes.position.count; }
+  g.setIndex(new THREE.BufferAttribute(Uint16Array.from(ix), 1));
+  g.userData.base = join((a) => a.userData.base, 3);
+  g.boundingSphere = parts[0].boundingSphere;
+  if (face > 0 && parts.every((a) => a.userData.faces[face - 1])) { // move the head to the other face and turn its normals by as much as the surface turned
+    const d = join((a) => a.userData.faces[face - 1], 3), P = g.attributes.position.array, M = g.attributes.normal.array, q = new THREE.BufferGeometry();
+    q.setIndex(g.index); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); q.computeVertexNormals();
+    const n0 = q.attributes.normal.array.slice();
+    for (let i = 0; i < P.length; i++) P[i] += d[i];
+    q.attributes.position.array.set(P); q.computeVertexNormals(); const n1 = q.attributes.normal.array, uv1 = g.attributes.uv1.array;
+    for (let i = 0; i < N; i++) {
+      if (uv1[2 * i + 1] > 0 || !(d[3 * i] || d[3 * i + 1] || d[3 * i + 2])) continue;
+      const a = M[3 * i] + n1[3 * i] - n0[3 * i], b = M[3 * i + 1] + n1[3 * i + 1] - n0[3 * i + 1], c = M[3 * i + 2] + n1[3 * i + 2] - n0[3 * i + 2], l = Math.hypot(a, b, c) || 1;
+      M[3 * i] = a / l; M[3 * i + 1] = b / l; M[3 * i + 2] = c / l;
+    }
+  }
+  pack.shapes.set(key, g);
+  return g;
+}
+
+// The walk's soft shade and folds (people-cloth.js), worked out once per body; a haircut hangs free, so it is simply open to the light.
+function clothOf(pack, name, src) {
+  const body = pack.geo[name].userData.clothed ??= dressGeometry(pack, name, pack.looks[name.replace(/_(near|far)$/, '')]), n = src.attributes.position.count;
+  if (body.count === n) return body;
+  const a = new Uint8Array(4 * n); a.set(body.array); for (let i = body.count; i < n; i++) a[4 * i] = 215;
+  return new THREE.BufferAttribute(a, 4, true);
+}
+
+function tinted(pack, name, coat, legs, src = pack.geo[name], variant = '', skin = 0xffffff, hairTint = 0xffffff, dry = false) {
+  const key = `${name}${variant}|${coat}|${legs}|${skin}|${hairTint}|${dry}`;
   if (pack.tinted.has(key)) return pack.tinted.get(key);
-  const src = pack.geo[name], g = new THREE.BufferGeometry(), uv = src.attributes.uv.array, base = src.userData.base;
-  for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, src.attributes[k]);
+  const g = new THREE.BufferGeometry(), uv = src.attributes.uv.array, base = src.userData.base;
+  for (const k of ['position', 'normal', 'uv', 'uv1', 'skinIndex', 'skinWeight']) g.setAttribute(k, src.attributes[k]);
   g.setIndex(src.index); g.boundingSphere = src.boundingSphere;
-  const c = new Float32Array(base), A = new THREE.Color(coat), B = new THREE.Color(legs);
+  const c = new Float32Array(base), A = new THREE.Color(coat), B = new THREE.Color(legs), S = new THREE.Color(skin), H = new THREE.Color(hairTint);
   for (let i = 0; i < uv.length / 2; i++) {
-    const t = uv[2 * i + 1], m = t > 0.75 ? A : t > 0.25 ? B : null;
+    const t = uv[2 * i + 1], k = Math.round(uv[2 * i] * 16), m = t > 0.75 ? A : t > 0.25 ? B : k === 0 ? S : k === 2 ? H : null;
     if (m) { c[3 * i] *= m.r; c[3 * i + 1] *= m.g; c[3 * i + 2] *= m.b; }
   }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-  if (WALKING) g.setAttribute('clo', src.userData.clo ??= dressGeometry(pack, name, pack.looks[name.replace(/_(near|far)$/, '')]));
+  if (dry) { // walks under an umbrella: the film keeps the shoulders dry (uv1.x = 1 where there is no hair card)
+    const u = src.attributes.uv1.array.slice(); for (let i = 0; i < u.length; i += 2) if (u[i + 1] < 0.01) u[i] = 1;
+    g.setAttribute('uv1', new THREE.BufferAttribute(u, 2));
+  }
+  if (WALKING) g.setAttribute('clo', src.userData.clo ??= clothOf(pack, name, src));
   g.name = key;
   pack.tinted.set(key, g);
   return g;
 }
 
-export function createPerson(pack, { look = 'office', seed = 0.5, coat = 0x3a4656, legs = 0x24272e, name = `person_${look}` } = {}) {
+export function createPerson(pack, { look = 'office', seed = 0.5, coat = 0x3a4656, legs = 0x24272e, hair = 0, face = 0, skin = 0xffffff, hairTint = 0xffffff, dry = false, name = `person_${look}` } = {}) {
   const L = pack.looks[look], n = pack.names.length, I = pack.index;
   const group = new THREE.Group(); group.name = name;
   const rest = L.rest.map((r) => new THREE.Vector3(...r));
@@ -98,7 +154,8 @@ export function createPerson(pack, { look = 'office', seed = 0.5, coat = 0x3a465
     const p = pack.parent[i];
     b.position.copy(rest[i]); if (p >= 0) { b.position.sub(rest[p]); bones[p].add(b); } else group.add(b);
   });
-  const near = tinted(pack, `${look}_near`, coat, legs), far = tinted(pack, `${look}_far`, coat, legs);
+  const cut = L.hairs ? hair % L.hairs : 0, fc = face % (L.faces ?? 1);
+  const near = tinted(pack, `${look}_near`, coat, legs, shape(pack, look, cut, fc), `|${cut}|${fc}`, skin, hairTint, dry), far = tinted(pack, `${look}_far`, coat, legs, pack.geo[`${look}_far`], '', skin, hairTint, dry);
   const mesh = new THREE.SkinnedMesh(near, pack.material);
   mesh.name = `${name}_mesh`;
   mesh.frustumCulled = false; // culled as a whole by whoever owns the group
@@ -199,6 +256,8 @@ function footPath(c, L, ah, ball, heel, out) {
   return out;
 }
 
+// who wears what a free hand can hold on to: -1 right, 1 left
+const BAG = { trench: -1, cardigan: 1, auntie: -1 }, PACK = { hoodie: 1, pupil: 1 }, POCKET = { trench: 1, office: 1, hoodie: 1, elder: 1, raincoat: 1, hero: 1, auntie: 1 };
 const hash = (s, k) => { const x = sin(s * 127.1 + k * 311.7) * 43758.5453; return x - floor(x); };
 const F0 = {}, F1 = {}, tgt = new THREE.Vector3(), pole = new THREE.Vector3();
 
@@ -206,7 +265,7 @@ const F0 = {}, F1 = {}, tgt = new THREE.Vector3(), pole = new THREE.Vector3();
 export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null, load = 0, dt = 0, gust = 0 } = {}) {
   const { seed, k, I, R } = p, g = p.gait ??= {
     off: hash(seed, 1), sway: 0.8 + 0.5 * hash(seed, 2), arm: 0.7 + 0.6 * hash(seed, 3), asym: (hash(seed, 4) - 0.5) * 0.3, lean: 0.015 + 0.05 * hash(seed, 5),
-    out: 0.05 + 0.14 * hash(seed, 6), width: 0.75 + 0.35 * hash(seed, 7), hip: hash(seed, 8) < 0.5 ? 1 : -1, nod: 0.03 + 0.12 * hash(seed, 9),
+    out: 0.05 + 0.14 * hash(seed, 6), width: 0.36 + 0.20 * hash(seed, 7), stand: 0.55 + 0.25 * hash(seed, 20), hip: hash(seed, 8) < 0.5 ? 1 : -1, nod: 0.03 + 0.12 * hash(seed, 9),
   };
   p.reset();
   const w = 1 - exp(-((speed / 0.32) ** 2)), idle = 1 - w; // 0 standing .. 1 walking
@@ -223,7 +282,7 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
   const ah = p.rest.footL.y, ballO = p.rest.toeL.z - p.rest.footL.z, heelO = -0.045 * k, ground = [0, 0];
   fs.forEach(([s, sd, cc, F], i) => {
     footPath(cc, L, ah, ballO, heelO, F);
-    F.x = p.rest[`foot${sd}`].x * (g.width * w + 0.92 * idle);
+    F.x = p.rest[`foot${sd}`].x * (g.width * w + g.stand * idle);
     const zi = (s * ws > 0 ? -0.01 : 0.045) * k; // the resting leg stands a little ahead
     F.z = p.rest[`foot${sd}`].z * idle + F.z * w + zi * idle + 0.0 * w; F.y = F.y * w + ah * idle; F.th *= w; F.toe *= w;
     if (rise) { ground[i] = rise(s, F.z, F.x); F.y += ground[i]; }
@@ -252,16 +311,39 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
   const yawC = 0.09 * cos(a) * w * g.arm, old = p.look === 'elder' ? 1 : 0;
   p.world('spine', g.lean * w + 0.01 + 0.10 * old, yawP * 0.35 + yawC * 0.3, rollP * 0.2 - 0.05 * ws * idle);
   p.world('chest', g.lean * 1.5 * w + 0.17 * old - 0.012 * breathe, yawC, -0.022 * sin(a) * w - 0.075 * ws * idle);
-  const nod = g.nod * 0.6 + (hold ? -0.02 : 0.045);
+  // under an umbrella the head is up; in the open rain it goes down and in. Now and then a look to the side, a pure function of t
+  const nod = g.nod * 0.6 + (hold ? -0.03 : 0.10 * w + 0.03);
+  const look = w * (0.42 * (hash(seed, 26) - 0.5) + 0.40 * sin(t * 0.43 + seed * 31) * smooth(0.35, 0.9, sin(t * 0.27 + seed * 17)));
   const wet = WALKING ? (hold ? 0.05 : 0.17) : 0; // on foot, in the rain: heads down, more so without an umbrella
   if (wet) p.world('chest', g.lean * 1.5 * w + 0.17 * old - 0.012 * breathe + wet * 0.45, yawC, -0.022 * sin(a) * w - 0.075 * ws * idle);
   p.world('neck', wet * 0.9 + nod * 0.5 + 0.10 + 0.12 * old, yawC * 0.4 + glance * 0.4 * idle, -0.02 * ws * idle);
-  p.world('head', wet * (1.35 - 0.6 * idle * smooth(0.1, 0.6, sin(it * 0.19 + 2))) + nod + 0.012 * cos(2 * a) * w, glance * idle + (hash(seed, 12) - 0.5) * 0.3 * w, 0.03 * ws * idle);
+  p.world('head', wet * (1.35 - 0.6 * idle * smooth(0.1, 0.6, sin(it * 0.19 + 2))) + nod + 0.012 * cos(2 * a) * w, glance * idle + (hash(seed, 12) - 0.5) * 0.3 * w + look, 0.03 * ws * idle + 0.05 * (hash(seed, 21) - 0.5));
+  const free = (s) => { // what the hand without the umbrella does: strap, pocket or just swinging
+    const act = hash(seed, 22 + (s > 0 ? 1 : 0)), bag = BAG[p.look];
+    if (PACK[p.look] && act < 0.42) return 'strap';
+    if (bag === s && act < 0.62) return 'bag';
+    return POCKET[p.look] && hash(seed, 24) < 0.42 && (hold || s === (hash(seed, 25) < 0.5 ? 1 : -1)) ? 'pocket' : null;
+  };
   for (const [s, sd] of fs) {
     p.follow(`clav${sd}`);
     if (hold === s) continue;
+    const act = free(s);
+    if (act === 'pocket') {
+      const c = p.joint('spine', new THREE.Vector3()).sub(p.rest.spine), kx = p.rest[`thigh${sd}`].x;
+      tgt.set(kx * 1.22 + s * 0.012, 0.548 * p.height, 0.050 * k).add(c);
+      p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, tgt, pole.set(s * 0.75, 0.1, -1));
+      p.aim(`hand${sd}`, `curlA${sd}`, v1.set(-s * 0.12, -1, 0.22));
+      curl(p, sd, 0.2, 0.3, 0.1);
+      continue;
+    }
+    if (act) { // round the strap in front of the shoulder
+      const c = p.joint('neck', new THREE.Vector3()).sub(p.rest.neck);
+      tgt.set(s * (act === 'bag' ? 0.150 : 0.112) * k, (0.735 + 0.02 * hash(seed, 27)) * p.height, (act === 'bag' ? 0.125 : 0.150) * k).add(c);
+      grip(p, sd, tgt.clone(), new THREE.Vector3(-s * 0.15, 1, -0.25), new THREE.Vector3(-s * 1, 0.25, 0.10), new THREE.Vector3(s * 0.55, -1, -0.2));
+      continue;
+    }
     const sw = -s * cos(a + 0.12) * 0.40 * g.arm * (1 + s * g.asym) * w * spd * (load === s ? 0.35 : 1); // opposite the leg of the same side
-    const abd = (0.125 + 0.05 * hash(seed, 13)) + (p.look === 'raincoat' || p.look === 'hoodie' ? 0.07 : 0), fwd = sw + 0.03, el = 0.21 + 0.07 * idle + 0.42 * max(0, sw) + 0.10 * w;
+    const abd = (0.105 + 0.04 * hash(seed, 13)) + (p.look === 'raincoat' || p.look === 'hoodie' ? 0.07 : 0), fwd = sw + 0.03, el = 0.21 + 0.07 * idle + 0.42 * max(0, sw) + 0.10 * w;
     p.aim(`uarm${sd}`, `farm${sd}`, v1.set(s * abd, -cos(fwd), sin(fwd)));
     p.aim(`farm${sd}`, `hand${sd}`, v1.set(s * (abd * 0.35 - 0.05), -cos(fwd + el), sin(fwd + el)));
     R[I[`hand${sd}`]].copy(R[I[`farm${sd}`]]).premultiply(q2.setFromAxisAngle(X, -0.08));
@@ -270,14 +352,16 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
       const tw = clamp(atan2(v4.crossVectors(th, to).dot(f), th.dot(to)), -1.5, 1.5) * 0.85; q2.setFromAxisAngle(f, tw * 0.45); R[I[`farm${sd}`]].premultiply(q2); H.premultiply(q2.setFromAxisAngle(f, tw));
       curl(p, sd, 0.04 + 0.16 * hash(seed, 14 + s), 0.24, 0.04); continue;
     }
-    curl(p, sd, 0.42 + 0.2 * hash(seed, 14 + s), 0.5, 0.18);
+    curl(p, sd, 0.20 + 0.22 * hash(seed, 14 + s), 0.32 + 0.2 * hash(seed, 28 + s), 0.12);
   }
   const um = p.umbrella ??= { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
   if (hold) {
     const sd = hold > 0 ? 'L' : 'R', H = p.height;
     const ch = p.joint('neck', new THREE.Vector3()).sub(p.rest.neck); // travels with the chest
-    um.pos.set(hold * (0.175 + 0.03 * hash(seed, 16)) * k, ((WALKING ? 0.622 : 0.655) + 0.02 * hash(seed, 17)) * H, 0.225 * k).add(ch);
-    const up = new THREE.Vector3(-hold * (0.035 + 0.06 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, -(WALKING ? 0.03 * hash(seed, 19) - 0.05 : 0.10 + 0.08 * hash(seed, 19)) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize();
+    if (WALKING) um.pos.set(hold * (0.175 + 0.03 * hash(seed, 16)) * k, (0.622 + 0.02 * hash(seed, 17)) * H, 0.225 * k).add(ch); else um.pos.set(hold * (0.215 + 0.025 * hash(seed, 16)) * k, (0.640 + 0.03 * hash(seed, 17)) * H, 0.205 * k).add(ch);
+    // the shaft goes up beside the cheek and back over the shoulder, never across the face; some tip it into the rain
+    const up = WALKING ? new THREE.Vector3(-hold * (0.035 + 0.06 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, 0.05 - 0.03 * hash(seed, 19) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize()
+      : new THREE.Vector3(-hold * (0.05 + 0.07 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, -0.20 + 0.16 * hash(seed, 19) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize();
     um.quat.setFromUnitVectors(v5.set(0, 1, 0), up);
     um.scale = clamp(k, 0.86, 1);
     grip(p, sd, um.pos, up, v5.set(-hold * 0.35, 0.05, 1).clone(), pole.set(hold * 0.55, -1, -0.35).clone());

@@ -14,6 +14,7 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import kit  # noqa: E402
 from kit import *  # noqa: E402,F403
 
 OUT = os.path.join(HERE, "..", "..", "..", "src", "living", "assets")
@@ -51,8 +52,16 @@ def wheel(kind, r=0.32, w=0.19, seg=24):
     rr = r * 0.655
     ty = [(rr, -h * 0.9), (r * 0.80, -h), (r * 0.93, -h * 0.96), (r * 0.985, -h * 0.78), (r, -h * 0.55), (r, h * 0.55),
           (r * 0.985, h * 0.78), (r * 0.93, h * 0.96), (r * 0.80, h), (rr * 1.02, h * 0.9)]
-    out = [lathe(ty, seg, "veh.tyre", angle=32)]
-    if kind == "cap":
+    out = tyre_film(r, h, rr) if kit.FILM else [lathe(ty, seg, "veh.tyre", angle=32)]
+    if kit.FILM and kind == "cap":
+        # pressed steel: bead seat, dished disc with eight real openings on the dark drum behind, chrome hub cap with a rolled edge
+        q = rr / 0.21
+        out.append(lathe([(rr * 1.03, h * 0.86), (rr * 1.035, h * 0.95), (rr * 1.0, h * 0.985), (rr * 0.965, h * 0.95), (rr * 0.93, h * 0.80), (rr * 0.905, h * 0.60), (rr * 0.90, h * 0.30)], 48, "veh.steel", angle=60))
+        out += disc_with_holes(rr, h)
+        out.append(lathe([(rr * 0.92, h * 0.16), (0.002, h * 0.16)], 48, "veh.gap"))
+        cap = [(0.128, 0.40), (0.132, 0.47), (0.130, 0.56), (0.122, 0.64), (0.108, 0.70), (0.094, 0.735), (0.089, 0.715), (0.084, 0.735), (0.062, 0.84), (0.050, 0.865), (0.046, 0.85), (0.041, 0.875), (0.020, 0.93), (0.001, 0.94)]
+        out.append(lathe([(a * q, b * h) for a, b in cap], 64, "veh.chrome", angle=60))
+    elif kind == "cap":
         rim = [(rr * 1.02, h * 0.9), (rr * 1.0, h * 0.97), (rr * 0.93, h * 0.94), (rr * 0.88, h * 0.55), (rr * 0.72, h * 0.42),
                (rr * 0.66, h * 0.50, "veh.chrome"), (rr * 0.62, h * 0.72, "veh.chrome"), (rr * 0.40, h * 0.90, "veh.chrome"),
                (rr * 0.36, h * 0.78, "veh.chrome"), (rr * 0.30, h * 0.78, "veh.chrome"), (rr * 0.24, h * 0.98, "veh.chrome"), (0.002, h * 1.02)]
@@ -72,6 +81,66 @@ def wheel(kind, r=0.32, w=0.19, seg=24):
             for da in ((-0.13, 0.13) if kind == "alloy5" else (0,)):
                 sp = rbox((rr * 0.76, h * 0.34, rr * (0.115 if kind == "alloy5" else 0.2)), (rr * 0.55, h * 0.70, 0), "veh.alloy", 0.007, 1)
                 out.append(sp.moved(rot=roty(-(a + da))))
+    return out
+
+
+def tyre_film(r, h, rr):
+    """The film's tyre: three grooves, shoulder blocks cut by angled sipes, a rim guard, wear bars and raised lettering on the wall."""
+    prof = [(rr, -h * 0.9, 0), (r * 0.74, -h * 0.985, 0), (r * 0.80, -h, 0), (r * 0.90, -h * 0.985, 0), (r * 0.945, -h * 0.945, 1), (r * 0.985, -h * 0.80, 1), (r, -h * 0.60, 1)]
+    for g in (-0.40, 0.0, 0.40):
+        w = 0.055
+        prof += [(r, h * (g - w - 0.02), 2), (r - 0.007, h * (g - w), 0), (r - 0.007, h * (g + w), 0), (r, h * (g + w + 0.02), 2)]
+    prof += [(r, h * 0.60, 1), (r * 0.985, h * 0.80, 1), (r * 0.945, h * 0.945, 1), (r * 0.90, h * 0.985, 0), (r * 0.895, h * 1.0, 0), (r * 0.885, h * 0.985, 0),
+             (r * 0.79, h * 0.99, 0), (r * 0.745, h * 0.985, 0), (r * 0.735, h * 1.02, 0), (r * 0.715, h * 1.03, 0), (r * 0.70, h * 0.985, 0), (rr * 1.0, h * 0.9, 0)]
+    N = 60 * 4  # sixty blocks round the tread, each three quarters rubber and one quarter gap
+    v, f = [], []
+    for a, b, k in prof:
+        for i in range(N):
+            j = (i + (int(round(b / h * 5)) if k else 0)) % 4  # the gaps run at a slant
+            d = 0.0045 if k == 1 and j == 0 else 0.0022 if k == 2 and j == 0 and i % 8 < 4 else 0
+            t = 2 * math.pi * i / N
+            v.append(((a - d) * math.cos(t), b, (a - d) * math.sin(t)))
+    for j in range(len(prof) - 1):
+        f += [((j + 1) * N + i, (j + 1) * N + (i + 1) % N, j * N + (i + 1) % N, j * N + i) for i in range(N)]
+    out = [Piece(v, f, "veh.tyre", angle=28)]
+    y = h * 0.982
+    for s, a0, R, size in (("HARBOUR  RADIAL", 90, 0.842, 0.026), ("185/70 R14  88H", 205, 0.842, 0.019), ("STEEL BELTED  TUBELESS", -30, 0.842, 0.014)):
+        p = text(s, size, (0, 0, 0), "veh.text", "left", None, 0.01)  # reads from outside (+y): x runs to the left
+        q = []
+        for x, _, z in p.v:
+            t = math.radians(a0) - x / (r * R)
+            rad = r * R + z
+            q.append((rad * math.cos(t), y, rad * math.sin(t)))
+        out.append(pressed(q, p.f, "veh.tyre", (0, 1, 0), 0.0016))
+    return out
+
+
+def disc_with_holes(rr, h, n=8):
+    """Dished wheel disc with rolled round openings, thick enough to show an edge."""
+    a0, a1, rh, rc = rr * 0.90, rr * 0.55, rr * 0.088, rr * 0.755
+    dish = lambda q: h * float(np.interp(q / rr, [0.55, 0.66, 0.74, 0.82, 0.90], [0.52, 0.46, 0.47, 0.42, 0.33]))  # noqa: E731
+    out = []
+    M = 6
+    for i in range(n):
+        c, w = 2 * math.pi * i / n, math.pi / n
+        ring, edge = [], []
+        K = 4 * M
+        for j in range(K):
+            t = 2 * math.pi * (j + 0.5) / K - math.pi / 4
+            ring.append((rc + rh * math.cos(t), c + rh * math.sin(t) / rc))
+            u, side = (j % M + 0.5) / M * 2 - 1, j // M  # outer edge, one flank, inner edge, other flank
+            edge.append([(a0, c + u * w), (rc + (a0 - rc) * -u if u > 0 else rc + (a0 - rc) * -u, c + w), (a1, c - u * w), (rc + (rc - a1) * u if u < 0 else rc + (a0 - rc) * u, c - w)][side])
+        pts = lambda L, lift=0.0: [(q * math.cos(t), dish(q) + lift, q * math.sin(t)) for q, t in L]  # noqa: E731
+        lip = [(rc + (q - rc) * 1.22, c + (t - c) * 1.22) for q, t in ring]
+        back = [(rc + (q - rc) * 0.97, c + (t - c) * 0.97) for q, t in ring]
+        v = pts(edge) + pts(lip) + pts(ring, 0.0022) + pts(back, -0.006)
+        f = [(k * K + j, k * K + (j + 1) % K, (k + 1) * K + (j + 1) % K, (k + 1) * K + j) for k in range(3) for j in range(K)]
+        f = [q if face_normal(v, q)[1] > -1e-9 or q[0] >= 2 * K else q[::-1] for q in f]
+        out.append(Piece(v, f, "veh.steel", angle=70))
+    out.append(lathe([(a1 * 1.02, dish(a1) - 0.0005), (rr * 0.40, h * 0.50)], 48, "veh.steel"))
+    for i in range(5):  # wheel nuts round the cap
+        t = 2 * math.pi * (i + 0.5) / 5
+        out.append(lathe([(0.011, 0), (0.0105, 0.012), (0.006, 0.015), (0.001, 0.0155)], 6, "veh.steel", at=(rr * 0.665 * math.cos(t), h * 0.46, rr * 0.665 * math.sin(t)), angle=20))
     return out
 
 
@@ -211,7 +280,7 @@ def car(c):
     for (y0, y1, z0, z1) in nose["recess"]:
         x = S.hit("front", (y0 + y1) / 2, (z0 + z1) / 2)[0].x
         cuts.append(prism("end", rounded([(y0, z0), (y1, z0), (y1, z1), (y0, z1)], 0.014, 2), x - nose["depth"], x + 0.4))
-    near.append(cut(shell(tub, 1), cuts, S))
+    near.append(cut(shell(tub, 2 if kit.FILM else 1), cuts, S))
 
     ci = dict(cab, levels=[(t, a + 0.045, b - 0.045, h - 0.035) for t, a, b, h in c["cab"]], zb=0.80, zt=lambda x: cab["zt"](x) - 0.03, edge=0.045, crown=lambda x: 0.03,
               rf=0.10, rr=0.10, mats=lambda t: "veh.inner", top="veh.inner")
@@ -276,7 +345,7 @@ def car(c):
             near.append(seal(S, "front", q, "veh.rubber", 0.007, 0.007, 0.08))
     for x0, x1, z0, z1, mat in c["corner"]:
         q = rounded([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], 0.012, 2)
-        near += both(patch(S, "left", q, 0.011, mat, 0.06))
+        near += both(patch(S, "left", q, 0.016, mat, 0.034))
         near += both(seal(S, "left", q, "veh.rubber", 0.007, 0.007, 0.08))
     y0, y1, z0, z1 = nose["grille"]
     gx = S.hit("front", 0, (z0 + z1) / 2)[0].x
@@ -329,7 +398,7 @@ def car(c):
     far += [shell(dict(tub), 0.5), shell(dict(cab), 0.5)]
     for x in (ax, rx):
         far += both(patch(S, "left", [p for p in arc_line(x, wr, wr + c["archGap"], 0.24, 10)], 0.004, "veh.gap", 0.3))
-        far += both(lathe([(0.21, 0.93), (0.32, 0.925), (0.32, 0.70)], 14, "veh.tyre", at=(x, -0.03, wr)))
+        far += both(lathe([(0.32, 0.70), (0.32, 0.925), (0.21, 0.93)], 14, "veh.tyre", at=(x, -0.03, wr)))
         far += both(lathe([(0.21, 0.932), (0.002, 0.925)], 10, "veh.steel", at=(x, -0.03, wr)))
     far += c["farExtra"]
     y0, y1, z0, z1, _ = nose["lamps"][0]
@@ -348,7 +417,9 @@ def taxi():
         z = S.hit("top", -0.42, 0)[0].z
         o = [rbox((0.16, 0.50, 0.028), (-0.42, 0, z + 0.012), "veh.plastic", 0.01, 1), rbox((0.145, 0.60, 0.135), (-0.42, 0, z + 0.093), "veh.sign", 0.028, 3)]
         for face, d in (("front", 1), ("rear", -1)):
-            o.append(text("TAXI", 0.075, (-0.42 + d * 0.0755, 0, z + 0.092), "veh.signText", face, 0.40, 0.02, res=2))
+            # red letters low enough on the opal box to keep a clear margin all round
+            o.append(text("TAXI", 0.062, (-0.42 + d * 0.0738, d * 0.105, z + 0.093), "veh.signText", face, 0.25, 0.012, res=2))
+            o.append(hanzi("的士", 0.082, (-0.42 + d * 0.0738, d * -0.150, z + 0.093), "veh.signText", face))
         o.append(tube([(-1.02, 0.45, z - 0.03), (-1.22, 0.45, z + 0.40)], 0.0035, "veh.steel", 5))  # radio aerial
         # for-hire flag behind the windscreen, meter on the dash, LPG and seat-count marks
         o += [rbox((0.02, 0.13, 0.055), (0.47, 0.34, 1.02), "veh.hire", 0.006, 1), rbox((0.09, 0.17, 0.06), (0.50, 0.02, 1.0), "veh.trim", 0.01, 1),
@@ -357,6 +428,8 @@ def taxi():
         for y in (0.0,):
             p, n = S.hit("left", 0.55, 0.70)
             o.append(text("TAXI", 0.075, (0.40, p.y + 0.007, 0.70), "veh.white", "left", 0.30, 0.01))
+            o.append(hanzi("的士", 0.105, (0.40, p.y + 0.007, 0.815), "veh.white", "left", 0.085))
+            o.append(hanzi("的士", 0.105, (0.40, -p.y - 0.007, 0.815), "veh.white", "right", 0.085))
             o.append(text("TAXI", 0.075, (0.40, -p.y - 0.007, 0.70), "veh.white", "right", 0.30, 0.01))
         return o
 
@@ -570,7 +643,8 @@ def minibus():
     zs = S.hit("top", 2.05, 0)[0].z
     near += [rbox((0.22, 1.24, 0.045), (2.05, 0, zs + 0.005), "veh.plastic", 0.012, 1), rbox((0.18, 1.18, 0.25), (2.05, 0, zs + 0.145), "veh.sign", 0.03, 2)]
     far.append(rbox((0.18, 1.18, 0.25), (2.05, 0, zs + 0.145), "veh.sign", 0.02, 1))
-    near.append(text("MONG KOK", 0.105, (2.1412, -0.02, zs + 0.170), "veh.signText", "front", 0.94, 0.0, res=3))
+    near.append(hanzi("旺角", 0.135, (2.1412, -0.36, zs + 0.172), "veh.signText", "front"))
+    near.append(text("MONG KOK", 0.088, (2.1412, 0.17, zs + 0.170), "veh.signText", "front", 0.60, 0.0, res=3))
     near.append(text("16 SEATS   JORDAN ROAD", 0.036, (2.1412, 0, zs + 0.068), "veh.signText", "front", 0.80, 0.01))
     p = S.hit("left", -1.6, 0.86)[0]
     for face, k in (("left", 1), ("right", -1)):
@@ -599,7 +673,7 @@ def minibus():
     far += [shell(spec, 0.5)]
     for x in (ax, rx):
         far += both(patch(S, "left", arc_line(x, wr, wr + 0.055, 0.33, 10), 0.004, "veh.gap", 0.4))
-        far += both(lathe([(0.23, 1.045), (0.35, 1.04), (0.35, 0.8)], 14, "veh.tyre", at=(x, -0.02, wr)))
+        far += both(lathe([(0.35, 0.8), (0.35, 1.04), (0.23, 1.045)], 14, "veh.tyre", at=(x, -0.02, wr)))
         far += both(lathe([(0.23, 1.047), (0.002, 1.035)], 10, "veh.steel", at=(x, -0.02, wr)))
     return near + glass, far, wheel("cap", 0.35, 0.21), texts, {"axles": [ax, rx, 0.885, wr], "head": [3.09, 0.695, 0.72]}
 

@@ -31,13 +31,15 @@ export function meshWriter(THREE) {
     return b.p.length / 3 - 1;
   }
   const UV0 = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const plain = new Map(); // material name -> the one white point of its picture, for parts without a print
+  const span = (rect) => rect && [rect[0][0], rect[0][1], rect[1][0] - rect[0][0], rect[2][1] - rect[0][1]];
   // four corners counter-clockwise seen from outside. o: {uv, cols (one per corner), sh, metres (uv = wall metres), div: [nu, nv]}
   function quad(mat, p0, p1, p2, p3, col, o = {}) {
     const b = bucket(mat);
     const ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2], bx = p3[0] - p0[0], by = p3[1] - p0[1], bz = p3[2] - p0[2];
     let n0 = ay * bz - az * by, n1 = az * bx - ax * bz, n2 = ax * by - ay * bx;
     const l = Math.hypot(n0, n1, n2) || 1; n0 /= l; n1 /= l; n2 /= l;
-    const [du, dv] = o.div || [1, 1], uv = o.uv || UV0, P = [p0, p1, p2, p3], base = b.p.length / 3;
+    const [du, dv] = o.div || [1, 1], uv = o.uv || plain.get(mat.name) || UV0, P = [p0, p1, p2, p3], base = b.p.length / 3;
     const cols = o.cols || [col, col, col, col];
     for (let j = 0; j <= dv; j++) for (let i = 0; i <= du; i++) {
       const s = i / du, t = j / dv, w = [(1 - s) * (1 - t), s * (1 - t), s * t, (1 - s) * t];
@@ -82,7 +84,7 @@ export function meshWriter(THREE) {
   }
   // Round bar along a polyline of local points, smooth normals. seg 3 for thin bars, 6 to 8 for pipes.
   function tube(mat, pts, r, seg, col, sh) {
-    const b = bucket(mat), n = pts.length, base = b.p.length / 3;
+    const wh = plain.get(mat.name)?.[0], b = bucket(mat), n = pts.length, base = b.p.length / 3;
     let px = 0, py = 0, pz = 0;
     for (let k = 0; k < n; k++) {
       const a = pts[Math.max(0, k - 1)], c = pts[Math.min(n - 1, k + 1)];
@@ -95,7 +97,7 @@ export function meshWriter(THREE) {
       for (let i = 0; i <= seg; i++) {
         const g = (i / seg) * Math.PI * 2, cg = Math.cos(g), sg = Math.sin(g);
         const nx = px * cg + qx * sg, ny = py * cg + qy * sg, nz = pz * cg + qz * sg;
-        vert(b, pts[k][0] + nx * R, pts[k][1] + ny * R, pts[k][2] + nz * R, nx, ny, nz, col, i / seg, k, sh);
+        vert(b, pts[k][0] + nx * R, pts[k][1] + ny * R, pts[k][2] + nz * R, nx, ny, nz, col, wh ? wh[0] : i / seg, wh ? wh[1] : k, sh);
       }
     }
     for (let k = 0; k < n - 1; k++) for (let i = 0; i < seg; i++) {
@@ -103,16 +105,21 @@ export function meshWriter(THREE) {
       b.i.push(q, q + 1, s + 1, q, s + 1, s);
     }
   }
-  // Turned shape about a vertical axis: profile [[radius, height], ...] from the bottom up.
-  function lathe(mat, u, y, d, prof, seg, col, sh) {
-    const b = bucket(mat), base = b.p.length / 3, n = prof.length;
+  // Turned shape about a vertical axis: profile [[radius, height], ...] from the bottom up. o: {uv: picture wrapped round it (its
+  // seam at the back, turned by `turn`), lean: [towards u, towards d]}
+  function lathe(mat, u, y, d, prof, seg, col, sh, o = {}) {
+    const b = bucket(mat), base = b.p.length / 3, n = prof.length, wh = !o.uv && plain.get(mat.name)?.[0], R = span(o.uv);
+    const y0 = prof[0][1], yh = Math.max(1e-4, ...prof.map((q) => q[1])) - y0, start = R ? Math.PI + (o.turn || 0) : 0, [lu, ld] = o.lean || [0, 0];
+    const cu = Math.cos(lu), su = Math.sin(lu), cd = Math.cos(ld), sd = Math.sin(ld);
+    const L = (a, v, e) => { if (!lu && !ld) return [a, v, e]; const A = a * cu + v * su, V = -a * su + v * cu; return [A, V * cd - e * sd, V * sd + e * cd]; };
     for (let k = 0; k < n; k++) {
       const a = prof[Math.max(0, k - 1)], c = prof[Math.min(n - 1, k + 1)];
       let nr = c[1] - a[1], ny = a[0] - c[0]; const l = Math.hypot(nr, ny) || 1; nr /= l; ny /= l;
       const kc = prof[k][2] || col;
       for (let i = 0; i <= seg; i++) {
-        const g = (i / seg) * Math.PI * 2, s = Math.sin(g), e = Math.cos(g);
-        vert(b, u + s * prof[k][0], y + prof[k][1], d + e * prof[k][0], s * nr, ny, e * nr, kc, i / seg, k / (n - 1), sh);
+        const g = start + (i / seg) * Math.PI * 2, s = Math.sin(g), e = Math.cos(g), P = L(s * prof[k][0], prof[k][1], e * prof[k][0]), N = L(s * nr, ny, e * nr);
+        const S = R ? R[0] + (R[2] * i) / seg : wh ? wh[0] : i / seg, T = R ? R[1] + (R[3] * (prof[k][1] - y0)) / yh : wh ? wh[1] : k / (n - 1);
+        vert(b, u + P[0], y + P[1], d + P[2], N[0], N[1], N[2], kc, S, T, sh);
       }
     }
     for (let k = 0; k < n - 1; k++) for (let i = 0; i < seg; i++) {
@@ -120,14 +127,26 @@ export function meshWriter(THREE) {
       b.i.push(q, q + 1, s + 1, q, s + 1, s);
     }
   }
+  // Skin over oval rings [[u, y, d, half width, half depth], ...] from the bottom up: meat, bags, bin sacks, a cat.
+  function loft(mat, rings, seg, col, sh, uvs) {
+    const b = bucket(mat), base = b.p.length / 3, n = rings.length, wh = plain.get(mat.name)?.[0], R = span(uvs);
+    for (let k = 0; k < n; k++) {
+      const [u, y, d, ru, rd] = rings[k], a = rings[Math.max(0, k - 1)], c = rings[Math.min(n - 1, k + 1)], ny = (a[3] - c[3]) / Math.max(0.01, Math.hypot(c[1] - a[1], c[2] - a[2], c[0] - a[0]));
+      for (let i = 0; i <= seg; i++) {
+        const g = Math.PI + (i / seg) * Math.PI * 2, s = Math.sin(g), e = Math.cos(g), nu = s * rd, nd = e * ru, l = Math.hypot(nu, nd) || 1, q = Math.hypot(1, ny);
+        vert(b, u + s * ru, y, d + e * rd, nu / l / q, ny / q, nd / l / q, rings[k][5] || col, R ? R[0] + (R[2] * i) / seg : wh ? wh[0] : i / seg, R ? R[1] + (R[3] * k) / (n - 1) : wh ? wh[1] : k, sh);
+      }
+    }
+    for (let k = 0; k < n - 1; k++) for (let i = 0; i < seg; i++) { const q = base + k * (seg + 1) + i, s = q + seg + 1; b.i.push(q, q + 1, s + 1, q, s + 1, s); }
+  }
   // Sheet from a function (s, t in 0..1) -> local point, normals from the sheet itself. Cloth, corrugated iron.
   function sheet(mat, nu, nv, fn, colFn, o = {}) {
-    const b = bucket(mat), base = b.p.length / 3, e = 1e-3;
+    const b = bucket(mat), base = b.p.length / 3, e = 1e-3, wh = !o.uv && plain.get(mat.name)?.[0], R = span(o.uv);
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const s = i / nu, t = j / nv, p = fn(s, t), a = fn(s + e, t), c = fn(s, t + e);
       const ax = a[0] - p[0], ay = a[1] - p[1], az = a[2] - p[2], bx = c[0] - p[0], by = c[1] - p[1], bz = c[2] - p[2];
       let n0 = ay * bz - az * by, n1 = az * bx - ax * bz, n2 = ax * by - ay * bx; const l = Math.hypot(n0, n1, n2) || 1;
-      vert(b, p[0], p[1], p[2], n0 / l, n1 / l, n2 / l, typeof colFn === 'function' ? colFn(s, t) : colFn, s, t, o.sh);
+      vert(b, p[0], p[1], p[2], n0 / l, n1 / l, n2 / l, typeof colFn === 'function' ? colFn(s, t) : colFn, R ? R[0] + R[2] * s : wh ? wh[0] : s, R ? R[1] + R[3] * t : wh ? wh[1] : t, o.sh);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const q = base + j * (nu + 1) + i, r = q + nu + 1;
@@ -151,6 +170,6 @@ export function meshWriter(THREE) {
     const calls = buckets.size; buckets.clear();
     return { tris, calls };
   }
-  return { C, quad, box, tube, lathe, sheet, flush,
+  return { C, quad, box, tube, lathe, loft, sheet, flush, plain,
     frame: (f) => { F = f; }, getFrame: () => F, region: (r) => { region = r; }, soft: (f) => { soft = f; } };
 }

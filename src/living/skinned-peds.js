@@ -30,6 +30,10 @@ const WARDROBE = {
   cook: { coat: [0x32506a, 0x3d5244, 0x2b2d33], legs: [0x24262c, 0x33343a] },
   auntie: { coat: [0x5a2f3c, 0x34445a, 0x5b4b60, 0x3f4a42], legs: [0x232327, 0x2d2a2c] },
 };
+const OWN = { hoodie: 1, auntie: 1, raincoat: 1 }, RARE = { cook: 1.2, pupil: 0.8, elder: 0.3 }; // looks that may wear the variant's own colour; seldom seen
+// multiplied into skin and hair: fair to tanned, a little ruddier or paler; black to dark brown
+const SKIN = [0xffffff, 0xf6eee6, 0xfff4f0, 0xf0e4da, 0xf4e8dc, 0xe8d8ca, 0xfaf0ea];
+const HAIR = [0xffffff, 0xd8d4d2, 0xfff0e4, 0xffffff, 0xc8c4c4];
 // dry walkers can be anyone; under an umbrella nobody wears a rain hood or an apron
 const DRY = ['hoodie', 'office', 'raincoat', 'cardigan', 'elder', 'raincoat', 'auntie', 'hoodie', 'cook', 'trench', 'raincoat', 'pupil', 'office'];
 const UNDER = ['trench', 'office', 'hoodie', 'cardigan', 'elder', 'hero', 'auntie', 'hoodie', 'trench', 'office', 'pupil', 'cardigan', 'hero', 'hoodie'];
@@ -153,17 +157,40 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
 
   const first = reader.at(0), people = new Map((WALKING && reader._peds || []).map((q) => [q.id, q])); // of the live world: who is out with whom, in what
   if (WALKING) periodClothes(pack);
-  const dry = WALKING ? DRY_WALK : DRY, under = WALKING ? UNDER_WALK : UNDER, mine = (id, k) => people.get(id)?.[k];
-  let iDry = 0, iUnder = 0;
+  const dryLooks = WALKING ? DRY_WALK : DRY, underLooks = WALKING ? UNDER_WALK : UNDER, mine = (id, k) => people.get(id)?.[k];
+  const wardrobe = (look) => (WALKING && WEAR_WALK[look]) || WARDROBE[look], own = (look) => !WALKING && OWN[look]; // own: may wear the variant's colour
+  // where everyone is at a few moments, so that people who meet differ in outfit, coat colour, face and hair
+  const when = reader.tape ? [0, 2.5, 5, 7.5, 9.5, 12, 15, 18] : [0];
+  const track = when.map((t) => { const at = reader.at(t); return ids.map((id) => { const q = at.get(id)?.pos; return q ? [q[0], q[2]] : null; }); });
+  const closeness = (i, j) => { let d = 99; for (const T of track) if (T[i] && T[j]) d = Math.min(d, Math.hypot(T[i][0] - T[j][0], T[i][1] - T[j][1])); return Math.exp(-d / 3.5); };
+  const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255], alike = (a, b) => { const x = rgb(a), y = rgb(b); return Math.max(0, 1 - Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) / 70); };
+  const used = {}, chosen = [];
+  const choose = (id, i, st, umb) => {
+    const k = (((Math.round(st?.a[3] ?? 0)) % 7) + 7) % 7, near = chosen.map((c, j) => [c, closeness(i, j)]);
+    let best = null;
+    (mine(id, 'wear') ? [mine(id, 'wear')] : [...new Set(umb ? underLooks : dryLooks)]).forEach((look, n) => {
+      const w = wardrobe(look), L = pack.looks[look], coats = own(look) ? [...w.coat, COAT[k]] : w.coat;
+      coats.forEach((coat, c) => {
+        for (let v = 0; v < 3; v++) {
+          const face = Math.floor(idHash(id, 31 + v) * (L.faces ?? 1)), hair = L.hairs ? Math.floor(idHash(id, 41 + v) * L.hairs) : 0;
+          let cost = 0.5 * idHash(id, 50 + 37 * n + 5 * c + v) + (used[look] ?? 0) * 0.35 + (RARE[look] ?? 0);
+          for (const [o, q] of near) cost += q * ((o.look === look ? (look === 'office' || look === 'cook' || look === 'pupil' ? 5 : 2.5) + (o.face === face ? 1 : 0) + (o.hair === hair ? 1 : 0) : 0) + 1.5 * alike(o.coat, coat));
+          if (!best || cost < best.cost) best = { cost, look, coat, face, hair };
+        }
+      });
+    });
+    used[best.look] = (used[best.look] ?? 0) + 1;
+    const w = wardrobe(best.look); best.legs = own(best.look) && idHash(id, 23) < 0.4 ? LEGS[k] : w.legs[Math.floor(idHash(id, 24) * w.legs.length)];
+    return best;
+  };
   const peds = ids.map((id, i) => {
     const hero = id === HERO_ID, st = first.get(id), umb = (st?.a[2] ?? 0) > 0.5;
-    const look = hero ? 'hero' : mine(id, 'wear') ?? (umb ? under[(iUnder++ * 5) % under.length] : dry[(iDry++ * 5) % dry.length]);
-    const w = (WALKING && WEAR_WALK[look]) || WARDROBE[look], k = (((Math.round(st?.a[3] ?? 0)) % 7) + 7) % 7;
-    const own = !WALKING && (look === 'hoodie' || look === 'auntie' || look === 'raincoat');
-    const coat = hero ? COAT[6] : own && idHash(id, 21) < 0.35 ? COAT[k] : w.coat[Math.floor(idHash(id, 22) * w.coat.length)];
-    const legs = own && idHash(id, 23) < 0.4 ? LEGS[k] : w.legs[Math.floor(idHash(id, 24) * w.legs.length)];
-    const p = createPerson(pack, { look, seed: idHash(id, 25), coat, legs, name: `ped_${id.replace(/^ped_/, '')}` });
-    p.group.scale.setScalar(WALKING ? 0.94 + 0.12 * idHash(id, 26) : 0.97 + 0.06 * idHash(id, 26)); p.wet(umb ? 0.25 : 1);
+    const c = hero ? { look: 'hero', coat: COAT[6], legs: 0x222222, hair: 0, face: 0 } : choose(id, i, st, umb);
+    chosen.push(c);
+    const skin = SKIN[hero ? 0 : Math.floor(idHash(id, 28) * SKIN.length)], hairTint = HAIR[hero ? 0 : Math.floor(idHash(id, 29) * HAIR.length)];
+    const p = createPerson(pack, { ...c, skin, hairTint, dry: umb, seed: idHash(id, 25), name: `ped_${id.replace(/^ped_/, '')}` });
+    const tall = 0.95 + 0.10 * idHash(id, 26), wide = tall * (0.96 + 0.10 * idHash(id, 30)); // stature and build
+    p.group.scale.set(wide, tall, wide); p.wet(umb ? 0.25 : 1);
     p.group.visible = false;
     group.add(p.group);
     if (WALKING) { const g = p.group, up = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); }; }

@@ -4,11 +4,14 @@ Everything is procedural in the car's own coordinates (x forward, z up from the 
 the car. Made for few samples: glass is clear + mirror mixed by angle, never refraction; lamps glow by themselves instead of
 lighting their bowls; small rain relief fades out with distance, where it would only turn into sparkle.
 """
+import os
 import re
+import sys
 
 import bpy
 
-INSIDE = {"seat": 0.30, "busseat": 0.5, "liner": 0.55, "floor": 0.25, "trim": 0.30, "inner": 0.25, "under": 0.12, "gap": 0.05, "shirt": 0.5, "coatA": 0.55, "coatB": 0.55, "trousers": 0.3, "skin": 0.6,
+CUT = []  # filled when full models are in place
+INSIDE = {"seat": 0.55, "busseat": 0.6, "liner": 0.65, "floor": 0.25, "trim": 0.45, "inner": 0.25, "under": 0.12, "gap": 0.05, "shirt": 0.85, "coatA": 0.7, "coatB": 0.7, "trousers": 0.4, "skin": 0.95,
           "hair": 0.5, "hairG": 0.5, "disc": 0.4}  # share of the unshadowed sky light that reaches each part
 
 
@@ -100,11 +103,12 @@ class Tree:
 
     def runs(self):
         """Water running down the sides: wandering vertical threads."""
-        a = self.noise((55.0, 55.0, 2.2), 2.0)
-        return self.m("MULTIPLY", self.ramp(a, 0.60, 0.70), self.upright())
+        a = self.noise((120.0, 120.0, 3.4), 1.0)  # threads 3 to 5 mm wide, each with thick and thin places on its way down
+        thick = self.ramp(self.noise((25.0, 25.0, 9.0), 1.0), 0.35, 0.65, 0.35, 1.0)
+        return self.m("MULTIPLY", self.m("MULTIPLY", self.ramp(a, 0.665, 0.76), thick), self.upright())
 
     def rain(self):
-        return self.m("MAXIMUM", self.m("MAXIMUM", self.beads(70.0), self.m("MULTIPLY", self.beads(170.0, 0.6), 0.45)), self.m("MULTIPLY", self.runs(), 0.7))
+        return self.m("MAXIMUM", self.m("MAXIMUM", self.beads(62.0, 0.55), self.m("MULTIPLY", self.beads(150.0, 0.8), 0.5)), self.m("MULTIPLY", self.runs(), 0.8))
 
 
 def principled(mat):
@@ -148,33 +152,79 @@ def body_light(T):
 
 def paint(mat, p, roof=False):
     T = Tree(mat)
+    # every car has its own number: how dirty it is, where its dents sit, how faded the paint
+    own = T.new("ShaderNodeObjectInfo").outputs["Random"]
+    shift = T.new("ShaderNodeVectorMath", operation="ADD")
+    T.put(shift.inputs[0], T.obj)
+    c3 = T.new("ShaderNodeCombineXYZ")
+    for i, k in enumerate((37.0, 11.0, 23.0)):
+        T.put(c3.inputs[i], T.m("MULTIPLY", own, k))
+    T.put(shift.inputs[1], c3.outputs[0])
+
+    def blot(scale, detail=4.0, rough=0.6, stretch=(1, 1, 1)):
+        v = T.new("ShaderNodeVectorMath", operation="MULTIPLY")
+        T.put(v.inputs[0], shift.outputs[0])
+        v.inputs[1].default_value = tuple(scale * q for q in stretch)
+        n = T.new("ShaderNodeTexNoise")
+        T.put(n.inputs["Vector"], v.outputs[0])
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value, n.inputs["Roughness"].default_value = 1.0, detail, rough
+        return n.outputs[0]
+
     col = base(p)
-    # road film: from the sills upward and behind the wheels, streaked by the rain
-    d = T.m("ADD", T.z, T.m("MULTIPLY", T.m("SUBTRACT", T.noise((3.0, 3.0, 5.0), 5.0), 0.5), 0.45))
-    dirt = T.m("MULTIPLY", T.ramp(d, 0.62, 0.20), T.ramp(T.noise((26.0, 26.0, 3.0), 3.0), 0.30, 0.62, 0.45, 0.9))
+    level = T.ramp(own, 0.0, 1.0, 0.55, 1.25)
+    # road film: from the sills up, thrown in a fan behind each wheel, dragged down in runs by the rain
+    fan = None
+    for ax in (1.36, -1.31) if "taxi" in mat.name else (1.42, -1.38):
+        d = T.m("SQRT", T.m("ADD", T.m("POWER", T.m("ADD", T.x, 0.16 - ax), 2.0), T.m("POWER", T.m("SUBTRACT", T.z, 0.34), 2.0)))
+        f = T.ramp(d, 0.36, 0.66, 1.0, 0.0)
+        fan = f if fan is None else T.m("MAXIMUM", fan, f)
+    d = T.m("ADD", T.z, T.m("MULTIPLY", T.m("SUBTRACT", blot(3.5, 5.0), 0.5), 0.55))
+    streak = T.ramp(blot(1.0, 3.0, 0.65, (30, 30, 1.6)), 0.34, 0.62, 0.35, 1.0)
+    dirt = T.m("MULTIPLY", T.m("MAXIMUM", T.ramp(d, 0.80, 0.20), T.m("MULTIPLY", fan, 0.95)), streak)
+    dirt = T.m("MULTIPLY", dirt, level, clamp=True)
+    film = T.m("MULTIPLY", T.ramp(blot(1.0, 4.0, 0.7, (14, 14, 1.3)), 0.48, 0.72), 0.42)  # thin grey runs from every seam
     if roof:
-        dirt = T.m("MULTIPLY", T.ramp(T.noise((2.5, 2.5, 9.0), 4.0), 0.5, 0.75), 0.22)
-    tone = T.mix(1.0, col, _grey(T, T.ramp(T.noise((1.7, 1.7, 1.7), 2.0), 0.3, 0.7, 0.92, 1.06)), "MULTIPLY")
-    c = T.mix(dirt, tone, (0.030, 0.026, 0.021, 1))
+        dirt = T.m("MULTIPLY", T.ramp(blot(4.0, 5.0, 0.7), 0.42, 0.72), 0.55)
+        film = T.m("MULTIPLY", T.ramp(blot(1.0, 4.0, 0.7, (2.0, 16, 2.0)), 0.45, 0.7), 0.5)
+    tone = T.mix(1.0, col, _grey(T, T.m("MULTIPLY", T.ramp(blot(1.7, 2.0), 0.3, 0.7, 0.84, 1.10), T.ramp(own, 0.0, 1.0, 1.08, 0.82))), "MULTIPLY")
+    chips = T.m("MULTIPLY", T.ramp(blot(60.0, 2.0), 0.74, 0.77), T.ramp(blot(5.0, 2.0), 0.5, 0.62))
+    tone = T.mix(T.m("MULTIPLY", chips, 0.0 if roof else 0.55), tone, (0.10, 0.085, 0.075, 1))
+    c = T.mix(film, tone, T.mix(0.5, tone, (0.035, 0.032, 0.028, 1)))
+    c = T.mix(dirt, c, (0.040, 0.034, 0.026, 1))
+    rain = T.rain()
+    c = T.mix(T.m("MULTIPLY", T.ramp(rain, 0.02, 0.5), T.m("MULTIPLY", T.closeness(5.0, 14.0), 0.42)), c, T.mix(1.0, c, (0.42, 0.42, 0.44, 1), "MULTIPLY"))  # water deepens the colour under it
     T.put(p.inputs["Base Color"], c)
-    shade_sky(mat, T, c, body_light(T))
-    T.put(p.inputs["Roughness"], T.ramp(dirt, 0.0, 0.8, 0.30, 0.62))
-    if "sedan" in mat.name:  # metallic paint: the flakes mirror the lit street softly, and take less of the flat sky light
-        p.inputs["Metallic"].default_value = 0.6
+    shade_sky(mat, T, c, T.m("MULTIPLY", body_light(T), 0.42 if roof else 0.62))  # less flat fill: wet lacquer lives from what it mirrors
+    T.put(p.inputs["Roughness"], T.ramp(dirt, 0.0, 0.8, 0.24 if roof else 0.34, 0.66))
+    metallic = roof and "taxi" in mat.name  # silver roof: mirrors the street instead of taking a flat grey from the sky
+    if "sedan" in mat.name or metallic:
+        p.inputs["Metallic"].default_value = 0.85 if metallic else 0.6
         if hemi_node(mat) is not None:
-            hemi_node(mat).inputs["Metallic"].default_value = 0.35
+            hemi_node(mat).inputs["Metallic"].default_value = 0.6 if metallic else 0.35
     else:
         p.inputs["Metallic"].default_value = 0.0
-    near = T.closeness()
-    n = T.bump(T.rain(), 0.0022, T.m("MULTIPLY", near, 0.55))
-    T.put(p.inputs["Coat Weight"], T.ramp(dirt, 0.1, 0.8, 1.0, 0.25))
-    p.inputs["Coat Roughness"].default_value = 0.035
-    p.inputs["Coat IOR"].default_value = 1.55
-    T.put(p.inputs["Coat Normal"], n)
-    T.put(p.inputs["Normal"], T.bump(T.rain(), 0.0010, T.m("MULTIPLY", near, 0.35)))
+    near = T.closeness(5.0, 18.0)
+    # panels are never flat: a slow wave, and two or three dents that bend the reflections
+    wave = T.m("ADD", T.m("MULTIPLY", blot(1.5, 1.0), 0.012), T.m("MULTIPLY", T.ramp(blot(4.2, 0.0), 0.64, 0.84), -0.006))
+    dent = T.bump(wave, 1.0, 0.85)
+    rn = T.new("ShaderNodeBump")
+    rn.inputs["Distance"].default_value = 0.0034
+    T.put(rn.inputs["Strength"], T.m("MULTIPLY", near, 0.85))
+    T.put(rn.inputs["Height"], rain)
+    peel = T.new("ShaderNodeBump")  # sprayed lacquer is never a mirror: orange peel, waves of 4 to 8 mm, some hundredths of a millimetre deep
+    peel.inputs["Distance"].default_value = 0.00022
+    T.put(peel.inputs["Strength"], T.closeness(3.0, 9.0))
+    T.put(peel.inputs["Height"], blot(170.0, 1.0, 0.5))
+    T.put(peel.inputs["Normal"], dent)
+    T.put(rn.inputs["Normal"], peel.outputs["Normal"])
+    T.put(p.inputs["Coat Weight"], T.ramp(dirt, 0.1, 0.8, 1.0, 0.2))
+    T.put(p.inputs["Coat Roughness"], T.ramp(rain, 0.0, 0.3, 0.055, 0.015))  # lacquer slightly hazed by road film, water clear
+    p.inputs["Coat IOR"].default_value = 2.1  # lacquer and the water film on it together
+    T.put(p.inputs["Coat Normal"], rn.outputs["Normal"])
+    T.put(p.inputs["Normal"], dent)
 
 
-def glass(mat, tint=0.72, wet=True, flute=False, floor=0.05):
+def glass(mat, tint=0.82, wet=True, flute=False, floor=0.05):
     """Thin pane: what is behind it, dimmed, plus a mirror image that grows toward grazing angles."""
     T = Tree(mat)
     fr = T.new("ShaderNodeFresnel")
@@ -183,14 +233,16 @@ def glass(mat, tint=0.72, wet=True, flute=False, floor=0.05):
     gl.inputs["Roughness"].default_value = 0.02
     tr = T.new("ShaderNodeBsdfTransparent")
     tr.inputs["Color"].default_value = (tint * 0.94, tint, tint * 0.98, 1)
-    fac = T.m("ADD", T.m("MULTIPLY", fr.outputs[0], 1.25), floor * 0.3, clamp=True)
+    fac = T.m("ADD", T.m("MULTIPLY", fr.outputs[0], 1.7), floor * 0.3, clamp=True)
     if wet:
         near = T.closeness(3.5, 13.0)
         r = T.rain()
-        T.put(gl.inputs["Normal"], T.bump(r, 0.0035, T.m("MULTIPLY", near, 0.9)))
-        fac = T.m("ADD", fac, T.m("MULTIPLY", T.m("MULTIPLY", T.ramp(r, 0.05, 0.6), near), 0.16), clamp=True)
+        smear = T.ramp(T.noise((9.0, 9.0, 2.4), 5.0), 0.46, 0.74)  # wiped arcs and drying dirt
+        T.put(gl.inputs["Roughness"], T.m("ADD", 0.015, T.m("MULTIPLY", smear, 0.16)))
+        T.put(gl.inputs["Normal"], T.bump(r, 0.005, T.m("MULTIPLY", near, 1.0)))
+        fac = T.m("ADD", fac, T.m("MULTIPLY", T.m("MULTIPLY", T.ramp(r, 0.05, 0.6), near), 0.26), clamp=True)
     if flute:
-        w = T.m("SINE", T.m("MULTIPLY", T.y, 620.0))
+        w = T.m("ABSOLUTE", T.m("SINE", T.m("MULTIPLY", T.y, 390.0)))  # moulded ribs, 8 mm apart
         T.put(gl.inputs["Normal"], T.bump(w, 0.0015, 0.5))
     T.t.links.new(T.shader(fac, tr.outputs[0], gl.outputs[0]), final(mat))
     mat.surface_render_method = "BLENDED"
@@ -219,18 +271,29 @@ def beam(T, power):
 
 
 def lamp_bowl(mat, p):
+    """Pressed bright metal: its flutes and rings carry the filament's light in stripes, never one flat white square."""
     T = Tree(mat)
-    p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = 1.0, 0.12
-    p.inputs["Emission Color"].default_value = (1.0, 0.83, 0.55, 1)
-    T.put(p.inputs["Emission Strength"], T.m("ADD", 0.05, T.m("MULTIPLY", beam(T, 5.0), 2.6)))
-    T.put(p.inputs["Normal"], T.bump(T.m("SINE", T.m("MULTIPLY", T.y, 420.0)), 0.002, 0.5))
+    p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = 1.0, 0.10
+    p.inputs["Base Color"].default_value = (0.72, 0.73, 0.74, 1)
+    # the bowl gathers the filament's light in facets; the flat plate behind it only gets what spills over the rim
+    g = T.new("ShaderNodeNewGeometry")
+    o = T.new("ShaderNodeVectorTransform", vector_type="NORMAL", convert_from="WORLD", convert_to="OBJECT")
+    T.put(o.inputs[0], g.outputs["True Normal"])
+    q = T.new("ShaderNodeSeparateXYZ")
+    T.put(q.inputs[0], o.outputs[0])
+    plate = T.m("GREATER_THAN", q.outputs[0], 0.997)
+    facet = T.m("ABSOLUTE", T.m("SINE", T.m("MULTIPLY", T.y, 260.0)))
+    flute = T.m("MULTIPLY", T.ramp(facet, 0.05, 0.95, 0.35, 1.0), T.m("SUBTRACT", 1.0, T.m("MULTIPLY", plate, 0.86)))
+    p.inputs["Emission Color"].default_value = (1.0, 0.76, 0.42, 1)
+    T.put(p.inputs["Emission Strength"], T.m("MULTIPLY", flute, T.m("ADD", 0.05, T.m("MULTIPLY", beam(T, 7.0), 1.15))))
+    T.put(p.inputs["Normal"], T.bump(T.m("SINE", T.m("MULTIPLY", T.y, 380.0)), 0.003, 0.7))
 
 
 def lamp_glass(mat, p, kind):
     """Coloured lamp: moulded prisms under a glossy skin. The glow of brake and tail lamps keeps its own track."""
     T = Tree(mat)
-    prisms = T.m("ADD", T.m("ABSOLUTE", T.m("SINE", T.m("MULTIPLY", T.y, 330.0))), T.m("ABSOLUTE", T.m("SINE", T.m("MULTIPLY", T.z, 330.0))))
-    c = T.mix(T.m("MULTIPLY", prisms, 0.5), T.mix(1.0, base(p), (0.35, 0.35, 0.35, 1), "MULTIPLY"), base(p))
+    prisms = T.m("ADD", T.m("ABSOLUTE", T.m("SINE", T.m("MULTIPLY", T.m("ADD", T.y, T.x), 620.0))), T.m("ABSOLUTE", T.m("SINE", T.m("MULTIPLY", T.z, 480.0))))
+    c = T.mix(T.m("MULTIPLY", prisms, 0.4), T.mix(1.0, base(p), (0.30, 0.26, 0.24, 1), "MULTIPLY"), base(p))
     T.put(p.inputs["Base Color"], c)
     shade_sky(mat, T, c, 0.7)
     T.put(p.inputs["Normal"], T.bump(prisms, 0.002, T.m("MULTIPLY", T.closeness(3, 10), 0.7)))
@@ -252,8 +315,9 @@ def tyre(mat, p):
     c = T.mix(T.m("MULTIPLY", T.ramp(T.noise((14.0, 14.0, 14.0), 4.0), 0.4, 0.75), 0.5), (0.010, 0.010, 0.0105, 1), (0.024, 0.022, 0.020, 1))
     T.put(p.inputs["Base Color"], c)
     shade_sky(mat, T, c, 0.5)
-    T.put(p.inputs["Normal"], T.bump(h, 0.005, 0.8))
-    p.inputs["Roughness"].default_value = 0.42
+    if not CUT:  # the full model has its tread and lettering cut into the rubber
+        T.put(p.inputs["Normal"], T.bump(h, 0.005, 0.8))
+    T.put(p.inputs["Roughness"], T.ramp(T.noise((20.0, 20.0, 20.0), 4.0), 0.35, 0.7, 0.28, 0.6))
 
 
 def metal(mat, p, rough, dirt):
@@ -281,8 +345,21 @@ def glow(p, colour, strength):
     p.inputs["Emission Strength"].default_value = strength
 
 
+def full_models(scene):
+    """Cars that come within eleven metres of the camera get the film's version of their model (tools/assets/vehicles/film.py)."""
+    if not any(o.name.startswith("car.near") for o in scene.objects) or os.environ.get("EMBER_CARS") == "light":
+        return 0
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "vehicles"))
+    import film
+    return film.refine(scene)
+
+
 def apply(cfg, scene):
     done, lit = {}, set()
+    full = full_models(scene)
+    if full:
+        done["full"] = full
+        CUT.append(full)
     for mat in bpy.data.materials:
         hit = re.match(r"veh\.([A-Za-z]+)", mat.name)
         if not hit or not mat.use_nodes:
@@ -302,7 +379,7 @@ def apply(cfg, scene):
         elif kind == "reflector":
             lamp_bowl(mat, p)
         elif kind == "bulb":
-            glow(p, (1.0, 0.86, 0.62), 9.0)
+            glow(p, (1.0, 0.86, 0.62), 11.0)
         elif kind in ("brake", "tail", "amber", "clear"):
             lamp_glass(mat, p, kind)
         elif kind == "tyre":
@@ -312,8 +389,13 @@ def apply(cfg, scene):
         elif kind in ("plastic", "rubber", "gapbar"):
             plastic(mat, p, 0.42 if kind == "plastic" else 0.5)
         elif kind == "sign":
-            glow(p, (1.0, 0.90, 0.70), 0.42)
-            p.inputs["Roughness"].default_value = 0.25
+            T = Tree(mat)  # opal box: a bulb behind the middle, dull ends, a grey hem of dirt, each cab its own strength
+            own = T.new("ShaderNodeObjectInfo").outputs["Random"]
+            hot = T.m("MULTIPLY", T.ramp(T.m("ABSOLUTE", T.y), 0.02, 0.32, 1.0, 0.34), T.ramp(T.noise((9.0, 9.0, 5.0), 5.0), 0.3, 0.7, 0.62, 1.05))
+            p.inputs["Emission Color"].default_value = (1.0, 0.80, 0.50, 1)
+            T.put(p.inputs["Emission Strength"], T.m("MULTIPLY", hot, T.ramp(own, 0.0, 1.0, 0.13, 0.27)))
+            T.put(p.inputs["Base Color"], T.mix(T.ramp(T.noise((16.0, 16.0, 3.0), 5.0), 0.45, 0.75, 0.0, 0.6), base(p), (0.10, 0.08, 0.055, 1)))
+            p.inputs["Roughness"].default_value = 0.22
         elif kind == "farglass":
             p.inputs["Roughness"].default_value = 0.05
         elif kind in INSIDE:

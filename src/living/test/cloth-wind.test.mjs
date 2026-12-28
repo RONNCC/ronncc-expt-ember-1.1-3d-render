@@ -32,7 +32,8 @@ test('washing, awnings and lanterns hang: the line stays, the hem moves', async 
 test('no skin shows through the hair behind, and the neckline has its fringe', async () => {
   const pack = periodClothes(await loadPeople(new URL('../assets/people.glb', import.meta.url).pathname));
   for (const look of ['office', 'hoodie', 'cook', 'elder', 'cardigan', 'auntie', 'pupil', 'child']) for (const lod of ['near', 'far']) {
-    const g = pack.geo[`${look}_${lod}`], n = g.attributes.position.count; assert.ok(g.userData.fringe?.size === 124, look);
+    const g = pack.geo[`${look}_${lod}`], n = g.attributes.position.count; if (pack.draped) assert.ok(look === 'child' || pack.looks[look].hairs >= 2 && pack.geo[`${look}_h0`].index.count > 300, look); // its haircuts have an under-cap down to the nape
+    else assert.ok(g.userData.fringe?.size === 124, look);
     assert.equal(g.userData.base.length, 3 * n); for (const v of g.index.array) assert.ok(v < n); assert.ok(g.attributes.position.array.every(Number.isFinite));
   }
 });

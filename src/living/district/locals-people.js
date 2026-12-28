@@ -12,7 +12,7 @@ import { WALKING } from './walking.js';
 import { LIVE } from '../quality.js';
 import { periodClothes } from './clothes-walk.js';
 
-const { sin, cos, sqrt, abs, min, max, atan2, PI } = Math;
+const { sin, cos, sqrt, abs, min, max, floor, atan2, PI } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ADULT = 1.68;
 // What each look may wear here: few colours, since every coat and trouser pair is a colour buffer of its own.
@@ -56,16 +56,18 @@ const fromM9 = (q, m) => q.setFromRotationMatrix(m1.set(m[0], m[3], m[6], 0, m[1
 
 // Where the eyes and the crown are, seen from the head joint; read once per look from the eye vertices.
 const faces = new Map();
-function faceOf(pack, look, p) {
-  if (faces.has(look)) return faces.get(look);
+function faceOf(pack, look, p, cut) {
+  const key = `${look}|${cut}`; if (faces.has(key)) return faces.get(key);
   const a = pack.geo[`${look}_near`].attributes, h = p.rest.head, k = p.height / ADULT, eye = new THREE.Vector3(); let n = 0, top = 0;
   for (let i = 0; i < a.position.count; i++) {
     if (Math.round(a.uv.getX(i) * 15.94) === 1) { eye.x += a.position.getX(i); eye.y += a.position.getY(i); eye.z += a.position.getZ(i); n++; }
     if (abs(a.position.getX(i)) < 0.06) top = max(top, a.position.getY(i));
   }
+  const hair = pack.geo[`${look}_h${cut}`]?.attributes.position; // the haircut is a mesh of its own
+  for (let i = 0; i < (hair?.count ?? 0); i++) if (abs(hair.getX(i)) < 0.06) top = max(top, hair.getY(i));
   eye.multiplyScalar(1 / max(1, n)); eye.x = 0;
   const f = { mouth: eye.clone().sub(h).add(v1.set(0, -0.066 * k, 0.014 * k)), top: top - h.y, z: eye.z - h.z - 0.085 * k };
-  faces.set(look, f); return f;
+  faces.set(key, f); return f;
 }
 
 function localMaterial(pack, warm) { // the crowd's material plus the lamp light a place gives this person, and the night floor of locals.js
@@ -98,13 +100,13 @@ export function createLocalPeople(pack, { max: room = 16 } = {}) {
     }
   }
   function make(q) {
-    const w = planned[q.i] ?? dress(q), p = createPerson(pack, { look: w.look, seed: q.r1, coat: w.coat, legs: w.legs, name: `local_${q.i}` });
+    const w = planned[q.i] ?? dress(q), L = pack.looks[w.look], cut = L.hairs ? floor(q.r1 * 97) % L.hairs : 0, p = createPerson(pack, { look: w.look, hair: cut, face: floor(q.r1 * 31) % (L.faces ?? 1), seed: q.r1, coat: w.coat, legs: w.legs, name: `local_${q.i}` });
     p.wet(q.umbrella >= 0 ? 0.25 : w.look === 'raincoat' ? 0.7 : q.act === 'stroll' || q.act === 'carry' || q.act === 'push_cart' ? 0.5 : 0);
     const mk = q.warm ? q.warm.join() : ''; if (!materials.has(mk)) materials.set(mk, localMaterial(pack, q.warm));
     p.mesh.material = materials.get(mk); p.mesh.castShadow = p.mesh.receiveShadow = true;
     p.group.visible = false; group.add(p.group);
     const up = p.group.updateMatrixWorld; p.group.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); }; // no bones to work out for the unseen
-    const k = p.height / ADULT, rest = p.rest, R = Object.fromEntries(pack.names.map((n, i) => [n, p.R[i]])), B = p.bones, face = faceOf(pack, w.look, p);
+    const k = p.height / ADULT, rest = p.rest, R = Object.fromEntries(pack.names.map((n, i) => [n, p.R[i]])), B = p.bones, face = faceOf(pack, w.look, p, cut);
     const off = (a, b) => rest[b].clone().sub(rest[a]), O = { spine: off('hips', 'spine'), chest: off('spine', 'chest'), neck: off('chest', 'neck'), head: off('neck', 'head') };
     const side = ['L', 'R'].map((sd, s) => {
       const f = off(`farm${sd}`, `hand${sd}`), h = p.hand[sd];

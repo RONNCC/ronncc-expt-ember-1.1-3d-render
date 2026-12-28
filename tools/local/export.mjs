@@ -37,8 +37,10 @@ globalThis.FontFace = class { constructor(f, u) { this.f = f; } async load() { c
 globalThis.FileReader = class { readAsArrayBuffer(b) { b.arrayBuffer().then((r) => { this.result = r; this.onloadend?.(); }); } readAsDataURL(b) { b.arrayBuffer().then((r) => { this.result = `data:${b.type};base64,${Buffer.from(r).toString('base64')}`; this.onloadend?.(); }); } };
 globalThis.location = { search: `?shot=${shot}&res=1280x640${like}`, href: pathToFileURL(ROOT + '/living.html').href };
 globalThis.requestAnimationFrame = () => {};
+// The film wears the full-detail people (tools/assets/people/build_people.py); EMBER_PEOPLE=light exports what the page shows.
+const film = [path.join(ROOT, 'assets/people-film.glb')].find((p) => fs.existsSync(p) && process.env.EMBER_PEOPLE !== 'light' && !globalThis.__wholeWorld);
 const rf = globalThis.fetch;
-globalThis.fetch = async (u) => { u = String(u.url || u); if (/^(data|blob):/.test(u)) return rf(u); let p = u.startsWith('file:') ? new URL(u).pathname : path.join(ROOT, u); if (shotFile && p.endsWith(`shots/${shot}.json`)) p = shotFile; return fs.existsSync(p) ? new Response(fs.readFileSync(p)) : new Response('', { status: 404 }); };
+globalThis.fetch = async (u) => { u = String(u.url || u); if (/^(data|blob):/.test(u)) return rf(u); let p = u.startsWith('file:') ? new URL(u).pathname : path.join(ROOT, u); if (shotFile && p.endsWith(`shots/${shot}.json`)) p = shotFile; if (film && p.endsWith('assets/people.glb')) p = film; return fs.existsSync(p) ? new Response(fs.readFileSync(p)) : new Response('', { status: 404 }); };
 const t = Date.now();
 await import(pathToFileURL(path.join(ROOT, 'player.js')).href);
 await import(pathToFileURL(path.join(ROOT, 'export-gltf-page.js')).href);
