@@ -203,7 +203,7 @@ class Head:
 
     def update(self, get_eval):
         V = self.corners(get_eval)
-        mid = V.mean(0)
+        mid = V.mean(0, dtype="f8").astype("f4")
         pos, outw = [], []
         for p in self.parts:
             L, R = V[p["g"][:, :, 0]], V[p["g"][:, :, 1]]
