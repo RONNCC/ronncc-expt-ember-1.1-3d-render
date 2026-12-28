@@ -114,12 +114,12 @@ def steering(at, tilt=0.5, r=0.185):
 
 
 # ------------------------------------------------------------------------------------------------ shared outside parts
-def seal(S, view, poly, mat="veh.rubber", w=0.020, h=0.007, step=0.09):
+def seal(S, view, poly, mat="veh.rubber", w=0.020, h=0.007, step=0.2):
     P, N = on_surface(S, view, poly, True, step)
     return sweep(P, N, strip(w, h), mat, True)
 
 
-def line(S, view, pts, paint, closed=False, step=0.10, **k):
+def line(S, view, pts, paint, closed=False, step=0.18, **k):
     P, N = on_surface(S, view, pts, closed, step)
     return shutline(P, N, paint, closed, **k)
 

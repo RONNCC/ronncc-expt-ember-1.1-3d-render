@@ -94,4 +94,5 @@ sc.cycles.sample_clamp_indirect = 4
 sc.view_settings.view_transform = "AgX"
 sc.view_settings.exposure = 0.6
 sc.render.resolution_x, sc.render.resolution_y, sc.render.filepath = w, h, os.path.abspath(out)
-bpy.ops.render.render(write_still=True)
+if spp:
+    bpy.ops.render.render(write_still=True)

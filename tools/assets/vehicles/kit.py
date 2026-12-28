@@ -494,7 +494,7 @@ def prism(view, poly, a, b, mat="veh.inner"):
     return Piece(v, f, mat)
 
 
-def cut(body, cutters, S, max_gap=0.02, flat=2.5):
+def cut(body, cutters, S, max_gap=0.02, flat=4.0):
     """body minus every cutter (exact boolean); faces that still lie on the uncut surface take its smooth normals."""
     ob = to_object("cut", [body])
     tools = [to_object("tool", [c]) for c in cutters]

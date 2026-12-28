@@ -474,6 +474,34 @@ export function createView(THREE, district, meta) {
     vehMats.set(key, m);
     return m;
   }
+  // Walking view only (?free=1): everything without a finish of its own goes into two vertex-coloured meshes, one matt and one
+  // metallic, so a near car costs about 20 draw calls instead of 50. The film export keeps the parts apart for its materials.
+  const LEAN = typeof location !== 'undefined' && /[?&]free=1/.test(location.search || '');
+  const KEEP = /^veh\.(paint|roof|glass|lens|bulb|brake|tail|sign|farglass|farlit|farlamp|hire|cabinlight)$/;
+  function lean(parts) {
+    const out = [], bins = new Map();
+    for (const part of parts) {
+      if (KEEP.test(part[1].name)) { out.push(part); continue; }
+      const k = part[1].metalness > 0.5 ? 'veh.metal' : 'veh.matt';
+      if (!bins.has(k)) bins.set(k, []);
+      bins.get(k).push(part);
+    }
+    for (const [name, list] of bins) {
+      const P = [], N = [], C = [], I = [];
+      for (const [g, m] of list) {
+        const o = P.length / 3, c = m.color;
+        for (const v of g.attributes.position.array) P.push(v);
+        for (const v of g.attributes.normal.array) N.push(v);
+        for (let i = 0; i < g.attributes.position.count; i++) C.push(c.r, c.g, c.b);
+        for (const v of g.index.array) I.push(v + o);
+      }
+      const g = new THREE.BufferGeometry(), put = (k, a) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3));
+      put('position', P); put('normal', N); put('color', C); g.setIndex(I);
+      if (!vehMats.has(name)) vehMats.set(name, new THREE.MeshStandardMaterial({ name, vertexColors: true, roughness: name === 'veh.metal' ? 0.25 : 0.55, metalness: name === 'veh.metal' ? 0.45 : 0 }));
+      out.push([g, vehMats.get(name)]);
+    }
+    return out;
+  }
   // One vehicle file -> { near, far, wheel, plates: [[geometry, source material]], axles, head }, in plain metres
   function readModel(scene) {
     const out = { plates: [], axles: null, head: null };
@@ -492,7 +520,7 @@ export function createView(THREE, district, meta) {
         g.setIndex(new THREE.BufferAttribute(o.geometry.index.array.slice(), 1));
         parts.push([g, o.material]);
       });
-      if (node.name.startsWith('plate')) out.plates.push(parts); else out[node.name] = parts;
+      if (node.name.startsWith('plate')) out.plates.push(parts); else out[node.name] = LEAN ? lean(parts) : parts;
       if (node.userData.axles) { out.axles = node.userData.axles; out.head = node.userData.head; }
     }
     return out;
