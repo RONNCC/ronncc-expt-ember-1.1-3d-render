@@ -168,10 +168,15 @@ def umbrella(mat):
     p.inputs["Sheen Weight"].default_value = 0.1
     p.inputs["Coat Weight"].default_value = 0.25
     p.inputs["Coat Roughness"].default_value = 0.25
+    # street and shop light soaked up by the thin cloth: it glows a little in its own colour, a saturated one more
+    r, g, b_ = p.inputs["Base Color"].default_value[:3]
+    red = r > 4 * max(g, b_)
+    t.put(p.inputs["Emission Color"], base)
+    p.inputs["Emission Strength"].default_value = 0.42 if red else 0.16
     out = p.outputs[0]
     users = [l.to_socket for l in out.links]
     thin = t.node("ShaderNodeBsdfTranslucent", {"Color": base})
-    mix = t.node("ShaderNodeMixShader", {0: 0.38, 1: out, 2: thin.outputs[0]})
+    mix = t.node("ShaderNodeMixShader", {0: 0.28, 1: out, 2: thin.outputs[0]})
     for s in users:
         mat.node_tree.links.new(mix.outputs[0], s)
     return True

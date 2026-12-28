@@ -113,7 +113,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   const clothMat = new THREE.MeshStandardMaterial({ name: 'ped_umbrella', roughness: 0.5, side: THREE.DoubleSide });
   clothMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (gl_FrontFacing ? 0.02 : 0.16);'); };
   const canopy = inst(cloth, 'ped_umbrella', clothMat);
-  const sticks = inst(frame, 'ped_umbrella_frame', new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6 }));
+  const sticks = inst(frame, 'ped_umbrella_frame', new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }));
 
   const first = reader.at(0);
   let iDry = 0, iUnder = 0;
@@ -128,7 +128,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
     p.group.scale.setScalar(0.97 + 0.06 * idHash(id, 26));
     p.group.visible = false;
     group.add(p.group);
-    return { id, i, p, drawn: new THREE.Vector3(), side: idHash(id, 27) < 0.72 ? 1 : -1, size: hero ? 1.04 : 0.98 + idHash(id, 7) * 0.14, variant: -1 };
+    return { id, i, p, drawn: new THREE.Vector3(), side: hero || idHash(id, 27) < 0.88 ? 1 : -1, size: hero ? 1.10 : 1.04 + idHash(id, 7) * 0.18, variant: -1 };
   });
 
   const walk = district?.walkable?.positions;
@@ -175,9 +175,8 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
       if (hold) {
         const um = p.umbrella, v = ((Math.round(variantF) % UMBRELLA.length) + UMBRELLA.length) % UMBRELLA.length;
         if (d.variant !== v) { d.variant = v; canopy.setColorAt(i, col.setHex(UMBRELLA[v])); canopy.instanceColor.needsUpdate = true; }
-        local.compose(um.pos, um.quat, sv.setScalar(um.scale)); out.multiplyMatrices(g.matrix, local);
-        sticks.setMatrixAt(i, out);
-        out.scale(sv.set(d.size, 1, d.size)); canopy.setMatrixAt(i, out);
+        local.compose(um.pos, um.quat, sv.set(um.scale * d.size, um.scale, um.scale * d.size)); out.multiplyMatrices(g.matrix, local);
+        sticks.setMatrixAt(i, out); canopy.setMatrixAt(i, out);
       } else { canopy.setMatrixAt(i, zero); sticks.setMatrixAt(i, zero); }
       const size = 0.42 + 0.12 * Math.min(1, speed), len = size * (1 + 0.5 * Math.min(1, speed));
       const yaw = Math.atan2(2 * (st.quat[3] * st.quat[1] + st.quat[0] * st.quat[2]), 1 - 2 * (st.quat[1] ** 2 + st.quat[0] ** 2));

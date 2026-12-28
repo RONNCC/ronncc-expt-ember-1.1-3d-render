@@ -242,7 +242,7 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
     p.follow(`clav${sd}`);
     if (hold === s) continue;
     const sw = -s * cos(a + 0.12) * 0.40 * g.arm * (1 + s * g.asym) * w * spd * (load === s ? 0.35 : 1); // opposite the leg of the same side
-    const abd = (0.17 + 0.05 * hash(seed, 13)) + (p.look === 'raincoat' || p.look === 'hoodie' ? 0.07 : 0), fwd = sw + 0.03, el = 0.26 + 0.12 * idle + 0.42 * max(0, sw) + 0.10 * w;
+    const abd = (0.125 + 0.05 * hash(seed, 13)) + (p.look === 'raincoat' || p.look === 'hoodie' ? 0.07 : 0), fwd = sw + 0.03, el = 0.21 + 0.07 * idle + 0.42 * max(0, sw) + 0.10 * w;
     p.aim(`uarm${sd}`, `farm${sd}`, v1.set(s * abd, -cos(fwd), sin(fwd)));
     p.aim(`farm${sd}`, `hand${sd}`, v1.set(s * (abd * 0.35 - 0.05), -cos(fwd + el), sin(fwd + el)));
     R[I[`hand${sd}`]].copy(R[I[`farm${sd}`]]).premultiply(q2.setFromAxisAngle(X, -0.08));
@@ -255,7 +255,7 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
     um.pos.set(hold * (0.175 + 0.03 * hash(seed, 16)) * k, (0.655 + 0.02 * hash(seed, 17)) * H, 0.225 * k).add(ch);
     const up = new THREE.Vector3(-hold * (0.035 + 0.06 * hash(seed, 18)) + 0.006 * sin(a) * w, 1, -(0.10 + 0.08 * hash(seed, 19)) + 0.010 * cos(2 * a) * w + 0.006 * sin(t * 1.3 + seed * 9)).normalize();
     um.quat.setFromUnitVectors(v5.set(0, 1, 0), up);
-    um.scale = max(0.8, k);
+    um.scale = clamp(k, 0.86, 1);
     grip(p, sd, um.pos, up, v5.set(-hold * 0.35, 0.05, 1).clone(), pole.set(hold * 0.55, -1, -0.35).clone());
   }
   return p.flush();
@@ -271,7 +271,7 @@ export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome =
   // cloth: taut between the ribs, so it sags inwards there and its edge runs in a curve from tip to tip
   for (let i = 0; i <= RINGS; i++) for (let j = 0; j < ribs * SUB; j++) {
     const u = i / RINGS, f = (j % SUB) / SUB, s = sin(PI * f), a = (j / (ribs * SUB)) * TAU;
-    const rr = r * u * (1 - 0.105 * s ** 0.8 * u ** 4) * (1 - 0.035 * s * u);
+    const rr = r * u * (1 - 0.055 * s ** 0.8 * u ** 4) * (1 - 0.02 * s * u);
     put(rr * sin(a), rib(u) - 0.020 * s * (u * (1.25 - u)) * 2.2 + 0.006 * s * u ** 6, rr * cos(a));
   }
   const m = ribs * SUB;
@@ -301,6 +301,9 @@ export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome =
     const a = (k / ribs) * TAU, s = sin(a), c = cos(a), on = (u, dy) => pt(s * r * u, rib(u) + dy, c * r * u);
     tube([on(0.02, -0.007), on(0.35, -0.006), on(0.7, -0.005), on(1.0, -0.003), on(1.022, -0.006)], [0.002, 0.002, 0.0017, 0.0016, 0.0022], steel, 4);
     tube([pt(s * 0.009, run, c * 0.009), on(0.47, -0.008)], 0.0017, steel, 4); // stretcher
+    const b0 = V.length / 3; // sewn seam on top of the cloth
+    for (let i = 0; i <= 6; i++) for (const w of [-1, 1]) { const u = 0.03 + 0.965 * (i / 6), q = on(u, 0.0025); V.push(q.x + c * w * 0.0042, q.y, q.z - s * w * 0.0042); C.push(...black); }
+    for (let i = 0; i < 6; i++) { const b = b0 + 2 * i; Q.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
   }
   const frame = new THREE.BufferGeometry();
   frame.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); frame.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); frame.setIndex(Q); frame.computeVertexNormals();
