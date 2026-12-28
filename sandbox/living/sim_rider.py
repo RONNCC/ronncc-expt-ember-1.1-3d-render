@@ -550,16 +550,19 @@ def light(col, parent):
         ob.light_linking.receiver_collection = col
 
 
-def no_fill(col, tram):
+def no_fill(col):
     """The saloon's lamp and warm ceiling and the street's own lamps stay as they are but leave her alone: in the film she is
     dark but for the cool light of the window, which light() gives her."""
     dark = bpy.data.collections.new("rider.unlit")
     dark.children.link(col)
     dark.collection_children[0].light_linking.link_state = "EXCLUDE"
     done = 0
-    for o in [*tram.children_recursive, *(o for o in bpy.context.scene.objects if o.type == "LIGHT")]:
+    # The whole street, not only the lamps: with its thousands of lit triangles to pick from, a strand found the window lamp so
+    # rarely that the denoiser guessed the shine anew in every frame
+    for o in bpy.context.scene.objects:
         glows = o.type == "MESH" and any(m.material and m.material.use_nodes and any(
-            n.type == "BSDF_PRINCIPLED" and n.inputs["Emission Strength"].default_value * max(n.inputs["Emission Color"].default_value[:3]) > 0.01
+            n.type == "EMISSION" or n.type == "BSDF_PRINCIPLED" and (n.inputs["Emission Strength"].is_linked or n.inputs["Emission Color"].is_linked
+            or n.inputs["Emission Strength"].default_value * max(n.inputs["Emission Color"].default_value[:3]) > 0.01)
             for n in m.material.node_tree.nodes) for m in o.material_slots)
         if o.type == "LIGHT" or glows:
             o.light_linking.receiver_collection = dark
@@ -580,7 +583,7 @@ def apply(cfg, scene):
         bpy.data.objects.remove(o)
     col = bpy.data.collections.new("rider")
     scene.collection.children.link(col)
-    unlit = no_fill(col, old.parent)
+    unlit = no_fill(col)
     root = bpy.data.objects.new("rider.sim", None)
     scene.collection.objects.link(root)
     root.parent = old
