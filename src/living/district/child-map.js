@@ -45,13 +45,13 @@ function along(path, t) { // point at fraction t of a polyline's length
 }
 
 function distTo(path, x, y) {
-  let best = Infinity;
+  let best = Infinity, bx = Infinity, by = 0;
   for (let i = 1; i < path.length; i++) {
-    const [ax, ay] = path[i - 1], dx = path[i][0] - ax, dy = path[i][1] - ay;
-    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-    best = Math.min(best, Math.hypot(x - ax - dx * u, y - ay - dy * u));
+    const a = path[i - 1], b = path[i], ax = a[0], ay = a[1], dx = b[0] - ax, dy = b[1] - ay;
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), ex = x - ax - dx * u, ey = y - ay - dy * u, d = ex * ex + ey * ey;
+    if (d < best) { best = d; bx = ex; by = ey; }
   }
-  return best;
+  return Math.hypot(bx, by);
 }
 
 // Smooth value noise, 0..1.
@@ -64,7 +64,7 @@ function lumps(x, y) {
 // Height of the paper's folds and wrinkles at a page point (metres).
 function foldHeight(px, py) {
   let h = 0;
-  for (const [path, a, w] of CREASES) h += a * Math.exp(-Math.hypot(distTo(path, px, py), 7) / w);    // rounded, not a seam
+  for (const [path, a, w] of CREASES) h += 1.4 * a * Math.exp(-Math.hypot(distTo(path, px, py), 7) / w);    // rounded, not a seam
   // crumpling: uneven patches, never stripes
   return h + 0.0022 * (lumps(px / 120, py / 95) - 0.5) + 0.0009 * (lumps(px / 41 + 7, py / 36 + 3) - 0.5);
 }

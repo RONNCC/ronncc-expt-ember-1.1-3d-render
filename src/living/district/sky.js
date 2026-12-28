@@ -21,7 +21,7 @@ export function fbm(x, y, s, oct = 5) {
   return f / n;
 }
 const smooth = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
-const mix = (a, b, u) => a.map((x, i) => x + (b[i] - x) * u);
+const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 
 // v 0..1 -> elevation: half of the rows cover the lowest 30 degrees, where every camera looks.
 const elev = (v) => DOME.elMin + (Math.PI / 2 - DOME.elMin) * (0.42 * v + 0.58 * v ** 3);
@@ -43,7 +43,10 @@ export function skyRadiance(az, el) {
   const glow = mix(TORN, HAZE, smooth(0.30, 0.72, wisp * 0.6 + n * 0.4));
   c = mix(c, glow, under);
   const puff = 1 + 0.6 * lump * smooth(0.04, 0.16, el) * (1 - 0.6 * smooth(0.45, 0.8, el));
-  c = c.map((v) => v * puff);
+  // Soft masses above that: paler heads and darker bellies, twice the size of the lumps.
+  const mass = fbm(az * 7 + 2.2 * wy, el * 15 + 2.0 * wx, 71, 4) - 0.5;
+  const heap = 1 + 0.75 * mass * smooth(0.07, 0.2, el) * (1 - smooth(0.5, 0.9, el));
+  c = c.map((v) => v * puff * heap);
   return mix(c, TORN, 0.35 * (1 - smooth(0.0, 0.10, el)));            // thicker air low down
 }
 

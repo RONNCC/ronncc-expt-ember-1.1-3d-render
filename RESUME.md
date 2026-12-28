@@ -167,6 +167,23 @@ runs the simulation live (`sim/live.js`), so it needs no tape and never loops; p
 The recorded world with a time slider is still at `living.html?free=1&tape=./out/opening20` (`node record.mjs --story
 story/opening20.json --out out/opening20` first). `?shot=opening_harbour` (and so on) shows a shot camera.
 
+## The world as files for Ronnie
+
+`tools/world/build.sh <out dir>` writes three files (about 10 minutes, no Docker, no browser):
+
+- `harbour-world.html`: double-click. "Look around" (`fly-page.js`, `camera/fly-mode.js`) turns, zooms and flies anywhere, jumps to the places and
+  runs the four film cameras; "Walk" is the walk above. New assets loaded by `fetch` must sit in `assets/`.
+- `harbour-world.blend`: the whole district with 20 s of traffic and crowd. Film cameras sit on the timeline markers. `tools/world/blend.py`
+  takes its materials from `sandbox/living/look*.py`; rain is left out, and the 170 people with a job stand still.
+- `harbour-district.glb`: the models for any other 3D program, without the lights of the night.
+
+Both files have the walkers' town (`WALKING`). What only a shader can show belongs behind `SHADED` (`district/walking.js`) instead, with
+the film's plain material as the other way: in a file it comes out white. The film's tram, with its window passenger, stays beside the
+walkers' one and is switched on for the tram camera (`tram-walk.js`, `userData.filmTram`).
+
+`.github/workflows/world-files.yml` builds the page after each merge and tries it in Chrome from disk with real clicks;
+`tools/ci/fetch-world.sh <branch>` fetches its pictures. Build and send the files again after a merge that changes the look.
+
 ## Full film (after real gains)
 
 `.github/workflows/film.yml` renders frames 0-599 through the four opening cameras in 21 parts, joins them and

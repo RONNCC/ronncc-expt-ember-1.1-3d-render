@@ -1,6 +1,9 @@
 // True only on the walking page (walk.html, or ?walk=1): what a walker sees from close by may be richer than what the film
 // and the tapes load, so extras asked for with this flag cannot reach the four opening shots. In node: globalThis.__walkPage = true.
-export const WALKING = globalThis.__walkPage === true || new URLSearchParams(globalThis.location?.search ?? '').get('walk') === '1';
+// The world as a file (tools/world) has a walker's town too, by globalThis.__wholeWorld, with the film's tram for the film's camera.
+export const WALKING = globalThis.__walkPage === true || globalThis.__wholeWorld === true || new URLSearchParams(globalThis.location?.search ?? '').get('walk') === '1';
+// What exists only as a shader (the quay's wet stones, the water by the rail, cars painted in one piece) cannot travel in a file: there the film's stay.
+export const SHADED = WALKING && globalThis.__wholeWorld !== true;
 
 // Houses of the north row with open shops on the harbour side, [x0, x1] (the others keep their back doors and shutters).
 export const QUAY_SHOPS = [[-18.7, -4.5], [6.3, 14.6], [23.5, 36.1]];
@@ -11,4 +14,6 @@ export const onQuayShop = (x, pad = 0) => QUAY_SHOPS.some(([a, b]) => x > a - pa
 export const glowBlend = (THREE) => WALKING
   ? { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, premultipliedAlpha: true }
   : { blending: THREE.AdditiveBlending };
+// From above a lamp is a small light over its pool on the road: cards shrink with the height of the eye, or they would lie on the roofs beside them.
+export const SHRINK = WALKING ? 'mix( 1.0, 0.36, smoothstep( 5.0, 13.0, cameraPosition.y ) )' : '1.0';
 export const GLARE = (r) => (1 - r * r) ** 2 / (1 + (r / 0.17) ** 1.7); // alpha at r 0..1 of the card, in display values

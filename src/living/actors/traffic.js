@@ -6,7 +6,7 @@
 // browser tapes hash the same.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { carGreen } from './signals.js';
-import { WALKING } from '../district/walking.js';
+import { WALKING, SHADED } from '../district/walking.js';
 import { createWetGlass, glassClock } from './rain-glass.js';
 import { paintUnder } from '../walk-merge.js';
 
@@ -62,20 +62,20 @@ export class Path {
 export function pointInPoly(x, z, poly) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    const a = poly[i], b = poly[j], xi = a[0], zi = a[1], xj = b[0], zj = b[1];
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
 }
 function distToPoly(x, z, poly) {
-  let d = Infinity;
+  let d = Infinity, dx = Infinity, dz = 0;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [ax, az] = poly[j], [bx, bz] = poly[i];
+    const a = poly[j], b = poly[i], ax = a[0], az = a[1], bx = b[0], bz = b[1];
     const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1;
     const u = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2));
-    d = Math.min(d, Math.hypot(x - ax - ex * u, z - az - ez * u));
+    const qx = x - ax - ex * u, qz = z - az - ez * u, q = qx * qx + qz * qz; if (q < d) { d = q; dx = qx; dz = qz; }
   }
-  return d;
+  return Math.hypot(dx, dz);
 }
 // Ped counts as "on" a crosswalk inside it or within 0.4 m of its edge (stepping in).
 export const onCrosswalk = (x, z, poly) => pointInPoly(x, z, poly) || distToPoly(x, z, poly) < 0.4;
@@ -467,19 +467,19 @@ export function createView(THREE, district, meta) {
   const radialMask = (size, feather = 0.5) => maskTex(size, (u, v) => Math.min(1, Math.min(u, 1 - u, v, 1 - v) / feather));
   // Headlight lamp: feathered round lens (bezel and glass read as a lamp, not a rectangle) with
   // a soft additive halo sprite on top, so a stopped car's lights bloom like the street lamps.
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0c8, emissiveIntensity: 2.5 });
+  const headMat = new THREE.MeshStandardMaterial(WALKING ? { color: 0xfff4d8, emissive: 0xffdc9c, emissiveIntensity: 1.7 } : { color: 0xfff4d8, emissive: 0xfff0c8, emissiveIntensity: 2.5 });
   const headLensMat = headMat.clone();
   headLensMat.alphaMap = maskTex(64, (u, v) => Math.max(0, 1 - Math.hypot(u - 0.5, v - 0.5) * 2) ** 0.8);
   headLensMat.transparent = true; headLensMat.depthWrite = false;
-  const haloMat = new THREE.SpriteMaterial({ color: 0xffe6b8, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.55, fog: true,
+  const haloMat = new THREE.SpriteMaterial({ color: WALKING ? 0xffc987 : 0xffe6b8, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.32 : 0.55, fog: true,
     map: maskTex(64, (u, v) => { const r2 = Math.min(1, ((u - 0.5) ** 2 + (v - 0.5) ** 2) * 4); return Math.exp(-3.5 * r2) * (1 - r2) ** 2; }) });
   // Pool on the wet road ahead of each lamp: a dipped beam grazing the asphalt. It lands about a metre ahead, is brightest
   // near 2 m, widens with distance and dies away; every edge of the quad is black. Dim, because the picture is exposed at
   // 4: a stronger pool clips to a hard white rectangle. Additive, unlit, no Light (as in district/streetlights.js).
   const POOL_LEN = 9, POOL_HW = 2.4;
-  const poolMat = new THREE.MeshBasicMaterial({ color: 0xffdfae, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.13, fog: true,
+  const poolMat = new THREE.MeshBasicMaterial({ color: WALKING ? 0xffc27a : 0xffdfae, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.085 : 0.13, fog: true,
     map: maskTex(128, (u, v) => { // u: nose -> far end
       const d = u * POOL_LEN, w = 0.4 + 0.17 * d, side = (v - 0.5) * 2 * POOL_HW, rim = (1 - Math.abs(v - 0.5) * 2);
       return Math.min(1, d / 1.7) ** 1.3 / (1 + (d / 3.6) ** 2) * (1 - u) ** 0.7 * Math.exp(-0.5 * (side / w) ** 2) * Math.min(1, rim * 3);
@@ -580,7 +580,7 @@ export function createView(THREE, district, meta) {
       put(w, model.wheel); pivot.add(w); near.add(pivot); wheels.push(pivot);
     }
     far.visible = false;
-    if (WALKING) { // one mesh for all plain parts of a body, one for each wheel
+    if (SHADED) { // one mesh for all plain parts of a body, one for each wheel
       for (const p of wheels) paintUnder(THREE, p);
       for (const b of [near, far]) paintUnder(THREE, b, { moving: new Set([...wheels, ...b.children.filter((m) => m.material === brakeMat)]) });
     }
@@ -914,7 +914,7 @@ export function createView(THREE, district, meta) {
     const cap = add(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), std(0x50555c, { roughness: 1, metalness: 0 }), HC.x - 0.004, HC.y + 0.002, 0, RAD.x * 1.04, RAD.y * 1.04, RAD.z * 1.05);
     cap.rotation.z = 0.5;
     // strands: roots over the scalp, combed from the parting down and back, ends lifting off at jaw and nape
-    const shades = [0x2a3342, 0x404c5e, 0x586678, 0x768498, 0xa4b2c6].map((c) => std(c, { roughness: 0.48, metalness: 0.1, side: THREE.DoubleSide }));
+    const shades = [0x3a4352, 0x4c5869, 0x606c7e, 0x768294, 0x929eb0].map((c) => std(c, { roughness: 0.6, metalness: 0.08, side: THREE.DoubleSide }));
     const buf = shades.map(() => ({ pos: [], idx: [] }));
     const v = (x, y, z) => new THREE.Vector3(x, y, z);
     const surf = (p, lift) => { // push p to the ellipsoid shell at HC, `lift` metres out
@@ -950,7 +950,7 @@ export function createView(THREE, district, meta) {
       return dir.addScaledVector(n, -dir.dot(n)).normalize();
     };
     for (const L0 of locks) {
-      for (let j = 0; j < 70; j++) {
+      for (let j = 0; j < 130; j++) {
         const jit = v(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.34);
         const d = L0.d.clone().add(jit).normalize();
         if ((d.x > 0.38 && d.y < 0.6) || d.y < -0.45) continue;
@@ -967,17 +967,17 @@ export function createView(THREE, district, meta) {
           p = p.clone().addScaledVector(flow(p, q.n, L0, u), len / seg);
           if (p.y < end) break;
         }
-        if (pts.length > 2) ribbon(pts, nrm, 0.00115, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.18 ? 1 : r() < 0.2 ? -1 : 0)))]);
+        if (pts.length > 2) ribbon(pts, nrm, 0.00085, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.06 ? 1 : r() < 0.07 ? -1 : 0)))]);
       }
     }
     // a few short fly-aways along the outline catch the light
-    for (let j = 0; j < 260; j++) {
+    for (let j = 0; j < 110; j++) {
       const d = v(r() * 1.4 - 1, r() * 1.3 - 0.3, r() * 2 - 1).normalize();
       const q = surf(v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z), 0.012);
       let p = q.p;
       const vel = flow(p, q.n, locks[j % locks.length], r() * 0.6).addScaledVector(q.n, 0.35), pts = [p.clone()], nrm = [q.n];
       for (let i = 0; i < 4; i++) { vel.y -= 0.12; p = p.clone().addScaledVector(vel.clone().normalize(), 0.0065); pts.push(p); nrm.push(q.n); }
-      ribbon(pts, nrm, 0.0006, buf[2 + Math.floor(r() * 3)]);
+      ribbon(pts, nrm, 0.0004, buf[1 + Math.floor(r() * 3)]);
     }
     buf.forEach((b, i) => {
       const geo = new THREE.BufferGeometry();
@@ -1161,12 +1161,12 @@ export function createView(THREE, district, meta) {
     for (const x of [-1.59, -0.53, 0.53, 1.59]) {
       box(g, 0.06, 0.12, 0.5, darkTrim, x, 2.72, -1.1);
       box(g, 0.46, 0.08, 0.64, benchMat, x, SEAT_Y - 0.04, -1.1);
-      box(g, 0.07, 0.34, 0.64, benchMat, x + 0.25, SEAT_Y + 0.13, -1.1);
+      box(g, 0.07, 0.2, 0.64, benchMat, x + 0.25, SEAT_Y + 0.06, -1.1); // low back: below the window view
     }
     for (const x of [-2.12, 0.53]) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.31, 8), poleMat); pole.position.set(x, 3.315, -0.72); g.add(pole);
     }
-    const rider = windowRider(); rider.position.set(-0.515, SEAT_Y - 0.008, -1.08); rider.scale.setScalar(1.04); rider.rotation.y = Math.PI - 0.5; g.add(rider); // local +x = her front
+    const rider = windowRider(); rider.position.set(-0.515, SEAT_Y - 0.026, -1.08); rider.scale.setScalar(1.04); rider.rotation.y = Math.PI - 0.5; g.add(rider); // local +x = her front
     for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W - 0.18, cream, x, 2.5, 0);
     // arched barrel roof (rounded crown + bevelled eaves)
     box(g, L + 0.18, 0.16, W + 0.18, roofMat, 0, 4.10, 0);
@@ -1314,7 +1314,7 @@ export function createView(THREE, district, meta) {
     if (it) group.remove(it.g);
     it = kind === 'tram' ? buildTram() : buildCar(variant, +id.replace(/\D/g, '') || 0);
     it.withGlb = kind === 'tram' || carModels.size > 0;
-    if (kind === 'tram' && WALKING) dressed = import('./tram-walk.js').then((m) => m.dressTram(THREE, it)).then(() => { const moving = new Set([...it.wheels, ...it.doors]); it.g.traverse((o) => { if (o.material === it.brakeMat) moving.add(o); }); paintUnder(THREE, it.g, { moving }); for (const w of it.wheels) paintUnder(THREE, w); }).catch((e) => console.warn('tram', e.message)); // on foot: a real saloon (the shots keep the plain one)
+    if (kind === 'tram' && SHADED) dressed = import('./tram-walk.js').then((m) => m.dressTram(THREE, it)).then(() => { const moving = new Set([...it.wheels, ...it.doors]); it.g.traverse((o) => { if (o.material === it.brakeMat) moving.add(o); }); paintUnder(THREE, it.g, { moving }); for (const w of it.wheels) paintUnder(THREE, w); }).catch((e) => console.warn('tram', e.message)); // on foot: a real saloon (the shots keep the plain one)
     if (WALKING && it.cab) { it.g.remove(it.cab); it.cab = null; } // nobody on foot sits at the wheel
     it.g.name = `traffic.${id}`; group.add(it.g); items.set(id, it);
     return it;

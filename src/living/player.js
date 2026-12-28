@@ -21,6 +21,7 @@ import { PAL, HEMI_I, MOON_I, STREET_I, FOG_NEAR, FOG_FAR, FOG_MIN_FAR, createWa
 
 import { installMist } from './mist.js';
 installMist(THREE); // before any material compiles
+import { installTone, createLens } from './walk-lens.js';
 
 const params = new URLSearchParams(location.search);
 const WALK = params.get('walk') === '1' || !!window.__walkPage;
@@ -51,14 +52,15 @@ const [W, H] = resParam?.length === 2 ? resParam : WALK ? [innerWidth, innerHeig
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !WALK, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
 renderer.setSize(W, H);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.25;
+renderer.toneMapping = WALK && installTone(THREE) ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping; // on foot: lamps and signs keep their colour (walk-lens.js)
+renderer.toneMappingExposure = WALK ? 1.5 : 1.25;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
 // Walking: the line on the title screen says what is being done, and is painted before the work starts.
 const goLine = WALK ? document.querySelector('#start .go') : null;
-const say = async (text) => { if (!goLine) return; goLine.dataset.doing = text; await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 60); }); };
+const steps = window.__steps = []; // [what, when it began, ms]
+const say = async (text) => { steps.push([text, Math.round(performance.now())]); if (!goLine) return; goLine.dataset.doing = text; await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 60); }); };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PAL.bg);
@@ -205,12 +207,14 @@ function setTime(t) {
     applyDof(cam.dof);
   }
   if (cheap) { camera.updateMatrixWorld(); cheap.from(camera); walkLights?.update(camera.position); }
-  locals?.update(curT, camera);
+  if (shot?.everyone) locals?.update(shot.everyone, null); // the whole-world file: no one place to look from, and 170 people at their jobs hold still at this second
+  else locals?.update(curT, camera);
   for (const v of views) v.view.apply(state, curT, camera);
-  if (walk) { walk.setMovers(state); if (WALK) reader.sim.visitor = walk.feet; }
+  if (walk) { walk.setMovers(state); if (WALK) reader.sim.visitor = walk.away ? [0, 0, 9999] : walk.feet; }
   if (skinnedPeds) skinnedPeds.apply(curT, camera);
   const w = state.get('weather');
-  if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
+  if (walk?.clear) scene.fog.far = 1e6; // the walk page's brighter light: no mist either (mist.js)
+  else if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
   const L = lightingAt(curT, TOD);
   if (L) {
     if (skyDome) skyDome.visible = false; // the dome is a night storm; time of day paints its own sky
@@ -231,7 +235,8 @@ function setTime(t) {
   return cam;
 }
 // Walking skips DoF: the shot's focus distance means nothing from a walker's eye.
-const render = () => (cheap?.cull(camera), walkLights?.update(camera.position), composer && !walking ? composer.render() : renderer.render(scene, camera));
+let lens = null; // walk-lens.js: bloom, focus, grade; when it is off or fails, the plain picture
+const render = () => (cheap?.cull(camera), walkLights?.update(camera.position), composer && !walking ? composer.render() : lens?.on && lens.render(curT) ? undefined : renderer.render(scene, camera));
 
 // Free-cam scouting: user orbit wins once they drag; scrubber/play drive world time only.
 let controls = null, userCam = false, walking = false, scrub = null, tlabel = null, walk = null;
@@ -338,8 +343,11 @@ if (WALK && district) {
   await say('Last touches…');
   const { mergeForWalk } = await import('./walk-merge.js');
   cheap = mergeForWalk(THREE, { district, views });
+  await say('Drawing the first picture…');
   camera.userData.hidden = cheap.hider.hidden; camera.userData.lamp = walkLights?.shade ?? null;
-  runWalk({ THREE, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: QUALITY_ASKED ? null : walkLights });
+  try { lens = params.get('lens') === '0' ? null : createLens(THREE, { renderer, scene, camera }); } catch (e) { console.warn('no lens:', e.message); }
+  window.__lens = lens;
+  runWalk({ THREE, scene, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: QUALITY_ASKED ? null : walkLights, lens });
 }
 
 window.__shot = shot;
@@ -347,5 +355,6 @@ window.__setTime = setTime;
 window.__cam = (t) => (shot ? evalShot(shot, t, reader) : null);
 window.__scene = scene; window.__camera = camera; window.__district = district; window.__reader = reader; window.__render = render;
 setTime(curT);
+steps.push(['Ready', Math.round(performance.now())]);
 window.__renderer = renderer;
 window.__ready = Promise.resolve(true);

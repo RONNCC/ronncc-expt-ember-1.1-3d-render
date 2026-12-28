@@ -8,6 +8,7 @@ import { buildChildMap, CHILD } from './child-map.js';
 import { createGround } from './ground.js';
 import { facadeKit } from './facades.js';
 import { WALKING, QUAY_SHOPS } from './walking.js';
+import { buildAbove } from './roofs-walk.js';
 
 const SW = 0.15;              // sidewalk / plaza top
 const CW = 0.02;              // crosswalk walk-surface height (the paint itself is flat, at PAINT_Y)
@@ -208,9 +209,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- road markings ----------
   const paint = (x, z, sx, sz) => G.paint('paint', x, z, sx, sz);
   const dashes = (z, x0, x1, skip) => { for (let x = x0; x < x1; x += 6) if (!skip.some(([a, b]) => x + 3 > a && x < b)) paint(x + 1.5, z, 3, 0.15); };
-  const cwSkip = [[8.6, 19.4], [34, 42], [58, 70]];
+  const cwSkip = [[8.6, 25], [34, 42], [58, 70]];
   dashes(29, VX0, VX1, cwSkip); dashes(35, VX0, VX1, cwSkip);
-  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 8.6], [19.4, 34], [42, 58], [70, VX1]]) paint((a + b) / 2, 32 + dz, b - a, 0.12);
+  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 8.6], [25, 34], [42, 58], [70, VX1]]) paint((a + b) / 2, 32 + dz, b - a, 0.12);
   // stop lines (LHT: eastbound north half, westbound south half)
   paint(8.6, 29, 0.4, 6); paint(34, 29, 0.4, 6);
   paint(19.4, 35, 0.4, 6); paint(42, 35, 0.4, 6);
@@ -220,15 +221,15 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- crosswalks (zebra stripes parallel to traffic) ----------
   const crosswalks = [];
   const mainLanes = ['main.eb.1', 'main.eb.2', 'main.wb.2', 'main.wb.1'];
-  function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes, stripe = 0.5, period = 1.0) {
+  function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes, stripe = 0.5, period = 1.0, first = 0.5, east = 0) {
     const alongZ = z1 - z0 > x1 - x0; // walking direction = long axis
-    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += period) G.paint('zebra', (x0 + x1) / 2, z, x1 - x0 - 0.4, stripe);
+    if (alongZ) for (let z = z0 + first; z < z1 - 0.3; z += period) G.paint('zebra', (x0 + x1 + east) / 2, z, x1 - x0 - 0.4 + east, stripe);
     else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) G.paint('zebra', x, (z0 + z1) / 2, 0.5, z1 - z0 - 0.4);
     G.drop(x0, x1, z0, z1);
     walk(x0, x1, z0, z1, CW);
     crosswalks.push({ id, polygon: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], signalId, crossesLanes });
   }
-  crosswalk('cw.main', 9.6, 18.4, 26, 38, 'sig.main.ped', mainLanes, 0.6, 1.08);   // hero zebra, centre (14,32)
+  crosswalk('cw.main', 9.6, 18.4, 26, 38, 'sig.main.ped', mainLanes, 0.56, 1.2, 0.76, 0.35);   // hero zebra, centre (14,32)
   crosswalk('cw.east', 35, 41, 26, 38, 'sig.main.ped', mainLanes);   // in line with the alley gap (38,32)
   crosswalk('cw.side', 58, 70, 16, 20, 'sig.side.ped', ['side.sb', 'main.eb.1']);
   crosswalk('cw.tram', 33, 37, 56, 66, 'sig.tram.ped', ['tram']);
@@ -273,7 +274,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const out = Math.max(fx - len / 2 - 44, 6 - fx - len / 2, 0);
     return out < (tag === 'N' ? 1 : 3) ? 2 : 1;
   };
+  const houses = [];
   function building(x0, x1, z0, z1, h, fronts, wall, ends = 'WE') {
+    houses.push([x0, x1, z0, z1, h]);
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
     const faces = [[cx, z1, 0, w, 'S'], [cx, z0, Math.PI, w, 'N'], [x1, cz, Math.PI / 2, d, 'E'], [x0, cz, -Math.PI / 2, d, 'W']];
     const region = (z0 >= 80 ? 'day' : z0 >= 42 ? 'south' : 'north') + (WALKED && z0 >= 42 ? (cx < 16 ? 'W' : 'E') : '');
@@ -314,6 +317,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   row(44, VX1, 42, 52, 8, 22, ['N', 'S', 'W']);
   // day row (front z=80 faces north, toward the tram street)
   row(VX0, VX1, 80, 96, 8, 14, ['N']);
+  if (WALKING) group.add(buildAbove(THREE, houses, { seed })); // decks and street light as seen from above
 
   // ---------- Wing Kee (adapted from street3d.js; shop.position (18.4,0,52)) ----------
   const shop = new THREE.Group(); shop.name = 'shop.wingkee'; shop.position.set(18.4, 0, 52); group.add(shop);

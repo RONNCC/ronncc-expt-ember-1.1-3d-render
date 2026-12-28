@@ -136,19 +136,21 @@ export function shadeGrid(tris, size = 0.08, lo = [-1e9, -1e9, -1e9], hi = [1e9,
   const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const [P] of tris) for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < a[k]) a[k] = P[i]; if (P[i] > b[k]) b[k] = P[i]; }
   for (let k = 0; k < 3; k++) { a[k] = Math.max(a[k], lo[k]) - size; b[k] = Math.min(b[k], hi[k]) + size; }
   const [nx, ny, nz] = [0, 1, 2].map((k) => Math.max(1, Math.ceil((b[k] - a[k]) / size))), g = new Uint8Array(nx * ny * nz);
-  const full = (x, y, z) => { const i = Math.floor((x - a[0]) / size), j = Math.floor((y - a[1]) / size), k = Math.floor((z - a[2]) / size); return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && g[(j * nz + k) * nx + i] === 1; };
+  const a0 = a[0], a1 = a[1], a2 = a[2];
+  const full = (x, y, z) => { const i = Math.floor((x - a0) / size), j = Math.floor((y - a1) / size), k = Math.floor((z - a2) / size); return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && g[(j * nz + k) * nx + i] === 1; };
   for (const [P, I] of tris) for (let t = 0, n = I ? I.length : P.length / 3; t < n; t += 3) {
     const [p, q, r] = [0, 1, 2].map((k) => (I ? I[t + k] : t + k) * 3); let far = false; for (let k = 0; k < 3 && !far; k++) far = (P[p + k] < a[k] && P[q + k] < a[k] && P[r + k] < a[k]) || (P[p + k] > b[k] && P[q + k] > b[k] && P[r + k] > b[k]); if (far) continue;
     const e1 = Math.hypot(P[q] - P[p], P[q + 1] - P[p + 1], P[q + 2] - P[p + 2]), e2 = Math.hypot(P[r] - P[p], P[r + 1] - P[p + 1], P[r + 2] - P[p + 2]), n1 = Math.ceil(e1 / size * 1.3), n2 = Math.ceil(e2 / size * 1.3);
     if (Math.max(e1, e2) < size * 0.7) continue; // crumbs throw no shade
     for (let i = 0; i <= n1; i++) for (let j = 0; j <= n2; j++) { const u = i / n1, v = j / n2; if (u + v > 1.0001) break; const x = Math.floor((P[p] + (P[q] - P[p]) * u + (P[r] - P[p]) * v - a[0]) / size), y = Math.floor((P[p + 1] + (P[q + 1] - P[p + 1]) * u + (P[r + 1] - P[p + 1]) * v - a[1]) / size), z = Math.floor((P[p + 2] + (P[q + 2] - P[p + 2]) * u + (P[r + 2] - P[p + 2]) * v - a[2]) / size); if (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz) g[(y * nz + z) * nx + x] = 1; }
   }
-  const DIRS = [[0, 1, 0]]; for (let i = 0; i < 11; i++) { const y = 0.12 + 0.76 * ((i * 5) % 11) / 10, w = Math.sqrt(1 - y * y), t = i * 2.39996; DIRS.push([Math.cos(t) * w, y, Math.sin(t) * w]); }
+  const DIRS = [[0, 1, 0]], Q = new Float64Array(36); for (let i = 0; i < 11; i++) { const y = 0.12 + 0.76 * ((i * 5) % 11) / 10, w = Math.sqrt(1 - y * y), t = i * 2.39996; DIRS.push([Math.cos(t) * w, y, Math.sin(t) * w]); }
+  DIRS.forEach((d, i) => Q.set(d, i * 3));
   return {
     open(x, y, z, u, v, w, reach = 1.1) {
       if (x < a[0] || x > b[0] || y < a[1] || y > b[1] || z < a[2] || z > b[2]) return 1;
-      let sum = 0; const [ax, ay, az] = Math.abs(v) < 0.9 ? [w, 0, -u] : [0, -w, v], al = Math.hypot(ax, ay, az), tx = ax / al, ty = ay / al, tz = az / al, bx = v * tz - w * ty, by = w * tx - u * tz, bz = u * ty - v * tx, o = size * 1.6; x += u * o; y += v * o; z += w * o;
-      for (const [p, q, r] of DIRS) { const dx = tx * p + u * q + bx * r, dy = ty * p + v * q + by * r, dz = tz * p + w * q + bz * r; let k = 1; for (let d = size * 0.6; d < reach; d += size * 1.1) if (full(x + dx * d, y + dy * d, z + dz * d)) { k = d / reach; break; } sum += k; }
+      let sum = 0; const lies = Math.abs(v) < 0.9, ax = lies ? w : 0, ay = lies ? 0 : -w, az = lies ? -u : v, al = Math.hypot(ax, ay, az), tx = ax / al, ty = ay / al, tz = az / al, bx = v * tz - w * ty, by = w * tx - u * tz, bz = u * ty - v * tx, o = size * 1.6; x += u * o; y += v * o; z += w * o;
+      for (let i = 0; i < 36; i += 3) { const p = Q[i], q = Q[i + 1], r = Q[i + 2], dx = tx * p + u * q + bx * r, dy = ty * p + v * q + by * r, dz = tz * p + w * q + bz * r; let k = 1; for (let d = size * 0.6; d < reach; d += size * 1.1) if (full(x + dx * d, y + dy * d, z + dz * d)) { k = d / reach; break; } sum += k; }
       return sum / DIRS.length;
     },
     lit(x, y, z, u, v, w, qx, qy, qz) {
@@ -175,10 +177,13 @@ export function coatFace(g, T, shape, sx, sy, sz, id) {
 export function lampSide(P, N, lamps, zones, lit, color, want, twoSided, S = 14) {
   const out = want ? new Float32Array(P.length) : null, cells = new Map(), key = (x, z) => (Math.floor(x / S) + 100) * 1000 + Math.floor(z / S) + 100;
   for (const l of lamps) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = key(l[0] + a * S, l[2] + b * S); (cells.get(k) ?? cells.set(k, []).get(k)).push(l); }
+  for (const [k, l] of cells) cells.set(k, Float64Array.from(l.flatMap((q) => q.slice(0, 7))));
+  let last = null, near = null;
   for (let i = 0; i < P.length; i += 3) {
     const x = P[i], y = P[i + 1], z = P[i + 2], u = N[i], v = N[i + 1], w = N[i + 2], zone = twoSided ? null : zones.find((q) => x > q[1] && x < q[2] && z > q[3] && z < q[4] && y < q[5]); if (!zone && !want) continue;
     let ax = 0, ay = 0, az = 0, sum = 0, seen = 0, all = 0;
-    for (const [lx, ly, lz, r, g, b, R] of cells.get(key(x, z)) ?? []) { const dx = lx - x, dy = ly - y, dz = lz - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= R * R) continue; const d = Math.sqrt(d2) + 1e-4, nl = (dx * u + dy * v + dz * w) / d, f = Math.max(0.06, (nl + 0.2) / 1.2) * (1 - d2 / (R * R)) ** 2 * Math.min(2.2, 1 / (0.35 + 0.55 * d2)) * (r + g + b); all += f; const s = zone && f > 0.02 && nl > -0.1 ? zone[0].lit(x, y, z, u, v, w, lx, ly, lz) * f : f; seen += s; ax += dx / d * s; ay += dy / d * s; az += dz / d * s; sum += s; }
+    const at = key(x, z); if (at !== last) { last = at; near = cells.get(at) ?? null; }
+    for (let j = 0; near !== null && j < near.length; j += 7) { const lx = near[j], ly = near[j + 1], lz = near[j + 2], r = near[j + 3], g = near[j + 4], b = near[j + 5], R = near[j + 6], dx = lx - x, dy = ly - y, dz = lz - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= R * R) continue; const d = Math.sqrt(d2) + 1e-4, nl = (dx * u + dy * v + dz * w) / d, f = Math.max(0.06, (nl + 0.2) / 1.2) * (1 - d2 / (R * R)) ** 2 * Math.min(2.2, 1 / (0.35 + 0.55 * d2)) * (r + g + b); all += f; const s = zone && f > 0.02 && nl > -0.1 ? zone[0].lit(x, y, z, u, v, w, lx, ly, lz) * f : f; seen += s; ax += dx / d * s; ay += dy / d * s; az += dz / d * s; sum += s; }
     if (out && sum > 0) { out[i] = ax / sum; out[i + 1] = ay / sum; out[i + 2] = az / sum; }
     if (zone) { const q = all > 0 ? 0.22 + 0.78 * seen / all : 1, k = 0.25 + 0.75 * Math.min(1, zone[0].open(x, y, z, u, v, w, 1.3) * 1.12); for (let e = 0; e < 3; e++) { lit[i + e] *= q; color[i + e] *= k; } }
   }
