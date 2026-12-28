@@ -6,12 +6,13 @@ Relief uses Generated coordinates (the undeformed figure), so it stays put on a 
 with distance, which keeps the picture clean at 4 samples.
 """
 import bpy
+import numpy as np
 import look
 import look_hair
 
 # kind: roughness, specular, subsurface | wrinkles, weave, strands | sheen, coat, wetness
 KINDS = [
-    ((0.56, 0.32, 0.14), (0.00, 0.22, 0.0), (0.05, 0.03, 0.0)),   # skin
+    ((0.54, 0.34, 0.10), (0.00, 0.22, 0.0), (0.14, 0.03, 0.0)),   # skin
     ((0.06, 0.60, 0.00), (0.00, 0.00, 0.0), (0.00, 0.90, 0.0)),   # eye
     ((0.48, 0.16, 0.00), (0.00, 0.00, 1.0), (0.00, 0.00, 0.0)),   # hair
     ((0.90, 0.22, 0.00), (0.18, 0.45, 0.0), (0.15, 0.00, 0.7)),   # cloth
@@ -119,9 +120,25 @@ def people(mat):
     ridge = t.math("SMOOTH_MIN", t.math("ABSOLUTE", t.math("SUBTRACT", wr, 0.5)), 0.10, 0.06)  # creases between soft swells
     small = t.noise(t.scaled(at, (1.0, 1.0, 0.7)), 26.0, 1.0)
     h1 = t.math("MULTIPLY", t.math("ADD", t.math("MULTIPLY", ridge, 0.085), t.math("MULTIPLY", small, 0.0045)), wrinkle)
-    quilt = t.math("MULTIPLY", t.math("COMPARE", uv, 10 / 16, 0.02), t.math("POWER", t.math("ABSOLUTE", t.math("SINE", t.math("MULTIPLY", xyz.outputs[2], 66.0))), 0.45))
-    h1 = t.math("ADD", h1, t.math("MULTIPLY", quilt, 0.010))
+    # quilting: diamonds of about 6 cm, sewn by hand-guided machine (not quite straight), the wadding puffed between the seams
+    qa = t.node("ShaderNodeSeparateXYZ", {0: t.node("ShaderNodeAttribute", attribute_name="quilt").outputs["Vector"]})  # see quilt_ways
+    per = 3.14159265 / 58.0  # a whole number of diamonds round the trunk (18) and round a sleeve (8)
+    round_ = t.math("MULTIPLY", t.math("ARCTAN2", qa.outputs[0], qa.outputs[1]), t.math("MULTIPLY", t.math("ADD", 8.0, t.math("MULTIPLY", t.math("GREATER_THAN", qa.outputs[2], 0.5), 10.0)), per / 6.2831853))
+    off = t.math("MULTIPLY", t.math("SUBTRACT", t.noise(at, 11.0, 2.0), 0.5), 0.016)
+    q1 = t.math("ABSOLUTE", t.math("SINE", t.math("MULTIPLY", t.math("ADD", t.math("ADD", round_, t.math("MULTIPLY", xyz.outputs[2], 0.72)), off), 58.0)))
+    q2 = t.math("ABSOLUTE", t.math("SINE", t.math("MULTIPLY", t.math("ADD", t.math("SUBTRACT", round_, t.math("MULTIPLY", xyz.outputs[2], 0.72)), off), 58.0)))
+    seam = t.math("SMOOTH_MIN", q1, q2, 0.25)
+    is_quilt = t.math("COMPARE", uv, 10 / 16, 0.02)
+    pucker = t.math("MULTIPLY", t.math("SUBTRACT", t.noise(at, 70.0, 2.0), 0.5), t.ramp(seam, 0.0, 0.6, 0.0032, 0.0008))
+    quilt = t.math("MULTIPLY", is_quilt, t.math("ADD", t.math("MULTIPLY", t.math("POWER", t.math("MAXIMUM", seam, 0.0), 0.55), 0.0065), pucker))
+    h1 = t.math("ADD", h1, quilt)
     knit = t.math("MULTIPLY", t.math("COMPARE", uv, 4 / 16, 0.02), t.math("SINE", t.math("MULTIPLY", t.math("ADD", xyz.outputs[0], xyz.outputs[1]), 900.0)))
+    # knee socks: the rib runs down the leg, the slack gathers above the shoe
+    is_sock = t.math("MULTIPLY", t.math("COMPARE", uv, 4 / 16, 0.02), t.math("LESS_THAN", xyz.outputs[2], 0.40))
+    rib = t.math("SINE", t.math("MULTIPLY", t.math("ADD", xyz.outputs[0], t.math("MULTIPLY", xyz.outputs[1], 0.8)), 1150.0))
+    slouch = t.noise(t.scaled(at, (6.0, 6.0, 30.0)), 1.0, 2.0, 0.5, 0.8)
+    sock = t.math("ADD", t.math("MULTIPLY", rib, t.math("MULTIPLY", close, 0.0006)), t.math("MULTIPLY", slouch, t.ramp(xyz.outputs[2], 0.08, 0.30, 0.012, 0.003)))
+    h1 = t.math("ADD", h1, t.math("MULTIPLY", is_sock, sock))
     fine = t.math("ADD", t.noise(at, 620.0, 1.0), t.math("MULTIPLY", knit, 0.6))
     h2 = t.math("MULTIPLY", t.math("MULTIPLY", fine, weave), t.math("MULTIPLY", close, 0.0011))
     hair = t.noise(t.scaled(at, (1.0, 1.0, 0.09)), 330.0, 2.0, 0.6)
@@ -148,12 +165,15 @@ def people(mat):
     low = t.ramp(t.math("ADD", xyz.outputs[2], t.math("MULTIPLY", t.math("SUBTRACT", drip, 0.5), 0.35)), 0.10, 0.34, 1.0, 0.0)
     wet = t.math("MULTIPLY", t.math("MAXIMUM", top, t.math("MULTIPLY", low, 0.8)), wetc, clamp=True)
     col = t.tone(base, wet, (0.46, 0.48, 0.52, 1))
-    patch = t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 42.0, 3.0), 0.40, 0.75))
-    col = t.tone(col, patch, (1.0, 0.91, 0.89, 1))
-    col = t.tone(col, is_skin, (0.98, 0.87, 0.78, 1))
-    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 120.0, 3.0, 0.65), 0.42, 0.70)), (0.90, 0.84, 0.80, 1))  # freckled, uneven
+    # skin: less orange than the tone it is painted with, blood in some places, sallow and cool in others
+    col = t.tone(col, is_skin, (0.81, 0.96, 1.10, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 34.0, 3.0), 0.46, 0.74)), (1.02, 0.91, 0.90, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 19.0, 2.0), 0.52, 0.30)), (0.80, 0.90, 0.98, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 120.0, 3.0, 0.65), 0.42, 0.70)), (0.89, 0.85, 0.83, 1))  # freckled, uneven
+    col = t.tone(col, t.math("MULTIPLY", is_quilt, t.ramp(seam, 0.22, 0.0)), (0.55, 0.55, 0.58, 1))  # thread and dirt in the seams
     col = t.tone(col, t.math("MULTIPLY", strand, t.ramp(hair, 0.62, 0.35)), (0.45, 0.42, 0.40, 1))
     col = t.tone(col, t.math("MULTIPLY", is_card, t.ramp(st, 0.75, 0.25)), (0.50, 0.48, 0.46, 1))
+    col = t.tone(col, t.math("MULTIPLY", is_sock, t.ramp(t.math("ADD", xyz.outputs[2], t.math("MULTIPLY", slouch, 0.12)), 0.26, 0.08)), (0.50, 0.50, 0.50, 1))  # splashed
     fibre = t.math("MULTIPLY", weave, t.math("MULTIPLY", close, t.ramp(t.noise(at, 260.0, 2.0), 0.45, 0.65)))
     col = t.tone(col, t.math("MULTIPLY", fibre, t.math("SUBTRACT", 1.0, is_skin)), (0.80, 0.80, 0.80, 1))
     look.feed(mat, "Base Color", col)
@@ -166,16 +186,57 @@ def people(mat):
     t.put(p.inputs["Roughness"], r)
     t.put(p.inputs["Specular IOR Level"], spec)
     t.put(p.inputs["Subsurface Weight"], sss)
-    p.inputs["Subsurface Radius"].default_value = (1.0, 0.36, 0.18)
+    p.inputs["Subsurface Radius"].default_value = (1.0, 0.45, 0.28)
     p.inputs["Subsurface Scale"].default_value = 0.012
     t.put(p.inputs["Sheen Weight"], sheen)
     p.inputs["Sheen Roughness"].default_value = 0.45
+    p.inputs["Sheen Tint"].default_value = (0.78, 0.92, 1.0, 1)  # what brushes along skin and wool comes from the sky
     t.put(p.inputs["Coat Weight"], t.math("ADD", t.math("ADD", coat, shine), t.math("MULTIPLY", wet, 0.25), clamp=True))
     p.inputs["Coat Roughness"].default_value = 0.22
     for k in ("Emission Strength",):  # the live view's night floor is not wanted in the film
         if not p.inputs[k].links:
             p.inputs[k].default_value = 0.0
     return True
+
+
+def quilt_ways():
+    """Quilted coats: the direction of every vertex round the trunk or its own sleeve, so that the stitching runs round the body.
+    Taken from the undeformed figure; the third number is 1 on the trunk and 0 on a sleeve."""
+    n = 0
+    for me in {o.data for o in bpy.data.objects if o.type == "MESH" and any(m and m.name.split(".")[0] == "people" for m in o.data.materials)}:
+        if "quilt" in me.attributes or not me.uv_layers:
+            continue
+        ob = next(o for o in bpy.data.objects if o.data == me)
+        vi, uv, V = np.empty(len(me.loops), np.int32), np.empty(len(me.loops) * 2, "f4"), np.empty(len(me.vertices) * 3, "f4")
+        me.loops.foreach_get("vertex_index", vi)
+        me.uv_layers[0].data.foreach_get("uv", uv)
+        me.vertices.foreach_get("co", V)
+        V, on = V.reshape(-1, 3), np.zeros(len(me.vertices), bool)
+        on[vi] = np.abs(uv[0::2] * 16 - 10) < 0.3
+        if on.sum() < 50:
+            continue
+        names = [g.name for g in ob.vertex_groups]
+        arm = np.zeros((len(V), 2))
+        for i in np.nonzero(on)[0]:
+            for g in me.vertices[int(i)].groups:
+                q = names[g.group]
+                for k, side in enumerate("LR"):
+                    arm[i, k] += g.weight * any(("%s%s" % (b, side)) in q for b in ("uarm", "farm", "hand"))
+        out, trunk = np.zeros_like(V), on & (arm.sum(1) < 0.5)
+        up = int(np.argmax(np.ptp(V, 0)))  # the long way of the figure
+        for m, one in ((trunk, 1.0), (on & (arm[:, 0] >= 0.5), 0.0), (on & (arm[:, 1] >= 0.5), 0.0)):
+            if m.sum() < 8:
+                continue
+            c = V[m].mean(0)
+            ax = np.eye(3)[up] if one else np.linalg.svd(V[m] - c, full_matrices=False)[2][0]
+            x = np.cross(ax, np.eye(3)[(up + 1) % 3])
+            x /= np.linalg.norm(x)
+            d = V[m] - c
+            d = np.stack([d @ x, d @ np.cross(ax, x)], 1)
+            out[m, :2], out[m, 2] = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6), one
+        me.attributes.new("quilt", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", out.astype("f4").ravel())
+        n += 1
+    return n
 
 
 def umbrella(mat):
@@ -220,7 +281,9 @@ def apply(cfg, scene):
             rep["people"] += people(mat)
         elif mat.name.startswith("ped_umbrella") and "frame" not in mat.name:
             rep["umbrellas"] += umbrella(mat)
-    if rep["people"]:  # strands instead of cards for whoever comes near (look_hair.py)
+    if rep["people"]:
+        rep["quilts"] = quilt_ways()
+        # strands instead of cards for whoever comes near (look_hair.py)
         a, b = cfg.get("frame0", scene.frame_current), cfg.get("frame1", scene.frame_current)
         rep["hair"] = look_hair.apply(scene, sorted({round(a + (b - a) * i / 8) for i in range(9)}), next(m for m in bpy.data.materials if m.name.split(".")[0] == "people"))
     return rep if any(rep.values()) else None

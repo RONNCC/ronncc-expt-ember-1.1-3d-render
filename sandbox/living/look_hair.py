@@ -18,6 +18,7 @@ from mathutils import Matrix, Vector
 
 NEAR = float(os.environ.get("EMBER_HAIR_NEAR", 7.5))   # metres: people who come closer than this get strands
 BUDGET = int(os.environ.get("EMBER_HAIR_STRANDS", 90000))  # strands in the whole picture
+AO = float(os.environ.get("EMBER_HAIR_AO", 0.35))
 _heads = []
 
 
@@ -99,6 +100,7 @@ class Head:
         self.skin(ob, me, used)
         self.make(C[used], np.random.default_rng(seed), dist, density, wet)
         self.drop(me, on)
+        self.sink(me)
         self.build(ob.name)
 
     def skin(self, ob, me, used):
@@ -158,15 +160,33 @@ class Head:
             a = a + f / np.maximum(width, 0.004)[:, None, None] * rng.choice([-1, 1], (q, m, 1)) * 1.4
             rad = self.radius * rng.uniform(0.7, 1.2, (q, m, 1)) * (1 - 0.62 * t ** 2.5) * np.where(fly, 0.6, 1.0)[..., None]
             rad[:, :, -1] *= 0.25
+            # every lock its own shade, some browner, some near black; a few grey hairs
             base = C[g].mean((1, 2))[:, None] * np.ones((1, m, 1))
+            shade = np.take_along_axis(np.exp(rng.normal(0, 0.38, (q, nl))), which, 1) * np.exp(rng.normal(0, 0.22, (q, 1)))
+            warm = np.take_along_axis(rng.uniform(0, 1, (q, nl)), which, 1)[..., None]
+            base = base * shade[..., None] * (1 + warm * np.array([0.35, 0.08, -0.12]))
+            grey = rng.random((q, m)) < 0.010
+            base = np.where(grey[..., None], np.array([0.30, 0.30, 0.31]), base)
             out = (c - mid)
             x, d = R - L, np.gradient(c, axis=1)
             nn = np.cross(d, x)
             sign = np.where((nn * (out + np.array([0, 0.0, 0.0]))).sum((1, 2)) >= 0, 1.0, -1.0)
             depth = np.linalg.norm(out, axis=2).mean(1)
-            self.parts.append(dict(g=g, r=r, k=k, ix=ix, w=w, a=a.astype("f4"), h=h.astype("f4"), rad=rad.astype("f4").reshape(-1), col=base.reshape(-1, 3), sign=sign.astype("f4"),
+            self.parts.append(dict(g=g, r=r, k=k, ix=ix, w=w, a=a.astype("f4"), h=h.astype("f4"), rad=rad.astype("f4").reshape(-1), col=base.reshape(-1, 3), sign=sign.astype("f4"), side=((a0 - to) * 1.6 + to * 0.55).astype("f4"),
                                    t=t.astype("f4").reshape(-1), rnd=rng.random(q * m).astype("f4"), lock=np.repeat(rng.random((q, nl)), 1).reshape(q, nl)[np.arange(q)[:, None], which].reshape(-1)))
             self.n += q * m
+
+    def sink(self, me, by=0.004):
+        """The cap that closes the view between the cards goes down to the scalp: it hid the roots and showed black at the crown."""
+        n, nl = len(me.vertices), len(me.loops)
+        vi = get(me.loops, "vertex_index", nl, 1, np.int32)
+        kind, card = np.zeros(n), np.zeros(n)
+        kind[vi] = get(me.uv_layers[0].data, "uv", nl, 2)[:, 0] * 16
+        card[vi] = 1 - get(me.uv_layers["UVMap.001"].data, "uv", nl, 2)[:, 1]
+        cap = (np.abs(kind - 2) < 0.3) & ~((card > 0.01) & (card < 1.5))
+        V, N = get(me.vertices, "co", n, 3), get(me.vertices, "normal", n, 3)
+        V[cap] -= N[cap] * by
+        me.vertices.foreach_set("co", V.ravel())
 
     def drop(self, me, on):
         """Take the cards out of the mesh, keeping the shading normals of the rest."""
@@ -192,19 +212,20 @@ class Head:
         c = cat("col")
         lum = c @ np.array([0.2126, 0.7152, 0.0722])
         # melanin of the Principled Hair BSDF: black hair 0.99 and more, grey 0.1; warm colours carry more of the red kind
-        mel = np.interp(np.log10(np.maximum(lum, 1e-3)), np.log10([0.004, 0.012, 0.03, 0.08, 0.2, 0.4]), [0.9996, 0.9985, 0.990, 0.90, 0.48, 0.10])
+        mel = np.interp(np.log10(np.maximum(lum, 1e-3)), np.log10([0.004, 0.012, 0.03, 0.08, 0.2, 0.4]), [0.985, 0.955, 0.93, 0.84, 0.48, 0.10])
         red = np.clip((c[:, 0] / np.maximum(c[:, 2], 1e-4) - 1.5) * 0.06, 0, 0.4)
         at.new("melanin", "FLOAT", "CURVE").data.foreach_set("value", mel.astype("f4"))
         at.new("red", "FLOAT", "CURVE").data.foreach_set("value", red.astype("f4"))
         at.new("tone", "FLOAT_VECTOR", "CURVE").data.foreach_set("vector", c.astype("f4").ravel())
         at.new("out", "FLOAT_VECTOR", "POINT")
+        at.new("lie", "FLOAT_VECTOR", "POINT")
         self.cu, self.curves = cu, bpy.data.objects.new("hair_" + name, cu)
         bpy.context.scene.collection.objects.link(self.curves)
 
     def update(self, get_eval):
         V = self.corners(get_eval)
         mid = V.mean(0, dtype="f8").astype("f4")
-        pos, outw = [], []
+        pos, outw, lie = [], [], []
         for p in self.parts:
             L, R = V[p["g"][:, :, 0]], V[p["g"][:, :, 1]]
             c, x = (L + R) / 2, (R - L) / 2
@@ -216,12 +237,16 @@ class Head:
             S = C + X * p["a"][..., None] + N * p["h"][..., None]
             pos.append(S.reshape(-1, 3))
             o = S - mid
-            o = o / np.maximum(np.linalg.norm(o, axis=-1, keepdims=True), 1e-6) + N * 0.8
+            # a lock is round: the hairs on its flanks look sideways
+            o = o / np.maximum(np.linalg.norm(o, axis=-1, keepdims=True), 1e-6) + N * 0.8 + X / np.maximum(np.linalg.norm(X, axis=-1, keepdims=True), 1e-6) * np.clip(p["side"], -1.3, 1.3)[..., None, None]
+            d = np.gradient(S, axis=2)
+            lie.append((d / np.maximum(np.linalg.norm(d, axis=-1, keepdims=True), 1e-7)).reshape(-1, 3))
             outw.append((o / np.maximum(np.linalg.norm(o, axis=-1, keepdims=True), 1e-6)).reshape(-1, 3))
         pos = np.concatenate(pos)
         self.curves.hide_render = not np.isfinite(pos).all() or np.ptp(pos, 0).max() < 0.05  # not on stage (scaled away)
         self.cu.position_data.foreach_set("vector", pos.astype("f4").ravel())
         self.cu.attributes["out"].data.foreach_set("vector", np.concatenate(outw).astype("f4").ravel())
+        self.cu.attributes["lie"].data.foreach_set("vector", np.concatenate(lie).astype("f4").ravel())
         self.cu.update_tag()
 
 
@@ -235,16 +260,26 @@ def sky_group(tree):
 
 
 def round_normals():
-    """A strand has no side to speak of: light it from the sky by where it sits on the head. Once, after look_lights."""
+    """A strand has no side to speak of: light it from the sky by where it sits on the head. look_lights adds its nodes to
+    the group after look_people has run, so this looks again at every frame and changes only what is new."""
     g = bpy.data.node_groups.get("Ember3dHemi_hair")
-    if g is None or g.get("round"):
+    if g is None:
         return
-    g["round"] = 1
-    a = g.nodes.new("ShaderNodeAttribute")
-    a.attribute_name = "out"
-    for n in [n for n in g.nodes if n.type == "NEW_GEOMETRY"]:
-        for l in list(n.outputs["Normal"].links):
-            g.links.new(a.outputs["Vector"], l.to_socket)
+    todo = [l for n in g.nodes if n.type == "NEW_GEOMETRY" for l in n.outputs["Normal"].links]
+    if todo:
+        a = g.nodes.get("strand_out") or g.nodes.new("ShaderNodeAttribute")
+        a.name = a.attribute_name = "strand_out"
+        a.attribute_name = "out"
+        for sock in [l.to_socket for l in todo]:
+            g.links.new(a.outputs["Vector"], sock)
+    # look_lights shuts the sky out of corners by ambient occlusion. Among strands every point is a corner: that made the
+    # hair a black cap. Keep only what the umbrella and the shoulders take away.
+    for n in [n for n in g.nodes if n.type == "AMBIENT_OCCLUSION"]:
+        for l in n.outputs["AO"].links:
+            p = l.to_node
+            if p.type == "MATH" and p.operation == "POWER" and not p.get("soft"):
+                p["soft"] = 1
+                p.inputs[1].default_value *= AO
 
 
 def material(people, wet):
@@ -278,7 +313,7 @@ def material(people, wet):
     link(attr("red").outputs["Fac"], hair.inputs["Melanin Redness"])
     odd, lock, along = attr("odd").outputs["Fac"], attr("lock").outputs["Fac"], attr("along").outputs["Fac"]
     link(odd, hair.inputs["Random"])
-    rough = 0.17 if wet else 0.30
+    rough = 0.20 if wet else 0.34
     for k, v in (("Roughness", rough), ("Radial Roughness", 0.32 if wet else 0.45), ("Random Color", 0.12), ("Random Roughness", 0.25), ("Coat", 0.35 if wet else 0.05), ("IOR", 1.55), ("Offset", math.radians(2.5))):
         if k in hair.inputs:
             hair.inputs[k].default_value = v
@@ -293,13 +328,31 @@ def material(people, wet):
         if i.name in g.inputs and not i.is_linked and hasattr(i, "default_value"):
             g.inputs[i.name].default_value = i.default_value
     # locks and single hairs take the sky differently; it does not get down to the roots
-    k = math_("MULTIPLY", math_("MULTIPLY_ADD", odd, 0.7, 0.45), math_("MULTIPLY_ADD", lock, 0.9, 0.35))
-    k = math_("MULTIPLY", k, math_("MULTIPLY_ADD", math_("POWER", along, 0.7), 0.75, 0.25))
-    s = N("ShaderNodeVectorMath")
-    s.operation = "SCALE"
-    link(attr("tone").outputs["Vector"], s.inputs[0])
-    link(k, s.inputs["Scale"])
-    link(s.outputs[0], g.inputs["Base Color"])
+    def vec(op, *args, out=0):
+        x = N("ShaderNodeVectorMath")
+        x.operation = op
+        for i, v in enumerate(args):
+            sock = x.inputs["Scale"] if op == "SCALE" and i else x.inputs[i]
+            if hasattr(v, "is_output"):
+                link(v, sock)
+            else:
+                sock.default_value = v
+        return x.outputs[out]
+    k = math_("MULTIPLY", math_("MULTIPLY_ADD", odd, 0.8, 0.6), math_("MULTIPLY_ADD", lock, 1.0, 0.5))
+    k = math_("MULTIPLY", k, math_("MULTIPLY_ADD", math_("POWER", along, 0.7), 0.60, 0.45))
+    body = vec("SCALE", attr("tone").outputs["Vector"], math_("MULTIPLY", k, 2.6))
+    # the glancing half of the same sky light (Kajiya and Kay): a cool band where the strand lies across the half vector
+    geo = N("ShaderNodeNewGeometry")
+    sheen = None
+    for sky, power, amount in (((0.0, 0.0, 1.0), 26.0 if wet else 14.0, 0.32 if wet else 0.24), ((0.0, 0.0, 1.0), 3.0, 0.036)):
+        half = vec("NORMALIZE", vec("ADD", geo.outputs["Incoming"], vec("ADD", sky, vec("SCALE", attr("out").outputs["Vector"], 0.9))))
+        th = vec("DOT_PRODUCT", half, attr("lie").outputs["Vector"], out=1)
+        th = math_("ADD", th, math_("MULTIPLY_ADD", lock, 0.30, -0.15))  # scales tilt a little differently from lock to lock
+        one = math_("POWER", math_("MAXIMUM", math_("SUBTRACT", 1.0, math_("MULTIPLY", th, th)), 0.0), power)
+        one = math_("MULTIPLY", math_("MULTIPLY", one, amount), math_("MULTIPLY_ADD", odd, 1.2, 0.4))
+        sheen = one if sheen is None else math_("ADD", sheen, one)
+    sheen = math_("MULTIPLY", sheen, math_("MULTIPLY_ADD", lock, 1.3, 0.35))
+    link(vec("ADD", body, vec("SCALE", (0.66, 0.92, 1.12), sheen)), g.inputs["Base Color"])
     if "Metallic" in g.inputs:
         g.inputs["Metallic"].default_value = 0
     add = N("ShaderNodeAddShader")
