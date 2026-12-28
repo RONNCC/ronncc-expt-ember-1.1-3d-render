@@ -140,9 +140,9 @@ function wetPatch(mat, wet, walkTone = 1.6, stone = false) {
   vec3 gA = texture2D(uGroundMacro, vGroundXZ / 21.0).rgb;
   vec3 gB = texture2D(uGroundMacro, vGroundXZ.yx / 6.7 + 0.37).rgb;
 ${WALKING ? `  vec2 gPool = puddle(vGroundXZ, ${wet[0].toFixed(3)}); float gWater = gPool.x;` : `  float gWater = smoothstep(${(wet[0] - wet[1]).toFixed(3)}, ${(wet[0] + wet[1]).toFixed(3)}, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * ${wet[2].toFixed(2)};`}
-  diffuseColor.rgb *= ${WALKING ? '(0.80 + 0.36 * gB.g) * (0.86 + 0.24 * gA.g) * mix(0.84, 0.50, gPool.y) * (1.0 - 0.45 * gWater)' : '(0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater)'} * ${(WALKING ? walkTone : 1.6).toFixed(2)};${WALKING && stone ? ' diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.88, 0.74, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55));' : ''}`) // 1.6: the tiles average about 0.6
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b)' + (WALKING ? ' * mix(1.25, 0.9, gPool.y), 0.06' : ', 0.05') + ', gWater);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * gWater));');
+  diffuseColor.rgb *= ${WALKING ? '(0.80 + 0.36 * gB.g) * (0.86 + 0.24 * gA.g) * mix(0.82, 0.70, gPool.y) * (1.0 - 0.12 * gWater)' : '(0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater)'} * ${(WALKING ? walkTone : 1.6).toFixed(2)};${WALKING && stone ? ' diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.88, 0.74, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55));' : ''}`) // 1.6: the tiles average about 0.6
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b)' + (WALKING ? ' * mix(1.2, 1.0, gPool.y), 0.32' : ', 0.05') + ', gWater);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, ' + (WALKING ? '0.80' : '0.94') + ' * gWater));');
   };
   mat.customProgramCacheKey = () => `ground:${wet}${WALKING ? `:${walkTone}:${stone}` : ''}`;
 }
@@ -184,7 +184,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const decal = { transparent: true, depthWrite: false, vertexColors: true, ...flat };
   const M = {
     asphalt: std('asphalt', 0x4a545e, { roughness: 0.6 }),
-    patch: std('asphalt.patch', 0x3a4249, { roughness: 0.6, ...flat }),
+    patch: std('asphalt.patch', WALKING ? 0x424b53 : 0x3a4249, { roughness: 0.6, ...flat }),
     tar: std('asphalt.tar', WALKING ? 0x23282c : 0x14171a, { roughness: WALKING ? 0.4 : 0.22, ...flat, polygonOffsetFactor: -5 }),
     gutter: std('gutter', 0x6a6e6c, { roughness: 0.6, ...flat }),
     sidewalk: std('sidewalk', 0x8d908b), plaza: std('plaza', 0x978d7e),
@@ -361,7 +361,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
       const p = walk(-1.8, 0, 0, 3.6), q = p[Math.floor(p.length * (0.35 + 0.3 * r()))];
       ribbon(m, p, 0.036); ribbon(m, walk(q[0], q[1], 0.9, 1.1), 0.028); return m;
     };
-    [[17.4, 27.4, 0.2], [20.6, 31.4, 0.5], [25.4, 28.4, 1.3], [28.8, 30.4, 0], [0, 28.8, 0.3], [6.6, 28.4, 1.2], [21.4, 35.7, 0.1], [31, 35.4, -1.3], [-7, 35, 0], [48, 28.4, 0.2], [51.4, 32.2, 1.3], [-19, 30, 0.1], [13.4, 34.1, 0.3], [1.6, 34.9, 0.6], [9, 59, 0.2], [22, 64, 0.1]]
+    [[17.4, 27.4, 0.2], [20.6, 31.4, 0.5], [25.4, 28.4, 1.3], [28.8, 30.4, 0], [0, 28.8, 0.3], [6.6, 28.4, 1.2], [21.4, 35.7, 0.1], [31, 35.4, -1.3], [-7, 35, 0], [48, 28.4, 0.2], [51.4, 32.2, 1.3], [-19, 30, 0.1], [-12.4, 34.1, 0.3], [1.6, 34.9, 0.6], [9, 59, 0.2], [22, 64, 0.1]]
       .forEach(([x, z, a], i) => many(`tarCrack${i % 3}`, 'tar', crack, mtx(x, 0.0032, z, -a + (r() < 0.5 ? Math.PI : 0), 0.8 + r() * 0.5, 1, 0.8 + r() * 0.6)));
     // yellow no-stopping lines along the main road
     for (const z of [26.47, 26.62, 37.53, 37.38]) for (const [a, b] of [[-70, 8.4], [19.6, 33.8], [42.2, 56.5], [71.5, 110]]) api.paint('paintYellow', (a + b) / 2, z, b - a, 0.075);

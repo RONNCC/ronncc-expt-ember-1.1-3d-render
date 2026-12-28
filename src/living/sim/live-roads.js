@@ -12,7 +12,7 @@ export function liveLanes(lanes) {
   loop.push([68.1, 0, -9.4], [67, 0, -7]);
   const points = [...up.points.slice(0, -1), ...loop, ...down.points.slice(1)];
   return lanes.filter((l) => l !== up && l !== down).map(calm).concat({ ...calm(up), points,
-    slow: [[56, 62, 22, 28, 5], [58, 71, -20, -8, 3.4], [66, 73, 23, 28, 5], [58, 70, -8, 22, 7]] }); // [x0, x1, z0, z1, m/s]
+    slow: [[56, 62, 22, 28, 5], [58, 71, -20, -8, 3.4], [66, 73, 23, 28, 5], [58, 70, -8, 22, 7], ...(down.slow ?? [])] }); // [x0, x1, z0, z1, m/s]
 }
 
 const AHEAD = 30, LOOK_ON = 1.6; // m a driver watches; s a person's walk is thought ahead

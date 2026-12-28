@@ -1,6 +1,9 @@
 // Signals: fixed-time phase cycling of district.signals. Pure function of sim.t so the
 // tape and any seek are deterministic. Exposes sim.signals[id] = {state, phase, tIn, cycle}.
 
+import { WALKING } from '../district/walking.js';
+import { createWalkSignals } from './signals-walk.js';
+
 export const STATES = ['walk', 'dont', 'carGo', 'carStop'];
 
 // Cars may proceed only in 'carGo'. A cycle without car states is a plain ped light:
@@ -50,6 +53,7 @@ export function createSystem() {
 
 // View: pole with a car head (red/amber/green) and a ped head (red man / green man).
 export function createView(THREE, district, meta) {
+  if (WALKING) return createWalkSignals(THREE, district, meta, { STATES, carGreen });
   const group = new THREE.Group(); group.name = 'living.signals';
   const lamp = (c) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: 0 });
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.6, metalness: 0.5 });
