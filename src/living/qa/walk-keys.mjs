@@ -25,6 +25,12 @@ for (const [k, area] of [['3', 'The harbour front'], ['6', 'The tram street'], [
   await page.keyboard.press(k); await wait(2500); const s = await state(); want(s.area === area, `${k} jumps to ${area} (${s.area})`);
 }
 want((await state()).t > a.t, 'time goes on');
+const sound = () => page.evaluate(() => ({ state: window.__sound.state, on: window.__sound.on, awake: window.__sound.awake, loaded: window.__sound.loaded, broken: window.__sound.broken, buttons: document.querySelectorAll('button[data-sound]').length, pressed: document.querySelector('#fly button[data-sound]')?.getAttribute('aria-pressed') }));
+let n = await sound(); want(n.buttons === 2 && n.state === 'none' && !n.on, `a Sound button on the start card and in the bar, nothing made yet (${JSON.stringify(n)})`);
+await page.keyboard.press('m'); for (let i = 0; i < 200 && !(n = await sound()).loaded; i++) await wait(500);
+want(n.on && n.awake && !n.broken && n.loaded && n.state === 'running' && n.pressed === 'true', `M switches the sound on (${JSON.stringify(n)})`);
+const heard = await page.evaluate(() => window.__sound.ear.slots.filter((s) => s.gain > 0.01).map((s) => s.kind)); want(heard.includes('rain'), `the rain is heard (${heard.join(' ')})`);
+await page.evaluate(() => document.querySelector('#fly button[data-sound]').click()); await wait(3000); n = await sound(); want(!n.on && n.state === 'suspended', `the button switches it off (${n.state})`);
 await page.screenshot({ path: path.join(out, 'market.jpg'), type: 'jpeg', quality: 85 });
 const ms = await page.evaluate(() => { // processor time of one frame without the picture itself (SwiftShader's drawing says nothing about a real card)
   const r = window.__renderer, draw = r.render; let n = 0; r.render = () => { n++; }; let t = window.__reader.t; const t0 = performance.now();
