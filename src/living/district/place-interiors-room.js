@@ -99,7 +99,7 @@ export function buildRoom(K, S, R) {
   kitchen(K, S, R, HX, HY);
   // ---- mirror frame, clock, picture, calendar, cold cabinet and plant in the corner
   const M = MIRROR; for (const y of [M.y0 - 0.03, M.y1 + 0.03]) K.box(WOOD, W - 0.13, y, (M.z0 + M.z1) / 2, 0.05, 0.06, M.z1 - M.z0 + 0.12, { m: 'gloss' }); for (const z of [M.z0 - 0.03, M.z1 + 0.03]) K.box(WOOD, W - 0.13, (M.y0 + M.y1) / 2, z, 0.05, M.y1 - M.y0 + 0.12, 0.06, { m: 'gloss' });
-  K.picture(K.cell('ir-clock', 128, 128, (c, w) => { c.fillStyle = '#5a3a20'; c.fillRect(0, 0, w, w); c.fillStyle = '#f0e8d0'; c.beginPath(); c.arc(64, 64, 55, 0, 7); c.fill(); c.fillStyle = c.strokeStyle = '#1c1a16'; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(64 + Math.cos(a) * 45, 64 + Math.sin(a) * 45, k % 3 ? 2.5 : 5, 0, 7); c.fill(); } c.lineCap = 'round'; c.lineWidth = 6; c.beginPath(); c.moveTo(64, 64); c.lineTo(45, 45); c.stroke(); c.lineWidth = 4; c.beginPath(); c.moveTo(64, 64); c.lineTo(64, 24); c.stroke(); }), W - 0.13, 2.68, 3.68, 0.36, 0.36, { ry: -Math.PI / 2, glow: 0.12 });
+  K.picture(K.cell('ir-clock', 128, 128, (c, w) => { c.fillStyle = '#5a3a20'; c.fillRect(0, 0, w, w); c.fillStyle = '#f0e8d0'; c.beginPath(); c.arc(64, 64, 55, 0, 7); c.fill(); c.fillStyle = c.strokeStyle = '#1c1a16'; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.arc(64 + Math.cos(a) * 45, 64 + Math.sin(a) * 45, k % 3 ? 2.5 : 5, 0, 7); c.fill(); } c.lineCap = 'round'; c.lineWidth = 6; c.beginPath(); c.moveTo(64, 64); c.lineTo(45, 45); c.stroke(); c.lineWidth = 4; c.beginPath(); c.moveTo(64, 64); c.lineTo(64, 24); c.stroke(); }), W - 0.148, 2.68, 3.68, 0.36, 0.36, { ry: -Math.PI / 2, glow: 0.12 });
   K.box(0x4a2e18, W - 0.13, 2.68, 3.68, 0.03, 0.42, 0.42);
   K.box(0x4a2e18, W - 0.14, 2.3, 1.0, 0.03, 0.62, 0.9); K.picture(K.cell('ir-hills', 220, 144, (c, w, h) => { // harbour hills at dusk, framed
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#4f7f8a'); g.addColorStop(0.6, '#e6c48c'); g.addColorStop(1, '#c89a68'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (const [col, b, a, f] of [['#5a7a78', 78, 16, 0.03], ['#35564f', 96, 14, 0.05]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 4) c.lineTo(x, b - Math.sin(x * f + b) * a - Math.sin(x * f * 2.3) * a * 0.4); c.lineTo(w, h); c.fill(); } c.fillStyle = '#6d8f8c'; c.fillRect(0, 112, w, 32); c.fillStyle = '#7a3a22'; c.beginPath(); c.moveTo(150, 118); c.lineTo(156, 74); c.lineTo(180, 116); c.fill(); c.fillRect(140, 118, 46, 6); }), W - 0.158, 2.3, 1.0, 0.82, 0.54, { ry: -Math.PI / 2, glow: 0.08 });
@@ -191,7 +191,8 @@ export function createMirror(THREE, R) {
           float s = t == f.x ? p.z : p.x; bool south = t == f.z && r.z > 0.0;
           vec3 wall = p.y > 1.25 ? vec3(0.48, 0.37, 0.21) : vec3(0.24, 0.24, 0.15);
           float win = south ? 0.0 : step(0.8, p.y) * step(p.y, 2.55) * step(0.06, abs(fract(s / 0.93) - 0.5) * -1.0 + 0.5);
-          vec3 night = vec3(0.015, 0.035, 0.04) + vec3(0.30, 0.17, 0.06) * smoothstep(0.75, 1.0, h1(floor(s * 2.3))) * smoothstep(1.9, 1.2, p.y);
+          if (!south && p.y > 0.8 && p.y < 2.6) wall = vec3(0.04, 0.11, 0.08);
+          vec3 night = vec3(0.012, 0.019, 0.022) + vec3(0.30, 0.17, 0.06) * smoothstep(0.75, 1.0, h1(floor(s * 2.3))) * smoothstep(1.9, 1.2, p.y);
           c = mix(wall, night, win);
           if (south) { float n = h1(floor(s / 0.375)); if (p.y > 2.0 && p.y < 2.9 && s < 4.8) c = mix(vec3(0.40, 0.29, 0.14), vec3(0.06, 0.13, 0.09), step(0.6, n)) * step(0.14, fract(s / 0.375)); else if (p.y > 1.3 && p.y < 2.0 && s < 4.3) c = vec3(0.24, 0.13, 0.06) * (0.6 + h1(floor(s / 0.13) + floor(p.y / 0.32) * 7.0)); }
         }
@@ -199,7 +200,7 @@ export function createMirror(THREE, R) {
         for (int i = 0; i < 9; i++) { float e = float(i); vec3 o = lo + vec3(1.3 + mod(e * 2.37, 5.2), 1.12, e < 5.0 ? 0.75 : 3.5); float d = dot(o - vP, r); if (d < 0.5) continue; vec3 w = vP + r * d - o; float head = smoothstep(0.13, 0.10, length(w - vec3(0.0, 0.13, 0.0))), body = smoothstep(0.03, 0.0, length(vec2(w.x + w.z, max(0.0, w.y + 0.0)) ) - 0.2) * step(w.y, 0.0); vec3 coat = mix(vec3(0.05, 0.08, 0.09), vec3(0.16, 0.12, 0.08), h1(e)); c = mix(c, coat, max(body, 0.0)); c = mix(c, w.y > 0.17 ? vec3(0.02) : vec3(0.32, 0.18, 0.1), head); }
         for (int i = 0; i < ${GLOBES.length}; i++) { vec3 o = globes[i] - vP; float d = dot(o, r); if (d > 0.0) { float e = length(o - r * d); c += vec3(1.9, 1.35, 0.72) * smoothstep(0.135, 0.12, e) + vec3(0.5, 0.3, 0.12) * exp(-e * e * 22.0) * 0.5; } }
         vec2 u = min(vU, 1.0 - vU) * vec2(${sz.toFixed(3)}, ${sy.toFixed(3)}); float ed = min(u.x, u.y);
-        c = c * vec3(0.66, 0.71, 0.67) + vec3(0.07, 0.075, 0.065) * smoothstep(0.016, 0.012, ed) * smoothstep(0.003, 0.006, ed); c *= smoothstep(0.0015, 0.004, ed);
+        c = c * vec3(0.76, 0.72, 0.60) + vec3(0.07, 0.07, 0.055) * smoothstep(0.016, 0.012, ed) * smoothstep(0.003, 0.006, ed); c *= smoothstep(0.0015, 0.004, ed);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
