@@ -1,0 +1,10 @@
+{
+  "name": "look_vehicles_tail",
+  "like": "street",
+  "t0": 9.5,
+  "t1": 9.833333333333334,
+  "fps": 30,
+  "res": [1280, 640],
+  "interp": "linear",
+  "keys": [{"t": 9.5, "pos": [28.6, 1.5, 31.2], "target": [24.6, 0.78, 33.9], "fov": 38}]
+}
