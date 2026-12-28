@@ -14,7 +14,7 @@ export const FAR = { wall: 1, roof: 2, ground: 3, hill: 4 };
 export const FAR_HEAD = `
   float fh(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 43.7); }
   float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + 1.0), f.x), f.y); }
-  vec3 farRoom(vec2 id, float seed) { float t = fh(id + seed * 7.7 + 3.1); return t < 0.42 ? vec3(1.0, 0.66, 0.34) : t < 0.62 ? vec3(1.0, 0.45, 0.17) : t < 0.9 ? vec3(0.86, 0.94, 0.88) : vec3(0.42, 0.85, 0.8); }
+  vec3 farRoom(vec2 id, float seed) { float t = fh(id + seed * 7.7 + 3.1); return t < 0.1 ? vec3(1.0, 0.66, 0.34) : t < 0.17 ? vec3(1.0, 0.45, 0.17) : t < 0.6 ? vec3(0.62, 0.82, 0.84) : t < 0.92 ? vec3(0.76, 0.92, 0.88) : vec3(0.42, 0.85, 0.8); }
   vec3 farPanes(vec2 uv, float seed, float lit, vec2 pane, float soft) { // one room to a cell
     vec2 id = floor(uv), f = fract(uv); float on = step(fh(id + seed), lit * (0.45 + 1.1 * fh(vec2(id.y, seed + 2.0)))), g = 0.2 + 0.8 * pow(fh(id * 1.7 + seed + 9.0), 2.0);
     vec2 e = smoothstep(pane - soft, pane + soft, f) * (1.0 - smoothstep(1.0 - pane - soft, 1.0 - pane + soft, f)); return farRoom(id, seed) * on * g * e.x * e.y; }
@@ -27,18 +27,22 @@ export const FAR_HEAD = `
     if (W.w < 1.5) {
       float seed = floor(W.z), lit = fract(W.z); vec2 uv = W.xy / vec2(2.9, 3.05), fw = max(fwidth(uv), vec2(1e-4));
       float l = max(0.0, log2(max(fw.x, fw.y) * 1.7)), k = floor(l), s = exp2(k), soft = clamp(max(fw.x, fw.y) / s * 0.7, 0.02, 0.3);
-      vec3 rooms = mix(farPanes(uv / s, seed, lit, vec2(0.2, 0.26), soft), farPanes(uv / (s * 2.0), seed, lit, vec2(0.2, 0.26), soft), l - k);
+      vec3 rooms = (1.0 - (1.0 - smoothstep(0.0, 1.0, l)) * step(abs(fract(uv.x) - 0.5), 0.03)) * mix(farPanes(uv / s, seed, lit, vec2(0.2, 0.26), soft), farPanes(uv / (s * 2.0), seed, lit, vec2(0.2, 0.26), soft), l - k);
       float shop = exp(-max(W.y, 0.0) / 3.2), lamp = exp(-max(W.y, 0.0) / 7.0);
       c *= 0.55 + 0.45 * fn(W.xy * vec2(0.5, 0.12) + seed); c *= 0.75 + 0.25 * step(0.1, fract(W.y / 3.05));
-      c += C * vec3(1.9, 1.25, 0.7) * lamp + rooms * 0.55 * step(3.0, W.y);
+      c += C * vec3(1.9, 1.25, 0.7) * lamp;
+      { vec2 f = fract(uv), e = smoothstep(vec2(0.17, 0.23), vec2(0.2, 0.26), f) * (1.0 - smoothstep(vec2(0.8, 0.74), vec2(0.83, 0.77), f)); c = mix(c, vec3(0.006, 0.009, 0.011), 0.85 * e.x * e.y * (1.0 - smoothstep(0.3, 1.8, l)) * step(3.0, W.y)); } // the dark panes, near enough to tell
+      c += rooms * 0.55 * step(3.0, W.y);
       c += farRoom(floor(vec2(W.x / 5.0, 1.0)), seed) * step(0.35, fh(vec2(floor(W.x / 5.0), seed))) * shop * 0.15;
+      { vec2 q = vec2(fract(W.x / 5.0), W.y); float near = 1.0 - smoothstep(0.3, 2.0, l), in_ = smoothstep(0.07, 0.09, q.x) * (1.0 - smoothstep(0.91, 0.93, q.x)) * smoothstep(0.4, 0.5, q.y) * (1.0 - smoothstep(2.5, 2.6, q.y)); vec2 id = vec2(floor(W.x / 5.0), seed); c = mix(c, step(0.35, fh(id)) * farRoom(id, 5.0) * (0.12 + 0.1 * q.y) + 0.004, 0.9 * in_ * near); } // shop fronts, open or shuttered
     } else if (W.w < 2.5) { float w = fn(P.xz * 0.22); c *= 0.6 + 0.6 * fn(P.xz * 0.9); c = mix(c, vec3(0.03, 0.043, 0.055), 0.5 * smoothstep(0.55, 0.75, w)); // wet decks
     } else if (W.w < 3.5) { float g = farStreet(P.xz) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); c += vec3(0.21, 0.125, 0.06) * g * (0.35 + 1.3 * fn(P.xz * 0.05));
     } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); vec2 g = fract(P.xz / 9.0) - 0.5; c += vec3(0.5, 0.3, 0.14) * 0.9 * step(0.972, e) * smoothstep(0.22, 0.04, length(g)) * (1.0 - smoothstep(60.0, 130.0, P.y)); }
     // haze: thin over the roofs, thick low down, and a faint warmth where the street lamps are
     float low = exp(-max(P.y, 0.0) / 45.0), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low);
     vec3 air = mix(vec3(0.044, 0.060, 0.072), vec3(0.054, 0.068, 0.078), low) + vec3(0.012, 0.006, 0.001) * low;
-    return mix(c, air, 1.0 - exp(-tau)); }`;
+    float wet = pow(D / 95.0, 1.5) * exp(-max(P.y, 0.0) / 9.0) * (1.0 - smoothstep(4.0, 10.0, E.y)) * smoothstep(0.0, 20.0, P.z); // the rain in the streets, for eyes down there (mist.js)
+    return mix(mix(c, air, 1.0 - exp(-tau)), vec3(0.040, 0.054, 0.063), 1.0 - exp(-wet)); }`;
 
 export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.far'; const rng = rng32(seed + 31);
