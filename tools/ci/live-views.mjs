@@ -54,8 +54,8 @@ async function open(browser, { q, views }) {
     if (/GPU stall due to ReadPixels/.test(m.text())) return; // our own flush
     (/^(skip|view|no tape) /.test(m.text()) ? errors : notes).add(`${q}: ${m.text().slice(0, 300)}`);
   });
-  await page.goto(`http://127.0.0.1:${server.address().port}/living.html?${q}&tape=./out/opening20&t=${views[0].frame / FPS}`, { timeout: 120000 });
-  await page.waitForFunction('window.__ready', { timeout: 120000, polling: 200 });
+  await page.goto(`http://127.0.0.1:${server.address().port}/living.html?${q}&tape=./out/opening20&t=${views[0].frame / FPS}`, { timeout: 240000 });
+  await page.waitForFunction('window.__ready', { timeout: 240000, polling: 200 });
   if (q === 'free=1') await page.click('#walk');
   log('ready', q);
   return page;

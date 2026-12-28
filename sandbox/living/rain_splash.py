@@ -1,6 +1,6 @@
 """Rain landing, in Blender: the impacts of src/living/actors/rain-splash.js (same cells, same hash, same numbers from
-cfg["rain"]["splash"]), so a ring or a splash is where the live view has it. Rings bend the normal of the ground itself, so whatever it mirrors
-breaks up in them; the glint of the street lamps, which are far dimmer in the scene than in a street, is added on top.
+cfg["rain"]["splash"]), so a ring or a splash is where the live view has it. Rings bend the surface of the standing water (wet_ground.py), so they
+show only where it mirrors something.
 Spray is camera-facing quads lit by the light map of the ground.
 """
 import base64
@@ -10,9 +10,8 @@ import re
 import bpy
 import numpy as np
 import rain
-import setup_scene
+import wet_ground
 
-GROUND = ("asphalt", "sidewalk", "plaza", "kerb", "zebra", "paint", "trackBed")
 G, TEX = 9.81, 2048
 U32 = 0xFFFFFFFF
 
@@ -92,6 +91,18 @@ class Moving:
             if abs(m.determinant()) > 1e-6:
                 self.top.append((m.translation.x, -m.translation.y))
 
+    def bright(self, P):
+        """The nearest umbrella of a strong colour within reach, as (centre, colour): it tints the light on the water under it."""
+        best = None
+        for o in self.tops:
+            m, mat = rain.world(o), o.material_slots[0].material
+            p = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if mat and mat.use_nodes else None
+            c = np.array(p.inputs["Base Color"].default_value[:3]) if p else np.zeros(3)
+            d = math.hypot(m.translation.x - P[0], -m.translation.y - P[2])
+            if c.max() > 0.2 and c.min() < 0.25 * c.max() and d < 8 and (best is None or d < best[0]):
+                best = d, (m.translation.x, m.translation.z, -m.translation.y), c / c.max()
+        return best and best[1:]
+
     def open(self, x, z):
         ok = np.ones(len(x), bool)
         for cx, cz, dx, dz, ln, wd in self.car:
@@ -120,67 +131,7 @@ class Moving:
         return e
 
 
-# ---------- rings: a slope map of the water film, laid over the ground materials ----------
-
-def ripple_nodes(img, glint):
-    """Tilt the normal of the ground materials by the slope map. Returns the nodes that say where it lies."""
-    place = []
-    for mat in bpy.data.materials:
-        if mat.name.split(".")[0].split("_c")[0] not in GROUND or not mat.use_nodes:
-            continue
-        nt = mat.node_tree
-        p = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
-        if not p:
-            continue
-
-        def vec(op, a, b=None):
-            n = nt.nodes.new("ShaderNodeVectorMath")
-            n.operation = op
-            for sock, v in zip(n.inputs, (a, b)):
-                if v is not None and hasattr(v, "is_output"):
-                    nt.links.new(v, sock)
-                elif v is not None:
-                    sock.default_value = v
-            return n
-        geo = nt.nodes.new("ShaderNodeNewGeometry")
-        off = vec("SUBTRACT", geo.outputs["Position"], (0, 0, 0))
-        scl = vec("MULTIPLY", off.outputs[0], (1, 1, 0))
-        tex = nt.nodes.new("ShaderNodeTexImage")
-        tex.image, tex.extension, tex.interpolation = img, "CLIP", "Linear"
-        nt.links.new(scl.outputs[0], tex.inputs["Vector"])
-        up = nt.nodes.new("ShaderNodeSeparateXYZ")
-        nt.links.new(geo.outputs["Normal"], up.inputs[0])
-        flat = nt.nodes.new("ShaderNodeMath")
-        flat.operation = "GREATER_THAN"
-        flat.inputs[1].default_value = 0.9
-        nt.links.new(up.outputs[2], flat.inputs[0])
-        sl = nt.nodes.new("ShaderNodeVectorMath")
-        sl.operation = "SCALE"
-        nt.links.new(tex.outputs["Color"], sl.inputs[0])
-        nt.links.new(flat.outputs[0], sl.inputs["Scale"])
-        n0 = p.inputs["Normal"].links[0].from_socket if p.inputs["Normal"].links else geo.outputs["Normal"]
-        tilt = vec("MULTIPLY", sl.outputs[0], (1, 1, 0))
-        nrm = vec("NORMALIZE", vec("ADD", n0, tilt.outputs[0]).outputs[0])
-        nt.links.new(nrm.outputs[0], p.inputs["Normal"])
-        if not p.inputs["Coat Weight"].links:  # the ring itself is clear water, whatever the road under it is like
-            blue = nt.nodes.new("ShaderNodeSeparateXYZ")
-            nt.links.new(sl.outputs[0], blue.inputs[0])
-            nt.links.new(blue.outputs[2], p.inputs["Coat Weight"])
-            p.inputs["Coat Roughness"].default_value, p.inputs["Coat IOR"].default_value = 0.04, 1.33
-            nt.links.new(nrm.outputs[0], p.inputs["Coat Normal"])
-        out, lk = setup_scene.surface_link(mat)
-        if lk:
-            g, em, add = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeAddShader")
-            g.image, g.extension = glint, "CLIP"
-            nt.links.new(scl.outputs[0], g.inputs["Vector"])
-            nt.links.new(g.outputs["Color"], em.inputs["Color"])
-            nt.links.new(flat.outputs[0], em.inputs["Strength"])
-            nt.links.new(lk.from_socket, add.inputs[0])
-            nt.links.new(em.outputs[0], add.inputs[1])
-            nt.links.new(add.outputs[0], out.inputs["Surface"])
-        place.append((off, scl))
-    return place
-
+# ---------- rings: a slope map of the water film; wet_ground.py bends its mirror image by it ----------
 
 def slope_map(x, z, R, amp):
     """Double rings at (x, z), radius R -> per texel slope x, slope y (Blender axes) and water 0..1; then x0, y0, size (m)."""
@@ -215,30 +166,6 @@ def slope_map(x, z, R, amp):
                 out[:, c] += np.bincount(at, d.ravel()[ok], TEX * TEX).astype(np.float32)
     np.minimum(out[:, 2], 1, out=out[:, 2])
     return out, x0, y0, size
-
-
-def glints(sl, x0, y0, size, P, lamps, sky, lit):
-    """rain-splash.js RING_FS: the mirror image of lamps and sky in the ring minus that in calm water, plus
-    the even light its crest gathers; rgb per texel."""
-    out = np.zeros((TEX * TEX, 3), np.float32)
-    at = np.nonzero(sl[:, 2] > 0.02)[0]
-    W = np.stack([(at % TEX + 0.5) * size / TEX + x0, np.full(len(at), 0.08), -((at // TEX + 0.5) * size / TEX + y0)], 1)
-    V = P - W
-    V /= np.linalg.norm(V, axis=1)[:, None]
-
-    def water(N):
-        c = np.einsum("ij,ij->i", N, V)
-        R = 2 * c[:, None] * N - V
-        rgb = sky * (0.5 + 1.5 * np.exp(-6 * np.maximum(R[:, 1], 0)))[:, None]
-        for lamp in lamps:
-            L = lamp[:3] - W
-            d = np.einsum("ij,ij->i", L, L)
-            rgb = rgb + (10 / d * np.maximum(0, np.einsum("ij,ij->i", R, L) / np.sqrt(d)) ** 60)[:, None] * lamp[3:]
-        return rgb * (0.02 + 0.98 * (1 - np.maximum(c, 0)) ** 5)[:, None]
-    N = np.stack([sl[at, 0], np.ones(len(at)), -sl[at, 1]], 1)
-    N /= np.linalg.norm(N, axis=1)[:, None]
-    out[at] = np.maximum(0, water(N) - water(np.array([[0.0, 1.0, 0.0]]).repeat(len(at), 0))) + lit(W[:, 0], W[:, 2]) * sl[at, 2:] * 0.06
-    return out
 
 
 # ---------- spray ----------
@@ -348,14 +275,12 @@ def setup(scene, cfg):
     side, top = crown()
     crowns = Quads(scene, "rain.crown", crown_strength)
     slopes = bpy.data.images.new("rain.ripples", TEX, TEX, float_buffer=True, is_data=True)
-    glint = bpy.data.images.new("rain.glints", TEX, TEX, float_buffer=True, is_data=True)
-    lamps = np.array(S["lamps"]).reshape(-1, 6)
-    place = []
+    water = None
     cam = scene.camera
 
     def update(frame):
-        if not place:  # not in setup: whatever else shapes the ground's normal is in place by now
-            place.extend(ripple_nodes(slopes, glint) or [None])
+        nonlocal water
+        water = water or wet_ground.setup(cfg, slopes)  # not in setup: whatever else shapes the ground is in place by now
         t = frame / cfg["fps"]
         fall, wet = rain.weather(cfg, frame)[:2]
         moving.update(S)
@@ -473,21 +398,16 @@ def setup(scene, cfg):
              0.005 / layer * fall * np.minimum(1, (S["end"] - d) / 15) * (0.5 + h), lit(x, z))
         for o in moving.tops:
             canopy(int(o.name[14:]), np.array(rain.world(o)))
-        nr = len(rings[0]) if rings else 0
+        nr, where = len(rings[0]) if rings else 0, None
         if nr:
             sl, x0, y0, size = slope_map(*rings)
             px = np.zeros((TEX * TEX, 4), np.float32)
             px[:, :3] = sl
             slopes.pixels.foreach_set(px.ravel())
             slopes.update()
-            a = P + F * [5, 0, 5]  # the lamps that matter most to the ground ahead
-            near = np.argsort(-lamps[:, 3:].sum(1) / ((lamps[:, 0] - a[0]) ** 2 + lamps[:, 1] ** 2 + (lamps[:, 2] - a[2]) ** 2 + 1))[:12]
-            image("rain.glints", glints(sl, x0, y0, size, P, lamps[near], np.array(S["ambient"]) / math.pi, lit).reshape(TEX, TEX, 3) * wet)
-            for n in place:
-                if n:
-                    n[0].inputs[1].default_value = (x0, y0, 0)
-                    n[1].inputs[1].default_value = (1 / size, 1 / size, 0)
+            where = (x0, y0, size)
+        mats = water(t, wet, P, F, pix, moving.bright(P), where)
         print("SPLASH frame %d: %d rings (%d ground materials), %d + %d quads, %d cars, %d umbrellas" % (
-            frame, nr, len(place), blobs.flush(), crowns.flush(), len(moving.car), len(moving.top)), flush=True)
+            frame, nr, mats, blobs.flush(), crowns.flush(), len(moving.car), len(moving.top)), flush=True)
 
     return update

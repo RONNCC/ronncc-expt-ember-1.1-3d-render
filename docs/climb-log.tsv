@@ -3,3 +3,4 @@ date	commit	harbour	crossing	map	tram	mean	note
 2026-12-27	f133132	0.180	0.124	0.188	0.147	0.160	baseline rerun on the cloud machine (x86, bpy 4.3.0, chromium 158), no code change
 2026-12-28	698e519	0.378	0.223	0.426	0.179	0.302	first-round harbour, crossing, tram and map helpers merged (cloud x86, bpy 4.3.0)
 2026-12-28	df76b48+	0.380	0.230	0.425	0.194	0.307	rain rebuilt: drops fall every frame, splashes, wet glass, glow and haze (cloud x86, bpy 4.3.0; 0.300 before on the same machine)
+2026-12-28	ae3a655	0.379	0.149	0.444	0.226	0.300	rain round two: road mirrors lamps and signs, fine streaks on glass, thicker air (main on the same machine: crossing 0.161, tram 0.229; kept by eye, pixel error fell at the crossing)

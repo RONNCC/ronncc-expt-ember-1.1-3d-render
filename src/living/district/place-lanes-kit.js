@@ -6,6 +6,7 @@
 // as a `lit` attribute, and the shader adds albedo * lit to the emitted light. PointLights would cost every material in
 // the scene; these cost nothing.
 import { signText } from './crossing.js';
+import { wallMaps, wallMaterial, bakeWalls, billsTexture, BILL } from './place-lanes-walls.js';
 
 export const SW = 0.15; // pavement top
 const HEADLESS = typeof document === 'undefined';
@@ -27,16 +28,6 @@ function canvasTex(THREE, w, h, draw, repeat) {
 const blot = (c, x, y, r, rgb, a) => {
   const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
   c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
-};
-// old limewash: trowel marks, faint hairlines. Tile = 6.4 m; the damp at the foot and
-// the stains are in the material (weathered), from world position, so they do not repeat along a wall.
-const drawPlaster = (c, w, h) => {
-  const r = rng32(91), px = w / 6.4;
-  c.fillStyle = '#d6d2c6'; c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 260; i++) blot(c, r() * w, r() * h, 14 + r() * 80, r() < 0.55 ? '112,108,96' : '238,234,222', 0.1);
-  for (let i = 0; i < 700; i++) { const x = r() * w, y = r() * h, l = 6 + r() * 34, a = r() * 3.14; c.strokeStyle = r() < 0.5 ? 'rgba(255,252,240,0.03)' : 'rgba(60,56,48,0.03)'; c.lineWidth = 1 + r() * 2.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
-  c.strokeStyle = 'rgba(70,64,54,0.28)'; c.lineWidth = 0.8;
-  for (let i = 0; i < 7; i++) { let x = r() * w, y = r() * h, a = 1.2 + r() * 0.7; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 22; k++) { a += (r() - 0.5) * 0.7; c.lineTo(x += Math.cos(a) * 6, y += Math.sin(a) * 6); } c.stroke(); }
 };
 // squared granite blocks with dark joints. Tile = 3.2 m.
 const drawStone = (c, w, h) => {
@@ -111,16 +102,6 @@ export const PICS = {
     c.strokeStyle = '#1c120a'; c.lineWidth = 2; c.beginPath(); c.moveTo(w * 0.56, 0); c.lineTo(w * 0.56, h * 0.1); c.stroke();
     blot(c, w * 0.56, h * 0.13, w * 0.42, '255,240,200', 0.95); blot(c, w * 0.56, h * 0.13, 12, '255,255,245', 1);
   },
-  // a place where the plaster has come off: a ragged break, grey undercoat, a few dim bricks in the middle, chips round it
-  patch: (i) => (c, w, h) => {
-    const r = rng32(500 + i), wob = Array.from({ length: 4 }, () => [r() * 6.3, 0.03 + r() * 0.08]), jag = Array.from({ length: 90 }, () => (r() - 0.5) * 0.13);
-    const ring = (X, Y, A, B, k, o = 0) => { c.beginPath(); for (let n = 0; n < 90; n++) { const a = n / 90 * Math.PI * 2, m = k * (0.76 + jag[(n + o) % 90] + wob.reduce((q, [f, v], j) => q + v * Math.sin(a * (j + 2) + f), 0)); c[n ? 'lineTo' : 'moveTo'](X + Math.cos(a) * A * m, Y + Math.sin(a) * B * m); } c.closePath(); };
-    const X = w * 0.47, Y = h * 0.52, A = w * 0.42, B = h * 0.42;
-    ring(X, Y, A, B, 1); c.fillStyle = '#47423a'; c.fill(); ring(X + 1.5, Y + 2.5, A, B, 0.98); c.fillStyle = '#6f695e'; c.fill(); // the lip throws a thin shadow
-    for (let k = 0; k < 7; k++) { const a = r() * 6.3, q = 0.86 + r() * 0.2; ring(X + Math.cos(a) * A * q, Y + Math.sin(a) * B * q, 5 + r() * 9, 4 + r() * 7, 1, k * 13); c.fillStyle = k % 2 ? '#645e54' : '#575148'; c.fill(); }
-    c.save(); ring(X, Y, A, B, 0.94); c.clip(); for (let k = 0; k < 50; k++) blot(c, r() * w, r() * h, 6 + r() * 26, r() < 0.6 ? '44,40,34' : '136,128,112', 0.3);
-    c.save(); ring(X + 6, Y - 4, A, B, 0.68, 31); c.clip(); c.fillStyle = '#4c463d'; c.fillRect(0, 0, w, h); const bw = 58, bh = 19; for (let y = 0, n = i; y < h; y += bh, n++) for (let x = -(n % 2) * bw / 2; x < w; x += bw) { const v = 76 + r() * 24 | 0; c.fillStyle = `rgb(${v + 18},${v - 2},${v - 14})`; c.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3); } for (let k = 0; k < 30; k++) blot(c, r() * w, r() * h, 6 + r() * 22, '40,36,30', 0.35); c.restore(); c.restore();
-  },
   // goods on lit shelves: jars, tins, bottles and wrapped boxes, each round or square with its own light side, shadow and label
   shelves: (tone) => (c, w, h) => {
     const r = rng32(tone), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a87a44'); g.addColorStop(1, '#4a3019'); c.fillStyle = g; c.fillRect(0, 0, w, h);
@@ -152,17 +133,6 @@ export const PICS = {
     for (let j = 0; j < 4; j++) { for (let x = 4; x < w - 10;) { const bw = 12 + r() * 12; c.fillStyle = cols[r() * 8 | 0]; c.fillRect(x, j * h / 4 + 12, bw, h / 4 - 18); c.fillStyle = 'rgba(255,240,210,0.25)'; c.fillRect(x + 2, j * h / 4 + 12, 3, h / 4 - 18); x += bw + 2; } c.fillStyle = '#6a4a2a'; c.fillRect(0, (j + 1) * h / 4 - 6, w, 6); }
   },
   poster: (i) => (c, w, h) => { sheet(c, 3, 3, w - 6, h - 6, i % 4, rng32(60 + i)); },
-  // years of bills, one over the other, corners gone
-  scraps: (i) => (c, w, h) => {
-    const r = rng32(300 + i * 7);
-    for (let k = 0; k < 9; k++) {
-      const pw = w * (0.24 + r() * 0.12), ph = pw * (1.2 + r() * 0.35), x = 6 + r() * (w - pw - 12), y = 6 + r() * (h - ph - 12);
-      c.save(); c.translate(x + pw / 2, y + ph / 2); c.rotate((r() - 0.5) * 0.12); c.translate(-pw / 2, -ph / 2);
-      if (k < 5) { torn(c, 0, 0, pw, ph, r, 0.16); c.fillStyle = ['#a89f88', '#8f8874', '#b5ab90', '#9a8468'][k % 4]; c.fill(); c.save(); c.clip(); c.fillStyle = 'rgba(50,44,36,0.4)'; for (let q = 0; q < 9; q++) c.fillRect(pw * 0.12, ph * (0.1 + q * 0.09), pw * (0.3 + r() * 0.45), 2.4); c.restore(); }
-      else { torn(c, 0, 0, pw, ph, r, 0.07); c.save(); c.clip(); sheet(c, 0, 0, pw, ph, k + i, r); c.restore(); }
-      c.restore();
-    }
-  },
   price: (c, w, h) => {
     c.fillStyle = '#efe6cc'; c.fillRect(0, 0, w, h); c.fillStyle = '#8c2018'; c.font = `700 ${h * 0.12}px "WingKeeSign",sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
     [['涼茶', '10'], ['香茶', '20'], ['燒餅', '30'], ['米酒', '50'], ['麵', '60']].forEach(([a, b], i) => { c.fillText(a, w * 0.1, h * (0.14 + i * 0.18)); c.fillText(b, w * 0.7, h * (0.14 + i * 0.18)); });
@@ -224,7 +194,7 @@ const latinText = (text, fg, bg) => (c, w, h) => {
 export const NOISE = `float vh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vh(i), vh(i + vec2(1.0, 0.0)), f.x), mix(vh(i + vec2(0.0, 1.0)), vh(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 
-// what years of rain do to a wall: slow changes of tone, runs under the eaves, damp and green at the foot. Needs vWp and NOISE.
+// what years of rain do to a wall: slow changes of tone (harbour front; the lanes' walls are in place-lanes-walls.js), runs under the eaves, damp and green at the foot. Needs vWp and NOISE.
 export const WEATHER_WALL = `{ vec2 q = vec2(vWp.x + vWp.z, vWp.y); float big = vn(q * vec2(0.55, 0.4) + 3.0), mid = vn(q * vec2(2.1, 1.3)), fine = vn(q * 9.0);
   float foot = 1.0 - smoothstep(0.0, 0.55 + 1.3 * big, vWp.y - 0.12 + 0.3 * (mid - 0.5) + 0.14 * (fine - 0.5));
   float lo = vn(vec2(q.x * 2.9, q.y * 0.16)), hi = vn(vec2(q.x * 13.0 + 5.0, q.y * 0.35)), run = smoothstep(0.45, 0.85, lo * 0.65 + hi * 0.35) * (0.5 + 0.5 * mid);
@@ -248,15 +218,13 @@ export function makeKit(THREE, seed) {
     m.customProgramCacheKey = () => 'lanes.lit';
     return m;
   };
-  // weather from the world position: walls get damp and green at the foot, runs under the eaves and slow changes of tone;
-  // ground gets standing water, dark and smooth, with soft edges
+  // ground, from the world position: it gets standing water, dark and smooth, with soft edges
   const weathered = (m, kind) => {
     const inner = m.onBeforeCompile;
     m.onBeforeCompile = (s) => {
       inner(s);
       s.vertexShader = s.vertexShader.replace('varying vec3 vLit;', 'varying vec3 vLit;\nvarying vec3 vWp;').replace('vLit = lit;', 'vLit = lit;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('varying vec3 vLit;', `varying vec3 vLit;\nvarying vec3 vWp;\n${NOISE}`).replace('#include <map_fragment>', '#include <map_fragment>\n' + (kind === 'wall' ? `
-${WEATHER_WALL}` : ''));
+      s.fragmentShader = s.fragmentShader.replace('varying vec3 vLit;', `varying vec3 vLit;\nvarying vec3 vWp;\n${NOISE}`);
       if (kind === 'ground') s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         { float w = smoothstep(0.56, 0.7, vn(vWp.xz * vec2(1.1, 0.8)) * 0.75 + vn(vWp.xz * 3.1) * 0.25); roughnessFactor = mix(roughnessFactor, 0.4, w); diffuseColor.rgb *= mix(1.0, 0.5, w); }`);
     };
@@ -264,22 +232,23 @@ ${WEATHER_WALL}` : ''));
     return m;
   };
   const std = (name, o) => withLit(new THREE.MeshStandardMaterial({ name, vertexColors: true, roughness: 0.85, metalness: 0, ...o }));
-  const atlas = makeAtlas(THREE);
+  const atlas = makeAtlas(THREE), maps = wallMaps(THREE);
   const radial = canvasTex(THREE, 64, 64, drawRadial);
   const M = {
     matte: std('matte', {}),
     metal: std('metal', { roughness: 0.38, metalness: 0.35 }),
     cloth: std('cloth', { side: THREE.DoubleSide, roughness: 0.95 }),
     net: std('net', { side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false }),
-    plaster: weathered(std('plaster', { map: canvasTex(THREE, 1024, 1024, drawPlaster, true) }), 'wall'),
-    stone: std('stone', { map: canvasTex(THREE, 512, 512, drawStone, true), roughness: 0.75 }),
+    plaster: wallMaterial(std('plaster', {}), 'wall', maps),
+    stone: wallMaterial(std('stone', { map: canvasTex(THREE, 512, 512, drawStone, true) }), 'stone', maps),
+    bills: wallMaterial(std('bills', { map: billsTexture(THREE), alphaTest: HEADLESS ? 0 : 0.5, side: THREE.DoubleSide }), 'paper', maps),
     setts: weathered(std('setts', { map: canvasTex(THREE, 512, 512, drawSetts, true), roughness: 0.55, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'ground'),
     paint: std('paint', { map: atlas.tex, roughness: 0.7, alphaTest: HEADLESS ? 0 : 0.5 }),
     screen: new THREE.MeshBasicMaterial({ name: 'screen', map: atlas.tex, vertexColors: true }),
     glow: new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true }),
     pool: new THREE.MeshBasicMaterial({ name: 'pool', map: radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, visible: !HEADLESS }),
   };
-  M.plaster.userData.tile = 6.4; M.stone.userData.tile = 3.2; M.setts.userData.tile = 2;
+  M.stone.userData.tile = 3.2; M.setts.userData.tile = 2;
 
   const T = {};
   for (const [k, g] of Object.entries({
@@ -293,7 +262,7 @@ ${WEATHER_WALL}` : ''));
   const base = new THREE.Matrix4(), stack = [];
   const o = new THREE.Object3D(), m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3(), q0 = new THREE.Vector3(), q1 = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
-  const colliders = [], locals = [], walkRects = [], lamps = [], haloes = [], streaks = [], puffs = [], drips = [];
+  const colliders = [], locals = [], walkRects = [], lamps = [], haloes = [], streaks = [], puffs = [], drips = [], stains = [], bares = [];
 
   function emit(tpl, mat, color, uvRect) {
     m4.multiplyMatrices(base, o.matrix); n3.getNormalMatrix(m4);
@@ -345,6 +314,19 @@ ${WEATHER_WALL}` : ''));
       }
       pose(x, y, z, w, h, 1, ry, rx); emit(g, mat, c);
     },
+    // what drips here has marked the wall below: a run of dirt (and rust) hw to each side and len down
+    stain(x, y, z, hw = 0.5, len = 2, dark = 0.8, rust = 0) { const p = world(x, y, z); stains.push([p.x, p.y, p.z, hw, len, dark, rust]); },
+    // the plaster is coming off round here
+    bare(x, y, rx = 0.8, ry = 0.7, k = 1) { const p = world(x, y, 0); bares.push([p.x, p.y, p.z, rx, ry, k]); },
+    // bill i (0..7; 8..11 scraps of older ones) on the wall; peel: how far its loose corner hangs out
+    bill(i, x, y, z, w, h, rz = 0, peel = 0) {
+      const [u0, v0, u1, v1] = BILL(i), nx = peel ? 3 : 1, ny = peel ? 4 : 2, side = i % 2 ? 1 : -1, g = { p: [], n: [], uv: [] };
+      const at = (a, b) => { const u = side > 0 ? a : 1 - a, k = Math.max(0, u + b - 1.05) / 0.95; return [a - 0.5 - side * k * k * 0.16, b - 0.5 - k * k * 0.2, k * k * peel]; };
+      for (let j = 0; j < ny; j++) for (let m = 0; m < nx; m++) { const q = [[m, j], [m + 1, j], [m + 1, j + 1], [m, j], [m + 1, j + 1], [m, j + 1]]; for (const [a, b] of q) { const p = at(a / nx, b / ny); g.p.push(...p); const k = Math.max(0, (side > 0 ? a / nx : 1 - a / nx) + b / ny - 1.05); g.n.push(-side * k * 0.8 * (peel ? 1 : 0), -k * 0.8 * (peel ? 1 : 0), 1); g.uv.push(u0 + (u1 - u0) * a / nx, v0 + (v1 - v0) * b / ny); } }
+      pose(x, y, z, w, h, 1, 0, 0, rz); emit(g, M.bills, 0xffffff);
+    },
+    // a course of stone along x in short lengths, so that lamplight has vertices to fall on
+    course(c, x0, x1, y, z, h, d, step = 0.8) { const n = Math.max(1, Math.round((x1 - x0) / step)), w = (x1 - x0) / n; for (let i = 0; i < n; i++) K.box(M.stone, C(c).multiplyScalar(0.94 + 0.12 * rnd()), x0 + (i + 0.5) * w, y, z, w, h, d); },
     // a picture from the atlas on a plane: lit = glows by itself
     pic(id, draw, px, py, x, y, z, w, h, ry, { lit = true, tint = 0xffffff, dim = 1, flat = 0x8a7a5c, rz = 0 } = {}) {
       const uv = atlas.cell(id, px, py, draw);
@@ -401,6 +383,7 @@ ${WEATHER_WALL}` : ''));
         g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
         g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
         if (mat.userData.lit) g.setAttribute('lit', new THREE.BufferAttribute(bake(b, lamps, mat.side === THREE.DoubleSide), 3));
+        if (mat.userData.wall) { const { dir, wear } = bakeWalls(b, lamps, stains, bares); g.setAttribute('litDir', new THREE.BufferAttribute(dir, 3)); g.setAttribute('wear', new THREE.BufferAttribute(wear, 3)); }
         g.computeBoundingSphere(); g.computeBoundingBox();
         const mesh = new THREE.Mesh(g, mat); mesh.name = `${prefix}.${mat.name}`; mesh.matrixAutoUpdate = false; mesh.renderOrder = mat === M.pool ? 2 : 0;
         group.add(mesh);

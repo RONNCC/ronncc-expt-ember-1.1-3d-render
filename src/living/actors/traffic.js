@@ -6,6 +6,7 @@
 // browser tapes hash the same.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { carGreen } from './signals.js';
+import { WALKING } from '../district/walking.js';
 import { createWetGlass, glassClock } from './rain-glass.js';
 
 export const CAR_COUNT = 12;
@@ -1297,9 +1298,10 @@ export function createView(THREE, district, meta) {
       const d = box(g, 0.6, 1.5, 0.06, doorMat, 3.6 + sx * 0.3, 1.7, -W / 2 - 0.08);
       d.userData.x0 = 3.6 + sx * 0.3; d.userData.sx = sx; doors.push(d);
     }
-    return { g, wheels, brakeMat, doors };
+    return { g, wheels, brakeMat, doors, plain: { busts: paxMat, panes: [gradMat, ...warmMats, ...saloonMats, signFaceMat], livery: [cream, green, darkTrim, roofMat, hub, trim] } };
   }
 
+  let dressed = null;
   const items = new Map();
   const ensure = (id, kind, variant) => {
     let it = items.get(id);
@@ -1307,6 +1309,7 @@ export function createView(THREE, district, meta) {
     if (it) group.remove(it.g);
     it = kind === 'tram' ? buildTram() : buildCar(variant, +id.replace(/\D/g, '') || 0);
     it.withGlb = kind === 'tram' || carModels.size > 0;
+    if (kind === 'tram' && WALKING) dressed = import('./tram-walk.js').then((m) => m.dressTram(THREE, it)).catch((e) => console.warn('tram', e.message)); // on foot: a real saloon (the shots keep the plain one)
     it.g.name = `traffic.${id}`; group.add(it.g); items.set(id, it);
     return it;
   };
@@ -1327,7 +1330,7 @@ export function createView(THREE, district, meta) {
 
   return {
     group,
-    ready: modelsReady,
+    ready: dressed ? Promise.all([modelsReady, dressed]) : modelsReady,
     apply(stateMap, t = 0, cam = null) {
       glassClock.t.value = t; glassClock.wet.value = stateMap.get('weather')?.a[1] ?? 1;
       for (const [id, st] of stateMap) {
