@@ -53,11 +53,19 @@ function distTo(path, x, y) {
   return best;
 }
 
+// Smooth value noise, 0..1.
+function lumps(x, y) {
+  const at = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+}
+
 // Height of the paper's folds and wrinkles at a page point (metres).
 function foldHeight(px, py) {
   let h = 0;
-  for (const [path, a, w] of CREASES) h += a * Math.exp(-distTo(path, px, py) / w);
-  return h + 0.0007 * Math.sin(px * 0.047 + py * 0.021) + 0.0006 * Math.sin(px * 0.019 - py * 0.063 + 2.0) + 0.0003 * Math.sin(px * 0.11 + py * 0.083);
+  for (const [path, a, w] of CREASES) h += a * Math.exp(-Math.hypot(distTo(path, px, py), 7) / w);    // rounded, not a seam
+  // crumpling: uneven patches, never stripes
+  return h + 0.0022 * (lumps(px / 120, py / 95) - 0.5) + 0.0009 * (lumps(px / 41 + 7, py / 36 + 3) - 0.5);
 }
 
 function clothHeight(px, py) {

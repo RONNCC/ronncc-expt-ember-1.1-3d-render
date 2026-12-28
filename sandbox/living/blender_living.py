@@ -100,6 +100,18 @@ def add_map_lamp(cfg, scene):
         off_axis = m("SUBTRACT", 1.0, m("MULTIPLY", vm("DOT_PRODUCT", unit, tuple(axis)), -1.0))
         cone = m("POWER", math.e, m("MULTIPLY", off_axis, -1.0 / opts.get("spread", 0.12)))
         power = m("MULTIPLY", m("DIVIDE", m("MULTIPLY", facing, cone), m("MULTIPLY", dist, dist)), opts.get("power", 0.4))
+        dapple = opts.get("dapple", 0.0)
+        if dapple:  # the light reaches the table through the leaves of the plaza tree: broad soft patches
+            nz = nt.nodes.new("ShaderNodeTexNoise")
+            nz.inputs["Scale"].default_value = opts.get("dappleScale", 6.0)
+            nz.inputs["Detail"].default_value = 1.5
+            nt.links.new(geo.outputs["Position"], nz.inputs["Vector"])
+            shade = nt.nodes.new("ShaderNodeMapRange")
+            shade.interpolation_type = "SMOOTHSTEP"
+            for k, v in zip(("From Min", "From Max", "To Min", "To Max"), (0.38, 0.62, 1.0 - dapple, 1.0 + dapple * 0.45)):
+                shade.inputs[k].default_value = v
+            nt.links.new(nz.outputs["Fac"], shade.inputs["Value"])
+            power = m("MULTIPLY", power, shade.outputs["Result"])
         em = nt.nodes.new("ShaderNodeEmission")
         base = p.inputs["Base Color"]
         src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
