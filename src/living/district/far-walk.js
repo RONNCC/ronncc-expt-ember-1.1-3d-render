@@ -13,8 +13,8 @@ const smooth = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a
 
 // W: metres along the wall, metres up, a number of the house's own (its floor: share of lit rooms), what it is.
 // Towers that show over the houses at the ends of the main road and of the tram street, one behind another: side, x0, x1, z0, z1, foot, height.
-const VISTAS = [['east', 172, 188, 42, 53, 0, 66], ['east', 222, 240, -9, 8, 0, 92], ['east', 266, 282, 13, 27, 0, 73], ['east', 286, 304, 33, 47, 0, 74], ['east', 411, 430, 21, 37, 0, 98], ['east', 124, 138, 41.5, 52.5, 0, 41], ['east', 141, 154, 79, 95, 0, 47], ['east', 196, 214, 68, 84, 0, 70],
-  ['west', -127, -111, 42, 53, 0, 60], ['west', -121, -107, 3, 17, 0, 74], ['west', -222, -205, 41, 53, 0, 86], ['west', -152, -137, 70, 84, 0, 45], ['west', -201, -184, 82, 96, 0, 58], ['west', -264, -246, 52, 66, 0, 71]];
+const VISTAS = [['east', 172, 188, 42, 53, 0, 66], ['east', 222, 240, -9, 8, 0, 92], ['east', 266, 282, 10, 24, 0, 73], ['east', 286, 302, 33, 47, 0, 74], ['east', 411, 430, 21, 37, 0, 98], ['east', 124, 138, 41.5, 52.5, 0, 41], ['east', 141, 154, 79, 95, 0, 47], ['east', 192, 206, 68, 84, 0, 70],
+  ['west', -118, -103, 42, 53, 0, 60], ['west', -118, -104, 3, 17, 0, 74], ['west', -214, -198, 41, 53, 0, 86], ['west', -152, -137, 70, 84, 0, 45], ['west', -201, -184, 82, 96, 0, 58], ['west', -262, -246, 52, 66, 0, 71]];
 export const FAR = { wall: 1, roof: 2, ground: 3, hill: 4 };
 const num = (v) => Number(v).toFixed(4), vec = (c) => `vec3(${c.map(num).join(', ')})`;
 export const FAR_HEAD = `

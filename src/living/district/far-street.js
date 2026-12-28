@@ -18,8 +18,8 @@ export function farSigns(THREE) {
 }
 // Signs far down the main road and the tram street, on the towers of far-walk.js: one sees more of their light in the mist than of
 // their glyphs. [x, y, z of the middle, facing -1 west | 1 east, width, height, which name, colour of NEONS]; tall ones are read from the top down.
-const IN_MIST = [[265.4, 60, 21, -1, 4.4, 17, 2, 0], [171.4, 57, 47, -1, 3.2, 12.5, 1, 1], [410.4, 101.5, 29, -1, 22, 5.5, 0, 2], [123.4, 33, 45, -1, 2.8, 11, 3, 3],
-  [-110.4, 51, 45, 1, 3.2, 13, 1, 0], [-106.4, 77, 10, 1, 13, 3.4, 2, 3], [-136.4, 36, 74, 1, 3, 12, 0, 0], [-204.4, 78, 46, 1, 4, 14, 3, 2]];
+const IN_MIST = [[265.4, 60, 19, -1, 4.4, 17, 2, 0], [171.4, 57, 47, -1, 3.2, 12.5, 1, 1], [410.4, 101.5, 29, -1, 22, 5.5, 0, 2], [123.4, 33, 45, -1, 2.8, 11, 3, 3],
+  [-102.4, 51, 45, 1, 3.2, 13, 1, 0], [-103.4, 77, 10, 1, 13, 3.4, 2, 3], [-136.4, 36, 74, 1, 3, 12, 0, 0], [-197.4, 78, 46, 1, 4, 14, 3, 2]];
 export function mistSigns(THREE, map) {
   const P = [], A = [], B = [], T = [], R = 13; // R: metres of glow round a board
   for (const [x, y, z, f, w, h, word, c] of IN_MIST) for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { const a = u * (w / 2 + R), b = v * (h / 2 + R); P.push(x, y + b, z - f * a); A.push(a, b); B.push(w / 2, h / 2, word); T.push(...NEONS[c]); }
