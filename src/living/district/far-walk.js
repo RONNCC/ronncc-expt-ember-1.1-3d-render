@@ -1,0 +1,119 @@
+// Walking only: the world beyond the district, all the way round. Blocks of houses with lit windows on a street grid that
+// carries the district's own streets on, hills behind them to the west, south and east (the north has the harbour, city.js),
+// and dark ground to stand it on. One unlit shader works out windows, street light and haze, so the far end melts into the
+// sky's lowest band: no edge of the world from the pavement or from above the roofs. Replaces the slabs of far.js on foot.
+import { fbm } from './sky.js';
+import { rng32 } from './city.js';
+
+export const LOCAL = [-70, 110, -34, 110]; // x0, x1, z0, z1 of the streets one can walk (crossing.js)
+const NEAR = [-71.5, 111.5, -20, 111], WATER = 748; // blocks start outside this; the harbour is open for |x| < WATER, z < -34
+const smooth = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
+
+// W: metres along the wall, metres up, a number of the house's own (its floor: share of lit rooms), what it is.
+export const FAR = { wall: 1, roof: 2, ground: 3, hill: 4 };
+export const FAR_HEAD = `
+  float fh(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 43.7); }
+  float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + 1.0), f.x), f.y); }
+  vec3 farRoom(vec2 id, float seed) { float t = fh(id + seed * 7.7 + 3.1); return t < 0.42 ? vec3(1.0, 0.66, 0.34) : t < 0.62 ? vec3(1.0, 0.45, 0.17) : t < 0.9 ? vec3(0.86, 0.94, 0.88) : vec3(0.42, 0.85, 0.8); }
+  vec3 farPanes(vec2 uv, float seed, float lit, vec2 pane, float soft) { // one room to a cell
+    vec2 id = floor(uv), f = fract(uv); float on = step(fh(id + seed), lit * (0.45 + 1.1 * fh(vec2(id.y, seed + 2.0)))), g = 0.2 + 0.8 * pow(fh(id * 1.7 + seed + 9.0), 2.0);
+    vec2 e = smoothstep(pane - soft, pane + soft, f) * (1.0 - smoothstep(1.0 - pane - soft, 1.0 - pane + soft, f)); return farRoom(id, seed) * on * g * e.x * e.y; }
+  float farStreet(vec2 p) { // 0..1: lamplight on the streets between the blocks
+    float x = abs(mod(p.x + 76.0 + 24.0, 48.0) - 24.0), z = p.y > 82.0 ? abs(mod(p.y - 103.0 + 21.0, 42.0) - 21.0) : min(abs(p.y - 32.0), min(abs(p.y - 60.0), abs(p.y + 20.0)));
+    float a = exp(-x * x / 22.0) * (0.35 + 0.65 * exp(-pow(abs(fract(p.y / 21.0) - 0.5) * 21.0 / 6.0, 2.0))), b = exp(-z * z / 26.0) * (0.35 + 0.65 * exp(-pow(abs(fract(p.x / 24.0) - 0.5) * 24.0 / 6.5, 2.0)));
+    return max(a, b); }
+  vec3 farColor(vec3 P, vec3 N, vec3 C, vec4 W, vec3 E) {
+    vec3 c = C; float D = distance(P, E);
+    if (W.w < 1.5) {
+      float seed = floor(W.z), lit = fract(W.z); vec2 uv = W.xy / vec2(2.9, 3.05), fw = max(fwidth(uv), vec2(1e-4));
+      float l = max(0.0, log2(max(fw.x, fw.y) * 1.7)), k = floor(l), s = exp2(k), soft = clamp(max(fw.x, fw.y) / s * 0.7, 0.02, 0.3);
+      vec3 rooms = mix(farPanes(uv / s, seed, lit, vec2(0.2, 0.26), soft), farPanes(uv / (s * 2.0), seed, lit, vec2(0.2, 0.26), soft), l - k);
+      float shop = exp(-W.y / 3.2), lamp = exp(-W.y / 7.0);
+      c *= 0.55 + 0.45 * fn(W.xy * vec2(0.5, 0.12) + seed); c *= 0.75 + 0.25 * step(0.1, fract(W.y / 3.05));
+      c += C * vec3(3.4, 2.0, 1.0) * lamp + rooms * 0.55 * step(3.0, W.y);
+      c += farRoom(floor(vec2(W.x / 5.0, 1.0)), seed) * step(0.35, fh(vec2(floor(W.x / 5.0), seed))) * shop * 0.30;
+    } else if (W.w < 2.5) { float w = fn(P.xz * 0.22); c *= 0.6 + 0.6 * fn(P.xz * 0.9); c = mix(c, vec3(0.03, 0.043, 0.055), 0.5 * smoothstep(0.55, 0.75, w)); // wet decks
+    } else if (W.w < 3.5) { float g = farStreet(P.xz) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); c += vec3(0.42, 0.25, 0.115) * g * (0.6 + 0.8 * fn(P.xz * 0.05));
+    } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); c += vec3(0.5, 0.3, 0.14) * 0.16 * step(0.972, e) * (1.0 - smoothstep(60.0, 130.0, P.y)); }
+    // haze: thin over the roofs, thick low down, and a faint warmth where the street lamps are
+    float low = exp(-max(P.y, 0.0) / 45.0), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low);
+    vec3 air = mix(vec3(0.030, 0.044, 0.056), vec3(0.040, 0.050, 0.058), low) + vec3(0.012, 0.006, 0.001) * low;
+    return mix(c, air, 1.0 - exp(-tau)); }`;
+
+export function buildFarWalk(THREE, { seed = 1723 } = {}) {
+  const group = new THREE.Group(); group.name = 'district.far'; const rng = rng32(seed + 31);
+  const sides = { west: null, south: null, east: null };
+  for (const k of Object.keys(sides)) sides[k] = { p: [], n: [], c: [], w: [], i: [] };
+  const quad = (o, a, b, c, d, n, col, w) => { const k = o.p.length / 3; for (const v of [a, b, c, d]) { o.p.push(...v); o.n.push(...n); o.c.push(...col); } for (const v of w) o.w.push(...v); o.i.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+  const sideOf = (x, z) => (z > 110 && Math.abs(x - 20) < (z - 30) * 1.1 ? 'south' : x < 20 ? 'west' : 'east');
+
+  // ---------- hills: height over the plain ----------
+  const height = (x, z) => {
+    const R = Math.hypot(x - 20, z - 20), az = Math.atan2(z - 20, x - 20), sea = z < -34 ? smooth(WATER + 6, WATER + 210, Math.abs(x)) : 1;
+    const crest = 105 + 210 * fbm(Math.cos(az) * 2.3 + 5, Math.sin(az) * 2.3, 61, 4), up = smooth(430, 1500, R) ** 1.35;
+    const spur = 0.72 + 0.56 * fbm(x * 0.006, z * 0.006, 67, 4);
+    return (crest * up * spur + 16 * up * (fbm(x * 0.03, z * 0.03, 71, 3) - 0.5)) * sea - (1 - sea) * 5;
+  };
+  const NA = 168, RS = []; for (let j = 0; j <= 22; j++) RS.push(430 + 1480 * (j / 22) ** 1.15);
+  const at = (i, j) => { const a = i / NA * 2 * Math.PI, x = 20 + RS[j] * Math.cos(a), z = 20 + RS[j] * Math.sin(a); return [x, height(x, z) - 0.5, z]; };
+  for (let i = 0; i < NA; i++) for (let j = 0; j < RS.length - 1; j++) {
+    const q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]; // seen from inside and above
+    if (q.every(([x, , z]) => z < -30 && Math.abs(x) < WATER) || (q[0][2] < -900 && q[0][0] > -1100 && q[0][0] < 1000)) continue; // the harbour, and the hills behind the far shore
+    const u = q[1].map((v, k) => v - q[0][k]), v = q[3].map((e, k) => e - q[0][k]), n = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(...n), s = 0.55 + 0.45 * Math.max(0, n[1] / l);
+    quad(sides[sideOf(q[0][0], q[0][2])], q[0], q[3], q[2], q[1], n.map((e) => e / l), [0.013 * s, 0.021 * s, 0.023 * s], q.map(() => [0, 0, 0, FAR.hill]));
+  }
+
+  // ---------- ground ----------
+  const flat = (side, x0, x1, z0, z1, g = 1) => quad(sides[side], [x0, -0.06, z1], [x1, -0.06, z1], [x1, -0.06, z0], [x0, -0.06, z0], [0, 1, 0], [0.012, 0.016, 0.019], [0, 0, 0, 0].map(() => [g, 0, 0, FAR.ground]));
+  flat('west', -1500, -70, -34, 1500); flat('east', 110, 1500, -34, 1500); flat('south', -70, 110, 110, 1500);
+  for (const [s, x0, x1] of [['west', -WATER - 20, -40], ['east', 80, WATER + 20]]) { // the quay goes on beyond the promenade
+    if (s === 'west') flat(s, -70, -40, -34, -19, 0.4); else flat(s, 80, 110, -34, -19, 0.4);
+    quad(sides[s], [x1, -4, -34], [x0, -4, -34], [x0, 0.6, -34], [x1, 0.6, -34], [0, 0, -1], [0.02, 0.024, 0.024], [0, 0, 0, 0].map(() => [0, 0, 0, FAR.roof]));
+  }
+
+  // ---------- houses ----------
+  const WALLS = [[0.030, 0.027, 0.024], [0.020, 0.026, 0.028], [0.034, 0.024, 0.020], [0.025, 0.030, 0.029], [0.017, 0.021, 0.026]];
+  let houses = 0;
+  const block = (o, x0, x1, z0, z1, y0, h, lit) => {
+    const col = WALLS[Math.floor(rng() * WALLS.length)], sd = Math.floor(rng() * 90) + Math.min(0.95, lit), y1 = y0 + h, b = y0 - 6;
+    let run = Math.floor(rng() * 40) * 2.9;
+    for (const [ax, az, bx, bz, nx, nz] of [[x0, z1, x1, z1, 0, 1], [x1, z1, x1, z0, 1, 0], [x1, z0, x0, z0, 0, -1], [x0, z0, x0, z1, -1, 0]]) {
+      const w = Math.hypot(bx - ax, bz - az), k = nx ? 0.8 : 1;
+      quad(o, [ax, b, az], [bx, b, bz], [bx, y1, bz], [ax, y1, az], [nx, 0, nz], col.map((v) => v * k), [[run, -6, sd, 1], [run + w, -6, sd, 1], [run + w, h, sd, 1], [run, h, sd, 1]]); run += w;
+    }
+    quad(o, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [0.017, 0.022, 0.026], [0, 0, 0, 0].map(() => [0, 0, 0, FAR.roof])); houses++;
+  };
+  const hut = (o, x, z, y, w, d, h) => { // stair head, tank room
+    for (const [ax, az, bx, bz, nx, nz] of [[x - w, z + d, x + w, z + d, 0, 1], [x + w, z + d, x + w, z - d, 1, 0], [x + w, z - d, x - w, z - d, 0, -1], [x - w, z - d, x - w, z + d, -1, 0]]) quad(o, [ax, y, az], [bx, y, bz], [bx, y + h, bz], [ax, y + h, az], [nx, 0, nz], [0.026, 0.03, 0.031], [0, 0, 0, 0].map(() => [0, 0, 0, FAR.roof]));
+    quad(o, [x - w, y + h, z + d], [x + w, y + h, z + d], [x + w, y + h, z - d], [x - w, y + h, z - d], [0, 1, 0], [0.03, 0.036, 0.04], [0, 0, 0, 0].map(() => [0, 0, 0, FAR.roof]));
+  };
+  const rowsZ = [[-15, 24.5], [40.5, 53.5], [67, 97]]; for (let z = 103; z < 1000; z += 42) rowsZ.push([z + 5.5, z + 36.5]);
+  for (const [z0, z1] of rowsZ) for (let k = -20; k < 21; k++) {
+    const a = -76 + 48 * k + 5.5, b = a + 37, cx = (a + b) / 2, cz = (z0 + z1) / 2;
+    if (b > NEAR[0] && a < NEAR[1] && z0 < NEAR[3] && z1 > NEAR[2]) continue;
+    const R = Math.hypot(cx - 20, cz - 20), y = height(cx, cz); if (R > 960 || y > 95 || rng() < smooth(25, 95, y) * 0.8 + 0.03) continue;
+    const o = sides[sideOf(cx, cz)], tall = smooth(0.46, 0.66, fbm(cx * 0.004, cz * 0.004, 83, 3)) * smooth(150, 330, R);
+    const parts = R > 620 ? 1 + (rng() < 0.6) : 2 + (rng() < 0.65); let x = a;
+    for (let i = 0; i < parts; i++) {
+      const w = i === parts - 1 ? b - x : 37 / parts * (0.75 + 0.5 * rng()), base = height(x + w / 2, cz), h = (11 + 13 * rng()) * (1 + tall * (0.8 + 2.0 * rng()));
+      const slim = h > 34 ? 3 + 3 * rng() : 0; block(o, x + slim * 0.4, x + w - slim * 0.4, z0 + slim, z1 - slim, Math.max(0, base), h, 0.16 + 0.3 * rng());
+      if (R < 520) for (let q = 0; q < 2; q++) hut(o, x + w * (0.3 + 0.4 * rng()), z0 + (z1 - z0) * (0.25 + 0.5 * rng()), Math.max(0, base) + h, 1.1 + rng() * 0.8, 1.1 + rng() * 0.8, 1.6 + rng() * 1.4);
+      x += w;
+    }
+  }
+
+  const mat = new THREE.MeshBasicMaterial({ name: 'far.walk', color: 0xffffff, vertexColors: true, fog: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; attribute vec3 aN; varying vec4 vW; varying vec3 vP, vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW; vN = aN; vP = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vW; varying vec3 vP, vN;${FAR_HEAD}`).replace('#include <opaque_fragment>', 'outgoingLight = farColor(vP, vN, vColor.rgb, vW, cameraPosition);\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'far.walk';
+  let tris = 0;
+  for (const [k, o] of Object.entries(sides)) {
+    const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', o.p, 3], ['aN', o.n, 3], ['color', o.c, 3], ['aW', o.w, 4]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
+    g.setIndex(o.i); g.computeBoundingSphere(); tris += o.i.length / 3;
+    const m = new THREE.Mesh(g, mat); m.name = `far.walk.${k}`; m.matrixAutoUpdate = false; m.userData.moving = true; group.add(m); // moving: not cut up by walk-merge.js, three pieces are enough
+  }
+  group.userData.stats = { houses, tris };
+  return group;
+}

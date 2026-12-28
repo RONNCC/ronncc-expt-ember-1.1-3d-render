@@ -1,5 +1,5 @@
 // Pictures from a walker's eye in the real page. Usage: node qa/walk-look.mjs --spots qa/spots/tour.json --out out/look [--res 1280x720] [--file walk.html]
-// Each spot: { name, pos: [x, z], look: [x, y, z] } plus the file's t (world seconds) and optional "query" for the URL.
+// Each spot: { name, pos: [x, z], look: [x, y, z], eye: height above the ground (default: a walker's 1.65 m) } plus the file's t (world seconds) and optional "query" for the URL.
 import fs from 'node:fs';
 import path from 'node:path';
 import { openWalk } from './walk-browser.mjs';
@@ -13,6 +13,7 @@ for (const [i, s] of file.spots.entries()) {
   const t0 = Date.now();
   const r = await page.evaluate(async (s, t) => {
     window.__walk.place(...s.pos, s.look);
+    if (s.eye) { const c = window.__camera, [x, y, z] = s.look; c.position.set(s.pos[0], s.eye, s.pos[1]); c.rotation.set(Math.atan2(y - s.eye, Math.hypot(x - s.pos[0], z - s.pos[1])), Math.atan2(s.pos[0] - x, s.pos[1] - z), 0, 'YXZ'); c.updateMatrixWorld(); } // from the air
     window.__setTime(t); window.__setTime(t);
     const url = document.querySelector('canvas').toDataURL('image/jpeg', 0.9), n = window.__renderer.info.render;
     let by = null;
