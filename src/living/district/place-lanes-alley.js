@@ -17,17 +17,19 @@ export function buildAlley(K, P) {
     const skin = (c, z0, z1, y0, y1) => { if (z0 - z1 > 0.02) K.sheet(M.plaster, c, x, SW + (y0 + y1) / 2, (z0 + z1) / 2, z0 - z1, y1 - y0, ry, 0, 0.4); };
     for (let i = 0; i + 1 < fronts.length; i++) {
       const [z0, wall, dado] = fronts[i], z1 = fronts[i + 1][0], cut = holes.filter(([z]) => z < z0 && z > z1).sort((a, b) => b[0] - a[0]);
-      let z = z0; for (const [hz, hw] of [...cut, [null, 0]]) { const e = hz === null ? z1 : hz + hw / 2; skin(dado, z, e, 0, DADO); K.box(M.matte, 0x2c332e, x + s * 0.002, SW + DADO, (z + e) / 2, 0.006, 0.035, z - e); skin(wall, z, e, DADO, hz === null && !cut.length ? H : DOOR); if (hz !== null) z = hz - hw / 2; }
+      let z = z0; for (const [hz, hw] of [...cut, [null, 0]]) { const e = hz === null ? z1 : hz + hw / 2; skin(dado, z, e, 0, DADO); if (z - e > 0.02) K.sheet(M.plaster, 0x2c332e, x + s * 0.004, SW + DADO, (z + e) / 2, z - e, 0.035, ry, 0, 0.4); skin(wall, z, e, DADO, hz === null && !cut.length ? H : DOOR); if (hz !== null) z = hz - hw / 2; }
       if (cut.length) skin(wall, z0, z1, DOOR, H);
-      if (i) K.box(M.stone, 0x7a786c, x + s * 0.03, SW + 1.68, z0, 0.1, 3.36, 0.2);           // party wall
+      if (i) for (let k = 0; k < 8; k++) K.box(M.stone, C(0x7a786c).multiplyScalar(0.9 + 0.2 * rnd()), x + s * 0.03, SW + 0.21 + k * 0.42, z0, 0.1, 0.42, k % 2 ? 0.2 : 0.23);           // party wall
     }
-    K.box(M.stone, 0x8a887c, x - s * 0.1, SW + 3.42, 6, 0.3, 0.14, 32);              // ledge closing the top of the skin
-    K.box(M.stone, 0x5f5e54, x + s * 0.02, SW + 0.07, 6, 0.06, 0.14, 32);           // kerb at the foot
-    for (const z of [22, -10]) K.box(M.stone, 0x9a988a, x - s * 0.08, 1.75, z + (z > 0 ? -0.12 : 0.12), 0.34, 3.5, 0.3);
+    K.frame(x, 6, ry, () => {
+      K.course(0x8a887c, -16, 16, 3.42, -0.09, 0.14, 0.32); K.course(0x75736a, -16, 16, 3.33, 0.0, 0.05, 0.1); K.course(0x5f5e54, -16, 16, 0.07, 0.02, 0.14, 0.06); // string course closing the skin, kerb
+      for (let u = -15.6; u < 16; u += 0.9 + rnd() * 1.7) K.stain(u, 3.36, 0, 0.45 + rnd() * 0.5, 0.8 + rnd() * rnd() * 3.4, 0.45 + rnd() * 0.55); // it drips
+    });
+    for (const z of [22, -10]) for (let k = 0; k < 9; k++) { const w = k % 2 ? 0.3 : 0.34; K.box(M.stone, C(0x9a988a).multiplyScalar(0.88 + 0.24 * rnd()), x - s * (0.25 - w / 2), 0.195 + k * 0.39, z + (z > 0 ? -0.12 : 0.12), w, 0.38, w - 0.04); } // quoins at the mouths
     K.colliders.push({ type: 'box', center: [x - s * 0.1, 1.7, 6], half: [0.1, 1.7, 16], rotY: 0 });
   }
   K.sheet(M.setts, 0x7c8488, 38, SW + 0.008, 1, 3.98, 42, 0, -PI / 2, 0.5);           // wet setts, end to end
-  K.box(M.matte, 0x0d1011, 38.0, SW + 0.012, 1, 0.08, 0.006, 41.6);                   // gutter down the middle
+  for (let k = 0; k < 14; k++) K.box(M.metal, 0x23292b, 38.0, SW + 0.011, -18.4 + k * 2.98, 0.07, 0.026, 2.97);                   // gutter down the middle
 
   const west = (z, fn) => K.frame(W, z, PI / 2, fn), east = (z, fn) => K.frame(E, z, -PI / 2, fn);
 
@@ -135,9 +137,11 @@ export function buildAlley(K, P) {
   east(18.3, () => { P.litDoor(-0.2, 0, { id: 3, w: 0.9, c: 0xffc080, deep: 0.17, bead: true }); P.pipe(1.0, 0, 3.3, 0.09, 0.07); P.pot(0.75, 0, 0.3); K.person(-0.9, 0.42, 0.5, 'smoke', { coat: 0x46524e, pants: 0x26282c, hair: 0x1a1816 }); K.solid(-0.9, 0.42, 0.22, 0.22, 1.6); K.sign('茶樓', { x: 1.3, y: 2.55, z: 0.55, w: 0.55, h: 1.05, ry: PI / 2, kind: 'neon', fg: '#ffc850', both: true }); K.rod(M.metal, 0x22282a, [1.3, 3.12, 0], [1.3, 3.12, 0.9], 0.02); });
   east(20.8, () => P.posters(-0.8, 1.6, 0, 3));
 
-  // plaster gone in six places, no two alike
-  west(9.7, () => P.patch(0, 0.62, 0, 0.9, 0.5, 0)); west(-7.75, () => P.patch(0, 1.05, 0, 0.6, 0.85, 1)); west(15.1, () => P.patch(0, 2.55, 0, 0.75, 0.5, 2)); west(0.9, () => P.patch(0, 2.5, 0, 0.5, 0.42, 1, 1.4));
-  east(-1.75, () => P.patch(0, 2.35, 0, 0.8, 0.6, 2, 2.9)); east(9.75, () => P.patch(0, 0.55, 0, 0.55, 0.5, 0, 0.6)); east(-8.7, () => P.patch(0, 1.35, 0, 1.0, 0.7, 0, 3.3));
+  // plaster coming off: where water gets behind it, low down and under the ledge
+  for (const [z, y, rx, ry, k] of [[9.75, 0.75, 1.0, 0.8, 1], [-7.75, 1.1, 0.7, 0.9, 1], [15.1, 2.5, 0.9, 0.7, 0.8], [0.9, 2.6, 0.6, 0.6, 0.9], [6.7, 0.5, 1.0, 0.6, 0.9], [20.9, 2.6, 0.7, 0.9, 0.9], [12.2, 2.7, 0.8, 0.8, 0.8]]) west(z, () => K.bare(0, y, rx, ry, k));
+  for (const [z, y, rx, ry, k] of [[-1.75, 2.3, 1.0, 0.8, 1], [9.75, 0.6, 0.7, 0.7, 0.9], [-8.7, 1.3, 1.1, 0.9, 1], [3.1, 1.0, 0.9, 0.8, 1], [11.9, 2.7, 0.8, 0.6, 0.8], [19.9, 0.7, 0.9, 0.7, 1], [21.3, 2.5, 0.6, 0.8, 0.9], [7.4, 2.5, 0.8, 0.6, 0.8]]) east(z, () => K.bare(0, y, rx, ry, k));
+  west(15.0, () => P.conduit(-1.2, 0.6, 2.95, 1.15)); west(9.9, () => P.conduit(-1.5, 0.4, 2.9, 1.3)); west(7.0, () => { P.vent(0, 2.35, 0); K.bill(6, -0.25, 1.55, 0.006, 0.3, 0.44, 0.03, 0.05); }); west(1.1, () => P.conduit(-0.8, 0.25, 2.85, 1.4)); west(-7.4, () => P.vent(0, 2.4, 0, 4));
+  east(3.5, () => { P.vent(0.3, 2.45, 0, 6); P.pipe(-0.35, 0, 3.3, 0.08, 0.05, 0x4a3d34); K.bill(9, 0.25, 1.62, 0.004, 0.6, 0.55, 0.05); K.bill(4, 0.2, 1.6, 0.009, 0.4, 0.6, -0.03, 0.08); }); east(-1.7, () => { P.conduit(-0.9, 0.5, 2.9, 1.2); P.posters(-0.25, 1.55, 0, 2); }); east(-8.6, () => P.posters(-0.6, 1.6, 0, 3)); east(17.0, () => P.conduit(-0.4, 0.2, 2.35, 0.9));
 
   // ---- overhead: air conditioners, pipes, cables, washing, bulbs strung across ----
   for (const [z, y, side] of [[17.2, 4.35, 0], [12.4, 5.2, 1], [9.6, 4.3, 0], [4.4, 4.4, 0], [3.2, 5.3, 1], [-1.8, 4.3, 0], [-2.4, 4.4, 1], [-5.4, 5.2, 0], [-7.6, 4.35, 1], [8.6, 7.4, 1], [14.6, 7.6, 0], [0.4, 7.5, 0]]) (side ? east : west)(z, () => P.ac(0, y, -0.2));

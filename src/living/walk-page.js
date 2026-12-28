@@ -3,7 +3,7 @@ import { PLACES } from './camera/walk-mode.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function runWalk({ renderer, camera, walk, params, setTime, now }) {
+export function runWalk({ renderer, camera, walk, params, setTime, now, lights = null }) {
   const auto = params.get('auto') === '0'; // tests drive the frames themselves
   camera.fov = 62; camera.near = 0.08; camera.updateProjectionMatrix();
   walk.goto(params.get('at') ?? 'crossing');
@@ -43,7 +43,8 @@ export function runWalk({ renderer, camera, walk, params, setTime, now }) {
     avg += (ms - avg) * 0.06;
     slow = avg > 24 ? slow + 1 : 0; fast = avg < 17.5 ? fast + 1 : 0;
     if (params.get('scale') || params.get('res')) return;
-    if (slow > 40 && ratio > least) { ratio = Math.max(least, ratio * 0.84); slow = 0; avg = 18; fit(); }
+    if (slow > 40 && lights && lights.quality !== 'low' && ratio <= Math.min(1, most)) { lights.setQuality(lights.quality === 'high' ? 'medium' : 'low'); slow = 0; avg = 18; } // lamps go before sharpness
+    else if (slow > 40 && ratio > least) { ratio = Math.max(least, ratio * 0.84); slow = 0; avg = 18; fit(); }
     else if (fast > 600 && ratio < most) { ratio = Math.min(most, ratio * 1.1); fast = 0; fit(); }
   };
   window.__places = PLACES;
