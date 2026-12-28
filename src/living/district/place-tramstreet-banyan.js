@@ -21,7 +21,7 @@ function strand(THREE, pts, r, seg = 6, steps = 10, knot = 0.12, ph = 0) {
 export function buildBanyan(K) {
   const { THREE, rnd } = K, X = 41.7, Z = 44.1, Y = 0.64, EAST = 42.95; // the house front stands at x 44, its balconies reach 1 m out
   K.region('banyan');
-  const bark = (moss) => (i, x, y, z) => { const v = 0.8 + 0.28 * Math.sin(x * 23 + z * 19 + y * 3) * Math.sin(y * 11 + x * 9), m = moss * Math.max(0, 1 - (y - Y) / 1.6); return tint.setRGB((0.17 * (1 - m) + 0.05 * m) * v, (0.135 * (1 - m) + 0.085 * m) * v, (0.1 * (1 - m) + 0.04 * m) * v); };
+  const bark = (moss) => (i, x, y, z) => { const v = 0.8 + 0.28 * Math.sin(x * 23 + z * 19 + y * 3) * Math.sin(y * 11 + x * 9), m = moss * Math.max(0, 1 - (y - Y) / 1.6); return tint.setRGB((0.125 * (1 - m) + 0.04 * m) * v, (0.105 * (1 - m) + 0.07 * m) * v, (0.082 * (1 - m) + 0.04 * m) * v); };
   const tint = new THREE.Color(), B = { vary: 0.12, glow: 0.035 };
   const top = [X - 0.35, 3.1, Z + 0.15];
   // trunk: strands wound round each other, each running out into a root on the soil
@@ -40,7 +40,7 @@ export function buildBanyan(K) {
     // aerial roots: beards of thin ones from every limb, never lower than head height outside the planter
     for (let j = 0; j < 9; j++) {
       const t = 0.3 + rnd() * 0.6, x = m[0] + (e[0] - m[0]) * (t - 0.3) * 1.3 + (rnd() - 0.5) * 0.3, z = m[2] + (e[2] - m[2]) * (t - 0.3) * 1.3 + (rnd() - 0.5) * 0.3, y1 = m[1] + (e[1] - m[1]) * (t - 0.3) * 1.3, y0 = Math.max(2.75 + rnd() * 0.9, y1 - 1.2 - rnd() * 2);
-      K.mesh(strand(THREE, [[x, y1, z], [x + 0.04, (y0 + y1) / 2, z + 0.03], [x + 0.06 * (rnd() - 0.5), y0, z]], () => 0.008 + 0.01 * rnd(), 3, 3, 0, j), 0x6a5a44, B);
+      K.mesh(strand(THREE, [[x, y1, z], [x + 0.04, (y0 + y1) / 2, z + 0.03], [x + 0.06 * (rnd() - 0.5), y0, z]], () => 0.008 + 0.01 * rnd(), 3, 3, 0, j), 0x43382b, B);
     }
   });
   for (const [x, z, r] of [[40.5, 45.1, 0.07], [40.75, 43.0, 0.055], [42.3, 45.45, 0.06], [40.35, 44.55, 0.035], [41.2, 45.6, 0.04], [42.6, 42.9, 0.045]]) // some have reached the soil and become posts
@@ -67,7 +67,7 @@ export function buildBanyan(K) {
 
   // bulbs strung under the limbs, and a lamp in the planter that throws light up into the crown
   for (const [x, y, z] of [[39.3, 3.75, 46.2], [37.7, 3.9, 44.6], [41.2, 3.7, 47.3]]) K.bulb(x, y, z, { i: 1.5, r: 6, cord: 1.6, halo: 0.8 });
-  for (const [x, z] of [[40.35, 42.5], [40.4, 45.55]]) { K.cyl(0x2a3230, x, Y + 0.1, z, 0.09, 0.11, 0.22, { seg: 10, base: true }); K.cyl(0xffe0a8, x, Y + 0.215, z, 0.075, 0.075, 0.012, { m: 'glow', glow: 1.6, seg: 10 }); K.light(x + 0.1, Y + 0.6, z, { color: 0xffd498, i: 2.4, r: 8.5 }); K.halo(x, Y + 0.25, z, 0.35, 0xffd498, 0.3, 0); }
+  for (const [x, z] of [[40.35, 42.5], [40.4, 45.55]]) { K.cyl(0x2a3230, x, Y + 0.1, z, 0.09, 0.11, 0.22, { seg: 10, base: true }); K.cyl(0xffe0a8, x, Y + 0.215, z, 0.075, 0.075, 0.012, { m: 'glow', glow: 1.6, seg: 10 }); K.light(x + 0.1, Y + 0.6, z, { color: 0xffd498, i: 1.5, r: 8.5 }); K.halo(x, Y + 0.25, z, 0.35, 0xffd498, 0.3, 0); }
   // offerings at the foot: a small red shrine with an oil lamp and three sticks of incense
   K.at(40.28, Y, 44.05, -Math.PI / 2, () => {
     K.box(0x7a2018, 0, 0.2, 0, 0.4, 0.4, 0.26); K.box(0x120a08, 0, 0.19, 0.125, 0.28, 0.28, 0.02); K.box(0x8a2a1c, 0, 0.43, 0.02, 0.52, 0.05, 0.36); K.box(0xb88a3a, 0, 0.46, 0.02, 0.3, 0.03, 0.3);

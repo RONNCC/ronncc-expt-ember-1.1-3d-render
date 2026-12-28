@@ -106,6 +106,11 @@ function body(K) {
     for (let k = 0; k < 6; k++) K.box(0x6a5a44, e * (L / 2 + 0.06 + k * 0.07), 0.34 - k * 0.036, 0, 0.045, 0.02, 2.1);
     for (const z of [-0.95, 0, 0.95]) K.rod(IRON, [e * (L / 2 - 0.05), 0.4, z], [e * (L / 2 + 0.43), 0.14, z], 0.02);
   }
+  // roof: a low arch of canvas on boards, seams across it, drip rails stay from the plain car
+  { const { THREE } = K, n = 12, m = 24, H = (u) => 0.27 * (1 - Math.abs(u * 2 - 1) ** 2.4), end = (v) => Math.min(1, Math.min(v, 1 - v) * 12) ** 0.5; const pos = [], idx = [];
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) pos.push(-L / 2 - 0.08 + (L + 0.16) * j / m, 4.17 + H(i / n) * end(j / m), -W / 2 - 0.1 + (W + 0.2) * i / n);
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; idx.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); }
+    const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); r.setIndex(idx); r.computeVertexNormals(); K.mesh(r, 0x565850); }
   // trucks: frame on two axles, axle boxes, leaf springs, brake beams; motors and cases between them
   for (const bx of [-3.6, 3.6]) {
     for (const s of [-1, 1]) {
@@ -138,7 +143,7 @@ function body(K) {
   K.cyl(0x2c3432, L / 2 - 0.3, FLOOR + 0.5, 0.25, 0.13, 0.15, 1.0, { seg: 12 }); K.box(BRASS, L / 2 - 0.3, FLOOR + 1.03, 0.25, 0.3, 0.03, 0.05, { ry: 0.6 }); K.cyl(BRASS, L / 2 - 0.3, FLOOR + 0.55, -0.4, 0.02, 0.02, 1.1, { seg: 7 }); K.ring(BRASS, L / 2 - 0.3, FLOOR + 1.1, -0.4, 0.17, 0.014, { rx: Math.PI / 2 });
   K.rod(BRASS, [L / 2 - 1.05, FLOOR + 0.95, -1.3], [L / 2 - 1.05, FLOOR + 0.95, 0.5], 0.018, { seg: 6 });
   // lamps: opal bowls along both ceilings
-  for (const [y, r] of [[2.47, 2.7], [3.9, 2.4]]) for (let k = 0; k < 6; k++) { const x = -4.5 + k * 1.8; K.cyl(BRASS, x, y + 0.04, 0, 0.1, 0.1, 0.03, { seg: 12, base: true }); K.ball(0xffe6bc, x, y, 0, 0.1, 0.075, 0.1, { m: 'glow', glow: 1.9, seg: 10 }); K.light(x, y - 0.12, 0, { color: LAMP, i: 0.62, r }); K.halo(x, y - 0.03, 0, 0.42, LAMP, 0.22, 0); }
+  for (const [y, r, i] of [[2.47, 2.7, 0.62], [3.9, 2.6, 0.95]]) for (let k = 0; k < 6; k++) { const x = -4.5 + k * 1.8; K.cyl(BRASS, x, y + 0.04, 0, 0.1, 0.1, 0.03, { seg: 12, base: true }); K.ball(0xffe6bc, x, y, 0, 0.1, 0.075, 0.1, { m: 'glow', glow: 1.9, seg: 10 }); K.light(x, y - 0.12, 0, { color: LAMP, i, r }); K.halo(x, y - 0.03, 0, 0.42, LAMP, 0.22, 0); }
 }
 const ADS = [
   (c, w, h) => { c.fillStyle = '#e6d9b4'; c.fillRect(0, 0, w, h); c.fillStyle = '#9c2a1c'; c.fillRect(0, 0, 150, h); c.fillRect(0, h - 8, w, 8); c.fillStyle = '#f2e6c4'; c.beginPath(); c.arc(75, 42, 30, 0, 7); c.fill(); c.fillStyle = '#2a5a44'; c.beginPath(); c.moveTo(75, 18); c.quadraticCurveTo(104, 44, 75, 68); c.quadraticCurveTo(46, 44, 75, 18); c.fill(); text('南華茶莊', '#1c3a2c', 'rgba(0,0,0,0)', { border: false })(shift(c, 170), 340, h - 8); back(c); c.fillStyle = '#9c2a1c'; c.font = '700 44px Georgia,serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('NAM WAH TEA', 540, h * 0.36); c.font = 'italic 24px Georgia,serif'; c.fillStyle = '#3a3226'; c.fillText('a warm cup on a wet night', 542, h * 0.74); },
@@ -159,6 +164,7 @@ function strip(THREE, it, K) {
       if (c.isMesh) {
         const b = boxOf(c), p = c.position;
         const end = b && Math.abs(p.x) > L / 2 - 0.2 && !(p.y > 3.95), low = b && p.y < 0.98 && b.height < 0.6; // both end walls and all that hangs on them; floor, trucks, bumper
+        if (c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.thetaLength < 4 && paint.has(c.material)) { out.push(c); continue; } // the crown of the roof: body() makes a low arched one
         const dash = b && p.x > 5 && p.x < 5.3;
         if (gone.has(c.material) || ((end || low || dash) && paint.has(c.material))) { out.push(c); continue; }
         if (paint.has(c.material) && c.visible) { m.multiplyMatrices(inv, c.matrixWorld); const col = c.material === plain.livery[0] ? CREAM : c.material === plain.livery[1] ? GREEN : c.material.color.getHex(); K.mesh(c.geometry.index ? c.geometry : c.geometry.clone(), col, { glow: 0.05, m: c.material === plain.livery[1] ? 'gloss' : 'matte' }, m.clone()); out.push(c); continue; }
