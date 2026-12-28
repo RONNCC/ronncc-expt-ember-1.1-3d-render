@@ -3,7 +3,7 @@
 // Local frames nest: kit.at(x, y, z, ry, fn) runs fn with everything it adds placed in that frame.
 
 import { WALKING, SHADED, GLARE, SHRINK, glowBlend, signFont } from './walking.js';
-import { streakShaders, WET_NOW } from './wet-streaks.js';
+import { streakShaders, streakBlend, WET_NOW } from './wet-streaks.js';
 import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { COAT, coatMaps, coatOf, shadeGrid, wearCoat } from './place-coats.js';
@@ -417,7 +417,7 @@ function streaks(THREE, list, name) {
         #include <colorspace_fragment>
       }`,
   });
-  if (walk) Object.assign(m, walk, { uniforms: { ...WET_NOW }, polygonOffsetFactor: -6, polygonOffsetUnits: -14 });
+  if (walk) Object.assign(m, walk, { uniforms: { ...WET_NOW } }, streakBlend(THREE));
   const mesh = new THREE.Mesh(g, m); mesh.name = `${name}.wet`; mesh.frustumCulled = false; mesh.renderOrder = 1; return mesh;
 }
 

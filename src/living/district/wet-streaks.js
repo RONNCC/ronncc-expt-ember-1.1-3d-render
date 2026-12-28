@@ -22,6 +22,10 @@ float folkFree(vec3 w, float bend) {
 // Red, green and blue tubes count for more than the many amber bulbs, and all colours are a little purer than on the wall.
 export const colourful = (r, g, b) => { const st = (p, q, v) => { const u = Math.min(1, Math.max(0, (v - p) / (q - p))); return u * u * (3 - 2 * u); }; return Math.max(1 - st(0.24, 0.42, g / (r + 1e-6)), st(1, 1.4, Math.max(g, b) / (r + 1e-6))); };
 
+// Where streaks lie over one another each adds only to what is left to full light: simply added up, a row of bulbs burnt out to a yellow blot.
+// The offset puts them before the paving, which is itself drawn a little forward.
+export const streakBlend = (THREE) => ({ blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -14 });
+
 // The vertex shader has to set L (the light), wide (its width in metres), tint, G (height of the ground there) and gain in `head`.
 export const streakShaders = (attributes, head) => ({
   vertexShader: `${attributes} varying vec3 vL; varying vec3 vT; varying vec3 vP; varying vec4 vK;
@@ -47,7 +51,7 @@ export const streakShaders = (attributes, head) => ({
       float a = exp(-x * x) * exp(-tilt * tilt / 0.030) * smoothstep(vK.x, vK.x * 1.6, s) * smoothstep(vK.y, mix(vK.y, vK.x, 0.6), s) * (1.0 - smoothstep(2.2, 3.1, abs(x)));
       if (vP.z < -34.1 && vP.x > -14.0) a *= 0.3; // on the harbour, beside what its own water mirrors (harbour-water-walk.js)
       a *= (0.34 + 0.8 * smoothstep(0.25, 0.75, r)) * (0.65 + 0.35 * sn(vP.xz * 0.8 + 7.0)) * (0.16 + 0.84 * pow(1.0 - k / length(vec2(k, s)), 1.6));
-      vec3 c = vT * a * 1.25 * folkFree(vP, (r - 0.5) * 0.2); gl_FragColor = vec4(c / (1.0 + 1.8 * max(c.r, max(c.g, c.b))), 1.0);
+      vec3 c = vT * a * 1.25 * folkFree(vP, (r - 0.5) * 0.2); gl_FragColor = vec4(c / (1.0 + 2.6 * max(c.r, max(c.g, c.b))), 1.0); // soft ceiling, so that a streak keeps its colour
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
     }`,
