@@ -21,7 +21,8 @@ from mathutils import Matrix, Vector
 # the frame of people.js umbrellaGeometry()
 R, APEX, DOME, RIBS = 0.55, 0.80, 0.215, 8
 VARIANTS, SEED, FRAMES = 10, 1964, 36
-PIVOT = Vector((0.0, 0.0, APEX - 0.02))  # the canopy tilts just under the crown, so the fist and the shaft stay put
+PIVOT = Vector((0.0, 0.0, APEX - 0.02))  # the canopy tilts just under the crown, so the fist stays put
+FOOT, TIP = -0.07, APEX + 0.012  # the shaft, from below the fist into the ferrule
 
 
 def rib_point(v, k, u):
@@ -65,6 +66,13 @@ def variants():
 
 def tilted(v, p):
     return v["tilt"] @ (p - PIVOT) + PIVOT
+
+
+def leaning(v, p):
+    """A point on or round the shaft, moved with it: the foot stays, the tip goes to the ferrule on the tilted crown."""
+    tip = Vector((0.0, 0.0, TIP))
+    shift = tilted(v, tip + Vector((*v["crown"], 0.0))) - tip
+    return p + shift * min(1.0, max(0.0, (p.z - FOOT) / (TIP - FOOT)))
 
 
 def cloth_grid(v, sub, rings):
@@ -160,7 +168,8 @@ def canopy_mesh(name, v, shape, sub):
 
 
 def bent_frame(source, v):
-    """The exported frame (straight ribs) bent to variant v: ribs, stretchers and ferrule follow, shaft and handle stay.
+    """The exported frame (straight ribs) bent to variant v: ribs, stretchers and ferrule follow, and the shaft leans
+    from the fist to the crown (upright, it would come out through the cloth beside a crown that is off centre).
     The strips sewn on top of the cloth are dropped."""
     me = source.copy()
     bm = bmesh.new()
@@ -194,10 +203,13 @@ def bent_frame(source, v):
         elif far > 0.15 and low > 0.3:  # a stretcher, from the runner to the middle of a rib
             move = tilted(v, rib_point(v, k, 0.47)) - rib_point(zero, k, 0.47)
             for x, r in zip(part, rad):
-                x.co += move * min(1.0, max(0.0, (r - 0.009) / (R * 0.47 - 0.009)))
+                x.co = leaning(v, x.co).lerp(x.co + move, min(1.0, max(0.0, (r - 0.009) / (R * 0.47 - 0.009))))
         elif low > APEX - 0.01:  # the ferrule
             for x in part:
                 x.co = tilted(v, x.co + Vector((*v["crown"], 0.0)))
+        else:  # the shaft, its runner and the handle
+            for x in part:
+                x.co = leaning(v, x.co)
     bmesh.ops.delete(bm, geom=drop, context="VERTS")
     bm.to_mesh(me)
     bm.free()
