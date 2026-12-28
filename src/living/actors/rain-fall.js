@@ -137,6 +137,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
   const hg = quad(), iPos = new THREE.InstancedBufferAttribute(new Float32Array(FALL.haloCount * 3), 3), iE = new THREE.InstancedBufferAttribute(new Float32Array(FALL.haloCount * 3), 3);
   hg.setAttribute('iPos', iPos); hg.setAttribute('iE', iE);
   const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
+  let seen = '';
   const posts = lamps.filter((l) => l.p[1] > 3 && l.e[0] + l.e[1] + l.e[2] > 8);
   return {
     group, drops, halos, uniforms: U,
@@ -150,7 +151,11 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
         U.uCarSize.value[k++].set(tram ? 5.5 : 2.35, tram ? 1.5 : 0.9, tram ? 4.4 : 1.5);
       }
       for (; k < 10; k++) U.uCarSize.value[k].set(0, 0, 0);
-      const far = ({ p }) => (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
+      // which lights are near changes slowly: look again only when the eye enters another cubic metre
+      const at = c.map(Math.round), key = at.join();
+      if (key === seen) return;
+      seen = key;
+      const far = ({ p }) => (p[0] - at[0]) ** 2 + (p[1] - at[1]) ** 2 + (p[2] - at[2]) ** 2;
       const by = posts.map((l) => [far(l), l]).sort((a, b) => a[0] - b[0]).slice(0, FALL.lampCount);
       home.fill(0);
       by.forEach(([, l], j) => { for (let i = 0; i < FALL.lampDrops; i++) home.set([l.p[0], l.p[1] - 1.9, l.p[2], 1], (n + j * FALL.lampDrops + i) * 4); });
