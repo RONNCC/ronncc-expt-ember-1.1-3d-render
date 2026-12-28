@@ -7,6 +7,8 @@
 import { batchStatic } from './district/batch.js';
 import { WIND_GLSL, blow } from './actors/cloth-wind.js';
 import { LIVE } from './quality.js';
+import { contactShade } from './district/contact-walk.js';
+import { grimeOn } from './district/grime-walk.js';
 
 const CELL = 24, WIDE = 180, SPLIT = 1000, HEAVY = 8000; // m on foot's ground, m over the water and the far city; triangles from which a mesh is worth cutting, and from which a cell is cut in four
 const cellOf = (x, z) => (x > -84 && x < 132 && z > -96 && z < 120 ? Math.floor(x / CELL) * 4096 + Math.floor(z / CELL) : 1e7 + Math.floor(x / WIDE) * 4096 + Math.floor(z / WIDE));
@@ -36,6 +38,7 @@ function paintMaterial(THREE, key, like, glow) { // one shared material per kind
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSurf;${glow ? ' varying vec3 vGlow;' : ''}`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${glow ? 'totalEmissiveRadiance += vGlow;' : ''}`);
+      grimeOn(THREE, s);
     };
     m.customProgramCacheKey = () => `walk.paint${glow ? '.glow' : ''}`;
   }
@@ -260,6 +263,7 @@ export function mergeForWalk(THREE, { district, views }) {
   if (wheel) paintUnder(THREE, wheel);
   const world = district.group; world.updateMatrixWorld(true);
   const moving = movers(THREE, district), before = { meshes: 0 }; world.traverse((o) => { if (o.isMesh) before.meshes++; });
+  const shade = contactShade(THREE, { root: world, walkable: district.walkable, skip: (o) => moving.has(o) || o.userData.moving || /ferris|water/.test(o.name) }); // while every thing is still in one piece
   unstack(THREE, world, moving);
   // see-through and special materials stay within their own part of town, so that they are sorted as before
   const own = (o) => moving.has(o) || /ferris|water/.test(o.name) || (o.isMesh && !Array.isArray(o.material) && paintable(o.material));
@@ -283,6 +287,7 @@ export function mergeForWalk(THREE, { district, views }) {
   // The water is one wide moving sheet: it is drawn when any strip of it can be seen, and only then does harbour.js make waves.
   const water = world.getObjectByName('harbour.water'), strips = [], see = new THREE.Frustum(), pv = new THREE.Matrix4();
   if (water) { water.geometry.computeBoundingBox(); box.copy(water.geometry.boundingBox).applyMatrix4(water.matrixWorld); const w = (box.max.x - box.min.x) / 48; for (let i = 0; i < 48; i++) strips.push(new THREE.Box3(new THREE.Vector3(box.min.x + i * w, box.min.y - 1.5, box.min.z), new THREE.Vector3(box.min.x + (i + 1) * w, box.max.y + 1.5, box.max.z))); }
+  if (shade) world.add(shade);
   // nothing in here moves: three.js need not walk through it every frame
   const calm = (o) => { if (moving.has(o)) return false; let all = true; for (const c of o.children) if (!calm(c)) all = false; if (all) o.updateMatrixWorld = still; else if (o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; } return all; };
   world.updateMatrixWorld(true); calm(world);

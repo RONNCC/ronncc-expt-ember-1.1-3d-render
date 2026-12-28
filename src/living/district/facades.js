@@ -18,7 +18,8 @@ import { GOODS, drawGoods, uvIn } from './facade-goods.js';
 import { shopParts } from './facade-shop.js';
 import { GLYPHS } from './facade-glyphs.js';
 import { shopCrew } from './facade-people.js';
-import { WALKING } from './walking.js';
+import { WALKING, SHADED } from './walking.js';
+import { grimeOn } from './grime-walk.js';
 import { litSigns, HANG, hangStep, BULBS } from './facade-signs.js';
 import { roomLife } from './facade-rooms.js';
 import { NOOKS, nookKit } from './facade-nooks.js';
@@ -132,7 +133,7 @@ function drawWall(kind) {
   return (c, w, h) => {
     const r = rngOf(31 + kind.length);
     c.fillStyle = '#d6d6d6'; c.fillRect(0, 0, w, h);
-    if (kind === 'tile') for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) { const g = 188 + Math.floor(r() * 60); c.fillStyle = `rgb(${g},${g},${g})`; c.fillRect((x * w) / 80 + 1, (y * h) / 80 + 1, w / 80 - 1, h / 80 - 1); }
+    if (kind === 'tile') for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) { const v = r(), g = WALKING ? Math.floor((v < 0.03 ? 168 : 208) + v * 16) : 188 + Math.floor(v * 60); c.fillStyle = `rgb(${g},${g},${g})`; c.fillRect((x * w) / 80 + 1, (y * h) / 80 + 1, w / 80 - 1, h / 80 - 1); if (WALKING) { c.fillStyle = 'rgba(40,38,32,0.5)'; c.fillRect((x * w) / 80, (y * h) / 80, w / 80, 1.6); c.fillRect((x * w) / 80, (y * h) / 80, 1.6, h / 80); } } // on foot: one glaze with dark joints, not a chequer of greys
     if (kind === 'brick') { c.fillStyle = '#8d8780'; c.fillRect(0, 0, w, h); for (let y = 0; y < 52; y++) for (let x = -1; x < 17; x++) { const g = 150 + Math.floor(r() * 95); c.fillStyle = `rgb(${g},${Math.floor(g * 0.96)},${Math.floor(g * 0.92)})`; c.fillRect(((x + (y % 2) * 0.5) * w) / 17 + 1, (y * h) / 52 + 1, w / 17 - 2, h / 52 - 2); } }
     for (let k = 0; k < 260; k++) { const x = r() * w, y = r() * h, q = 4 + r() * 50, d = r() < 0.65; for (const ox of [0, x < q ? w : -w]) { const g = c.createRadialGradient(x + ox, y, 0, x + ox, y, q); g.addColorStop(0, d ? `rgba(50,46,38,${0.05 + r() * 0.12})` : `rgba(255,252,240,${0.05 + r() * 0.14})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x + ox - q, y - q, 2 * q, 2 * q); } }
     if (kind === 'render' || kind === 'paint') for (let k = 0; k < 7; k++) { // hairline cracks and patched cement
@@ -146,16 +147,26 @@ function drawWall(kind) {
 const WALLS = { render: ['#b9a98a', '#a7a392', '#8f9a8c', '#c0b49c', '#93897a'], tile: ['#8fa39a', '#b8b49e', '#8a9698', '#a58f84'], brick: ['#94705e', '#866656', '#9a8270'], paint: ['#7f9a88', '#b09282', '#8c9ca0', '#b8a880'] };
 const ROOM_WALL = ['#c9d6c4', '#d9cfae', '#b9ccd0', '#d8b8a2', '#a9c2a8', '#e2ddcf'];
 const COOL = [[0.66, 0.88, 0.9], [0.74, 0.92, 0.89], [0.58, 0.82, 0.89], [0.8, 0.92, 0.84]], PALE = ['#d8dcd4', '#c4d2ce', '#b6c8cc', '#dcd6c4', '#a9c0b8'], ROOM_PALE = ['#c9d6c4', '#b9ccd0', '#e2ddcf', '#a9c2b4', '#cdd3d0']; // on foot: rooms under tubes
+// A shuffle that is the same in every engine: `sort` with a random comparator asks as often, and in such an order, as the engine likes.
+// Written out here is what node's does with a short list (runs, then insertion by halves), so every street keeps the shops it had.
+export function shuffled(A, r) {
+  const less = () => r() - 0.5 < 0, n = A.length; if (n < 2) return A;
+  let run = 2; const down = less(); while (run < n && less() === down) run++; if (down) A.splice(0, run, ...A.slice(0, run).reverse());
+  for (let i = run; i < n; i++) { const v = A[i]; let a = 0, b = i; while (a < b) { const m = a + ((b - a) >> 1); if (less()) b = m; else a = m + 1; } A.splice(i, 1); A.splice(a, 0, v); }
+  return A;
+}
 const SILKS = ['#7a2c32', '#345470', '#a88c50', '#54405e', '#3a6050', '#b0a898', '#96606a'];
 const CLOTHS = ['#7e3a34', '#465f74', '#b0aa9a', '#56684f', '#9a7c48', '#665062', '#c0bcb0', '#2f3a4c', '#94706c', '#6e6e68'];
 
 export function facadeKit(THREE, { seed = 1723 } = {}) {
   const W = meshWriter(THREE), { C, quad, box, tube, lathe, sheet } = W;
   const std = (name, o) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, ...o }); m.name = name; return m; };
+  const age = (m) => { if (SHADED && m.map) { m.onBeforeCompile = (s) => grimeOn(THREE, s, { wall: true }); m.customProgramCacheKey = () => 'fk.wall.grime'; } }; // walls, and what is pasted on them
   const wallMat = (kind) => {
-    const m = textMat(THREE, `fk.wall.${kind}`, 512, 512, 0xffffff, false, drawWall(kind));
+    const m = textMat(THREE, `fk.wall.${kind}`, WALKING ? 1024 : 512, WALKING ? 1024 : 512, 0xffffff, false, drawWall(kind));
     m.vertexColors = true; m.roughness = kind === 'tile' ? 0.45 : 0.9;
     if (m.map) { m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.repeat.set(0.25, 0.25); }
+    age(m);
     return m;
   };
   const signLit = textMat(THREE, 'fk.sign', S, S, 0x888888, true, drawAtlas);
@@ -172,7 +183,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     stain,
   };
   signLit.emissiveIntensity = 0.7;
-  { const print = textMat(THREE, 'fk.print', GOODS.size, GOODS.size, 0xffffff, false, drawGoods(rngOf)); print.vertexColors = true; print.roughness = 0.6; M.print = print; M.room.map = print.map ?? null; }
+  { const print = textMat(THREE, 'fk.print', GOODS.size, GOODS.size, 0xffffff, false, drawGoods(rngOf)); print.vertexColors = true; print.roughness = 0.6; age(print); M.print = print; M.room.map = print.map ?? null; }
   M.wet = std('fk.wet', { roughness: 0.22 });
   if (WALKING) { for (const m of Object.values(M.wall)) m.roughness *= 0.68; stain.roughness = 0.34; } // on foot: it has rained for hours, the runs under every ledge shine
   W.plain.set('fk.room', GOODS.white); W.plain.set('fk.print', GOODS.white);
@@ -690,7 +701,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       const aged = signs && ((a, y, d, p, m, e) => { const q = (0.5 + 0.5 * Math.min(1, (y - F) / 1.1)) * (0.85 + 0.22 * Math.sin(a * 23 + y * 5) + 0.12 * Math.sin(y * 31 + a * 7)) * (m > 0.5 ? 1.5 : 1), g = e < -0.3 || Math.abs(p) > 0.5 || m < -0.5 ? 1.25 : 1; return [q * g * 1.1, q * g, q * g * 0.92]; }), tone = (k) => (signs ? fr.map((v) => v * (0.8 + 0.5 * signs.hash(u + k, 3))) : fr);
       const bar = (cu, cy, a, b, e = 0.09) => box(M.metal, cu, cy, f, a, b, e, tone(cu + cy), { ch: D > 1 || signs ? 0.01 : 0, back: true, sh: aged });
       bar(u, H - 0.04, w, 0.08); bar(u, dy + 0.04, w, 0.07); for (const x of [u0 + 0.035, u1 - 0.035, g0, g1]) bar(x, (F + H) / 2, t, H - F);
-      box(M.stone, (g0 + g1) / 2, (F + B) / 2, 0.03, g1 - g0, B - F, 0.12, st.tint, { ch: 0.01, back: true }); bar((g0 + g1) / 2, B + 0.02, g1 - g0, 0.05, 0.16);
+      if (signs) woodBoarding(g0, g1, F, B, 0.03, 0.12, fr.map((v) => v * 0.9)); else box(M.stone, (g0 + g1) / 2, (F + B) / 2, 0.03, g1 - g0, B - F, 0.12, st.tint, { ch: 0.01, back: true }); bar((g0 + g1) / 2, B + 0.02, g1 - g0, 0.05, 0.16);
       const mid = (g0 + g1) / 2; if (g1 - g0 > 1.5) bar(mid, (B + dy) / 2, 0.045, dy - B); for (let k = 1; k < 4; k++) bar(u0 + (w * k) / 4, (dy + H) / 2, 0.035, H - dy);
       const gl = (a, b, c, e) => quad(M.glass, [a, c, f], [b, c, f], [b, e, f], [a, e, f], C('#fff')); gl(g0, g1, B, dy); gl(u0, u1, dy, H); if (signs) { signs.pane([g0, f + 0.01], [g1, f + 0.01], B, dy, 0.1); signs.pane([u0, f + 0.01], [u1, f + 0.01], dy, H, 0.08); }
       Q.goods(g0 + 0.1, g1 - 0.1, B + 0.04, -0.2, 0.36, trade, sh, { near: true, pyramid: true }); if (D > 1) Q.goods(g0 + 0.2, g1 - 0.2, B + 0.04, -0.36, 0.42, trade, sh); box(M.room, (g0 + g1) / 2, B, -0.25, g1 - g0, 0.04, 0.5, wood, { sh });
@@ -804,13 +815,25 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const o = r() * 6.28, o2 = r() * 6.28, P = Array.from({ length: n + 1 }, (_, i) => { const t = (i % n) / n * 6.2832; return [t, 0.74 + 0.13 * Math.sin(2 * t + o) + 0.08 * Math.sin(5 * t + o2) + 0.1 * (r() - 0.5)]; }); P[n] = P[0];
     const at = ([t, k]) => [u + Math.cos(t) * a * k, y + Math.sin(t) * b * k, d]; for (let i = 0; i < n; i += 2) quad(mat, [u, y, d], at(P[i]), at(P[i + 1]), at(P[i + 2]), col, { metres: true });
   }
+  const PAINTED = ['#2c463a', '#4a2722', '#36424c', '#54452f', '#3f4a34'].map((h) => C(h, 0.8));
+  // painted woodwork instead of a bare board: a post with foot, cap and sunk fields; the boarding under a shop window
+  function woodPost(u, y0, y1, w, d, t, col) {
+    const f = d + t / 2, dk = col.map((v) => v * 0.55), lt = col.map((v) => v * 1.25); box(M.prop, u, (y0 + y1) / 2, d, w, y1 - y0, t, dk, { ch: 0.012, back: true });
+    box(M.prop, u, y0 + 0.13, d + 0.012, w + 0.03, 0.26, t, col, { ch: 0.012, back: true }); box(M.prop, u, y1 - 0.06, d + 0.014, w + 0.05, 0.1, t, col, { ch: 0.02, back: true }); box(M.prop, u, y1 - 0.15, d + 0.006, w + 0.02, 0.025, t, lt, { ch: 0.006, back: true });
+    const a = y0 + 0.3, b = y1 - 0.2, m = a + (b - a) * 0.36; for (const [p, q] of [[a, m - 0.03], [m + 0.03, b]]) { for (const s of [-1, 1]) box(M.prop, u + s * (w / 2 - 0.018), (p + q) / 2, f, 0.034, q - p, 0.016, col, { ch: 0.005 }); box(M.prop, u, p + 0.017, f, w, 0.034, 0.016, col, { ch: 0.005 }); box(M.prop, u, q - 0.017, f, w, 0.034, 0.016, col, { ch: 0.005 }); }
+  }
+  function woodBoarding(a, b, y0, y1, d, t, col) {
+    const f = d + t / 2, w = b - a, n = Math.max(1, Math.round(w / 0.62)), dk = col.map((v) => v * 0.6); box(M.prop, (a + b) / 2, (y0 + y1) / 2, d, w, y1 - y0, t, dk, { ch: 0.01, back: true });
+    box(M.prop, (a + b) / 2, y0 + 0.055, f + 0.006, w, 0.11, 0.03, dk, { ch: 0.008 }); box(M.prop, (a + b) / 2, y1 - 0.03, f, w, 0.05, 0.02, col, { ch: 0.006 }); for (let k = 0; k <= n; k++) box(M.prop, Math.min(b - 0.03, Math.max(a + 0.03, a + w * k / n)), (y0 + y1) / 2 + 0.04, f, 0.06, y1 - y0 - 0.1, 0.02, col, { ch: 0.006 });
+    for (let k = 0; k < n; k++) box(M.prop, a + w * (k + 0.5) / n, (y0 + y1) / 2 + 0.04, f - 0.002, w / n - 0.14, y1 - y0 - 0.24, 0.018, col.map((v) => v * 0.85), { ch: 0.009 });
+  }
   let bills = 0;
   function tilePillar(u, w, st) {
     aside(u, 1.2, () => {
       const col = pick([[0.03, 0.15, 0.1], [0.2, 0.04, 0.026], [0.04, 0.1, 0.17], [0.3, 0.25, 0.15], [0.2, 0.24, 0.19], [0.1, 0.05, 0.03]]), y0 = 0.42, y1 = 1.5, f = 0.176, hw = w / 2 + 0.006, rows = D > 1 ? 16 : 14, th = (y1 - y0) / rows, n = Math.max(2, Math.round(w / 0.125)), g = 0.0034; // small glazed tiles, each with the light on its upper edge
       const bed = [0.115, 0.105, 0.086], grime = (k) => (0.42 + 0.58 * Math.min(1, k * 2.6)) * (1 - 0.4 * Math.max(0, (k - 0.78) / 0.22)); // splashed at the foot, soot under the cap
       quad(M.prop, [u - hw, y0, 0.1695], [u + hw, y0, 0.1695], [u + hw, y1, 0.1695], [u - hw, y1, 0.1695], bed, { cols: [bed.map((v) => v * 0.4), bed.map((v) => v * 0.4), bed, bed] }); for (const s of [-1, 1]) { const x = u + s * (hw - 0.004), P = [[x, y0, s > 0 ? 0.1695 : 0], [x, y0, s > 0 ? 0 : 0.1695], [x, y1, s > 0 ? 0 : 0.1695], [x, y1, s > 0 ? 0.1695 : 0]]; quad(M.prop, ...P, bed.map((v) => v * 0.7)); } // the bed of mortar, seen in the joints and where tiles have gone
-      const tile = (P, k) => { if (r() < 0.045) return; const q = r(), v = (0.72 + 0.5 * r()) * grime(k) * (q < 0.05 ? 1.7 : 1), c = col.map((e, i) => e * v * (1 + (q - 0.5) * 0.14 * (i - 1))), h = c.map((e) => e * 1.6 + 0.016), l = c.map((e) => e * 0.74), m = c.map((e) => e * 1.2 + 0.006); quad(M.wet, ...P, c, { cols: [l, c, h, m] });
+      const tile = (P, k) => { if (r() < 0.045) return; const q = r(), v = (0.84 + 0.26 * r()) * grime(k) * (q < 0.05 ? 1.35 : 1), c = col.map((e, i) => e * v * (1 + (q - 0.5) * 0.14 * (i - 1))), h = c.map((e) => e * 1.6 + 0.016), l = c.map((e) => e * 0.74), m = c.map((e) => e * 1.2 + 0.006); quad(M.wet, ...P, c, { cols: [l, c, h, m] });
         if (r() < 0.13) { const z = Math.floor(r() * 4), A = P[z], B = P[(z + 1) % 4], E = P[(z + 3) % 4], t0 = 0.12 + 0.3 * r(), t1 = 0.3 + 0.5 * r(), o = [P[1][0] - P[0][0] ? 0 : Math.sign(A[0] - u) * 0.0012, 0, P[1][0] - P[0][0] ? 0.0012 : 0], at = (a, b, t) => a.map((e, i) => e + (b[i] - e) * t + o[i]), body = [0.3, 0.25, 0.17].map((e) => e * (0.4 + 0.6 * k)); quad(M.prop, at(A, A, 0), at(A, B, t0), at(at(A, B, t0 * 0.7).map((e, i) => e - o[i]), at(A, E, t1).map((e, i) => e - o[i]), 0.55), at(A, E, t1), body); } }; // a corner knocked off, the clay showing
       for (let j = 0; j < rows; j++) { const a = y0 + j * th + g, b = y0 + (j + 1) * th - g, o = j % 2 ? 0.5 : 0, k = (j + 0.5) / rows;
         for (let i = 0; i < n + (o ? 1 : 0); i++) { const x0 = Math.max(-hw, -hw + (i - o) * 2 * hw / n) + g, x1 = Math.min(hw, -hw + (i + 1 - o) * 2 * hw / n) - g; tile([[u + x0, a, f], [u + x1, a, f], [u + x1, b, f], [u + x0, b, f]], k); }
@@ -870,9 +893,9 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     // blind stretch beside a corner shop of the main front: bills, meters, a bin
     for (const [a, b] of [[-len / 2 + e, -len / 2 + e + cl], [len / 2 - e - cr, len / 2 - e]]) if (b > a) { wq(a, b, 0, 1.2); wq(a, b, 1.2, top); for (let k = 0; k < 7; k++) poster(between(a + 0.3, b - 0.3), between(1.1, 2.2), 0.012 + k * 0.002, between(0.25, 0.42), (r() - 0.5) * 0.1); streak((a + b) / 2, 2.7, b - a, 1.8); }
     if (span < 1.6) return;
-    let u = -len / 2 + e + cl; const order = BOARDS.map((_, i) => i).sort(() => r() - 0.5);
+    let u = -len / 2 + e + cl; const order = shuffled(BOARDS.map((_, i) => i), r);
     for (let i = 0; i <= N; i++) {
-      if (stair && i === at) { stairDoor(u + 0.1, u + stair - 0.1, 2.6, st); for (const x of [u + 0.05, u + stair - 0.05]) box(M.stone, x, top / 2, 0.04, 0.1, top, 0.14, st.trim, { ch: 0.012 }); u += stair; }
+      if (stair && i === at) { stairDoor(u + 0.1, u + stair - 0.1, 2.6, st); for (const x of [u + 0.05, u + stair - 0.05]) if (signs && D > 0) woodPost(x, 0.15, top, 0.1, 0.04, 0.14, PAINTED[Math.floor(signs.hash(u, 5) * PAINTED.length) % PAINTED.length]); else box(M.stone, x, top / 2, 0.04, 0.1, top, 0.14, st.trim, { ch: 0.012 }); u += stair; }
       if (i === N) break;
       const p = 0.16, a = u + (i ? p : 0), b = u + w - (i < N - 1 ? p : 0), c = (a + b) / 2, bj = o.shut || r() < 0.13 ? -1 : order[i % 12], near = 9;
       const nook = WALKING && D > 0 && NOOKS.find((n) => Math.abs(n.z - site.z) < 0.1 && n.nz === site.nz && (n.x - site.x) * site.nz > a - 0.3 && (n.x - site.x) * site.nz < b + 0.3);
@@ -881,7 +904,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
         const was = [panels.length, shining.length]; unseen = true; W.ghost(() => shop(a, b, top, bj, st, near)); unseen = false; panels.length = was[0]; shining.length = was[1];
         const nw = 1.24, left = (n => n - a < b - n)((nook.x - site.x) * site.nz), post = 0.14; if (left) a1 = a + nw + post; else b1 = b - nw - post; const n0 = left ? a : b - nw, m = left ? a + nw + post / 2 : b - nw - post / 2;
         if (bj >= 0 && /barber|food/.test(BOARDS[bj][4])) bi = order.find((k, q) => q > i && !/barber|food/.test(BOARDS[k][4])) ?? 0; // too narrow for chairs and tables
-        aside(c, 3, () => { shop(a1, b1, top, bi, st, near); box(M.stone, m, (0.16 + top) / 2, 0.04, post + 0.02, top - 0.16, 0.17, st.trim, { ch: 0.014 }); makeNook(n0, n0 + nw, nook.kind, st, W.getFrame()); });
+        aside(c, 3, () => { shop(a1, b1, top, bi, st, near); woodPost(m, 0.16, top, post + 0.02, 0.04, 0.17, PAINTED[Math.floor(signs.hash(m, 5) * PAINTED.length) % PAINTED.length]); makeNook(n0, n0 + nw, nook.kind, st, W.getFrame()); });
       } else shop(a, b, top, bi, st, near);
       if (i) pillar(u, p * 2); if (i && WALKING && D > 0) tilePillar(u, p * 2, st);
       if (D > 1) pierDress(i ? u : u - e / 2, i ? p * 2 : e, bj < 0);
