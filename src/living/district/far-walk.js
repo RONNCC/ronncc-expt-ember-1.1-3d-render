@@ -74,9 +74,9 @@ export const FAR_HEAD = `
       float bank = exp(-max(P.y, 0.0) / 55.0) * (0.3 + 1.2 * fn(P.xz * 0.004 + P.y * 0.012)); tau *= 0.62; air += vec3(0.016, 0.021, 0.023) * bank; } // with mist lying at their feet
     // the rain in the air of the streets (mist.js "street"), as the houses in front of these have it; capped, so that far lights still come through
     float h0 = max(E.y, 0.0), dh = max(P.y, 0.0) - h0; dh = (dh < 0.0 ? -1.0 : 1.0) * max(abs(dh), 0.05);
-    float wet = pow(D * (exp(-h0 / ${num(MIST.streetHeight)}) - exp(-(h0 + dh) / ${num(MIST.streetHeight)})) * ${num(MIST.streetHeight)} / dh / ${num(MIST.street)}, ${num(MIST.streetPow)});
+    float wet = pow(D * (exp(-h0 / ${num(MIST.streetHeight)}) - exp(-(h0 + dh) / ${num(MIST.streetHeight)})) * ${num(MIST.streetHeight)} / dh / ${num(MIST.street)}, ${num(MIST.streetPow)}) * (1.0 - 0.62 * smoothstep(76.0, 98.0, P.x));
     float rain = uStreet * step(W.w, 3.5) * (1.0 - high * (0.55 + 0.38 * (1.0 - smoothstep(70.0, 300.0, D)))) * smoothstep(${num(MIST.streetFrom[0])}, ${num(MIST.streetFrom[1])}, P.z) * (1.0 - 0.7 * smoothstep(260.0, 800.0, D)) * (1.0 - exp(-1.5 * (1.0 - exp(-wet / 1.5))));
-    return mix(mix(c, air, 1.0 - exp(-tau)), mix(row, mix(${vec(MIST.streetAir)}, ${vec(MIST.streetFar)}, smoothstep(20.0, 90.0, D)), foot), rain) + L * pow(exp(-tau) * (1.0 - rain), 0.55); }`;
+    return mix(mix(c, air, 1.0 - exp(-tau)), mix(row, mix(${vec(MIST.streetAir)}, ${vec(MIST.streetFar)}, smoothstep(20.0, 90.0, D)) * mix(vec3(1.0), vec3(0.62, 0.66, 0.62), smoothstep(76.0, 98.0, P.x)), foot), rain) + L * pow(exp(-tau) * (1.0 - rain), 0.55); }`;
 
 export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.far'; const rng = rng32(seed + 31);
