@@ -521,7 +521,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const fr = C('#5d625a'), bar = y - drop - 0.012; tube(M.metal, [[L, bar, out + 0.03], [L + w, bar, out + 0.03]], 0.017, 6, fr);
     for (let k = 0; k <= ribs; k++) { const x = Math.min(L + w - 0.03, Math.max(L + 0.03, L + (w * k) / ribs)); tube(M.metal, [[x, y - 0.03, 0.03], [x, bar, out + 0.03]], 0.011, 5, fr); }
     for (const x of [L + 0.03, L + w - 0.03]) stay(x, bar - 0.27, bar, out + 0.03, fr);
-    for (let k = 0; k < w * 4; k++) { const q = (Math.floor(r() * n) + 0.5) / n, x = L + w * q, v = hem(q) - 0.052, f = r() < 0.55 ? 0 : 0.05 + r() * 0.5; lathe(M.wet, x, v - 0.02 - f, e, f ? [[0.001, -0.012], [0.0032, 0], [0.001, 0.02]] : [[0.001, -0.004], [0.0052, 0.004], [0.0015, 0.022]], 5, [0.5, 0.55, 0.55]); } // drops gathering at the points, some on their way
+    for (let k = 0; k < w * 4; k++) { const q = (Math.floor(r() * n) + 0.5) / n, x = L + w * q, v = hem(q) - 0.052; lathe(M.wet, x, v - 0.018, e, [[0.001, -0.004], [0.0052, 0.004], [0.0015, 0.022]], 5, [0.5, 0.55, 0.55]); } // drops gathering at the points
   }
   function clothAwning(u, y, w, out, drop, a, b) {
     if (WALKING && D > 0) { W.ghost(() => filmAwning(u, y, w, out, drop, a, b)); aside(u, y, () => walkAwning(u, y, w, out, drop, a, b)); return; }

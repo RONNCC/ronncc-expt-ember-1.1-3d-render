@@ -92,7 +92,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.rod(FR, [-w / 2, y - 0.35, 0.255 + out], [w / 2, y - 0.35, 0.255 + out], 0.014);
     for (let i = 0; i <= ribs; i++) { const u = -w / 2 + w * i / ribs; K.rod(FR, [u, y - 0.02, 0.26], [u, y - 0.36, 0.255 + out], 0.011); }
     for (const e of [-1, 1]) { const u = e * (w / 2 - 0.02); K.box(FR, u, y - 0.72, 0.672, 0.05, 0.17, 0.022, { m: 'gloss' }); K.rod(FR, [u, y - 0.72, 0.69], [u, y - 0.36, 0.25 + out], 0.0125); K.box(0x747a70, u, y - 0.355, 0.255 + out, 0.032, 0.055, 0.055, { m: 'gloss' }); }
-    for (let i = 0; i < w * 4; i++) { const u = (Math.floor(r() * n) + 0.5) / n, f = r() < 0.55 ? 0 : 0.03 + r() * 0.3; K.ball(0xb8c6c6, (u - 0.5) * w, y - 0.335 - 0.6 * sag(u) - 0.176 - f, 0.285 + out, f ? 0.0028 : 0.0045, f ? 0.012 : 0.008, f ? 0.0028 : 0.0045, { m: 'gloss', seg: 4 }); } // drops at the points, some on their way
+    for (let i = 0; i < w * 4; i++) { const u = (Math.floor(r() * n) + 0.5) / n; K.ball(0xb8c6c6, (u - 0.5) * w, y - 0.335 - 0.6 * sag(u) - 0.172, 0.282 + out, 0.0045, 0.008, 0.0045, { m: 'gloss', seg: 4 }); } // drops gathering at the points
   });
   const bulbs = (list) => { for (const [x, y, z, i = 1, sh = GREEN] of list) K.bulb(x, y, z, { cord: 0.3, i, r: 4.2, shade: sh, halo: 0.55 }); };
   const meter = (x, y, z) => { K.box(0x555b56, x, y, z, 0.2, 0.28, 0.12); K.cyl(0xc8ccc0, x, y + 0.05, z + 0.062, 0.065, 0.065, 0.012, { rx: Math.PI / 2, seg: 12, m: 'gloss' }); K.box(0x1a1c1a, x, y - 0.08, z + 0.062, 0.1, 0.03, 0.006, { fine: 0 }); K.rod(0x2a2c2a, [x, y + 0.14, z], [x, y + 0.7, z], 0.012); };
