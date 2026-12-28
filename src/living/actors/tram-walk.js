@@ -187,11 +187,14 @@ function merge(THREE, list) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
 }
 
+// three's clone() leaves out what an object does before it is drawn: the wet panes (rain-glass.js) would show an old picture for ever
+const twin = (o) => { const c = o.clone(), from = [], to = []; o.traverse((x) => from.push(x)); c.traverse((x) => to.push(x)); from.forEach((x, i) => { if (Object.hasOwn(x, 'onBeforeRender')) to[i].onBeforeRender = x.onBeforeRender; }); return c; };
+
 export async function dressTram(THREE, it, pack = null) {
   pack ??= await loadPeople();
   const K = createKit(THREE, { name: 'tram', atlasSize: 1024 }), add = new THREE.Group(); add.name = 'tram.saloon';
   // The film rides beside its own passenger, in the plain tram: kept aside, and put on for its camera (g.userData.filmTram(true)).
-  const plain = new THREE.Group(); plain.name = 'tram.film'; plain.visible = false; plain.add(...it.g.children.filter((o) => !o.isLight).map((o) => o.clone()));
+  const plain = new THREE.Group(); plain.name = 'tram.film'; plain.visible = false; plain.add(...it.g.children.filter((o) => !o.isLight).map(twin));
   body(K); strip(THREE, it, K); K.region('people'); riders(K, pack);
   const { tris } = K.finish(add, { exposure: 1.3 });
   add.getObjectByName('tram.wet')?.removeFromParent(); // lamp streaks are drawn for lamps that stand still
