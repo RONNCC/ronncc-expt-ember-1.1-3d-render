@@ -62,9 +62,9 @@ export function fanAt(lean, x, y) {
 // Threads of thicker film, in bundles on the patches.
 export function strandSpec(seed, bands, lean) {
   const r = rng(seed ^ 0x7e11), out = [];
-  for (let i = 0; i < bands.length; i += BAND) for (let n = 3 + Math.floor(5 * r()); n > 0; n--) {
+  for (let i = 0; i < bands.length; i += BAND) for (let n = 6 + Math.floor(8 * r()); n > 0; n--) {
     const off = (r() + r() - 1) * 1.7 * bands[i + 3];
-    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.35 + 0.7 * r()), 0.005 + 0.013 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2), 0.02 * (r() - 0.5)].map(r4));
+    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.1 + 0.5 * r() ** 2), 0.003 + 0.009 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2), 0.02 * (r() - 0.5)].map(r4));
   }
   return out;
 }
@@ -210,7 +210,7 @@ void main() {
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
   vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 1.7 * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
-  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 1.0 : 1.0 - 0.6 * up));
+  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 1.0 : (1.0 - 0.6 * up) * (0.35 + 0.65 * smoothstep(-0.2, 0.5, sin(11.0 * up + 40.0 * vCatch)))));
 }`.replace('GAIN', '1.0');
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and

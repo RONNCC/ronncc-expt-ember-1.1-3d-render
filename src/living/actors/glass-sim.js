@@ -107,7 +107,7 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM
       rest -= CAP * b ** 3; add(x + far * Math.cos(q) + back * far, yy, b, t);
     }
     // a drop that strikes an upright pane slides a little before its edge holds, and leaves a trickle above it
-    add(x, y, (rest / CAP) ** (1 / 3), t, fine && r() < 0.7 ? 0.005 + 0.04 * r() ** 2 : 0);
+    add(x, y, (rest / CAP) ** (1 / 3), t, fine && r() < 0.7 ? 0.004 + 0.026 * r() ** 2 : 0);
   };
   const rate = density * W * h * 0.022; // tries a second: a drop stands about 40 s, and most tries miss
   for (let i = Math.round(rate * 60); i > 0; i--) land(-S.warm, 110 * r() ** 1.5);

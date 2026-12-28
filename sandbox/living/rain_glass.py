@@ -630,13 +630,13 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
     on = run[:, 0, 0] > r[:, 0, 0]
     if on.any():
         x, y, r, run, tall = x[on], y[on], r[on], run[on], tall[on]
-        up, across = np.array([0, 0.12, 0.35, 0.7, 1.0])[:, None], np.array([-1.0, -0.5, 0, 0.5, 1])[None]
+        up, across = np.linspace(0, 1, 11)[:, None] ** 1.3, np.array([-1.0, -0.5, 0, 0.5, 1])[None]
         top = 0.8 * r * tall
         dy = top + (run - top + r) * up
         half = r * (0.3 + 0.6 * np.exp(-dy / r)) * (1 - 0.4 * up)  # the drop is drawn out into its run
         px = x + half * across - 0.45 * lean * dy
         tx = np.broadcast_to(TILT[3] * across, px.shape)
-        sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), np.broadcast_to(1 - 0.6 * up, px.shape), np.broadcast_to(1.1 * col[on][:, None, None], (*px.shape, 3)), big[on], False)  # a run draws the same lights out to a line
+        sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), (1 - 0.6 * up) * (0.35 + 0.65 * smooth(-0.2, 0.5, np.sin(11 * up + 40 * rows[on, 4][:, None, None]))) * np.ones(px.shape), np.broadcast_to(0.75 * col[on][:, None, None], (*px.shape, 3)), big[on], False)  # a run draws the same lights out to a line
     if V:
         fill(ob, np.concatenate(V), np.concatenate(Q), np.zeros((base, 2)), {"tilt": np.concatenate(T), "fade": np.concatenate(F)[:, 0], "big": np.concatenate(F)[:, 1], "Glint": np.concatenate(G)})
     else:
