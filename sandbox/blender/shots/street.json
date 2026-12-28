@@ -1,4 +1,4 @@
 {"exposure": 4.0, "fog": null,
- "atmosphere": {"mist": {"street": 0.009, "streetAir": [0.013, 0.030, 0.036]}, "glow": {"threshold": 0.35, "size": 7, "mix": -0.68}},
+ "atmosphere": {"mist": {"streetAir": [0.013, 0.030, 0.036], "streetFar": [0.028, 0.038, 0.055]}, "glow": {"threshold": 0.35, "size": 7, "mix": -0.68}},
  "lens": {"filter": 1.8},
  "streetLights": {"gain": 2.6, "sky": 0.4, "soft": 0.55, "shine": 0.05, "headlamp": 85}}

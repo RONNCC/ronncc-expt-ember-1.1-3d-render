@@ -266,6 +266,8 @@ def mist_group(a):
     """Analytic height mist along the ray that hit the surface (camera ray or reflection): no volume sampling noise.
     air:  density * exp(-h/height) everywhere, thickened by rain shafts.
     bank: the cloud that sits on the hills behind the city, from `bankFrom` metres north, broken into drifts."""
+    if a["street"] < 1:
+        raise ValueError(f"mist.street is a distance in metres (it was a density once): {a['street']}")
     g = bpy.data.node_groups.new("Ember3dMist", "ShaderNodeTree")
     g.interface.new_socket("Fac", in_out="OUTPUT", socket_type="NodeSocketFloat")
     g.interface.new_socket("Color", in_out="OUTPUT", socket_type="NodeSocketColor")
