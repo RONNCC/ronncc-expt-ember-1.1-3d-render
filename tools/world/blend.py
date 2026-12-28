@@ -666,6 +666,7 @@ def main():
     back = scene.camera, scene.frame_current
     scene.camera = bpy.data.objects["Film: tram"]
     rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592]}, scene)  # after tidy: her lamps go by her collection
+    scene.cycles.use_light_tree = True  # sim_rider.py turns it off for the film's few lamps; with the world's 190 the light would come out noisy and washed out
     scene.camera = back[0]
     scene.frame_set(back[1])
     rep["lighter"] = lighter()
