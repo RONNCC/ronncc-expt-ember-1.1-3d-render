@@ -3,6 +3,7 @@
 // any seek gives the same frame. sandbox/living/rain_splash.py draws the same impacts in Blender from splashForExport().
 import { groundAt } from './rain-cover.js';
 import { lampSites } from '../district/streetlights.js';
+import { WET_GLSL } from './wet-ground.js';
 
 export const RAIN = {
   cell: 0.25, slots: 3,         // m; one big drop (slot 0, leaves a ring) and two small ones per cell and period
@@ -286,22 +287,18 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-// A ring bends the mirror image of the lamps and of the sky; only the difference to calm water is drawn, so where nothing
-// bright is reflected there is nothing to see.
+// A ring bends the mirror image the standing water shows (wet-ground.js); only the difference to calm water is drawn, so
+// where nothing bright is reflected there is nothing to see. Its crest gathers a little of the light around, seen from the side.
 const RING_VS = `attribute vec3 iPos; attribute vec2 iR; attribute vec3 iL; varying vec3 vL; varying vec3 vW; varying vec2 vP; varying vec2 vR;
 void main() { vP = position.xy * (iR.x + 0.012); vR = iR; vL = iL; vW = iPos + vec3(vP.x, 0.0, vP.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
-const RING_FS = `varying vec3 vW; varying vec3 vL; varying vec2 vP; varying vec2 vR; uniform vec4 uP[${LAMPS}]; uniform vec3 uE[${LAMPS}]; uniform vec3 uSky; uniform float uWet;
-vec3 water(vec3 n, vec3 v) {
-  float f = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 r = reflect(-v, n), c = uSky * (0.5 + 1.5 * exp(-6.0 * max(r.y, 0.0)));
-  for (int i = 0; i < ${LAMPS}; i++) { vec3 l = uP[i].xyz - vW; float d = dot(l, l); c += uE[i] / d * 10.0 * pow(max(dot(r, l) / sqrt(d), 0.0), 60.0); }
-  return c * f;
-}
+const ringFS = () => `varying vec3 vW; varying vec3 vL; varying vec2 vP; varying vec2 vR;${WET_GLSL}
 vec2 ridge(float r, float R) { float x = (r - R) / 0.0032; return vec2(-x, 1.0) * exp(-x * x); } // slope, height
 void main() {
-  float r = length(vP); vec2 d = vP / max(r, 1e-4);
-  vec2 h = vR.y * (ridge(r, vR.x) + 0.6 * ridge(r, vR.x * 0.62)); float s = 1.4 * h.x;
-  vec3 v = normalize(cameraPosition - vW), k = water(normalize(vec3(-d.x * s, 1.0, -d.y * s)), v) - water(vec3(0.0, 1.0, 0.0), v);
-  gl_FragColor = vec4((max(k, 0.0) + vL * h.y * 0.06) * uWet, 1.0); // the crest also gathers the even light around it
+  float r = length(vP), water = standing(vW.xz, 0.0);
+  vec2 h = vR.y * (ridge(r, vR.x) + 0.6 * ridge(r, vR.x * 0.62)), s = rippleAt(vW.xz);
+  vec3 v = normalize(cameraPosition - vW), k = vL * h.y * 0.06 * (1.0 - v.y * v.y);
+  if (water > 0.01) k += water * max(mirrored(vW, v, s, -1.4 * h.x * vP / max(r, 1e-4)) - mirrored(vW, v, s, vec2(0.0)), 0.0);
+  gl_FragColor = vec4(1.7 * k * uWetness, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -322,13 +319,14 @@ export function createSplashes(THREE, district, cover) {
   };
   const dyn = (arr, n) => new THREE.InstancedBufferAttribute(arr, n).setUsage(THREE.DynamicDrawUsage);
   const ringBuf = new THREE.InstancedInterleavedBuffer(B.ring, 8).setUsage(THREE.DynamicDrawUsage);
-  const U = { uP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uE: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uSky: { value: new THREE.Vector3() }, uWet: { value: 0 } };
+  const U = { uP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uE: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uSky: { value: new THREE.Vector3() } };
   const quads = mesh('splashes', QUAD_VS, QUAD_FS, {}, { iPos: dyn(B.pos, 3), iU: dyn(B.u, 3), iV: dyn(B.v, 3), iCol: dyn(B.col, 4) });
-  const rings = mesh('ripples', RING_VS, RING_FS, U, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3), iL: new THREE.InterleavedBufferAttribute(ringBuf, 3, 5) });
+  const rings = mesh('ripples', RING_VS, ringFS(), {}, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3), iL: new THREE.InterleavedBufferAttribute(ringBuf, 3, 5) });
   let canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
   const amb = [0, 0, 0], camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
   return {
-    group, quads, rings, buffers: B, light, ambient: amb, lamps: list, near: { uP: U.uP, uE: U.uE, uSky: U.uSky }, get eye() { return camAt.p; },
+    group, quads, rings, buffers: B, light, ambient: amb, lamps: list, near: { uP: U.uP, uE: U.uE, uSky: U.uSky }, get eye() { return camAt.p; }, view: camAt,
+    mirror(uniforms) { Object.assign(rings.material.uniforms, uniforms); }, // wet-ground.js: what the water shows
     apply(stateMap, t, cam, rain, wet) {
       // sky and moon light the spray evenly, whatever the time of day
       let root = group; while (root.parent) root = root.parent;
@@ -373,7 +371,7 @@ export function createSplashes(THREE, district, cover) {
       const top = []; // short insertion sort: no garbage per frame worth naming
       for (const l of list) { const s = w(l); let i = top.length; if (i === LAMPS && s <= top[i - 1][0]) continue; if (i < LAMPS) top.push(null); else i--; for (; i > 0 && top[i - 1][0] < s; i--) top[i] = top[i - 1]; top[i] = [s, l]; }
       for (let i = 0; i < LAMPS; i++) { const l = top[i]?.[1]; U.uP.value[i].set(...(l ? l.p : [0, 1e3, 0]), 0); U.uE.value[i].set(...(l ? l.e : [0, 0, 0])); }
-      U.uSky.value.set(...amb).multiplyScalar(1 / Math.PI); U.uWet.value = wet;
+      U.uSky.value.set(...amb).multiplyScalar(1 / Math.PI);
     },
     // What rain_splash.py needs: the constants, the light on the ground and the ground's materials.
     exported() {

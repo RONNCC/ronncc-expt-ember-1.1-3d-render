@@ -37,6 +37,7 @@ import mathutils  # noqa: E402
 sys.path.insert(0, HERE)
 import rain  # noqa: E402
 import setup_scene  # noqa: E402
+import wet_ground  # noqa: E402
 
 ROAD_GLOBS = ("*road*", "*asphalt*", "*street*", "*sidewalk*", "*pavement*", "*kerb*", "*curb*", "*zebra*", "*crossing*", "*ground*")
 
@@ -550,7 +551,7 @@ def wet_road():
                     sock.default_value = v
             return m.outputs[2]
 
-        water = remap(noise(0.9, 5.0, 0.65), 0.46, 0.56, 0.0, 1.0)
+        water = wet_ground.water_mask(nt, mat)  # rain_splash.py puts ripples and what they mirror there, when it rains
         bc = p.inputs["Base Color"]
         col = bc.links[0].from_socket if bc.is_linked else tuple(bc.default_value)
         col = times(col, remap(noise(7.0, 6.0, 0.75), 0.3, 0.7, 0.45, 1.5))  # grain and scuffs
