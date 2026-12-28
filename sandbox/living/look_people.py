@@ -99,13 +99,13 @@ def people(mat):
 
     # ---- hair cards: strands cut out of each card, thin at the hairline and at the tips (second uv, see hair.py)
     su = t.node("ShaderNodeSeparateXYZ", {0: t.node("ShaderNodeUVMap", uv_map="UVMap.001").outputs[0]})
-    sx, sy = su.outputs[0], su.outputs[1]
+    sx, sy = su.outputs[0], t.math("SUBTRACT", 1.0, su.outputs[1])  # Blender's glTF import turns v upside down
     lay = t.node("ShaderNodeCombineXYZ", {0: t.math("MULTIPLY", sx, 150.0), 1: t.math("ADD", t.math("MULTIPLY", sy, 1.3), t.math("MULTIPLY", t.math("FLOOR", t.math("MULTIPLY", sx, 8.0)), 7.3))})
     st = t.ramp(t.node("ShaderNodeTexNoise", {"Vector": lay.outputs[0], "Scale": 1.0, "Detail": 1.0, "Roughness": 0.6}, noise_dimensions="2D").outputs[0], 0.26, 0.74)
     e = t.math("ABSOLUTE", t.math("SUBTRACT", t.math("MULTIPLY", t.math("FRACT", t.math("MULTIPLY", sx, 8.0)), 2.0), 1.0))
     thr = t.math("ADD", t.math("ADD", 0.10, t.math("MULTIPLY", t.math("POWER", sy, 2.2), 0.78)),
                  t.math("ADD", t.math("MULTIPLY", t.math("POWER", e, 3.0), 0.45), t.ramp(sy, 0.02, 0.14, 0.35, 0.0)))
-    is_card = t.math("GREATER_THAN", sy, 0.01)
+    is_card = t.math("MULTIPLY", t.math("GREATER_THAN", sy, 0.01), t.math("LESS_THAN", sy, 0.9999))  # a mesh without that uv reads 0, so 1 here
     gap = t.math("MULTIPLY", is_card, t.math("LESS_THAN", st, thr))
     out = next(n for n in mat.node_tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output)
     if out.inputs[0].links:

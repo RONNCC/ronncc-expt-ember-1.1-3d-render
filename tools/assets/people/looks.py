@@ -73,7 +73,7 @@ def office(P):
 
 
 def cardigan(P):
-    P.skin((0.85, 0.68, 0.58), brow_w=0.75, lip=(0.66, 0.38, 0.35), inner=(0.83, 0.80, 0.74), open_neck=0.13, legs_to=0.35, tights=(0.20, 0.17, 0.165), age=0.3, line="bun")
+    P.skin((0.85, 0.68, 0.58), brow_w=0.75, lip=(0.66, 0.38, 0.35), inner=(0.83, 0.80, 0.74), open_neck=0.25, legs_to=0.35, tights=(0.20, 0.17, 0.165), age=0.3, line="bun")
     P.skirt(W, hem=0.265, top=0.60, flare=0.10, ease=0.013, near=1400, under=0.497)
     P.shoes((0.10, 0.06, 0.05), style="pump")
     crew(P, (0.83, 0.80, 0.74))
@@ -84,7 +84,7 @@ def cardigan(P):
     P.buttons([(0.008, y * H) for y in (0.69, 0.64, 0.59, 0.54)], (0.75, 0.70, 0.62), 0.007)
     P.ring(0.505 * H, 0.045, (0.86, 0.86, 0.86), "knit", 1.0, lift=0.001, out=0.003)
     P.shoulder_bag((0.55, 0.50, 0.42), 1, (0.09, 0.30, 0.32))
-    P.hairdo("bun", BROWN, 9)
+    P.hairdo("bun", BROWN, 9, fringe=0.030, vol=1.8)
     P.hairdo("bob", DARK, 11, part=-0.3, end=0.0)
 
 

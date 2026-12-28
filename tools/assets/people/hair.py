@@ -7,7 +7,7 @@ from mathutils import Vector
 import geo as G
 
 unit, ss = G.unit, G.smoothstep
-FRONT = dict(part=0.835, fringe=0.83, thin=0.875, bob=0.84, long=0.845, pony=0.835, bun=0.85, perm=0.835, crop=0.85)
+FRONT = dict(part=0.835, fringe=0.83, thin=0.875, bob=0.84, long=0.845, pony=0.825, bun=0.815, perm=0.835, crop=0.85)
 
 
 class Scalp:

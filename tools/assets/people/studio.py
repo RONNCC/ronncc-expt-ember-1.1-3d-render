@@ -30,7 +30,7 @@ for k, o in enumerate(json.load(open(src))):
         N = np.array(o["nrm"]).reshape(-1, 3); me.normals_split_custom_set_from_vertices(np.stack([N[:, 0], -N[:, 2], N[:, 1]], 1).tolist())
         vi = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", vi)
         q = np.zeros((len(vi), 2)); q[:, 0] = np.array(o["kind"])[vi] / 16
-        for name, uv in (("UVMap", q), ("UVMap.001", np.array(o["uv1"]).reshape(-1, 2)[vi])):
+        for name, uv in (("UVMap", q), ("UVMap.001", (np.array(o["uv1"]).reshape(-1, 2) * (1, -1) + (0, 1))[vi])):
             me.uv_layers.new(name=name).data.foreach_set("uv", uv.ravel())
     sc.collection.objects.link(bpy.data.objects.new(str(k), me))
 g = bpy.data.meshes.new("g"); g.from_pydata([(-20, -20, 0), (20, -20, 0), (20, 20, 0), (-20, 20, 0)], [], [(0, 1, 2, 3)]); gm = bpy.data.materials.new("g"); gm.use_nodes = True
