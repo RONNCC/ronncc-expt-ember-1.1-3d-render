@@ -9,6 +9,8 @@
 // All of it is a pure function of (seed, t, camera). sandbox/living/rain_fall.py draws the same drops in Blender.
 
 import { WALKING, SHRINK, glowBlend } from '../district/walking.js';
+import { windNow, windLamps } from './cloth-wind.js';
+import { Q } from '../quality.js';
 
 export const FALL = {
   box: [16, 13, 16], drops: 18000,           // m; drops in the box in full rain (the finer ones are the mist)
@@ -211,7 +213,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps: all, near }) {
     m.name = name; m.frustumCulled = false; m.userData.liveOnly = true; m.renderOrder = 5; group.add(m);
     return m;
   };
-  const n = FALL.drops, total = n + FALL.lampDrops * FALL.lampCount;
+  const n = Math.round(FALL.drops * (WALKING ? Q.rain : 1)), total = n + FALL.lampDrops * FALL.lampCount;
   const seeds = new Float32Array(total * 4), home = new Float32Array(total * 4);
   for (let i = 0; i < total; i++) seeds.set(dropSeed(seed, i), i * 4);
   const h8 = new Uint8Array(cover.nx * cover.nz), step = 0.25;
@@ -220,6 +222,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps: all, near }) {
   const vecs = (k, V) => ({ value: Array.from({ length: k }, () => new V()) });
   const U = { ...near, uT: { value: 0 }, uRain: { value: 0 }, uPx: { value: 0.0015 }, uShutter: { value: FALL.shutter }, uLens: { value: 1 }, uZoom: { value: 1 }, uBox: { value: new THREE.Vector3() }, uDrift: { value: new THREE.Vector2() }, uWind: { value: new THREE.Vector2() },
     uCover: { value: tex }, uMap: { value: new THREE.Vector4(cover.x0, cover.z0, cover.cell, 255 * step) }, uCells: { value: new THREE.Vector2(cover.nx, cover.nz) }, uCar: vecs(10, THREE.Vector4), uCarSize: vecs(10, THREE.Vector3) };
+  if (WALKING) windLamps(U);
   const dg = quad();
   dg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds, 4));
   const homes = new THREE.InstancedBufferAttribute(home, 4); dg.setAttribute('aHome', homes);
@@ -228,7 +231,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps: all, near }) {
   const inst = (g, count, ...names) => names.map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3); g.setAttribute(k, a); return a; });
   const hg = quad(), [iA, iB, iE] = inst(hg, FALL.haloCount, 'iA', 'iB', 'iE');
   const cg = quad(), [cP, cE] = inst(cg, FALL.coneCount, 'iPos', 'iE');
-  const sg = quad(); sg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds.slice(0, FALL.sheets * 4), 4)); sg.instanceCount = FALL.sheets;
+  const sg = quad(); sg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds.slice(0, FALL.sheets * 4), 4)); sg.instanceCount = Math.round(FALL.sheets * (WALKING ? Math.sqrt(Q.rain) : 1));
   const cones = add('rain.cone', cg, CONE_VS, CONE_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
   const sheets = add('rain.sheet', sg, SHEET_VS, SHEET_FS, U, THREE.AdditiveBlending);
   const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
@@ -244,7 +247,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps: all, near }) {
       U.uBox.value.set(0, 0, -1); if (cam) U.uBox.value.applyQuaternion(cam.getWorldQuaternion(turn));
       const reach = Math.max(1, Math.min(lens, (c[1] - 2) / Math.max(-U.uBox.value.y, 0.01) / FALL.ahead)); // the box stays above the ground looked down on
       U.uLens.value = reach; U.uZoom.value = lens; U.uBox.value.multiplyScalar(FALL.ahead * (reach - 1)).add(at.set(...c));
-      U.uT.value = t; U.uRain.value = rain; U.uDrift.value.set(...windDrift(gusts, t)); U.uWind.value.set(wx, wz);
+      U.uT.value = t; U.uRain.value = rain; U.uDrift.value.set(...windDrift(gusts, t)); U.uWind.value.set(wx, wz); if (WALKING) windNow(t, U.uDrift.value, wx, wz);
       if (cam) U.uPx.value = 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / cam.zoom / 640;
       let k = 0;
       for (const s of stateMap?.values?.() ?? []) if ((s.kind === 'car' || s.kind === 'tram') && k < 10) {

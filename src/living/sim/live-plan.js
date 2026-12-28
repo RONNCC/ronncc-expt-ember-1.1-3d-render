@@ -3,6 +3,7 @@
 // the solids, each with room for one person. A quota per area keeps the whole district peopled. Also: the tram's passengers,
 // and where the people of district/locals.js who walk (a cart, a porter) are, so that the others go round them.
 import { groundAt } from '../camera/walk.js';
+import { Q } from '../quality.js';
 
 const TAU = Math.PI * 2;
 // [people wanted, x0, x1, z0, z1]; first match wins.
@@ -20,7 +21,7 @@ const PARTIES = [
   [4, ['cardigan', 'auntie', 'trench', 'office'], [['child', 'pupil', 'child', 'child'], 0.45, 0.04, 0]],            // with a child
   [2, ['office', 'trench'], [['trench', 'child'], 0.5, 0, 0], [['office', 'cardigan'], -1.14, -0.1, 1]],             // three
 ];
-const COUNT = 92; // 80 in the tapes
+const COUNT = Q.people; // 92 at full quality, 80 in the tapes
 const DOOR = { x: 3.6, side: 1.55, floor: 0.55 }, KERB = 55.1, OFF = -60;
 
 export function createPlan({ district, navmesh, walkable, solids, rng }) {

@@ -7,7 +7,8 @@ import { WET_GLSL } from './wet-ground.js';
 import { OVERHEAD } from '../district/overhead.js';
 import { lampSites as quayLamps } from '../district/harbour.js';
 import { WALKING } from '../district/walking.js';
-import { createFastSplashes } from './rain-splash-walk.js';
+import { createFastSplashes, LOOK } from './rain-splash-walk.js';
+import { Q } from '../quality.js';
 
 export const RAIN = {
   cell: 0.25, slots: 3,         // m; one big drop (slot 0, leaves a ring) and two small ones per cell and period
@@ -101,7 +102,7 @@ const lampLight = () => [...lampSites().map(([x, z]) => ({ p: [x, 5.05, z], n: [
 // Walking only: the harbour front's lamps light the rain there too (its places draw their lamps with plain glowing materials,
 // which emitters() does not see, so rain fell there unlit and could not be seen): lamp posts, stall fronts, bulbs along the rail.
 const quayLight = () => [...quayLamps().map(([x, z]) => ({ p: [x, 4.75, z], n: [0, -1, 0], e: [7, 5, 2.8] })), ...[4, 13, 22].map((x) => ({ p: [x, 2.2, -20.9], n: null, e: [2, 1.3, 0.6], bare: true })),
-  ...[-16, -8, 0, 8, 16, 24, 31, 38, 46, 54, 62, 70, 77].map((x) => ({ p: [x, 2.3, -33.5], n: null, e: [0.9, 0.62, 0.34] }))];
+  ...[-16, -8, 0, 8, 16, 24, 31, 38, 46, 54, 62, 70, 77].map((x) => ({ p: [x, 2.3, -33.5], n: null, e: [0.9, 0.62, 0.34], bare: true }))]; // the bulbs bring their own glow: a second one hung in the air between them
 const LIGHT = { x0: -60, z0: -40, cell: 1, nx: 160, nz: 145 }, REACH = 18;
 // Irradiance (rgb) from the emitters just above the ground, one value per m2. Walls do not block it: emitters face away
 // from the buildings they sit on, and REACH is less than a block.
@@ -341,7 +342,7 @@ export function createSplashes(THREE, district, cover) {
   const rings = mesh('ripples', RING_VS, ringFS(), {}, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3), iL: new THREE.InterleavedBufferAttribute(ringBuf, 3, 5) });
   let canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
   const amb = new Float64Array(3), camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
-  const top = [], spare = [], cars = [], brollies = [], fast = WALKING ? createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR }) : null;
+  const top = [], spare = [], cars = [], brollies = [], fast = WALKING ? createFastSplashes({ RAIN: { ...RAIN, near: RAIN.near * Q.splash, far: RAIN.far * Q.splash, end: RAIN.end * Q.splash }, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR, look: LOOK }) : null;
   const lit = (x, z, out) => {
     lightAt(light, x, z, out);
     for (const c of cars) beamAt(c, x, z, out);

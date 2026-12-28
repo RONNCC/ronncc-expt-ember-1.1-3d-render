@@ -119,6 +119,7 @@ Never label the file in `reference/` or a still that is still to be scored.
 | Exposure, fog, lights, materials of one shot | `sandbox/blender/shots/opening_<shot>.json` (keys: `BASE` in `sandbox/blender/setup_scene.py`) | cheapest |
 | Camera | `src/living/shots/opening_<shot>.json` (`pos`, `target`, `fov`) | cheap |
 | Harbour, skyline, streets, map | `src/living/district/` (`harbour.js`, `far.js`, `crossing.js`, `child-map.js`, `streetlights.js`) | |
+| The harbour on foot | `src/living/district/` (`sea.js` waves for shader and boats, `harbour-water-walk.js` the water's look, `city-night-walk.js` the far shore's lights and mist) | `test/sea.test.mjs` |
 | People, umbrellas, ferry, traffic, rain | `src/living/actors/` | |
 | Water on window glass (tram, windscreens) | `src/living/actors/rain-glass.js`, `sandbox/living/rain_glass.py` | |
 | Night lighting | `src/living/lighting.js` | |
@@ -165,6 +166,12 @@ runs the simulation live (`sim/live.js`), so it needs no tape and never loops; p
 - **As one file to double-click:** `tools/walk/bundle.mjs` (needs esbuild) writes a single HTML file of about 5 MB.
 - **Pictures:** every push to `walk/**` or `climb/walk*` photographs the spots in `src/living/qa/spots/` in Chrome;
   `tools/walk/look.sh <branch>` fetches them, with the checks of keys, mouse and frame time.
+- **Picture quality:** `src/living/quality.js` has one table with three presets (low, medium, high = the full picture). It is chosen before
+  anything is built: `?quality=`, else what the visitor chose last (G key, or the start screen), else a guess at the graphics card. `Q` is what
+  was settled at the start (textures, number of people, rain), `LIVE` / `LIVE_U` what can change while walking. The governor in `lighting.js`
+  goes down the ladder of the preset, and at most one preset, without compiling anything in one go. The tools that take pictures get `high`.
+  Without the lens the edges are smoothed in one pass (`walk-lens.js` `smooth`); four samples a point were half the cost of a crowded view.
+  `qa/walk-frame.mjs` (job `frame`) ranks what a drawn frame costs; `qa/walk-cost.mjs --quality low` counts it in node.
 - **Places between the shots:** `district/places.js` lists them (`place-harbourfront.js`, `place-lanes.js`,
   `place-tramstreet.js`, `place-mainroad.js`, `place-interiors.js`), and `district/locals.js` draws the people who have something to do there. The recorder does not load
   them, so the shots' walkers stay the same.

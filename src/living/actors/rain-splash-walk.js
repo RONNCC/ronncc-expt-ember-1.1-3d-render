@@ -7,7 +7,11 @@ const TURN = 32, RINGS = 8; // canopyShape() in rain-splash.js
 const mix = (h) => { h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ (h >>> 15)) >>> 0; };
 const hash = (i, j, k, c) => mix(Math.imul(i, 0x9e3779b1) ^ Math.imul(j, 0x85ebca77) ^ Math.imul(k + 1, 0xc2b2ae3d) ^ Math.imul(c, 0x27d4eb2f));
 
-export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR }) {
+// gain: light a splash throws back; dark: light (brightest channel) at which half of that is
+// left, so that splashes show by the lamps and not as white specks all over the road; drop: brightness of the flying drops.
+export const LOOK = { gain: 0.1, dark: 1.6, sky: 0.3, drop: 0.4, size: 0.8 }, SAME = { gain: 0.13, dark: 0, sky: 1, drop: 1, size: 1 };
+
+export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR, look = SAME }) {
   const { cell, near, far, end, period, ringLife, ringR, crownLife, dropV, shutter, show, ringShow, spray } = RAIN, TUFT = 1.6 * crownLife;
   const X0 = light.x0, Z0 = light.z0, NX = light.nx / cell, NZ = light.nz / cell, IX = Math.round(X0 / cell), JZ = Math.round(Z0 / cell); // the lattice within the map
   const rec = new Float32Array(NX * NZ * 8);        // per cell: ground, phase of three slots, light rgb
@@ -68,7 +72,8 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
       const s = (a < 1.2 ? a / 1.2 : 1) / (1 + a * a / 12.25) * q * Math.sqrt(q) * (1 - a / 25);
       r += BEAM.e[0] * s; g += BEAM.e[1] * s; b += BEAM.e[2] * s;
     }
-    e[0] = (r + amb[0]) * 0.13; e[1] = (g + amb[1]) * 0.13; e[2] = (b + amb[2]) * 0.13;
+    r += amb[0] * look.sky; g += amb[1] * look.sky; b += amb[2] * look.sky; const top = r > g ? (r > b ? r : b) : g > b ? g : b, k = look.dark ? look.gain * top / (top + look.dark) : look.gain;
+    e[0] = r * k; e[1] = g * k; e[2] = b * k;
   }
   function quad(x, y, z, ux, uy, uz, vx, vy, vz, k, shape) {
     if (B.n >= MAX_QUADS) return;
@@ -100,7 +105,7 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
           const ph = tp + rec[o + 1 + k], c = Math.floor(ph), age = (ph - c) * period, ring1 = k === 0 && age < ringLife && D < ring2;
           if ((age >= life && !ring1) || (many && ((i + j + k) & 1))) continue;
           const h = hash(i, j, k, c), rank = (h >>> 22) / 1024 / rain, rings = ring1 && rank < ringShow, spat = age < life && rank <= show; if (rank >= 1 || !(rings || spat)) continue; // few of them catch enough light to be seen
-          const q = mix((h + 0x6d2b79f5) | 0), w = (q & 1023) / 1024, s = k === 0 ? 0.6 + 0.6 * w * w : 0.3 + 0.35 * w;
+          const q = mix((h + 0x6d2b79f5) | 0), w = (q & 1023) / 1024, s = (k === 0 ? 0.6 + 0.6 * w * w : 0.3 + 0.35 * w) * look.size;
           const x = (i + (h & 2047) / 2048) * cell, z = (j + ((h >>> 11) & 2047) / 2048) * cell; // as impact()
           const grown = rings ? s * ringR * (0.5 + (q >>> 10) / 4194304) * Math.sqrt(age / ringLife) : 0, drawn = rings && B.rings < MAX_RINGS && grown * (p1 - g) > 0.7 * D * px;
           if (!spat && !drawn) continue;
@@ -130,7 +135,7 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
       const a = 6.2832 * (seed * 7 + n / drops), vr = s * (0.2 + 0.4 * rnd), vy = vy0 - G * age, vx = Math.cos(a) * vr, vz = Math.sin(a) * vr, sp = Math.sqrt(vr * vr + vy * vy) + 1e-6, L = sp * shutter / 2 + 0.0012;
       const qx = x + vx * age, qz = z + vz * age, X = qx - p0, Y = g + y - p1, Z = qz - p2, nx = vy * Z - vz * Y, ny = vz * X - vx * Z, nz = vx * Y - vy * X;
       const nl = W / (Math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-9), l = L / sp;
-      quad(qx, g + y, qz, vx * l, vy * l, vz * l, nx * nl, ny * nl, nz * nl, 11 * wd / W * Math.min(1, 0.004 / L), 0);
+      quad(qx, g + y, qz, vx * l, vy * l, vz * l, nx * nl, ny * nl, nz * nl, look.drop * 11 * wd / W * Math.min(1, 0.004 / L), 0);
     }
   }
   function haze(t, rain, down, side) { // far off only the sum is left

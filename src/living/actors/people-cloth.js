@@ -4,9 +4,12 @@
 //   person(pack, look, seed)     32 numbers of one person, kept in the unused end of the bone texture: one material, no extra draw calls
 //   wear(shader)                 puts it all into the shader of the 'people' material
 // Everything is drawn in the rest pose's space, so folds, seams and strands stay sewn to the figure while it moves.
+import { LIVE_U } from '../quality.js';
+
 const { sin, floor, sqrt, max, min, abs, exp } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const h1 = (s, k) => { const x = sin(s * 91.7 + k * 47.31) * 24634.6345; return x - floor(x); };
+import { WIND_GLSL, FADE_GLSL, blow } from './cloth-wind.js';
 export const SLOT = 30; // the figures have 29 bones, their texture has room for 36
 
 const MEN = new Set(['office', 'elder', 'cook', 'hoodie', 'raincoat']);
@@ -45,13 +48,14 @@ export function dressGeometry(pack, name, look) {
     for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = idx[i + k], b = idx[i + (k + 1) % 3]; s[a] += ao[b]; s[b] += ao[a]; m[a]++; m[b]++; }
     for (let i = 0; i < n; i++) ao[i] = s[i] / m[i];
   }
+  g.userData.fringe?.forEach((_, i) => { ao[i] = 0.62; }); // a fringe lies in no hollow of its own
   const near = (i, j, r) => { const a = rest[I[j]]; return exp(-(((P[3 * i] - a[0]) ** 2 + (P[3 * i + 1] - a[1]) ** 2 + (P[3 * i + 2] - a[2]) ** 2) / (r * r))); };
-  const H = look.height, out = new Uint8Array(4 * n);
+  const H = look.height, out = new Uint8Array(4 * n), fringe = g.userData.fringe;
   for (let i = 0; i < n; i++) {
     const sd = P[3 * i] > 0 ? 'L' : 'R', y = P[3 * i + 1] / H;
     const cr = arm[i] * (1.1 * near(i, `farm${sd}`, 0.10 * H / 1.7) + 0.9 * near(i, `hand${sd}`, 0.10)) + near(i, `uarm${sd}`, 0.10) * 0.95
       + leg[i] * (0.9 * near(i, `shin${sd}`, 0.12) + 1.0 * near(i, `foot${sd}`, 0.13)) + 0.8 * near(i, `thigh${sd}`, 0.13) + 0.75 * (1 - arm[i]) * exp(-(((y - 0.59) / 0.05) ** 2));
-    out[4 * i] = 255 * clamp((ao[i] - 0.1) / 0.75, 0, 1); out[4 * i + 1] = 255 * min(1, cr); out[4 * i + 2] = 255 * min(1, arm[i]); out[4 * i + 3] = 255 * min(1, leg[i]);
+    out[4 * i] = 255 * clamp((ao[i] - 0.1) / 0.75, 0, 1); out[4 * i + 1] = 255 * min(1, uv[2 * i] * 15.94 > 1.5 && uv[2 * i] * 15.94 < 2.5 ? fringe?.get(i) ?? 0 : cr); out[4 * i + 2] = 255 * min(1, arm[i]); out[4 * i + 3] = 255 * min(1, leg[i]);
   }
   return new pack.BufferAttribute(out, 4, true);
 }
@@ -148,7 +152,18 @@ export const VERTEX_BODY = `
     transformed.z += belly * smoothstep(-0.01, 0.07, position.z); transformed.x += sign(position.x) * belly * 0.35 * smoothstep(0.03, 0.12, ax);
     transformed.x += sign(position.x) * cB[0].w * smoothstep(0.05, 0.14, ax) * (1.0 - smoothstep(0.24, 0.42, ax)) * smoothstep(0.68, 0.78, y) * (1.0 - smoothstep(0.83, 0.86, y)); }
 `;
-export const FRAGMENT_HEAD = `${VARY}\nfloat cRough = -1.0, cBump = 0.0, cShine = 1.0;\n${NOISE}
+// Coat tails, skirts, trouser ends and long hair in the wind: more the further below the hips (the ears) they hang. Rest pose's space, so it rides on whatever the bones do.
+const FLUTTER = `
+  { vec3 o = modelMatrix[3].xyz; vec2 a = bAir(o.xz); float m = length(a), kd = floor(cKd + 0.5), k = cA[2].w; vec3 l = transpose(mat3(modelMatrix)) * vec3(a.x, 0.0, a.y);
+    bool cloth = kd > 2.5 && kd != 7.0 && kd != 8.0 && kd != 9.0 && kd != 12.0; float ph = o.x * 1.7 + o.z * 2.3 + cA[0].w;
+    float drop = cloth ? (1.0 - clo.z) * (1.0 - clo.w) * smoothstep(0.02, 0.48, (cA[3].y - position.y) / k) : 0.0; // hangs free
+    float leg = cloth ? clo.w * smoothstep(0.38, 0.05, position.y / k) : 0.0, hair = kd == 2.0 ? smoothstep(-0.09, -0.27, (position.y - cA[2].y) / k) : 0.0, an = atan(position.x, position.z);
+    float wave = sin(uBt * 5.1 + ph + an * 3.0 + position.y * 9.0), quick = sin(uBt * 11.7 + ph * 1.7 - an * 5.0 + position.y * 17.0);
+    transformed += normal * (drop * (0.008 + 0.020 * m) * (1.0 + 0.6 * wave + 0.4 * quick) + leg * (0.002 + 0.006 * m) * (1.0 + quick));
+    transformed += vec3(l.x, 0.0, l.z) * ((drop * 0.035 + hair * 0.030) * (1.0 + 0.5 * wave)) + hair * vec3(0.007, 0.0, 0.004) * (0.4 + m) * quick;
+    float d = length(o.xz - cameraPosition.xz); cKeep = abs(cameraPosition.y - o.y - k) < 1.6 * k ? smoothstep(0.55, 0.95, d) : 1.0; } // whoever comes too near steps out of the picture
+`;
+export const FRAGMENT_HEAD = `${VARY}\nuniform float uCloth;\nfloat cRough = -1.0, cBump = 0.0, cShine = 1.0;\n${NOISE}
 vec3 cTilt(vec3 N, vec3 P, float h) { // the surface leans with the slope of h (metres)
   vec3 dx = dFdx(P), dy = dFdy(P), r1 = cross(dy, N), r2 = cross(N, dx); float d = dot(dx, r1);
   vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); float a = abs(d), l = length(g); if (l > 1.1 * a) g *= 1.1 * a / l;
@@ -156,7 +171,7 @@ vec3 cTilt(vec3 N, vec3 P, float h) { // the surface leans with the slope of h (
 `;
 // col: linear colour (rgb), k: surface kind, dist: metres from the eye
 export const FRAGMENT_BODY = (col, kind, dist) => `
-  { float k = floor(${kind} + 0.5), near = 1.0 - smoothstep(6.5, 9.0, ${dist}), seed = cA[0].w; vec3 c = ${col}, p = cP, n = normalize(cNr);
+  { float k = floor(${kind} + 0.5), near = 1.0 - smoothstep(uCloth * 0.72, uCloth, ${dist}), seed = cA[0].w; vec3 c = ${col}, p = cP, n = normalize(cNr);
     float px = max(length(dFdx(p)), length(dFdy(p))), H = 1.7 * cA[2].w, ao = cClo.x, side = p.x < 0.0 ? -1.0 : 1.0;
     vec3 f = (p - vec3(0.0, cA[2].y, cA[2].z)) / cA[2].w; float L = dot(c, vec3(0.3, 0.6, 0.1));
     if (k < 0.5) { // skin
@@ -189,9 +204,10 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       float st = mix(0.5, s1 * 0.45 + s2 * 0.4 + s3 * 0.25, near);
       c = mix(c, vec3(L) * vec3(1.75, 1.05, 0.68), 0.45 + 0.4 * cA[1].z); c = max(c, vec3(0.0065, 0.0055, 0.0050)); c *= 0.42 + 1.75 * st * st + 0.25 * cA[1].z;
       c = mix(c, vec3(0.30, 0.295, 0.285) * (0.35 + 1.0 * st), clamp(grey * 1.5 * smoothstep(0.75 - grey, 1.15 - grey * 0.6, s2 + 0.35 * smoothstep(0.03, -0.02, f.y)), 0.0, 0.9) * (1.0 - 0.6 * brow));
-      if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0042 + (s2 - 0.5) * 0.0021 + (s3 - 0.5) * 0.0006);
+      if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0022 + (s2 - 0.5) * 0.0017 + (s3 - 0.5) * 0.0006);
         float pt = cG(f.x - cB[2].x - 0.004 * sin(f.z * 90.0), 0.0016 + px * 0.5) * smoothstep(0.055, 0.075, f.y) * smoothstep(-0.055, -0.03, f.z); c = mix(c, vec3(0.16, 0.085, 0.055) * cA[0].rgb, near * pt * 0.3 * step(cB[2].w, 1.5)); cBump -= near * pt * 0.0012; }
-      cRough = 0.58 + 0.2 * s2; cShine = 0.4; c *= 0.35 + 0.65 * ao;
+      cRough = 0.74 + 0.2 * s2; cShine = 0.22 + 0.10 * cA[3].x; c *= 0.35 + 0.65 * ao;
+      if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z); if (mix(0.5, smoothstep(0.18, 0.82, 0.6 * cN3(vec3(an * 46.0, p.y * 26.0, seed)) + 0.4 * cN3(vec3(an * 125.0, p.y * 40.0, seed + 5.0))), near) < cClo.y * 1.04) discard; } // the neckline ends in single locks
     } else if (k == 7.0 || k == 8.0 || k == 9.0 || k == 1.0) { float m = near > 0.01 ? cN3(p * 60.0 + seed) : 0.5; c *= (0.88 + 0.24 * m) * (0.45 + 0.55 * ao); cRough = k == 7.0 ? 0.34 + 0.25 * m : k == 9.0 ? 0.35 : 0.8; // leather, soles, metal
     } else { // cloth
       float arm = cClo.z, leg = cClo.w * (1.0 - arm), trunk = max(0.0, 1.0 - arm - leg), cr = cClo.y, stiff = k == 6.0 ? 1.0 : 0.0, soft = k == 4.0 ? 0.6 : 1.0, h = 0.0, y = p.y / H;
@@ -235,10 +251,12 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
 const DEFAULTS = 'cA = mat4(1.0, 1.0, 1.0, 3.0, 0.2, 0.0, 0.5, 0.0, 0.031, 1.55, 0.09, 1.0, 0.0, 0.9, 0.0, 0.0); cB = mat4(0.0);';
 
 export function wear(s) {
-  s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_SKINNING\n cA = getBoneMatrix(${SLOT}.0); cB = getBoneMatrix(${SLOT + 1}.0);\n#else\n ${DEFAULTS}\n#endif\n${VERTEX_BODY}`);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT_HEAD}`)
-    .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT_BODY('diffuseColor.rgb', 'cKd', 'length(vViewPosition)')}`)
+  s.uniforms.uCloth = LIVE_U.cloth;
+  blow(s);
+  s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}${WIND_GLSL} flat varying float cKeep;`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_SKINNING\n cA = getBoneMatrix(${SLOT}.0); cB = getBoneMatrix(${SLOT + 1}.0);\n#else\n ${DEFAULTS}\n#endif\n${VERTEX_BODY}${FLUTTER}`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT_HEAD}${FADE_GLSL} flat varying float cKeep;`)
+    .replace('#include <color_fragment>', `#include <color_fragment>\n if (bGone(cKeep)) discard;\n${FRAGMENT_BODY('diffuseColor.rgb', 'cKd', 'length(vViewPosition)')}`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (cRough >= 0.0) roughnessFactor = cRough;')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (cBump != 0.0) normal = cTilt(normal, -vViewPosition, cBump);')
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= cShine; material.specularColorBlended *= cShine;');

@@ -1,0 +1,1 @@
+{ "t": 12, "query": "quality=low", "spots": [ { "name": "kerb", "pos": [20.5, 24.2], "look": [8, 1.4, 40] }, { "name": "plaza", "pos": [31.5, 45], "look": [38, 1.4, 49] }, { "name": "quay", "pos": [36, -24], "look": [20, 1.6, -18] } ] }
