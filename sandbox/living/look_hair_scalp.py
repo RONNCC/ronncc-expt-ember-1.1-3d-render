@@ -98,7 +98,7 @@ class Scalp:
         T = np.stack([vi[ls], vi[ls + 1], vi[ls + 2]], 1)
         cap, skin = (np.abs(kind - 2) < 0.3) & ~card, (np.abs(kind) < 0.3) & (head > 0.5)
         near = np.linalg.norm(self.V - roots.mean(0), axis=1) < 0.30
-        self.cap_faces, self.skin = cap[T].all(1), skin & near
+        self.cap_faces, self.skin = cap[T].all(1), (np.abs(kind) < 0.3) & near & (self.V[:, 2] > roots[:, 2].max() - 0.32)  # head and neck
         Ts, Tc = T[(skin & near)[T].all(1)], T[self.cap_faces]
         self.tree = BVHTree.FromPolygons(self.V.tolist(), Ts.tolist())
         self.Ts, self.roots, self.edge = Ts, roots, None
@@ -144,6 +144,15 @@ class Scalp:
         d = self.inside(P)
         ok = rng.random(m) < 0.10 + 0.90 * ss(0.0, 0.013, d) if self.edge is not None else rng.random(m) < ss(0.0, 0.014, d)
         P, d = P[ok][:n], d[ok][:n]
+        if self.edge is not None:                    # a few short ones grow past the line, down the neck and before the ears
+            a, b, c = (self.V[self.Ts[:, i]] for i in range(3))
+            area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+            t = rng.choice(len(self.Ts), n, p=area / area.sum())
+            r = rng.dirichlet((1, 1, 1), n)
+            Q = (a[t] * r[:, :1] + b[t] * r[:, 1:2] + c[t] * r[:, 2:]).astype("f4")
+            o = nearest(Q, self.capv, 1)[1][:, 0]
+            ok = (self.inside(Q) <= 0.002) & (o > 0.006) & (rng.random(n) < 0.7 * np.exp(-(o - 0.006) / 0.007)) & (Q[:, 2] < self.capv[:, 2].max() - 0.10)
+            P, d = np.concatenate([P[:n - ok.sum()], Q[ok]]), np.concatenate([d[:n - ok.sum()], np.zeros(ok.sum(), "f4")])
         Q, N = self.down(P)
         return Q, N, d
 
@@ -152,13 +161,24 @@ def paint(me, sc, col):
     """Skin inside the hairline goes dark, with a soft edge: what shows between the roots is shaded scalp, not bare skin."""
     att = me.color_attributes[0]
     C = LH.get(att.data, "color", len(att.data), 4)
+    corner = LH.get(me.loops, "vertex_index", len(me.loops), 1, np.int32) if att.domain == "CORNER" else np.arange(len(C))
     ids = np.nonzero(sc.skin)[0]
     d = sc.inside(sc.V[ids])
     f = np.zeros(len(me.vertices), "f4")
-    f[ids] = 0.92 * ss(-0.002, 0.013, d) * (d > 0) if sc.edge is not None else 0.80 * ss(0.002, 0.016, d)
-    if att.domain == "CORNER":
-        f = f[LH.get(me.loops, "vertex_index", len(me.loops), 1, np.int32)]
-    C[:, :3] = C[:, :3] * (1 - f[:, None]) + np.asarray(col) * f[:, None]
+    nape = ss(0.55, 0.30, (sc.V[ids, 2] - sc.V[ids, 2].max() + 0.23) / 0.23)
+    f[ids] = (0.90 - 0.25 * nape) * ss(0.0, 0.012 + 0.022 * nape, d) if sc.edge is not None else 0.80 * ss(0.002, 0.016, d)
+    # the asset paints the nape almost black well below the hair: back to skin there, shaded off within two centimetres
+    lum = C[:, :3].mean(1)
+    on = sc.skin[corner]
+    flesh = np.median(C[on & (lum > 0.08), :3], 0) if (on & (lum > 0.08)).sum() > 20 else None
+    if flesh is not None:
+        if sc.edge is not None:
+            out = np.maximum(nearest(sc.V[ids], sc.capv, 1)[1][:, 0] - 0.006, 0)
+            f[ids] = np.maximum(f[ids], 0.62 * np.exp(-out / 0.011))
+            f[ids] = np.where(sc.V[ids, 2] > sc.capv[:, 2].max() - 0.10, 0.90 * ss(0.0, 0.012, d), f[ids])
+        C[on & (lum < 0.35 * flesh.mean()), :3] = flesh
+    f = f[corner][:, None]
+    C[:, :3] = C[:, :3] * (1 - f) + np.asarray(col) * f
     att.data.foreach_set("color", C.ravel())
 
 
@@ -234,8 +254,9 @@ class Head(LH.Head):
         # short and thin at the nape and before the ears; the hair of the forehead is as long as the rest
         low = ss(0.45, 0.25, (R[:, 2] - self.V[:, 2].max() + 0.23) / 0.23) if not n_tail else np.ones(n) * 0.3
         fine = (1 - ss(0.001, 0.012, ins * rng.uniform(0.6, 1.5, n))) * (0.35 + 0.65 * low)
-        cut = np.clip(1 - np.abs(rng.normal(0, 0.13, n)), 0.5, 1) * (1 - 0.72 * fine)
-        cut = np.maximum(cut, np.minimum(0.009 / np.maximum(PL, 1e-3), 1))
+        cut = np.clip(1 - np.abs(rng.normal(0, 0.13, n)), 0.5, 1) * (1 - 0.55 * fine)
+        cut = np.where((ins <= 0) & (low > 0.2), np.minimum(cut, 0.016 * rng.uniform(0.5, 1.4, n) / np.maximum(PL, 1e-3)), cut)
+        cut = np.maximum(cut, np.minimum(0.007 / np.maximum(PL, 1e-3), 1))
         P = self.trim(P, cut)
         lock = self.locks(rng, P, R, dist, wet, curly)
         if n_tail:
@@ -284,10 +305,10 @@ class Head(LH.Head):
         feat = lambda A, B: np.concatenate([A, B[:, NP // 2] * 0.8, B[:, -1] * 0.35], 1)  # noqa: E731
         I, D = nearest(feat(R, P), feat(R[c], P[c]), 1)
         lock = I[:, 0]
-        tight = (rng.uniform(0.45, 0.85, len(c)) if wet or curly else rng.uniform(0.25, 0.80, len(c)))[lock]
+        tight = (rng.uniform(0.25, 0.60, len(c)) if curly else rng.uniform(0.40, 0.85, len(c)) if wet else rng.uniform(0.25, 0.80, len(c)))[lock]
         tight = tight * ss(0.035, 0.012, D[:, 0])
         sub = rng.integers(0, 7, n)
-        side = rng.normal(0, 0.0036, (len(c), 7, 3))[lock, sub]
+        side = rng.normal(0, 0.0065 if curly else 0.0036, (len(c), 7, 3))[lock, sub]
         g = (tight[:, None] * ss(0.12, 1.0, U)[None])[..., None]
         P[:] = self.trim(P, rng.uniform(0.80, 1.0, len(c))[lock])                     # cut, but not to one line
         P += (P[c][lock] + side[:, None] - P) * g
