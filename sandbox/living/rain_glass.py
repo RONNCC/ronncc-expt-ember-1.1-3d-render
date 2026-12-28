@@ -28,20 +28,21 @@ LAMPS, RAY = 6, (0.17, 0.0024)  # length and half width of the longest ray, radi
 WATER = 1.33
 TILT = (0.6428, 0.1483, 0.3, 0.6)  # as in rain-glass.js
 CARRY = 2.2  # index of the stand-in surface that sends a ray where the water does; it can turn a ray by up to acos(1 / CARRY)
-BIG = 3.0  # radius in pixels from which Cycles has samples enough to find the signs in a drop
+BIG = 9.0  # radius in pixels from which Cycles has samples enough to find the signs in a drop
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.6  # share of the light that thick film throws into its fan
-SMOOTH, THREAD = 0.42, 0.5  # of that, by the patches as a whole and by their threads
-VEIL = (0.18, 0.31, 0.38)  # share of the light on the pane that the condensation passes on; old window glass is green
-GAIN = 0.6  # of the light through a drop
+SMOOTH, THREAD = 0.6, 0.75  # of that, by the patches as a whole and by their threads
+VEIL = (0.15, 0.2, 0.24)  # share of the light on the pane that the condensation passes on
+GAIN = 0.85  # of the light through a drop
 HIDE = 0.45  # share of the view that the thickest condensation hides
-PALE = 0.1  # the bright spot in a drop is burnt towards white, as every small strong light is on film
+PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small strong light is on film
 SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
 SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
-HALO = (0.022, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
-BURN = 0.5  # the brightest that a smear can get: more light makes it wider, not white
+HALO = (0.01, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
+BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
+GREY = 0.4  # how far a smear fades towards grey: the film scatters all colours alike, and a sign is whiter than its own colour
 SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
 RAYCASTS = 60  # and how many looks at whether they can be seen
@@ -69,7 +70,7 @@ def drops_at(d, t):
     x, y, run = (g[:, 3] + g[:, 5] * u) * 1e-4, (g[:, 4] + g[:, 6] * u) * 1e-4, np.maximum(0, g[:, 9] + g[:, 10] * s) * 1e-4
     x = np.mod(d["mirror"] * x + d["off"], d["tile"])
     odd = np.modf(g[:, 0] * 0.6180339887)[0]  # no two lie quite alike: most are dull, a few flash. By the drop's number, so it keeps it
-    return np.concatenate([np.stack([x + (c - d["copies"] / 2) * d["tile"], y, r, run, 0.45 + 2.2 * odd ** 3], 1) for c in range(int(d["copies"]))])
+    return np.concatenate([np.stack([x + (c - d["copies"] / 2) * d["tile"], y, r, run, 0.6 + 1.2 * odd ** 2], 1) for c in range(int(d["copies"]))])
 
 
 def psi_at(lean, x, y):
@@ -588,11 +589,11 @@ def glints(P, catch, dist, s, c):
         k = (k * c.sum(1)) ** 2 + 1e-12
         at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
     grey = col.mean(1, keepdims=True)
-    return np.minimum(0.5 * catch[:, None] * (col + (grey - col) * PALE), 1.25), at
+    return np.minimum(0.8 * catch[:, None] * (col + (grey - col) * PALE), 1.25), at
 
 
 TURN = np.linspace(0, 2 * math.pi, 11)[:-1]
-RINGS = np.array([0.0, 0.45, 0.8, 1.0])
+RINGS = np.array([0.0, 0.4, 0.7, 0.88, 1.0])
 
 
 def draw_beads(ob, rows, pane, side, dist, focal, lights):
@@ -625,18 +626,18 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
         qx, qy = np.broadcast_to(qx, (len(rows), *qx.shape)), np.broadcast_to(qy, (len(rows), *qy.shape))
         lift = r / TILT[0] * (np.sqrt(1 - (TILT[0] * RINGS[:, None]) ** 2) - math.sqrt(1 - TILT[0] ** 2))
         k = TILT[0] - TILT[1] * hang * qy  # capTilt
-        spot = 2.8 * np.exp(-((qx - gx[:, None, None]) ** 2 + (qy - gy[:, None, None]) ** 2) / 0.4)  # 1 on average
-        sheet(x + qx * r / np.sqrt(tall), y + qy * r * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, np.ones_like(qx), col[:, None, None] * spot[..., None], big, True)
+        spot = 1.5 * np.exp(-((qx - gx[:, None, None]) ** 2 + (qy - gy[:, None, None]) ** 2) / 1.2)  # 1 on average
+        sheet(x + qx * r / np.sqrt(tall), y + qy * r * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, 0.75 - 0.65 * smooth(0.7, 1.0, np.hypot(qx, qy)), col[:, None, None] * spot[..., None], big, True)
     on = run[:, 0, 0] > r[:, 0, 0]
     if on.any():
         x, y, r, run, tall = x[on], y[on], r[on], run[on], tall[on]
-        up, across = np.array([0, 0.12, 0.35, 0.7, 1.0])[:, None], np.array([-1.0, -0.5, 0, 0.5, 1])[None]
+        up, across = np.linspace(0, 1, 11)[:, None] ** 1.3, np.array([-1.0, -0.5, 0, 0.5, 1])[None]
         top = 0.8 * r * tall
         dy = top + (run - top + r) * up
-        half = r * (0.3 + 0.6 * np.exp(-dy / r)) * (1 - 0.4 * up)  # the drop is drawn out into its run
+        half = r * (0.35 + 0.65 * np.exp(-dy / r)) * (1 - 0.5 * up)  # the drop is drawn out into its run
         px = x + half * across - 0.45 * lean * dy
         tx = np.broadcast_to(TILT[3] * across, px.shape)
-        sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), np.broadcast_to(1 - 0.6 * up, px.shape), np.broadcast_to(1.1 * col[on][:, None, None], (*px.shape, 3)), big[on], False)  # a run draws the same lights out to a line
+        sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), np.broadcast_to(0.8 * (1 - 0.8 * up), px.shape), np.broadcast_to(0.75 * col[on][:, None, None], (*px.shape, 3)), big[on], False)  # a run draws the same lights out to a line
     if V:
         fill(ob, np.concatenate(V), np.concatenate(Q), np.zeros((base, 2)), {"tilt": np.concatenate(T), "fade": np.concatenate(F)[:, 0], "big": np.concatenate(F)[:, 1], "Glint": np.concatenate(G)})
     else:
@@ -659,6 +660,7 @@ def glare(P, fan, eye, S, col):
         a, b = np.abs(dx * ca + dy * sa), dy * ca - dx * sa
         w = NARROW + 0.05 * a
         out += (np.exp(-(b / w) ** 2) / (w * 1.77) * fade(a) * 5.0) @ col[k:k + 64]
+    out += (out.mean(1, keepdims=True) - out) * GREY
     return SCATTER * HEADROOM * out
 
 
@@ -763,7 +765,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
             near = ((P[:, None, 0] - s[None, :, 0]) ** 2 + (P[:, None, 1] - s[None, :, 1]) ** 2) / (0.35 * dist) ** 2
             air = air + 3.0 * HEADROOM * (1 / (1 + near)) @ c
             off = np.hypot(P[:, None, 0] - s[None, :, 0], P[:, None, 1] - s[None, :, 1]) / dist
-            glow = HALO[0] * HEADROOM / (2 * math.pi * HALO[1] ** 2) * np.exp(-off / HALO[1]) @ c
+            glow = HALO[0] * HEADROOM / (2 * math.pi * HALO[1] ** 2) * np.exp(-off / HALO[1]) @ (c + (c.mean(1, keepdims=True) - c) * GREY)
     i = np.arange(nx * ny).reshape(ny, nx)
     quads = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     fill(ob, np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1), quads, P,

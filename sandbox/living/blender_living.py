@@ -567,7 +567,7 @@ def light_halos(scene, g):
 def warm_lamps(cfg, scene):
     """Sodium light from real places beside the road (shop fronts, lamp posts): area lights listed per shot as
     "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b], "spread": degrees,
-    "matte": true for one that shows in nothing wet}] in Blender coordinates (x east, y north, z up)."""
+    "matte": true for one that shows in nothing wet, "noHaze": true for one that leaves the wet air dark}] in Blender coordinates (x east, y north, z up)."""
     for i, spec in enumerate(cfg.get("warmLamps") or []):
         light = bpy.data.lights.new("warm.%d" % i, "AREA")
         light.shape = "RECTANGLE"
@@ -578,6 +578,8 @@ def warm_lamps(cfg, scene):
         ob = bpy.data.objects.new(light.name, light)
         if spec.get("matte"):  # light of the lit cloud above the street; its mirror image in the wet is the sky's, already there
             ob.visible_glossy = False
+        if spec.get("noHaze"):  # stands in for a window or a row of bulbs: it lights what it falls on, not the wet air round it, and is no bar of light itself
+            ob.visible_volume_scatter = ob.visible_camera = ob.visible_transmission = False
         if spec.get("rel") == "camera":   # pos and aim in the camera's own axes (x right, y up, -z ahead): rides with it
             ob.parent = scene.camera
             ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False   # a fill just out of the lens's reach, never a thing in shot
