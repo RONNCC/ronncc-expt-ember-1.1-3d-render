@@ -24,7 +24,7 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
     for (let k = 0, n = 2 + Math.floor(w * d / 60); k < n; k++) { const a = 1 + rng() * 2.4, b = 0.8 + rng() * 3, x = x0 + a + 0.4 + rng() * (w - 2 * a - 0.8), z = z0 + b + 0.4 + rng() * Math.max(0, d - 2 * b - 0.8), e = y + 0.012 + k * 0.0015; quad([x - a, e, z + b], [x + a, e, z + b], [x + a, e, z - b], [x - a, e, z - b], hex(pick(DECK), 0.8 + 0.4 * rng())); }
     for (let k = 0, n = 1 + Math.floor(w * d / 90); k < n; k++) { // standing rain: the sky lies in it
       const r = 0.6 + rng() * 1.3, x = x0 + r + 0.5 + rng() * Math.max(0, w - 2 * r - 1), z = z0 + r + 0.5 + rng() * Math.max(0, d - 2 * r - 1), p = Array.from({ length: 12 }, (_, i) => { const a = -i * Math.PI / 6, q = r * (0.62 + 0.38 * rng()); return [x + q * 1.25 * Math.cos(a), y + 0.045, z + q * Math.sin(a)]; });
-      for (let i = 0; i < 12; i++) { const a = p[i], b = p[(i + 1) % 12]; for (const v of [[x, y + 0.045, z], a, b]) { P.push(...v); N.push(0, 1, 0); C.push(0.075, 0.105, 0.135); } } }
+      for (let i = 0; i < 12; i++) { const a = p[i], b = p[(i + 1) % 12]; for (const v of [[x, y + 0.045, z], a, b]) { P.push(...v); N.push(0, 1, 0); C.push(0.13, 0.18, 0.225); } } }
     const ends = [[z0, 1], [z1, -1]], used = [];
     for (const [ze, s] of ends) for (let x = x0 + 0.6; x < x1 - 2.6;) { // along the two parapets, where the stair heads are not
       const t = rng(), room = x1 - x - 0.5;
@@ -33,7 +33,7 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
         box(x, x + L, y, y + H + (s > 0 ? 0.35 : 0), a, b, hex(pick([0x4e4a40, 0x3f4c48, 0x5c4a3a])), tin, y + H + (s > 0 ? 0 : 0.35));
         for (let i = 0; i < n; i++) { const u = x - 0.15 + (L + 0.3) * (i + 0.5) / n, ya = y + H + (s > 0 ? 0.35 : 0) + 0.05, yb = y + H + (s > 0 ? 0 : 0.35) + 0.05; quad([u - 0.13, yb, b + 0.2], [u + 0.13, yb, b + 0.2], [u + 0.13, ya, a - 0.2], [u - 0.13, ya, a - 0.2], tin.map((v) => v * (i % 3 ? 1.25 : 0.8))); }
         const f = s > 0 ? b + 0.02 : a - 0.02, q = (u0, u1, v0, v1, c) => quad(...(s > 0 ? [[u0, v0, f], [u1, v0, f], [u1, v1, f], [u0, v1, f]] : [[u1, v0, f], [u0, v0, f], [u0, v1, f], [u1, v1, f]]), c);
-        q(x + 0.25, x + 1.0, y, y + 1.85, hex(0x2a332f)); if (rng() < 0.6) { const c = pick([[1, 0.62, 0.28], [1, 0.7, 0.4], [0.7, 0.95, 0.9]]); card([[x + 1.25, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.6, f + s * 0.02], [x + 1.25, y + 1.6, f + s * 0.02]], [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]], c.map((v) => v * 1.5)); pool(x + 1.5, y + 0.06, f + s * 1.1, 2.2, 1.6, c.map((v) => v * 0.32)); }
+        q(x + 0.25, x + 1.0, y, y + 1.85, hex(0x2a332f)); if (rng() < 0.6) { const c = pick([[1, 0.62, 0.28], [1, 0.7, 0.4], [0.7, 0.95, 0.9]]); card([[x + 1.25, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.6, f + s * 0.02], [x + 1.25, y + 1.6, f + s * 0.02]], [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]], c.map((v) => v * 0.7)); pool(x + 1.5, y + 0.06, f + s * 0.9, 1.7, 1.3, c.map((v) => v * 0.07)); }
         used.push(x); x += L + 0.5;
       } else if (t < 0.48 && room > 3.4) { // a tarpaulin on poles, bellied with rain
         const L = 2.6 + rng() * Math.min(1.8, room - 3), D = Math.min(2.4, d * 0.22), H = 2.1, col = hex(pick(TARP), 0.8), a = ze + s * 0.5, g = (i, j) => [x + L * i / 4, y + H + 0.25 * (j / 3) - 0.9 * (i / 4) * (1 - i / 4) * (j / 3) * (1 - j / 3) * 2.2, a + s * D * j / 3];
@@ -51,7 +51,7 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
       const L = 2.2 + rng() * 1.4, D = 3 + rng() * 2, x = x0 + w * (rng() < 0.5 ? 0.2 : 0.8) - L / 2, z = (z0 + z1) / 2 - D / 2 + (rng() - 0.5) * 6, k = hex(0x6a6c64);
       quad([x, y + 0.05, z + D], [x + L, y + 0.05, z + D], [x + L, y + 0.05, z], [x, y + 0.05, z], [0.004, 0.006, 0.007]);
       box(x - 0.15, x + L + 0.15, y, y + 0.7, z - 0.15, z, k); box(x - 0.15, x + L + 0.15, y, y + 0.7, z + D, z + D + 0.15, k); box(x - 0.15, x, y, y + 0.7, z, z + D, k); box(x + L, x + L + 0.15, y, y + 0.7, z, z + D, k);
-      card([[x, y + 0.07, z + D], [x + L, y + 0.07, z + D], [x + L, y + 0.07, z], [x, y + 0.07, z]], [[-0.8, 0.9], [0.8, 0.9], [0.8, -0.5], [-0.8, -0.5]], [0.30, 0.19, 0.09]);
+      card([[x, y + 0.07, z + D], [x + L, y + 0.07, z + D], [x + L, y + 0.07, z], [x, y + 0.07, z]], [[-0.8, 0.9], [0.8, 0.9], [0.8, -0.5], [-0.8, -0.5]], [0.085, 0.055, 0.028]);
     }
     { const z = z0 + d * (0.3 + 0.4 * rng()); box(x0 + 0.3, x1 - 0.3, y + 0.1, y + 0.2, z, z + 0.1, hex(0x5a5e58)); } // a pipe across
     // the street's light at its feet
@@ -63,10 +63,10 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
     }
   }
   const lamp = [1, 0.66, 0.32];
-  for (const [x, z] of lampSites()) pool(x, 0.26, z, 8.5, 7, lamp.map((v) => v * 0.62));
+  for (const [x, z] of lampSites()) pool(x, 0.26, z, 12.5, 8.5, lamp.map((v) => v * 0.27));
   for (let z = -6; z < 22; z += 7) pool(38, 0.26, z, 3, 5, [0.5, 0.3, 0.14]); // the alley
-  for (let z = -8; z < 80; z += 12) if (z < 22 || z > 40) pool(64, 0.26, z, 8, 7.5, [0.36, 0.24, 0.12]); // the side street
-  for (let x = -34; x < 82; x += 16) pool(x, 0.26, -21.2, 7.5, 6.5, lamp.map((v) => v * 0.45)); // the quay
+  for (let z = -8; z < 80; z += 12) if (z < 22 || z > 40) pool(64, 0.26, z, 9, 8.5, [0.20, 0.135, 0.07]); // the side street
+  for (let x = -34; x < 82; x += 16) pool(x, 0.26, -21.2, 9.5, 7.5, lamp.map((v) => v * 0.24)); // the quay
 
   const group = new THREE.Group(); group.name = 'district.above';
   const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', P], ['normal', N], ['color', C]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3));
@@ -76,7 +76,7 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
     vertexShader: `attribute vec2 at; attribute vec3 tint; varying vec2 vA; varying vec3 vT;
 void main() { float h = ${HIGH}; vA = at; vT = tint * h * exp( - distance( position, cameraPosition ) / 420.0 ); gl_Position = h > 0.0 ? projectionMatrix * viewMatrix * vec4( position, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 ); }`,
     fragmentShader: `varying vec2 vA; varying vec3 vT;
-void main() { float r = min( dot( vA, vA ), 1.0 ); gl_FragColor = vec4( vT * ( 1.0 - r ) * ( 1.0 - r ) * ( 0.35 + 0.65 * exp( - 5.0 * r ) ), 1.0 );
+void main() { float r = min( dot( vA, vA ), 1.0 ); gl_FragColor = vec4( vT * ( 1.0 - r ) * ( 1.0 - r ) * ( 0.55 + 0.45 * exp( - 4.0 * r ) ), 1.0 );
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }));

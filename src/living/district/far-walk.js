@@ -6,7 +6,7 @@ import { fbm } from './sky.js';
 import { rng32 } from './city.js';
 
 export const LOCAL = [-70, 110, -34, 110]; // x0, x1, z0, z1 of the streets one can walk (crossing.js)
-const NEAR = [-71.5, 111.5, -20, 111], WATER = 748; // blocks start outside this; the harbour is open for |x| < WATER, z < -34
+const NEAR = [-71.5, 111.5, -20, 107], WATER = 748; // blocks start outside this; the harbour is open for |x| < WATER, z < -34
 const smooth = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 // W: metres along the wall, metres up, a number of the house's own (its floor: share of lit rooms), what it is.
@@ -28,12 +28,12 @@ export const FAR_HEAD = `
       float seed = floor(W.z), lit = fract(W.z); vec2 uv = W.xy / vec2(2.9, 3.05), fw = max(fwidth(uv), vec2(1e-4));
       float l = max(0.0, log2(max(fw.x, fw.y) * 1.7)), k = floor(l), s = exp2(k), soft = clamp(max(fw.x, fw.y) / s * 0.7, 0.02, 0.3);
       vec3 rooms = mix(farPanes(uv / s, seed, lit, vec2(0.2, 0.26), soft), farPanes(uv / (s * 2.0), seed, lit, vec2(0.2, 0.26), soft), l - k);
-      float shop = exp(-W.y / 3.2), lamp = exp(-W.y / 7.0);
+      float shop = exp(-max(W.y, 0.0) / 3.2), lamp = exp(-max(W.y, 0.0) / 7.0);
       c *= 0.55 + 0.45 * fn(W.xy * vec2(0.5, 0.12) + seed); c *= 0.75 + 0.25 * step(0.1, fract(W.y / 3.05));
-      c += C * vec3(3.4, 2.0, 1.0) * lamp + rooms * 0.55 * step(3.0, W.y);
+      c += C * vec3(1.9, 1.25, 0.7) * lamp + rooms * 0.55 * step(3.0, W.y);
       c += farRoom(floor(vec2(W.x / 5.0, 1.0)), seed) * step(0.35, fh(vec2(floor(W.x / 5.0), seed))) * shop * 0.30;
     } else if (W.w < 2.5) { float w = fn(P.xz * 0.22); c *= 0.6 + 0.6 * fn(P.xz * 0.9); c = mix(c, vec3(0.03, 0.043, 0.055), 0.5 * smoothstep(0.55, 0.75, w)); // wet decks
-    } else if (W.w < 3.5) { float g = farStreet(P.xz) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); c += vec3(0.42, 0.25, 0.115) * g * (0.6 + 0.8 * fn(P.xz * 0.05));
+    } else if (W.w < 3.5) { float g = farStreet(P.xz) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); c += vec3(0.21, 0.125, 0.06) * g * (0.35 + 1.3 * fn(P.xz * 0.05));
     } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); c += vec3(0.5, 0.3, 0.14) * 0.16 * step(0.972, e) * (1.0 - smoothstep(60.0, 130.0, P.y)); }
     // haze: thin over the roofs, thick low down, and a faint warmth where the street lamps are
     float low = exp(-max(P.y, 0.0) / 45.0), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low);
@@ -50,15 +50,16 @@ export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   // ---------- hills: height over the plain ----------
   const height = (x, z) => {
     const R = Math.hypot(x - 20, z - 20), az = Math.atan2(z - 20, x - 20), sea = z < -34 ? smooth(WATER + 6, WATER + 210, Math.abs(x)) : 1;
+    const north = smooth(0.62, 0.98, Math.abs(Math.atan2(x - 20, 20 - z))); // the hills behind the far shore (city.js) take over there
     const crest = 105 + 210 * fbm(Math.cos(az) * 2.3 + 5, Math.sin(az) * 2.3, 61, 4), up = smooth(430, 1500, R) ** 1.35;
     const spur = 0.72 + 0.56 * fbm(x * 0.006, z * 0.006, 67, 4);
-    return (crest * up * spur + 16 * up * (fbm(x * 0.03, z * 0.03, 71, 3) - 0.5)) * sea - (1 - sea) * 5;
+    return (crest * up * spur + 16 * up * (fbm(x * 0.03, z * 0.03, 71, 3) - 0.5)) * sea * north - (1 - Math.min(sea, north)) * 5;
   };
   const NA = 168, RS = []; for (let j = 0; j <= 22; j++) RS.push(430 + 1480 * (j / 22) ** 1.15);
   const at = (i, j) => { const a = i / NA * 2 * Math.PI, x = 20 + RS[j] * Math.cos(a), z = 20 + RS[j] * Math.sin(a); return [x, height(x, z) - 0.5, z]; };
   for (let i = 0; i < NA; i++) for (let j = 0; j < RS.length - 1; j++) {
     const q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]; // seen from inside and above
-    if (q.every(([x, , z]) => z < -30 && Math.abs(x) < WATER) || (q[0][2] < -900 && q[0][0] > -1100 && q[0][0] < 1000)) continue; // the harbour, and the hills behind the far shore
+    if (q.every(([x, , z]) => z < -30 && Math.abs(x) < WATER) || q.every(([, y]) => y < 1)) continue; // the harbour, and what lies under the plain
     const u = q[1].map((v, k) => v - q[0][k]), v = q[3].map((e, k) => e - q[0][k]), n = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(...n), s = 0.55 + 0.45 * Math.max(0, n[1] / l);
     quad(sides[sideOf(q[0][0], q[0][2])], q[0], q[3], q[2], q[1], n.map((e) => e / l), [0.013 * s, 0.021 * s, 0.023 * s], q.map(() => [0, 0, 0, FAR.hill]));
   }
