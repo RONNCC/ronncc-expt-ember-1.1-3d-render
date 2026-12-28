@@ -119,7 +119,7 @@ const faceZ = (x, y) => { // front surface at (x, y)
 const at = (p) => [p[0] + HC[0], p[1] + HC[1], p[2] + HC[2]];
 const COLS = [0, 5, 10, 17, 26, 37, 52, 72, 98, 135].map((d) => (d * Math.PI) / 180);
 const HEAD_A = [...COLS, Math.PI, ...COLS.slice(1).reverse().map((a) => 2 * Math.PI - a)];
-const HEAD_Y = [-0.113, -0.106, -0.096, -0.082, -0.0725, -0.066, -0.0605, -0.0555, -0.05, -0.0435, -0.038, -0.032, -0.02, -0.007, 0.004, 0.016, 0.034, 0.06, 0.085, 0.105];
+const HEAD_Y = [-0.113, -0.106, -0.096, -0.082, -0.0725, -0.066, -0.0605, -0.0555, -0.0505, -0.046, -0.042, -0.0365, -0.029, -0.018, -0.007, 0.004, 0.016, 0.034, 0.06, 0.085, 0.105];
 
 function head(THREE) {
   const m = new Mesher();
@@ -130,7 +130,7 @@ function head(THREE) {
       if (p[2] < 0.05) return WHITE;
       const lip = Math.min(1, (G(y + 0.0555, 0.0034) + G(y + 0.0655, 0.0036)) * sstep(0.026, 0.017, ax) * 1.2);
       const seam = G(y + 0.0605, 0.0018) * sstep(0.027, 0.02, ax);
-      const socket = 0.22 * G(ax - 0.031, 0.013) * G(y - 0.004, 0.009), under = 0.1 * G(ax, 0.014) * G(y + 0.0415, 0.0035);
+      const socket = 0.22 * G(ax - 0.031, 0.013) * G(y - 0.004, 0.009), under = -0.35 * G(ax, 0.016) * G(y + 0.0445, 0.003);
       const s = 1 - socket - under - 0.3 * seam, cheek = 0.06 * G(ax - 0.044, 0.014) * G(y + 0.03, 0.014);
       return [s * (1 - 0.02 * lip + cheek), s * (1 - 0.22 * lip - cheek * 0.6), s * (1 - 0.18 * lip - cheek * 0.6)];
     },
@@ -145,9 +145,9 @@ function head(THREE) {
     // almond eye: white, iris, lash line; then the brow. Laid on the face surface, 1-2 mm proud
     const cx = 0.0312 * s, cy = 0.0005, N = 7, W = 0.0145;
     const lid = (u) => 0.0058 * (1 - u * u) ** 0.8, low = (u) => -0.0042 * (1 - u * u) ** 0.9, tilt = (u) => 0.0018 * u * s;
-    const strip = (lo, hi, w, out, c, n = N) => m.grid(2, n, (r, k) => { const u = (k / (n - 1)) * 2 - 1; return skin(u * w, tilt(u) + (r ? hi : lo)(u), cx, cy, out + 0.0022 * (1 - u * u)); }, { wrap: false, color: () => c });
+    const strip = (lo, hi, w, out, c, n = N, bow = 0.0022) => m.grid(2, n, (r, k) => { const u = (k / (n - 1)) * 2 - 1; return skin(u * w, tilt(u) + (r ? hi : lo)(u), cx, cy, out + bow * (1 - u * u)); }, { wrap: false, color: () => c });
     strip(low, lid, W, 0.0006, [1.5, 1.75, 2.1]);
-    strip((u) => -0.0046 * Math.sqrt(Math.max(0, 1 - u * u)), (u) => 0.0054 * Math.sqrt(Math.max(0, 1 - u * u)), 0.0056, 0.0012, [0.07, 0.05, 0.045], 6);
+    strip((u) => -0.0046 * Math.sqrt(Math.max(0, 1 - u * u)), (u) => 0.0054 * Math.sqrt(Math.max(0, 1 - u * u)), 0.0058, 0.0032, [0.07, 0.05, 0.045], 7, 0.0004);
     strip((u) => lid(u) - 0.0012, (u) => lid(u) + 0.0016, W * 1.06, 0.0014, [0.12, 0.09, 0.08]);
     m.grid(2, 5, (r, k) => { // brow, thick at the nose, thin at the temple
       const u = s > 0 ? k / 4 : 1 - k / 4, x = s * (0.013 + 0.034 * u), y = 0.0165 + 0.005 * Math.sin(u * 2.3) + (r ? 0.0034 : -0.0024) * (1 - 0.65 * u);
@@ -190,9 +190,9 @@ const hairBob = (THREE) => hairShell(new Mesher(), [[0, 0.03], [0.5, 0.03], [0.7
 function cap(THREE) { // soft flat cap with a short peak
   const m = new Mesher(), Y = [0.028, 0.034, 0.046, 0.062, 0.078, 0.092, 0.103, 0.111];
   m.grid(Y.length, 20, (r, k) => {
-    const a = (k / 20) * Math.PI * 2, p = headAt(Y[r], a), t = [0.008, 0.017, 0.022, 0.029, 0.032, 0.031, 0.027, 0.02][r], up = r / 7;
-    return at([p[0] * 1.01 + Math.sin(a) * t, Y[r] + 0.018 * up + 0.012 * Math.cos(a) * -1 * (1 - up), (p[2] > 0 ? p[2] - relief(p[0], Y[r]) : p[2]) + Math.cos(a) * t]);
-  }, { capB: at([0, 0.137, 0]), color: (r) => (r < 2 ? [0.6, 0.6, 0.6] : WHITE) });
+    const a = (k / 20) * Math.PI * 2, p = headAt(Y[r], a), t = [0.009, 0.015, 0.019, 0.022, 0.023, 0.022, 0.019, 0.014][r], up = r / 7;
+    return at([p[0] * 1.01 + Math.sin(a) * t, Y[r] + 0.015 * up + 0.012 * Math.cos(a) * -1 * (1 - up), (p[2] > 0 ? p[2] - relief(p[0], Y[r]) : p[2]) + Math.cos(a) * t]);
+  }, { capB: at([0, 0.131, 0]), color: (r) => (r < 2 ? [0.6, 0.6, 0.6] : WHITE) });
   const peak = (dy) => (r, k) => { const u = (k / 10) * 2 - 1, a = u * 1.05, R = r / 2; return at([Math.sin(a) * (0.084 + 0.012 * R), 0.024 - 0.013 * R - 0.006 * u * u + dy, Math.cos(a) * (0.09 + 0.05 * R * Math.sqrt(1 - u * u * 0.85)) + 0.004]); };
   m.grid(3, 11, peak(0.004), { wrap: false, flip: true, color: () => [0.8, 0.8, 0.8] }); m.grid(3, 11, peak(0), { wrap: false, color: () => [0.35, 0.35, 0.35] });
   return m.build(THREE);
@@ -249,7 +249,7 @@ function singlet(THREE) {
   }, { wrap: false, color: (r, k) => (k === 1 ? WHITE : [0.88, 0.88, 0.88]) });
   return m.build(THREE);
 }
-const pelvis = (THREE) => new Mesher().loft([[-0.095, 0.085, 0.07, 0.075], [-0.085, 0.135, 0.095, 0.11], [-0.06, 0.158, 0.108, 0.13], [-0.01, 0.17, 0.113, 0.136], [0.05, 0.165, 0.114, 0.124], [0.105, 0.155, 0.113, 0.111], [0.107, 0.158, 0.116, 0.114], [0.142, 0.155, 0.116, 0.111], [0.122, 0.12, 0.085, 0.08]], 16,
+const pelvis = (THREE) => new Mesher().loft([[-0.095, 0.085, 0.07, 0.075], [-0.085, 0.135, 0.095, 0.11], [-0.06, 0.158, 0.108, 0.13], [-0.01, 0.17, 0.113, 0.136], [0.05, 0.165, 0.114, 0.124], [0.105, 0.155, 0.113, 0.111], [0.107, 0.158, 0.116, 0.114], [0.142, 0.155, 0.116, 0.111], [0.1, 0.15, 0.111, 0.106]], 16,
   { e: 0.86, color: (r) => (r >= 6 ? [0.5, 0.48, 0.46] : WHITE) }).build(THREE);
 
 const hem = (THREE) => new Mesher().loft([[-0.105, 0.15, 0.1, 0.11], [-0.115, 0.185, 0.13, 0.139], [-0.06, 0.183, 0.128, 0.141], [0.0, 0.179, 0.124, 0.138], [0.06, 0.169, 0.119, 0.128], [0.12, 0.154, 0.113, 0.11], [0.17, 0.146, 0.107, 0.099], [0.21, 0.138, 0.098, 0.09]], 20,
