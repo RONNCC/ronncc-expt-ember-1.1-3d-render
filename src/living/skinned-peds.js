@@ -128,7 +128,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
     p.group.scale.setScalar(0.97 + 0.06 * idHash(id, 26));
     p.group.visible = false;
     group.add(p.group);
-    return { id, i, p, drawn: new THREE.Vector3(), side: hero || idHash(id, 27) < 0.88 ? 1 : -1, size: hero ? 1.10 : 1.04 + idHash(id, 7) * 0.18, variant: -1 };
+    return { id, i, p, drawn: new THREE.Vector3(), side: hero || idHash(id, 27) < 0.88 ? 1 : -1, size: hero ? 1.16 : 1.10 + idHash(id, 7) * 0.18, variant: -1 };
   });
 
   const walk = district?.walkable?.positions;

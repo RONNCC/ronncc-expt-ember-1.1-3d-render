@@ -164,15 +164,15 @@ def umbrella(mat):
     h = t.math("ADD", t.math("MULTIPLY", ripple, 0.010), t.math("MULTIPLY", t.math("MULTIPLY", drops, t.ramp(dist, 2.0, 7.0, 1.0, 0.0)), 0.0012))
     b = t.node("ShaderNodeBump", {"Height": h, "Strength": 0.8, "Distance": 1.0})
     t.put(p.inputs["Normal"], b.outputs[0])
-    t.put(p.inputs["Roughness"], t.math("SUBTRACT", 0.46, t.math("MULTIPLY", drops, 0.25)))
+    t.put(p.inputs["Roughness"], t.math("SUBTRACT", 0.56, t.math("MULTIPLY", drops, 0.25)))
     p.inputs["Sheen Weight"].default_value = 0.1
-    p.inputs["Coat Weight"].default_value = 0.25
+    p.inputs["Coat Weight"].default_value = 0.08
     p.inputs["Coat Roughness"].default_value = 0.25
     # street and shop light soaked up by the thin cloth: it glows a little in its own colour, a saturated one more
     r, g, b_ = p.inputs["Base Color"].default_value[:3]
     red = r > 4 * max(g, b_)
     t.put(p.inputs["Emission Color"], base)
-    p.inputs["Emission Strength"].default_value = 0.42 if red else 0.16
+    p.inputs["Emission Strength"].default_value = 0.36 if red else 0.05
     out = p.outputs[0]
     users = [l.to_socket for l in out.links]
     thin = t.node("ShaderNodeBsdfTranslucent", {"Color": base})
