@@ -32,7 +32,9 @@ function facadeTex(THREE, rng, st) {
   const cw = 16, ch = 16, W = COLS * cw, H = ROWS * ch, px = new Uint8Array(W * H * 4);
   // Offices light by the floor and homes by the cluster: some rows are lit from end to end, some are dark, and the
   // rest follow a slow patchiness, so a far tower reads as bright storeys and clumps and not as even dots.
-  const seed = Math.floor(rng() * 997);
+  // Inside a lit run every room is its own: some dark, each with its own strength, now and then another colour. That
+  // has its own random stream, so the buildings placed after the textures stay where they are.
+  const seed = Math.floor(rng() * 997), room = rng32(seed + 40961);
   for (let r = 0; r < ROWS; r++) {
     const kind = rng(), full = kind < 0.13, dark = kind > 0.74, tone = pick(rng(), st.mix);
     let left = 0, on = false, col = WARM, gain = 1;
@@ -42,11 +44,11 @@ function facadeTex(THREE, rng, st) {
         on = rng() < (full ? 0.95 : dark ? 0.04 : st.lit * clump); left = Math.floor(rng() * st.run);
         col = full ? tone : pick(rng(), st.mix); gain = full ? 0.55 + 0.2 * rng() : 0.3 + 0.7 * rng() ** 1.5;
       }
-      const g = gain * (0.75 + 0.25 * rng());
+      const own = room(), hue = room(), out = own < 0.34, tint = hue < 0.3 ? pick(room(), st.mix) : col, g = gain * (0.75 + 0.25 * rng()) * (0.55 + 0.75 * own);
       for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
         const u = (x + 0.5) / cw, v = (y + 0.5) / ch, p = ((r * ch + y) * W + c * cw + x) * 4;
         const win = u > st.w[0] && u < st.w[1] && v > st.h[0] && v < st.h[1];
-        for (let k = 0; k < 3; k++) px[p + k] = win && on ? Math.max(st.wall[k], col[k] * g) : win ? st.wall[k] * 0.7 : st.wall[k];
+        for (let k = 0; k < 3; k++) px[p + k] = win && on && !out ? Math.min(255, Math.max(st.wall[k], tint[k] * g)) : win ? st.wall[k] * 0.7 : st.wall[k];
         px[p + 3] = 255;
       }
     }
