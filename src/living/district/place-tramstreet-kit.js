@@ -110,7 +110,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       push(tpl(`l${JSON.stringify(profile)}${q.seg ?? 12}`, () => new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), q.seg ?? 12)), color, place(x, y, z, q.s ?? 1, q.s ?? 1, q.s ?? 1, q), q, 'turned', 0.15, 0.6, 0.15);
     },
     ring(color, x, y, z, r, tube, q = {}) {
-      const s = q.seg ?? 14;
+      const s = WALKING && r > 0.1 ? Math.max(q.seg ?? 0, 22) : q.seg ?? 14; // a hoop shows its corners to someone standing at it
       push(tpl(`t${s},${(tube / r).toFixed(3)}`, () => new THREE.TorusGeometry(1, tube / r, 4, s)), color, place(x, y, z, r, r, r, q), q);
     },
     rod(color, a, b, r = 0.02, q = {}) { // straight bar between two points

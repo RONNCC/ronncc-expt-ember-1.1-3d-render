@@ -13,6 +13,7 @@ import os
 import re
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -171,6 +172,56 @@ def fill(scene):
 SPILL = 1.0  # how much of their light shop fronts and signs throw on the street
 
 
+def farther(scene):
+    """The page lets the haze swallow both ends of the far shore; seen from the roofs here the city, the hills and the sea just
+    stopped. They go on to either side: the same meshes again (no weight in the file), the hills mirrored so they meet. The
+    sea out there is a still sheet: a moving one would cost as much again as the harbour's."""
+    n = 0
+    roofs = scene.objects["harbour.city.roof"]
+    low = roofs.data.copy()  # without the slabs of the landmark towers
+    bm = bmesh.new()
+    bm.from_mesh(low)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if max((roofs.matrix_world @ v.co).z for v in f.verts) > 92], context="FACES")
+    bm.to_mesh(low)
+    bm.free()
+    for ob in list(scene.objects):
+        if ob.type != "MESH" or not ob.name.startswith(("harbour.city.", "harbour.hills")):
+            continue
+        if ob.name.endswith(("crown", "light.cool", "light.trim")):  # the landmark towers stand once
+            continue
+        flip, box = not ob.name.startswith("harbour.city."), [(ob.matrix_world @ Vector(c)).x for c in ob.bound_box]
+        for side in (-1, 1):
+            two = ob.copy()  # shares the mesh
+            two.data = low if ob is roofs else ob.data
+            for c in ob.users_collection:
+                c.objects.link(two)
+            two.parent = None
+            if flip:
+                at = max(box) if side > 0 else min(box)
+                two.matrix_world = Matrix.Translation((2 * at, 0, 0)) @ Matrix.Scale(-1, 4, (1, 0, 0)) @ ob.matrix_world
+            else:
+                two.matrix_world = Matrix.Translation((side * 1338, 26, 0)) @ ob.matrix_world
+            n += 1
+    for ob in scene.objects:  # what closes the streets to the east and west stood across the open sea as well
+        if ob.name.startswith(("district.far.glow", "district.far.ridge")):
+            bm = bmesh.new()
+            bm.from_mesh(ob.data)
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if (ob.matrix_world @ f.calc_center_median()).y > 60], context="FACES")
+            bm.to_mesh(ob.data)
+            bm.free()
+    sea = scene.objects["harbour.water"]
+    box = [sea.matrix_world @ Vector(c) for c in sea.bound_box]
+    x0, x1, y0, y1 = min(v.x for v in box), max(v.x for v in box), min(v.y for v in box), max(v.y for v in box)
+    me = bpy.data.meshes.new("harbour.water.far")
+    far, z = 1500, sea.matrix_world.translation.z - 0.05
+    me.from_pydata([(x, y, z) for a, b in ((x0 - far, x0 + 1), (x1 - 1, x1 + far)) for x, y in ((a, y0), (b, y0), (b, y1 + 30), (a, y1 + 30))], [], [(0, 1, 2, 3), (4, 5, 6, 7)])
+    me.uv_layers.new(name="UVMap")
+    me.materials.append(sea.active_material)
+    for c in sea.users_collection:
+        c.objects.link(bpy.data.objects.new("harbour.water.far", me))
+    return n
+
+
 def from_above(scene, fronts, k=1.0):
     """The streets seen from over the roofs: wet asphalt throws the lamps' light away from there and the roads lay grey. Soft discs
     of light on the ground, one under each lamp and shop, that only show from farther than a street's width (roofs-walk.js does the same)."""
@@ -181,7 +232,7 @@ def from_above(scene, fronts, k=1.0):
             spots.append((at.x, at.y, 3.5 if low else 11.0, 3.5 if low else 8.5, (0.30, 0.135, 0.032) if low else (0.40, 0.18, 0.042)))
         elif ob.type == "LIGHT" and ob.name.startswith("lamp.place"):
             at = ob.matrix_world.translation
-            if at.z < 6:
+            if at.z < 6 and at.y < 24:  # not the boats'
                 spots.append((at.x, at.y, 3.4, 3.4, (0.24, 0.11, 0.03)))
     for s in fronts:
         if s["normal"] is not None and s["at"][2] < 7:
@@ -710,6 +761,7 @@ def main():
     os.environ["EMBER_LOOK_SKIP"] = "look_lights"  # that part ranks the lamps by what one camera sees
     rep["look"] = look.apply(cfg, scene)
     living.umbrella_glow()
+    rep["farther"] = farther(scene)
     rep["worn"] = worn(scene)
     rep["wetPlaces"], rep["bark"], rep["ripples"] = wet_places(), bark(scene), ripples(scene)
     rep["lamps"] = lamps(scene)
