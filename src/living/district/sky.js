@@ -26,7 +26,7 @@ const mix = (a, b, u) => a.map((x, i) => x + (b[i] - x) * u);
 const elev = (v) => DOME.elMin + (Math.PI / 2 - DOME.elMin) * (0.42 * v + 0.58 * v ** 3);
 
 // Linear radiance toward (azimuth, elevation). Cloud belly, torn edges, and the lit haze under it.
-const BELLY = [0.0105, 0.0175, 0.0275], BODY = [0.0165, 0.0255, 0.0360], TORN = [0.040, 0.054, 0.066], HAZE = [0.072, 0.093, 0.105];
+const BELLY = [0.0082, 0.0140, 0.0230], BODY = [0.0138, 0.0218, 0.0318], TORN = [0.035, 0.048, 0.060], HAZE = [0.070, 0.091, 0.103];
 export function skyRadiance(az, el) {
   const e = Math.max(el, 0.02), d = 1 / Math.tan(e), x = Math.cos(az) * d, y = Math.sin(az) * d;
   const wx = fbm(x * 0.5, y * 0.5, 11, 3), wy = fbm(x * 0.5 + 9, y * 0.5, 17, 3);

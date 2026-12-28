@@ -964,7 +964,9 @@ export function createView(THREE, district, tapeMeta) {
         part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
         const cs = k === COAT.length - 1 ? 1.04 : CANOPY_SIZE[i]; // umbrellas come in different sizes
         part(meshes.canopy, i, hx, hy + 0.62, hz, 0, 0, 0, cs);
-        part(meshes.canopyIn, i, hx, hy + 0.62, hz, 0, 0, 0, cs); // inner shell over the back faces
+        // inner shell for the back faces, 1 cm lower: glTF has no BackSide, so in Blender it is drawn from above too, and
+        // in the same place as the canopy the two flicker through each other from frame to frame
+        part(meshes.canopyIn, i, hx, hy + 0.61, hz, 0, 0, 0, cs * 0.99);
         for (let r = 0; r < RIBS; r++) part(meshes.rib, RIBS * i + r, hx, hy + 0.62, hz, 0, 0, (r * 2 * Math.PI) / RIBS + Math.PI / 2, cs); // on the panel seams
       } else {
         // free arm bends at the elbow like the hold arm: upper arm to the elbow, forearm forward
