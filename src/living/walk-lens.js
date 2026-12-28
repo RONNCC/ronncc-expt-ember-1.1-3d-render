@@ -45,9 +45,9 @@ const METRES = 'uniform vec2 uClip; float metres( float z ) { return uClip.x * u
 // uNight: 1 out of doors, 0 in the tea house, which has light enough of its own.
 export const NIGHT = { mid: 0.32, keep: 0.85, lift: [0.036, 0.047, 0.048], fall: 6, pale: 0.45, corners: 0.18 };
 // The film's contrast on top: shadows a little deeper and blue-green (also under warm shop lamps), what is bright up to nearly white without losing its colour.
-export const DEEP = { cool: 0.58, teal: [0.86, 1.03, 1.12], dark: 0.15, floor: 0.014, light: 0.52, amber: 0.45, from: 0.5, to: 0.84, knee: 0.8, top: 0.98 }; // floor: keeps the deepest from going to nothing; amber: how much less of the push lamplight gets, it is bright enough
+export const DEEP = { cool: 0.58, teal: [0.86, 1.03, 1.12], dark: 0.22, floor: 0.014, light: 0.52, amber: 0.45, from: 0.5, to: 0.84, knee: 0.8, top: 0.98 }; // floor: keeps the deepest from going to nothing; amber: how much less of the push lamplight gets, it is bright enough
 // Last, once ground, haze and contrast all pull down together: the middle comes back up (street film: middle half about 68, darkest quarter about 33), deep shadow and signs stay.
-export const MIDDLE = { k: 0.44, from: [0.04, 0.16], to: [0.3, 0.62], amber: 0.6 };
+export const MIDDLE = { k: 0.38, from: [0.04, 0.16], to: [0.3, 0.62], amber: 0.6 };
 const g3 = (a) => `vec3( ${a.map((v) => v.toFixed(4)).join(', ')} )`;
 export const GRADE = `uniform float uNight;
     vec3 grade( vec3 c, vec2 uv, float aspect ) {
@@ -137,7 +137,7 @@ export const PASSES = {
         s += 2.0 * ( texture2D( tFrom, vUv + uStep * vec2( float( i ), 0.0 ) ).rgb + texture2D( tFrom, vUv + uStep * vec2( 0.0, float( i ) ) ).rgb );
         s += texture2D( tFrom, vUv + uStep * vec2( float( i ), 1.0 ) ).rgb + texture2D( tFrom, vUv + uStep * vec2( float( i ), -1.0 ) ).rgb;
       }
-      gl_FragColor = vec4( mix( texture2D( tOwn, vUv ).rgb, s / 16.0, 0.68 ), 1.0 );
+      gl_FragColor = vec4( mix( texture2D( tOwn, vUv ).rgb, s / 16.0, 0.66 ), 1.0 );
     }`,
   last: `uniform sampler2D tScene, tSoft, tBloom, tDepth; uniform vec2 uSize; uniform float uTime, uBloom, uRim; ${METRES} ${GRADE}
     float grain( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
@@ -183,7 +183,7 @@ export const EDGES = `uniform sampler2D tScene; uniform vec2 uStep; uniform floa
     }`;
 
 // -> { on, render(t), smooth(), size and cost }, or null when this browser cannot do it: then the page draws as it would without.
-export function createLens(THREE, { renderer, scene, camera, bloom = 0.62 }) {
+export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
   const gl = renderer.getContext();
   if (typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return null;
   if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) return null;

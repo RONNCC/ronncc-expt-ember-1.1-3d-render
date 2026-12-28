@@ -24,12 +24,12 @@ export const HANG = [
   ['藥行', '#07603a', null, '#e2f6ee'], ['金行', '#ffb02a', '#3a1c04', '#120802'], ['明興電器', '#28dcf2', '#053440', '#021014'], ['麵家', '#ff2616', '#580905', '#1a0302'],
   ['押店', '#22f0b4', '#053a2e', '#02110d'], ['萬興茶樓', '#1cf0a8', '#04382c', '#02110d'], ['永安藥房', '#086a40', null, '#e0f6f0'], ['海景旅館', '#ff1c12', '#660806', '#220303'],
   ['海景酒家', '#ff2412', '#9c0a05', '#4a0402'], ['萬興酒樓', '#ff3a14', '#8f1006', '#440602'], ['新華旅館', '#ff1c28', '#96060e', '#460306']];
-// The few very large signs that carry the picture on foot, three storeys tall: [x, z of the wall, which name, height]. Red first, then white and green light boxes and tubes, one amber.
+// The few very large signs that carry the picture on foot, three storeys tall: [x, z of the wall, which name, height, foot (4.2 m if not given)]. Red first, then white and green light boxes and tubes, one amber.
 export const BIG = [
   [-24.2, 22, 10, 6.6], [2.7, 22, 14, 6.6], [29.8, 22, 9, 6.4], [46, 22, 12, 6.8],                       // main road, harbour side
-  [-29.9, 42, 13, 6.4], [-6, 42, 6, 5.6], [62, 42, 10, 6.4], [98.6, 42, 12, 6.4],                        // main road, town side; the last one through the east arch
+  [-29.9, 42, 13, 6.4], [-6, 42, 6, 5.6, 5.5], [62, 42, 10, 6.4], [98.6, 42, 12, 6.4],                        // main road, town side; the last one through the east arch
   [-41.8, 52, 14, 6], [50.4, 52, 12, 6.4], [71.7, 52, 5, 6],                                             // tram street
-  [-35.5, 80, 13, 6.4], [-3.1, 80, 12, 6.4], [34.9, 80, 10, 6], [69.9, 80, 14, 6.4]];
+  [-35.5, 80, 9, 6.4], [-3.1, 80, 12, 6.4], [34.9, 80, 14, 6], [69.9, 80, 10, 6.4]];
 // the English line at the foot of a hanging sign (places we made up), and which of them have a border of bulbs in place of the tube
 const ENGLISH = { 4: 'DISPENSARY', 5: 'KAM HONG|GOLDSMITH', 9: 'MAN HING|TEA HOUSE', 10: 'WING ON|DISPENSARY', 11: 'SEA VIEW|HOTEL', 12: 'SEA VIEW|RESTAURANT', 13: 'MAN HING|DINING HALL', 14: 'SUN WAH|HOTEL' };
 export const hangStep = (i) => (ENGLISH[i] ? 530 : 600), BULBS = new Set([5, 9, 13]); // hangStep: how much of the 640 the big letters have
@@ -157,7 +157,7 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     const f = d + t / 2 + 0.004, a = w / 2 - 0.035, b = h / 2 - 0.035, P = [[u - a, y - b, f], [u + a, y - b, f], [u + a, y + b, f], [u - a, y + b, f]];
     box(M.metal, u, y, d, w, h, t, lit ? C('#454a48') : C('#2a2a28'), { ch: 0.02, back: true });
     if (lit) {
-      const [kind] = STYLE[q], c = throws(q), hot = hash(u, 1) > 0.6, k = hot ? 1.35 : 0.62 + 0.3 * hash(u, 1), v = (kind === 'box' ? 2.15 : kind === 'red' ? 1.75 : 1.7) * k; // two in five nearly white hot, the others quieter
+      const [kind] = STYLE[q], c = throws(q), hot = hash(u, 1) > 0.6, k = hot ? 1.25 : 0.62 + 0.3 * hash(u, 1), v = (kind === 'box' ? 2.15 : kind === 'red' ? 1.75 : 1.7) * k; // two in five nearly white hot, the others quieter
       quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
       halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.17, scale(c, k * (kind === 'box' ? 0.12 : 0.24))); halo([u, y, f - 0.03], [1, 0, 0], [0, 1, 0], w, h, 0.62 + (hot ? 0.4 : 0), scale(c, k * (kind === 'box' ? 0.028 : 0.04))); card([u, y + 0.5, 0.035], [w * 0.75, 0, 0], [0, 1.9, 0], scale(c, k * (kind === 'box' ? 0.05 : 0.085))); card([u, 0.172, 1.5], [w * 0.7, 0, 0], [0, 0, -1.5], scale(c, k * (kind === 'box' ? 0.055 : 0.065))); // close about the sign, faint further out, its colour on the wall over it and on the pavement
       lamp(u, y, f + 0.05, [0, 1], [w * 0.36, 0], scale(c, k * w * h * (kind === 'box' ? 1.5 : 3)), 0.32);
@@ -171,24 +171,25 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
   // face of a hanging sign: picture, and the light it gives. x: +1 or -1, the side it looks to
   function blade(i, u, y, d0, d1, h, big) {
     const [, col, mid] = HANG[i], c = mid ? C(col) : WHITE, w = d1 - d0, m = big ? 2.5 : mid ? 0.95 : 0.7, k = big ? 1 : 0.8, at = [u, y, (d0 + d1) / 2], Z = [0, 0, 1], Y = [0, 1, 0];
-    halo(at, Z, Y, w, h, big ? 0.32 : 0.2, scale(c, k * (mid ? 0.3 : 0.14))); halo(at, Z, Y, w, h, m, scale(c, k * (big ? (mid ? 0.04 : 0.02) : mid ? 0.034 : 0.022))); // in its own plane, seen from both sides
+    halo(at, Z, Y, w, h, big ? 0.5 : 0.2, scale(c, big ? (mid ? 0.2 : 0.11) : mid ? 0.24 : 0.11)); halo(at, Z, Y, w, h, m, scale(c, k * (big ? (mid ? 0.04 : 0.02) : mid ? 0.034 : 0.022))); // in its own plane, seen from both sides
     if (big) { halo(at, Z, Y, w, h, 1.0, scale(c, mid ? 0.075 : 0.035)); card([u, y, 0.03], [3.6, 0, 0], [0, h * 0.6 + 1.7, 0], scale(c, mid ? 0.15 : 0.07)); card([u, 0.172, 1.75], [2.6, 0, 0], [0, 0, -1.75], scale(c, mid ? 0.09 : 0.05)); } // on the wall over three storeys, and on the pavement under it
     else card([u, y, 0.03], [mid ? 2.0 : 1.5, 0, 0], [0, h * 0.62 + 0.9, 0], scale(c, mid ? 0.075 : 0.045));
     const from = lamps.length; for (const s of [-1, 1]) lamp(u + s * 0.12, y, (d0 + d1) / 2, [s, 0], [0, w * 0.4], scale(c, k * w * h * (mid ? 3 : 1.6)), Math.min(big ? 1.5 : 0.8, 0.3 * h));
-    if (big) { const { p: [x, , z] } = lamps[from], g = mid ? 30 : 15; lamps[from].air = [x, y - h / 2 + w / 2, z, x, y + h / 2 - w / 2, z, ...c.map((v) => v * g)]; } // its glow in the wet air, for actors/rain-fall.js
+    if (big) { const { p: [x, , z] } = lamps[from], g = mid ? 30 : 20; lamps[from].air = [x, y - h / 2 + w / 2, z, x, y + h / 2 - w / 2, z, ...c.map((v) => v * g)]; } // its glow in the wet air, for actors/rain-fall.js
   }
   // the light a large sign lays on the underside of the balcony beside it (s: which side), strongest next to the sign
   function under(u, s, y, bw, i) { const [, col, mid] = HANG[i], c = scale(mid ? C(col) : WHITE, mid ? 0.17 : 0.09), e = u + s * bw * 0.95; quad(M.wash, [u, y, 0], [e, y, 0], [e, y, 1.5], [u, y, 1.5], c, { uv: [[0.25, 0.1], [0.5, 0.1], [0.5, 0.95], [0.25, 0.95]] }); }
+  function flank(u, y0, y1, i) { const [, col, mid] = HANG[i]; quad(M.wash, [u, y0, 0.02], [u, y0, 0.82], [u, y1, 0.82], [u, y1, 0.02], scale(mid ? C(col) : WHITE, mid ? 0.3 : 0.14), { uv: [[0.1, 0.36], [0.24, 0.36], [0.24, 0.64], [0.1, 0.64]] }); }
   const bigNear = (x, z, nx, d) => BIG.find(([a, b]) => Math.abs(b - z) < 0.5 && Math.abs(nx) < 0.5 && Math.abs(a - x) < d), bigAt = (x, z, nx) => bigNear(x, z, nx, 1.5)?.[2];
   // What hangs at a place of the wall: a very large sign, a quieter and smaller one, or nothing, because a large one is close by.
   function order(x, z, nx, i, y, w, h, roof) {
     const B = bigNear(x, z, nx, 1.5);
-    if (B) { const H = Math.min(B[3], roof - 4.5), W1 = Math.min(1.6, H * 0.245); return { i: B[2], h: H, w: W1, y: 4.2 + H / 2, big: true }; }
+    if (B) { const foot = B[4] ?? 4.2, H = Math.min(B[3], roof - foot - 0.3), W1 = Math.min(1.6, H * 0.245); return { i: B[2], h: H, w: W1, y: foot + H / 2, big: true }; }
     if (bigNear(x, z, nx, h < 2 ? 4 : 8)) return null;
     return h > 3 ? { i, y: y - h * 0.12, w: w * 0.78, h: h * 0.76 } : { i, y, w, h };
   }
-  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i, big) => (HANG[i][2] ? (big ? 1.7 : 0.95) : big ? 1.9 : 1.15);
+  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i, big) => (HANG[i][2] ? (big ? 1.7 : 0.95) : big ? 2.7 : 1.15);
   // the street on a pane between a and b (u, d), from y0 to y1
   function pane(a, b, y0, y1, k = 0.16) { const s = hash(a[0], y0) * 0.24, t = Math.min(0.26, Math.abs(b[0] - a[0]) * 0.12 + 0.05), U = 0.505 + s, V = [0.02 + (y0 - 0.16) / 3, 0.02 + (y1 - 0.16) / 3]; quad(M.wash, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [k, k, k], { uv: [[U, V[0]], [U + t, V[0]], [U + t, V[1]], [U, V[1]]] }); }
-  return { board, blade, under, order, bigAt, bladeUV, bladeTone, card, halo, pane, hash, lamps, uvs };
+  return { board, blade, under, flank, order, bigAt, bladeUV, bladeTone, card, halo, pane, hash, lamps, uvs };
 }
