@@ -186,7 +186,7 @@ export function createSystem({ count = 80 } = {}) {
         p.v.lookAt(new Vector3(anchors.shopDoor[0], 0, anchors.shopDoor[2]));
         return;
       case 'alley': return idle(p, t, 2, 5);
-      case 'edge': return respawn(p);
+      case 'edge': return sim.visitor ? chooseGoal(p) : respawn(p); // with someone walking among them nobody may vanish
       default:
         if (rng() < 0.3) return idle(p, t, 1, 4);
         return chooseGoal(p);
@@ -238,6 +238,7 @@ export function createSystem({ count = 80 } = {}) {
         }
       }
     }
+    if (sim.visitor) put(sim.visitor[0], sim.visitor[2], 0.45); // the person exploring the world (sim/live.js)
     obstacles.length = n;
   }
 

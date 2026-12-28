@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Harbour district, on foot</title>
+<style>
+  html,body{margin:0;background:#0b1013;height:100%;overflow:hidden;color:#e6dcc6;font:16px/1.5 Georgia,"Times New Roman",serif}
+  canvas{display:block;outline:none}
+  #hud{display:none}
+  #start{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;justify-content:flex-end;padding:7vh 7vw;box-sizing:border-box;cursor:pointer;background:linear-gradient(to top,rgba(8,12,15,.92),rgba(8,12,15,.25) 60%,rgba(8,12,15,.1));transition:opacity .6s}
+  #start.gone{opacity:0;pointer-events:none}
+  #start h1{font-weight:400;font-size:clamp(28px,5vw,54px);line-height:1.1;margin:0 0 .4em}
+  #start p{margin:0;max-width:34em;color:#b9b6a6}
+  #start .go{margin-top:1.4em;color:#f1c987}
+  #start.loading .go::after{content:"Building the district…"}
+  #start:not(.loading) .go::after{content:"Click to start walking"}
+  #sign{position:fixed;left:0;right:0;top:9vh;text-align:center;font-size:clamp(20px,3vw,32px);opacity:0;transition:opacity .7s;pointer-events:none;text-shadow:0 1px 12px #000;z-index:2}
+  #help{position:fixed;left:24px;bottom:20px;font:14px/1.6 ui-sans-serif,system-ui,sans-serif;color:#cfcabb;opacity:0;transition:opacity .6s;pointer-events:none;text-shadow:0 1px 6px #000;z-index:2}
+  #sign.show,#help.show{opacity:1}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div id="start" class="loading">
+  <h1>Harbour district, on foot</h1>
+  <p>A rainy night. Walk from the crossing through the alley to the harbour, or down to the plaza and the tram stop.</p>
+  <p class="go"></p>
+</div>
+<div id="sign" aria-live="polite"></div>
+<div id="help">W A S D or arrows to walk, mouse to look, Shift to hurry<br>1 to 7 jump to a place, Esc frees the mouse, H shows this again</div>
+<div id="hud"></div>
+<script type="importmap">
+{"imports":{
+  "three":"./node_modules/three/build/three.module.js",
+  "three/addons/":"./node_modules/three/examples/jsm/",
+  "yuka":"./node_modules/yuka/build/yuka.module.js",
+  "@dimforge/rapier3d-compat":"./node_modules/@dimforge/rapier3d-compat/rapier.es.js",
+  "@recast-navigation/core":"./node_modules/@recast-navigation/core/dist/index.mjs",
+  "@recast-navigation/generators":"./node_modules/@recast-navigation/generators/dist/index.mjs",
+  "@recast-navigation/wasm":"./node_modules/@recast-navigation/wasm/dist/recast-navigation.wasm-compat.js"
+}}
+</script>
+<script>window.__walkPage = true;</script>
+<script type="module" src="./player.js"></script>
+</html>

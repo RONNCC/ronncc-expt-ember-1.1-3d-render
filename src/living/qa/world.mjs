@@ -5,7 +5,7 @@ import { PLACES } from '../district/places.js';
 import { solidsFor } from '../camera/solids.js';
 
 export async function buildWorld({ names = true, seed = 1723 } = {}) {
-  const mods = await Promise.all(['crossing', 'harbour', 'far', 'streetlights'].map((n) => import(`../district/${n}.js`)));
+  const mods = await Promise.all(['crossing', 'harbour', 'far', 'streetlights', 'sky', 'neon-street'].map((n) => import(`../district/${n}.js`)));
   const district = mergeDistricts(THREE, ...[...mods, ...PLACES].map((m) => m.buildDistrict(THREE, { seed })));
   const t = performance.now();
   district.solids = solidsFor(district, { names });

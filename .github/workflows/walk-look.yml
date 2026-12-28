@@ -1,0 +1,57 @@
+name: walk-look
+
+# Pictures from a walker's eye, taken in the real page (walk.html) in Chrome. On walk/<name> it takes the spots of
+# src/living/qa/spots/<name>.json, on other branches all of them. Get them with tools/walk/look.sh <branch>.
+
+on:
+  push:
+    branches: ['walk/**', 'climb/walk*']
+    paths: ['src/living/**', '.github/workflows/walk-look.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walk-look-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.n.outputs.names }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: n
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          cd src/living/qa/spots
+          if [ -f "${BRANCH#walk/}.json" ]; then l="${BRANCH#walk/}.json"; else l=$(ls ./*.json | sed 's|^\./||'); fi
+          echo "names=$(echo "$l" | sed 's/\.json$//' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+  look:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.list.outputs.names) }}
+    defaults:
+      run:
+        working-directory: src/living
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/living/package.json
+      - run: npm install --no-audit --no-fund
+      - run: node qa/walk-look.mjs --spots "qa/spots/${{ matrix.name }}.json" --out out/look
+      # tools/walk/look.sh reads the pictures from the job log: artifacts live on a host that some helpers cannot reach.
+      - if: always()
+        run: |
+          for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done
