@@ -288,7 +288,9 @@ class Person:
         return self.add(V, T, c, kd, tint, W, near, keep=self.edges(V, T, lin))
 
     def edges(self, V, T, lin):
-        """Hems keep their points when the cloth is thinned out, or they look chewed."""
+        """Hems keep their points when the cloth is thinned out, or they look chewed. The browser's few triangles are better spent on folds."""
+        if FINE <= 1:
+            return None
         k = np.where(lin > 0, 0.8, 0.0)
         k[np.unique(T[(lin[T] > 0).any(1)])] = 0.8
         return k
