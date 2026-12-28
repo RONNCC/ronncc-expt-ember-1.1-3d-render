@@ -9,7 +9,7 @@ import { Q } from '../quality.js';
 const NEON = [[1.0, 0.30, 0.12], [0.16, 0.85, 0.72], [1.0, 0.62, 0.18], [0.30, 0.62, 1.0], [1.0, 0.24, 0.40], [0.45, 1.0, 0.50], [1.0, 0.85, 0.60]];
 // Big neon on the roofs of the first rows, large enough to be read from the other side: [where along the shore, words, letters, lines above and below]. Invented names.
 const NAMES = [[-262, 'LIN HEUNG', '#ff3a1c', '#ff8a2a'], [-130, '海國', '#1fd8c0', '#1f6fff'], [-30, 'WING TAI', '#ff8a1c', '#ff3a1c'], [74, '大安', '#ff2448', '#ffb04a'], [176, 'HOI ON', '#3f8cff', '#1fd8c0'], [296, '廣生', '#ffb43a', '#2fc86a']];
-const MIST = [[-443, 0, 13, 0.26], [-457, 0, 24, 0.40], [-475, 0, 36, 0.48], [-503, 0, 48, 0.50], [-540, 0, 58, 0.46], [-594, 6, 78, 0.48], [-645, 18, 96, 0.42], [-695, 34, 118, 0.42], [-755, 52, 140, 0.44], [-842, 24, 165, 0.50], [-985, 40, 200, 0.50], [-1290, 60, 270, 0.50]]; // z, foot, top, how thick
+const MIST = [[-443, 0, 13, 0.26], [-457, 0, 24, 0.40], [-475, 0, 36, 0.48], [-503, 0, 48, 0.50], [-540, 0, 58, 0.46], [-594, 6, 70, 0.44], [-645, 18, 84, 0.34], [-695, 34, 104, 0.34], [-755, 52, 124, 0.36], [-842, 24, 150, 0.42], [-985, 40, 190, 0.44], [-1290, 60, 270, 0.50]]; // z, foot, top, how thick
 const X0 = -660, WIDTH = 1400, N = 2048;
 
 export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ, wheel, time, walls }) {
@@ -90,7 +90,7 @@ export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ
   const mp = [], mc = [], mi = [], STEPS = [0, 0.28, 0.62, 1], A = [1, 0.86, 0.36, 0];
   const few = Q.name === 'low'; // every second sheet, and those thicker: each is a wide see-through layer
   for (const [z, y0, y1, thin] of [...MIST].reverse().filter((_, i) => !few || i % 2)) for (let i = 0; i < 24; i++) { const wide = z < -800 ? -z / 480 : 1, k = mp.length / 3, xa = 40 + (-720 + 60 * i) * wide, xb = xa + 60 * wide, end = (x) => (wide > 1 ? Math.min(1, (720 * wide - Math.abs(x - 40)) / 300) : 1); // behind the city they lie between the hills, wider, and thin out at both ends
-    STEPS.forEach((u, j) => { for (const x of [xa, xb]) { const near = Math.min(1, Math.max(0, (z + 640) / 180)); mp.push(x, y0 + (y1 - y0) * u - (j ? 0 : 6), z); const thick = few ? 1 - (1 - thin) ** 2 : thin; mc.push(0.052 + 0.048 * near * (1 - u) ** 2, 0.070 + 0.020 * near * (1 - u) ** 2, 0.079, thick * A[j] * end(x)); } });
+    STEPS.forEach((u, j) => { for (const x of [xa, xb]) { const near = Math.min(1, Math.max(0, (z + 640) / 180)); mp.push(x, y0 + (y1 - y0) * u - (j ? 0 : 6), z); const thick = few ? 1 - (1 - thin) ** 2 : thin; mc.push(0.045 + 0.055 * near * (1 - u) ** 2, 0.060 + 0.026 * near * (1 - u) ** 2, 0.069, thick * A[j] * end(x)); } });
     for (let j = 0; j < 3; j++) { const q = k + j * 2; mi.push(q, q + 1, q + 3, q, q + 3, q + 2); } }
   const mist = new THREE.BufferGeometry(); mist.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3)); mist.setAttribute('color', new THREE.Float32BufferAttribute(mc, 4)); mist.setIndex(mi); mist.computeBoundingSphere();
   const air = new THREE.MeshBasicMaterial({ name: 'city.mist.walk', vertexColors: true, transparent: true, depthWrite: false, fog: false });
