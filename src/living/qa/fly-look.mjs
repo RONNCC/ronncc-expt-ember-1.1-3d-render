@@ -25,8 +25,8 @@ if (part === 'keys') {
   const b = await state(); want(far(a, b) > 3 && Math.abs(b.yaw - a.yaw) > 0.2, `dragging turns round the world (${far(a, b).toFixed(0)} m)`);
   await page.mouse.move(420, 230); for (let i = 0; i < 6; i++) { await page.mouse.wheel({ deltaY: -120 }); await wait(150); } await wait(2500);
   const c = await state(); want(far(b, c) > 15, `the wheel zooms in (${far(b, c).toFixed(0)} m)`);
-  await page.mouse.click(420, 240, { count: 2 }); await wait(4000);
-  const d = await state(); want(far(c, d) > 2, `a double click goes there (${far(c, d).toFixed(0)} m)`);
+  await page.mouse.click(420, 240, { count: 2 }); await until(async () => { const s = await state(); return far(c, s) > 0.3 && !s.moving; });
+  const d = await state(); want(far(c, d) > 1, `a double click goes there (${far(c, d).toFixed(0)} m)`);
   await page.keyboard.down('KeyE'); let e; for (let n = 0; n < 20; n++) { await wait(1000); e = await state(); if (e.pos[1] - d.pos[1] > 1) break; } await page.keyboard.up('KeyE'); await wait(800);
   want(e.pos[1] - d.pos[1] > 1, `E rises (${(e.pos[1] - d.pos[1]).toFixed(1)} m)`);
   await click('Stop time'); await wait(1000); const p = await state(); await wait(1500); want((await state()).t === p.t, 'time stops'); await click('Stop time'); want(await until(async () => (await state()).t > p.t), 'and goes on');

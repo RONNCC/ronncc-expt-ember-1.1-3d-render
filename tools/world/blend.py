@@ -6,13 +6,15 @@ The materials, lamps and mist are those of the film render (sandbox/living/blend
 here nobody knows where the eye will be: mist and lamp streaks follow the view and not one camera, the tone curve is
 Blender's own so the viewport shows it, and rain is left out (it is built for one camera, frame by frame).
 """
+import fnmatch
 import json
 import math
 import os
 import sys
 
 import bpy
-from mathutils import Matrix, Vector
+import numpy as np
+from mathutils import Vector
 
 REPO, GLB, CAMS, OUT = (os.path.abspath(p) for p in sys.argv[1:5])
 LOOK = os.path.join(REPO, "tools", "world", "look")
@@ -23,7 +25,7 @@ import blender_living as living  # noqa: E402
 import look  # noqa: E402
 import setup_scene  # noqa: E402
 
-EXPOSURE = {"harbour": 2.8, "crossing": 4.0, "map": 1.6, "tram": 2.2}  # per film camera, as stops on the scene's exposure
+EXPOSURE = {"harbour": 2.8, "crossing": 3.2, "map": 1.6, "tram": 2.2}  # per film camera, as stops on the scene's exposure
 
 
 def denser(cfg):
@@ -94,17 +96,26 @@ def lamps(scene, most=110):
     for _, watts, tint, s in todo[:most]:
         at, w = Vector(s["at"]), watts * rig["gain"]
         if s["kind"] == "globe":
-            ob = L.add_light(scene, "lamp.street", "SPOT", w * 2.2, tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
+            ob = L.add_light(scene, "lamp.street", "SPOT", w * 5, tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
         elif s["kind"] == "panel":
-            ob = L.add_light(scene, "lamp.shop", "AREA", w, tint, L.facing(at + Vector(s["normal"]) * 0.4, tuple(s["normal"])), shape="RECTANGLE", size=float(max(s["size"][0], s["size"][1], 0.5)), size_y=float(max(s["size"][2], 0.4)))
+            ob = L.add_light(scene, "lamp.shop", "AREA", w * 2, tint, L.facing(at + Vector(s["normal"]) * 0.4, tuple(s["normal"])), shape="RECTANGLE", size=float(max(s["size"][0], s["size"][1], 0.5)), size_y=float(max(s["size"][2], 0.4)))
         else:
-            ob = L.add_light(scene, "lamp.sign", "POINT", w, tint, L.facing(at, (0, 0, -1)), shadow_soft_size=0.35)
+            ob = L.add_light(scene, "lamp.sign", "POINT", w * 2, tint, L.facing(at, (0, 0, -1)), shadow_soft_size=0.35)
         ob.data.use_custom_distance, ob.data.cutoff_distance = True, 28.0
         for c in list(ob.users_collection):
             c.objects.unlink(ob)
         col.objects.link(ob)
         n[s["kind"]] = n.get(s["kind"], 0) + 1
     L.sky_light(rig)
+    L.floors()
+    for ob in scene.objects:  # a sign or a lamp globe does not stand in its own light
+        if ob.type == "MESH" and any(s.material and any(r[1] in ("sign", "lens", "globe") and fnmatch.fnmatchcase(s.material.name.lower(), r[0]) for r in L.SOURCES)
+                                     for s in ob.material_slots):
+            ob.visible_shadow = False
+
+    class Everywhere:  # vehicles() wants the ones near the picture: here that is all of them
+        P = np.array([o.matrix_world.translation for o in scene.objects if L.match(o.name, L.VEHICLES) and "/" not in o.name and o.children] or [(0, 0, 0)])
+    n["cars"] = L.vehicles(scene, Everywhere, {**rig, "cars": 40})
     return {"made": n, "of": len(todo)}
 
 
@@ -211,6 +222,56 @@ def screens(eye):
                 r.view_location = m.translation + q @ Vector((0, 0, -110))
 
 
+def lighter():
+    """Leave out what the file does not need: texture coordinates nobody reads, and keys on a straight line."""
+    reads = {"UVMAP", "TEX_IMAGE", "ATTRIBUTE", "NORMAL_MAP", "TANGENT", "VERTEX_COLOR"}
+    needs = {m.name: m.use_nodes and any(n.type in reads or (n.type == "TEX_COORD" and n.outputs["UV"].is_linked) for n in m.node_tree.nodes) for m in bpy.data.materials}
+    uvs = 0
+    for me in bpy.data.meshes:
+        if not any(m and needs[m.name] for m in me.materials):
+            while me.uv_layers:
+                me.uv_layers.remove(me.uv_layers[0])
+                uvs += 1
+    was = now = 0
+    for act in bpy.data.actions:
+        for fc in act.fcurves:
+            k = len(fc.keyframe_points)
+            was += k
+            if k > 2:
+                co = np.empty(k * 2)
+                fc.keyframe_points.foreach_get("co", co)
+                co = co.reshape(-1, 2)
+                x, y = co[:, 0], co[:, 1]
+                on = np.abs(y[1:-1] - (y[:-2] + (y[2:] - y[:-2]) * (x[1:-1] - x[:-2]) / (x[2:] - x[:-2]))) < 1e-5
+                keep = np.concatenate(([True], ~on, [True]))
+                if keep.sum() < k * 0.8 and not fc.data_path.startswith("view_settings"):
+                    co = co[keep]
+                    fc.keyframe_points.clear()
+                    fc.keyframe_points.add(len(co))
+                    fc.keyframe_points.foreach_set("co", co.ravel())
+                    fc.keyframe_points.foreach_set("interpolation", [1] * len(co))  # linear
+                    fc.update()
+            now += len(fc.keyframe_points)
+    return {"uvs": uvs, "keys": [was, now]}
+
+
+def plain_colours():
+    """Solid view, which opens at once on any computer, shows each material's colour."""
+    for m in bpy.data.materials:
+        p = look.principled(m)
+        if p is None:
+            continue
+        c, k = p.inputs["Base Color"], p.inputs["Emission Strength"].default_value
+        rgb = np.array(c.default_value[:3])
+        if c.is_linked:
+            n = c.links[0].from_node
+            rgb = np.array((0.3, 0.3, 0.3)) if n.type != "RGB" else np.array(n.outputs[0].default_value[:3])
+        e = p.inputs["Emission Color"]
+        if k > 0 and not e.is_linked:
+            rgb = np.maximum(rgb, np.array(e.default_value[:3]) * min(k, 1.0))
+        m.diffuse_color = (*np.clip(rgb, 0, 1), 1)
+
+
 def main():
     gltf = setup_scene.read_glb_json(GLB)
     setup_scene.shot_key = lambda path: "world"
@@ -246,6 +307,8 @@ def main():
     with open(CAMS) as f:
         eye = film_cameras(scene, json.load(f))
     rep["collections"] = tidy(scene)
+    rep["lighter"] = lighter()
+    plain_colours()
     scene.render.engine = "BLENDER_EEVEE_NEXT"
     scene.eevee.taa_render_samples, scene.eevee.taa_samples = 32, 8
     scene.eevee.use_raytracing = True  # wet road

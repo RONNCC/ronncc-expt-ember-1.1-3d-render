@@ -35,6 +35,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
     fly.tick(dt);
     // The painted night that wet ground mirrors (lighting.js nightRoom) stands round a walker; from above it would lie on the harbour as big patches.
     const u = Math.min(1, Math.max(0, (camera.position.y - 6) / 10)); scene.environmentIntensity = mirror * (1 - 0.85 * u * u * (3 - 2 * u));
+    if (!page.bright) renderer.toneMappingExposure = exposure * (1 + 0.45 * u); // and the roofs would be black
     return true;
   } };
 
@@ -85,10 +86,10 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   page.set = (on) => {
     press('look', on); press('foot', !on);
     if (on === page.active) return;
-    page.active = fly.enabled = walk.away = on; walk.held.clear();
+    page.active = fly.enabled = walk.away = on; walk.enabled = !on && page.started; walk.held.clear();
     if (help) help.innerHTML = on ? HELP.fly : walkHelp;
     if (on) { document.exitPointerLock?.(); fly.begin(); return; }
-    fly.stop(); fly.held.clear(); scene.environmentIntensity = mirror;
+    fly.stop(); fly.held.clear(); scene.environmentIntensity = mirror; if (!page.bright) renderer.toneMappingExposure = exposure;
     camera.fov = 62; camera.near = 0.08; camera.updateProjectionMatrix();
     // Down to the street below, or the nearest place to stand.
     const { x, z } = camera.position, open = (u, v) => groundAt(walk.world.walkable, u, v) != null;
