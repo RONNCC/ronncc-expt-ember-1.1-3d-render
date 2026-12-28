@@ -259,6 +259,11 @@ class Person:
         if waist:  # the belt
             pin = np.maximum(pin, 0.9 * ss(0.022, 0.012, np.abs(V[:, 1] - waist[0])) * (arm < 0.3))
         V = self.hang(V, T, pin, slack, stiff, bend, gap, fall)
+        if band:  # cloth that piled up on the held hem crumples into itself: calm it down to soft pleats
+            u = ss(hem * H + 0.13, hem * H + 0.05, V[:, 1]) * (arm < 0.3)
+            V = V + (G.smooth(V, T, 16) - V) * (0.9 * u)[:, None]
+            if hem < 0.5:  # worn over the skirt or trousers, not in them
+                V = V + G.normals(V, T) * (0.011 * u)[:, None]
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
         V, T, lin = G.hem(V, T)

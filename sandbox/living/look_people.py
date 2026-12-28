@@ -161,8 +161,8 @@ def people(mat):
     r = t.math("ADD", r, t.math("MULTIPLY", t.math("SUBTRACT", t.noise(at, 60.0, 2.0), 0.5), 0.16), clamp=True)
     # oil on brow, nose and cheeks comes and goes; rain makes the whole face shine
     oil = t.math("MULTIPLY", is_skin, t.math("MULTIPLY", t.ramp(t.noise(at, 22.0, 2.0), 0.38, 0.66), t.ramp(xyz.outputs[2], 1.40, 1.50)))
-    r = t.math("SUBTRACT", r, t.math("ADD", t.math("MULTIPLY", oil, 0.12), t.math("MULTIPLY", rained, 0.16)), clamp=True)
-    shine = t.math("ADD", t.math("MULTIPLY", oil, 0.16), t.math("MULTIPLY", rained, 0.30))
+    r = t.math("SUBTRACT", r, t.math("ADD", t.math("MULTIPLY", oil, 0.12), t.math("MULTIPLY", rained, 0.10)), clamp=True)
+    shine = t.math("ADD", t.math("MULTIPLY", oil, 0.16), t.math("MULTIPLY", rained, 0.18))
     t.put(p.inputs["Roughness"], r)
     t.put(p.inputs["Specular IOR Level"], spec)
     t.put(p.inputs["Subsurface Weight"], sss)
