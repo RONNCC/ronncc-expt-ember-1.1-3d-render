@@ -44,7 +44,7 @@ const METRES = 'uniform vec2 uClip; float metres( float z ) { return uClip.x * u
 // uNight: 1 out of doors, 0 in the tea house, which has light enough of its own.
 export const NIGHT = { mid: 0.32, keep: 0.85, lift: [0.036, 0.047, 0.048], fall: 6, pale: 0.45, corners: 0.18 };
 // The film's contrast on top: shadows a little deeper and blue-green (also under warm shop lamps), what is bright up to nearly white without losing its colour.
-export const DEEP = { cool: 0.58, teal: [0.86, 1.03, 1.12], dark: 0.15, floor: 0.014, light: 0.52, from: 0.4, to: 0.72, knee: 0.8 }; // floor: keeps the deepest from going to nothing
+export const DEEP = { cool: 0.58, teal: [0.86, 1.03, 1.12], dark: 0.15, floor: 0.014, light: 0.52, amber: 0.45, from: 0.4, to: 0.72, knee: 0.8, top: 0.98 }; // floor: keeps the deepest from going to nothing; amber: how much less of the push lamplight gets, it is bright enough
 const g3 = (a) => `vec3( ${a.map((v) => v.toFixed(4)).join(', ')} )`;
 export const GRADE = `uniform float uNight;
     vec3 grade( vec3 c, vec2 uv, float aspect ) {
@@ -59,10 +59,10 @@ export const GRADE = `uniform float uNight;
       c *= 1.0 - ${NIGHT.corners.toFixed(3)} * smoothstep( 0.18, 1.0, dot( q, q ) );
       l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); amber = ( c.r - c.b ) / max( c.r, 0.05 );
       vec3 d = mix( c, l * ${g3(DEEP.teal)}, ${DEEP.cool.toFixed(3)} * ( 1.0 - smoothstep( 0.05, 0.3, l ) ) * ( 1.0 - 0.15 * smoothstep( 0.55, 0.85, amber ) ) );
-      d *= ( 1.0 - ${DEEP.dark.toFixed(3)} * smoothstep( 0.07, 0.16, l ) * ( 1.0 - smoothstep( 0.22, 0.42, l ) ) ) * ( 1.0 + ${DEEP.light.toFixed(3)} * smoothstep( ${DEEP.from.toFixed(3)}, ${DEEP.to.toFixed(3)}, l ) );
+      d *= ( 1.0 - ${DEEP.dark.toFixed(3)} * smoothstep( 0.07, 0.16, l ) * ( 1.0 - smoothstep( 0.22, 0.42, l ) ) ) * ( 1.0 + ${DEEP.light.toFixed(3)} * ( 1.0 - ${DEEP.amber.toFixed(3)} * smoothstep( 0.35, 0.75, amber ) ) * smoothstep( ${DEEP.from.toFixed(3)}, ${DEEP.to.toFixed(3)}, l ) );
       d += ${g3(DEEP.teal.map((v) => v * DEEP.floor))} * ( 1.0 - smoothstep( 0.05, 0.13, l ) );
       top = max( d.r, max( d.g, d.b ) );
-      if ( top > ${DEEP.knee.toFixed(3)} ) d *= ( ${DEEP.knee.toFixed(3)} + ${(1 - DEEP.knee).toFixed(3)} * ( 1.0 - exp( ( ${DEEP.knee.toFixed(3)} - top ) / ${(1 - DEEP.knee).toFixed(3)} ) ) ) / top;
+      if ( top > ${DEEP.knee.toFixed(3)} ) d *= ( ${DEEP.knee.toFixed(3)} + ${(DEEP.top - DEEP.knee).toFixed(3)} * ( 1.0 - exp( ( ${DEEP.knee.toFixed(3)} - top ) / ${(DEEP.top - DEEP.knee).toFixed(3)} ) ) ) / top;
       return mix( c, d, uNight );
     }`;
 // How much of the night an eye at p sees: 0 well inside the tea house, 1 from a metre and a half outside it, no jump at the door.
@@ -71,9 +71,9 @@ export function nightAt(p) {
   return u * u * (3 - 2 * u);
 }
 
-// A thin edge of light on what stands close in front of something far behind it, in the colour of the glow and the bright street there: people against the signs.
+// A thin edge of light on what stands close in front of something far behind it, in the colour of what shines there: people against the signs. Never brighter than that, or the steps of the depth picture would show as a dotted line.
 // wide: m on the thing itself; behind: how much farther off the next point must be (share, m); far: m at which it is gone.
-export const RIM = { wide: 0.014, behind: [1.2, 0.8], near: [0.7, 1.3], far: [8, 15], k: 2.2, street: 0.5 };
+export const RIM = { wide: 0.014, behind: [1.2, 0.8], near: [0.7, 1.3], far: [8, 15], k: 0.6, share: 0.85 };
 export const PASSES = {
   // One point that remembers how far off the middle of the view is (as 1/m); it moves there bit by bit, all on the card.
   focus: `uniform sampler2D tDepth; uniform float uEase; ${METRES}
@@ -142,13 +142,13 @@ export const PASSES = {
       c = sqrt( c * c + b * ( 1.0 - c * c ) );
       float m = metres( texture2D( tDepth, vUv ).r );
       if ( uRim > 0.0 && m < ${RIM.far[1].toFixed(1)} ) {
-        float w = clamp( ${RIM.wide.toFixed(4)} * uRim / m, 1.2 / uSize.y, 0.007 ), far = m * ${RIM.behind[0].toFixed(2)} + ${RIM.behind[1].toFixed(2)}; vec3 edge = vec3( 0.0 );
+        float w = clamp( ${RIM.wide.toFixed(4)} * uRim / m, 1.2 / uSize.y, 0.007 ), far = m * ${RIM.behind[0].toFixed(2)} + ${RIM.behind[1].toFixed(2)}; vec3 edge = c;
         for ( int i = 0; i < 3; i ++ ) { // left, right, above
           vec2 e = vec2( i == 0 ? - uSize.y / uSize.x : i == 1 ? uSize.y / uSize.x : 0.0, i == 2 ? 1.0 : 0.0 );
           float on = 0.5 * ( step( far, metres( texture2D( tDepth, vUv + e * w * 0.5 ).r ) ) + step( far, metres( texture2D( tDepth, vUv + e * w ).r ) ) );
-          if ( on > 0.0 ) { vec3 s = texture2D( tSoft, vUv + e * w * 4.0 ).rgb; edge += on * ( texture2D( tBloom, vUv + e * w * 5.0 ).rgb + ${RIM.street.toFixed(2)} * s * s * smoothstep( 0.12, 0.45, max( s.r, max( s.g, s.b ) ) ) ); }
+          if ( on > 0.0 ) edge = max( edge, mix( c, ${RIM.share.toFixed(2)} * texture2D( tSoft, vUv + e * w * 4.0 ).rgb, on ) );
         }
-        c = sqrt( c * c + ( 1.0 - exp( - ${RIM.k.toFixed(2)} * edge ) ) * smoothstep( ${RIM.near[0].toFixed(2)}, ${RIM.near[1].toFixed(2)}, m ) * ( 1.0 - smoothstep( ${RIM.far[0].toFixed(1)}, ${RIM.far[1].toFixed(1)}, m ) ) * ( 1.0 - c * c ) );
+        c = mix( c, edge, ${RIM.k.toFixed(2)} * smoothstep( ${RIM.near[0].toFixed(2)}, ${RIM.near[1].toFixed(2)}, m ) * ( 1.0 - smoothstep( ${RIM.far[0].toFixed(1)}, ${RIM.far[1].toFixed(1)}, m ) ) );
       }
       c = grade( c, vUv, uSize.x / uSize.y ); float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
       c += ( grain( gl_FragCoord.xy + fract( uTime * 7.13 ) * 311.0 ) - 0.5 ) * 0.022 * ( 1.0 - 0.6 * l );

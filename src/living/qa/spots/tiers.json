@@ -2,7 +2,7 @@
   { "name": "crossing kerb", "pos": [20.5, 24.2], "look": [12, 1.6, 36], "plain": true },
   { "name": "main road east", "pos": [28, 33], "look": [70, 1.4, 34] },
   { "name": "tram stop", "pos": [26, 69.5], "look": [15, 1.7, 64] },
-  { "name": "grocer", "pos": [-18.0, 54.8], "look": [-19.0, 1.4, 52.3] },
+  { "name": "quay west", "pos": [34, -31], "look": [-60, 5, -36] },
   { "name": "harbour rail", "pos": [48, -31], "look": [30, 8, -440] },
   { "name": "picture house", "pos": [-14.6, 56.6], "look": [-15.3, 1.75, 52.4] },
   { "name": "posters and tickets", "pos": [-15.6, 54.6], "look": [-16.7, 1.55, 52.4] },

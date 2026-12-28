@@ -154,7 +154,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.box(0x94866a, 0, 2.22, 0.88, 4.0, 0.03, 1.3, { coat: COAT.boards }); K.box(0x4a1810, 0, 2.48, 0.86, 4.04, 0.5, 1.3, { m: 'gloss' }); for (const y of [2.235, 2.725]) { K.box(BRASS, 0, y, 1.525, 4.1, 0.035, 0.05, { m: 'gloss' }); for (const e of [-1, 1]) K.box(BRASS, e * 2.035, y, 0.87, 0.04, 0.035, 1.34, { m: 'gloss' }); }
     for (let j = 0; j < 3; j++) for (let i = 0; i < 11; i++) { const x = -1.8 + i * 0.36, z = 0.5 + j * 0.42; if ((i * 7 + j * 5) % 17 === 3) { K.ball(0x5a5448, x, 2.185, z, 0.026, 0.032, 0.026); continue; } K.cyl(BRASS, x, 2.203, z, 0.034, 0.03, 0.014, { seg: 8, base: true }); K.ball(0xffe0a0, x, 2.178, z, 0.024, 0.03, 0.024, { m: 'glow', glow: 3.4, seg: 6, vary: 0 }); }
     for (const y of [2.21, 2.75]) for (let i = 0; i < 27; i++) if ((i * 5 + (y > 2.5 ? 3 : 0)) % 23) K.ball(0xffd68c, -1.97 + i * 0.1515, y, 1.56, 0.019, 0.023, 0.019, { m: 'glow', glow: 2.6, seg: 6, vary: 0 });
-    boardSign(P.now, -0.98, 2.48, 1.55, 1.9, 0.29, { glow: 0.5 }); for (const x of [-1.3, 0, 1.3]) { K.light(x, 1.85, 0.85, { color: 0xffc070, i: 0.42, r: 3.4 }); K.halo(x, 2.16, 0.9, 0.8, WARM, 0.08); }
+    boardSign(P.now, -0.98, 2.48, 1.55, 1.9, 0.29, { glow: 0.5 }); for (const x of [-1.3, 0, 1.3]) { K.light(x, 1.85, 0.85, { color: 0xffc070, i: 0.32, r: 3.4 }); K.halo(x, 2.16, 0.9, 0.8, WARM, 0.08); }
     K.light(0, 2.9, 4.4, { color: 0x6fa4b4, i: 2.6, r: 7 }); // the street's own cool light on the wall and the counters, where the bulbs do not reach
     for (const e of [-1.6, 1.6]) K.rod(0x2a2e2c, [e, 2.75, 1.4], [e, 3.9, 0.27], 0.014);
   });
