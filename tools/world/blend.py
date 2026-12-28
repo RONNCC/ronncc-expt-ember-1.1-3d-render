@@ -206,7 +206,16 @@ def farther(scene):
         if ob.name.startswith(("district.far.glow", "district.far.ridge")):
             bm = bmesh.new()
             bm.from_mesh(ob.data)
-            bmesh.ops.delete(bm, geom=[f for f in bm.faces if (ob.matrix_world @ f.calc_center_median()).y > 60], context="FACES")
+            back = ob.matrix_world.inverted()
+            north = (back.to_3x3() @ Vector((0, 1, 0))).normalized()
+            for y in (-300, -240, -180, -120, -60, 0):
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=back @ Vector((0, y, 0)), plane_no=north, clear_outer=y == 0)
+            for where, items in ((bm.verts, bm.verts), (bm.loops, [q for f in bm.faces for q in f.loops])):
+                for layer in list(where.layers.float_color.values()) + list(where.layers.color.values()):
+                    for q in items:
+                        y = (ob.matrix_world @ (q.vert if hasattr(q, "vert") else q).co).y
+                        c = q[layer]
+                        q[layer] = (c[0], c[1], c[2], c[3] * min(1.0, max(0.0, -y / 300)))
             bm.to_mesh(ob.data)
             bm.free()
     sea = scene.objects["harbour.water"]
@@ -219,6 +228,19 @@ def farther(scene):
     me.materials.append(sea.active_material)
     for c in sea.users_collection:
         c.objects.link(bpy.data.objects.new("harbour.water.far", me))
+    land = bpy.data.meshes.new("district.far.land")  # dark ground behind the last houses, where there was nothing
+    land.from_pydata([(x0 - far, y0 - 900, z - 0.3), (x1 + far, y0 - 900, z - 0.3), (x1 + far, y0 + 2, z - 0.3), (x0 - far, y0 + 2, z - 0.3)], [], [(0, 1, 2, 3)])
+    m = bpy.data.materials.new("district.far.land")
+    m.use_nodes = True
+    m.node_tree.nodes.clear()
+    k = buildings.N(m)
+    em, out, mist = k.new("ShaderNodeEmission"), k.new("ShaderNodeOutputMaterial"), k.new("ShaderNodeMix", data_type="RGBA")
+    mist.inputs["A"].default_value, mist.inputs["B"].default_value = (0.009, 0.016, 0.023, 1), (0.034, 0.056, 0.076, 1)
+    k.put(mist.inputs["Factor"], k.ramp(k.new("ShaderNodeCameraData").outputs["View Distance"], 90.0, 520.0))
+    k.put(em.inputs["Color"], mist.outputs["Result"])
+    k.put(out.inputs["Surface"], em.outputs[0])
+    land.materials.append(m)
+    scene.collection.objects.link(bpy.data.objects.new("district.far.land", land))
     return n
 
 
