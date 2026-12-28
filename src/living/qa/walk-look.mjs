@@ -27,6 +27,7 @@ for (const [i, s] of file.spots.entries()) {
   }
   const r = await page.evaluate(async (s, t) => {
     window.__walk.place(...s.pos, s.look);
+    if (s.js) (0, eval)(s.js); // to find out where something in the picture comes from: a line of script run before it
     if (s.eye) { const c = window.__camera, [x, y, z] = s.look; c.position.set(s.pos[0], s.eye, s.pos[1]); c.rotation.set(Math.atan2(y - s.eye, Math.hypot(x - s.pos[0], z - s.pos[1])), Math.atan2(s.pos[0] - x, s.pos[1] - z), 0, 'YXZ'); c.updateMatrixWorld(); } // from the air
     if (s.t) for (let u = Math.max(t, s.t - 0.6); u < s.t; u += 0.1) window.__setTime(u); t = s.t ?? t; // a spot's own time (later than those before it): the last moments in steps, so that what swings is swinging
     window.__setTime(t); window.__setTime(t);
