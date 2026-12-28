@@ -13,8 +13,8 @@ import os
 import re
 import sys
 
-import bmesh
 import bpy
+import bmesh  # it only exists once bpy is in
 import numpy as np
 from mathutils import Matrix, Vector
 
