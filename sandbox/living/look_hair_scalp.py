@@ -166,7 +166,7 @@ def paint(me, sc, col):
     d = sc.inside(sc.V[ids])
     f = np.zeros(len(me.vertices), "f4")
     nape = ss(0.55, 0.30, (sc.V[ids, 2] - sc.V[ids, 2].max() + 0.23) / 0.23)
-    f[ids] = (0.90 - 0.25 * nape) * ss(0.0, 0.012 + 0.022 * nape, d) if sc.edge is not None else 0.80 * ss(0.002, 0.016, d)
+    f[ids] = (0.90 - 0.04 * nape) * ss(-0.004 * nape, 0.012, d) if sc.edge is not None else 0.80 * ss(0.002, 0.016, d)
     # the asset paints the nape almost black well below the hair: back to skin there, shaded off within two centimetres
     lum = C[:, :3].mean(1)
     on = sc.skin[corner]
@@ -174,7 +174,7 @@ def paint(me, sc, col):
     if flesh is not None:
         if sc.edge is not None:
             out = np.maximum(nearest(sc.V[ids], sc.capv, 1)[1][:, 0] - 0.006, 0)
-            f[ids] = np.maximum(f[ids], 0.62 * np.exp(-out / 0.011))
+            f[ids] = np.maximum(f[ids], 0.74 * np.exp(-out / 0.012))
             f[ids] = np.where(sc.V[ids, 2] > sc.capv[:, 2].max() - 0.10, 0.90 * ss(0.0, 0.012, d), f[ids])
         C[on & (lum < 0.35 * flesh.mean()), :3] = flesh
     f = f[corner][:, None]
@@ -255,7 +255,7 @@ class Head(LH.Head):
         # short and thin at the nape and before the ears; the hair of the forehead is as long as the rest
         low = ss(0.45, 0.25, (R[:, 2] - self.V[:, 2].max() + 0.23) / 0.23) if not n_tail else np.ones(n) * 0.3
         fine = (1 - ss(0.001, 0.012, ins * rng.uniform(0.6, 1.5, n))) * (0.35 + 0.65 * low)
-        cut = np.clip(1 - np.abs(rng.normal(0, 0.13, n)), 0.5, 1) * (1 - 0.55 * fine)
+        cut = np.clip(1 - np.abs(rng.normal(0, 0.13, n)), 0.5, 1) * (1 - 0.38 * fine)
         cut = np.where((ins <= 0) & (low > 0.2), np.minimum(cut, 0.016 * rng.uniform(0.5, 1.4, n) / np.maximum(PL, 1e-3)), cut)
         cut = np.maximum(cut, np.minimum(0.007 / np.maximum(PL, 1e-3), 1))
         P = self.trim(P, cut)
