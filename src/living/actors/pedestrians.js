@@ -54,7 +54,7 @@ function cycleState(sig, t) {
 export function createSystem({ count = 80 } = {}) {
   const peds = [];
   let district, nav, rng, yrng, crosswalks, colliders, obstacles = [], heroCw = null;
-  let anchors;
+  let anchors, plan = null; // plan: goals, passengers and solids of the live walk (sim/live-plan.js); never set for a tape
 
   const cwAt = (x, z) => {
     for (let i = 0; i < crosswalks.length; i++) {
@@ -110,7 +110,7 @@ export function createSystem({ count = 80 } = {}) {
     p.goalKind = kind;
     p.goal = goal;
     const from = [p.v.position.x, p.y, p.v.position.z];
-    let pts = nav.findPath(from, goal);
+    let pts = plan ? plan.path(from, goal, p) : nav.findPath(from, goal);
     if (!pts?.length) pts = [goal];
     p.path.clear();
     for (const q of pts) {
@@ -123,6 +123,7 @@ export function createSystem({ count = 80 } = {}) {
   }
 
   function chooseGoal(p) {
+    if (plan) return plan.next(p);
     const x = p.v.position.x, z = p.v.position.z;
     if (p.hero && heroCw) {
       p.heroEnd ^= 1;
@@ -137,13 +138,14 @@ export function createSystem({ count = 80 } = {}) {
   }
 
   function idle(p, t, lo, hi) {
-    p.mode = 'idle';
+    p.mode = 'idle'; p.face = null;
     p.idleUntil = t + lo + rng() * (hi - lo);
     p.v.velocity.set(0, 0, 0);
   }
 
   function arrive(sim, p) {
     const t = sim.t;
+    if (plan) return plan.arrive(sim, p);
     switch (p.goalKind) {
       case 'hero': {
         // the hero never stands: a goal reached on the far kerb turns it back, and while the crossing is red it paces
@@ -186,7 +188,7 @@ export function createSystem({ count = 80 } = {}) {
         p.v.lookAt(new Vector3(anchors.shopDoor[0], 0, anchors.shopDoor[2]));
         return;
       case 'alley': return idle(p, t, 2, 5);
-      case 'edge': return sim.visitor ? chooseGoal(p) : respawn(p); // with someone walking among them nobody may vanish
+      case 'edge': return respawn(p);
       default:
         if (rng() < 0.3) return idle(p, t, 1, 4);
         return chooseGoal(p);
@@ -215,6 +217,18 @@ export function createSystem({ count = 80 } = {}) {
       v.position.x = b.cx + b.c * lx + b.s * lz;
       v.position.z = b.cz - b.s * lx + b.c * lz;
     }
+    if (plan && plan.solids.sample(v.position.x, v.position.z, near) < RADIUS) { // what is drawn there but has no box
+      v.position.x += near.nx * (RADIUS - near.d); v.position.z += near.nz * (RADIUS - near.d);
+    }
+  }
+  const near = { d: 0, nx: 0, nz: 0 };
+  // Live only: nobody turns on the spot in one frame.
+  function turn(p, dx, dz, dt, rate = 5) {
+    if (dx * dx + dz * dz < 1e-8) return;
+    const to = Math.atan2(dx, dz); p.yaw ??= to;
+    let d = (to - p.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2;
+    p.yaw += Math.max(-rate * dt, Math.min(rate * dt, d));
+    p.v.rotation.set(0, Math.sin(p.yaw / 2), 0, Math.cos(p.yaw / 2));
   }
 
   // Cars/tram as yuka obstacles, refreshed each step from the traffic system's snapshot.
@@ -243,6 +257,8 @@ export function createSystem({ count = 80 } = {}) {
   }
 
   function init(sim, dist) {
+    plan = sim.live ?? null;
+    plan?.bind({ peds, setGoal, idle, turn }, sim.systems.find((s) => s.name === 'traffic')?.tram ?? null);
     district = dist ?? sim.district;
     nav = sim.navmesh ?? district?.navmesh;
     peds.length = 0;
@@ -304,7 +320,7 @@ export function createSystem({ count = 80 } = {}) {
         };
         v.ped = p;
         peds.push(p);
-        if (hero && heroCw) place(p, heroCw.ends[0]); else place(p, randomWalkable());
+        if (hero && heroCw) place(p, heroCw.ends[0]); else place(p, plan ? plan.start() : randomWalkable());
         pushOut(v);
         chooseGoal(p);
         if (!hero && rng() < 0.15) idle(p, sim.t, 0, 4);
@@ -331,6 +347,7 @@ export function createSystem({ count = 80 } = {}) {
         }
       }
       const props = sim.byKind ? sim.byKind('prop') : [];
+      if (plan) props.push(...plan.bodies(sim));
       resolveCrowd(sim, props);
       for (const p of peds) stepPed(sim, p, dt);
       resolveCrowd(sim, props); // steering and clamps can re-enter a resolved pair; settle after the step too
@@ -361,8 +378,10 @@ export function createSystem({ count = 80 } = {}) {
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < peds.length; i++) {
         const a = peds[i];
+        if (a.off) continue; // live: getting on or off the tram, or riding it
         for (let j = i + 1; j < peds.length; j++) {
           const b = peds[j];
+          if (b.off) continue;
           if ((a.escort && (b.escort || b.hero)) || (b.escort && a.hero)) continue; // the group holds its own spacing
           // canopies only clash umbrella-to-umbrella; an umbrella beside a body keeps a canopy radius
           let gap = a.umbrella && b.umbrella ? CANOPY_R * 2 : a.umbrella || b.umbrella ? CANOPY_R + RADIUS : MIN_SEP;
@@ -388,6 +407,7 @@ export function createSystem({ count = 80 } = {}) {
           const follow = !stand && !aStill && !bStill && aCw >= 0 && aCw === bCw && d < STAND_GAP
             && (ha[0] * hb[0] + ha[1] * hb[1] > 0 || meet);
           if (follow) gap = Math.max(gap, STAND_GAP);
+          if (a.squeeze > sim.t || b.squeeze > sim.t) gap = 0.5; // live: past each other in a narrow place, instead of facing off
           if (d >= gap) continue;
           if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
           const push = (gap - Math.max(d, 1e-4)) / 2;
@@ -431,8 +451,10 @@ export function createSystem({ count = 80 } = {}) {
   function stepPed(sim, p, dt) {
     const v = p.v, pos = v.position;
     if (p.escort && stepEscort(sim, p, dt)) return;
+    if (p.off) return plan.stepOff(sim, p, dt);
     p.actual = 0;
     if (p.mode === 'idle') {
+      if (p.face) turn(p, p.face[0] - v.position.x, p.face[1] - v.position.z, dt, 2.5);
       if (sim.t >= p.idleUntil) chooseGoal(p);
       return;
     }
@@ -457,12 +479,13 @@ export function createSystem({ count = 80 } = {}) {
         }
       }
       // the hero's own arrive() paces the kerb while a crossing is red, so never hold it here
-      if (wait >= 0 && !p.hero) { p.waitCw = wait; v.velocity.set(0, 0, 0); p.stuckT = 0; return; }
+      if (wait >= 0 && (!p.hero || plan)) { p.waitCw = wait; v.velocity.set(0, 0, 0); p.stuckT = 0; return; }
     }
     const hurry = onCw >= 0 && !cwOpen(sim, onCw);
     v.maxSpeed = hurry ? HURRY : p.speed;
-    p.sep.active = !hurry; // clearing a red crosswalk: squeeze past the kerb crowd instead of being held back
+    p.sep.active = !hurry && !(p.squeeze > sim.t); // clearing a red crosswalk: squeeze past the kerb crowd instead of being held back
     v.update(dt);
+    if (plan) turn(p, v.velocity.x, v.velocity.z, dt);
     pos.y = 0;
     const q = clamp([pos.x, py, pos.z]);
     pos.x = q[0]; pos.z = q[2]; p.y = q[1] ?? py;
@@ -474,7 +497,7 @@ export function createSystem({ count = 80 } = {}) {
     p.actual = Math.hypot(pos.x - px, pos.z - pz) / dt;
     p.phase = (p.phase + (p.actual * dt * Math.PI * 2) / STRIDE) % PHASE_WRAP;
     p.stuckT = p.actual < 0.15 ? p.stuckT + dt : 0;
-    if (p.stuckT > STUCK_S) p.hero ? setGoal(p, 'hero', p.goal) : chooseGoal(p);
+    if (plan) { if (p.stuckT > 1.2 && !(p.squeeze > sim.t)) p.squeeze = sim.t + 3; if (p.stuckT > STUCK_S) chooseGoal(p); } else if (p.stuckT > STUCK_S) p.hero ? setGoal(p, 'hero', p.goal) : chooseGoal(p);
     keepLane(sim, p, onCw, tgt);
   }
 
