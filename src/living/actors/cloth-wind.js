@@ -34,7 +34,7 @@ vec3 bSway(vec3 p, float hang, float bulge) { // p: metres in the world; hang: m
 export const CLOSE = { value: 1 };
 export const FADE_GLSL = `
 uniform float uClose;
-bool bGone(float keep) { return uClose > 0.5 && keep < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= keep; } // screen-door
+bool bGone(float keep) { return uClose > 0.5 && keep < 0.9 && (keep < 0.2 || fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= keep); } // screen-door
 `;
 export function blow(s) { s.uniforms.uBt = WIND.uBt; s.uniforms.uBw = WIND.uBw; s.uniforms.uBd = WIND.uBd; s.uniforms.uClose = CLOSE; }
 // For a material whose geometry may carry `sway` and stands still in the world. Without the attribute it reads 0 and nothing moves.
@@ -53,7 +53,7 @@ export function canopyShader(s, { r = 0.55, top = 0.8, lag = false, cloth = true
     ${WIND_GLSL}${lag ? 'attribute vec2 aLag;' : ''} varying vec3 vBo; flat varying float vKeep; vec3 bP;
     ${cloth ? 'uniform vec4 uBP[12]; uniform vec3 uBE[12]; varying vec3 vBt, vBu; varying float vBn;' : ''}`)
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-    { bP = position; vBo = position; vKeep = smoothstep(${(r + 0.12).toFixed(2)}, ${(r + 0.27).toFixed(2)}, distance(cameraPosition, (modelMatrix * instanceMatrix * vec4(0.0, ${(top - 0.08).toFixed(3)}, 0.0, 1.0)).xyz)); // about to be walked into: all of it goes at once
+    { bP = position; vBo = position; vKeep = smoothstep(${(r + 0.13).toFixed(2)}, ${(r + 0.23).toFixed(2)}, distance(cameraPosition, (modelMatrix * instanceMatrix * vec4(0.0, ${(top - 0.08).toFixed(3)}, 0.0, 1.0)).xyz)); // about to be walked into: all of it goes at once
       float d = length(position.xz), u = min(d / ${R}, 1.04);
       if (position.y > ${(top - 0.27).toFixed(3)}) {
         float a = atan(position.x, position.z) * 1.2732395 + 0.0005, f = fract(a), q = sin(3.14159265 * f), ph = floor(a) * 2.39996;
