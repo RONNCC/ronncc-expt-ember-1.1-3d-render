@@ -1,7 +1,7 @@
 { "t": 13, "spots": [
   { "name": "wine shop and news stand", "pos": [-6.6, 24.6], "look": [-12, 1.5, 22.8] },
   { "name": "restaurant and bicycle", "pos": [-11.4, 40.6], "look": [-16.4, 1.25, 40] },
-  { "name": "pawnshop from the west", "pos": [-13.2, 39.1], "look": [-6, 2.4, 40.6] },
+  { "name": "pawnshop from the west", "pos": [-10.8, 39.4], "look": [-6, 2.4, 40.6] },
   { "name": "fruit barrow", "pos": [48.0, 23.0], "look": [51.4, 1.25, 25.3] },
   { "name": "greengrocer", "pos": [51.4, 39.8], "look": [55.4, 1.2, 41.4] },
   { "name": "sweeper and shoe-shine", "pos": [58, 39.8], "look": [66, 1.2, 40.4] },
