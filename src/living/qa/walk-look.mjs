@@ -8,7 +8,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const file = JSON.parse(fs.readFileSync(arg('spots', 'qa/spots/tour.json'), 'utf8')), out = arg('out', 'out/look');
 fs.mkdirSync(out, { recursive: true });
 const { page, close, errors } = await openWalk({ res: arg('res', '1280x720'), query: file.query, file: arg('file', null) });
-console.log('start-up: ' + await page.evaluate(() => (window.__steps ?? []).map(([n, t], i, l) => `${n.replace(/^Building the streets… /, 'part ')} ${((l[i + 1]?.[1] ?? t) - t) / 1000}`).join(', ') + ` s; ready after ${(window.__steps?.at(-1)?.[1] ?? 0) / 1000} s`));
+console.log('start-up: ' + await page.evaluate(() => (window.__steps ?? []).map(([n, t, w], i, l) => `${n.replace(/^Building the streets… /, 'part ')} ${((l[i + 1]?.[1] ?? t) - t) / 1000}${w > 300 ? ` (${w / 1000} of it waiting to paint)` : ''}`).join(', ') + ` s; ready after ${(window.__steps?.at(-1)?.[1] ?? 0) / 1000} s`));
 await page.evaluate((t) => { for (let u = 0; u < t; u += 0.5) window.__reader.at(u); }, file.t ?? 10);
 for (const [i, s] of file.spots.entries()) {
   const t0 = Date.now();

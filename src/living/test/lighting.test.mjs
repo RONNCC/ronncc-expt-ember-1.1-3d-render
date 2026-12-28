@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { PAL, lightingSeparation, FOG_FAR, FOG_MIN_FAR, nearestLamps, makeGovernor, makeWalkGovernor, rungsOf, createWalkLights, QUALITY } from '../lighting.js';
+import { PAL, lightingSeparation, FOG_FAR, FOG_MIN_FAR, nearestLamps, makeGovernor, makeWalkGovernor, rungsOf, createWalkLights, smallLamps, QUALITY } from '../lighting.js';
 import { below } from '../quality.js';
 import { lampSites } from '../district/streetlights.js';
 import { TOD_STOPS } from '../sim/time-of-day.js';
@@ -86,4 +86,22 @@ test('walk governor: size, then the lens, then what the next preset does without
   const f = makeWalkGovernor({ preset: 'high', most: 1.5 }); for (let i = 0; i < 4000; i++) f.frame(i % 50 ? 16.7 : 400);
   assert.equal(f.now.size, 1.5);
   assert.equal(makeWalkGovernor({ preset: 'high', most: 1 }).now.size, 1);
+});
+
+test('walk governor: a slow start is answered within a second or two, a merely busy one is not', () => {
+  const slow = makeWalkGovernor({ preset: 'high' }); let t = 0, first = null, steps = 0;
+  while (t < 3000) { t += 70; if (slow.frame(70)) { first ??= t; steps++; } }
+  assert.ok(first < 1500, `first step after ${first} ms`); assert.ok(steps >= 2); assert.equal(slow.now.live, 'medium');
+  const crawl = makeWalkGovernor({ preset: 'medium' }); let n = 0; for (let i = 0; i < 40; i++) if (crawl.frame(400)) n++; // slower than what counts as a hitch, but all the time
+  assert.ok(n >= 2);
+  const fine = makeWalkGovernor({ preset: 'high' }); for (let i = 0; i < 100; i++) assert.equal(fine.frame(i === 3 ? 600 : 17), null);
+});
+
+test('small lamps: always the same number of lights, whatever drives out of sight', () => {
+  const scene = new THREE.Scene(), tram = new THREE.Group(); tram.name = 'traffic.tram0'; scene.add(tram);
+  for (const [x, up] of [[0, scene], [30, scene], [60, scene], [3, tram]]) { const l = new THREE.PointLight(0xffaa66, 5, 10, 2); l.position.set(x, 3, 0); up.add(l); }
+  const lend = smallLamps(THREE, scene), pool = [0, 1].map(() => new THREE.PointLight(0xffffff, 0)), lit = () => pool.filter((l) => l.intensity > 0).length;
+  let n = 0; scene.traverseVisible((o) => { if (o.isLight) n++; }); assert.equal(n, 0, 'the lamps themselves are off');
+  scene.updateMatrixWorld(true); lend({ x: 1, z: 0 }, pool); assert.equal(lit(), 2); assert.ok(pool.some((l) => l.position.x === 3));
+  tram.visible = false; lend({ x: 1, z: 0 }, pool); assert.ok(!pool.some((l) => l.intensity > 0 && l.position.x === 3));
 });

@@ -63,8 +63,8 @@ document.body.appendChild(renderer.domElement);
 
 // Walking: the line on the title screen says what is being done, and is painted before the work starts.
 const goLine = WALK ? document.querySelector('#start .go') : null;
-const steps = window.__steps = []; // [what, when it began, ms]
-const say = async (text) => { steps.push([text, Math.round(performance.now())]); if (!goLine) return; goLine.dataset.doing = text; await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 60); }); };
+const steps = window.__steps = []; // [what, when it began, ms until the page had painted that: other work was in the way]
+const say = async (text) => { steps.push([text, Math.round(performance.now())]); if (!goLine) return; goLine.dataset.doing = text; await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 60); }); const s = steps.at(-1); s[2] = Math.round(performance.now()) - s[1]; };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PAL.bg);
