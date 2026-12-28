@@ -74,8 +74,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.lamp(x, y, z, c, 0.45, 3.6); K.halo(x, y, z, r * 6, c, 0.18); K.streak(x, y, z, c, r * 1.5, 0.4);
   };
   const bulb = (x, y, z, { i = 1, range = 4.6, halo = 0.7, shade = 0 } = {}) => { // a bulb in a proper enamel shade
-    K.cyl(M.glow, C(0xffd090).multiplyScalar(2), x, y, z, 0.042, 0.1, 0, 0, 'ball'); K.cyl(M.matte, 0x14100c, x, y + 0.075, z, 0.02, 0.06, 0, 0, 'tube');
-    if (shade) { turn(M.metal, shade, x, y + 0.02, z, [[0.2, 0], [0.13, 0.09], [0.045, 0.14], [0.03, 0.2]], 18); turn(M.glow, C(0xffc880).multiplyScalar(0.9), x, y + 0.018, z, [[0.045, 0.13], [0.12, 0.085], [0.19, 0.0]], 18); }
+    if (WALKING) turn(M.glow, C(0xffd090).multiplyScalar(2), x, y, z, [[0.0001, -0.055], [0.02, -0.05], [0.038, -0.028], [0.042, 0], [0.034, 0.028], [0.018, 0.06]], 12); else K.cyl(M.glow, C(0xffd090).multiplyScalar(2), x, y, z, 0.042, 0.1, 0, 0, 'ball'); K.cyl(M.matte, 0x14100c, x, y + 0.075, z, 0.02, 0.06, 0, 0, 'tube');
+    if (shade && WALKING) { // a bell of enamel, closed at the neck; its white inside is brightest round the bulb
+      turn(M.metal, shade, x, y + 0.02, z, [[0.205, -0.006], [0.2, 0.012], [0.17, 0.05], [0.115, 0.095], [0.06, 0.125], [0.042, 0.16], [0.03, 0.2], [0.0001, 0.2]], 22);
+      const IN = [[0.0001, 0.112], [0.06, 0.108], [0.11, 0.08], [0.16, 0.04], [0.196, -0.004]]; for (let i = 0; i < 4; i++) turn(M.glow, C([0xffe2ae, 0xffca86, 0xe8a45a, 0xb87838][i]).multiplyScalar([1.0, 0.8, 0.55, 0.36][i]), x, y + 0.02, z, [IN[i], IN[i + 1]], 22);
+    } else if (shade) { turn(M.metal, shade, x, y + 0.02, z, [[0.2, 0], [0.13, 0.09], [0.045, 0.14], [0.03, 0.2]], 18); turn(M.glow, C(0xffc880).multiplyScalar(0.9), x, y + 0.018, z, [[0.045, 0.13], [0.12, 0.085], [0.19, 0.0]], 18); }
     K.lamp(x, y, z, WARM, i, range); K.halo(x, y, z, halo, WARM, 0.34); K.streak(x, y, z, WARM, 0.2, 0.7);
   };
   const plant = (x, z, h = 0.7, leaf = 0x4a7a4c, pot = 0x7c4a34) => { // long leaves bending over the rim of a glazed pot
@@ -115,7 +118,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     }
   };
   // a lamp on an arm under the awning, for the dark stretches
-  const armLamp = (x, i = 1.5, z = 0.8) => { K.rod(M.metal, IRON, [x, 2.86, 0.1], [x, 2.86, z], 0.014); K.rod(M.matte, 0x14100c, [x, 2.86, z], [x, 2.6, z], 0.007); bulb(x, 2.4, z, { i, range: 5.2, halo: 0.9, shade: GREEN }); K.pool(x, 0.02, z + 0.5, 3.4, 2.8, WARM, 0.3); };
+  const armLamp = (x, i = 1.5, z = 0.8) => {
+    if (WALKING) { // clear of the shops' own awnings, which cut through it higher up and farther out
+      const y = 2.12, q = 0.5; K.rod(M.metal, IRON, [x, y + 0.36, 0.02], [x, y + 0.36, q], 0.012); K.rod(M.metal, IRON, [x, y + 0.12, 0.02], [x, y + 0.35, q * 0.7], 0.008); K.rod(M.matte, 0x14100c, [x, y + 0.36, q], [x, y + 0.2, q], 0.007);
+      bulb(x, y, q, { i, range: 5.2, halo: 0.75, shade: GREEN }); K.pool(x, 0.02, 1.3, 3.4, 2.8, WARM, 0.3); return;
+    } K.rod(M.metal, IRON, [x, 2.86, 0.1], [x, 2.86, z], 0.014); K.rod(M.matte, 0x14100c, [x, 2.86, z], [x, 2.6, z], 0.007); bulb(x, 2.4, z, { i, range: 5.2, halo: 0.9, shade: GREEN }); K.pool(x, 0.02, z + 0.5, 3.4, 2.8, WARM, 0.3); };
   const barber = (x) => { // striped pole on the door post, lit from inside
     const n = 26, r = 0.085, cols = [0xf0ead8, 0xb03a30, 0xf0ead8, 0x3a5a86]; for (const y of [1.32, 2.12]) turn(M.metal, 0xb8b4a4, x, y, 0.36, [[0.0001, 0], [0.11, 0], [0.11, 0.07], [0.06, 0.12], [0.0001, 0.12]], 16);
     for (let j = 0; j < n; j++) for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, b = (i + 1) / 16 * PI * 2, y0 = 1.42 + j * 0.7 / n, y1 = y0 + 0.7 / n, f = (t, y) => [x + Math.sin(t) * r, y, 0.36 + Math.cos(t) * r]; if (j % 2) continue; K.quad(M.glow, V(cols[((i >> 2) + (j >> 1)) % 4], 0.85), f(a, y0), f(b, y0), f(b, y1 + 0.7 / n), f(a, y1 + 0.7 / n)); }
@@ -164,7 +171,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   N(-9.7, () => { // wine shop: jars with red paper seals, bottles, a zinc counter
     booth(3.5, 1.02, 0x4a352a, { back: WALKING ? null : 'jars', /* on foot place-shops.js puts real shelves there */ tone: 61, light: 0xffb868, i: 1.2 });
     K.box(M.matte, 0x3c2216, 0.55, 0.45, 0.8, 2.1, 0.9, 0.36); K.box(M.metal, 0xa8a698, 0.55, 0.92, 0.8, 2.2, 0.05, 0.46); for (let i = 0; i < 4; i++) K.box(M.matte, 0x5c3420, -0.22 + i * 0.52, 0.46, 0.985, 0.44, 0.66, 0.015);
-    for (let i = 0; i < 7; i++) P.bottle(1.55 - (i % 4) * 0.13, 0.945, 0.7 + (i > 3 ? 0.14 : 0), [0x2c5a3a, 0x7a4a20, 0x8a9a90][i % 3], 0.28); for (let i = 0; i < 3; i++) P.bowl(-0.25 + i * 0.2, 0.945, 0.86, 0xc8ccc0, 0.055);
+    if (WALKING) for (let i = 0; i < 9; i++) { // round shoulders, a paper label, a cap; two sizes
+      const q = i % 3 === 2 ? 0.8 : 1, x = 1.56 - (i % 5) * 0.125, z = 0.69 + (i > 4 ? 0.13 : 0), c = [0x1f4230, 0x4a2c14, 0x5c6a62][(i * 2) % 3], r = 0.036 * q, y = 0.945;
+      turn(M.metal, c, x, y, z, [[r, 0], [r, 0.15 * q], [r * 0.86, 0.175 * q], [r * 0.42, 0.205 * q], [r * 0.34, 0.27 * q]], 14); turn(M.matte, 0xd0c090, x, y, z, [[r * 1.02, 0.045 * q], [r * 1.02, 0.125 * q]], 14); turn(M.matte, 0x9a3020, x, y, z, [[r * 1.03, 0.068 * q], [r * 1.03, 0.1 * q]], 14); turn(M.matte, [0x8c2a1c, 0xa8843a][i % 2], x, y, z, [[r * 0.42, 0.262 * q], [r * 0.4, 0.292 * q], [0.0001, 0.293 * q]], 10);
+    } else for (let i = 0; i < 7; i++) P.bottle(1.55 - (i % 4) * 0.13, 0.945, 0.7 + (i > 3 ? 0.14 : 0), [0x2c5a3a, 0x7a4a20, 0x8a9a90][i % 3], 0.28); for (let i = 0; i < 3; i++) P.bowl(-0.25 + i * 0.2, 0.945, 0.86, 0xc8ccc0, 0.055);
     const jar = (x, y, z, r) => { K.ball(M.metal, 0x5c3a22, x, y + r * 1.05, z, r, r * 1.1, r); K.cyl(M.metal, 0x4a2e1a, x, y + r * 2.05, z, r * 0.5, r * 0.3); K.box(M.matte, 0xa8341f, x, y + r * 1.15, z + r * 0.93, r * 0.8, r * 0.8, 0.02, 0, -0.1, PI / 4); K.cyl(M.matte, 0xa8482a, x, y + r * 2.25, z, r * 0.62, 0.05); };
     jar(-1.35, 0, 0.8, 0.27); jar(-0.82, 0, 0.72, 0.25); jar(-1.38, 0, 0.35, 0.25); K.box(M.matte, 0x4a2e1c, -1.1, 0.72, 0.42, 1.1, 0.04, 0.4); jar(-1.3, 0.74, 0.42, 0.2); jar(-0.85, 0.74, 0.42, 0.2);
     sill(0, 2.6, '大生酒莊'); for (const u of [-0.9, 0.9]) bulb(u, 2.3, 0.75, { i: 0.9, shade: 0x8a2a1c, halo: 0.7 });
@@ -211,7 +221,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   S(-28.8, () => { // a house door, a bench, somebody's grandmother and a cat
     P.litDoor(0, 0.14, { w: 1.0, h: 2.1, id: 12, bead: true }); K.pool(0, 0.02, 1.7, 3.2, 3.0, 0xffb468, 0.3);
     P.bench(1.75, 0.5, 1.4, 0.42, 0); K.solid(1.75, 0.5, 0.7, 0.18, 0.5); K.person(1.5, 0.52, 0.2, 'sit', { sex: 'f', coat: 0x6a7a80, pants: 0x2c3034, hair: 0xa8a49a, style: 'bun' }, { seat: 0.45 }); P.cat(2.15, 0.445, 0.5, 0.4, 0x8a6a48);
-    plant(-1.0, 0.42, 0.83); plant(-1.4, 0.38, 0.69, 0x5a7a40); plant(-1.75, 0.4, 0.55); K.solid(-1.35, 0.4, 0.55, 0.2, 0.7); bulb(1.75, 2.4, 0.6, { i: 1.0, shade: 0x2c5a4a }); drips(-3, 4);
+    plant(-1.0, 0.42, 0.83); plant(-1.4, 0.38, 0.69, 0x5a7a40); plant(-1.75, 0.4, 0.55); K.solid(-1.35, 0.4, 0.55, 0.2, 0.7); bulb(1.75, WALKING ? 2.12 : 2.4, WALKING ? 0.5 : 0.6, { i: 1.0, shade: 0x2c5a4a }); drips(-3, 4);
   });
   S(-16.7, () => { // the restaurant: kitchen door, baskets, the cook on his break
     P.litDoor(0, 0.14, { w: 1.1, h: 2.15, id: 15, c: 0xffb868, lamp: false }); K.steam(0.1, 1.9, 0.5, 8, 0.8, 1.3, 0xd8c8a8, 0.16); K.lamp(0, 2.0, 1.2, WARM, 1.6, 5.5); K.pool(0, 0.02, 1.7, 4.4, 3.4, 0xffb868, 0.4); K.streak(0, 1.5, 0.4, 0xffb868, 1.0, 0.8);

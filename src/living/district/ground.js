@@ -191,7 +191,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
     zebra: std('zebra', 0x96753c, { roughness: 0.5, ...decal, polygonOffsetFactor: -6 }),
     paint: std('paint', 0xb4b6ae, { roughness: 0.5, ...decal, polygonOffsetFactor: -6 }),
     paintYellow: std('paintYellow', 0xa07c30, { roughness: 0.5, ...decal, polygonOffsetFactor: -6 }),
-    iron: std('castIron', 0x3a3b3b, { roughness: 0.42, metalness: 0.6 }),
+    iron: std('castIron', WALKING ? 0x24282a : 0x3a3b3b, WALKING ? { roughness: 0.5, metalness: 0.08 } : { roughness: 0.42, metalness: 0.6 }), // on foot: as a mirror it took the whole colour of one sign
     pit: std('drainPit', 0x050606, { roughness: 0.15 }),
     rail: std('railing', 0x8b9294, { roughness: 0.38, metalness: 0.75 }),
     litter: std('litter', 0xffffff, { roughness: 0.55, vertexColors: true, side: THREE.DoubleSide }),

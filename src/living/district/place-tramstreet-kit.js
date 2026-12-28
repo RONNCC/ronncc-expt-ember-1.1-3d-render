@@ -117,7 +117,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     },
     // Any geometry; color: hex, null for the colours it carries itself, or a function as in push()
     mesh(geo, color, q = {}, matrix = new THREE.Matrix4()) {
-      const C = geo.attributes.color; push(geo, color ?? ((i) => c.setRGB(C.getX(i), C.getY(i), C.getZ(i))), matrix, { vary: 0, ...q });
+      const C = geo.attributes.color; push(geo, color ?? ((i) => c.setRGB(C.getX(i), C.getY(i), C.getZ(i))), matrix, { vary: 0, ...q }, q.shape ?? null);
     },
     // Cloth: a surface fn(u, v) -> [x, y, z], both sides, optionally striped along u. Thin and translucent under a bulb.
     cloth(color, fn, nu, nv, q = {}) {

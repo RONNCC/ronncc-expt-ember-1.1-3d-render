@@ -6,7 +6,7 @@
 // Every vertex says where it lies on its own face in metres (`face`: along, across, face length, face width) and what the
 // thing is made of (`coat` = kind + a random fraction per thing). So the grain follows each plank, paint chips along real
 // edges, and every edge has a rounded shine. The baked lamps carry a direction (`lampDir`): relief and gloss answer to them.
-export const COAT = { none: 0, wood: 1, paint: 2, boards: 3, cloth: 4, metal: 5, china: 6, tile: 7, plaster: 8, vinyl: 9, food: 10, planks: 11, top: 12 };
+export const COAT = { none: 0, wood: 1, paint: 2, boards: 3, cloth: 4, metal: 5, china: 6, tile: 7, plaster: 8, vinyl: 9, food: 10, planks: 11, top: 12, bark: 13 };
 const N = 512, W1 = N - 1, HEADLESS = typeof document === 'undefined';
 const rng = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -71,7 +71,14 @@ export const COAT_COLOR = `
     vec2 e2 = min(f, vFace.zw - f); float ed = max(0.0, min(e2.x, e2.y)), px = max(fwidth(f.x), fwidth(f.y));
     float worn = 1.0 - smoothstep(0.002, 0.006 + 0.022 * w2.g * w2.g, ed), dirt = smoothstep(0.42, 0.8, w1.r), lum = dot(col, vec3(0.3, 0.6, 0.1));
     vec3 bare = vec3(0.13, 0.085, 0.052) * (0.5 + 1.0 * gr.r);
-    if (cK < 1.5 || cK > 10.5) {                                              // 1 wood, 11 planks, 12 rubbed table top
+    if (cK > 12.5) {                                                          // 13 bark: along the strand, round its girth, in metres
+      vec2 q = vec2(f.x * 0.55, f.y * 2.6) + off; float r0 = texture2D(cWear, q).g, r1 = texture2D(cWear, q * 2.3 + 0.37).g, ridge = 0.65 * r0 + 0.35 * r1;
+      vec2 dq = vec2(0.02, 0.0); float rx = texture2D(cWear, q + dq).g, ry = texture2D(cWear, q + dq.yx).g; gr = texture2D(cGrain, f / vec2(0.9, 0.22) + off);
+      float furrow = 1.0 - smoothstep(0.34, 0.56, ridge), run = smoothstep(0.52, 0.7, texture2D(cWear, vec2((vCp.x + vCp.z * 0.8) * 0.9, vCp.y * 0.07) + 0.2).r);
+      col *= (0.45 + 1.1 * gr.r) * (0.75 + 0.6 * w1.r) * mix(1.0, 0.16, furrow); col = mix(col, col * vec3(1.7, 1.75, 1.7) + 0.006, smoothstep(0.6, 0.85, ridge) * 0.5);
+      float mo = smoothstep(0.40, 0.62, w1.r * 0.7 + w2.r * 0.3 + 0.16 * (1.0 - smoothstep(0.7, 2.6, vCp.y)) + 0.1 * cN.y) * (1.0 - smoothstep(2.4, 5.0, vCp.y)); col = mix(col, vec3(0.026, 0.05, 0.014) * (0.4 + 1.3 * w2.b), mo * 0.85);
+      col *= 1.0 - 0.45 * run; S -= vec2((rx - r0) * 1.2, (ry - r0) * 3.6) * (1.0 - 0.6 * mo); S -= (gr.gb * 2.0 - 1.0) * 0.8; cRough = mix(0.8, 0.3, run * (1.0 - mo)); cGloss = mix(0.12, 0.8, run * (1.0 - mo));
+    } else if (cK < 1.5 || cK > 10.5) {                                              // 1 wood, 11 planks, 12 rubbed table top
       float seam = 0.0;
       if (cK > 10.5 && cK < 11.5) { float n = max(1.0, floor(vFace.w / 0.15 + 0.5)), q = f.y / vFace.w * n, id = floor(q), h = fract(id * 0.381 + cSeed * 5.0); gr = texture2D(cGrain, (f + vec2(h * 3.0, h * 1.7)) / vec2(1.6, 0.4)); float d = min(fract(q), 1.0 - fract(q)) * vFace.w / n; seam = 1.0 - smoothstep(0.0015, 0.005 + px, d); col *= 0.72 + 0.5 * h; S.y += (fract(q) < 0.5 ? -1.0 : 1.0) * (1.0 - smoothstep(0.003, 0.012, d)) * 0.8; }
       col *= (0.42 + 1.05 * gr.r) * (1.0 - 0.45 * gr.a); col = mix(col, col * vec3(0.5, 0.47, 0.44), dirt * 0.75);
@@ -108,7 +115,7 @@ export const COAT_COLOR = `
     } else {                                                                  // 10 skins, crusts, paper
       col *= 0.62 + 0.76 * (w2.r * 0.6 + w2.b * 0.4); col = mix(col, col * vec3(0.55, 0.42, 0.3), smoothstep(0.55, 0.8, w2.g) * 0.6); S += (vec2(w2.b, w2.g) - 0.5) * 0.5; cRough = 0.6; cGloss = 0.35;
     }
-    if (cK != 7.0 && cK != 4.0 && cK != 8.0) { vec2 sd = sign(f - 0.5 * vFace.zw); S += sd * (1.0 - smoothstep(vec2(0.0), vec2(0.009), e2)) * 0.75; } // no edge is knife-sharp
+    if (cK != 7.0 && cK != 4.0 && cK != 8.0 && cK < 12.5) { vec2 sd = sign(f - 0.5 * vFace.zw); S += sd * (1.0 - smoothstep(vec2(0.0), vec2(0.009), e2)) * 0.75; } // no edge is knife-sharp
     vec3 dpx = dFdx(vCp), dpy = dFdy(vCp); vec2 dux = dFdx(f), duy = dFdy(f); float det = dux.x * duy.y - duy.x * dux.y;
     if (abs(det) > 1e-14) { vec3 T = (dpx * duy.y - dpy * dux.y) * sign(det), B = (dpy * dux.x - dpx * duy.x) * sign(det); T /= max(length(T), 1e-9); B /= max(length(B), 1e-9); cN = normalize(cN + T * S.x + B * S.y); }
     diffuseColor.rgb = col;

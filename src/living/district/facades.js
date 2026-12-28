@@ -213,6 +213,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function windowIn(u, y, w, h, o = {}) {
     const near2 = D > 1 && y < 6.6, rec = o.rec ?? 0.17, kind = o.kind, fr = o.frame, wall = o.wall, tint = o.tint;
     const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, dk = [tint[0] * 0.7, tint[1] * 0.7, tint[2] * 0.7];
+    if (D < 1 && WALKING) { aside(u, y, () => farWindow(u, y, w, h, kind, fr)); box(M.stone, u, B - 0.05, 0.05, w + 0.15, 0.08, 0.14, dk, { only: 'f' }); return; }
     if (D < 1) { quad(M.room, [L, B, 0.012], [R, B, 0.012], [R, T, 0.012], [L, T, 0.012], null, { cols: { warm: [0.32, 0.19, 0.08], cool: [0.2, 0.28, 0.25], tv: [0.03, 0.05, 0.11] }[kind] ? Array(4).fill({ warm: [0.32, 0.19, 0.08], cool: [0.2, 0.28, 0.25], tv: [0.03, 0.05, 0.11] }[kind]).map((c, i) => c.map((v) => v * (i > 1 ? 1 : 0.55))) : Array(4).fill([0.004, 0.006, 0.008]) }); box(M.stone, u, B - 0.05, 0.05, w + 0.15, 0.08, 0.14, dk); return; }
     quad(wall, [L, B, -rec], [L, B, 0], [L, T, 0], [L, T, -rec], dk); quad(wall, [R, B, 0], [R, B, -rec], [R, T, -rec], [R, T, 0], dk);
     quad(wall, [L, T, 0], [R, T, 0], [R, T, -rec], [L, T, -rec], dk); quad(M.stone, [L, B, -rec], [R, B, -rec], [R, B, 0], [L, B, 0], dk);
@@ -246,7 +247,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const cloth = jit(pick(CLOTHS), 0.25), cc = cloth.map((v, i) => (v * 0.8 + 0.14) * tone[i]), bg = bright + 0.012;
     if (dress < 0.24) curtain(L, L + w * between(0.18, 0.42), B, T, cd, cc, sh, bg), r() < 0.7 && curtain(R - w * between(0.16, 0.36), R, B, T, cd, cc, sh, bg);
     else if (dress < 0.4) curtain(L, R, B + h * (r() < 0.5 ? 0 : 0.4), T, cd, cc, sh, bg);
-    else if (dress < 0.56) { const k = Math.round((h * between(0.3, 0.85)) / 0.055), sl = jit('#d8d2bc', 0.1).map((v, i) => v * bg * tone[i] * 0.8); for (let i = 0; i < (D > 1 ? k : 0); i++) box(M.room, u, T - 0.04 - i * 0.055, cd, w - 0.06, 0.006, 0.045, sl, { rx: 0.75, back: true }); if (D < 2) quad(M.room, [L, T - k * 0.055, cd], [R, T - k * 0.055, cd], [R, T, cd], [L, T, cd], sl); } // venetian blind
+    else if (dress < 0.56) { const k = Math.round((h * between(0.3, 0.85)) / 0.055), sl = jit('#d8d2bc', 0.1).map((v, i) => v * bg * tone[i] * 0.8); for (let i = 0; i < (D > 1 ? k : 0); i++) box(M.room, u, T - 0.04 - i * 0.055, cd, w - 0.06, 0.006, 0.045, sl, { rx: 0.75, back: true }); if (D < 2) { const m = WALKING ? Math.min(9, Math.ceil(k / 2)) : 1, s = k * 0.055 / m; for (let i = 0; i < m; i++) { const a = T - i * s, lo = sl.map((v) => v * 0.45); quad(M.room, [L, a - s, cd], [R, a - s, cd], [R, a, cd], [L, a, cd], sl, m > 1 ? { cols: [lo, lo.map((v) => v * 0.8), sl.map((v) => v * 0.85), sl] } : {}); } } } // venetian blind
     else if (dress < 0.64) quad(M.room, [L, B, cd], [L + w / 2, B, cd], [L + w / 2, T, cd], [L, T, cd], C('#b9b49c').map((v, i) => v * bg * tone[i])); // newspaper
   }
   // everything that hangs round a window: sill, rain hood, cage with plants, streaks
@@ -453,9 +454,17 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       for (let k = 0; k < 3; k++) { const x = u + w * 0.3, dd = -0.9 - k * 0.8; if (dd < d1 + 0.4) break; box(M.room, x, 0.86, dd, 0.6, 0.04, 0.55, C('#d8d4c4'), { sh, back: true }); tube(M.room, [[x, F, dd], [x, 0.85, dd]], 0.03, 5, C('#8a8e8c'), sh); for (const s of [-1, 1]) lathe(M.room, x + s * 0.42, F, dd, [[0.12, 0], [0.04, 0.08], [0.04, 0.4], [0.15, 0.43], [0.14, 0.48], [0.001, 0.49]], 8, C('#a02a1c'), sh); }
     } else shelfWall(u0 + 0.12, u1 - 0.12, back, sh, pal, wood, 5, 0.5, 0.44);
     // side shelves, counter, someone minding it
+    if (WALKING && cool && D > 0) aside(u, 2, () => shopExtras(u0, u1, F, H, dep, trade, sh, d1));
+    if (WALKING && D === 1 && trade !== 'food') aside(u, 3, () => { for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const x = s < 0 ? u0 + 0.12 : u1 - 0.12; box(M.room, x, 0.7 + k * 0.5, side, 0.24, 0.03, dep * 0.7, wood, { sh }); for (let e = side - dep * 0.32; e < side + dep * 0.32; e += between(0.17, 0.26)) sideGoods(x, 0.715 + k * 0.5, e, between(0.14, 0.3), trade, sh, s, k); } });
     if (D > 1 && trade !== 'food') for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = s < 0 ? u0 + 0.12 : u1 - 0.12; box(M.room, x, 0.6 + k * 0.48, side, 0.24, 0.03, dep * 0.7, wood, { sh }); for (let e = side - dep * 0.33; e < side + dep * 0.33; e += between(0.1, 0.2)) { const hh = between(0.14, 0.3), cc = jit(pick(pal), 0.25); if (WALKING) sideGoods(x, 0.615 + k * 0.48, e, hh, trade, sh, s, k); else box(M.room, x, 0.62 + k * 0.48 + 0.15, e, 0.17, hh, 0.09, cc, { sh, back: true, nb: true }); } }
-    if (trade !== 'food') { const cu = u + w * 0.16, cd = -dep * 0.52, cw = w * 0.5; box(M.room, cu, 0.6, cd, cw, 0.88, 0.45, wood, { sh, ch: 0.01 }); box(M.room, cu, 1.06, cd, cw + 0.08, 0.04, 0.52, wood.map((v) => v * 1.5), { sh }); goods(cu - cw * 0.45, cu + cw * 0.1, 1.08, cd + 0.12, 0.2, pal, sh);
-      if (r() < 0.75) { const pu = cu + cw * 0.28, pd = cd - 0.5, co = jit(pick(['#e0dccc', '#4a5a6a', '#6a3a34', '#3a4a40']), 0.2), hair = C(pick(['#16120f', '#8a8680'])); lathe(M.room, pu, F, pd, [[0.2, 0.7], [0.23, 1.05], [0.225, 1.28], [0.1, 1.38], [0.055, 1.41]], 10, co, sh); lathe(M.room, pu, F + 1.52, pd, [[0.03, -0.13], [0.075, -0.09], [0.092, -0.01], [0.093, 0.04, hair], [0.075, 0.1, hair], [0.001, 0.13, hair]], 10, C('#d09a78'), sh); for (const s of [-1, 1]) tube(M.room, [[pu + s * 0.2, F + 1.27, pd], [pu + s * 0.27, F + 1.02, pd + 0.06], [pu + s * 0.12, F + 0.95, pd + 0.26]], 0.045, 6, co, sh); } }
+    if (trade !== 'food') { const cu = u + w * 0.16, cd = -dep * 0.52, cw = w * 0.5; if (WALKING && cool) { // panelled wood, a worn top, a till, a roll of paper, scales
+        const wd = trade === 'pharmacy' ? [0.075, 0.13, 0.11] : [0.13, 0.07, 0.035], n = Math.max(2, Math.round(cw / 0.42)), f = cd + 0.225; box(M.room, cu, 0.6, cd, cw, 0.88, 0.45, wd, { sh, ch: 0.01 }); box(M.room, cu, 1.06, cd, cw + 0.08, 0.04, 0.52, [0.24, 0.15, 0.085], { sh, ch: 0.01 }); box(M.room, cu, 0.22, f + 0.01, cw, 0.12, 0.02, wd.map((v) => v * 0.5), { sh });
+        for (let k = 0; k < n; k++) { const x = cu - cw / 2 + cw * (k + 0.5) / n, a = cw / n / 2 - 0.045; box(M.room, x, 0.64, f + 0.004, a * 2, 0.62, 0.012, wd.map((v) => v * 1.35), { sh, ch: 0.008 }); quad(M.room, [x - a + 0.04, 0.38, f + 0.012], [x + a - 0.04, 0.38, f + 0.012], [x + a - 0.04, 0.9, f + 0.012], [x - a + 0.04, 0.9, f + 0.012], wd.map((v) => v * 0.8), { sh }); }
+        const x = cu + cw * 0.4; box(M.room, x, 1.17, cd, 0.2, 0.18, 0.24, [0.07, 0.035, 0.02], { sh, ch: 0.02 }); box(M.room, x, 1.3, cd - 0.03, 0.17, 0.09, 0.14, [0.2, 0.17, 0.1], { sh, ch: 0.01 }); tube(M.room, [[x - 0.24, 1.12, cd + 0.02], [x - 0.14, 1.12, cd + 0.02]], 0.04, 8, [0.5, 0.4, 0.26], sh); lathe(M.room, cu + cw * 0.16, 1.08, cd + 0.1, [[0.05, 0], [0.012, 0.02], [0.012, 0.1], [0.07, 0.115], [0.085, 0.135]], 8, [0.35, 0.24, 0.08], sh);
+      } else { box(M.room, cu, 0.6, cd, cw, 0.88, 0.45, wood, { sh, ch: 0.01 }); box(M.room, cu, 1.06, cd, cw + 0.08, 0.04, 0.52, wood.map((v) => v * 1.5), { sh }); } goods(cu - cw * 0.45, cu + cw * 0.1, 1.08, cd + 0.12, 0.2, pal, sh);
+      if (r() < 0.75) { const pu = cu + cw * 0.28, pd = cd - 0.5, co = jit(pick(['#e0dccc', '#4a5a6a', '#6a3a34', '#3a4a40']), 0.2), hair = C(pick(['#16120f', '#8a8680'])); const f0 = W.getFrame(), wx = f0.x + pu * f0.nz + (pd + 0.14) * f0.nx, wz = f0.z - pu * f0.nx + (pd + 0.14) * f0.nz, real = WALKING && f0.nx === 0 && wz > 18 && wz < 46 && wx > -34 && wx < 74 && keepers.length < 9;
+        if (real) keepers.push({ pos: [wx, F, wz], yaw: f0.nz > 0 ? 0 : Math.PI, act: keepers.length % 3 === 1 ? 'phone' : 'serve', look: { coat: [0x9aa0a0, 0x4a5a6a, 0x7a6a4a, 0x6a7a70][keepers.length % 4], pants: 0x2c3034, wear: 'shirt', sex: keepers.length % 2 ? 'f' : 'm', apron: [0x3a5248, -1, 0x4a4438][keepers.length % 3] }, warm: cool ? [0.42, 0.55, 0.5] : [0.75, 0.48, 0.24], phase: keepers.length * 0.7 });
+        else lathe(M.room, pu, F, pd, [[0.2, 0.7], [0.23, 1.05], [0.225, 1.28], [0.1, 1.38], [0.055, 1.41]], 10, co, sh); if (!real) lathe(M.room, pu, F + 1.52, pd, [[0.03, -0.13], [0.075, -0.09], [0.092, -0.01], [0.093, 0.04, hair], [0.075, 0.1, hair], [0.001, 0.13, hair]], 10, C('#d09a78'), sh); if (!real) for (const s of [-1, 1]) tube(M.room, [[pu + s * 0.2, F + 1.27, pd], [pu + s * 0.27, F + 1.02, pd + 0.06], [pu + s * 0.12, F + 0.95, pd + 0.26]], 0.045, 6, co, sh); } }
     // the front: glazed, or open with the stock out on the pavement
     const open = trade === 'grocer' || trade === 'herbs' || trade === 'food' || (trade === 'hardware' && r() < 0.6), fr = C(cool ? '#8a9290' : pick(['#4a2a1a', '#2e4438', '#5a2018']));
     box(M.stone, u, F + 0.03, 0.03, w, 0.07, 0.22, st.trim, { ch: 0.015 }); // threshold
@@ -540,7 +549,12 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     if (D > 1) cables(len - 0.4, G - 0.12, 4, 0.16);
     parapet(len, h, st);
     // ground floor
-    if (ground === 'shops') groundShops(len, G, st, o, wq); else if (ground === 'service') groundService(len, G, st, wq, wall); else { wq(-len / 2, len / 2, 0, 1.2); wq(-len / 2, len / 2, 1.2, G); }
+    if (ground === 'shops') groundShops(len, G, st, o, wq); else if (ground === 'service') groundService(len, G, st, wq, wall); else { wq(-len / 2, len / 2, 0, 1.2); wq(-len / 2, len / 2, 1.2, G);
+      if (WALKING && full > 0) aside(0, 5, () => { // a wall that has been mended, painted over and rained on
+        for (let k = 0; k < len * 0.9; k++) { const u = (r() - 0.5) * (len - 1.6), q = pick([0.6, 0.72, 1.3, 1.5]); patch(wall, u, between(0.5, G - 0.4), 0.003 + (k % 5) * 0.0004, between(0.3, 0.8), between(0.15, 0.5), tint.map((v) => v * q)); }
+        for (let k = 0; k < len * 0.16; k++) patch(M.wall.render, (r() - 0.5) * (len - 2), between(0.7, G - 0.6), 0.0065, between(0.25, 0.6), between(0.2, 0.5), C('#8a8474').map((v) => v * 0.5));
+        for (let k = 0; k < len * 1.1; k++) streak((r() - 0.5) * (len - 0.6), between(G - 0.9, G + 0.3), between(0.3, 1.1), between(1.2, 3.2)); });
+    }
     // projecting signs over the pavement
     if (blade !== false && D > 0) { const N = blade === null ? 0 : blade.length; for (let k = 0; k < N; k++) { const [u, y, i, w, hh] = blade[k]; projecting(u, y, i, w, hh); } }
     if (D > 1 && r() < 0.35 && n > 1) scaffold(-len / 2 + bw * Math.floor(r() * bays), bw, G + 0.1, Math.min(h, G + 2 * fh));
@@ -550,10 +564,63 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     box(M.stone, 0, h + 0.42, -0.1, len, 0.84, 0.18, st.tint.map((v) => v * 0.8), { back: true }); box(M.stone, 0, h + 0.88, -0.08, len + 0.04, 0.1, 0.3, st.trim, { ch: D > 1 ? 0.025 : 0, back: true }); box(M.stone, 0, h + 0.02, 0.06, len, 0.16, 0.18, st.trim, { ch: D > 1 ? 0.03 : 0 });
     if (D > 0) for (let k = 0; k < len / 3; k++) streak((r() - 0.5) * len * 0.9, h + 0.8, between(0.5, 1.4), 0.9);
   }
+  // On foot one stands beside the pillars between the shops: glazed tiles laid in bond with some gone, a stone foot, distemper
+  // come off the brick in places, bills, a number plate. Its own chances, so the rest of the front stays the same.
+  const aside = (u, y, fn) => { const was = r, f = W.getFrame(); r = rngOf((seed ^ Math.round((f.x + u * 1.31) * 97) * 7919 ^ Math.round((f.z + y * 3.7 - u * 0.77) * 89) * 104729) >>> 0); fn(); r = was; };
+  function patch(mat, u, y, d, a, b, col, n = 14) { // a ragged patch of another surface
+    const P = Array.from({ length: n + 1 }, (_, i) => { const t = (i % n) / n * 6.2832; return [t, 0.55 + 0.45 * r()]; }); P[n] = P[0];
+    const at = ([t, k]) => [u + Math.cos(t) * a * k, y + Math.sin(t) * b * k, d]; for (let i = 0; i < n; i += 2) quad(mat, [u, y, d], at(P[i]), at(P[i + 1]), at(P[i + 2]), col, { metres: true });
+  }
+  function dressPillar(u, w, st) {
+    aside(u, 1, () => {
+      const col = pick([[0.055, 0.125, 0.1], [0.15, 0.05, 0.035], [0.06, 0.1, 0.12], [0.2, 0.17, 0.115]]), y0 = 0.42, y1 = 1.5, f = 0.176, hw = w / 2 + 0.006, rows = D > 1 ? 13 : 7, th = (y1 - y0) / rows, n = Math.max(2, Math.round(w / 0.2)), g = 0.005;
+      box(M.prop, u, (y0 + y1) / 2, 0.08, w + 0.004, y1 - y0, 0.18, [0.035, 0.032, 0.028]); // mortar
+      const tile = (P, k) => { const v = (0.72 + 0.5 * r()) * (0.55 + 0.45 * Math.min(1, k * 2.2)), gone = r() < 0.035, c = gone ? [0.09, 0.08, 0.065] : col.map((q) => q * v), h = c.map((q) => q * 1.35 + 0.004); quad(M.prop, ...P, c, { cols: [c, c, h, h] }); };
+      for (let j = 0; j < rows; j++) { const a = y0 + j * th + g, b = y0 + (j + 1) * th - g, o = j % 2 ? 0.5 : 0, k = j / rows;
+        for (let i = 0; i < n + (o ? 1 : 0); i++) { const x0 = Math.max(-hw, -hw + (i - o) * 2 * hw / n) + g, x1 = Math.min(hw, -hw + (i + 1 - o) * 2 * hw / n) - g; tile([[u + x0, a, f], [u + x1, a, f], [u + x1, b, f], [u + x0, b, f]], k); }
+        for (const s of [-1, 1]) { const x = u + s * (hw + 0.001), d0 = 0.005, d1 = f - 0.004; tile(s > 0 ? [[x, a, d1], [x, a, d0], [x, b, d0], [x, b, d1]] : [[x, a, d0], [x, a, d1], [x, b, d1], [x, b, d0]], k); } }
+      const stone = st.trim.map((v) => v * 0.8); box(M.stone, u, 0.28, 0.09, w + 0.05, 0.3, 0.22, stone, { ch: 0.02 }); box(M.stone, u, 1.525, 0.085, w + 0.04, 0.06, 0.22, stone, { ch: 0.015 });
+      // plaster above: a grubby face, brick where it has fallen off
+      const t = st.tint, F1 = 0.132, X = w / 2 - 0.012, dn = t.map((v) => v * 0.62), up = t.map((v) => v * 0.95), ph = t.map((v) => v * 0.7);
+      quad(M.wall.render, [u - X, 1.56, F1], [u + X, 1.56, F1], [u + X, 2.2, F1], [u - X, 2.2, F1], t, { metres: true, cols: [dn, ph, up, t] }); quad(M.wall.render, [u - X, 2.2, F1], [u + X, 2.2, F1], [u + X, 2.79, F1], [u - X, 2.79, F1], t, { metres: true, cols: [t, up, dn, ph] });
+      const brick = C('#8a5a48').map((v) => v * 0.55), k = 1 + Math.floor(r() * 2.4); for (let i = 0; i < k; i++) { const pu = u + (r() - 0.5) * w * 0.5, py = between(1.7, 2.6), a = Math.min(w * 0.36, between(0.07, 0.16)), b = between(0.08, 0.24); patch(M.wall.render, pu, py, F1 + 0.002, Math.min(a * 1.2, w / 2 - Math.abs(pu - u)), b * 1.15, t.map((v) => v * 1.25)); patch(M.wall.brick, pu, py, F1 + 0.004, Math.min(a, w / 2 - 0.02 - Math.abs(pu - u)), b, brick); }
+      if (w > 0.3) { if (r() < 0.8) poster(u + (r() - 0.5) * 0.05, between(1.78, 2.05), F1 + 0.008, Math.min(w * 0.72, between(0.22, 0.3)), (r() - 0.5) * 0.09, Math.floor(r() * 12)); if (r() < 0.45) poster(u + (r() - 0.5) * 0.06, between(1.0, 1.2), f + 0.004, between(0.18, 0.24), (r() - 0.5) * 0.12, Math.floor(r() * 12)); }
+      if (D > 1 && r() < 0.7) { const x = u + w * 0.42; tube(M.metal, [[x, 1.56, F1 + 0.02], [x, 2.78, F1 + 0.02]], 0.014, 5, [0.05, 0.05, 0.045]); box(M.metal, x - 0.03, 2.35, F1 + 0.03, 0.1, 0.14, 0.05, [0.08, 0.09, 0.085]); }
+      if (r() < 0.6) { const y = 2.5, a = 0.07; quad(M.prop, [u - a, y - 0.04, F1 + 0.01], [u + a, y - 0.04, F1 + 0.01], [u + a, y + 0.045, F1 + 0.01], [u - a, y + 0.045, F1 + 0.01], [0.03, 0.07, 0.16]); quad(M.paint, [u - 0.05, y - 0.028, F1 + 0.013], [u + 0.05, y - 0.028, F1 + 0.013], [u + 0.05, y + 0.033, F1 + 0.013], [u - 0.05, y + 0.033, F1 + 0.013], C('#fff'), { uv: uvOf(RECT.card(Math.floor(r() * 16))) }); }
+    });
+  }
+  const keepers = []; // who minds the shops along the main road, for locals.js
+  // The far windows (no room behind them): on foot the flat pane gets sashes, curtains or a blind, light that falls off from the lamp, now and then somebody.
+  function farWindow(u, y, w, h, kind, fr) {
+    const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = 0.012, on = { warm: [0.3, 0.16, 0.06], cool: [0.15, 0.22, 0.19], tv: [0.03, 0.05, 0.12], altar: [0.09, 0.012, 0.006], dim: [0.06, 0.036, 0.016] }[kind], q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols });
+    const g = (c, ...k) => k.map((v) => c.map((x) => x * v));
+    if (!on) q(L, R, B, T, z, g([0.006, 0.009, 0.012], 0.6, 0.8, 2.2, 1.6));
+    else {
+      const m = L + w * between(0.3, 0.7), lo = B + h * 0.4; // the lamp hangs at m, near the top
+      q(L, m, lo, T, z, g(on, 0.42, 0.85, 1.5, 0.6)); q(m, R, lo, T, z, g(on, 0.85, 0.42, 0.6, 1.5)); q(L, m, B, lo, z, g(on, 0.14, 0.3, 0.85, 0.42)); q(m, R, B, lo, z, g(on, 0.3, 0.14, 0.42, 0.85));
+      const how = r(), c = jit(pick(CLOTHS), 0.2).map((v, i) => (v * 0.7 + 0.1) * on[i] * 2.2);
+      if (how < 0.5) { const a = w * between(0.14, 0.34), b = w * between(0.1, 0.3); for (let k = 0; k < 2; k++) q(L + a * k / 2, L + a * (k + 1) / 2, B, T, z + 0.004, g(c, 0.35, 0.8, 1.1, 0.5)); for (let k = 0; k < 2; k++) q(R - b * (k + 1) / 2, R - b * k / 2, B, T, z + 0.004, g(c, 0.7, 0.3, 0.5, 1)); }
+      else if (how < 0.72) q(L, R, T - h * between(0.3, 0.7), T, z + 0.004, g(c, 0.55, 0.7, 1.1, 0.8));
+      else if (how < 0.86) { const x = L + w * between(0.25, 0.75), s = h * 0.2, dk = on.map((v) => v * 0.1); q(x - s * 0.8, x + s * 0.8, B, B + h * 0.36, z + 0.003, g(dk, 1, 1, 1, 1)); q(x - s * 0.36, x + s * 0.36, B + h * 0.36, B + h * 0.62, z + 0.003, g(dk, 1, 1, 1, 1)); }
+      else q(L + w * 0.08, L + w * 0.4, B, B + h * 0.7, z + 0.003, g(on, 0.12, 0.12, 0.2, 0.2));
+    }
+    const dk = fr.map((v) => v * 0.5), bar = (a, b, c, e) => quad(M.metal, [a, c, z + 0.012], [b, c, z + 0.012], [b, e, z + 0.012], [a, e, z + 0.012], dk), n = w > 1.3 ? 3 : 2, tr = T - h * 0.27;
+    for (let k = 0; k <= n; k++) { const x = L + w * k / n; bar(x - 0.022, x + 0.022, B, T); } for (const v of [B + 0.02, tr, T - 0.02]) bar(L, R, v - 0.022, v + 0.022);
+  }
+  // Shops lit by a tube, on foot: not one pale box, but a painted dado, a counter of wood with its things, a clock and a calendar, fuller side walls.
+  function shopExtras(u0, u1, F, H, dep, trade, sh, d1) {
+    const w = u1 - u0, pal = trade === 'pharmacy' ? [0.05, 0.13, 0.1] : [0.04, 0.085, 0.09], n = D > 1 ? 4 : 2;
+    for (const s of [-1, 1]) { const x = s < 0 ? u0 + 0.008 : u1 - 0.008, a = [x, F, d1], b = [x, F, 0], c = [x, F + 0.95, 0], e = [x, F + 0.95, d1]; quad(M.room, ...(s < 0 ? [a, b, c, e] : [b, a, e, c]), pal, { sh, div: [n, 2] }); box(M.room, x, F + 0.98, d1 / 2, 0.03, 0.05, dep, pal.map((v) => v * 0.5), { sh }); }
+    quad(M.room, [u0, F, d1 + 0.008], [u1, F, d1 + 0.008], [u1, F + 0.95, d1 + 0.008], [u0, F + 0.95, d1 + 0.008], pal, { sh, div: [n, 2] });
+    { const x = u1 - 0.02, y = 2.42, d = d1 * 0.78, R = 0.15, N = 12, P = (k, q) => [x - 0.03 * q, y + Math.cos(k / N * 6.2832) * R * q, d - Math.sin(k / N * 6.2832) * R * q]; // clock on the side wall, over the shelves
+      for (const [q, c] of [[1.12, [0.09, 0.045, 0.02]], [0.98, [0.62, 0.58, 0.46]]]) for (let k = 0; k < N; k += 2) quad(M.room, [x - 0.02 - 0.03 * (q < 1), y, d], ...[0, 1, 2].map((i) => { const p = P(k + i, q); return [x - 0.02 - 0.03 * (q < 1), p[1], p[2]]; }), c, { sh });
+      for (const [l, a] of [[0.075, 1.9], [0.115, 0.5]]) { const z = x - 0.056, s = Math.sin(a), c = Math.cos(a), t = 0.007; quad(M.room, [z, y - s * t, d - c * t], [z, y + s * t, d + c * t], [z, y + c * l + s * t, d - s * l + c * t], [z, y + c * l - s * t, d - s * l - c * t], [0.02, 0.02, 0.02], { sh }); } }
+    { const x = u0 + 0.02, y = 2.36, d = d1 * 0.32, a = 0.15, uv = uvOf(RECT.poster(Math.floor(r() * 12))); quad(M.paint, [x, y - 0.21, d - a], [x, y - 0.21, d + a], [x, y + 0.21, d + a], [x, y + 0.21, d - a], C('#fff'), { uv }); quad(M.room, [x, y - 0.4, d - a * 0.8], [x, y - 0.4, d + a * 0.8], [x, y - 0.22, d + a * 0.8], [x, y - 0.22, d - a * 0.8], [0.6, 0.56, 0.44], { sh }); } // calendar
+  }
   function groundShops(len, G, st, o, wq) {
     const e = 0.42, [cl, cr] = o.corner || [0, 0], span = len - 2 * e - cl - cr, top = 2.78, stair = span > 6 ? 1.15 : 0, N = Math.max(1, Math.round((span - stair) / 3.1)), w = (span - stair) / N, at = Math.floor(r() * (N + 1));
     wq(-len / 2, len / 2, top, G); const pillar = (u, pw) => { const tl = jit(pick(['#5a7a6c', '#8a4a38', '#a8a48c', '#46606e']), 0.12); box(M.stone, u, 0.85, 0.06, pw, 1.4, 0.18, tl, { ch: 0.02 }); box(M.wall.tile, u, 0.85, 0.16, pw - 0.03, 1.4, 0.01, tl, { metres: true, only: 'f' }); box(M.stone, u, 2.17, 0.05, pw - 0.02, 1.25, 0.15, st.tint, { ch: 0.015 }); streak(u, 2.7, pw, 1.6); };
-    pillar(-len / 2 + e / 2, e); pillar(len / 2 - e / 2, e);
+    pillar(-len / 2 + e / 2, e); pillar(len / 2 - e / 2, e); if (WALKING && D > 0) for (const s of [-1, 1]) dressPillar(s * (len / 2 - e / 2), e, st);
     // blind stretch beside a corner shop of the main front: bills, meters, a bin
     for (const [a, b] of [[-len / 2 + e, -len / 2 + e + cl], [len / 2 - e - cr, len / 2 - e]]) if (b > a) { wq(a, b, 0, 1.2); wq(a, b, 1.2, top); for (let k = 0; k < 7; k++) poster(between(a + 0.3, b - 0.3), between(1.1, 2.2), 0.012 + k * 0.002, between(0.25, 0.42), (r() - 0.5) * 0.1); streak((a + b) / 2, 2.7, b - a, 1.8); }
     if (span < 1.6) return;
@@ -562,7 +629,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       if (stair && i === at) { stairDoor(u + 0.1, u + stair - 0.1, 2.6, st); for (const x of [u + 0.05, u + stair - 0.05]) box(M.stone, x, top / 2, 0.04, 0.1, top, 0.14, st.trim, { ch: 0.012 }); u += stair; }
       if (i === N) break;
       const p = 0.16, a = u + (i ? p : 0), b = u + w - (i < N - 1 ? p : 0), c = (a + b) / 2, bi = o.shut || r() < 0.13 ? -1 : order[i % 12], near = 9;
-      shop(a, b, top, bi, st, near); if (i) pillar(u, p * 2);
+      shop(a, b, top, bi, st, near); if (i) { pillar(u, p * 2); if (WALKING && D > 0) dressPillar(u, p * 2, st); }
       const q = bi < 0 ? order[(i + 5) % 12] : bi, lit = r() < 0.55 && bi >= 0;
       if (D < 1) { u += w; continue; }
       boxSign(RECT.board(q), c, 3.2, 0.14, b - a, 0.62, 0.22, lit ? M.sign : M.paint);
@@ -598,7 +665,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   // the kit's parts, for places that build their own fronts: call at(...) first, then any part in wall coordinates (u, y, d)
   const at = (x, z, nx, nz, { detail = 2, region = 'a', salt = 0 } = {}) => { W.frame({ x, z, nx, nz }); W.region(region); D = detail; r = rngOf(seed ^ Math.round(x * 97) ^ Math.round(z * 131) ^ salt); };
-  return { front, roof, at, projecting, clothAwning, aircon, plant, balcony, shutter, poster, laundry, pipe, streak, boxSign, materials: M, BOARDS, BLADES, RECT, C, flush: (p, n) => {
+  return { keepers, front, roof, at, projecting, clothAwning, aircon, plant, balcony, shutter, poster, laundry, pipe, streak, boxSign, materials: M, BOARDS, BLADES, RECT, C, flush: (p, n) => {
     const before = new Set(p.children), r = W.flush(p, n);
     for (const c of p.children) if (!before.has(c)) c.userData.passThrough = true;
     p.userData.shells = [...(p.userData.shells ?? []), ...shells.splice(0)];
