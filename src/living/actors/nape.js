@@ -3,7 +3,7 @@
 // breaks it into locks (g.userData.fringe: share of hair missing, 0..1 per vertex; people-cloth.js). Once per pack, on foot only.
 const { sin, cos, min, max, abs, atan2, hypot, round, floor, PI } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const BIN = 0.05, ROW = 0.006, SPAN = 1.25, N = 31; // rad, m; how far round the neck the fringe goes, its columns
+const BIN = 0.05, ROW = 0.006, SPAN = 1.05, N = 31; // rad, m; how far round the neck the fringe goes, its columns
 
 export function closeNape(THREE, g, look, I) {
   const P = g.attributes.position.array, U = g.attributes.uv.array, ix = g.index.array, nk = look.rest[I.neck], hd = look.rest[I.head], k = look.height / 1.7, tail = /pupil|child/.test(look.name) ? hd[2] - 0.12 * k : -9;
@@ -35,11 +35,12 @@ export function closeNape(THREE, g, look, I) {
   if (low.filter(Boolean).length < N * 0.6 || /trench|hero/.test(look.name)) return g; // a hood; long hair hangs clear of the neck
   for (let s = 0; s < N; s++) if (!low[s]) low[s] = low[s - 1] ?? low.find(Boolean);
   const ys = low.map((l) => l.y); for (let q = 0; q < 24; q++) for (let s = 1; s < N - 1; s++) ys[s] = min(ys[s], (ys[s - 1] + ys[s + 1]) / 2 + 0.0006); // no notch
-  const at = P.length / 3, A = { position: [], normal: [], uv: [], skinIndex: [], skinWeight: [] }, C = [], T = [], fringe = new Map(), base = g.userData.base;
+  const at = P.length / 3, A = { position: [], normal: [], uv: [], skinIndex: [], skinWeight: [] }, C = [], T = [], fringe = new Map(), base = g.userData.base, tone = [0, 0, 0]; let m = 0;
+  for (let i = 0; i < at; i++) if (kind(i) === 2 && P[3 * i + 1] > hd[1] + 0.03 * k && P[3 * i + 2] < hd[2]) { for (let c = 0; c < 3; c++) tone[c] += base[3 * i + c]; m++; } for (let c = 0; c < 3; c++) tone[c] /= m || 1; // the colour of the head, not of its dark edge
   const under = (a, y, r) => { for (let e = 0; e < 4; e++) { const s = skin.get(key(a, y - e * ROW)); if (s) return s; } return r - 0.004; };
   const rows = [[0.014, 0], [0.004, 0], [-0.006, 0.35], [-0.017, 1]];
   for (let s = 0; s < N; s++) {
-    const l = low[s], a = (s / (N - 1) * 2 - 1) * SPAN, tone = [0, 1, 2].map((c) => base[3 * l.i + c]), fall = 1 - 0.45 * max(0, abs(a) / SPAN - 0.6) / 0.4;
+    const l = low[s], a = (s / (N - 1) * 2 - 1) * SPAN, fall = 1 - 0.45 * max(0, abs(a) / SPAN - 0.6) / 0.4;
     rows.forEach(([dy, miss], j) => {
       const y = (dy > 0 ? max(ys[s], j ? ys[s] : l.y) : ys[s]) + dy * k * (dy < 0 ? fall : 1), h = hair.get(key(a, y)), r = dy > 0 ? (h ?? l.r) + 0.0012 : min(l.r, max(under(a, y, l.r) + 0.0035 - 0.001 * j, l.r - 0.006 * j)), ax = axis(y);
       A.position.push(sin(a) * r, y, ax - cos(a) * r); A.normal.push(sin(a) * 0.98, -0.2, -cos(a) * 0.98); A.uv.push(2 / 15.94, 0); C.push(...tone);

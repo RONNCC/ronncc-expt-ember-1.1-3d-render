@@ -46,6 +46,7 @@ export function dressGeometry(pack, name, look) {
     for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = idx[i + k], b = idx[i + (k + 1) % 3]; s[a] += ao[b]; s[b] += ao[a]; m[a]++; m[b]++; }
     for (let i = 0; i < n; i++) ao[i] = s[i] / m[i];
   }
+  g.userData.fringe?.forEach((_, i) => { ao[i] = 0.62; }); // a fringe lies in no hollow of its own
   const near = (i, j, r) => { const a = rest[I[j]]; return exp(-(((P[3 * i] - a[0]) ** 2 + (P[3 * i + 1] - a[1]) ** 2 + (P[3 * i + 2] - a[2]) ** 2) / (r * r))); };
   const H = look.height, out = new Uint8Array(4 * n), fringe = g.userData.fringe;
   for (let i = 0; i < n; i++) {

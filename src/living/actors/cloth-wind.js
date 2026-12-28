@@ -62,7 +62,7 @@ export function canopyShader(s, { r = 0.55, top = 0.8, lag = false, cloth = true
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vBo;${cloth ? ' uniform float uBt; varying vec3 vBt, vBu; varying float vBn; float bWet = 0.0;' : ''}\n${FADE_GLSL}
     float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bHash(i), bHash(i + vec2(1, 0)), f.x), mix(bHash(i + vec2(0, 1)), bHash(i + vec2(1, 1)), f.x), f.y); }`)
-    .replace('#include <color_fragment>', `#include <color_fragment>\n if (bGone(smoothstep(0.7, 1.35, length(vViewPosition)))) discard;${cloth ? `
+    .replace('#include <color_fragment>', `#include <color_fragment>\n if (bGone(smoothstep(0.62, 0.95, length(vViewPosition)))) discard;${cloth ? `
     { float d = length(vBo.xz), a = atan(vBo.x, vBo.z) * 1.2732395, f = fract(a), q = sin(3.14159265 * f), px = max(length(dFdx(vBo)), length(dFdy(vBo)));
       float rim = d / (${R} * (1.0 - 0.055 * pow(q, 0.8) * pow(min(d / ${R}, 1.0), 4.0))), near = 1.0 - smoothstep(3.0, 8.0, length(vViewPosition));
       vec3 c = diffuseColor.rgb * (0.93 + 0.14 * bHash(vec2(floor(a), 3.0))); // each panel is cut on its own bias
