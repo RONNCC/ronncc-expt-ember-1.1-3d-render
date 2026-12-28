@@ -169,7 +169,7 @@ def cook(P):
     P.skin(TAN, brow_w=1.3, inner=(0.80, 0.80, 0.78), open_neck=0.05, short=True, stubble=0.6, line="crop")
     P.trousers(W, seed=73, under=0.500, cut=(0.084, 0.070, 0.061))
     P.shoes((0.10, 0.10, 0.11), "shiny", "boot")
-    P.top((0.84, 0.84, 0.81), "knit", ease=0.013, arms=(0.068, 0.062, 0.05), cuff=0.40, hem=0.50, seed=75, near=2200, tint=0, neck=0.012, slack=0.06, stiff=3, bend=0.15)
+    P.top((0.84, 0.84, 0.81), "knit", ease=0.013, arms=(0.068, 0.062, 0.05), cuff=0.40, hem=0.548, seed=75, near=2200, tint=0, neck=0.012, slack=0.05, stiff=3, bend=0.15, band=True, cinch=-0.004, smooth=5, cell=0.0085, gap=0.003)
     P.neck_ring([(0.004, -0.012), (0.007, 0.004), (0.014, 0.002), (0.014, -0.016)], 0, (0.78, 0.78, 0.76), "knit", 0, n=24)
     n, H = P.B.rest["neck"], P.H
     w = P.slice(0.56 * H)[0]

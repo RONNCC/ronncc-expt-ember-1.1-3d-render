@@ -267,7 +267,7 @@ export function createLocals(THREE, list) {
   const pole = (s, x, y, z) => { PX[s] = x; PY[s] = y; PZ[s] = z; };
   const onThigh = (s, u = 0.72, lift = 0) => { // palm resting on the thigh
     const g = s ? -1 : 1, hx = px + g * Z.hipX; pole(s, 0.8 * g, -0.5, -0.8);
-    palm(s, mix(hx, KX[s], u) + 0.005 * g, mix(py, KY[s], u) + 0.083 + (p.skirt > 0 ? 0.012 : 0) + lift, mix(pz, KZ[s], u), -0.35 * g, -0.12, 1, -g, 0, -0.35);
+    palm(s, mix(hx, KX[s], u) + 0.005 * g, mix(py, KY[s], u) + 0.083 + (fig?.skirted ? 0.036 : p.skirt > 0 ? 0.012 : 0) + lift, mix(pz, KZ[s], u), -0.35 * g, -0.12, 1, -g, 0, -0.35);
   };
 
   // ---- shared stances
@@ -283,10 +283,11 @@ export function createLocals(THREE, list) {
     }
   }
   function seatedPose(lean = 0.05, apart = 0.5) {
-    free = false; kneeOut = p.skirt > 0 ? 0 : 0.1 + 0.6 * apart; const w = p.skirt > 0 ? 0 : apart;
+    const lap = p.skirt > 0 || fig?.skirted; // in a skirt the knees stay together
+    free = false; kneeOut = lap ? 0 : 0.1 + 0.6 * apart; const w = lap ? 0 : apart;
     py = p.seat + 0.09; pz = 0; ppitch = lean - 0.16; cpitch = lean + 0.01 * slow(0.4, 1); proll = 0.012 * slow(0.17, 2); croll = -0.015 * slow(0.23, 0);
     const k = clamp(py - 0.46, -0.3, 0.35), z = sqrt(max(0.02, Z.thigh * Z.thigh - k * k));
-    for (let s = 0; s < 2; s++) { const g = s ? -1 : 1, a = s === (p.r1 > 0.5 ? 1 : 0); FX[s] = g * (0.075 + 0.09 * w); FA[s] = g * (0.08 + 0.25 * w); FZ[s] = z - 0.03 + (a ? 0.09 : -0.02) * (0.4 + 0.6 * p.r3) * (p.skirt > 0 ? 0.35 : 1); }
+    for (let s = 0; s < 2; s++) { const g = s ? -1 : 1, a = s === (p.r1 > 0.5 ? 1 : 0); FX[s] = g * (0.075 + 0.09 * w); FA[s] = g * (0.08 + 0.25 * w); FZ[s] = z - 0.03 + (a ? 0.09 : -0.02) * (0.4 + 0.6 * p.r3) * (lap ? 0.35 : 1); }
   }
   function stool() { // folding stool: two crossed pairs of legs and a canvas seat
     const h = p.seat, w = 0.15;

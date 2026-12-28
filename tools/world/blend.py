@@ -364,7 +364,8 @@ def screens(eye):
                     continue
                 sp.clip_start, sp.clip_end, sp.lens = 0.05, 6000, 35
                 sp.overlay.show_floor = sp.overlay.show_axis_x = sp.overlay.show_axis_y = sp.overlay.show_extras = sp.overlay.show_relationship_lines = False
-                sp.shading.type = "RENDERED" if scr.name == "Layout" else "SOLID"
+                sp.shading.type = "MATERIAL" if scr.name == "Layout" else "SOLID"  # not "RENDERED": Blender turns that into Solid whenever it opens a file
+                sp.shading.use_scene_lights = sp.shading.use_scene_world = True  # so it shows the night all the same
                 sp.shading.color_type = "TEXTURE"
                 r = sp.region_3d
                 r.view_perspective = "PERSP"
@@ -468,6 +469,44 @@ def worn(scene):
         look.feed(mat, "Normal", n.bump(n.m("SUBTRACT", mid, chip), 0.3 * k, 0.008))
     buildings.paint = paint
     return done
+
+
+def ripples(scene):
+    """Small wind ripples on the harbour near the eye. The film sees the water from a lookout; from the quay it lay there like glass."""
+    ob = scene.objects.get("harbour.water")
+    m = ob.material_slots[0].material if ob and ob.material_slots else None
+    if m is None or look.principled(m) is None:
+        return False
+    n, p = buildings.N(m), look.principled(m)
+    old = p.inputs["Normal"].links[0].from_socket if p.inputs["Normal"].is_linked else None
+    clock = n.new("ShaderNodeValue", label="time")
+    for f in (0, 600):
+        clock.outputs[0].default_value = f / 30.0
+        clock.outputs[0].keyframe_insert("default_value", frame=f)
+    for fc in m.node_tree.animation_data.action.fcurves:
+        for k in fc.keyframe_points:
+            k.interpolation = "LINEAR"
+
+    def wave(sx, sy, turn, pace, detail):
+        t = n.new("ShaderNodeVectorRotate", rotation_type="Z_AXIS")
+        n.put(t.inputs["Vector"], n.P)
+        t.inputs["Angle"].default_value = turn
+        x = n.new("ShaderNodeTexNoise", noise_dimensions="4D")
+        n.put(x.inputs["Vector"], n.at(sx, sy, 0.0, t.outputs[0]))
+        n.put(x.inputs["W"], n.m("MULTIPLY", clock.outputs[0], pace))
+        x.inputs["Scale"].default_value, x.inputs["Detail"].default_value, x.inputs["Distortion"].default_value = 1.0, detail, 0.6
+        return x.outputs["Fac"]
+    height = n.m("ADD", n.m("MULTIPLY", wave(0.55, 1.5, 0.3, 0.5, 2.0), 1.0), n.m("MULTIPLY", wave(2.2, 5.0, -0.5, 0.9, 2.0), 0.28))
+    eye = n.new("ShaderNodeCameraData")
+    gust = n.ramp(n.noise(0.05, 2.0), 0.35, 0.65, 0.55, 1.0)
+    b = n.new("ShaderNodeBump")
+    b.inputs["Distance"].default_value = 0.16
+    n.put(b.inputs["Strength"], n.m("MULTIPLY", gust, n.ramp(eye.outputs["View Distance"], 25.0, 140.0, 1.0, 0.0)))
+    n.put(b.inputs["Height"], height)
+    if old:
+        n.put(b.inputs["Normal"], old)
+    look.feed(m, "Normal", b.outputs["Normal"])
+    return True
 
 
 def bark(scene):
@@ -618,7 +657,7 @@ def main():
     rep["look"] = look.apply(cfg, scene)
     living.umbrella_glow()
     rep["worn"] = worn(scene)
-    rep["wetPlaces"], rep["bark"] = wet_places(), bark(scene)
+    rep["wetPlaces"], rep["bark"], rep["ripples"] = wet_places(), bark(scene), ripples(scene)
     rep["lamps"] = lamps(scene)
     rep["warmLamps"] = living.warm_lamps(cfg, scene)
     follow_view()
@@ -628,6 +667,7 @@ def main():
     back = scene.camera, scene.frame_current
     scene.camera = bpy.data.objects["Film: tram"]
     rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592]}, scene)  # after tidy: her lamps go by her collection
+    scene.cycles.use_light_tree = True  # sim_rider.py turns it off for the film's few lamps; with the world's 190 the light would come out noisy and washed out
     scene.camera = back[0]
     scene.frame_set(back[1])
     rep["lighter"] = lighter()
