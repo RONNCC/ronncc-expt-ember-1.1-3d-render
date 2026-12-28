@@ -168,12 +168,13 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
             u, q = S.uq(p)
             strand(p, (L if q > 0.7 else L * 0.6) * rng.uniform(0.6, 1.1), w * rng.uniform(0.6, 1.1), 0.0006, 0.0035, 3, jit=0.25, taper=0.5)
     N = lambda n: int(n * count * 0.86)
+    trim = lambda u, q: 1 - 0.5 * ss(-0.30, -0.15, u) * ss(0.52, 0.42, u) * ss(0.80, 0.66, q)  # cut clear of the ear
     if style in ("part", "crop"):
         lenf = lambda u, q, x: (0.030 + 0.075 * ss(0.74, 0.90, q)) * length
         for lay, (h, r) in enumerate(((0.002, 0.004), (0.004, 0.009))):
             for p in roots(N(70 if lay else 80), 0.002, 1, lambda X, u, q: q < 0.80):
                 u, q = S.uq(p)
-                strand(p, lenf(u, q, p[0]) * rng.uniform(0.8, 1.15), 0.015, h, r * (0.5 + ss(0.45, 0.8, q)), 4)
+                strand(p, lenf(u, q, p[0]) * trim(u, q) * rng.uniform(0.8, 1.15), 0.015, h, r * (0.5 + ss(0.45, 0.8, q)), 4)
         for lay in range(2):
             for p in roots(N(60), 0.001, 1, lambda X, u, q: (q > 0.76)):
                 u, q = S.uq(p)
@@ -185,7 +186,7 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
         for lay in range(2):
             for p in roots(N(78), 0.002, 1, lambda X, u, q: q < 0.80):
                 u, q = S.uq(p)
-                strand(p, (0.034 + 0.02 * ss(0.5, 0.8, q)) * length * rng.uniform(0.8, 1.2), 0.015, 0.002 + 0.002 * lay, (0.005 + 0.004 * lay) * vol, 4)
+                strand(p, (0.034 + 0.02 * ss(0.5, 0.8, q)) * length * trim(u, q) * rng.uniform(0.8, 1.2), 0.015, 0.002 + 0.002 * lay, (0.005 + 0.004 * lay) * vol, 4)
         for lay in range(1 if thin else 2):
             for p in roots(N(34 if thin else 74), 0.001, 1, lambda X, u, q: q > 0.76):
                 u, q = S.uq(p)
@@ -221,7 +222,7 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
             for p in roots(N(26), 0.0, 0.022, lambda X, u, q: (u > 0.5) & (np.abs(X[:, 0]) < 0.72 * hw)):
                 strand(p, 0.085, rng.uniform(0.010, 0.016), 0.004, 0.011, 6, fall=0.6, jit=0.10, d0=(p[0] * 3, -0.3, 1.0), stop=P.mid[1] + (fringe + rng.uniform(-0.004, 0.008)) * k)
         for sx in (1, -1):  # what slipped out of the band
-            for p in roots(5, 0.0, 0.012, lambda X, u, q: (u > 0.12) & (u < 0.55) & (q > 0.55) & (X[:, 0] * sx > 0)):
+            for p in roots(3, 0.0, 0.012, lambda X, u, q: (u > 0.42) & (u < 0.60) & (q > 0.55) & (X[:, 0] * sx > 0)):
                 strand(p, rng.uniform(0.05, 0.10), 0.007, 0.002, 0.006, 6, fall=0.95, jit=0.08)
         if style == "pony":
             for i in range(N(34)):
@@ -284,7 +285,7 @@ def undercap(P, S, style, vol=1.0, near=420, seed=1):
     V, T, N = G.compact(*(lambda q: (q[0], T, q[1]))(skull(P)))
     s = S.line(V, style, seed)
     _, q = S.uq(V)
-    lift = dict(part=0.006, fringe=0.006, thin=0.0015, bob=0.008, long=0.008, pony=0.004, bun=0.004, perm=0.013, crop=0.004)[style] * vol
+    lift = dict(part=0.006, fringe=0.006, thin=0.0045, bob=0.008, long=0.008, pony=0.004, bun=0.004, perm=0.013, crop=0.004)[style] * vol
     V = V + N * (0.0012 + lift * ss(0.004, 0.035, s) * (0.4 + 0.6 * ss(0.5, 0.85, q)))[:, None]
     V, T = G.clip(V, T, s - 0.005)
     lab = P.biggest(V, T)

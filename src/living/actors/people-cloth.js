@@ -184,16 +184,17 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
     float px = max(length(dFdx(p)), length(dFdy(p))), H = 1.7 * cA[2].w, ao = cClo.x, side = p.x < 0.0 ? -1.0 : 1.0;
     vec3 f = (p - vec3(0.0, cA[2].y, cA[2].z)) / cA[2].w; float L = dot(c, vec3(0.3, 0.6, 0.1));
     if (k < 0.5) { // skin
-      c *= cA[0].rgb; float head = step(cClo.z, 0.5) * smoothstep(-0.17, -0.13, f.y), ax = abs(f.x), front = smoothstep(-0.03, 0.02, f.z);
+      c *= cA[0].rgb; { float g = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(g), c, 0.62) * vec3(0.90, 0.97, 1.04); } // the painted tones are for a lamp's white light: under the street's warm ones they went orange
+      float head = step(cClo.z, 0.5) * smoothstep(-0.17, -0.13, f.y), ax = abs(f.x), front = smoothstep(-0.03, 0.02, f.z);
       if (near > 0.01) {
         float m = cN3(p * 95.0 + seed), m2 = cN3(p * 26.0 + seed), blush = 0.55 + 0.6 * cB[1].y, age = cA[1].x;
         float red = head * (front * (0.75 * cG(length(vec2(ax - 0.042, f.y + 0.038)), 0.021) + 0.8 * cG(length(vec2(ax * 0.9, f.y + 0.036)), 0.013) + 0.25 * cG(length(vec2(ax, f.y + 0.10)), 0.016)) + 0.8 * smoothstep(0.062, 0.076, ax) * step(-0.07, f.y));
         red += (1.0 - head) * cClo.z * (0.25 + 0.5 * m2); // knuckles and fingertips
         c = mix(c, c * vec3(1.10, 0.70, 0.62), near * clamp(red * blush, 0.0, 1.0) * 0.30);
-        c *= mix(1.0, 0.90 + 0.14 * m2 + 0.07 * m, near);
+        c *= mix(1.0, 0.84 + 0.22 * m2 + 0.10 * m, near);
         float eyeD = length(vec2((ax - cA[2].x / cA[2].w) / 1.45, f.y - 0.003)); // sockets, the fold above the lid, bags of the older
-        c *= mix(vec3(1.0), vec3(0.63, 0.55, 0.55), near * head * front * (0.62 * cG(eyeD, 0.0135) + 0.30 * age * cG(length(vec2((ax - cA[2].x / cA[2].w) / 1.7, f.y + 0.014)), 0.006)));
-        c *= 1.0 - near * head * front * 0.28 * cG(f.y + 0.049, 0.0035) * cG(ax - 0.006, 0.007); // under the nose
+        c *= mix(vec3(1.0), vec3(0.63, 0.55, 0.55), near * head * front * (0.80 * cG(eyeD, 0.0150) + 0.30 * age * cG(length(vec2((ax - cA[2].x / cA[2].w) / 1.7, f.y + 0.014)), 0.006)));
+        c *= 1.0 - near * head * front * 0.46 * cG(f.y + 0.049, 0.0042) * cG(ax - 0.004, 0.009); // under the nose
         float lines = cG(ax - 0.030 - 0.35 * (-0.045 - f.y), 0.0022) * smoothstep(-0.078, -0.066, f.y) * smoothstep(-0.040, -0.052, f.y); // from the nose to the corners of the mouth
         lines += age * (cG(fract(f.y * 105.0) - 0.5, 0.13) * smoothstep(0.030, 0.038, f.y) * smoothstep(0.075, 0.055, f.y) * smoothstep(0.045, 0.02, ax) * 0.7 + cG(fract((f.y + ax * 0.5) * 190.0) - 0.5, 0.16) * cG(length(vec2(ax - 0.056, f.y - 0.002)), 0.010));
         c *= 1.0 - near * head * front * clamp(lines, 0.0, 1.0) * (0.10 + 0.40 * age); cBump -= near * head * front * lines * 0.0006 * age;
@@ -203,9 +204,11 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
         c = mix(c, c * vec3(0.50, 0.53, 0.58), near * head * cA[1].w * clamp(beard, 0.0, 1.0) * (0.35 + 0.35 * smoothstep(0.35, 0.65, cN3(p * 1400.0)) + 0.2 * m2));
         cBump += near * (m - 0.5) * 0.0003;
       }
+      c *= 1.0 - near * head * front * (0.24 * cG(ax - 0.017, 0.0045) * cG(f.y + 0.036, 0.011) + 0.26 * cG(f.y + 0.084, 0.006) * cG(ax, 0.017)); // beside the nose, under the lower lip
+      c *= 1.0 - 0.45 * smoothstep(-0.10, -0.125, f.y) * smoothstep(0.075, 0.03, f.z); // the chin's shade on the throat
       c *= mix(1.0, 0.56 + 0.26 * smoothstep(0.02, -0.11, f.y), head); // the canopy shades brow and eyes most, the wet street lights the chin
       cRough = mix(0.56, 0.64, cClo.z); { float in_ = smoothstep(0.015, 0.09, L); cShine = in_ * (0.35 + 0.65 * ao); cBump *= in_; } // no gleam from inside the mouth
-      c *= mix(vec3(1.0), vec3(0.50, 0.40, 0.40) + ao * vec3(0.5, 0.6, 0.6), 0.9); // light bleeds warm into the hollows of skin
+      c *= mix(vec3(1.0), vec3(0.40, 0.35, 0.36) + ao * vec3(0.60, 0.65, 0.64), 0.9); // light bleeds warm into the hollows of skin
     } else if (k < 1.5) { c *= 0.50 - 0.27 * smoothstep(0.001, 0.007, f.y); c *= 0.55 + 0.45 * ao; // the lid's shade on the eye
     } else if (k < 2.5) { // hair: strands out of a whorl at the crown, a parting, grey that comes strand by strand
       float grey = cA[1].y, brow = step(length(f - vec3(0.0, 0.02, 0.0)), 0.062); vec3 w = f - vec3(cB[2].x * 0.6, 0.0, -0.085); float a = atan(w.x, w.z), r = length(w);
