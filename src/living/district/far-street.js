@@ -41,6 +41,7 @@ const NEONS = [[0.95, 0.13, 0.07], [0.12, 0.72, 0.5], [0.95, 0.5, 0.14], [0.2, 0
 export function dressFar({ walls, roofs, quad, seed = 1723 }) {
   const r = rng32(seed + 977), pick = (a) => a[Math.floor(r() * a.length)], mul = (c, k) => c.map((v) => v * k); let parts = 0;
   // a box standing out from a wall: u0..u1 along it, y0..y1, d0..d1 outward; faces: f front, s sides, t top, b underside
+  const hush = (c, k = 0.55) => { const g = (c[0] + c[1] + c[2]) / 3; return [0.044 * k + (0.45 * c[0] + 0.55 * g) * (1 - k), 0.05 * k + (0.45 * c[1] + 0.55 * g) * (1 - k), 0.05 * k + (0.45 * c[2] + 0.55 * g) * (1 - k)]; }; // paint after years of rain: near the colour of the wall it hangs on
   const boxOn = (w, u0, u1, y0, y1, d0, d1, col, faces = 'fsb', kind = PART, uv = null, z = r() * 40) => {
     const [ax, az] = w.a, dx = (w.b[0] - ax) / w.len, dz = (w.b[1] - az) / w.len, [nx, nz] = w.n, P = (u, y, d) => [ax + dx * u + nx * d, w.y0 + y, az + dz * u + nz * d], g = (u, y) => [u, y, z, kind]; parts++;
     if (faces.includes('f')) quad(w.o, P(u0, y0, d1), P(u1, y0, d1), P(u1, y1, d1), P(u0, y1, d1), [nx, 0, nz], col, uv ? [[0, 0, uv[2], kind], [uv[0], 0, uv[2], kind], [uv[0], uv[1], uv[2], kind], [0, uv[1], uv[2], kind]] : [g(u0, y0), g(u1, y0), g(u1, y1), g(u0, y1)]);
@@ -54,17 +55,17 @@ export function dressFar({ walls, roofs, quad, seed = 1723 }) {
     quad(w.o, P(-0.09, y0, b), P(0.09, y0, b), P(0.09, y1, b), P(-0.09, y1, b), [nx, 0, nz], mul(col, 0.12), [0, 1, 2, 3].map(() => [0, 9, 0, PART])); for (const y of [y0 + 0.3, y1 - 0.3]) boxOn(w, u - 0.03, u + 0.03, y - 0.03, y + 0.03, 0, a, dk, 's');
   };
   for (const w of walls) {
-    w.len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); const first = Math.ceil(w.run / BAY - 1e-6) * BAY - w.run, floors = Math.floor((w.h - 0.5) / FLOOR), near = w.far < 48, own = pick(SHEETS);
+    w.len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); const first = Math.ceil(w.run / BAY - 1e-6) * BAY - w.run, floors = Math.floor((w.h - 0.5) / FLOOR), near = w.far < 48, own = hush(pick(SHEETS), 0.4);
     const at = (j) => j * FLOOR; // the shader's floors start at the pavement
     for (let u = first; u + BAY <= w.len + 0.01; u += BAY) {
-      const col = r(), kind = col < 0.36 ? 'closed' : col < 0.6 ? 'open' : 'none', m = u + BAY / 2, hw = kind === 'closed' ? 1.18 : 1.12;
+      const col = r(), kind = col < 0.24 ? 'closed' : col < 0.46 ? 'open' : 'none', m = u + BAY / 2, hw = kind === 'closed' ? 1.18 : 1.12;
       for (let j = w.roofs ? Math.max(1, floors - 2) : 1; j < floors; j++) { // south of the town only the top storeys look over the roofs
-        const y = at(j), k = r() < 0.16 ? pick(['closed', 'open', 'none']) : kind;
+        const y = at(j), k = r() < 0.26 ? pick(['closed', 'open', 'none', 'none']) : kind, out = 0.5 + 0.3 * r();
         if (k === 'closed') { // sheets below, a band of panes, a slab for a lid
-          const c = mul(r() < 0.55 ? own : pick(SHEETS), 0.75 + r() * 0.6), lit = r(), pane = lit < 0.15 ? mul([0.42, 0.21, 0.075], 0.6 + r() * 0.6) : lit < 0.27 ? mul([0.09, 0.2, 0.19], 0.6 + r() * 0.7) : mul([0.02, 0.031, 0.038], 0.7 + r() * 0.7);
-          boxOn(w, m - hw, m + hw, y + 0.12, y + 1.15, 0, 0.82, c, near ? 'fsb' : 'fs'); boxOn(w, m - hw, m + hw, y + 1.15, y + 2.4, 0, 0.8, pane, 'f', GLOW, [4, 1, Math.floor(r() * 31) / 32]); boxOn(w, m - hw - 0.06, m + hw + 0.06, y + 2.4, y + 2.62, 0, 0.9, mul(c, 0.7), 'f');
-          for (const s of [-1, 1]) boxOn(w, m + s * (hw - 0.03) - 0.03, m + s * (hw - 0.03) + 0.03, y + 1.15, y + 2.4, 0, 0.8, mul(c, 0.5), 's');
-          if (near && r() < 0.35) washing(w, m, y + 1.1, hw, 0.95);
+          const c = mul(r() < 0.6 ? own : hush(pick(SHEETS)), 0.8 + r() * 0.35), lit = r(), pane = lit < 0.16 ? mul([0.17, 0.098, 0.046], 0.6 + r() * 0.6) : lit < 0.3 ? mul([0.055, 0.1, 0.094], 0.6 + r() * 0.6) : mul([0.03, 0.043, 0.049], 0.75 + r() * 0.5);
+          boxOn(w, m - hw, m + hw, y + 0.12, y + 1.15, 0, out + 0.02, c, near ? 'fsb' : 'fs'); boxOn(w, m - hw, m + hw, y + 1.15, y + 2.4, 0, out, pane, 'f', GLOW, [4, 1, Math.floor(r() * 31) / 32]); boxOn(w, m - hw - 0.06, m + hw + 0.06, y + 2.4, y + 2.62, 0, out + 0.1, mul(c, 0.8), 'f');
+          for (const s of [-1, 1]) boxOn(w, m + s * (hw - 0.03) - 0.03, m + s * (hw - 0.03) + 0.03, y + 1.15, y + 2.4, 0, out, mul(hush(pane, 0.3), 1.25), 's'); // panes on the narrow sides too, so that they are not seen as black boxes
+          if (near && r() < 0.35) washing(w, m, y + 1.1, hw, out + 0.13);
         } else if (k === 'open') {
           const c = mul(own, 0.8 + r() * 0.4); boxOn(w, m - hw, m + hw, y + 0.02, y + 0.16, 0, 0.85, mul(c, 0.8), 'fsb'); boxOn(w, m - hw, m + hw, y + 0.16, y + (r() < 0.6 ? 0.98 : 0.6), 0.76, 0.84, c, near ? 'fs' : 'f');
           if (r() < 0.62) washing(w, m, y + 2.3, hw, 0.7);
@@ -72,13 +73,13 @@ export function dressFar({ walls, roofs, quad, seed = 1723 }) {
         else if (near && r() < 0.3) boxOn(w, m - 1, m + 1, y + 2.42, y + 2.5, 0, 0.6, mul(pick(SHEETS), 0.9), 'fsb'); // a tin hood
       }
       // over the shops: an awning or a board in light of its own
-      if (w.y0 < 1 && !w.roofs) { const c = r(), g = r() < 0.5 ? 0.9 : 0.55; if (c < 0.42) boxOn(w, u + 0.1, u + BAY - 0.1, 2.62, 3.12, 0, 0.3, mul(pick(NEONS), 0.22 + r() * 0.2), 'fsb', GLOW, [4, 1, 1 + Math.floor(r() * 1600) / 32]); else if (c < 0.8) boxOn(w, u + 0.05, u + BAY - 0.05, 2.55, 2.8, 0, 1.3, mul(pick(CLOTHS), g), 'fsbt'); }
+      if (w.y0 < 1 && !w.roofs) { const c = r(), g = r() < 0.5 ? 0.9 : 0.55; if (c < 0.42) boxOn(w, u + 0.1, u + BAY - 0.1, 2.62, 3.12, 0, 0.3, mul(pick(NEONS), 0.22 + r() * 0.2), 'fsb', GLOW, [4, 1, 1 + Math.floor(r() * 1600) / 32]); else if (c < 0.8) boxOn(w, u + 0.05, u + BAY - 0.05, 2.55, 2.8, 0, 1.3, mul(hush(pick(CLOTHS), 0.2), g), 'fsbt'); }
     }
     if (w.y0 < 1 && !w.roofs) for (let u = 3 + r() * 5; u < w.len - 2; u += 7 + r() * 9) { const y = 4.4 + r() * 2.5; board(w, u, y, y + 2.2 + r() * 2.2, 0.85 + r() * 0.35, mul(pick(NEONS), 0.5 + r() * 0.35)); }
     // the edge of the roof, higher over some flats than over others
     for (let u = 0; u < w.len - 0.5;) { const l = Math.min(w.len - u, 3 + r() * 8), h = 0.35 + r() * r() * 2.0; boxOn(w, u, u + l, w.h, w.h + h, -0.3, 0.06, mul(own, 0.62 + r() * 0.25), 'fs'); u += l; }
   }
-  function washing(w, m, y, hw, d) { const n = 2 + Math.floor(r() * 3); let u = m - hw + 0.15 + r() * 0.3; for (let i = 0; i < n && u < m + hw - 0.4; i++) { const a = 0.35 + r() * 0.4, l = 0.5 + r() * 0.5; boxOn(w, u, u + a, y - l, y, d, d, mul(pick(CLOTHS), 0.6 + r() * 0.5), 'f'); u += a + 0.08 + r() * 0.2; } }
+  function washing(w, m, y, hw, d) { const n = 2 + Math.floor(r() * 3); let u = m - hw + 0.15 + r() * 0.3; for (let i = 0; i < n && u < m + hw - 0.4; i++) { const a = 0.35 + r() * 0.4, l = 0.5 + r() * 0.5; boxOn(w, u, u + a, y - l, y, d, d, mul(hush(pick(CLOTHS), 0.25), 0.75 + r() * 0.4), 'f'); u += a + 0.08 + r() * 0.2; } }
   for (const f of roofs) { // f as a wall lying down is no use: boxes on the roof, seen from the street and from the quay
     const W4 = (y0, y1, z) => [[0, y0 + 30, z, PART], [2, y0 + 30, z, PART], [2, y1 + 30, z, PART], [0, y1 + 30, z, PART]];
     const crate = (x, z, y, a, b, h, col) => { const q = r() * 40; for (const [ax, az, bx, bz, nx, nz] of [[x - a, z + b, x + a, z + b, 0, 1], [x + a, z + b, x + a, z - b, 1, 0], [x + a, z - b, x - a, z - b, 0, -1], [x - a, z - b, x - a, z + b, -1, 0]]) quad(f.o, [ax, y, az], [bx, y, bz], [bx, y + h, bz], [ax, y + h, az], [nx, 0, nz], mul(col, nx ? 0.8 : 1), W4(y, y + h, q)); quad(f.o, [x - a, y + h, z + b], [x + a, y + h, z + b], [x + a, y + h, z - b], [x - a, y + h, z - b], [0, 1, 0], mul(col, 1.2), W4(y, y, q)); parts++; };

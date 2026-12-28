@@ -147,7 +147,7 @@ function drawWall(kind) {
 
 const WALLS = { render: ['#b9a98a', '#a7a392', '#8f9a8c', '#c0b49c', '#93897a'], tile: ['#8fa39a', '#b8b49e', '#8a9698', '#a58f84'], brick: ['#94705e', '#866656', '#9a8270'], paint: ['#7f9a88', '#b09282', '#8c9ca0', '#b8a880'] };
 const ROOM_WALL = ['#c9d6c4', '#d9cfae', '#b9ccd0', '#d8b8a2', '#a9c2a8', '#e2ddcf'];
-const COOL = [[0.66, 0.88, 0.9], [0.74, 0.92, 0.89], [0.58, 0.82, 0.89], [0.8, 0.92, 0.84]], PALE = ['#d8dcd4', '#c4d2ce', '#b6c8cc', '#dcd6c4', '#a9c0b8'], ROOM_PALE = ['#c9d6c4', '#b9ccd0', '#e2ddcf', '#a9c2b4', '#cdd3d0']; // on foot: rooms under tubes
+const COOL = [[0.4, 0.74, 0.72], [0.5, 0.8, 0.7], [0.36, 0.64, 0.7], [0.6, 0.8, 0.62]], PALE = ['#d8dcd4', '#c4d2ce', '#b6c8cc', '#dcd6c4', '#a9c0b8'], ROOM_PALE = ['#c9d6c4', '#b9ccd0', '#e2ddcf', '#a9c2b4', '#cdd3d0']; // on foot: rooms under tubes
 // A shuffle that is the same in every engine: `sort` with a random comparator asks as often, and in such an order, as the engine likes.
 // Written out here is what node's does with a short list (runs, then insertion by halves), so every street keeps the shops it had.
 export function shuffled(A, r) {
@@ -339,14 +339,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   // A room lit by tubes, seen from the street below through its window: the ceiling with its lamps, pale walls that darken
   // downwards, a cupboard or shelves, a picture. No light worked out: the falling off is in the corner colours.
-  function tubeRoom(L, R, B, T, z, dep, glow, k, { rows = 1, bare = false } = {}) {
+  function tubeRoom(L, R, B, T, z, dep, glow, k, { rows = 1, bare = false, soft = false } = {}) { // soft: a whole storey behind glass, where a bright ceiling would read as one pale sheet: the light keeps to the lamps
     const top = T + 0.2, d1 = z - dep, w = R - L, wall = C(pick(ROOM_PALE)), g = (...f) => f.map((e) => wall.map((v, i) => v * glow[i] * k * e)), Q4 = (a, b, c, d, cols) => quad(M.room, a, b, c, d, null, { cols });
     const n = Math.max(1, Math.round(w / 2.1)), half = Math.min(0.62, w * 0.36), m = (B + top) / 2 + 0.1;
-    Q4([L, top, d1], [R, top, d1], [R, top, z], [L, top, z], g(0.62, 0.62, 0.92, 0.92));
+    Q4([L, top, d1], [R, top, d1], [R, top, z], [L, top, z], soft ? g(0.6, 0.6, 0.2, 0.2) : g(0.62, 0.62, 0.92, 0.92));
     Q4([L, B, d1], [R, B, d1], [R, m, d1], [L, m, d1], g(0.2, 0.26, 0.82, 0.7)); Q4([L, m, d1], [R, m, d1], [R, top, d1], [L, top, d1], g(0.7, 0.82, 0.62, 0.54));
     Q4([L, B, z], [L, B, d1], [L, top, d1], [L, top, z], g(0.12, 0.18, 0.5, 0.42)); Q4([R, B, d1], [R, B, z], [R, top, z], [R, top, d1], g(0.24, 0.16, 0.5, 0.6));
-    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const x = L + w * (i + 0.5) / n, d = z - dep * (rows > 1 ? 0.2 + 0.52 * j : 0.4), y = T - (rows > 1 ? 0.2 : 0.14), l = half * 2; // hung low enough to be seen from the pavement, each with its glow on what is behind it
-      box(M.room, x, y + 0.055, d, l + 0.1, 0.035, 0.16, g(0.9)[0], { back: true }); box(M.lamp, x, y, d, l, 0.055, 0.055, glow.map((v) => v * (0.5 + 1.6 * k))); if (D > 1) for (const e of [-0.8, 0.8]) box(M.room, x + e * half, (y + top) / 2, d, 0.012, top - y, 0.012, [0.03, 0.035, 0.035], { only: 'f' });
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const x = L + w * (i + 0.5) / n, d = z - dep * (soft ? 0.62 : rows > 1 ? 0.2 + 0.52 * j : 0.4), y = T - (soft ? 0.3 : 0.14), l = half * 2; if (soft && r() < 0.3) continue; // hung low enough to be seen from the pavement, each with its glow on what is behind it
+      box(M.room, x, y + 0.055, d, l + 0.1, 0.035, 0.16, g(0.9)[0], { back: true }); box(M.lamp, x, y, d, l, 0.055, 0.055, glow.map((v) => v * (soft ? 0.3 + 0.9 * k : 0.5 + 1.6 * k))); if (soft) { const a = T - 0.1, dim = g(0.24)[0], lit = g(1.15)[0]; Q4([x - l, a, d - 0.1], [x, a, d - 0.1], [x, a, d + 0.7], [x - l, a, d + 0.7], [dim, lit, dim, dim]); Q4([x, a, d - 0.1], [x + l, a, d - 0.1], [x + l, a, d + 0.7], [x, a, d + 0.7], [lit, dim, dim, dim]); } if (D > 1) for (const e of [-0.8, 0.8]) box(M.room, x + e * half, (y + top) / 2, d, 0.012, top - y, 0.012, [0.03, 0.035, 0.035], { only: 'f' });
       const v = T - 0.2, s = l * 0.62, hot = g(1.5)[0], off = g(0.72)[0]; if (!j) { Q4([x - s, v - 0.34, d1 + 0.004], [x, v - 0.34, d1 + 0.004], [x, v, d1 + 0.004], [x - s, v, d1 + 0.004], [off, off, hot, off]); Q4([x, v - 0.34, d1 + 0.004], [x + s, v - 0.34, d1 + 0.004], [x + s, v, d1 + 0.004], [x, v, d1 + 0.004], [off, off, off, hot]); } }
     if (bare) return;
     for (let q = 0, N = Math.max(1, Math.round(w / 1.5)); q < N; q++) { if (N > 1 && r() < 0.2) continue; const x = L + w * (q + between(0.25, 0.75)) / N, hh = Math.min(top - B - 0.35, between(0.7, 1.3)), a = between(0.5, 0.9), c = jit(pick(['#7c8a86', '#8a7a62', '#5f7072', '#9aa09a']), 0.15).map((v, i) => v * glow[i] * k * 0.6); box(M.room, x, B + hh / 2, d1 + 0.2, Math.min(a, w * 0.6), hh, 0.36, c); if (D > 1) for (const e of [0.34, 0.67]) box(M.room, x, B + hh * e, d1 + 0.385, Math.min(a, w * 0.6), 0.02, 0.01, c.map((v) => v * 0.4), { only: 'f' }); // cupboard, and what is stacked on it
@@ -358,17 +358,18 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   // On foot: a whole storey behind glass from pier to pier, an office, a clinic, a dance school. A few in every street, so that the row has bands of cool light.
   function glazedFloor(len, y0, y1, st, wq) {
-    const use = pick(['office', 'office', 'clinic', 'dance']), e = 0.34, L = -len / 2 + e, R = len / 2 - e, B = y0 + (use === 'dance' ? 0.42 : 0.82), T = y1 - 0.34, z = -0.2, glow = pick([...COOL, [1, 0.7, 0.4], [1, 0.62, 0.3], [0.95, 0.78, 0.5]]), fr = st.sash.map((v) => v * 0.7), rooms = Math.max(1, Math.round((R - L) / 5.4)), rw = (R - L) / rooms;
+    const use = pick(['office', 'office', 'clinic', 'dance']), e = 0.34, L = -len / 2 + e, R = len / 2 - e, B = y0 + (use === 'dance' ? 0.42 : 0.82), T = y1 - 0.34, z = -0.2, AMBER = [[1, 0.6, 0.28], [1, 0.52, 0.2], [0.95, 0.68, 0.38]], house = r() < 0.5, fr = st.sash.map((v) => v * 0.7), rooms = Math.max(1, Math.round((R - L) / 5.4)), rw = (R - L) / rooms;
     wq(-len / 2, L, y0, y1); wq(R, len / 2, y0, y1); wq(L, R, y0, B); wq(L, R, T, y1); box(M.stone, 0, B - 0.04, 0.06, R - L + 0.1, 0.09, 0.22, st.trim, { ch: D > 1 ? 0.018 : 0 }); box(M.stone, 0, T + 0.05, 0.1, R - L + 0.2, 0.08, 0.32, st.trim, { back: true });
     const dk = st.tint.map((v) => v * 0.5); quad(M.stone, [L, B, z], [L, B, 0], [L, T, 0], [L, T, z], dk); quad(M.stone, [R, B, 0], [R, B, z], [R, T, z], [R, T, 0], dk); quad(M.stone, [L, T, 0], [R, T, 0], [R, T, z], [L, T, z], dk);
     for (let i = 0; i < rooms; i++) {
-      const a = L + rw * i + 0.05, b = a + rw - 0.1, on = i === 0 || r() < 0.7, k = between(0.2, 0.36), n = Math.max(2, Math.round(rw / 1.05)), pw = (b - a) / n; box(M.stone, a - 0.05, (B + T) / 2, z + 0.03, 0.16, T - B, 0.1, dk);
+      const a = L + rw * i + 0.05, b = a + rw - 0.1, on = i === 0 || r() < 0.62, glow = pick((r() < 0.72) === house ? AMBER : COOL), k = between(0.2, 0.34), n = Math.max(2, Math.round(rw / 1.05)), pw = (b - a) / n; box(M.stone, a - 0.05, (B + T) / 2, z + 0.03, 0.16, T - B, 0.1, dk);
       if (!on) { const s = [0.034, 0.054, 0.066], q = [0.016, 0.023, 0.028]; for (let j = 0; j < n; j++) { const v = between(0.7, 1.35); quad(M.room, [a + pw * j, B, z - 0.03], [a + pw * (j + 1), B, z - 0.03], [a + pw * (j + 1), T, z - 0.03], [a + pw * j, T, z - 0.03], null, { cols: [q, q, s, s].map((c) => c.map((x) => x * v)) }); } }
       else {
-        tubeRoom(a, b, B, T, z - 0.03, 2.7, glow, k, { rows: 2, bare: use === 'dance' }); if (use === 'dance') box(M.room, (a + b) / 2, B + 0.75, z - 2.62, (b - a) * 0.96, 0.05, 0.08, [0.1, 0.07, 0.04]); const pale = jit(pick(PALE), 0.1).map((v, q) => v * glow[q] * k);
-        if (use === 'office') for (let j = 0; j < n; j++) { const v = r(); if (v < 0.62) blind(a + pw * j + 0.03, a + pw * (j + 1) - 0.03, T - (T - B) * (v < 0.08 ? 1 : between(0.2, 0.6)), T, z - 0.05, pale); }
-        if (use === 'clinic') curtain(a, b, B, B + (T - B) * 0.42, z - 0.06, pale, null, 0.75);
-        if (use === 'dance') for (let j = 0; j <= n; j += 2) curtain(Math.max(a, a + pw * j - 0.3), Math.min(b, a + pw * j + 0.3), B, T, z - 0.06, pale, null, 0.8);
+        tubeRoom(a, b, B, T, z - 0.03, 2.7, glow, k, { bare: use === 'dance', soft: true }); if (use === 'dance') box(M.room, (a + b) / 2, B + 0.75, z - 2.62, (b - a) * 0.96, 0.05, 0.08, [0.1, 0.07, 0.04]); const pale = jit(pick(PALE), 0.1).map((v, q) => v * glow[q] * k * 0.8);
+        if (use === 'office') for (let j = 0, was = 0; j < n; j++) { const v = r(), drop = v < 0.2 ? 1 : v < 0.8 ? between(0.2, 0.65) : v < 0.9 ? was : 0; was = drop; if (drop) blind(a + pw * j + 0.03, a + pw * (j + 1) - 0.03, T - (T - B) * drop, T, z - 0.05, pale.map((e) => e * between(0.7, 1))); }
+        if (use === 'clinic') { const c = jit(pick(CLOTHS), 0.2).map((v, q) => (v * 0.7 + 0.12) * glow[q] * k * 1.1); for (let j = 0; j < n; j++) { const v = r(); if (v < 0.8) curtain(a + pw * j, a + pw * (j + (v < 0.12 ? 0.45 : 1)), B, v < 0.3 ? T : B + (T - B) * 0.42, z - 0.06, c, null, 0.75); } } // half curtains, some drawn right up
+        if (use === 'dance') for (let j = 0; j <= n; j += 2) curtain(Math.max(a, a + pw * j - 0.3), Math.min(b, a + pw * j + 0.3), B, T, z - 0.06, pale.map((v) => v * 0.8), null, 0.8);
+        if (use !== 'dance') for (let x = a + between(0.1, 0.5); x < b - 0.4;) { const w = between(0.18, 0.5), h = between(0.14, 0.5), dark = jit(pick(CLOTHS), 0.2).map((v, q) => v * glow[q] * k * 0.3 + 0.004); if (r() < 0.55) quad(M.room, [x, B, z - 0.12], [x + w, B, z - 0.12], [x + w, B + h, z - 0.12], [x, B + h, z - 0.12], dark); x += w + between(0.02, 0.7); } // files, boxes and pots on the sill, against the light
         for (let j = 0; j < (use === 'dance' ? 3 : 1); j++) if (r() < 0.8) person(a + (b - a) * between(0.12, 0.88), use === 'dance' ? y0 + 0.62 : B, z - between(0.4, 1.1), T - B, glow.map((v) => v * 0.05));
       }
       for (let j = 0; j <= n; j++) box(M.metal, a + pw * j, (B + T) / 2, z + 0.02, 0.05, T - B, 0.06, fr, { only: D > 1 ? undefined : 'f' });
