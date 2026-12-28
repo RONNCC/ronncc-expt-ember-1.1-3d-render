@@ -2,6 +2,9 @@
 // and the light of the stall bulbs is baked into the vertices, so a market with ~60 lamps needs no Light objects.
 // Local frames nest: kit.at(x, y, z, ry, fn) runs fn with everything it adds placed in that frame.
 
+import { WALKING } from './walking.js';
+import { COAT, coatMaps, coatOf, shadeGrid, wearCoat } from './place-coats.js';
+
 export const SW = 0.15; // pavement top, same as crossing.js
 
 export function rngFor(seed, name) {
@@ -20,7 +23,7 @@ const CJK = '"WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",s
 const hasDoc = () => typeof document !== 'undefined';
 
 export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS = 2048 } = {}) {
-  const rnd = rngFor(seed, name);
+  let source = rngFor(seed, name); const extra = rngFor(seed, `${name}.walk`), rnd = () => source();
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const buckets = new Map();   // `${region}|${mat}` -> { pos, nor, uv, col, bake, idx }
   const lights = [], halos = [], colliders = [], locals = [], steams = [], shade = [];
@@ -34,11 +37,13 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
 
   const bucket = (m) => { // everything opaque is one mesh per region; panels and glass are few, so one mesh each
     const k = m === 'sign' || m === 'glass' ? `all|${m}` : `${region}|solid`;
-    if (!buckets.has(k)) buckets.set(k, { pos: [], nor: [], uv: [], col: [], glow: [], rough: [], idx: [] });
+    if (!buckets.has(k)) buckets.set(k, { pos: [], nor: [], uv: [], col: [], glow: [], rough: [], idx: [], face: [], coat: [] });
     return buckets.get(k);
   };
   // color: hex, or (i, x, y, z) => hex for per-vertex colour. glow: self-light, a multiple of the colour.
-  function push(geo, color, matrix, { m = 'matte', glow = 0, vary = 0.08, uvRect } = {}) {
+  // shape, sx, sy, sz: what it is and how big, for the coat it wears when walking (place-coats.js)
+  const kinds = new Map(), R0 = 50; // round things have no edge along their girth: their face is moved far from both ends
+  function push(geo, color, matrix, { m = 'matte', glow = 0, vary = 0.08, uvRect, coat } = {}, shape = null, sx = 1, sy = 1, sz = 1) {
     const b = bucket(m), base = b.pos.length / 3, P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;
     m4.multiplyMatrices(frame, matrix); n3.getNormalMatrix(m4);
     const k = 1 + (rnd() - 0.5) * 2 * vary;
@@ -53,6 +58,19 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       if (uvRect) b.uv.push(uvRect[0] + (uvRect[2] - uvRect[0]) * u, uvRect[1] + (uvRect[3] - uvRect[1]) * w); else b.uv.push(u, w);
       b.col.push(c.r * k * dirt, c.g * k * dirt, c.b * k * dirt); b.glow.push(m === 'glow' ? -(glow || 1) : glow); b.rough.push(m === 'gloss' ? 0.3 : 0.88);
     }
+    if (WALKING && m !== 'sign' && m !== 'glass') {
+      let kind = m === 'glow' || !shape || glow > 0.3 ? 0 : coat ?? (typeof color === 'function' ? 0 : -1);
+      if (kind < 0) { const dims = [sx, sy, sz].sort((p, q) => q - p), id = `${color}${m}${shape}${dims[1] > 0.32}${dims[1] > 0.4}`; if (!kinds.has(id)) kinds.set(id, coatOf(THREE, color, m === 'gloss', shape, dims)); kind = kinds.get(id); }
+      const id = kind + 0.02 + 0.96 * ((b.pos.length * 0.618034 + color * 0.37) % 1 || 0), per = 2 * Math.PI * Math.max(sx, sz);
+      for (let i = 0; i < P.count; i++) {
+        let f = [0, 0, 1, 1];
+        if (shape === 'box') { const X = Math.abs(N.getX(i)) > 0.5, Y = Math.abs(N.getY(i)) > 0.5, [p, q, w, h] = X ? [P.getZ(i), P.getY(i), sz, sy] : Y ? [P.getX(i), P.getZ(i), sx, sz] : [P.getX(i), P.getY(i), sx, sy]; f = [(p + 0.5) * w, (q + 0.5) * h, w, h]; if (h > w || (kind === COAT.boards && Y === false)) f = [f[1], f[0], h, w]; }
+        else if (shape === 'cloth') f = [U.getX(i) * sx, U.getY(i) * sy, sx, sy];
+        else if (shape === 'round' && Math.abs(N.getY(i)) > 0.95) f = [P.getX(i) * sx + R0, P.getZ(i) * sz + R0, 2 * R0, 2 * R0];
+        else if (shape) f = [U.getY(i) * sy, U.getX(i) * per + R0, shape === 'ball' ? 1e3 : sy, 2 * R0 + per];
+        b.face.push(...f); b.coat.push(id);
+      }
+    }
     const I = geo.index;
     if (I) for (let i = 0; i < I.count; i++) b.idx.push(base + I.getX(i)); else for (let i = 0; i < P.count; i++) b.idx.push(base + i);
   }
@@ -65,6 +83,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     pick: (list) => list[Math.floor(rnd() * list.length)],
     jit: (a) => (rnd() - 0.5) * 2 * a,
     region(r) { region = r; },
+    apart(fn) { const was = source; source = extra; fn(); source = was; }, // things only a walker sees: they draw their own chances, so the rest of the street stays as it is
     at(x, y, z, ry, fn) {
       const f0 = frame, y0 = yaw;
       frame = f0.clone().multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); yaw += ry;
@@ -72,19 +91,19 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     },
     world(x, y, z) { return V(x, y, z).applyMatrix4(frame); },
     box(color, x, y, z, sx, sy, sz, q = {}) {
-      const g = q.fine === 0 ? [1, 1, 1] : [segs(sx, 0.7, 8), segs(sy, 0.7, 4), segs(sz, 0.7, 8)]; // baked light needs vertices on long faces
-      push(tpl(`b${g}`, () => new THREE.BoxGeometry(1, 1, 1, ...g)), color, place(x, y, z, sx, sy, sz, q), q);
+      const e = frame.elements, FINE = WALKING && (e[14] > 74 || e[14] < 0) ? 0.55 : 0.7, g = q.fine === 0 ? [1, 1, 1] : WALKING ? [segs(sx, FINE, 12), segs(sy, FINE, 6), segs(sz, FINE, 12)] : [segs(sx, 0.7, 8), segs(sy, 0.7, 4), segs(sz, 0.7, 8)]; // baked light needs vertices on long faces
+      push(tpl(`b${g}`, () => new THREE.BoxGeometry(1, 1, 1, ...g)), color, place(x, y, z, sx, sy, sz, q), q, 'box', sx, sy, sz);
     },
     cyl(color, x, y, z, rt, rb, h, q = {}) {
-      const seg = q.seg ?? (Math.max(rt, rb) < 0.09 ? 7 : 9), r = Math.max(rt, rb), hs = segs(h, 0.8, 4), open = !!q.open, base = !!(q.base || q.rx || q.rz); // an upright one never shows its underside
-      push(tpl(`c${seg},${hs},${(rt / r).toFixed(3)},${(rb / r).toFixed(3)},${open},${base}`, () => { const g = new THREE.CylinderGeometry(rt / r, rb / r, 1, seg, hs, open); if (!open && !base) g.setIndex([...g.index.array].slice(0, -seg * 3)); return g; }), color, place(x, y, z, r, h, r, q), q);
+      const seg = q.seg ?? (WALKING ? (Math.max(rt, rb) < 0.05 ? 7 : 12) : Math.max(rt, rb) < 0.09 ? 7 : 9), r = Math.max(rt, rb), hs = segs(h, 0.8, 4), open = !!q.open, base = !!(q.base || q.rx || q.rz); // an upright one never shows its underside
+      push(tpl(`c${seg},${hs},${(rt / r).toFixed(3)},${(rb / r).toFixed(3)},${open},${base}`, () => { const g = new THREE.CylinderGeometry(rt / r, rb / r, 1, seg, hs, open); if (!open && !base) g.setIndex([...g.index.array].slice(0, -seg * 3)); return g; }), color, place(x, y, z, r, h, r, q), q, 'round', r, h, r);
     },
     ball(color, x, y, z, rx, ry = rx, rz = rx, q = {}) {
       const s = q.seg ?? (Math.max(rx, ry, rz) < 0.1 ? 6 : 8);
-      push(tpl(`s${s}`, () => new THREE.SphereGeometry(1, s, Math.max(4, Math.round(s * 0.7)))), color, place(x, y, z, rx, ry, rz, q), q);
+      push(tpl(`s${s}`, () => new THREE.SphereGeometry(1, s, Math.max(4, Math.round(s * 0.7)))), color, place(x, y, z, rx, ry, rz, q), q, 'ball', rx, Math.PI * ry, rz);
     },
     lathe(color, x, y, z, profile, q = {}) {
-      push(tpl(`l${JSON.stringify(profile)}${q.seg ?? 12}`, () => new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), q.seg ?? 12)), color, place(x, y, z, q.s ?? 1, q.s ?? 1, q.s ?? 1, q), q);
+      push(tpl(`l${JSON.stringify(profile)}${q.seg ?? 12}`, () => new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), q.seg ?? 12)), color, place(x, y, z, q.s ?? 1, q.s ?? 1, q.s ?? 1, q), q, 'turned', 0.15, 0.6, 0.15);
     },
     ring(color, x, y, z, r, tube, q = {}) {
       const s = q.seg ?? 14;
@@ -94,7 +113,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       const p = V(...a), d = V(...b).sub(p), len = d.length();
       const s = q.seg ?? 5, g = tpl(`r${s}`, () => new THREE.CylinderGeometry(1, 1, 1, s, 1, true));
       const quat = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
-      push(g, color, new THREE.Matrix4().compose(p.addScaledVector(d, 0.5), quat, V(r, len, r)), q);
+      push(g, color, new THREE.Matrix4().compose(p.addScaledVector(d, 0.5), quat, V(r, len, r)), q, 'rod', r, len, r);
     },
     // Any geometry; color: hex, null for the colours it carries itself, or a function as in push()
     mesh(geo, color, q = {}, matrix = new THREE.Matrix4()) {
@@ -111,9 +130,9 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       } else for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       const band = q.stripe ? (i) => (Math.floor(i / ((nv + 1) * 2)) % 2 ? q.stripe : color) : color;
-      const id = new THREE.Matrix4();
-      g.setIndex(idx); g.computeVertexNormals(); push(g, band, id, q);
-      g.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); push(g, band, id, q);
+      const id = new THREE.Matrix4(), run = (f) => { let l = 0, a = f(0); for (let i = 1; i <= 6; i++) { const b = f(i / 6); l += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); a = b; } return l; }, L = [run((t) => fn(t, 0.5)), run((t) => fn(0.5, t)), 1];
+      g.setIndex(idx); g.computeVertexNormals(); push(g, band, id, { coat: COAT.cloth, ...q }, 'cloth', ...L);
+      g.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); push(g, band, id, { coat: COAT.cloth, ...q }, 'cloth', ...L);
     },
     // ---------- light ----------
     light(x, y, z, { color = 0xffb868, i = 1, r = 5.5 } = {}) {
@@ -155,6 +174,17 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     irradiance, finish,
   };
 
+  // the same, with the shade of the solids and the mean direction the light comes from (its length: how much the lamps agree)
+  function lampsAt(px, py, pz, nx, ny, nz, near, grid) {
+    let r = 0, g = 0, b = 0, ax = 0, ay = 0, az = 0, sum = 0, fr = 0, fg = 0, fb = 0; const down = 0.09 + 0.07 * Math.max(0, -ny) + 0.05 * (1 - Math.abs(ny)); // what floor and walls throw back
+    for (const l of near) {
+      const dx = l.p.x - px, dy = l.p.y - py, dz = l.p.z - pz, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.r * l.r) continue;
+      const d = Math.sqrt(d2) + 1e-4, nl = ((nx * dx + ny * dy + nz * dz) / d + 0.25) / 1.25, w = 1 - (d / l.r) ** 4, far = down * w * w / (0.8 + d2); fr += l.c[0] * far; fg += l.c[1] * far * 0.86; fb += l.c[2] * far * 0.72; if (nl <= 0) continue; let a = nl * w * w / (0.22 + d2); if (grid && a * l.c[0] > 0.012) a *= grid.lit(px, py, pz, nx, ny, nz, l.p.x, l.p.y, l.p.z);
+      r += l.c[0] * a; g += l.c[1] * a; b += l.c[2] * a; const q = a * (l.c[0] + l.c[1]); ax += dx / d * q; ay += dy / d * q; az += dz / d * q; sum += q;
+    }
+    return sum > 0 ? [r + fr, g + fg, b + fb, ax / sum, ay / sum, az / sum] : [fr, fg, fb, 0, 0, 0];
+  }
+
   const cells = new Map(), shelf = { x: 0, y: 0, h: 0 };
 
   function irradiance(px, py, pz, nx, ny, nz, wrap = 0.25, near = lights) {
@@ -171,12 +201,13 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
   }
 
   // grounds: [x0, x1, z0, z1] pavement rectangles that catch the baked light; dim(x, z) -> 0..1 for shade under tables.
-  function finish(group, { grounds = [], exposure = 1.7, reflectY } = {}) {
+  function finish(group, { grounds = [], exposure = 1.7, solids = [], within, cell = 0.08 } = {}) {
     // lights binned in 6 m columns along x: each vertex only looks at the lamps near it
     const bins = new Map();
     lights.forEach((l) => { for (let k = Math.floor((l.p.x - l.r) / 6); k <= Math.floor((l.p.x + l.r) / 6); k++) { if (!bins.has(k)) bins.set(k, []); bins.get(k).push(l); } });
     const near = (x) => bins.get(Math.floor(x / 6)) ?? [];
 
+    const grid = WALKING ? shadeGrid([...[...buckets].filter(([k]) => k.endsWith('solid')).map(([, b]) => [b.pos, b.idx]), ...solids], cell, ...(within ?? [])) : null, maps = WALKING ? coatMaps(THREE) : null;
     let atlas = null;
     if (hasDoc() && cells.size) {
       const cv = document.createElement('canvas'); cv.width = cv.height = ATLAS;
@@ -195,10 +226,11 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       m.onBeforeCompile = (s) => {
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bake;\nvarying vec3 vBake;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBake = bake;');
         if (rough) { s.vertexShader = s.vertexShader.replace('attribute vec3 bake;', 'attribute vec3 bake;\nattribute float rough;\nvarying float vRough;').replace('vBake = bake;', 'vBake = bake;\nvRough = rough;'); }
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vBake;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;').replace('#include <emissivemap_fragment>', maps && rough ? '#include <emissivemap_fragment>' : '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vBake;');
         if (rough) s.fragmentShader = s.fragmentShader.replace('varying vec3 vBake;', 'varying vec3 vBake;\nvarying float vRough;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vRough;');
+        if (maps && rough) wearCoat(s, maps, 'vBake');
       };
-      m.customProgramCacheKey = () => `baked-lamps${rough ? '-rough' : ''}`;
+      m.customProgramCacheKey = () => `baked-lamps${rough ? '-rough' : ''}${maps && rough ? '-coat' : ''}`;
       return m;
     };
     const mats = {
@@ -208,10 +240,14 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     };
     let tris = 0;
     for (const [key, b] of buckets) {
-      const mat = key.split('|')[1], n = b.pos.length / 3, bake = new Float32Array(n * 3), col = new Float32Array(b.col);
+      const mat = key.split('|')[1], n = b.pos.length / 3, bake = new Float32Array(n * 3), col = new Float32Array(b.col), dir = grid && mat === 'solid' ? new Float32Array(n * 3) : null;
       for (let i = 0; i < n; i++) {
         const g = b.glow[i];
         if (g < 0) { bake.fill(-g, i * 3, i * 3 + 3); continue; } // a lamp: light of its own only
+        if (dir) {
+          const at = [b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2], b.nor[i * 3], b.nor[i * 3 + 1], b.nor[i * 3 + 2]], e = lampsAt(...at, near(at[0]), grid), k = 0.28 + 0.72 * Math.min(1, grid.open(...at) * 1.12);
+          for (let q = 0; q < 3; q++) { bake[i * 3 + q] = e[q] * exposure + g; dir[i * 3 + q] = e[3 + q]; if (g < 0.5) col[i * 3 + q] *= k; } continue;
+        }
         const e = irradiance(b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2], b.nor[i * 3], b.nor[i * 3 + 1], b.nor[i * 3 + 2], 0.25, near(b.pos[i * 3]));
         for (let k = 0; k < 3; k++) bake[i * 3 + k] = e[k] * exposure + g;
       }
@@ -219,6 +255,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       if (mat === 'solid') geo.setAttribute('rough', new THREE.Float32BufferAttribute(b.rough, 1));
+      if (dir) { geo.setAttribute('lampDir', new THREE.BufferAttribute(dir, 3)); geo.setAttribute('face', new THREE.Float32BufferAttribute(b.face, 4)); geo.setAttribute('coat', new THREE.Float32BufferAttribute(b.coat, 1)); }
       if (mat === 'sign') geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       if (mat !== 'glass') geo.setAttribute('bake', new THREE.BufferAttribute(bake, 3));
       geo.setIndex(b.idx); tris += b.idx.length / 3;
@@ -283,7 +320,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     }
     // how much lamp light falls on each person, for whoever draws them (locals.js may use or ignore it)
     for (const l of locals) l.warm = irradiance(l.pos[0], l.pos[1] + 1.2, l.pos[2], null, 0, 0, 0, near(l.pos[0])).map((e) => +(e * exposure).toFixed(3));
-    return { update, tris, lamps: lights.length };
+    return { update, tris, lamps: lights.length, grid, lampsAt: (...a) => lampsAt(...a, near(a[0]), grid) };
   }
   return K;
 }
