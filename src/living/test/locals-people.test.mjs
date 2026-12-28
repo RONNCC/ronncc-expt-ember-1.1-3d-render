@@ -42,3 +42,19 @@ test('hands and feet of the figures are where the pose wants them, in every act'
   if (process.env.SHOW) for (const [k, o] of Object.entries(worst)) console.log(k.padEnd(22), Object.entries(o).map(([n, v]) => `${n} ${n === 'lean' ? v.toFixed(2) : (v * 1000).toFixed(0)}`).join('  '));
   for (const [k, o] of Object.entries(worst)) { assert.ok(o.w < (k.startsWith('eat') ? 0.025 : 0.02), `${k}: hand ${o.w.toFixed(3)} m off`); assert.ok(o.a < 0.02, `${k}: foot ${o.a.toFixed(3)} m off`); assert.ok(o.hip < 0.035, `${k}: hips ${o.hip.toFixed(3)} m off`); }
 });
+
+test('the nearest people in view have a figure, never more than the pool, and nobody nearby changes bodies while one walks past', () => {
+  const crowd = Array.from({ length: 60 }, (_, i) => ({ pos: [(i % 12) * 2.5 - 14, 0.15, -Math.floor(i / 12) * 5], yaw: i, act: 'stand' }));
+  const l = createLocals(THREE, crowd), f = createLocalPeople(pack, { max: 12 }); l.useFigures(f);
+  const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 500); let before = null, flips = 0;
+  for (let i = 0; i < 240; i++) {
+    cam.position.set(-10 + i * 0.05, 1.65, 6); cam.lookAt(-10 + i * 0.05, 1.4, -10); l.update(i / 30, cam);
+    const on = new Set(f.group.children.filter((g) => g.visible).map((g) => g.name));
+    assert.ok(on.size > 0 && on.size <= 12, `${on.size}`);
+    if (before) for (const g of f.group.children) if (before.has(g.name) && !on.has(g.name)) { // lost its figure: far away, or out of the picture
+      const v = g.position.clone(); v.y = 1; const d = v.distanceTo(cam.position); v.project(cam); if (d < 9 && Math.abs(v.x) < 0.95) flips++;
+    }
+    before = on;
+  }
+  assert.equal(flips, 0);
+});
