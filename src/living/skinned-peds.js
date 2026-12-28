@@ -97,7 +97,8 @@ function blobMesh(count) {
 
 export async function createSkinnedPeds(reader, { url = './assets/people.glb', district = null } = {}) {
   const pack = await loadPeople(url);
-  const ids = reader.ids.filter((id) => reader.tape.meta.actors[id]?.kind === 'ped');
+  const meta = reader.tape?.meta ?? reader.meta; // a tape, or the live world (sim/live.js)
+  const ids = (reader.ids ?? meta.ids).filter((id) => meta.actors[id]?.kind === 'ped');
   const n = Math.max(ids.length, 1);
   const group = new THREE.Group();
   group.name = 'skinned_peds';
