@@ -13,11 +13,11 @@
 export const BEAD = 8; // numbers per bead: x, y, radius, run above it, slide length, period (s), phase, wetness it needs
 export const BAND = 5; // numbers per film patch: x, y, half length, half height, amount
 export const STRAND = 6; // numbers per thread of film: psi, x, half length, half width, amount, slope against its neighbours
-export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: [{p, e}], see weather.js
+export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: glassLamps()
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[0.02, 1], [Math.PI + 0.05, 1], [Math.PI - 0.13, 0.7], [Math.PI + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [Math.PI + 0.95, 0.35], [-0.9, 0.25]];
-const VEIL = [0.012, 0.03, 0.032]; // share the veil passes on; old window glass is green
-const LAMPS = 6, POST = 8; // lamps that get rays; how much light makes a lamp of an emitter
+const VEIL = [0.014, 0.036, 0.038]; // share the veil passes on; old window glass is green
+const LAMPS = 6; // lamps that get rays
 
 const rng = (seed) => () => { // mulberry32
   seed = (seed + 0x6d2b79f5) | 0;
@@ -30,10 +30,10 @@ const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // density: beads per square metre. Most are one to two millimetres; a few are big enough to hang and slide. The runs feed
 // the lower part of the pane, and the wind the stretches it can reach.
-export function beadSpec(seed, w, h, density = 130) {
+export function beadSpec(seed, w, h, density = 170) {
   const r = rng(seed), out = [];
   for (let i = Math.round(w * h * density); i > 0; i--) {
-    const big = r(), rad = 0.0009 + 0.0021 * big ** 2.5, slides = big > 0.9, hangs = big > 0.45 && r() < 0.6;
+    const big = r(), rad = 0.0012 + 0.0022 * big ** 2.5, slides = big > 0.9, hangs = big > 0.45 && r() < 0.6;
     const x = (r() - 0.5) * (w - 0.02), y = (r() ** 1.5 - 0.5) * (h - 0.02), need = 0.5 + 0.5 * Math.sin(2.6 * x + seed);
     if (r() < 0.55 * need) continue;
     const row = [x, y, rad, hangs ? 0.005 + 0.03 * r() ** 3 : 0,
@@ -54,7 +54,7 @@ export function beadAt(b, i, t, lean = 0) {
 
 export function bandSpec(seed, w, h) {
   const r = rng(seed ^ 0x51ed), out = [];
-  for (let i = Math.ceil(w * h * 7); i > 0; i--) out.push(...[(r() - 0.5) * w, (r() - 0.5) * h, 0.22 + 0.4 * r(), 0.014 + 0.034 * r() ** 2, 0.35 + 0.65 * r()].map(r4));
+  for (let i = Math.ceil(w * h * 6); i > 0; i--) out.push(...[(r() - 0.5) * w, (r() - 0.5) * h, 0.22 + 0.4 * r(), 0.011 + 0.022 * r() ** 2, 0.35 + 0.65 * r()].map(r4));
   return out;
 }
 // Lines of equal psi (m) are the lines along which the film smears light; fanAt is their direction, radians from the x axis.
@@ -107,7 +107,7 @@ const COMMON = `
 uniform sampler2D tScene; uniform vec2 uRes; uniform float uLinear;
 vec3 dec(vec3 c) { return uLinear > 0.5 ? c : c * c * (1.0 + 2.0 * c * c * c * c); } // undo the display curve, roughly
 vec3 enc(vec3 c) { return uLinear > 0.5 ? c : min(vec3(1.0), sqrt(c / (1.0 + 0.6 * c))); }
-vec3 deep(vec3 c) { float m = max(max(c.r, c.g), max(c.b, 1e-4)); c /= m; return m * c * sqrt(c); } // a sign's own colour: the frame shows it burnt towards white
+vec3 deep(vec3 c) { float m = max(max(c.r, c.g), max(c.b, 1e-4)); c -= 0.88 * min(c.r, min(c.g, c.b)); return c * m / max(max(c.r, c.g), max(c.b, 1e-4)); } // a sign's own colour: the frame shows it burnt towards white
 vec2 toUv(vec4 c) { return c.xy / c.w * 0.5 + 0.5; }`;
 // clip position is linear in the pane plane, so a fragment can project any other point of the pane, i.e. any other ray
 const VARY = 'varying vec4 vClip; varying vec2 vP; varying float vD; flat varying vec4 vCx; flat varying vec4 vCy;';
@@ -129,14 +129,14 @@ void main() {
   vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), 0.5 * film).rgb);
   float veil = (1.0 - smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet; // veilAt
   if (veil > 0.0) col += veil * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb));
-  float fan = 0.22 * max(0.0, film - 0.03) + 1.6 * thread;
+  float fan = 0.3 * max(0.0, film - 0.03) + 1.4 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
     vec2 d = normalize(vec2(1.0 - 0.2 * cos(c1) + 0.036 * cos(c2), k + 0.068 * cos(c1) + 0.0516 * cos(c2))); // fanAt
     vec4 along = (d.x * vCx + d.y * vCy) * vD;
     float px = length(toUv(vClip + along * 0.01) * uRes - uv * uRes) * 100.0, s = 0.02; // pixels per radian
     vec3 glare = vec3(0.0);
     for (int i = 0; i < 7; i++) {
-      float w = s * (1.4 * exp(-s / 0.07) + 0.42 * exp(-s / 0.25)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
+      float w = s * (1.4 * exp(-s / 0.07) + 0.3 * exp(-s / 0.2)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
       for (float g = -1.0; g < 2.0; g += 2.0) {
         vec2 q = toUv(vClip + along * (s * g));
         vec2 in2 = smoothstep(vec2(0.0), vec2(0.06), q) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - q);
@@ -191,12 +191,28 @@ void main() {
   vec2 uv = toUv(vClip - (lens.x * vCx + lens.y * vCy) * k * vD);
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
-  vec3 c = dec(textureLod(tScene, uv, lod).rgb) * 1.5 * (1.0 - 0.7 * smoothstep(0.75, 1.0, rho < 1.0 ? rho : 0.0));
+  vec3 c = dec(textureLod(tScene, uv, lod).rgb) * 2.2 * (1.0 - 0.7 * smoothstep(0.75, 1.0, rho < 1.0 ? rho : 0.0));
   gl_FragColor = vec4(enc(c), vFade * (rho < 1.0 ? 1.0 : 0.8 * (1.0 - up)));
 }`;
 
-// The strongest lamps from here: [distance squared, lamp]
-export const lampsFor = (list, eye) => list.filter((l) => l.p[1] > 3 && l.e[0] + l.e[1] + l.e[2] > POST).map((l) => [(l.p[0] - eye.x) ** 2 + (l.p[1] - eye.y) ** 2 + (l.p[2] - eye.z) ** 2, l]).sort((a, b) => a[0] - b[0]).slice(0, LAMPS);
+// The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and
+// every glowing thing under 0.35 m. e is on the scale of a street lamp, about 16.
+export function glassLamps(THREE, root, poles = []) {
+  const out = poles.map((p) => ({ p, e: [16, 11.5, 6.5] })), at = new THREE.Vector3(), size = new THREE.Vector3();
+  root?.updateMatrixWorld(true);
+  root?.traverseVisible((o) => {
+    const m = o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && o.material;
+    if (!m || m.transparent || m.map || m.emissiveMap) return;
+    const c = m.isMeshBasicMaterial ? m.color : m.emissive, k = m.isMeshBasicMaterial ? 1 : m.emissiveIntensity;
+    if (!c || Math.max(c.r, c.g, c.b) * k < 1.5) return; // brighter than any painted sign
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const s = o.geometry.boundingSphere, r = s.radius * o.getWorldScale(size).x, e = c.toArray().map((v) => +(v * k * Math.PI * r * r * 100).toFixed(2));
+    if (r < 0.35 && Math.max(...e) > 4) out.push({ p: at.copy(s.center).applyMatrix4(o.matrixWorld).toArray().map((v) => +v.toFixed(2)), e: e.map((v) => Math.min(v, 20)) });
+  });
+  return out;
+}
+// The lamps that matter most from here: [distance squared, lamp]
+export const lampsFor = (list, eye) => list.map((l) => [(l.p[0] - eye.x) ** 2 + (l.p[1] - eye.y) ** 2 + (l.p[2] - eye.z) ** 2, l]).sort((a, b) => a[0] - b[0]).slice(0, LAMPS);
 const rayGain = (d2) => 6 / (d2 + 60);
 
 let screen = null; // copy of the frame, shared by all panes
@@ -221,7 +237,7 @@ function grab(THREE, renderer, u) {
 
 // Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls
 // towards +x, which is right when the vehicle drives towards +x).
-export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 130, front = false }) {
+export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 170, front = false }) {
   const g = new THREE.Group(); g.name = 'wetGlass';
   const beads = beadSpec(seed, w, h, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
   g.userData.wetGlass = { w, h, lean, beads, bands, strands };

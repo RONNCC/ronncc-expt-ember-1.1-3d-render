@@ -21,12 +21,12 @@ import rain
 BEAD, BAND = 8, 5
 STRAND = 6
 RAYS = np.array([[0.02, 1], [math.pi + 0.05, 1], [math.pi - 0.13, 0.7], [math.pi + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [math.pi + 0.95, 0.35], [-0.9, 0.25]])
-LAMPS, POST, RAY = 6, 8, (0.17, 0.0024)  # length and half width of the longest ray, radians
+LAMPS, RAY = 6, (0.17, 0.0024)  # length and half width of the longest ray, radians
 WATER = 1.33
 LENS = 0.42  # bend at the rim of a bead, radians per unit of the profile
 SCATTER = 0.18  # share of the light that thick film throws into its fan
-SMOOTH, THREAD = 0.22, 1.6  # of that, by the patches as a whole and by their threads
-VEIL = (0.012, 0.03, 0.032)  # share of the light on the pane that the condensation passes on; old window glass is green
+SMOOTH, THREAD = 0.3, 1.4  # of that, by the patches as a whole and by their threads
+VEIL = (0.014, 0.036, 0.038)  # share of the light on the pane that the condensation passes on; old window glass is green
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
 SPREAD, NARROW = 0.55, 0.014  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
@@ -191,8 +191,8 @@ def bead_material():
     prof = N.m("MULTIPLY", N.m("ADD", 1.0, N.m("MULTIPLY", 0.6, N.m("MULTIPLY", rho, rho))), -LENS)
     bx = N.new("Mix", drop, None, N.m("MULTIPLY", N.m("DIVIDE", x, half), -0.9 * LENS), N.m("MULTIPLY", x, prof))
     by = N.m("MULTIPLY", N.m("MULTIPLY", y, prof), drop)
-    rim = N.new("MapRange", rho, 0.75, 1.0, 1.5, 0.45)  # steep water reflects instead of passing the light on
-    pass_ = N.new("Mix", drop, None, 1.35, rim)
+    rim = N.new("MapRange", rho, 0.75, 1.0, 2.2, 0.6)  # steep water reflects instead of passing the light on
+    pass_ = N.new("Mix", drop, None, 2.0, rim)
     tr = N.new("BsdfTransparent")
     return N.surface(N.new("MixShader", N.m("MAXIMUM", drop, run), tr, N.bent(bx, by, N.new("CombineColor", pass_, pass_, pass_))))
 
@@ -365,7 +365,8 @@ class Lights:
         two = any(s.material and not s.material.use_backface_culling for s in ob.material_slots)
         area = smp[3] * abs(np.linalg.det(m[:3, :3])) ** (2 / 3)
         top = smp[2].max(1, keepdims=True)
-        deep = top * (smp[2] / (top + 1e-9)) ** 1.5  # a sign's own colour: the picture shows it burnt towards white
+        deep = smp[2] - 0.88 * smp[2].min(1, keepdims=True)  # a sign's own colour: the picture shows it burnt towards white
+        deep *= top / (deep.max(1, keepdims=True) + 1e-9)
         return np.concatenate([smp[0] @ m[:3, :3].T + m[:3, 3], n, deep * area[:, None], np.full((len(n), 1), float(two))], 1).astype(np.float32), box
 
     def at(self, dg, eye):
@@ -467,7 +468,7 @@ def draw_beads(ob, rows, lean, side):
 
 def fade(a):
     """How the fan dies out with the angle from its light: most of it close by, a faint rest far out"""
-    return 0.7 * np.exp(-a / 0.07) + 0.21 * np.exp(-a / 0.25)
+    return 0.7 * np.exp(-a / 0.07) + 0.15 * np.exp(-a / 0.2)
 
 
 def glare(P, fan, eye, S, col):
@@ -593,11 +594,10 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
 def setup(scene, cfg):
     panes = []
     mats = None
-    street = cfg["rain"].get("splash") or {}
-    lamps = np.array(street.get("lamps") or [], float).reshape(-1, 6)
-    lamps = lamps[(lamps[:, 1] > 3) & (lamps[:, 3:].sum(1) > POST)]
+    film = cfg.get("rain") or {}
+    lamps = np.array((film.get("glass") or {}).get("lamps") or [], float).reshape(-1, 6)
     lamps = np.concatenate([lamps[:, [0]], -lamps[:, [2]], lamps[:, [1]], lamps[:, 3:]], 1)
-    sky = np.array(street.get("ambient") or [0.32, 0.36, 0.37], float)
+    sky = np.array((film.get("splash") or {}).get("ambient") or [0.32, 0.36, 0.37], float)
     for em in [o for o in bpy.data.objects if o.get("wetGlass")]:
         g = em["wetGlass"].to_dict()
         mats = mats or (bead_material(), ray_material())
