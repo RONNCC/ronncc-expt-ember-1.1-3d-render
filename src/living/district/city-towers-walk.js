@@ -64,5 +64,5 @@ export function fineTowers(THREE, group, F, { seed }) {
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'city.towers.walk';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'harbour.city.towers'; mesh.matrixAutoUpdate = false; mesh.userData.moving = true; mesh.userData.near = near; mesh.onBeforeRender = (r, sc, cam) => g.setDrawRange(0, cam.position.y > 12 ? Infinity : -cam.matrixWorld.elements[10] > 0.8 ? 0 : near); /* the back of the hills only for those who fly, nothing for a walker who looks south */ group.add(mesh); return mesh; // walk-merge.js cuts it up itself
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'harbour.city.towers'; mesh.matrixAutoUpdate = false; mesh.userData.moving = true; mesh.onBeforeRender = (r, sc, cam) => g.setDrawRange(0, cam.position.y > 12 ? Infinity : -cam.matrixWorld.elements[10] > 0.8 ? 0 : near); /* the back of the hills only for those who fly, nothing for a walker who looks south */ group.add(mesh); return mesh; // moving: walk-merge.js leaves it whole
 }

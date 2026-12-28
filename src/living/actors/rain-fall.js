@@ -140,10 +140,10 @@ void main() {
 // (a halo that grows with distance suits the film's long views; a walker looks along rows of lamps, where it would swallow the street)
 const HALO_R = WALKING ? [1.5, 0.018] : FALL.haloR;
 const HALO_VS = `
-attribute vec3 iA; attribute vec3 iB; attribute vec3 iE; uniform float uRain; varying vec2 vP; varying vec3 vCol; varying float vH;${WALKING ? ' varying float vLamp, vBig;' : ''}
+attribute vec3 iA; attribute vec3 iB; attribute vec3 iE; uniform float uRain; varying vec2 vP; varying vec3 vCol; varying float vH;${WALKING ? ' varying float vLamp;' : ''}
 void main() {
 	vec3 to = ( iA + iB ) * 0.5 - cameraPosition; float d = length( to );
-	float R = ${HALO_R[0].toFixed(2)} + ${HALO_R[1].toFixed(3)} * d;${WALKING ? ` float up = ${SHRINK}; vBig = step( 3.5, abs( iB.y - iA.y ) ); R = mix( R, 3.0 + 0.045 * d, vBig ) * up; // vBig: a sign three storeys tall` : ''}
+	float R = ${HALO_R[0].toFixed(2)} + ${HALO_R[1].toFixed(3)} * d;${WALKING ? ` float up = ${SHRINK}; R *= up;` : ''}
 	vec3 e = to / d, ax = ( iB - iA ) * 0.5; ax -= e * dot( ax, e ); // the rod as the eye sees it
 	float h = length( ax ); ax = h > 0.05 ? ax / h : normalize( cross( e, vec3( 0.3, 0.1, 0.9 ) ) );
 	vH = max( h / R, 0.02 ); vP = position.xy * vec2( 1.0, 1.0 + vH );
@@ -154,9 +154,9 @@ void main() {
 	gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + ( to + ( cross( ax, e ) * vP.x + ax * vP.y ) * R ) * ${WALKING ? `mix( ${FALL.haloPull.toFixed(2)}, 1.0, smoothstep( 3.5, 6.0, cameraPosition.y ) )` : FALL.haloPull.toFixed(2)}, 1.0 );
 }`;
 const HALO_FS = `
-varying vec2 vP; varying vec3 vCol; varying float vH;${WALKING ? ' varying float vLamp, vBig;' : ''}
+varying vec2 vP; varying vec3 vCol; varying float vH;${WALKING ? ' varying float vLamp;' : ''}
 void main() { // light scattered by the air just round the rod: 1 / distance^2 from each piece of it, let down to 0 at the rim
-	float o = max( abs( vP.y ) - vH, 0.0 ), w = max( 0.0, 1.0 - vP.x * vP.x - o * o ), r = sqrt( vP.x * vP.x + ${WALKING ? `mix( mix( ${(FALL.haloCore ** 2).toFixed(5)}, 0.10, vBig ), 0.00250, vLamp )` : (FALL.haloCore ** 2).toFixed(5)} );
+	float o = max( abs( vP.y ) - vH, 0.0 ), w = max( 0.0, 1.0 - vP.x * vP.x - o * o ), r = sqrt( vP.x * vP.x + ${WALKING ? `mix( ${(FALL.haloCore ** 2).toFixed(5)}, 0.00250, vLamp )` : (FALL.haloCore ** 2).toFixed(5)} );
 	${WALKING ? 'vec3 col = mix( vCol, vCol.r * vec3( 1.0, 0.92, 0.78 ), vLamp * exp( - 38.0 * ( vP.x * vP.x + vP.y * vP.y ) ) ); // near white at the globe, amber where the air is lit thinly\n\tcol *= mix( 1.0, exp( - 26.0 * ( vP.x * vP.x + vP.y * vP.y ) ), vLamp ); // a street lamp has only its core here: the wide glow is added by streetlights.js, this one is laid over what is behind it and would end in a ring' : ''}
 	gl_FragColor = vec4( ${WALKING ? 'col' : 'vCol'} * w * w * ( atan( ( vP.y + vH ) / r ) - atan( ( vP.y - vH ) / r ) ) / ( 2.0 * vH * r ), 1.0 );
 	#include <tonemapping_fragment>
@@ -204,7 +204,7 @@ void main() {
 }`;
 
 // lamps: [{p, n: facing, e}], everything that shines on the street (rain-splash.js list); near: its uniforms, the ones that matter here
-export function createFall(THREE, { seed, gusts, cover, lamps: all, near, district = null }) {
+export function createFall(THREE, { seed, gusts, cover, lamps: all, near }) {
   const lamps = all.filter((l) => !l.r); // no halo or cone for the overhead signs: their boxes glow themselves
   const group = new THREE.Group(); group.name = 'rain.fall';
   const quad = () => {
@@ -244,8 +244,6 @@ export function createFall(THREE, { seed, gusts, cover, lamps: all, near, distri
   let seen = '';
   const posts = lamps.filter((l) => l.p[1] > 4 && l.n && l.n[1] < -0.9 && l.e[0] + l.e[1] + l.e[2] > 8);
   const rods = glowRods(WALKING ? lamps.filter((l) => !l.bare) : lamps).map((r) => ({ r, p: [0, 1, 2].map((k) => (r[k] + r[k + 3]) / 2), w: r[6] + r[7] + r[8] }));
-  // on foot the few very large signs (district/facade-signs.js) colour the wet air a good way round them
-  if (WALKING) district?.group?.traverse((o) => { for (const l of o.userData.panels ?? []) if (l.air) rods.push({ r: l.air, p: l.p, w: 60 }); });
   return {
     group, drops, halos, cones, sheets, rods, uniforms: U,
     apply(stateMap, t, cam, [rain, , wx, wz], c) {

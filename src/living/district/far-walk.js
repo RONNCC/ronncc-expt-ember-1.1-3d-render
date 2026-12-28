@@ -5,7 +5,7 @@
 import { fbm } from './sky.js';
 import { rng32 } from './city.js';
 import { MIST } from '../mist.js';
-import { farSigns, dressFar, STREET_GLSL, NEAR_WALL_GLSL, SHOP_GLSL, SHUT_GLSL, REACH } from './far-street.js'; // balconies, signs and roofs of the first blocks
+import { dressFar, STREET_GLSL, NEAR_WALL_GLSL, SHOP_GLSL, SHUT_GLSL, REACH } from './far-street.js'; // balconies, signs and roofs of the first blocks
 
 export const LOCAL = [-70, 110, -34, 110]; // x0, x1, z0, z1 of the streets one can walk (crossing.js)
 const NEAR = [-71.5, 111.5, -20, 107], WATER = 748; // blocks start outside this; the harbour is open for |x| < WATER, z < -34
@@ -15,7 +15,7 @@ const smooth = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a
 export const FAR = { wall: 1, roof: 2, ground: 3, hill: 4 };
 const num = (v) => Number(v).toFixed(4), vec = (c) => `vec3(${c.map(num).join(', ')})`;
 export const FAR_HEAD = `
-  uniform float uStreet; uniform sampler2D uFarSigns;
+  uniform float uStreet;
   float fh(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 43.7); }
   float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + 1.0), f.x), f.y); }
   vec3 farRoom(vec2 id, float seed) { float t = fh(id + seed * 7.7 + 3.1); return t < 0.1 ? vec3(1.0, 0.66, 0.34) : t < 0.17 ? vec3(1.0, 0.45, 0.17) : t < 0.6 ? vec3(0.62, 0.82, 0.84) : t < 0.92 ? vec3(0.76, 0.92, 0.88) : vec3(0.42, 0.85, 0.8); }
@@ -134,9 +134,9 @@ export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   dressFar({ roofs, quad, seed, walls: walls.filter((w) => { const x = (w.a[0] + w.b[0]) / 2 + w.n[0], z = (w.a[1] + w.b[1]) / 2 + w.n[1]; if ((Math.min(80, Math.max(-40, x)) - x) * w.n[0] + (Math.min(80, Math.max(-34, z)) - z) * w.n[1] <= 0 && !(w.n[0] ? x > -40 && x < 80 : z > -34 && z < 80)) return false; return !solid.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1); }) });
 
   const mat = new THREE.MeshBasicMaterial({ name: 'far.walk', color: 0xffffff, vertexColors: true, fog: false });
-  const signs = { value: farSigns(THREE) }, street = { value: 1 }; // 0 in the brighter light, which has no mist
+  const street = { value: 1 }; // 0 in the brighter light, which has no mist
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uStreet = street; sh.uniforms.uFarSigns = signs;
+    sh.uniforms.uStreet = street;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; attribute vec3 aN; varying vec4 vW; varying vec3 vP, vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW; vN = aN; vP = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vW; varying vec3 vP, vN;${FAR_HEAD}`).replace('#include <opaque_fragment>', 'outgoingLight = farColor(vP, vN, vColor.rgb, vW, cameraPosition);\n#include <opaque_fragment>');
   };

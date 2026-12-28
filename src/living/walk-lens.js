@@ -27,7 +27,7 @@ export function installTone(THREE) {
 }
 
 // ------------------------------------------------------------------------------------------------ focus
-export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2], air: [0.0034, 18, 75] }; // m, m, 1/s, picture heights x m, picture heights; air: the wet air alone softens what is far, up to so much, from .. to m
+export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2], air: [0.0021, 24, 90] }; // m, m, 1/s, picture heights x m, picture heights; air: the wet air alone softens what is far, up to so much, from .. to m
 export const SHARP = { value: 0 }; // 1: nothing goes soft ("Look around": one zooms in there to see how a thing is made, and the film's cameras come closer than an eye can focus)
 // Radius of the blur of a thing at d metres with the eye set to s metres, in picture heights: a real lens, up to a limit.
 // In front of the focus only what is right at the nose goes soft (all of it at soft[0] metres, nothing beyond soft[1]): the people one meets stay sharp.
@@ -45,9 +45,9 @@ const METRES = 'uniform vec2 uClip; float metres( float z ) { return uClip.x * u
 // uNight: 1 out of doors, 0 in the tea house, which has light enough of its own.
 export const NIGHT = { mid: 0.32, keep: 0.85, lift: [0.036, 0.047, 0.048], fall: 6, pale: 0.45, corners: 0.18 };
 // The film's contrast on top: shadows a little deeper and blue-green (also under warm shop lamps), what is bright up to nearly white without losing its colour.
-export const DEEP = { cool: 0.58, teal: [0.86, 1.03, 1.12], dark: 0.22, floor: 0.014, light: 0.52, amber: 0.45, from: 0.5, to: 0.84, knee: 0.8, top: 0.98 }; // floor: keeps the deepest from going to nothing; amber: how much less of the push lamplight gets, it is bright enough
+export const DEEP = { cool: 0.58, teal: [0.86, 1.03, 1.12], dark: 0.15, floor: 0.014, light: 0.52, amber: 0.45, from: 0.5, to: 0.84, knee: 0.8, top: 0.98 }; // floor: keeps the deepest from going to nothing; amber: how much less of the push lamplight gets, it is bright enough
 // Last, once ground, haze and contrast all pull down together: the middle comes back up (street film: middle half about 68, darkest quarter about 33), deep shadow and signs stay.
-export const MIDDLE = { k: 0.38, from: [0.04, 0.16], to: [0.3, 0.62], amber: 0.6 };
+export const MIDDLE = { k: 0.44, from: [0.04, 0.16], to: [0.3, 0.62], amber: 0.6 };
 const g3 = (a) => `vec3( ${a.map((v) => v.toFixed(4)).join(', ')} )`;
 export const GRADE = `uniform float uNight;
     vec3 grade( vec3 c, vec2 uv, float aspect ) {
@@ -137,7 +137,7 @@ export const PASSES = {
         s += 2.0 * ( texture2D( tFrom, vUv + uStep * vec2( float( i ), 0.0 ) ).rgb + texture2D( tFrom, vUv + uStep * vec2( 0.0, float( i ) ) ).rgb );
         s += texture2D( tFrom, vUv + uStep * vec2( float( i ), 1.0 ) ).rgb + texture2D( tFrom, vUv + uStep * vec2( float( i ), -1.0 ) ).rgb;
       }
-      gl_FragColor = vec4( mix( texture2D( tOwn, vUv ).rgb, s / 16.0, 0.66 ), 1.0 );
+      gl_FragColor = vec4( mix( texture2D( tOwn, vUv ).rgb, s / 16.0, 0.62 ), 1.0 );
     }`,
   last: `uniform sampler2D tScene, tSoft, tBloom, tDepth; uniform vec2 uSize; uniform float uTime, uBloom, uRim; ${METRES} ${GRADE}
     float grain( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
@@ -246,7 +246,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
         const { calls, triangles } = info; // what the page's tools ask for is the cost of the world, not of a full-screen triangle
         renderer.autoClear = false;
         const now = performance.now() / 1000, dt = Math.min(0.25, now - last); last = now;
-        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uRim.value = 0.5 / Math.tan((camera.fov ?? 60) * Math.PI / 360); U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uFocusOn.value = (1 - SHARP.value) * (1 - THREE.MathUtils.smoothstep(eyeAt.y, 7, 16)) * THREE.MathUtils.smoothstep(camera.fov ?? 60, 22, 44); // from above the roofs and when zoomed in everything is sharp
+        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uRim.value = 0.5 / Math.tan((camera.fov ?? 60) * Math.PI / 360); U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uFocusOn.value = 1 - SHARP.value;
         U.uGrade.value = 0;
         camera.getWorldDirection(dir); // a jump to another place, or a cut to another view, is in focus at once
         mats.focus.uniforms.uEase.value = at.distanceTo(camera.position) > 2.5 || dir.dot(was) < 0.6 ? 1 : 1 - Math.exp(-FOCUS.ease * dt);

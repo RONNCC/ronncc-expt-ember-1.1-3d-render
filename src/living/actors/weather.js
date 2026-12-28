@@ -124,7 +124,7 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
   group.add(splash.group);
   const wetGround = createWetGround(THREE, splash.lamps, district?.group); // standing water on the road and what it mirrors
   splash.mirror(wetGround.uniforms);
-  const fall = createFall(THREE, { seed, gusts: gustTable(seed), cover, lamps: splash.lamps, near: splash.near, district });
+  const fall = createFall(THREE, { seed, gusts: gustTable(seed), cover, lamps: splash.lamps, near: splash.near });
   group.add(fall.group);
   glassClock.lamps = glassLamps(THREE, district?.group, district ? lampSites().map(([x, z]) => [x, 5.05, z]) : []); glassClock.sky.value = splash.ambient; // what the water on the windows lights up with
   group.userData.film = { ...group.userData.film, cover: coverForExport(cover), splash: splash.exported(), fall: fall.exported(), wet: wetGround.exported(), glass: { lamps: glassClock.lamps.map(({ p, e }) => [...p, ...e]) } }; // what sandbox/living/rain.py gets

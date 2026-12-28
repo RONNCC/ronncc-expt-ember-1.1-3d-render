@@ -90,31 +90,19 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const poolGeo = new THREE.PlaneGeometry(POOL_RX * 2, POOL_RZ * 2);
 
   // Halo sprites: camera-facing by construction (Sprite), one per lamp globe.
-  let halos = 0; const glows = []; // on foot: [place, half width, share of the light], all in one draw
+  let halos = 0;
   for (const [x, z] of sites) {
     const f = fadeAt(x, z);
     if (f < 0.02) continue;
-    if (WALKING) { glows.push([x, POLE_H, z, HALO_R * (0.6 + 0.4 * f), f]); halos++; continue; }
     const s = new THREE.Sprite(haloMat.clone());
     s.material.opacity = haloMat.opacity * f;
+    if (WALKING) { s.material.onBeforeCompile = (h) => { h.vertexShader = h.vertexShader.replace('position.xy - ( center - vec2( 0.5 ) )', `position.xy * ${SHRINK} - ( center - vec2( 0.5 ) )`); }; s.material.customProgramCacheKey = () => 'lamp.halo.walk'; }
     s.position.set(x, POLE_H, z);
     const r = HALO_R * (0.6 + 0.4 * f);
     s.scale.set(r * 2, r * 2, 1);
     s.name = 'lamp.halo';
     group.add(s);
     halos++;
-  }
-
-  if (glows.length) { // drawn just as three.js draws a sprite
-    const m = new THREE.MeshBasicMaterial({ name: 'lamp.halo', color: haloMat.color, map: haloMat.map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: haloMat.opacity, fog: true });
-    m.onBeforeCompile = (h) => {
-      h.vertexShader = h.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * instanceMatrix[3]; mvPosition.xy += position.xy * ${SHRINK} * instanceMatrix[0].x; vColor *= smoothstep(2.5, 13.0, length(mvPosition.xyz)); gl_Position = projectionMatrix * mvPosition; // close by it would fill half the view and end at the next roof`);
-      h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.a *= vColor.r;');
-    };
-    m.customProgramCacheKey = () => 'lamp.halo.walk';
-    const all = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, glows.length), at = new THREE.Matrix4(), c = new THREE.Color();
-    glows.forEach(([x, y, z, r, f], i) => { all.setMatrixAt(i, at.makeScale(r * 2, r * 2, r * 2).setPosition(x, y, z)); all.setColorAt(i, c.setRGB(f, f, f)); });
-    all.name = 'lamp.halo'; group.add(all);
   }
 
   // Light pools: additive ellipses flat on the road just above the asphalt, under each lamp.

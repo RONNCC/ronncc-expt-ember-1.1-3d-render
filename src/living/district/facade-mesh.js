@@ -2,11 +2,11 @@
 // (u along the wall to the viewer's right, y up, d out of the wall) and merged into one indexed mesh per material,
 // with a colour per vertex. So a whole street costs one draw call per material and region.
 
-import { SHADED, WALKING } from './walking.js';
+import { SHADED } from './walking.js';
 
 export function meshWriter(THREE) {
   const buckets = new Map();
-  let F = { x: 0, z: 0, nx: 0, nz: 1 }, region = '', soft = null, room = 0, solid = 0; // room: number of the room being furnished (facades.js), on foot; solid: 0.5 for the faces of a closed box; soft: how far cloth being written may move, (u, y, d) -> `sway` of actors/cloth-wind.js
+  let F = { x: 0, z: 0, nx: 0, nz: 1 }, region = '', soft = null; // soft: how far cloth being written may move, (u, y, d) -> `sway` of actors/cloth-wind.js
   const tmp = new THREE.Color();
   const memo = new Map();
   // hex (sRGB) -> linear rgb, times k
@@ -20,7 +20,7 @@ export function meshWriter(THREE) {
     if (void_) return { mat, region, p: [], n: [], t: [], c: [], i: [], w: null };
     const key = `${region}|${mat.name}`;
     let b = buckets.get(key);
-    if (!b) buckets.set(key, b = { mat, region, p: [], n: [], t: [], c: [], i: [], w: SHADED && /cloth/.test(mat.name) ? [] : null, r: WALKING && mat.name === 'fk.room' ? [] : null });
+    if (!b) buckets.set(key, b = { mat, region, p: [], n: [], t: [], c: [], i: [], w: SHADED && /cloth/.test(mat.name) ? [] : null });
     return b;
   };
   // vertex: local position, local normal, colour, uv; `sh` is an optional light function (p, n) -> rgb factor
@@ -28,7 +28,7 @@ export function meshWriter(THREE) {
     const { x, z, nx, nz } = F;
     b.p.push(x + u * nz + d * nx, y, z - u * nx + d * nz);
     b.n.push(a * nz + e * nx, m, -a * nx + e * nz);
-    b.t.push(s, t); if (b.w) b.w.push(soft ? soft(u, y, d) : 0); if (b.r) b.r.push(room + solid);
+    b.t.push(s, t); if (b.w) b.w.push(soft ? soft(u, y, d) : 0);
     if (sh) { const l = sh(u, y, d, a, m, e); b.c.push(col[0] * l[0], col[1] * l[1], col[2] * l[2]); } else b.c.push(col[0], col[1], col[2]);
     return b.p.length / 3 - 1;
   }
@@ -70,7 +70,6 @@ export function meshWriter(THREE) {
       [A, D] = [A * cy + D * sy, -A * sy + D * cy];
       return [u + A, y + B, d + D];
     };
-    if (o.front !== false && o.only !== 'f' && !o.nb) solid = 0.5;
     const q = (a, b, c, e) => quad(mat, P(...a), P(...b), P(...c), P(...e), col, o);
     const I = W - ch, J = H - ch, K = T - ch;
     if (o.front !== false) q([-I, -J, T], [I, -J, T], [I, J, T], [-I, J, T]);
@@ -84,7 +83,6 @@ export function meshWriter(THREE) {
       q([I, -J, T], [W, -H, K], [W, H, K], [I, J, T]); q([-W, -H, K], [-I, -J, T], [-I, J, T], [-W, H, K]);
       q([-I, J, T], [I, J, T], [W, H, K], [-W, H, K]); q([-W, -H, K], [W, -H, K], [I, -J, T], [-I, -J, T]);
     }
-    solid = 0;
   }
   // Round bar along a polyline of local points, smooth normals. seg 3 for thin bars, 6 to 8 for pipes.
   function tube(mat, pts, r, seg, col, sh) {
@@ -159,14 +157,13 @@ export function meshWriter(THREE) {
   }
   function flush(parent, prefix) {
     let tris = 0;
-    for (const { mat, region: rg, p, n, t, c, i, w, r } of buckets.values()) {
+    for (const { mat, region: rg, p, n, t, c, i, w } of buckets.values()) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
       g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(t), 2));
       g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c), 3));
       if (w) g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(w), 1));
-      if (r) g.setAttribute('room', new THREE.BufferAttribute(new Float32Array(r), 1)); // walk-merge.js takes it off again
       g.setIndex(new THREE.BufferAttribute(p.length / 3 > 65535 ? new Uint32Array(i) : new Uint16Array(i), 1));
       g.computeBoundingSphere(); g.computeBoundingBox();
       const m = new THREE.Mesh(g, mat); m.name = `${prefix}.${rg}.${mat.name}`;
@@ -176,5 +173,5 @@ export function meshWriter(THREE) {
     return { tris, calls };
   }
   return { C, quad, box, tube, lathe, loft, sheet, flush, plain,
-    ghost: (fn) => { const was = void_; void_ = true; fn(); void_ = was; }, frame: (f) => { F = f; room = 0; }, room: (id) => { room = id; }, getFrame: () => F, region: (r) => { region = r; }, soft: (f) => { soft = f; } };
+    ghost: (fn) => { const was = void_; void_ = true; fn(); void_ = was; }, frame: (f) => { F = f; }, getFrame: () => F, region: (r) => { region = r; }, soft: (f) => { soft = f; } };
 }
