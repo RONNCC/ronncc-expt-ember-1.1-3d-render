@@ -16,7 +16,7 @@ const UMBRELLA = [0xaba38c, 0x66404a, 0x40474a, 0x868e8a, 0x35353a, 0x2b4a4c, 0x
 const WARDROBE = {
   hoodie: { coat: [0x2b3a55, 0x3c4a3a, 0x24262b, 0x55585c, 0x5b3b2c, 0x2c4a50], legs: [0x1d2940, 0x20242c, 0x2b3346] },
   trench: { coat: [0xa08a68, 0x2b2e38, 0x7d6f5c, 0x4a4f55, 0x8c7f6a], legs: [0x222222] },
-  office: { coat: [0xc3cbd4, 0xd5d3cc, 0x9fb0c4, 0xb9bcc2], legs: [0x1c1f26, 0x2a2b2f, 0x33302c] },
+  office: { coat: [0xc3cbd4, 0x6f86a6, 0xd5cdb8, 0x8b949c, 0x9fb0c4], legs: [0x1c1f26, 0x2a2b2f, 0x33302c] },
   cardigan: { coat: [0x6b3f48, 0x46595a, 0x8b7a66, 0x3e4660, 0x77707a], legs: [0x2a2a30, 0x4a3d36, 0x353b48] },
   elder: { coat: [0x33403a, 0x2e3444, 0x4d3b30, 0x3b3b3f], legs: [0x2b2c30, 0x3a362f] },
   raincoat: { coat: [0x6f6c3d, 0x35506a, 0x4e5a4a, 0x7a7d80], legs: [0x222222] },
@@ -27,7 +27,7 @@ const WARDROBE = {
 };
 // dry walkers can be anyone; under an umbrella nobody wears a rain hood or an apron
 const DRY = ['hoodie', 'office', 'raincoat', 'cardigan', 'elder', 'raincoat', 'auntie', 'hoodie', 'cook', 'trench', 'raincoat', 'pupil', 'office'];
-const UNDER = ['trench', 'office', 'hoodie', 'cardigan', 'hero', 'office', 'elder', 'trench', 'auntie', 'hoodie', 'pupil', 'cardigan', 'office', 'hero'];
+const UNDER = ['trench', 'office', 'hoodie', 'cardigan', 'elder', 'hero', 'auntie', 'hoodie', 'trench', 'office', 'pupil', 'cardigan', 'hero', 'hoodie'];
 
 const idHash = (id, salt) => {
   let h = 2166136261 ^ salt;
