@@ -340,7 +340,9 @@ export function mergeForWalk(THREE, { district, views }) {
   for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: own });
   paintUnder(THREE, world, { moving, many: true });
   const pieces = [], big = [], rooms = []; world.traverse((o) => { if (o.userData.rooms) rooms.push(...o.userData.rooms); });
-  const slabs = slabsFrom(district, { rooms }), room = roomFinder(rooms), hider = createHider(slabs), v = new THREE.Vector3(), box = new THREE.Box3();
+  const slabs = slabsFrom(district, { rooms }), room = roomFinder(rooms), people = createHider(slabs, 160, true), traffic = createHider(slabsFrom(district), 160, true), v = new THREE.Vector3(), box = new THREE.Box3();
+  // Who is in a shop in the end wall of a house may be seen in there; a tram or a car is never in one, and those houses hide it with their whole width.
+  const hider = { slabs, from: (x, y, z) => { people.from(x, y, z); traffic.from(x, y, z); }, hidden: (a, b, c, d, e, f) => (d - a > 3 || f - c > 3 ? traffic : people).hidden(a, b, c, d, e, f) };
   // hidden behind a slab made smaller all round by AHEAD is hidden behind the slab itself from everywhere within AHEAD of the eye
   const ahead = createHider(slabs.map(([a, b, c, d, e, f]) => [a + AHEAD, b, Math.min(c + AHEAD, (c + f) / 2), d - AHEAD, e - RISE, Math.max(f - AHEAD, (c + f) / 2)]).filter((q) => q[3] > q[0]), 160, true);
   const add = (mesh) => { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); pieces.push({ mesh, b: [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z], on: true }); };
