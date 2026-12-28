@@ -47,6 +47,24 @@ if len(sys.argv) > 6:
     for m in (("veh.paint", "veh.roof") if name in ("saloon", "estate") else ("veh.paint",)):
         if m in bpy.data.materials:
             bpy.data.materials[m].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*v, 1)
+if os.environ.get("LIGHT") != "1":  # LIGHT=1: the browser's version of the model with the film's materials
+    import film
+    look_vehicles.CUT.append(1)
+    full = film.model(name)
+    by_mat = {m.name: m for m in bpy.data.materials}
+    for node in ("near", "wheel", "plate_0"):
+        users = [o for o in sc.objects if o.data == D[node].data] if node == "wheel" else [D[node]]
+        for (k, m), me in full.items():
+            if k != node:
+                continue
+            me = me.copy()
+            me.materials.append(by_mat.get("veh." + m) or bpy.data.materials.new("veh." + m))
+            for u in users:
+                c = bpy.data.objects.new("full", me)
+                c.matrix_world, c.hide_render = u.matrix_basis.copy(), u is wh
+                sc.collection.objects.link(c)
+        for u in users:
+            u.hide_render = True
 look_vehicles.apply({}, sc)
 
 bpy.ops.mesh.primitive_plane_add(size=60)

@@ -9,7 +9,7 @@ import bpy
 import look
 import setup_scene
 
-ROOM, LAMP, SIGN = 0.84, 1.9, 0.62  # brightness of rooms, bare lamps and lit boards beside the live view
+ROOM, LAMP, NEON, SIGN = 0.84, 1.9, 2.1, 0.62  # brightness of rooms, bare lamps and lit boards beside the live view
 
 
 class N:
@@ -260,6 +260,27 @@ def glow(mat, gain, dirt, shade=False):
     mat.cycles.emission_sampling = "NONE"
 
 
+def neon(mat):
+    """Bent glass tube seen close: the lit gas is brightest through the middle, the coloured wall deepens at the edges and mirrors the street."""
+    glow(mat, NEON, 0.0)
+    n = N(mat)
+    out, lk = setup_scene.surface_link(mat)
+    if lk is None:
+        return
+    f = n.new("ShaderNodeLayerWeight")
+    f.inputs["Blend"].default_value = 0.5
+    k = n.m("ADD", 0.30, n.m("MULTIPLY", n.m("POWER", n.m("SUBTRACT", 1.0, f.outputs["Facing"]), 1.6), 1.5))
+    for e in [x for x in mat.node_tree.nodes if x.type == "EMISSION"]:
+        if e.inputs["Color"].links:
+            n.put(e.inputs["Color"], n.gain(e.inputs["Color"].links[0].from_socket, k))
+    gl, mix = n.new("ShaderNodeBsdfGlossy"), n.new("ShaderNodeMixShader")
+    gl.inputs["Roughness"].default_value = 0.06
+    n.put(mix.inputs[0], n.m("MULTIPLY", f.outputs["Fresnel"], 0.5))
+    n.put(mix.inputs[1], lk.from_socket)
+    n.put(mix.inputs[2], gl.outputs[0])
+    n.put(out.inputs["Surface"], mix.outputs[0])
+
+
 def glass(mat):
     n = N(mat)
     out, lk = setup_scene.surface_link(mat)
@@ -321,6 +342,8 @@ def apply(cfg, scene):
             glow(mat, ROOM, 0.22, True)
         elif name.startswith("lamp"):
             glow(mat, LAMP, 0.0)
+        elif name.startswith("neon"):
+            neon(mat)
         elif name.startswith(("sign", "paintsign")):
             sign(mat, name.startswith("sign"))
         done.append(mat.name)
