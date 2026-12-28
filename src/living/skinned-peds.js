@@ -119,6 +119,8 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   const canopy = inst(cloth, 'ped_umbrella', clothMat);
   const sticks = inst(frame, 'ped_umbrella_frame', new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }));
 
+  if (WALKING) sticks.userData.noShadow = true; // ribs and shaft are finer than a point of the shadow map
+
   const first = reader.at(0);
   let iDry = 0, iUnder = 0;
   const peds = ids.map((id, i) => {

@@ -122,9 +122,11 @@ export function lightAt(g, x, z, out) {
 // c: {p, r, u, f: camera position and axes; tx, ty: tan of the half angles; px: size of a pixel at 1 m}
 // lit(x, z, out): irradiance there; open(x, z): false under an umbrella or a car. Shape 0 = soft blob, 1..2 = crown
 // from the side .. from above.
+// typed: plain arrays start out as whole numbers each frame, and writing fractions into them is slow
+const SCRATCH_E = new Float64Array(3), KEPT = new Float64Array(3), SCRATCH_Q = new Float64Array(5);
 export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) {
   const { cell, slots, near, far, end, ringLife, ringR, crownLife, dropV, shutter } = RAIN;
-  const e = [0, 0, 0], q = [];
+  const e = SCRATCH_E, q = SCRATCH_Q;
   B.n = B.rings = 0;
   const down = Math.min(1, Math.abs(c.f[1])), side = Math.sqrt(1 - down * down); // how much from above the camera looks
   const seen = 1 - 0.93 * down * down; // water throws light on, not back up: spray is dimmer looked down on
@@ -331,7 +333,33 @@ export function createSplashes(THREE, district, cover) {
   const quads = mesh('splashes', QUAD_VS, QUAD_FS, {}, { iPos: dyn(B.pos, 3), iU: dyn(B.u, 3), iV: dyn(B.v, 3), iCol: dyn(B.col, 4) });
   const rings = mesh('ripples', RING_VS, RING_FS, U, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3), iL: new THREE.InterleavedBufferAttribute(ringBuf, 3, 5) });
   let fine = null, canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
-  const amb = [0, 0, 0], camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
+  const amb = new Float64Array(3), camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
+  let last = -1; const kept = KEPT, cars = [], brollies = []; // one pair of functions for all frames, so that they can be inlined
+  const lit = WALKING ? (x, z, out) => { // the same light, looked up by quarter metres (worked out once each): it only changes over metres
+    const i = Math.floor((x - LIGHT.x0) * 4), j = Math.floor((z - LIGHT.z0) * 4);
+    if (i < 0 || j < 0 || i >= LIGHT.nx * 4 || j >= LIGHT.nz * 4) { lightAt(light, x, z, out); last = -1; }
+    else {
+      fine ??= new Float32Array(LIGHT.nx * LIGHT.nz * 48).fill(-1); const o = (j * LIGHT.nx * 4 + i) * 3;
+      if (o === last) { out[0] = kept[0]; out[1] = kept[1]; out[2] = kept[2]; return out; } // the drops of one cell come one after the other
+      last = o;
+      if (fine[o] < 0) { lightAt(light, LIGHT.x0 + (i + 0.5) / 4, LIGHT.z0 + (j + 0.5) / 4, out); fine[o] = out[0]; fine[o + 1] = out[1]; fine[o + 2] = out[2]; }
+      out[0] = fine[o]; out[1] = fine[o + 1]; out[2] = fine[o + 2];
+    }
+    for (let c = 0; c < cars.length; c++) beamAt(cars[c], x, z, out);
+    out[0] = (out[0] + amb[0]) * 0.13; out[1] = (out[1] + amb[1]) * 0.13; out[2] = (out[2] + amb[2]) * 0.13;
+    kept[0] = out[0]; kept[1] = out[1]; kept[2] = out[2];
+    return out;
+  } : (x, z, out) => {
+    lightAt(light, x, z, out);
+    for (const c of cars) beamAt(c, x, z, out);
+    for (let i = 0; i < 3; i++) out[i] = (out[i] + amb[i]) * 0.13; // share of the light a sheet of spray throws back
+    return out;
+  };
+  const open = (x, z) => {
+    for (let i = 0; i < brollies.length; i += 2) if ((x - brollies[i]) ** 2 + (z - brollies[i + 1]) ** 2 < 0.28) return false;
+    for (const c of cars) { const X = x - c.x, Z = z - c.z; if (Math.abs(X * c.dx + Z * c.dz) < c.len / 2 && Math.abs(X * c.dz - Z * c.dx) < c.wid / 2) return false; }
+    return true;
+  };
   return {
     group, quads, rings, buffers: B, light, ambient: amb, lamps: list, near: { uP: U.uP, uE: U.uE, uSky: U.uSky }, get eye() { return camAt.p; },
     apply(stateMap, t, cam, rain, wet) {
@@ -345,7 +373,7 @@ export function createSplashes(THREE, district, cover) {
         camAt.r = [e[0], e[1], e[2]]; camAt.u = [e[4], e[5], e[6]]; camAt.f = [-e[8], -e[9], -e[10]]; camAt.p = [e[12], e[13], e[14]];
         camAt.ty = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / cam.zoom; camAt.tx = camAt.ty * cam.aspect; camAt.px = 2 * camAt.ty / 640;
       }
-      const cars = [], brollies = [];
+      cars.length = brollies.length = 0;
       for (const s of stateMap?.values?.() ?? []) {
         if (s.kind !== 'car' && s.kind !== 'tram' && !(s.kind === 'ped' && s.a[2] > 0.5)) continue;
         const [x, , z] = s.pos, [qx, qy, qz, qw] = s.quat;
@@ -353,28 +381,7 @@ export function createSplashes(THREE, district, cover) {
         if (s.kind === 'ped') brollies.push(x, z);
         else cars.push({ x, z, dx: 1 - 2 * (qy * qy + qz * qz), dz: 2 * (qx * qz - qw * qy), len: s.kind === 'tram' ? 11 : 4.7, wid: s.kind === 'tram' ? 2.4 : 1.8 });
       }
-      const lit = WALKING ? (x, z, out) => { // the same light, looked up by quarter metres (worked out once each): it only changes over metres
-        const i = Math.floor((x - LIGHT.x0) * 4), j = Math.floor((z - LIGHT.z0) * 4);
-        if (i < 0 || j < 0 || i >= LIGHT.nx * 4 || j >= LIGHT.nz * 4) lightAt(light, x, z, out);
-        else {
-          fine ??= new Float32Array(LIGHT.nx * LIGHT.nz * 48).fill(-1); const o = (j * LIGHT.nx * 4 + i) * 3;
-          if (fine[o] < 0) { lightAt(light, LIGHT.x0 + (i + 0.5) / 4, LIGHT.z0 + (j + 0.5) / 4, out); fine[o] = out[0]; fine[o + 1] = out[1]; fine[o + 2] = out[2]; }
-          out[0] = fine[o]; out[1] = fine[o + 1]; out[2] = fine[o + 2];
-        }
-        for (let c = 0; c < cars.length; c++) beamAt(cars[c], x, z, out);
-        out[0] = (out[0] + amb[0]) * 0.13; out[1] = (out[1] + amb[1]) * 0.13; out[2] = (out[2] + amb[2]) * 0.13;
-        return out;
-      } : (x, z, out) => {
-        lightAt(light, x, z, out);
-        for (const c of cars) beamAt(c, x, z, out);
-        for (let i = 0; i < 3; i++) out[i] = (out[i] + amb[i]) * 0.13; // share of the light a sheet of spray throws back
-        return out;
-      };
-      const open = (x, z) => {
-        for (let i = 0; i < brollies.length; i += 2) if ((x - brollies[i]) ** 2 + (z - brollies[i + 1]) ** 2 < 0.28) return false;
-        for (const c of cars) { const X = x - c.x, Z = z - c.z; if (Math.abs(X * c.dx + Z * c.dz) < c.len / 2 && Math.abs(X * c.dz - Z * c.dx) < c.wid / 2) return false; }
-        return true;
-      };
+      last = -1;
       if (canopy === undefined || (canopy && !canopy.parent)) {
         canopy = root.getObjectByName('ped_umbrella') ?? null;
         cloth = canopy && { shape: canopyShape(canopy.geometry) };
@@ -396,7 +403,7 @@ export function createSplashes(THREE, district, cover) {
     exported() {
       const max = Math.max(1e-6, ...[0, 1, 2].map((c) => light.rgb.reduce((m, x, i) => (i % 3 === c && x > m ? x : m), 0)));
       let s = ''; for (const x of light.rgb) s += String.fromCharCode(Math.round(Math.sqrt(x / max) * 255));
-      return { ...RAIN, ringFar: RING_FAR, beam: BEAM.e, lamps: list.map(({ p, e }) => [...p, ...e].map((v) => +v.toFixed(2))), light: { ...LIGHT, max, b64: btoa(s) }, ambient: amb };
+      return { ...RAIN, ringFar: RING_FAR, beam: BEAM.e, lamps: list.map(({ p, e }) => [...p, ...e].map((v) => +v.toFixed(2))), light: { ...LIGHT, max, b64: btoa(s) }, ambient: [...amb] };
     },
   };
 }

@@ -45,6 +45,7 @@ export function lightingSeparation() {
 // The number of lights is fixed per quality level: changing it makes three.js recompile every material.
 export const QUALITY = {
   low: { lamps: 2, shadow: 0, env: true },
+  fewer: { lamps: 2, shadow: 1024, env: true },
   medium: { lamps: 3, shadow: 1024, env: true },
   high: { lamps: 5, shadow: 2048, env: true },
 };
@@ -68,6 +69,29 @@ export function makeGovernor(level, order = ['low', 'medium', 'high']) {
     const slow = sum / n > 0.030, at = order.indexOf(level);
     n = sum = 0;
     return slow && at > 0 ? (level = order[at - 1]) : null;
+  };
+}
+
+// The walk's own governor (walk-page.js), one ladder from best to cheapest. First the picture gives up the points nobody misses
+// (down to one per screen point), then lamps, then some sharpness, and the lamp's shadow only near the end.
+// On a rung the frame time is averaged over WINDOW frames. Slow: one down. Smooth for `wait` seconds: one up; if that turns out
+// too much, back down and wait four times as long before the next try, so it does not swing to and fro.
+export const RUNGS = [{ size: 1.5, lights: 'medium' }, { size: 1.25, lights: 'medium' }, { size: 1, lights: 'medium' }, { size: 1, lights: 'fewer' }, { size: 0.84, lights: 'fewer' }, { size: 0.7, lights: 'fewer' }, { size: 0.7, lights: 'low' }, { size: 0.55, lights: 'low' }];
+export function makeWalkGovernor({ most = 1.5, slow = 22, smooth = 18, window = 40, settle = 25, wait = 10 } = {}) {
+  const rungs = RUNGS.filter((r, i) => r.size <= most || (i === RUNGS.length - 1)), top = 0;
+  let at = Math.max(0, rungs.findIndex((r) => r.size <= 1.25)), n = 0, sum = 0, rest = settle, good = 0, since = Infinity, hold = wait;
+  return {
+    get now() { return rungs[at]; }, rungs,
+    frame(ms) { // -> the rung to change to, or null
+      if (ms > 250) { n = sum = 0; return null; } // a hitch or a hidden tab says nothing
+      since += ms / 1000;
+      if (rest > 0) { rest--; return null; } // new lights are being compiled
+      n++; sum += ms; if (n < window) return null;
+      const mean = sum / n; good = mean < smooth ? good + sum / 1000 : 0; n = sum = 0;
+      if (mean > slow && at < rungs.length - 1) { at++; hold = since < 20 ? Math.min(hold * 4, 640) : hold; since = Infinity; }
+      else if (good >= hold && at > top) { at--; since = 0; } else return null;
+      good = 0; rest = settle; return rungs[at];
+    },
   };
 }
 

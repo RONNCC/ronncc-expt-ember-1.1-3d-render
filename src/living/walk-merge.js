@@ -6,7 +6,7 @@
 // 3. Far pieces leave out facets thinner than about half a pixel. Nothing is left out nearer than FINE[0] metres.
 import { batchStatic } from './district/batch.js';
 
-const CELL = 24, WIDE = 180, SPLIT = 500; // m on foot's ground, m over the water and the far city; triangles from which a mesh is worth cutting
+const CELL = 24, WIDE = 180, SPLIT = 1000, HEAVY = 8000; // m on foot's ground, m over the water and the far city; triangles from which a mesh is worth cutting, and from which a cell is cut in four
 const cellOf = (x, z) => (x > -84 && x < 132 && z > -96 && z < 120 ? Math.floor(x / CELL) * 4096 + Math.floor(z / CELL) : 1e7 + Math.floor(x / WIDE) * 4096 + Math.floor(z / WIDE));
 const FINE = [[27, 0.014], [36, 0.02], [50, 0.028], [66, 0.038], [90, 0.052], [130, 0.075], [200, 0.115]]; // beyond [m], facets thinner than [m] are left out: about 0.55 mrad
 const PLAIN = ['side', 'fog', 'toneMapped', 'depthTest', 'depthWrite', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'envMapIntensity', 'colorWrite'];
@@ -42,7 +42,7 @@ export function paintMerge(THREE, list) {
   const sets = new Map(), out = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
   for (const e of list) {
     const [o] = e, m = o.material, basic = m.type === 'MeshBasicMaterial', glow = shines(m);
-    const kind = [m.type, glow, ...PLAIN.map((k) => m[k])].join(), key = [kind, o.castShadow, o.receiveShadow, o.renderOrder, o.layers.mask].join('|');
+    const kind = [m.type, glow, ...PLAIN.map((k) => m[k])].join(), key = [kind, o.castShadow, !basic && o.receiveShadow, o.renderOrder, o.layers.mask].join('|');
     if (!sets.has(key)) sets.set(key, { kind, basic, glow, like: m, list: [] });
     sets.get(key).list.push(e);
   }
@@ -153,6 +153,14 @@ function cut(THREE, mesh) {
     const key = n < SPLIT ? 0 : cellOf(E[0] * mx + E[4] * my + E[8] * mz + E[12], E[2] * mx + E[6] * my + E[10] * mz + E[14]);
     let l = cells.get(key); if (!l) cells.set(key, l = []); l.push(f);
   }
+  const mid = (f, k) => (P[ix[f * 3] * 3 + k] + P[ix[f * 3 + 1] * 3 + k] + P[ix[f * 3 + 2] * 3 + k]) / 3;
+  for (const [key, l] of [...cells]) if (key && l.length > HEAVY && key < 1e7) { // much in one place (shops, the banyan): quarters
+    cells.delete(key);
+    for (const f of l) { const x = mid(f, 0), y = mid(f, 1), z = mid(f, 2), q = `${key}/${Math.floor((E[0] * x + E[4] * y + E[8] * z + E[12]) / CELL * 2)}/${Math.floor((E[2] * x + E[6] * y + E[10] * z + E[14]) / CELL * 2)}`; let m = cells.get(q); if (!m) cells.set(q, m = []); m.push(f); }
+  }
+  for (const [key, l] of [...cells]) if (key && l.length < 400 && key < 1e7) { // little in it (a scrap of wall, a few tiles): shared with the cells around
+    cells.delete(key); const q = `s${Math.round(Math.floor(key / 4096) / 3)}/${Math.round((key - Math.floor(key / 4096) * 4096) / 3)}`, m = cells.get(q); if (m) for (const f of l) m.push(f); else cells.set(q, l);
+  }
   const out = [];
   for (const l of cells.values()) {
     const bins = [[], ...FINE.map(() => [])];
@@ -246,7 +254,9 @@ export function mergeForWalk(THREE, { district, views }) {
   const moving = movers(THREE, district), before = { meshes: 0 }; world.traverse((o) => { if (o.isMesh) before.meshes++; });
   unstack(THREE, world, moving);
   // see-through and special materials stay within their own part of town, so that they are sorted as before
-  for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: (o) => moving.has(o) || /ferris|water/.test(o.name) || (o.isMesh && !Array.isArray(o.material) && paintable(o.material)) });
+  const own = (o) => moving.has(o) || /ferris|water/.test(o.name) || (o.isMesh && !Array.isArray(o.material) && paintable(o.material));
+  for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { cell: 1e6, keep: (o) => own(o) || (o.isMesh && [].concat(o.material)[0].transparent) }); // walls with a texture
+  for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: own });
   paintUnder(THREE, world, { moving });
   const hider = createHider(slabsFrom(district)), pieces = [], v = new THREE.Vector3(), box = new THREE.Box3();
   const add = (mesh, upto) => { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); pieces.push({ mesh, upto, b: [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z], on: true }); };
