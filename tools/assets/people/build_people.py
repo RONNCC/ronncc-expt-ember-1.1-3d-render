@@ -173,17 +173,18 @@ class Person:
             s = np.where(arm, np.minimum(s, k), s)
         return s
 
-    def skirt_weights(self, V, W, top):
-        """Cloth below the hips follows both legs softly through two flap bones."""
+    def skirt_weights(self, V, W, top, tail=0.62):
+        """Cloth below the hips follows both legs softly through two flap bones. tail: how much of it goes with the flaps."""
         B, W = self.B, W.copy()
         hip = B.rest["thighL"][1]
         k = ss(top, hip - 0.12 * self.H, V[:, 1]) * (B.arm("L", W) + B.arm("R", W) < 0.4)
         front = ss(-0.07, 0.07, V[:, 2])
         side = ss(-0.05, 0.05, V[:, 0])
         S = np.zeros_like(W)
-        S[:, J["skirtF"]], S[:, J["skirtB"]] = 0.62 * front, 0.62 * (1 - front)
-        S[:, J["thighL"]], S[:, J["thighR"]] = 0.22 * side, 0.22 * (1 - side)
-        S[:, J["hips"]] = 0.16
+        S[:, J["skirtF"]], S[:, J["skirtB"]] = tail * front, tail * (1 - front)
+        S[:, J["thighL"]], S[:, J["thighR"]] = (0.84 - tail) * side, (0.84 - tail) * (1 - side)
+        S[:, J["hips"]] = 0.16 if tail < 0.7 else 0.0
+        S /= S.sum(1, keepdims=True)
         return W * (1 - k[:, None]) + S * k[:, None]
 
     def hang(self, V, T, pin, slack, stiff=5.0, bend=0.35, gap=0.004, frames=26, **k):
@@ -329,13 +330,14 @@ class Person:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
-        W = self.skirt_weights(V, W, 0.53 * H) if hem < 0.52 else W
+        W = self.skirt_weights(V, W, 0.53 * H, 0.62 if hem < 0.45 else 0.80) if hem < 0.52 else W  # a jacket's short hem lies right on the thighs
         if hem >= 0.47:  # a short hem hangs from the hips, not from the thighs
             legs = B.leg("L", W) + B.leg("R", W)
-            W[:, J["hips"]] += legs * 0.55
+            held = 0.55 * ss(0.500 * H, 0.550 * H, V[:, 1])  # at the hem the raised thigh pushes the cloth ahead of it, or it would come through
+            W[:, J["hips"]] += legs * held
             for q in ("thigh", "shin"):
                 for sd in "LR":
-                    W[:, J[q + sd]] *= 0.45
+                    W[:, J[q + sd]] *= 1 - held
         if hood:
             up = ss(B.rest["neck"][1] + 0.01, B.rest["head"][1] + 0.03, V[:, 1])
             W *= (1 - up)[:, None]
@@ -491,14 +493,17 @@ class Person:
         order = np.argsort(out[:, 0])
         x0, x1 = (np.interp(ys, out[order, 0], out[order, k]) for k in (1, 2))
         G_ = np.zeros((ny, nx, 3))
-        last = None
+        mid = self.B.rest["neck"][2]
         for i, y in enumerate(ys):
             for j, u in enumerate(np.linspace(0, 1, nx)):
                 x = x0[i] + (x1[i] - x0[i]) * u
                 p, _ = G.cast(self.shell, (x, y, side * 0.6), (0, 0, -side))
-                z = p[2] if p is not None else (last if last is not None else 0.1 * side)
-                last = z
-                G_[i, j] = (x, y, z + side * lift)
+                ok = p is not None and (p[2] - mid) * side > 0  # through an open collar the ray lands on the far side of the garment
+                G_[i, j] = (x, y, p[2] + side * lift if ok else np.nan)
+        for j in range(nx):  # what found no cloth follows the nearest piece of the same column that did
+            z = G_[:, j, 2]
+            ok = np.isfinite(z)
+            G_[:, j, 2] = np.interp(np.arange(ny), np.nonzero(ok)[0], z[ok]) if ok.any() else 0.1 * side
         V = G_.reshape(-1, 3)
         F = [(i * nx + j, (i + 1) * nx + j, (i + 1) * nx + j + 1, i * nx + j + 1) for i in range(ny - 1) for j in range(nx - 1)]
         T = G.tris(F)
@@ -548,12 +553,23 @@ class Person:
         rz = (P[:, 2].max() - P[:, 2].min()) / 2
         full = gap <= 0
         A = np.linspace(gap, 2 * np.pi - gap, n, endpoint=not full)
+        # the ellipse is the neck's widest slice: a collar cut to it stands off everywhere else, so each step comes in to the skin it faces
+        skin, near_ = getattr(self, "_skin", None) or G.bvh(B.V, B.T), np.ones(n)
+        self._skin = skin
+        for i, a in enumerate(A):
+            z0 = zc + np.cos(a) * rz
+            e = np.hypot(np.sin(a) * rx, np.cos(a) * rz)
+            d = np.array([np.sin(a) * rx, 0, np.cos(a) * rz]) / e
+            hit = [skin.ray_cast((0, nk[1] + 0.012 + base + up - slope * (z0 - nk[2]) * 0.9, zc), tuple(d), 0.3)[3] for up in (0.012, 0.024)]
+            near_[i] = np.clip(max((h for h in hit if h), default=e) / e, 0.80, 1.0)
+        wide = np.concatenate([near_, near_, near_]) if full else np.pad(near_, n, mode="edge")
+        near_ = np.convolve(wide, np.ones(5) / 5, "same")[n:2 * n]
         rings = []
         for i, a in enumerate(A):
             u = abs(a - np.pi) / (np.pi - max(gap, 0))  # 0 back .. 1 front ends
             d = np.array([np.sin(a), 0, np.cos(a)])
-            z0 = zc + d[2] * (rz + 0.003)
-            c = np.array([d[0] * (rx + 0.003), nk[1] + 0.012 + base - slope * (z0 - nk[2]) * 0.9, z0])
+            z0 = zc + d[2] * (rz * near_[i] + 0.003)
+            c = np.array([d[0] * (rx * near_[i] + 0.003), nk[1] + 0.012 + base - slope * (z0 - nk[2]) * 0.9, z0])
             k = taper(u) if taper else (1, 1)
             rings.append(np.array([c + d * o * k[0] + np.array([0, h * (k[2] if len(k) > 2 and h < 0.01 else k[1]), 0]) for o, h in profile]))
         for R in rings:  # the leaf lies on the coat, not in it
