@@ -31,7 +31,7 @@ CARRY = 2.2  # index of the stand-in surface that sends a ray where the water do
 BIG = 3.0  # radius in pixels from which Cycles has samples enough to find the signs in a drop
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.6  # share of the light that thick film throws into its fan
-SMOOTH, THREAD = 0.66, 0.34  # of that, by the patches as a whole and by their threads
+SMOOTH, THREAD = 0.42, 0.5  # of that, by the patches as a whole and by their threads
 VEIL = (0.18, 0.31, 0.38)  # share of the light on the pane that the condensation passes on; old window glass is green
 GAIN = 0.6  # of the light through a drop
 HIDE = 0.45  # share of the view that the thickest condensation hides
@@ -39,8 +39,8 @@ PALE = 0.1  # the bright spot in a drop is burnt towards white, as every small s
 SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
-SOFT = 0.0009  # radians: how far the wet film and the mist on it spread the view
-HALO = (0.055, 0.03)  # share of a sign's light that the mist spreads round it, and how far (radians)
+SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
+HALO = (0.022, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.5  # the brightest that a smear can get: more light makes it wider, not white
 SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
@@ -82,7 +82,7 @@ def fan_at(lean, x, y):
 
 
 def veil_at(h, x, y):
-    return (0.6 + 0.4 * (1 - smooth(0.05, 0.8, y / h + 0.5))) * (0.85 + 0.15 * np.sin(2.3 * x + 4 * y) * np.sin(5.1 * x - 7 * y))
+    return (0.42 + 0.58 * (1 - smooth(0.05, 0.8, y / h + 0.5))) * (0.85 + 0.15 * np.sin(2.3 * x + 4 * y) * np.sin(5.1 * x - 7 * y))
 
 
 def strand_map(strands, w, h):
@@ -588,7 +588,7 @@ def glints(P, catch, dist, s, c):
         k = (k * c.sum(1)) ** 2 + 1e-12
         at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
     grey = col.mean(1, keepdims=True)
-    return np.minimum(0.5 * catch[:, None] * (col + (grey - col) * PALE), 1.5), at
+    return np.minimum(0.5 * catch[:, None] * (col + (grey - col) * PALE), 1.25), at
 
 
 TURN = np.linspace(0, 2 * math.pi, 11)[:-1]
