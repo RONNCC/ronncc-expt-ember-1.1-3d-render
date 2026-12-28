@@ -26,12 +26,16 @@ tools/climb.sh "what I changed"
 It bakes the tape, exports the four scenes, renders the four check frames in Blender, scores them and
 appends one line to [`docs/climb-log.tsv`](docs/climb-log.tsv). The same code gives identical scores.
 
-Outputs in `out/climb/`: `stills/sheet.png` (yours left, original right), `score.txt` (SSIM, pixel error,
-colour offset), `<shot>.log`.
+Outputs in `out/climb/`: `labelled/generated-left_original-right_sheet.png`, `score.txt` (SSIM, pixel error,
+colour offset), `<shot>.log`. `stills/` holds the same pictures without labels, for scoring.
+
+No Docker, or no browser? `tools/local/climb.sh` does the same export, render and score on Linux in about a
+minute (`tools/local/setup.sh` installs Blender 4.3 as a Python module). Scores are within 0.015 per shot of the
+loop above and nothing is logged, so use it to iterate and compare only with its own baseline.
 
 Each turn:
 
-1. Look at `sheet.png`. Pick the biggest visible difference.
+1. Look at the sheet. Pick the biggest visible difference.
 2. Make **one** change.
 3. Run the loop. Look at the new sheet.
 4. Keep or reject:
@@ -44,6 +48,52 @@ Each turn:
 
 Repeat until your budget runs out. After 5 rejects in a row on one item, take the next one. Work on a
 branch; open a PR and merge it when `living-tests` (`test`, `determinism`) is green.
+
+## Render on GitHub instead (several helpers at once)
+
+`.github/workflows/render-views.yml` makes two kinds of picture:
+
+- **To look at:** the four shots at their check frame and one more frame each, plus four free cameras
+  (`tools/ci/views/`: street, overhead, harbour front, beside the tram), at 1280x640 and denoised. The free
+  cameras catch changes that look right from one side only. Judge these, and show Ronnie only these.
+- **Scoring only:** the check frames at 480x240, noisy, exactly as `climb.sh` renders them.
+
+`tools/ci/render-good.sh out/look harbour:90 street:290` makes the good pictures on a plain x86 Linux machine.
+
+The workflow runs on pushes to `climb/**` and `main` that touch the world or the render, on pull
+requests, and by hand.
+
+```sh
+git switch -c climb/<topic> origin/main     # one branch per helper
+git commit -am "<one change>" && git push -u origin HEAD
+# ...start on the next change, but commit it only after judging this one...
+tools/ci/fetch.sh climb/<topic>             # exit 3 = still going, ask again later
+```
+
+`fetch.sh` prints the commit it belongs to and the scores, and saves
+`generated-and-original_sheet.jpg` and the single pictures in `out/ci-fetch/<branch>/`. It needs only `gh api`.
+
+- Branches do not wait for each other. On one branch, a run in progress finishes and only the newest push
+  behind it runs next.
+- A run is 9 jobs and a free GitHub account runs 20 at once, so about two runs go at the same time and the
+  rest queue. Push changes worth judging, not every edit.
+- The scores can be compared with `docs/climb-log.tsv`: `main` at the baseline gives the same four numbers.
+  Add your own log line with the CI scores; `climb.sh` adds one by itself.
+- If the view of a free camera is blocked by something new, move the camera in `tools/ci/views/`. They are
+  not scored.
+
+## Labels
+
+Everything shown to Ronnie carries a corner label, "Original" or "Generated", and says so in its file name.
+`climb.sh` and the workflow do it by themselves, after scoring. For anything else, a video too:
+
+```sh
+docker run --rm -v "$PWD:/repo" -w /repo --entrypoint python3 ember3d-pil tools/label.py \
+  out/film.mp4 out/film_generated.mp4 generated
+# side by side, or original on top: --grid 2x1 (or 1x2) original generated, in reading order
+```
+
+Never label the file in `reference/` or a still that is still to be scored.
 
 ## What to change
 
@@ -93,10 +143,17 @@ Open `http://localhost:8931/living.html?free=1&tape=./out/opening20` (WASD or ar
 
 ## Full film (after real gains)
 
-The loop renders single frames. For the film, run the Blender command in `tools/climb.sh` with a frame
-range instead of one frame (`0-187`, `188-404`, `405-584`, `585-599`), join the four mp4s, and add sound
-from `rebuild/sound.py` (`sound.write(path)`; ffmpeg `-c:v copy -c:a aac -shortest`). This exact range
-command has not been run yet.
+`.github/workflows/film.yml` renders frames 0-599 through the four opening cameras in 21 parts, joins them and
+adds the sound of `rebuild/sound.py`. Start it by hand, or push the commit to a `film/**` branch:
+
+```sh
+git push origin HEAD:refs/heads/film/<topic>
+tools/ci/fetch.sh --film film/<topic>       # exit 3 = still going
+```
+
+It writes `opening20_generated.mp4` and `opening20_original-top_generated-bottom.mp4`, both labelled. Size and
+samples are in `tools/ci/good.env`. One film runs at a time, on at most 10 jobs, so the helpers' renders keep room.
+Watch it move: flicker, popping and jumps at the cuts do not show in the check frames.
 
 The last full draft (before per-shot exposure, brightened in the video) is on the pre-release
 [`opening20-2026-12-27`](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/opening20-2026-12-27).

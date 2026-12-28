@@ -10,17 +10,7 @@ if [ $# -lt 1 ]; then
 fi
 NOTE="$1"
 
-ensure_image() {
-  img="$1"; shift
-  if ! docker image inspect "$img" >/dev/null 2>&1; then
-    eval "$@"
-  fi
-}
-
-ensure_image ember3d-living 'docker build -f sandbox/living/Dockerfile -t ember3d-living .'
-ensure_image ember3d-climb-living 'printf "FROM ember3d-living\nRUN npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10\n" | docker build -t ember3d-climb-living -'
-ensure_image ember3d-blender 'docker build -t ember3d-blender sandbox/blender'
-ensure_image ember3d-pil 'docker build -f sandbox/pil/Dockerfile -t ember3d-pil .'
+tools/images.sh living blender pil
 
 rm -rf "$W"; mkdir -p "$W/glb" "$W/stills"
 
@@ -33,9 +23,7 @@ docker run --rm --cpus=2 --memory=4g --name climb-export \
 for pair in harbour:90 crossing:290 map:480 tram:592; do
   s=${pair%%:*}; f=${pair##*:}
   docker run --rm --cpus=2 --memory=4g --name "climb-$s" \
-    -e EMBER_ENGINE=cycles -e EMBER_CYCLES_SAMPLES=4 -e EMBER_CYCLES_MAX_BOUNCES=2 \
-    -e EMBER_CYCLES_DIFFUSE_BOUNCES=1 -e EMBER_CYCLES_GLOSSY_BOUNCES=1 -e EMBER_DENOISER=off \
-    -e CLIP_RES=480x240 -e LEGACY_DIR=/sandbox/blender \
+    --env-file tools/render-settings.env \
     --entrypoint blender \
     -v "$W/glb:/glb:ro" -v "$R/sandbox/living:/sandbox/living:ro" \
     -v "$R/sandbox/blender:/sandbox/blender:ro" -v "$W:/w" \
@@ -50,6 +38,12 @@ docker run --rm --cpus=2 --memory=4g --name climb-score \
   --entrypoint python3 -v "$R:/repo:ro" -v "$W:/w" -w /repo ember3d-pil \
   tools/measure/score.py /w/stills > "$W/score.txt" 2>&1 || { cat "$W/score.txt"; exit 1; }
 cat "$W/score.txt"
+
+# Label step (after scoring: the scored stills stay clean)
+docker run --rm --cpus=2 --memory=4g --name climb-label \
+  --entrypoint sh -v "$R:/repo:ro" -v "$W:/w" -w /repo ember3d-pil -c 'set -e; mkdir -p /w/labelled
+    for f in /w/stills/f*.png; do python3 tools/label.py "$f" "/w/labelled/generated_$(basename "$f")" generated; done
+    python3 tools/label.py /w/stills/sheet.png /w/labelled/generated-left_original-right_sheet.png --grid 2x4 generated original'
 
 # Parse numbers
 A=$(grep '^A ' "$W/score.txt" | sed -n 's/.*ssim \([0-9.]*\).*/\1/p')
@@ -70,4 +64,4 @@ fi
 DATE=$(date +%F)
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$DATE" "$COMMIT" "$A" "$B" "$C" "$D" "$MEAN" "$NOTE" >> "$TSV"
 
-echo "$W/stills/sheet.png"
+echo "$W/labelled/generated-left_original-right_sheet.png"
