@@ -180,6 +180,7 @@ const duration = tape?.meta.seconds ?? (shot ? shot.t1 : 60);
 let curT = parseFloat(params.get('t') ?? shot?.t0 ?? 0) || 0;
 const hud = document.getElementById('hud');
 
+let cheap = null; // walk-merge.js: what is drawn of the still world
 function setTime(t) {
   curT = Math.min(duration, Math.max(0, +t || 0));
   const state = reader ? reader.at(curT) : new Map();
@@ -195,6 +196,7 @@ function setTime(t) {
     if (controls) controls.target.set(...cam.target);
     applyDof(cam.dof);
   }
+  if (cheap) { camera.updateMatrixWorld(); cheap.from(camera); walkLights?.update(camera.position); }
   locals?.update(curT, camera);
   for (const v of views) v.view.apply(state, curT, camera);
   if (walk) { walk.setMovers(state); if (WALK) reader.sim.visitor = walk.feet; }
@@ -221,7 +223,7 @@ function setTime(t) {
   return cam;
 }
 // Walking skips DoF: the shot's focus distance means nothing from a walker's eye.
-const render = () => (walkLights?.update(camera.position), composer && !walking ? composer.render() : renderer.render(scene, camera));
+const render = () => (cheap?.cull(camera), walkLights?.update(camera.position), composer && !walking ? composer.render() : renderer.render(scene, camera));
 
 // Free-cam scouting: user orbit wins once they drag; scrubber/play drive world time only.
 let controls = null, userCam = false, walking = false, scrub = null, tlabel = null, walk = null;
@@ -324,10 +326,10 @@ if (WALK && district) {
   const { runWalk } = await import('./walk-page.js');
   walk = createWalk({ camera, district, dom: renderer.domElement });
   window.__walk = walk;
-  // What never moves is merged, for fewer draw calls. The places are merged as built.
-  const { batchStatic } = await import('./district/batch.js');
-  for (const g of district.group.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: (o) => /ferris|water/.test(o.name) });
-  for (const g of views.find((v) => v.name === 'props')?.view.group.children ?? []) if (!g.isMesh) batchStatic(THREE, g);
+  // What never moves is merged and cut into pieces, and what is behind houses is not drawn.
+  const { mergeForWalk } = await import('./walk-merge.js');
+  cheap = mergeForWalk(THREE, { district, views });
+  camera.userData.hidden = cheap.hider.hidden; camera.userData.lamp = walkLights?.shade ?? null;
   runWalk({ THREE, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: QUALITY_ASKED ? null : walkLights });
 }
 

@@ -124,8 +124,9 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
   // The lamps and the reflections now do part of the work of the flat fill.
   hemi.intensity *= 0.55; moon.intensity *= 0.7; street.intensity = 0;
   setQuality(quality);
+  const shade = { x: 0, z: 0 };
   return {
-    group,
+    group, shade, // shade: where the lamp with the shadow stands
     get quality() { return level; },
     setQuality,
     update(pos) {
@@ -133,6 +134,7 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
         const l = lamps[i];
         l.position.set(s.x, LAMP_Y, s.z); l.target.position.set(s.x, 0, s.z);
         l.intensity = LAMP_CD * s.k;
+        if (i === 0) { shade.x = s.x; shade.z = s.z; l.shadow.autoUpdate = s.k > 0; } // a dark lamp needs no shadow map
       });
     },
   };

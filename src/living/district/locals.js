@@ -580,7 +580,7 @@ export function createLocals(THREE, list) {
       apron: L.apron ?? (actName === 'cook' ? 0x9d9b8e : actName === 'serve' ? pick([0x9d9b8e, 0x4a6470, 0x5d6b58], r(19)) : -1), umbrella: L.umbrella ?? (actName === 'umbrella' ? pick([0x26323a, 0x3a4650, 0x2f4a48, 0x6b2f2a], r(21)) : -1),
       shX: (female ? 0.15 : 0.165) * (child ? 0.92 : 1), cs: (female ? 0.86 : 1) * (child ? 0.92 : 1), ps: female ? 0.99 : 0.95, hs: child ? 1 + (0.9 - h) * 1.2 : female ? 0.97 : 1, fs: child ? 1.06 : female ? 0.93 : 1, as: female ? 0.85 : child ? 0.92 : 1,
       seat: (d.seat ?? 0.45) / h, stool: !!d.stool, shadow: true, load: d.load ?? (r(22) < 0.5 ? 'box' : 'pole'), bag: pick([0x8a5a3a, 0x5a6b70, 0x9a8a60], r(23)), wayR: 1,
-      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, base: new Int32Array(NK), start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, fig: null, figOn: false, dist: 1e9, i, warm: d.warm, erhu: L.prop === 'erhu', prop: L.prop, rim: (d.table ?? WOK[0] * h) / h,
+      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, base: new Int32Array(NK), start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, fig: null, figOn: false, dist: 1e9, lit: true, i, warm: d.warm, erhu: L.prop === 'erhu', prop: L.prop, rim: (d.table ?? WOK[0] * h) / h,
     };
     q.table = (d.table ?? (d.seat ?? 0.45) + 0.3) / h;
     if (WALKS.has(actName) && d.path?.length > 1) q.path = makePath(d.path, h, (actName === 'stroll' ? 0.95 + 0.25 * r(25) : actName === 'carry' ? 0.95 : 0.8) * (0.4 + 0.6 * h), actName === 'push_cart' ? 5 : 2.6, wear === 'dress' ? 0.46 : 0.575);
@@ -626,6 +626,8 @@ export function createLocals(THREE, list) {
     const w = warm[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); m.geometry.setAttribute('localWarm', w);
     for (const q of people) for (let i = 0; i < q.num[k]; i++) { const o = (q.base[k] + i) * 4; if (q.warm) w.array.set(q.warm, o); w.array[o + 3] = q.yaw; }
     baseWarm[k] = w.array.slice();
+    let all = 0; // the lamp's shadow map draws only the people it shines on, who come first
+    m.onBeforeShadow = () => { all = m.count; m.count = Math.min(all, lit[k]); }; m.onAfterShadow = () => { m.count = all; };
     meshes[k] = m; arr[k] = m.instanceMatrix.array; group.add(m);
   });
   if (blobCount) { // soft contact shadow, like the walkers'
@@ -638,11 +640,11 @@ export function createLocals(THREE, list) {
 
   function place(q, time) { for (let k = 0; k < NK; k++) cursor[k] = q.start[k]; blobN = q.blob; pose(q, time); }
   // The people in view are packed at the front of each mesh, so nobody else costs a vertex; colours move only when that set changes.
-  const fill = new Int32Array(NK), blobs = meshes[NK] ?? null;
+  const lit = new Int32Array(NK), fill = new Int32Array(NK), blobs = meshes[NK] ?? null;
   function pack() {
     fill.fill(0); let nb = 0;
-    for (let i = 0; i < people.length; i++) {
-      const q = people[i]; if (!q.on) continue;
+    for (let half = 0; half < 2; half++, half === 1 && lit.set(fill)) for (let i = 0; i < people.length; i++) { // those under the lamp first
+      const q = people[i]; if (!q.on || q.lit === !!half) continue;
       q.blob = nb++;
       for (let k = 0; k < NK; k++) {
         const n = q.num[k]; if (!n) continue;
@@ -678,7 +680,7 @@ export function createLocals(THREE, list) {
     }
   }
   function update(time, camera) { // without a camera everybody is drawn; with one, those in view, and people in front of it may look at it
-    let e = null, changed = false;
+    let e = null, changed = false; const behind = camera?.userData.hidden, lamp = camera?.userData.lamp; // walking only
     if (camera) { camera.updateMatrixWorld(); e = camera.matrixWorld.elements; frustum.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     for (let i = 0; i < people.length; i++) {
       const q = people[i]; let on = true; q.near = false;
@@ -688,7 +690,9 @@ export function createLocals(THREE, list) {
         ball.center.set(x, q.y + 1, z); ball.radius = q.path || q.act === 'fish' ? 3.6 : 1.5;
         on = d2 < FAR * FAR && frustum.intersectsSphere(ball); q.dist = sqrt(d2); q.near = on && d2 < 20 && !q.path;
       }
+      if (on && behind && behind(q.x - 1.5, q.y - 0.5, q.z - 1.5, q.x + 1.5, q.y + 2.6, q.z + 1.5) && !q.path) on = false;
       if (on !== q.on) { q.on = on; changed = true; }
+      if (lamp) { const near = (q.x - lamp.x) ** 2 + (q.z - lamp.z) ** 2 < (q.path ? 900 : 170); if (near !== q.lit) { q.lit = near; if (on) changed = true; } }
     }
     if (changed) pack();
     if (figures && e) cast();
