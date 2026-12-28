@@ -32,7 +32,10 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.environ.get("LEGACY_DIR", os.path.join(HERE, "..", "blender")))
 import bpy  # noqa: E402
+import mathutils  # noqa: E402
 
+sys.path.insert(0, HERE)
+import rain  # noqa: E402
 import setup_scene  # noqa: E402
 
 sys.path.insert(0, HERE)
@@ -103,6 +106,18 @@ def add_map_lamp(cfg, scene):
         off_axis = m("SUBTRACT", 1.0, m("MULTIPLY", vm("DOT_PRODUCT", unit, tuple(axis)), -1.0))
         cone = m("POWER", math.e, m("MULTIPLY", off_axis, -1.0 / opts.get("spread", 0.12)))
         power = m("MULTIPLY", m("DIVIDE", m("MULTIPLY", facing, cone), m("MULTIPLY", dist, dist)), opts.get("power", 0.4))
+        dapple = opts.get("dapple", 0.0)
+        if dapple:  # the light reaches the table through the leaves of the plaza tree: broad soft patches
+            nz = nt.nodes.new("ShaderNodeTexNoise")
+            nz.inputs["Scale"].default_value = opts.get("dappleScale", 6.0)
+            nz.inputs["Detail"].default_value = 1.5
+            nt.links.new(geo.outputs["Position"], nz.inputs["Vector"])
+            shade = nt.nodes.new("ShaderNodeMapRange")
+            shade.interpolation_type = "SMOOTHSTEP"
+            for k, v in zip(("From Min", "From Max", "To Min", "To Max"), (0.38, 0.62, 1.0 - dapple, 1.0 + dapple * 0.45)):
+                shade.inputs[k].default_value = v
+            nt.links.new(nz.outputs["Fac"], shade.inputs["Value"])
+            power = m("MULTIPLY", power, shade.outputs["Result"])
         em = nt.nodes.new("ShaderNodeEmission")
         base = p.inputs["Base Color"]
         src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
@@ -287,7 +302,10 @@ def mist_group(a):
     s.inputs["Scale"].default_value = (0.0045, 0.0028, 0.016)
     drift = N.ramp(N.noise(s.outputs[0], 1.0, 4.0), 0.34, 0.66, a["drift"][0], a["drift"][1])
     bank = m("MULTIPLY", m("MULTIPLY", m("MULTIPLY", L, m("SUBTRACT", 1.0, t0)), a["bank"]), m("MULTIPLY", mean_exp(hin, hp, a["bankHeight"]), drift))
-    fac = m("SUBTRACT", 1.0, m("EXPONENT", m("MULTIPLY", m("ADD", air, bank), -1.0)))
+    # between the houses the rain itself fills the air, lit by the signs: a teal veil over everything a few metres off
+    street = m("MULTIPLY", m("MULTIPLY", L, a["street"]), N.ramp(p.outputs["Y"], -a["streetFrom"][1], -a["streetFrom"][0], 1.0, 0.0))
+    air_all = m("ADD", air, street)
+    fac = m("SUBTRACT", 1.0, m("EXPONENT", m("MULTIPLY", m("ADD", air_all, bank), -1.0)))
 
     mix = N.new("ShaderNodeMix", data_type="RGBA")
     sock = {x.identifier: x for x in (*mix.inputs, *mix.outputs)}
@@ -296,8 +314,12 @@ def mist_group(a):
     # the open air over the water is darker than the bank, which the city lights from below
     mix2 = N.new("ShaderNodeMix", data_type="RGBA")
     sock2 = {x.identifier: x for x in (*mix2.inputs, *mix2.outputs)}
-    N.feed(sock2["Factor_Float"], m("DIVIDE", bank, m("MAXIMUM", m("ADD", air, bank), 1e-5)))
-    sock2["A_Color"].default_value = (*a["air"], 1)
+    N.feed(sock2["Factor_Float"], m("DIVIDE", bank, m("MAXIMUM", m("ADD", air_all, bank), 1e-5)))
+    mix3 = N.new("ShaderNodeMix", data_type="RGBA")
+    sock3 = {x.identifier: x for x in (*mix3.inputs, *mix3.outputs)}
+    N.feed(sock3["Factor_Float"], m("DIVIDE", street, m("MAXIMUM", air_all, 1e-5)))
+    sock3["A_Color"].default_value, sock3["B_Color"].default_value = (*a["air"], 1), (*a["streetAir"], 1)
+    N.feed(sock2["A_Color"], sock3["Result_Color"])
     N.feed(sock2["B_Color"], sock["Result_Color"])
     color = sock2["Result_Color"]
     # cloud that lies in the valleys between the ridges: thin sheets standing at fixed distances north, so each
@@ -329,6 +351,7 @@ def mist_group(a):
 
 
 MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
+        "street": 0.006, "streetFrom": [0.0, 20.0], "streetAir": [0.022, 0.046, 0.050],  # three z: from the quay to the first houses
         "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0],
         "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147]}
 
@@ -471,6 +494,22 @@ def light_halos(scene, g):
     return g
 
 
+def warm_lamps(cfg, scene):
+    """Sodium light from real places beside the road (shop fronts, lamp posts): area lights listed per shot as
+    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b]}]
+    in Blender coordinates (x east, y north, z up)."""
+    for i, spec in enumerate(cfg.get("warmLamps") or []):
+        light = bpy.data.lights.new("warm.%d" % i, "AREA")
+        light.shape = "RECTANGLE"
+        light.size, light.size_y = spec["size"]
+        light.energy, light.color = spec["power"], spec["color"]
+        ob = bpy.data.objects.new(light.name, light)
+        ob.location = spec["pos"]
+        ob.rotation_euler = (mathutils.Vector(spec["aim"]) - ob.location).to_track_quat("-Z", "Y").to_euler()
+        scene.collection.objects.link(ob)
+    return len(cfg.get("warmLamps") or [])
+
+
 def cull_backfaces():
     """three draws single-sided materials front faces only (EEVEE honours use_backface_culling); Cycles ignores
     the flag, so a camera inside or behind a one-sided mesh (building block, sign) would see its back faces.
@@ -540,6 +579,8 @@ def main():
     scene, cfg = setup_scene.setup(glb)
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
+    rep["warmLamps"] = warm_lamps(cfg, scene)
+    rep["rainParts"] = rain.setup(scene, cfg)
     rep["look"] = look.apply(cfg, scene)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]

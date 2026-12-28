@@ -6,6 +6,7 @@
 // browser tapes hash the same.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { carGreen } from './signals.js';
+import { createWetGlass, glassClock } from './rain-glass.js';
 
 export const CAR_COUNT = 12;
 export const TRAM_ID = 'tram0';
@@ -681,8 +682,8 @@ export function createView(THREE, district, meta) {
       g.add(nd);
     }
     for (const dz of [-0.16, 0.16]) box(g, 0.03, 0.03, 0.13, std(0x0d0f11), 1.72, 1.06, dz); // vent slots
-    // windscreen glass filling the opening: feathered tint and a few raindrops.
-    // renderOrder pins the translucent stack (glass, sheen, drops) so it cannot pop.
+    // windscreen glass filling the opening: feathered tint, and rain water on it.
+    // renderOrder pins the translucent stack (glass, sheen, water) so it cannot pop.
     const wGlass = new THREE.Mesh(new THREE.PlaneGeometry(2 * winHW + 0.3, headY - cowlY + 0.3),
       new THREE.MeshBasicMaterial({ color: 0x9fc4cc, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, alphaMap: radialMask(64) }));
     wGlass.position.set(winX, (cowlY + headY) / 2, 0); wGlass.rotation.y = Math.PI / 2; wGlass.renderOrder = 1; g.add(wGlass);
@@ -693,32 +694,8 @@ export function createView(THREE, district, meta) {
         // v=0 is the top edge (flipY=true); feather it so no hard horizontal seam cuts across facades.
         alphaMap: maskTex(64, (u, v) => Math.min(1, v / 0.25) * Math.pow(1 - v, 1.4) * Math.min(1, Math.min(u, 1 - u) / 0.2)) }));
     sheen.position.set(winX - 0.002, (cowlY + headY) / 2, 0); sheen.rotation.y = Math.PI / 2; sheen.renderOrder = 2; g.add(sheen);
-    // Rain: streaks, not dots. One instanced quad, per-instance width/height/tilt, and a
-    // per-instance colour scale (an instanced material has a single opacity, so dimming
-    // stands in for it). Fixed LCG seed: varied but identical on every render.
-    const streakMask = maskTex(64, (u, v) => Math.min(1, Math.min(u, 1 - u) / 0.45) * Math.sin(Math.PI * v)); // tapered ends, soft sides
-    // Small beads clustered on four run lines where water would drain down the glass, not
-    // long bars over the zebra: the glass is ~0.86 m from the eye, so 550 px/m at 640 p and
-    // a 0.036 m cap keeps every bead under 25 px. Fixed LCG seed: identical every render.
-    const NBEAD = 16, runs = [-0.54, -0.20, 0.24, 0.58];
-    const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xe6f2f4, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, alphaMap: streakMask }), NBEAD);
-    drops.renderOrder = 3;
-    const m4 = new THREE.Matrix4(), dq = new THREE.Quaternion(), de = new THREE.Euler(), dS = new THREE.Vector3(), dCol = new THREE.Color(); let ds = 7;
-    const rnd = () => ((ds = (ds * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < NBEAD; i++) {
-      const u = rnd(), v = rnd(), w = rnd(), h = rnd(), o = rnd();
-      de.set(0, Math.PI / 2, (v - 0.5) * 0.14); dq.setFromEuler(de);
-      // Stays on the clear glass: inside the pillars and above the dash sight line (y 1.162
-      // at the glass). y snaps to five bands so beads cluster, and the dim scale rises with
-      // height: droplets pool dark at the cowl and catch light higher up.
-      const band = 1.24 + ((Math.floor(v * 5) + 0.5) / 5 + (v * 5 % 1 - 0.5) * 0.25) * 0.30;
-      m4.makeRotationFromQuaternion(dq).scale(dS.set(0.004 + w * 0.004, (0.012 + h * 0.020) * (0.6 + 0.4 * v), 1))
-        .setPosition(winX - 0.004, band, runs[i % runs.length] + (u - 0.5) * 0.05);
-      drops.setMatrixAt(i, m4);
-      drops.setColorAt(i, dCol.setScalar((0.35 + 0.65 * v) * (0.8 + o * 0.2)));
-    }
-    g.add(drops);
+    const drops = createWetGlass(THREE, { w: 2 * winHW, h: headY - cowlY, seed: 7, lean: 0, density: 70 });
+    drops.position.set(winX - 0.004, (cowlY + headY) / 2, 0); drops.rotation.y = Math.PI / 2; g.add(drops);
     // One group for the whole driver-POV cockpit. The eye sits at the top of the glass
     // cabin and ahead of it, so the frame has to stand over the bonnet; gathered here it
     // is hidden whenever the camera is outside this car (see apply), and exterior shots
@@ -903,7 +880,7 @@ export function createView(THREE, district, meta) {
     const cap = add(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), std(0x50555c, { roughness: 1, metalness: 0 }), HC.x - 0.004, HC.y + 0.002, 0, RAD.x * 1.04, RAD.y * 1.04, RAD.z * 1.05);
     cap.rotation.z = 0.5;
     // strands: roots over the scalp, combed from the parting down and back, ends lifting off at jaw and nape
-    const shades = [0x454e5c, 0x586272, 0x6c7788, 0x84909f, 0xa3afbc].map((c) => std(c, { roughness: 0.6, metalness: 0.08, side: THREE.DoubleSide }));
+    const shades = [0x2a3342, 0x404c5e, 0x586678, 0x768498, 0xa4b2c6].map((c) => std(c, { roughness: 0.48, metalness: 0.1, side: THREE.DoubleSide }));
     const buf = shades.map(() => ({ pos: [], idx: [] }));
     const v = (x, y, z) => new THREE.Vector3(x, y, z);
     const surf = (p, lift) => { // push p to the ellipsoid shell at HC, `lift` metres out
@@ -911,58 +888,62 @@ export function createView(THREE, district, meta) {
       const n = v(d.x / RAD.x, d.y / RAD.y, d.z / RAD.z).normalize();
       return { p: v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z).addScaledVector(n, lift), n };
     };
-    const tube = (pts, rad, b) => {
+    // one flat ribbon per strand (2 triangles a segment), turned to face out of the head and tapered to the tip
+    const ribbon = (pts, nrm, w, b) => {
       const base = b.pos.length / 3;
       for (let i = 0; i < pts.length; i++) {
         const t = v(0, 0, 0).subVectors(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize();
-        const a = v(0, 1, 0).cross(t); if (a.lengthSq() < 1e-6) a.set(1, 0, 0); a.normalize();
-        const c = v(0, 0, 0).crossVectors(t, a);
-        const rr = rad * (1 - 0.75 * (i / (pts.length - 1)) ** 2);
-        for (let k = 0; k < 3; k++) {
-          const an = (k / 3) * Math.PI * 2;
-          b.pos.push(pts[i].x + (a.x * Math.cos(an) + c.x * Math.sin(an)) * rr, pts[i].y + (a.y * Math.cos(an) + c.y * Math.sin(an)) * rr, pts[i].z + (a.z * Math.cos(an) + c.z * Math.sin(an)) * rr);
-        }
+        const a = v(0, 0, 0).crossVectors(nrm[i], t).normalize();
+        const h = 0.5 * w * (1 - 0.85 * (i / (pts.length - 1)) ** 2);
+        b.pos.push(pts[i].x + a.x * h, pts[i].y + a.y * h, pts[i].z + a.z * h, pts[i].x - a.x * h, pts[i].y - a.y * h, pts[i].z - a.z * h);
       }
-      for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 3; k++) {
-        const p0 = base + i * 3 + k, p1 = base + i * 3 + ((k + 1) % 3);
-        b.idx.push(p0, p1, p0 + 3, p1, p1 + 3, p0 + 3);
-      }
+      for (let i = 0; i < pts.length - 1; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
     };
-    // locks give clumped, combed structure: each strand follows its lock's phase, shade and lift
+    // Groom: flow from a whorl at the back of the crown, swept back then down, ends turning in at jaw and nape.
+    // Locks give clumps: strands of one lock share its flow, shade and lift and draw together toward the tips.
+    const WHORL = v(-0.35, 1, -0.15).normalize();
     const locks = [];
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 170; i++) {
       let d;
       do { d = v(r() * 2 - 1, r() * 1.55 - 0.55, r() * 2 - 1).normalize(); } while ((d.x > 0.3 && d.y < 0.62) || d.y < -0.42);
-      locks.push({ d, shade: Math.min(4, Math.max(0, Math.floor(1 + r() * 3 + (d.y > 0.5 ? 0.8 : 0) + (r() < 0.12 ? 1.5 : 0) - (r() < 0.15 ? 1.5 : 0)))), lift: 0.004 + r() * 0.014, wave: r() * 6.28, sweep: 0.45 + r() * 0.55 });
+      const high = d.y > 0.55 ? 1.1 : d.y < -0.2 ? -1.8 : d.y < 0.12 ? -1 : 0;
+      locks.push({ d, shade: Math.min(4, Math.max(0, Math.floor(1.1 + r() * 2.2 + high + (r() < 0.1 ? 1.5 : 0)))), lift: 0.005 + r() * 0.013, wave: r() * 6.28, sweep: 0.55 + r() * 0.5, swirl: (r() - 0.5) * 0.5 });
     }
-    for (const L0 of locks) for (let j = 0; j < 36; j++) {
-      const jit = v(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.3);
-      const d = L0.d.clone().add(jit).normalize();
-      if ((d.x > 0.38 && d.y < 0.6) || d.y < -0.45) continue;
-      let p = v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z);
-      const lift = L0.lift * (0.5 + r()), len = 0.085 + r() * 0.07, seg = 10, end = 0.47 + r() * 0.045;
-      const pts = [];
-      const dir = v(0, 0, 0);
-      for (let i = 0; i <= seg; i++) {
-        const u = i / seg;
-        const q = surf(p, 0.001 + lift * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.62) + (u > 0.75 ? (u - 0.75) * 0.03 * r() : 0));
-        const wob = Math.sin(u * 9 + L0.wave) * 0.0022 * u;
-        pts.push(q.p.clone().add(v(wob * q.n.z, 0, -wob * q.n.x)));
-        // comb direction: down and back, away from the parting on her right
-        dir.set(-L0.sweep, -0.75 - u * 0.7, (p.z - HC.z > 0.028 ? 0.7 : -0.22));
-        dir.addScaledVector(q.n, -dir.dot(q.n)).normalize();
-        p = p.clone().addScaledVector(dir, len / seg);
-        if (p.y < end) break;
+    const flow = (p, n, L, u) => { // comb direction at p
+      const fromWhorl = v((p.x - HC.x) / RAD.x, (p.y - HC.y) / RAD.y, (p.z - HC.z) / RAD.z).normalize().sub(WHORL);
+      const dir = v(-L.sweep * (1 - 0.55 * u), -0.35 - 1.25 * u, (p.z - HC.z > 0.028 ? 0.55 : -0.2) + L.swirl * (1 - u))
+        .addScaledVector(fromWhorl, 0.5 * Math.max(0, 1 - 1.6 * u));
+      return dir.addScaledVector(n, -dir.dot(n)).normalize();
+    };
+    for (const L0 of locks) {
+      for (let j = 0; j < 70; j++) {
+        const jit = v(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.34);
+        const d = L0.d.clone().add(jit).normalize();
+        if ((d.x > 0.38 && d.y < 0.6) || d.y < -0.45) continue;
+        let p = v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z);
+        const pull = jit.clone().multiplyScalar(-0.03); // toward the lock's spine
+        const lift = L0.lift * (0.45 + 0.8 * r()), len = 0.08 + r() * 0.075, seg = 10, end = 0.465 + r() * 0.04;
+        const pts = [], nrm = [];
+        for (let i = 0; i <= seg; i++) {
+          const u = i / seg;
+          const q = surf(p, 0.0008 + lift * Math.sin(Math.PI * Math.min(0.94, 0.12 + u * 0.82)));
+          const wob = Math.sin(u * 7 + L0.wave) * 0.0026 * u;
+          pts.push(q.p.clone().addScaledVector(pull, u).add(v(wob * q.n.z, 0, -wob * q.n.x)));
+          nrm.push(q.n);
+          p = p.clone().addScaledVector(flow(p, q.n, L0, u), len / seg);
+          if (p.y < end) break;
+        }
+        if (pts.length > 2) ribbon(pts, nrm, 0.00115, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.18 ? 1 : r() < 0.2 ? -1 : 0)))]);
       }
-      if (pts.length > 2) tube(pts, 0.00095, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.2 ? 1 : r() < 0.25 ? -1 : 0)))]);
     }
-    // fly-aways around the crown and nape catch the rim light
-    for (let j = 0; j < 140; j++) {
+    // a few short fly-aways along the outline catch the light
+    for (let j = 0; j < 260; j++) {
       const d = v(r() * 1.4 - 1, r() * 1.3 - 0.3, r() * 2 - 1).normalize();
-      let p = surf(v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z), 0.012).p;
-      const vel = v(d.x * 0.5 - 0.5, d.y * 0.5 - 0.5, d.z * 0.5), pts = [p.clone()];
-      for (let i = 0; i < 5; i++) { vel.y -= 0.18; p = p.clone().addScaledVector(vel.clone().normalize(), 0.008); pts.push(p); }
-      tube(pts, 0.00042, buf[2 + Math.floor(r() * 3)]);
+      const q = surf(v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z), 0.012);
+      let p = q.p;
+      const vel = flow(p, q.n, locks[j % locks.length], r() * 0.6).addScaledVector(q.n, 0.35), pts = [p.clone()], nrm = [q.n];
+      for (let i = 0; i < 4; i++) { vel.y -= 0.12; p = p.clone().addScaledVector(vel.clone().normalize(), 0.0065); pts.push(p); nrm.push(q.n); }
+      ribbon(pts, nrm, 0.0006, buf[2 + Math.floor(r() * 3)]);
     }
     buf.forEach((b, i) => {
       const geo = new THREE.BufferGeometry();
@@ -1080,22 +1061,6 @@ export function createView(THREE, district, meta) {
     })();
     const saloonMats = [0.8, 0.68, 0.92].map((i) => new THREE.MeshBasicMaterial({ map: saloonTex, color: new THREE.Color(i, i, i) }));
     const L = TRAM.len, W = TRAM.wid;
-    // rain on the upper glass: one sparse tile (0.8 m square) of streaks ending in a drop, plus specks
-    const rainMat = (() => {
-      const N = 256, data = new Uint8Array(N * N * 4);
-      let s = 99; const r = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
-      const dot = (x, y, a) => data.set([220, 236, 242, a], ((y % N) * N + (x % N)) * 4);
-      for (let i = 0; i < 45; i++) {
-        const x = Math.floor(r() * N), y = Math.floor(r() * N), len = 6 + Math.floor(r() * 26);
-        for (let k = 2; k < len; k++) dot(x + (k > len / 2 ? 1 : 0), y + k, Math.round(150 * (1 - k / len)) + 30);
-        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) dot(x + dx, y + dy, 230);
-      }
-      for (let i = 0; i < 160; i++) dot(Math.floor(r() * N), Math.floor(r() * N), 170);
-      const map = new THREE.DataTexture(data, N, N);
-      Object.assign(map, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
-      map.repeat.x = (L - 0.24) / 0.8;
-      return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
-    })();
     // Bevelled double-decker body: rounded corner pillars, arched barrel roof, moldings, framed windows.
     box(g, L - 0.12, 0.18, W - 0.08, darkTrim, 0, 0.95, 0);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -1116,7 +1081,7 @@ export function createView(THREE, district, meta) {
         const upper = y > 2.7; // real see-through room (the opening_tram camera sits in it): no fake panels
         const openView = upper && sd < 0; // the window the opening shot looks through: dark frames, no transom
         const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), tGlass); p.position.set(0, y, sd * (W / 2 + 0.01)); if (sd < 0) p.rotation.y = Math.PI; if (!openView) g.add(p); // the viewed window is wound down: rain film only
-        if (upper) { const wet = new THREE.Mesh(p.geometry, rainMat); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
+        { const wet = createWetGlass(THREE, { w: L - 0.24, h, seed: 20 + sd + (upper ? 0 : 5), lean: -0.2 * sd, front: !upper }); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
         // recessed dark window sill/lintel + horizontal hopper transom bar
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y - h / 2 - 0.01, sd * (W / 2 + 0.025));
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y + h / 2 + 0.01, sd * (W / 2 + 0.025));
@@ -1336,6 +1301,7 @@ export function createView(THREE, district, meta) {
     group,
     ready: modelsReady,
     apply(stateMap, t = 0, cam = null) {
+      glassClock.t.value = t; glassClock.wet.value = stateMap.get('weather')?.a[1] ?? 1;
       for (const [id, st] of stateMap) {
         const kind = (meta && meta.actors && meta.actors[id] && meta.actors[id].kind) || st.kind;
         if (kind !== 'car' && kind !== 'tram') continue;

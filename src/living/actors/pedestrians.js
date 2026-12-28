@@ -554,8 +554,8 @@ const domeY = (r) => -0.10 + 0.24 * Math.pow(Math.max(0, 1 - (r / CANOPY_R) ** 2
 function domeCanopy(THREE) {
   const RINGS = 6, SUB = 4, pos = [], nrm = [], idx = [];
   const at = (a, rr, f) => {
-    const s = Math.sin(Math.PI * f), r = CANOPY_R * rr * (1 - 0.055 * s * rr ** 3);
-    return [r * Math.sin(a), domeY(CANOPY_R * rr) - 0.022 * s * rr * rr, r * Math.cos(a)];
+    const s = Math.sin(Math.PI * f), tip = Math.pow(Math.abs(2 * f - 1), 6) * 0.035, r = CANOPY_R * rr * (1 - (0.09 * s - tip) * rr ** 3);   // scalloped rim, points at the rib tips
+    return [r * Math.sin(a), domeY(CANOPY_R * rr) - 0.048 * s * rr * rr, r * Math.cos(a)];               // cloth sags between the ribs
   };
   for (let k = 0; k < RIBS; k++) {
     const g = new THREE.BufferGeometry(), v = [], tri = [];
@@ -583,7 +583,7 @@ function domeCanopy(THREE) {
 function canopyRib(THREE) {
   const N = 7, pos = [], idx = [];
   for (let i = 0; i <= N; i++) {
-    const x = (CANOPY_R * 1.015 * i) / N, y = domeY(Math.min(x, CANOPY_R)) + 0.005, w = i === 0 ? 0.03 : 0.0055;
+    const x = (CANOPY_R * 1.015 * i) / N, y = domeY(Math.min(x, CANOPY_R)) + 0.005, w = i === 0 ? 0.018 : 0.0032;
     pos.push(x, y, -w, x, y, w);
     if (i) { const b = 2 * i; idx.push(b - 2, b - 1, b + 1, b - 2, b + 1, b); }
   }
@@ -700,7 +700,7 @@ export function createView(THREE, district, tapeMeta) {
     // solid black - it read as a hole, not a canopy. Its per-instance colour is the umbrella colour at half
     // brightness, so the red hero reads red from below while the dark umbrellas stay dark.
     canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshBasicMaterial({ side: THREE.BackSide })),
-    rib: mk(parts.rib, 'umbrella_rib', n * RIBS, new THREE.MeshStandardMaterial({ color: 0x565b60, roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide })),
+    rib: mk(parts.rib, 'umbrella_rib', n * RIBS, new THREE.MeshStandardMaterial({ color: 0x6c6c68, roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide })),
     // white base so the per-instance skin colour is the tone shown
     // the fist is a small part often in the body's own shadow: a faint emissive floor keeps it from
     // going black at 8-10 m, where it is the only cue that the pole is held and not mounted
