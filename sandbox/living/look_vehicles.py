@@ -194,7 +194,7 @@ def paint(mat, p, roof=False):
     rain = T.rain()
     c = T.mix(T.m("MULTIPLY", T.ramp(rain, 0.02, 0.5), T.m("MULTIPLY", T.closeness(5.0, 14.0), 0.42)), c, T.mix(1.0, c, (0.42, 0.42, 0.44, 1), "MULTIPLY"))  # water deepens the colour under it
     T.put(p.inputs["Base Color"], c)
-    shade_sky(mat, T, c, T.m("MULTIPLY", body_light(T), 0.55 if roof else 1.0))
+    shade_sky(mat, T, c, T.m("MULTIPLY", body_light(T), 0.42 if roof else 0.62))  # less flat fill: wet lacquer lives from what it mirrors
     T.put(p.inputs["Roughness"], T.ramp(dirt, 0.0, 0.8, 0.24 if roof else 0.34, 0.66))
     metallic = roof and "taxi" in mat.name  # silver roof: mirrors the street instead of taking a flat grey from the sky
     if "sedan" in mat.name or metallic:
@@ -219,7 +219,7 @@ def paint(mat, p, roof=False):
     T.put(rn.inputs["Normal"], peel.outputs["Normal"])
     T.put(p.inputs["Coat Weight"], T.ramp(dirt, 0.1, 0.8, 1.0, 0.2))
     T.put(p.inputs["Coat Roughness"], T.ramp(rain, 0.0, 0.3, 0.055, 0.015))  # lacquer slightly hazed by road film, water clear
-    p.inputs["Coat IOR"].default_value = 1.6
+    p.inputs["Coat IOR"].default_value = 2.1  # lacquer and the water film on it together
     T.put(p.inputs["Coat Normal"], rn.outputs["Normal"])
     T.put(p.inputs["Normal"], dent)
 
