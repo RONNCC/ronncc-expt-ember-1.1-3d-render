@@ -156,7 +156,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
     const coat = hero ? COAT[6] : own && idHash(id, 21) < 0.35 ? COAT[k] : w.coat[Math.floor(idHash(id, 22) * w.coat.length)];
     const legs = own && idHash(id, 23) < 0.4 ? LEGS[k] : w.legs[Math.floor(idHash(id, 24) * w.legs.length)];
     const p = createPerson(pack, { look, seed: idHash(id, 25), coat, legs, name: `ped_${id.replace(/^ped_/, '')}` });
-    p.group.scale.setScalar(0.97 + 0.06 * idHash(id, 26));
+    p.group.scale.setScalar(WALKING ? 0.94 + 0.12 * idHash(id, 26) : 0.97 + 0.06 * idHash(id, 26)); p.wet(umb ? 0.25 : 1);
     p.group.visible = false;
     group.add(p.group);
     if (WALKING) { const g = p.group, up = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); }; }
