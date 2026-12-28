@@ -16,6 +16,7 @@ import { waveHeight } from './harbour.js';
 import { MOORED } from './harbour-water-walk.js';
 import { signText } from './crossing.js';
 import { WALKING, SHADED, SHRINK, GLARE, glowBlend, onQuayShop, signFont } from './walking.js';
+import { sprays, SPRAY, CUT, BARK_UV, rowOf } from './plants-walk.js';
 import { hang } from '../actors/cloth-wind.js';
 import { grimeOn } from './grime-walk.js';
 import { signScale } from '../quality.js';
@@ -167,6 +168,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
         const mesh = new THREE.Mesh(this.geometry(mat), mat); mesh.name = `${prefix}.${mat.name}`;
         mesh.matrixAutoUpdate = false; parent.add(mesh);
         if (mat.userData.dress) mesh.onBeforeRender = mat.userData.dress;
+        if (WALKING && mat.name === 'leaf') mesh.userData.passThrough = true; // a branch over the edge stops nobody, its planter does
       }
       buckets.clear();
     },
@@ -294,7 +296,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     }) }, 1.6),
     flags: ground('flags', 6, bond(6, 10, '#4a4d4d', 148, 186, 0.02)),
     setts: ground('setts', 3, bond(12, 20, '#1d2123', 85, 165)),
-    leaf: std('leaf', { side: THREE.DoubleSide, alphaTest: HAS_DOM ? 0.5 : 0, map: canvasTex(THREE, 128, (c, S) => {
+    leaf: std('leaf', { side: THREE.DoubleSide, alphaTest: HAS_DOM ? (WALKING ? CUT : 0.5) : 0, map: WALKING ? sprays(THREE) : canvasTex(THREE, 128, (c, S) => {
       c.clearRect(0, 0, S, S);
       for (let i = 0; i < 46; i++) { const g = Math.floor(120 + trnd() * 120), a = trnd() * 6.28, q = Math.sqrt(trnd()) * S * 0.4; c.fillStyle = `rgb(${g},${g},${g})`; c.beginPath(); c.ellipse(S / 2 + Math.cos(a) * q, S / 2 + Math.sin(a) * q, 11, 4.5, trnd() * 3.14, 0, 6.28); c.fill(); }
     }, { repeat: false }) }),
@@ -475,11 +477,16 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     block(0, -0.02, w / 2, 0.3, 0.85);
   });
   const stool = (x, z, y = SW, col = C.wood) => { box(M.matte, col, x, y + 0.43, z, 0.32, 0.045, 0.32); for (const a of [-1, 1]) for (const b of [-1, 1]) box(M.matte, col, x + a * 0.12, y + 0.21, z + b * 0.12, 0.035, 0.42, 0.035); };
-  const leafBall = (x, y, z, r, n, col, big = 1) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.3, e = Math.acos(rnd() * 1.7 - 0.7), q = r * (0.45 + 0.55 * Math.sqrt(rnd())); B.add('plane', M.leaf, col, x + Math.cos(a) * Math.sin(e) * q, y + Math.cos(e) * q * 0.75, z + Math.sin(a) * Math.sin(e) * q, r * 0.75 * big, r * 0.75 * big, 1, rnd() * 6.3, (rnd() - 0.5) * 2.2, rnd() * 3); } };
+  // On foot: a mound of n sprays, rx by ry by rz (longer than deep: a hedge), each lying along its skin with the root inside, over a dark core; low ones hang over the edge. crown: round a bough
+  const bush = (x, y, z, rx, ry, rz, n, len, crown = false) => { const r = rowOf(x * 3.1 + z + n), R = Math.min(rx, rz), row = rx - R; if (!crown) B.add('ball', M.leaf, 0x2c3420, x, y, z, rx * 1.5, ry * 1.25, rz * 1.5, 0, 0, 0, 1, [...BARK_UV, 1e-4, 1e-4]);
+    for (let i = 0; i < n; i++) { const a = r() * 6.2832, up = crown ? 1.7 * r() - 0.7 : r() ** 1.2, q = Math.sqrt(1 - up * up), N = new THREE.Vector3(Math.cos(a) * q, up, Math.sin(a) * q), lie = r() * 6.2832, l = len * (0.65 + 0.7 * r()), sag = l * (0.1 + 0.75 * (1 - Math.max(0, up)) * r()), tone = 0.65 + 0.6 * r();
+      const d = new THREE.Vector3(Math.cos(lie), 0.35, Math.sin(lie)).projectOnPlane(N).normalize().multiplyScalar(0.75).addScaledVector(N, 0.35 + 0.4 * r()).normalize(), s = new THREE.Vector3().crossVectors(N, d).normalize().multiplyScalar(l * 0.5), p = [x + (2 * r() - 1) * row + N.x * R * 0.66, y + N.y * ry * 0.66, z + N.z * R * 0.66];
+      B.skin(M.leaf, r() < 0.15 ? 0xe0d4a0 : 0xc8d0b8, 1, 2, (u, t) => [p[0] + d.x * l * t + s.x * (2 * u - 1), p[1] + d.y * l * t - sag * t * t + s.y * (2 * u - 1), p[2] + d.z * l * t + s.z * (2 * u - 1)], { rect: [...SPRAY[i % 4], 0.5, 0.5], shade: (u, t) => tone * (0.2 + 0.8 * t) * (0.55 + 0.45 * Math.max(0, up)) }); } };
+  const leafBall = (x, y, z, r, n, col, big = 1) => { if (WALKING) { for (let i = 0; i < n * 7; i++) rnd(); return bush(x, y, z, r * 0.8, r * 0.6, r * 0.8, n * 3, 0.5, true); } for (let i = 0; i < n; i++) { const a = rnd() * 6.3, e = Math.acos(rnd() * 1.7 - 0.7), q = r * (0.45 + 0.55 * Math.sqrt(rnd())); B.add('plane', M.leaf, col, x + Math.cos(a) * Math.sin(e) * q, y + Math.cos(e) * q * 0.75, z + Math.sin(a) * Math.sin(e) * q, r * 0.75 * big, r * 0.75 * big, 1, rnd() * 6.3, (rnd() - 0.5) * 2.2, rnd() * 3); } };
   const planter = (x, z, s = 1.5) => { box(M.wall, 0x8f8c80, x, SW + 0.24, z, s, 0.48, s); box(M.matte, C.granite, x, SW + 0.5, z, s + 0.1, 0.07, s + 0.1); box(M.matte, 0x241c14, x, SW + 0.535, z, s - 0.24, 0.02, s - 0.24); block(x, z, s / 2 + 0.04, s / 2 + 0.04, 0.6); };
   const tree = (x, z, h = 5) => { planter(x, z); const lean = (rnd() - 0.5) * 0.5; let p = [x, SW + 0.5, z]; for (let i = 1; i <= 4; i++) { const q = [x + lean * i * 0.25 + (rnd() - 0.5) * 0.1, SW + 0.5 + (h - 2) * i / 4, z + (rnd() - 0.5) * 0.12]; B.bar(M.matte, 0x4a3b2c, p, q, 0.14 - i * 0.018); p = q; }
     for (let i = 0; i < 5; i++) { const a = i * 1.26 + rnd(), e = [p[0] + Math.cos(a) * 1.0, p[1] + 0.5 + rnd() * 0.6, p[2] + Math.sin(a) * 1.0]; B.bar(M.matte, 0x4a3b2c, p, e, 0.045); leafBall(...e, 0.95, 26, i % 2 ? 0x2c4a30 : 0x233d2a); } leafBall(p[0], p[1] + 1.1, p[2], 1.1, 34, 0x31533a); };
-  const shrub = (x, z, h = 0.45) => { planter(x, z, 1.1); leafBall(x, SW + 0.55 + h * 0.5, z, 0.55, 34, 0x35583a); };
+  const shrub = (x, z, h = 0.45) => { planter(x, z, 1.1); if (WALKING) return bush(x, SW + 0.53, z, 0.6, h * 0.75, 0.6, 170, 0.36); leafBall(x, SW + 0.55 + h * 0.5, z, 0.55, 34, 0x35583a); };
   const wheel = (x, y, z, r, ry = 0, spokes = 8) => B.at(x, y, z, ry, () => { B.add('wheel', M.metal, 0x1b1f21, 0, 0, 0, r * 1.92, r * 1.92, r * 1.5); B.add('cyl', M.metal, C.iron, 0, 0, 0, 0.08, 0.1, 0.08, 0, Math.PI / 2); for (let i = 0; i < spokes / 2; i++) { const a = i * Math.PI * 2 / spokes, q = r * 0.875; if (WALKING) B.bar(M.metal, 0x5a6062, [Math.sin(a) * q, -Math.cos(a) * q, 0], [-Math.sin(a) * q, Math.cos(a) * q, 0], 0.009); else box(M.metal, 0x5a6062, 0, 0, 0, 0.02, r * 1.75, 0.02, 0, 0, a); } });
   const handcart = (x, z, ry, y = 0, load = 0) => B.at(x, y, z, ry, () => { // two wheels, shafts toward +x
     box(M.plank, C.wood, -0.1, 0.62, 0, 1.8, 0.07, 0.95); for (const s of [-1, 1]) { wheel(-0.15, 0.42, s * 0.56, 0.42, 0, 10); box(M.matte, C.wood, 0.55, 0.62, s * 0.38, 2.7, 0.07, 0.07, 0, 0, -0.05); box(M.matte, C.wood, -0.1, 0.76, s * 0.46, 1.8, 0.2, 0.04); }
@@ -690,7 +697,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   for (let k = 0; k < 3; k++) { const x = 42.6 + k * 8.2, z = -22.0; // clipped beds: a low brick box with a stone rim, soil, a hedge that fills it (under 1 m: the shot's camera passes)
     box(M.brick, 0x8a6a58, x, SW + 0.17, z, 5.4, 0.34, 0.9); for (const s of [-1, 1]) { box(M.matte, 0x8d8f86, x, SW + 0.36, z + s * 0.4, 5.5, 0.07, 0.17); box(M.matte, 0x8d8f86, x + s * 2.67, SW + 0.36, z, 0.17, 0.07, 0.7); }
     box(M.matte, 0x1c1812, x, SW + 0.35, z, 5.2, 0.02, 0.68); box(M.matte, 0x16241a, x, SW + 0.4, z, 5.0, 0.12, 0.3); block(x, z, 2.75, 0.5, 0.6);
-    for (let i = 0; i < 13; i++) leafBall(x - 2.4 + i * 0.4, SW + 0.4, z, 0.3, 13, [0x4f7a4c, 0x3f6a45, 0x5c8550][i % 3], 1.35); }
+    if (WALKING) bush(x, SW + 0.36, z, 2.6, 0.34, 0.36, 440, 0.29); else for (let i = 0; i < 13; i++) leafBall(x - 2.4 + i * 0.4, SW + 0.4, z, 0.3, 13, [0x4f7a4c, 0x3f6a45, 0x5c8550][i % 3], 1.35); }
   { // net spread to dry over trestles
     const x = 62.6, z = -27.2; for (const s of [-1, 1]) { B.bar(M.matte, C.woodPale, [x + s * 1.9, SW, z - 0.5], [x + s * 1.9, SW + 1.5, z], 0.035); B.bar(M.matte, C.woodPale, [x + s * 1.9, SW, z + 0.5], [x + s * 1.9, SW + 1.5, z], 0.035); } B.bar(M.matte, C.woodPale, [x - 2.1, SW + 1.48, z], [x + 2.1, SW + 1.48, z], 0.03);
     for (const s of [-1, 1]) { for (let i = 0; i <= 14; i++) B.bar(M.matte, 0x5a5a44, [x - 1.8 + i * 0.257, SW + 1.48, z], [x - 1.8 + i * 0.257 + 0.04, SW + 0.22, z + s * 0.62], 0.008); for (let j = 1; j < 7; j++) B.bar(M.matte, 0x5a5a44, [x - 1.8, SW + 1.48 - j * 0.19, z + s * j * 0.093], [x + 1.8, SW + 1.48 - j * 0.19, z + s * j * 0.093], 0.008); }

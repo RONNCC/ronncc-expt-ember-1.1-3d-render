@@ -2,6 +2,8 @@
 // planter, a sweets and balloon cart, an erhu player under Wing Kee's east awning, benches, pigeons.
 // The way through runs (34, 44) -> (30, 54) and stays open at least 2 m.
 import { SW } from './place-tramstreet-kit.js';
+import { WALKING } from './walking.js';
+import { pigeon, HIP, NECK } from './plants-walk.js';
 import { stool, plant } from './place-tramstreet-market.js';
 
 const IRON = 0x24292c, WOOD = 0x6a4a2e;
@@ -68,6 +70,7 @@ export function buildPlaza(K) {
 
 // Pigeons: they stand, peck and take a few steps, all as closed forms of t. One instanced mesh for bodies, one for heads.
 export function createPigeons(THREE, rnd) {
+  if (WALKING) return flockOnFoot(THREE, rnd);
   const flock = []; // two loose groups on the paving, off the way through
   for (const [cx, cz, r, n] of [[37.3, 47.6, 0.9, 7], [41.4, 48.0, 0.55, 4], [35.9, 46.9, 0.5, 3]]) for (let k = 0; k < n; k++) { const a = rnd() * 6.28, q = r * Math.sqrt(rnd()); flock.push({ x: cx + Math.cos(a) * q, z: cz + Math.sin(a) * q * 0.7, yaw: rnd() * 6.28, ph: rnd() * 20, tone: 0.75 + rnd() * 0.5 }); }
   const merge = (parts) => { const out = { p: [], n: [], c: [], i: [] }; for (const [g, col] of parts) { const b = out.p.length / 3, c = new THREE.Color(col); out.p.push(...g.attributes.position.array); out.n.push(...g.attributes.normal.array); for (let k = 0; k < g.attributes.position.count; k++) out.c.push(c.r, c.g, c.b); out.i.push(...[...g.index.array].map((q) => q + b)); } const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', out.p], ['normal', out.n], ['color', out.c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(out.i); return g; };
@@ -89,4 +92,32 @@ export function createPigeons(THREE, rnd) {
     B.instanceMatrix.needsUpdate = H.instanceMatrix.needsUpdate = true;
   };
   update(0); return { meshes: [B, H], update };
+}
+
+// On foot: the same flock at the same places, birds with a neck and folded wings (plants-walk.js). What each is at changes every few seconds:
+// [pitch of the body, height of the hip, neck: forward, aside, turn of the head, length, legs shown]
+const DOES = [[-0.28, 1, 0.1, 0, 0, 1, 1], [-0.05, 1, 0.45, 0, 0, 0.9, 1], [0.42, 0.9, 1.75, 0, 0, 1.12, 1], [-0.5, 1.03, 0.05, 0, 0.4, 1.12, 1], [-0.1, 0.96, -0.55, 0.5, 2.5, 0.92, 1], [0, 0.55, -0.1, 0, 0.2, 0.62, 0]]; // stands, walks, pecks, looks up, preens, squats
+function flockOnFoot(THREE, rnd) {
+  const flock = [], c = new THREE.Color(), COATS = [[1, 1, 1], [0.6, 0.6, 0.64], [1.25, 1.22, 1.18], [1.15, 0.78, 0.6], [0.85, 0.88, 0.95], [2.0, 1.95, 1.85]];
+  for (const [cx, cz, r, n] of [[37.3, 47.6, 0.9, 7], [41.4, 48.0, 0.55, 4], [35.9, 46.9, 0.5, 3]]) for (let k = 0; k < n; k++) { const a = rnd() * 6.28, q = r * Math.sqrt(rnd()); flock.push({ x: cx + Math.cos(a) * q, z: cz + Math.sin(a) * q * 0.7, yaw: rnd() * 6.28, ph: rnd() * 20, size: 0.9 + rnd() * 0.18 }); }
+  const shapes = pigeon(THREE), mat = new THREE.MeshStandardMaterial({ name: 'tramstreet.pigeon', vertexColors: true, roughness: 0.55 });
+  const meshes = ['body', 'head', 'legs'].map((k) => { const m = new THREE.InstancedMesh(shapes[k], mat, flock.length); m.name = `tramstreet.pigeon.${k}`; m.frustumCulled = false; return m; }), [B, H, L] = meshes;
+  flock.forEach((f, i) => { c.setRGB(...COATS[[0, 4, 1, 0, 3, 4, 0, 2, 0, 1, 5, 4, 0, 2][i % 14]]); for (const m of meshes) m.setColorAt(i, m === L ? c.setRGB(1, 1, 1) : c); });
+  const o = new THREE.Object3D(), b = new THREE.Object3D(), h = new THREE.Object3D(), m = new THREE.Matrix4(), smooth = (e) => e * e * (3 - 2 * e), P = new Float64Array(7);
+  o.rotation.order = 'YXZ'; h.rotation.order = 'YXZ';
+  const update = (t) => {
+    flock.forEach((f, i) => {
+      const s = (t + f.ph) / 5.5, k = Math.floor(s), u = s - k, step = (n) => { const a = Math.sin(n * 12.9898 + f.ph * 78.233) * 43758.5453; return a - Math.floor(a) - 0.5; };
+      const does = (n) => [0, 2, 2, 3, 4, 5, 0, 2][Math.floor((step(n + 5) + 0.5) * 8)], w = smooth(Math.min(1, u / 0.25)), x = f.x + (step(k) + (step(k + 1) - step(k)) * w) * 0.5, z = f.z + (step(k + 71) + (step(k + 72) - step(k + 71)) * w) * 0.4;
+      const yaw = f.yaw + (step(k + 33) + (step(k + 34) - step(k + 33)) * smooth(Math.min(1, u / 0.12))) * 2.4, next = does(k), peck = next === 2 && u > 0.36 && u < 0.9 ? 0.55 + 0.45 * Math.sin(t * 9 + f.ph) : 1;
+      const go = smooth(Math.min(1, u / 0.06)), rest = smooth(Math.min(1, Math.max(0, (u - 0.24) / 0.1))); for (let q = 0; q < 7; q++) { const from = DOES[does(k - 1)][q], v = from + (DOES[1][q] - from) * go; P[q] = v + (DOES[next][q] - v) * rest; }
+      const glance = next === 0 || next === 3 ? step(Math.floor((t + f.ph) * 1.3)) * 1.4 * rest : 0, bob = Math.sin(t * 16 + f.ph) * 0.012 * go * (1 - rest);
+      o.position.set(x, SW, z); o.rotation.set(0, yaw, 0); o.scale.setScalar(f.size); o.updateMatrix();
+      b.position.set(HIP[0], HIP[1] * P[1], HIP[2]); b.rotation.set(P[0], 0, 0); b.updateMatrix(); B.setMatrixAt(i, m.multiplyMatrices(o.matrix, b.matrix));
+      h.position.set(NECK[0], NECK[1], NECK[2] + bob); h.rotation.set(P[2] * peck - P[0] * 0.6, P[4] + glance, P[3]); h.scale.set(1, P[5], 1); h.updateMatrix(); H.setMatrixAt(i, m.multiply(h.matrix));
+      h.position.set(0, 0, 0); h.rotation.set(0, 0, 0); h.scale.set(1, Math.max(0.01, P[6]), 1); h.updateMatrix(); L.setMatrixAt(i, m.multiplyMatrices(o.matrix, h.matrix));
+    });
+    for (const q of meshes) q.instanceMatrix.needsUpdate = true;
+  };
+  update(0); return { meshes, update };
 }

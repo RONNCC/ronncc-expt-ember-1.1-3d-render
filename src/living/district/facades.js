@@ -19,6 +19,7 @@ import { shopParts } from './facade-shop.js';
 import { GLYPHS } from './facade-glyphs.js';
 import { shopCrew } from './facade-people.js';
 import { WALKING, SHADED } from './walking.js';
+import { growth } from './plants-walk.js';
 import { grimeOn } from './grime-walk.js';
 import { balconyLife } from './facade-lived.js';
 import { litSigns, HANG, hangStep, BULBS } from './facade-signs.js';
@@ -436,11 +437,12 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function plant(u, y, d, s) {
     const pot = jit(pick(['#9a5236', '#7a4630', '#3a5a5c', '#c4bfa8']), 0.2), k = s * 0.36;
     lathe(M.prop, u, y, d, [[k * 0.62, 0], [k * 0.95, k * 1.25], [k * 1.08, k * 1.28], [k * 1.05, k * 1.5], [k * 0.85, k * 1.45], [0.001, k * 1.3]], 8, pot);
-    const n = D > 1 ? 16 : 7, g = C(pick(['#3f6a34', '#58783c', '#2e5a3c', '#6a7a36'])), y0 = y + k * 1.3;
+    const n = D > 1 ? 16 : 7, g = C(pick(['#3f6a34', '#58783c', '#2e5a3c', '#6a7a36'])), y0 = y + k * 1.3, grown = WALKING && D > 1 && y < 7;
+    if (grown) for (const l of growth(u * 7.3 + y, s * 1.15)) sheet(M.leaf, l.nu, l.nv, (a, t) => { const p = l.at(a, t); return [u + p[0], y0 + p[1], d + p[2] * 0.8]; }, l.tint);
     for (let i = 0; i < n; i++) { // arched leaves
       const a = r() * 6.2832, l = s * between(0.6, 1.25), up = between(0.35, 1.1), wd = l * 0.13, q = between(0.6, 1.25), c = [g[0] * q, g[1] * q, g[2] * q], ca = Math.cos(a), sa = Math.sin(a) * 0.8;
       const at = (t, side) => { const x = l * t, v = up * l * t * (1.55 - t); return [u + ca * x - sa * side * wd * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)), y0 + v, d + sa * x + ca * side * wd * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1))]; };
-      sheet(M.leaf, 1, D > 1 ? 3 : 1, (s2, t) => at(t, s2 * 2 - 1), c);
+      if (!grown) sheet(M.leaf, 1, D > 1 ? 3 : 1, (s2, t) => at(t, s2 * 2 - 1), c);
     }
   }
   function garment(u, y, d, along) { // shirt, trousers, towel or sheet hanging from a pole that runs outward (along 0) or beside the wall (1)
