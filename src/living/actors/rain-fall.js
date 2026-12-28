@@ -137,7 +137,7 @@ void main() {
 	vH = max( h / R, 0.02 ); vP = position.xy * vec2( 1.0, 1.0 + vH );
 	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) )' : ''};
 	// drawn nearer and smaller by as much: the lit air reaches towards the eye, so the wall beside a sign must not cut it
-	gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + ( to + ( cross( ax, e ) * vP.x + ax * vP.y ) * R ) * ${FALL.haloPull.toFixed(2)}, 1.0 );
+	gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + ( to + ( cross( ax, e ) * vP.x + ax * vP.y ) * R ) * ${WALKING ? `mix( ${FALL.haloPull.toFixed(2)}, 1.0, smoothstep( 5.0, 14.0, cameraPosition.y ) )` : FALL.haloPull.toFixed(2)}, 1.0 );
 }`;
 const HALO_FS = `
 varying vec2 vP; varying vec3 vCol; varying float vH;

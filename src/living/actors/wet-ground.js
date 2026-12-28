@@ -5,6 +5,7 @@
 import { hashCell } from './rain-splash.js';
 import { lampSites } from '../district/streetlights.js';
 import { OVERHEAD } from '../district/overhead.js';
+import { WALKING } from '../district/walking.js';
 
 export const WET = {
   tile: 16, px: 1024,                                            // m, texels: the map of low places
@@ -13,7 +14,9 @@ export const WET = {
   rippleTile: 1.3, ripplePx: 256, waves: 28, slope: 0.06, fine: 0.010, // m, texels, waves, rms slope, variance of what is finer
   stones: [0.42, 0.58, 1.7],                                      // threshold from, to; m: size of the tile that mottles it
   drift: [0.11, 0.17],                                           // m/s
-  discs: 8,
+  discs: WALKING ? 12 : 8,
+  // on foot: the film of rain between the puddles mirrors too, spread by the grain of the ground into long broken streaks
+  film: 0.035, filmGain: 0.75,                                    // variance of its slopes, strength against 1.7 of standing water
 };
 export const LAYER2 = [0.8, 0.6, 1.37]; // cos, sin, scale of the second ripple layer
 
@@ -84,9 +87,10 @@ vec2 rippleAt(vec2 p) {
   return ${(WET.slope * Math.SQRT1_2).toFixed(4)} * (a + vec2(${LAYER2[0]} * b.x - ${LAYER2[1]} * b.y, ${LAYER2[1]} * b.x + ${LAYER2[0]} * b.y));
 }
 // mirrored light at w seen along v (to the eye), surface tilted by s (= n.xz / n.y); extra: further tilt that is never blurred
+float wetSpread = 0.0;
 vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
   float foot = length(cameraPosition - w) * uPix / max(v.y, 0.05) / 0.07, a = 1.0 / (1.0 + foot * foot);
-  float s2 = ${WET.fine} + ${(WET.slope ** 2).toFixed(6)} * (1.0 - a * a); vec3 c = vec3(0.0);
+  float s2 = wetSpread + ${WET.fine} + ${(WET.slope ** 2).toFixed(6)} * (1.0 - a * a); vec3 c = vec3(0.0);
   s = s * a + extra;
   for (int i = 0; i < ${WET.discs}; i++) {
     vec3 l = uDisc[i].xyz - w; float d2 = dot(l, l), d = sqrt(d2); l /= d;
@@ -128,7 +132,10 @@ export function createWetGround(THREE, emitters) {
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           float water = ${own ? 'gWater * uWetness' : `standing(vWetPos.xz, ${raise}); roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.2, water)`};`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          if (water > 0.01 && cameraPosition.y > vWetPos.y) totalEmissiveRadiance += 1.7 * water * stones(vWetPos.xz) * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0)); // 1.7 as in rain-splash.js`);
+${WALKING ? `
+          wetSpread = ${WET.film} * (1.0 - water) * (1.0 - water);
+          if (cameraPosition.y > vWetPos.y) totalEmissiveRadiance += mix(${WET.filmGain} * uWetness, 1.7, water) * stones(vWetPos.xz) * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));` : `
+          if (water > 0.01 && cameraPosition.y > vWetPos.y) totalEmissiveRadiance += 1.7 * water * stones(vWetPos.xz) * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0)); // 1.7 as in rain-splash.js`}`);
     };
     m.customProgramCacheKey = () => `${key}|wet${raise}`;
     m.needsUpdate = true;

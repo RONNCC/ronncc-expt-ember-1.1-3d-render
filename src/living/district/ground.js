@@ -113,8 +113,9 @@ function nightEnv(THREE) { // what a wet street mirrors: dark sky, a warm band o
   const W = 128, H = 64, px = new Float32Array(W * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const e = (y + 0.5) / H - 0.5, band = Math.exp(-((e - 0.05) ** 2) / 0.0022), shop = hash(x >> 2, y >> 2, 91), sign = hash(x >> 1, y >> 2, 92) > 0.93 && e > 0.02 && e < 0.22;
-    const g = Math.max(0, 1 - Math.abs(e) * 2.6), c = [0.012 + 0.03 * g, 0.018 + 0.035 * g, 0.026 + 0.04 * g];
-    const w = band * shop * shop * 1.1; c[0] += w; c[1] += w * 0.68; c[2] += w * 0.36;
+    const g = Math.max(0, 1 - Math.abs(e) * 2.6), dim = WALKING ? 0.45 : 1, c = [0.012 + 0.03 * g, 0.018 + 0.035 * g, 0.026 + 0.04 * g];
+    const w = band * shop * shop * 1.1 * dim; // on foot the real lamps and signs are mirrored by actors/wet-ground.js
+    c[0] += w; c[1] += w * 0.68; c[2] += w * 0.36;
     // on foot a water patch by your shoes mirrors 25 degrees and more above the roofs: a hard-edged sign there reads as a teal rag on the road
     const k = WALKING ? 0.4 * (1 - sstep(0.05, 0.11, e)) : 1;
     if (sign) { const r = hash(x >> 1, y >> 2, 93) < 0.5; c[0] += k * (r ? 1.5 : 0.1); c[1] += k * (r ? 0.12 : 1.0); c[2] += k * (r ? 0.1 : 0.8); }
@@ -125,7 +126,8 @@ function nightEnv(THREE) { // what a wet street mirrors: dark sky, a warm band o
   return t;
 }
 // Water, stains and broken-up tiling on top of the tile, by world position. wet = [level, softness, deepest share]
-function wetPatch(mat, wet) {
+// walkTone: the same for someone walking on it: soaked, so darker (rain fills the grain of asphalt more than of paving)
+function wetPatch(mat, wet, walkTone = 1.6) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uGroundMacro = { value: macroTex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGroundXZ;')
@@ -135,8 +137,8 @@ function wetPatch(mat, wet) {
   vec3 gA = texture2D(uGroundMacro, vGroundXZ / 21.0).rgb;
   vec3 gB = texture2D(uGroundMacro, vGroundXZ.yx / 6.7 + 0.37).rgb;
   float gWater = smoothstep(${(wet[0] - wet[1]).toFixed(3)}, ${(wet[0] + wet[1]).toFixed(3)}, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * ${wet[2].toFixed(2)};
-  diffuseColor.rgb *= (0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater) * 1.6;`) // 1.6: the tiles average about 0.6
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.05, gWater);')
+  diffuseColor.rgb *= (0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater) * ${(WALKING ? walkTone : 1.6).toFixed(2)};`) // 1.6: the tiles average about 0.6
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), ' + (WALKING ? '0.12' : '0.05') + ', gWater);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * gWater));');
   };
   mat.customProgramCacheKey = () => `ground:${wet}`;
@@ -197,9 +199,10 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const kind = { asphalt: 'road', patch: 'road', zebra: 'road', paint: 'road', paintYellow: 'road', gutter: 'stone', kerb: 'stone', trackBed: 'stone', sidewalk: 'paving', plaza: 'paving', tactile: 'tactile' };
   const B = {};
   for (const k of Object.keys(M)) B[k] = new Mesh(TILE[kind[k]] ?? 1, ['zebra', 'paint', 'paintYellow'].includes(k));
-  for (const k of ['asphalt', 'patch', 'gutter', 'trackBed']) wetPatch(M[k], [0.56, 0.035, 1]);
-  for (const k of ['zebra', 'paint', 'paintYellow']) wetPatch(M[k], [0.57, 0.04, 0.8]);
-  for (const k of ['sidewalk', 'plaza', 'kerb', 'tactile']) wetPatch(M[k], [0.6, 0.05, 0.75]);
+  const W = (film, walk) => (WALKING ? walk : film); // at one's feet a puddle thins out to nothing over a hand or two; from above it has an outline
+  for (const k of ['asphalt', 'patch', 'gutter', 'trackBed']) wetPatch(M[k], W([0.56, 0.035, 1], [0.575, 0.1, 0.9]), 0.95);
+  for (const k of ['zebra', 'paint', 'paintYellow']) wetPatch(M[k], W([0.57, 0.04, 0.8], [0.6, 0.1, 0.6]), 1.35);
+  for (const k of ['sidewalk', 'plaza', 'kerb', 'tactile']) wetPatch(M[k], W([0.6, 0.05, 0.75], [0.62, 0.1, 0.7]), 1.2);
 
   const r = rngFor(seed, 'ground');
   const J = (v) => (r() - 0.5) * 2 * v;
