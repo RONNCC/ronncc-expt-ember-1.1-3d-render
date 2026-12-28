@@ -77,6 +77,19 @@ run's `renders` artifact.
 - If the view of a free camera is blocked by something new, move the camera in `tools/ci/views/`. They are
   not scored.
 
+## See the live WebGL view
+
+Blender is only one of the two views. `.github/workflows/live-views.yml` opens `living.html` in Chrome on GitHub (about
+2 minutes, on pushes to `climb/**` that touch `src/living/`): the four shots, the walk button's view and two street
+spots, each at two moments 1/3 s apart, with the cost of a frame and any page errors.
+
+```sh
+tools/ci/fetch-live.sh climb/<topic>        # exit 3 = still going; exit 1 = page errors, listed
+```
+
+It saves `out/ci-fetch/<branch>/live/generated_live_sheet.jpg` and every picture at full size. Rain streaks are about a
+pixel wide: judge them in the full-size pictures. The spots are in `PAGES` in `tools/ci/live-views.mjs`.
+
 ## Labels
 
 Everything shown to Ronnie carries a corner label, "Original" or "Generated", and says so in its file name.

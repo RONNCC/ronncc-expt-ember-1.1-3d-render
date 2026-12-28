@@ -39,13 +39,13 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 150000,
+const launch = () => puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 150000,
   args: ['--no-sandbox', '--window-size=1280,640', '--force-device-scale-factor=1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 const t0 = Date.now(), log = (...a) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s`, ...a);
 const cost = [], errors = new Set(), notes = new Set();
 
-async function open({ q, views }) {
+async function open(browser, { q, views }) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 640 });
   page.on('pageerror', (e) => errors.add(`${q}: ${e.message}`));
@@ -99,9 +99,14 @@ const measure = (page, t) => page.evaluate((t, ms, n) => {
   return { ...on, off: off.all };
 }, t, COST_MS / 2, COST_N);
 
+let browser;
 try {
-  const pages = await Promise.all(PAGES.map(async (p) => { const page = await open(p); await shoot(page, p); return page; }));
+  browser = await launch();
+  const pages = await Promise.all(PAGES.map(async (p) => {
+    try { const page = await open(browser, p); await shoot(page, p); return page; } catch (e) { errors.add(`${p.q}: ${e.message}`); return null; }
+  }));
   for (const [i, p] of PAGES.entries()) { // one at a time: they share the runner's cores
+    if (!pages[i]) continue; // the other pages still show their pictures
     for (const v of p.views) {
       await aim(pages[i], v);
       const c = await measure(pages[i], v.frame / FPS);
@@ -111,7 +116,7 @@ try {
   }
   log('timed');
 } catch (e) { errors.add(String(e)); }
-await browser.close();
+await browser?.close();
 server.close();
 
 for (const v of PAGES.flatMap((p) => p.views)) for (const f of [v.frame, v.frame + STEP]) {

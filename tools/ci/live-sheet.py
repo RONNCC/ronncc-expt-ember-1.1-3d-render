@@ -27,7 +27,7 @@ def main(src, out):
         im.save(os.path.join(out, f'generated_live_{m[1]}_f{m[2]}.jpg'), quality=90)
         rows.setdefault(m[1], []).append(small)
     names = sorted(rows, key=lambda v: (ORDER.index(v) if v in ORDER else len(ORDER), v))
-    sheet = Image.new('RGB', (W * 2, H * len(names)), (40, 40, 40))
+    sheet = Image.new('RGB', (W * 2, H * max(1, len(names))), (40, 40, 40))
     for y, v in enumerate(names):
         for x, im in enumerate(rows[v]):
             sheet.paste(im, (x * W, y * H))
