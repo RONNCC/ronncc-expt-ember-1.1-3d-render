@@ -175,7 +175,6 @@ export const PICS = {
       const d = i * 0.13, s = S(d), near = 0.5 + 0.5 * Math.cos((d / 0.9) * 2 * Math.PI), far = Math.min(1, d / 7), v = 16 + 20 * near + 58 * far; arch(s); c.fillStyle = `rgb(${v * 1.12 | 0},${v * 0.92 | 0},${v * 0.66 | 0})`; c.fill();
       if (i % 7 === 0 && i < 50) { c.strokeStyle = `rgba(4,5,5,${0.6 * s + 0.12})`; c.lineWidth = Math.max(0.8, 7 * s); c.stroke(); }
     }
-    for (const e of [-1, 1]) { const X = e < 0 ? vx : w - vx; c.fillStyle = 'rgba(150,150,128,0.16)'; c.beginPath(); c.moveTo(vx + e * X, vy + (h - vy)); c.lineTo(vx + e * X, vy - vy * 0.05); c.lineTo(vx, vy); c.fill(); } // pale tiles to the shoulder
     const road = c.createLinearGradient(0, vy, 0, h); road.addColorStop(0, '#6a5a40'); road.addColorStop(0.18, '#2c2a24'); road.addColorStop(1, '#12171a'); c.fillStyle = road; c.beginPath(); c.moveTo(w * 0.02, h); c.lineTo(vx - 3, vy + 1); c.lineTo(vx + 3, vy + 1); c.lineTo(w * 0.98, h); c.fill();
     c.fillStyle = 'rgba(190,186,166,0.55)'; for (let i = 1; i < 12; i++) { const a = S(i * 0.5), b = S(i * 0.5 + 0.22); c.beginPath(); c.moveTo(vx - 5 * a, vy + (h - vy) * a); c.lineTo(vx + 5 * a, vy + (h - vy) * a); c.lineTo(vx + 5 * b, vy + (h - vy) * b); c.lineTo(vx - 5 * b, vy + (h - vy) * b); c.fill(); }
     for (let i = 1; i < 9; i++) { const s = S(i * 0.9), s2 = S(i * 0.9 + 0.16); for (const e of [-1, 1]) { // long lamps on the vault and their shine on the road
