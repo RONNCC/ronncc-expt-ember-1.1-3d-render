@@ -229,20 +229,17 @@ def road(t, paint=None, patch=False, gutter=False):
     if paint:
         edge = t.new("ShaderNodeAttribute", attribute_name="Color").outputs["Alpha"]  # 0 at the rim .. 1 five cm in
         chew = t.noise(p, 17.0, 5.0, 0.7)
-        rim = t.ramp(t.add(edge, t.mul(t.sub(chew, 0.5), 1.1)), 0.10, 0.34)
-        flake = t.add(t.mul(t.noise(p, 2.1, 6.0, 0.72), 0.62), t.mul(chew, 0.38), t.mul(rut, -0.05), t.mul(stone, near, -0.05))
-        solid = t.ramp(flake, 0.385, 0.43)
-        craze = t.ramp(t.cells(t.new_warp(p, 0.05, 6.0), 4.2, "DISTANCE_TO_EDGE")[0], 0.004, 0.013)
-        crazed = t.lerp(t.ramp(t.noise(p, 1.3, 2.0), 0.45, 0.6), 1.0, craze)
-        laid = t.mul(rim, solid, crazed)
-        tyre = t.ramp(t.noise(t.scale(p, (0.16, 1.0, 5.0)), 1.6, 5.0, 0.7), 0.38, 0.68)
-        fade = t.mul(t.add(0.5, t.mul(t.noise(p, 5.0, 6.0, 0.75), 1.0)), t.lerp(tyre, 0.6, 1.2))
-        bead = t.mul(t.ramp(t.cells(p, 420.0)[0], 0.22, 0.12), near)  # glass beads
-        pc = t.mix(t.mul(grime(t, p, 1.6), 0.45), t.tint(paint, t.add(fade, t.mul(bead, 0.5))), t.tint((0.030, 0.027, 0.022), fade))
+        rim = t.ramp(t.add(edge, t.mul(t.sub(chew, 0.5), 1.3)), 0.02, 0.52)  # thins out toward the edge, no hard line
+        # old paint wears off in soft patches and off the tops of the stones, not in chips
+        worn = t.add(t.mul(t.noise(p, 1.6, 5.0, 0.68), 0.75), t.mul(chew, 0.25), t.mul(rut, -0.05))
+        solid = t.lerp(t.ramp(worn, 0.30, 0.52), 0.55, 1.0)
+        laid = t.mul(rim, solid, t.lerp(t.mul(stone, near), 1.0, 0.72))
+        blotch = t.add(0.42, t.mul(t.noise(p, 3.1, 6.0, 0.72), 0.75), t.mul(t.noise(p, 260.0, 2.0, 0.6), 0.36))  # damp patches, and grain
+        pc = t.mix(t.mul(grime(t, p, 1.6), 0.55), t.tint(paint, blotch), t.tint((0.050, 0.044, 0.030), blotch))
         c = t.mix(laid, c, pc)
-        h = t.lerp(laid, h, t.add(0.0032, t.mul(h, 0.45), t.mul(chew, 0.0008)))
-        rough = t.lerp(laid, rough, t.lerp(near, 0.17, 0.30))
-    water, damp = puddles(t, p, t.add(lie, t.mul(h, 1.2), t.mul(laid, 0.0025)), -0.0065)
+        h = t.lerp(laid, h, t.add(0.0022, t.mul(h, 0.7)))  # a skin that follows the stones under it
+        rough = t.lerp(laid, rough, t.lerp(near, 0.19, 0.34))
+    water, damp = puddles(t, p, t.add(lie, t.mul(h, 1.2), t.mul(laid, 0.0012)), -0.0065)
     c = t.tint(c, t.mul(t.lerp(damp, 1.18, 0.84), t.lerp(water, 1.0, 0.62)))
     rough = t.lerp(water, t.mul(rough, t.lerp(damp, 1.0, 0.72)), 0.035)
     h = t.lerp(water, h, ripples(t, p))
@@ -377,7 +374,7 @@ def dress(mat, s):
         t.put(t.new("NodeReroute", name="wet.water").inputs[0], s["water"])
 
 
-ZEBRA, WHITE, YELLOW = (0.44, 0.245, 0.062), (0.44, 0.45, 0.42), (0.40, 0.23, 0.045)
+ZEBRA, WHITE, YELLOW = (0.30, 0.205, 0.066), (0.44, 0.45, 0.42), (0.40, 0.23, 0.045)
 GROUND = {
     "asphalt": road, "asphalt.patch": lambda t: road(t, patch=True), "asphalt.tar": tar, "gutter": lambda t: road(t, gutter=True),
     "zebra": lambda t: {**road(t, ZEBRA), "alpha": 1.0}, "paint": lambda t: {**road(t, WHITE), "alpha": 1.0},
