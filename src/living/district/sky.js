@@ -29,7 +29,7 @@ const elev = (v) => DOME.elMin + (Math.PI / 2 - DOME.elMin) * (0.42 * v + 0.58 *
 // Linear radiance toward (azimuth, elevation). Cloud belly, torn edges, and the lit haze under it.
 // On foot the cloud is 2 to 3 times lighter and greyer: the roofs stand before it, not cut out of black, and a band of mist lies over the hills.
 const [BELLY, BODY, TORN, HAZE] = WALKING
-  ? [[0.0190, 0.0275, 0.0340], [0.0325, 0.0450, 0.0545], [0.057, 0.075, 0.087], [0.086, 0.110, 0.123]]
+  ? [[0.0225, 0.0320, 0.0395], [0.0300, 0.0418, 0.0508], [0.048, 0.064, 0.075], [0.086, 0.110, 0.123]]
   : [[0.0082, 0.0140, 0.0230], [0.0138, 0.0218, 0.0318], [0.035, 0.048, 0.060], [0.070, 0.091, 0.103]];
 export function skyRadiance(az, el) {
   const e = Math.max(el, 0.02), d = 1 / Math.tan(e), x = Math.cos(az) * d, y = Math.sin(az) * d;
@@ -45,10 +45,10 @@ export function skyRadiance(az, el) {
   c = mix(c, TORN, 0.3 * smooth(0.60, 0.85, n) + 0.22 * smooth(0.5, 0.75, wisp));
   const glow = mix(TORN, HAZE, smooth(0.30, 0.72, wisp * 0.6 + n * 0.4));
   c = mix(c, glow, under);
-  const puff = 1 + 0.6 * lump * smooth(0.04, 0.16, el) * (1 - 0.6 * smooth(0.45, 0.8, el));
+  const puff = 1 + (WALKING ? 0.3 : 0.6) * lump * smooth(0.04, 0.16, el) * (1 - 0.6 * smooth(0.45, 0.8, el));
   // Soft masses above that: paler heads and darker bellies, twice the size of the lumps.
   const mass = fbm(az * 7 + 2.2 * wy, el * 15 + 2.0 * wx, 71, 4) - 0.5;
-  const heap = 1 + 0.75 * mass * smooth(0.07, 0.2, el) * (1 - smooth(0.5, 0.9, el));
+  const heap = 1 + (WALKING ? 0.32 : 0.75) * mass * smooth(0.07, 0.2, el) * (1 - smooth(0.5, 0.9, el));
   c = c.map((v) => v * puff * heap);
   return mix(c, TORN, 0.35 * (1 - smooth(0.0, 0.10, el)));            // thicker air low down
 }

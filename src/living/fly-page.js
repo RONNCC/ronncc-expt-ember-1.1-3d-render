@@ -23,7 +23,7 @@ const CSS = `
 #start .ways button:first-child{background:#f1c987;color:#141a1d;border-color:#f1c987}
 #start.loading .ways{visibility:hidden}#start:not(.loading) .go{display:none}`;
 const HELP = {
-  fly: 'Drag to turn, scroll to zoom to what is under the mouse, right-drag to slide<br>Double click to go there. W A S D to fly, E and Q for up and down, Shift for faster<br>F walks from here, L is brighter light, P stops time, B hides the bar',
+  fly: 'Drag to turn, scroll to zoom to what is under the mouse, right-drag to slide<br>Double click to go there. W A S D to fly, E and Q for up and down, Shift for faster<br>F walks from here, L is brighter light, P stops time, M turns the sound on and off, B hides the bar',
 };
 
 export function installFly({ THREE, scene, camera, renderer, walk, reader, params, begin, tell, clock }) {
@@ -45,6 +45,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
     // The world's time for the next picture, called once per frame before tick.
     time(dt) {
       ride(!!film.shot && film.shot === shots.opening_tram && film.t !== null);
+      SHARP.value = page.active && !ridden ? 1 : 0; // that camera looks past her head at the street: her hair may go soft
       CLOSE.value = film.shot && film.t !== null ? 0 : 1; // the film may look from closer than a visitor: the hands on the map stay solid
       alive ??= clock();
       if (film.t === null) return alive += dt; // it waits while the film's moment is on
