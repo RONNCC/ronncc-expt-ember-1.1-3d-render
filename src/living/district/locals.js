@@ -17,6 +17,7 @@
 //   choose: goods 0.5 in front, their height in `table`. lean: rail 0.42 in front, 1.05 high. cook: wok rim 0.93 high, 0.50 in front (stove top at 0.82). serve: hands reach 0.55 in front at 1.1 (counter <= 1.0).
 //   draw: the paper lies on a table (`table` high), its near edge from 0.40, the pencil about 0.65 in front. eat: the bowl is held up, table edge from 0.40 in front. play_board: the piece lands 0.50 in front. push_cart: the cart reaches 1.75 in front.
 import { WALKING } from './walking.js';
+import { LIVE } from '../quality.js';
 import { coarse } from '../walk-merge.js';
 import { PARTS, SIZE as Z, SINGLET, SINGLET_SKIN } from './locals-parts.js';
 
@@ -720,7 +721,7 @@ export function createLocals(THREE, list) {
       }
       if (on && behind && behind(q.x - 1.5, q.y - 0.5, q.z - 1.5, q.x + 1.5, q.y + 2.6, q.z + 1.5) && !q.path) on = false;
       if (on !== q.on) { q.on = on; changed = true; }
-      if (WALKING && e) { const far = q.dist > FAR_BODY[q.far ? 0 : 1]; if (far !== q.far) { q.far = far; if (on) changed = true; } }
+      if (WALKING && e) { const far = q.dist > FAR_BODY[q.far ? 0 : 1] * LIVE.near; if (far !== q.far) { q.far = far; if (on) changed = true; } }
       if (lamp) { const near = (q.x - lamp.x) ** 2 + (q.z - lamp.z) ** 2 < (q.path ? 900 : 170); if (near !== q.lit) { q.lit = near; if (on) changed = true; } }
     }
     if (changed) pack();

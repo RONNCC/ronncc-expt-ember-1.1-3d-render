@@ -162,6 +162,7 @@ runs the simulation live (`sim/live.js`), so it needs no tape and never loops; p
   anything is built: `?quality=`, else what the visitor chose last (G key, or the start screen), else a guess at the graphics card. `Q` is what
   was settled at the start (textures, number of people, rain), `LIVE` / `LIVE_U` what can change while walking. The governor in `lighting.js`
   goes down the ladder of the preset, and at most one preset, without compiling anything in one go. The tools that take pictures get `high`.
+  Without the lens the edges are smoothed in one pass (`walk-lens.js` `smooth`); four samples a point were half the cost of a crowded view.
   `qa/walk-frame.mjs` (job `frame`) ranks what a drawn frame costs; `qa/walk-cost.mjs --quality low` counts it in node.
 - **Places between the shots:** `district/places.js` lists them (`place-harbourfront.js`, `place-lanes.js`,
   `place-tramstreet.js`, `place-mainroad.js`, `place-interiors.js`), and `district/locals.js` draws the people who have something to do there. The recorder does not load

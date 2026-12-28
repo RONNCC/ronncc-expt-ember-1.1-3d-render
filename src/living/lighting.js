@@ -79,7 +79,7 @@ export function makeGovernor(level, order = ['low', 'medium', 'high']) {
 }
 
 // The walk's own governor (walk-page.js): one ladder from best to cheapest for each preset of quality.js. First the picture gives up
-// the points nobody misses (down to one per screen point), then the lens (bloom and focus), then, unless the visitor chose the preset
+// the points nobody misses (down to one per screen point), then the lens (bloom, focus, and with it four samples a point: the largest single step), then, unless the visitor chose the preset
 // (keep), what the next preset down does without and what can change while walking: discs in the wet ground, figures, facets, lamps.
 // Then some sharpness. On a rung the frame time is averaged over WINDOW frames. Slow: one down. Smooth for `wait` seconds: one up; if
 // that turns out too much, back down and wait four times as long before the next try, so it does not swing to and fro.
