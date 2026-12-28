@@ -145,7 +145,7 @@ def people(mat):
     is_skin = t.math("LESS_THAN", uv, 0.5 / 16)
     patch = t.math("MULTIPLY", is_skin, t.ramp(t.noise(at, 42.0, 3.0), 0.40, 0.75))
     col = t.tone(col, patch, (1.0, 0.91, 0.89, 1))
-    col = t.tone(col, is_skin, (0.95, 0.80, 0.69, 1))
+    col = t.tone(col, is_skin, (0.98, 0.87, 0.78, 1))
     col = t.tone(col, t.math("MULTIPLY", strand, t.ramp(hair, 0.62, 0.35)), (0.45, 0.42, 0.40, 1))
     col = t.tone(col, t.math("MULTIPLY", is_card, t.ramp(st, 0.75, 0.25)), (0.50, 0.48, 0.46, 1))
     fibre = t.math("MULTIPLY", weave, t.math("MULTIPLY", close, t.ramp(t.noise(at, 260.0, 2.0), 0.45, 0.65)))

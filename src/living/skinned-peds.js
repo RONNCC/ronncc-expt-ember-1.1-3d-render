@@ -27,7 +27,7 @@ const WARDROBE = {
 };
 const OWN = { hoodie: 1, auntie: 1, raincoat: 1 }, RARE = { cook: 1.2, pupil: 0.8, elder: 0.3 }; // looks that may wear the variant's own colour; seldom seen
 // multiplied into skin and hair: fair to tanned, a little ruddier or paler; black to dark brown
-const SKIN = [0xffffff, 0xf6eee6, 0xfff4f0, 0xeadccf, 0xf2e2d2, 0xdcc8b8, 0xfaf0ea];
+const SKIN = [0xffffff, 0xf6eee6, 0xfff4f0, 0xf0e4da, 0xf4e8dc, 0xe8d8ca, 0xfaf0ea];
 const HAIR = [0xffffff, 0xd8d4d2, 0xfff0e4, 0xffffff, 0xc8c4c4];
 // dry walkers can be anyone; under an umbrella nobody wears a rain hood or an apron
 const DRY = ['hoodie', 'office', 'raincoat', 'cardigan', 'elder', 'raincoat', 'auntie', 'hoodie', 'cook', 'trench', 'raincoat', 'pupil', 'office'];
