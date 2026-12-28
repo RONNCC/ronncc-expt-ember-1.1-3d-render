@@ -57,7 +57,7 @@ function alphaTex(THREE, size, fn) {
 const puddleAlpha = (x, y) => {
   const dx = x - 0.5, dy = y - 0.5, a = Math.atan2(dy, dx);
   const edge = 0.78 + 0.12 * Math.sin(3 * a + 1.7) + 0.07 * Math.sin(5 * a + 0.4) + 0.04 * Math.sin(9 * a + 2.2);
-  const e = 1 - Math.hypot(dx, dy) / edge;
+  const e = 1 - (2 * Math.hypot(dx, dy)) / edge; // 2: dx, dy reach 0.5 at the rim; without it the square of the plane shows
   return e <= 0 ? 0 : e * e * (3 - 2 * e); // smoothstep-ish feather, wide soft rim
 };
 

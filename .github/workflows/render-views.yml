@@ -86,19 +86,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # opening shots: check frame, then one more; free cameras: at the moment of a check frame
+        # opening shots at their check frame, free cameras at the moment of a check frame; the film shows the frames between
         views:
-          - harbour:90,170
-          - crossing:290,380
-          - map:480,420
-          - tram:592,586
+          - harbour:90 map:480
+          - crossing:290 tram:592
           - street:290 overhead:290
           - harbourfront:90 tramside:592
     name: view (${{ matrix.views }})
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/good-setup
+      # 4 samples and one frame a view: many branches render at once, and all share the free limit of 20 jobs
       - run: taskset -c 0,2 tools/ci/render-good.sh out/views ${{ matrix.views }}
+        env: { SAMPLES: 4 }
       - uses: actions/upload-artifact@v4
         with:
           name: view-${{ strategy.job-index }}

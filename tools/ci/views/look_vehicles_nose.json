@@ -1,0 +1,10 @@
+{
+  "name": "look_vehicles_nose",
+  "like": "street",
+  "t0": 9.5,
+  "t1": 9.833333333333334,
+  "fps": 30,
+  "res": [1280, 640],
+  "interp": "linear",
+  "keys": [{"t": 9.5, "pos": [17.4, 1.35, 31.3], "target": [21.6, 0.72, 33.6], "fov": 36}]
+}
