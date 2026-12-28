@@ -80,8 +80,9 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   const shot = async (id, name) => {
     page.set(true);
     try { shots[id] ??= await fetch(`./shots/${id}.json`).then((r) => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }); } catch (e) { console.warn(e.message); return; }
-    try { await recorded(); film.shot = shots[id]; film.t = shots[id].t0; } catch (e) { console.warn('no recorded film moment', e.message); film.t = null; } // served without a tape: from the live world
-    fly.play(shots[id]); tell(`Film camera: ${name}`);
+    let tape = null; try { tape = await recorded(); } catch (e) { console.warn('no recorded film moment', e.message); } // served without a tape: from the live world
+    fly.play(shots[id]); film.shot = tape && shots[id]; film.t = tape ? shots[id].t0 : null; // after play: it lets go of the shot before
+    tell(`Film camera: ${name}`);
   };
   const overview = (seconds) => { page.set(true); fly.goto(OVERVIEW.pos, OVERVIEW.target, { seconds }); };
   group('', [['look', 'Look around', () => page.set(true), 'F'], ['foot', 'Walk', () => page.set(false), 'F']]);

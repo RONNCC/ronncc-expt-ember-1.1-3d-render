@@ -47,6 +47,7 @@ if (part === 'keys') {
     const r = await page.evaluate(() => { let t; const s = window.__fly.fly.film?.includes('tram') ? 0.012 : 0.1; for (let k = 0; k < 24; k++) { t = window.__fly.time(s); window.__fly.tick(0.1); } window.__setTime(t); const i = window.__renderer.info.render, t0 = performance.now(); window.__fly.fly.pick(0, 0); return { calls: i.calls, tris: i.triangles, pick: performance.now() - t0 }; });
     cost.push(r.pick); console.log(n, 'draws', r.calls, 'tris', r.tris, `click ${r.pick.toFixed(0)} ms`);
     await shoot(`${String(i + 1).padStart(2, '0')}-${n.replace(/\W+/g, '-').toLowerCase()}`);
+    if (n === 'Film Tram') want(await page.evaluate(() => { let on = false; window.__scene.traverseVisible((o) => { on ||= o.name === 'tram.windowRider'; }); return on; }), "the tram camera sits beside the film's own passenger");
   }
   await page.evaluate(() => { [...document.querySelectorAll('#fly button')].find((b) => b.textContent === 'The plaza' || b.textContent === 'Plaza').click(); for (let k = 0; k < 24; k++) window.__fly.tick(0.1); window.__setTime(window.__fly.time(0)); });
   await shoot('99-plaza-bright');
