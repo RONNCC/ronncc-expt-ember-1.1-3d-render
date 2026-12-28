@@ -397,6 +397,10 @@ def lamps(scene, most=110):
     class Everywhere:  # vehicles() wants the ones near the picture: here that is all of them
         P = np.array([o.matrix_world.translation for o in scene.objects if L.match(o.name, L.VEHICLES) and "/" not in o.name and o.children] or [(0, 0, 0)])
     n["cars"] = L.vehicles(scene, Everywhere, {**rig, "cars": 40})
+    for ob in scene.objects:  # headlamps burnt white patches into the wet road for an eye at any height
+        if ob.type == "LIGHT" and ob.name.startswith("light.head"):
+            ob.data.energy *= 0.45
+            ob.data.shadow_soft_size = 0.15
     return {"made": n, "of": len(todo)}
 
 
