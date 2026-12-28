@@ -148,9 +148,9 @@ function grab(THREE, renderer, u) {
   u.tScene.value = screen; u.uRes.value.copy(size); u.uLinear.value = rt ? 1 : 0;
 }
 
-// Water on a w x h pane in the local xy plane, both sides visible. lean: slope of the smear in radians (negative = falls
+// Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls
 // towards +x, which is right when the vehicle drives towards +x).
-export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 150 }) {
+export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 150, front = false }) {
   const g = new THREE.Group(); g.name = 'wetGlass';
   const beads = beadSpec(seed, w, h, density), bands = bandSpec(seed, w, h);
   g.userData.wetGlass = { w, h, lean, beads, bands };
@@ -159,9 +159,10 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 1
   const tFilm = new THREE.DataTexture(data, nx, ny, THREE.RedFormat);
   Object.assign(tFilm, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
   const uniforms = { tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLinear: { value: 0 }, tFilm: { value: tFilm }, uLean: { value: lean }, uT: glassClock.t, uWet: glassClock.wet };
-  const mat = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const mat = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: front ? THREE.FrontSide : THREE.DoubleSide, toneMapped: false });
   const film = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(FILM_VS, FILM_FS));
-  film.onBeforeRender = (renderer) => grab(THREE, renderer, uniforms);
+  const eye = new THREE.Vector3();
+  film.onBeforeRender = (renderer, scene, cam) => { if (!front || film.worldToLocal(eye.setFromMatrixPosition(cam.matrixWorld)).z > 0) grab(THREE, renderer, uniforms); };
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   const ib = new THREE.InstancedInterleavedBuffer(new Float32Array(beads), BEAD);

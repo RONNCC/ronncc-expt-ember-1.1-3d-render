@@ -5,7 +5,7 @@ name: live-views
 
 on:
   push:
-    branches: ['climb/**']
+    branches: ['climb/**', wip/rain-glass]
     paths: ['src/living/**', 'tools/ci/live*', '.github/workflows/live-views.yml']
   workflow_dispatch:
 
