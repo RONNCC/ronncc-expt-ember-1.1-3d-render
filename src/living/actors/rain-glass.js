@@ -21,10 +21,10 @@ const r4 = (x) => +x.toPrecision(4);
 const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 // density: beads per square metre. Most are about a millimetre; a few are big enough to hang and slide.
-export function beadSpec(seed, w, h, density = 120) {
+export function beadSpec(seed, w, h, density = 150) {
   const r = rng(seed), out = [];
   for (let i = Math.round(w * h * density); i > 0; i--) {
-    const big = r(), rad = 0.0008 + 0.0022 * big ** 3, slides = big > 0.86, hangs = big > 0.6 && r() < 0.6;
+    const big = r(), rad = 0.001 + 0.0022 * big ** 2.5, slides = big > 0.86, hangs = big > 0.6 && r() < 0.6;
     const row = [(r() - 0.5) * (w - 0.02), (r() - 0.5) * (h - 0.02), rad, hangs ? 0.006 + 0.026 * r() ** 2 : 0,
       slides ? 0.05 + 0.2 * r() : 0, 14 + 22 * r(), r(), 0.15 + 0.7 * r()];
     out.push(...row.map(r4));
@@ -43,14 +43,14 @@ export function beadAt(b, i, t, lean = 0) {
 
 export function bandSpec(seed, w, h) {
   const r = rng(seed ^ 0x51ed), out = [];
-  for (let i = Math.ceil(w * h * 7); i > 0; i--) out.push(...[(r() - 0.5) * w, (r() - 0.5) * h, 0.16 + 0.3 * r(), 0.018 + 0.05 * r() ** 2, 0.35 + 0.65 * r()].map(r4));
+  for (let i = Math.ceil(w * h * 7); i > 0; i--) out.push(...[(r() - 0.5) * w, (r() - 0.5) * h, 0.22 + 0.4 * r(), 0.014 + 0.034 * r() ** 2, 0.35 + 0.65 * r()].map(r4));
   return out;
 }
 // Direction (radians from the pane's x axis) in which the film smears light at (x, y); lean is the mean.
 export const fanAt = (lean, x, y) => lean + 0.09 * Math.sin(1.7 * x + 5 * y) + 0.05 * Math.sin(4.3 * x - 3 * y + 1);
 // Film thickness 0..1. The patches lie along the smear.
 export function filmAt(bands, lean, x, y) {
-  let f = 0.1;
+  let f = 0.06;
   const c = Math.cos(lean), s = Math.sin(lean);
   for (let i = 0; i < bands.length; i += BAND) {
     const dx = x - bands[i], dy = y - bands[i + 1], a = (dx * c + dy * s) / bands[i + 2], b = (dy * c - dx * s) / bands[i + 3];
@@ -150,7 +150,7 @@ function grab(THREE, renderer, u) {
 
 // Water on a w x h pane in the local xy plane, both sides visible. lean: slope of the smear in radians (negative = falls
 // towards +x, which is right when the vehicle drives towards +x).
-export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 120 }) {
+export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 150 }) {
   const g = new THREE.Group(); g.name = 'wetGlass';
   const beads = beadSpec(seed, w, h, density), bands = bandSpec(seed, w, h);
   g.userData.wetGlass = { w, h, lean, beads, bands };

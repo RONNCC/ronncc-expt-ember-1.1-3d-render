@@ -19,8 +19,8 @@ import rain
 BEAD, BAND = 8, 5
 WATER = 1.33
 LENS = 0.42  # bend at the rim of a bead, radians per unit of the profile
-SCATTER = 0.055  # share of the light that the thickest film throws into its fan
-SPREAD, NARROW = 0.33, 0.02  # radians: half length of the fan, half width near the light
+SCATTER = 0.18  # share of the light that the thickest film throws into its fan
+SPREAD, NARROW = 0.4, 0.02  # radians: half length of the fan, half width near the light
 SOURCES = 400  # brightest surface samples per pane and frame
 REACH = 90.0  # m
 
@@ -46,7 +46,7 @@ def fan_at(lean, x, y):
 
 
 def film_at(bands, lean, x, y):
-    f, c, s = np.full_like(x, 0.1), math.cos(lean), math.sin(lean)
+    f, c, s = np.full_like(x, 0.06), math.cos(lean), math.sin(lean)
     for bx, by, hl, hh, amt in bands:
         dx, dy = x - bx, y - by
         f += amt * np.exp(-((dx * c + dy * s) / hl) ** 2 - ((dy * c - dx * s) / hh) ** 2)
@@ -174,7 +174,7 @@ def film_material():
         n.inputs["Scale"].default_value = 1.0
         n.inputs["Detail"].default_value = 1.0
         N.nt.links.new(mp, n.inputs["Vector"])
-        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.012))
+        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.005))
     bent = N.bent(ripple((0.0, 0.0, 0.0)), ripple((7.3, 2.1, 0.0)), (1, 1, 1, 1), N.m("MULTIPLY", film, 0.012))
     em = N.new("Emission", N.attr("Col", "Color"), 1.0)
     return N.surface(N.new("AddShader", bent, em))
@@ -396,10 +396,11 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights):
     rays = [M.inverted().to_3x3() @ (cam.matrix_world.to_3x3() @ c) for c in fr]
     # corners of the view on the pane; a corner ray that runs away from the pane reaches to its end
     dist = abs(eye[2])
-    lo, hi = [w / 2, h / 2], [-w / 2, -h / 2]
+    lo, hi, hits = [w / 2, h / 2], [-w / 2, -h / 2], 0
     for r in rays:
         d = (r.x, r.z, -r.y)
         toward = -d[2] * eye[2]
+        hits += toward > 1e-6
         if toward <= 1e-6:
             pts = [(math.copysign(w, d[0]), math.copysign(h, d[1]))]
         else:
@@ -410,7 +411,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights):
                 lo[i], hi[i] = min(lo[i], p[i]), max(hi[i], p[i])
     lo = [max(lo[0], -w / 2), max(lo[1], -h / 2)]
     hi = [min(hi[0], w / 2), min(hi[1], h / 2)]
-    if lo[0] >= hi[0] or lo[1] >= hi[1]:
+    if not hits or lo[0] >= hi[0] or lo[1] >= hi[1]:
         ob.data.clear_geometry()
         return 0
     step = min(0.1, max(0.007, dist * 0.013))
