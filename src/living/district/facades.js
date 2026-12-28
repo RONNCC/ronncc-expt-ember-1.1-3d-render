@@ -162,6 +162,17 @@ const SILKS = ['#7a2c32', '#345470', '#a88c50', '#54405e', '#3a6050', '#b0a898',
 const CLOTHS = ['#7e3a34', '#465f74', '#b0aa9a', '#56684f', '#9a7c48', '#665062', '#c0bcb0', '#2f3a4c', '#94706c', '#6e6e68'];
 
 let rooms = 0; // so that the rooms of two kits have different numbers
+// On foot: drawn glass, a little uneven, no two panes set quite alike, so that the street's lights break up in it differently from pane to pane.
+function oldGlass(m) {
+  if (!SHADED) return m; m.envMapIntensity = 0.55;
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPane;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = (modelMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPane; float gH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 P = vPane; float u = P.x + P.z; vec2 id = floor(vec2(u / 1.1, P.y / 1.4)); vec3 lean = vec3(gH(id) - 0.5, gH(id + 7.0) - 0.5, gH(id + 13.0) - 0.5) * 0.16;
+        lean += 0.035 * vec3(sin(u * 5.1 + 3.0 * sin(P.y * 2.3)), sin(P.y * 4.3 + 2.0 * sin(u * 3.1)), sin(u * 3.7 + P.y * 2.9)); normal = normalize(normal + (viewMatrix * vec4(lean, 0.0)).xyz); }`);
+  }; m.customProgramCacheKey = () => 'fk.glass.old'; return m;
+}
+
 export function facadeKit(THREE, { seed = 1723 } = {}) {
   const W = meshWriter(THREE), { C, quad, box, tube, lathe, sheet } = W;
   const std = (name, o) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, ...o }); m.name = name; return m; };
@@ -180,7 +191,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     wall: { render: wallMat('render'), tile: wallMat('tile'), brick: wallMat('brick'), paint: wallMat('paint') },
     stone: std('fk.stone'), metal: std('fk.metal', { metalness: 0.45, roughness: 0.5 }), prop: std('fk.prop', { roughness: 0.6 }),
     cloth: std('fk.cloth', { side: THREE.DoubleSide, roughness: 0.95 }), leaf: std('fk.leaf', { side: THREE.DoubleSide, roughness: 0.7 }),
-    glass: new THREE.MeshStandardMaterial({ name: 'fk.glass', color: 0x20292c, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.2, depthWrite: false }),
+    glass: oldGlass(new THREE.MeshStandardMaterial({ name: 'fk.glass', color: 0x20292c, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.2, depthWrite: false })),
     room: new THREE.MeshBasicMaterial({ name: 'fk.room', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }),
     lamp: new THREE.MeshBasicMaterial({ name: 'fk.lamp', color: 0xffffff, vertexColors: true }), neon: new THREE.MeshBasicMaterial({ name: 'fk.neon', color: 0xffffff, vertexColors: true }),
     sign: signLit, paint: new THREE.MeshStandardMaterial({ name: 'fk.paintsign', color: 0xffffff, map: signLit.map, roughness: 0.55 }),
@@ -636,8 +647,9 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
 
   // ---------- shops ----------
   const pend = (u, y, d, col, top) => { tube(M.room, [[u, top, d], [u, y + 0.12, d]], 0.008, 3, [0.01, 0.01, 0.01]); lathe(M.lamp, u, y - 0.03, d, [[0.001, -0.052], [0.026, -0.044], [0.042, -0.018], [0.036, 0.015], [0.02, 0.05]], 9, [1, 0.8, 0.5]); lathe(M.room, u, y, d, [[0.195, -0.012], [0.2, 0.0], [0.17, 0.05], [0.11, 0.095], [0.05, 0.125], [0.03, 0.15], [0.02, 0.19]], 16, col); }; // lamp under an enamel shade
-  function shutter(u, w, y0, y1, d, tags) { // steel roller shutter: curved slats, side rails, bottom bar
-    const col = jit(pick(['#7f8c88', '#6e7c84', '#8f8a78', '#5f7a6a']), 0.18), n = Math.round((y1 - y0) / (D > 1 ? 0.085 : 0.25));
+  function shutter(u, w, y0, y1, d, tags, slat = D > 1 ? 0.085 : 0.25) { // steel roller shutter: curved slats, side rails, bottom bar
+    if (WALKING && slat > 0.2) { W.ghost(() => shutter(u, w, y0, y1, d, tags, 0.199)); aside(u, 8, () => shutter(u, w, y0, y1, d, tags, 0.085)); return; } // on foot always the narrow slats
+    const col = jit(pick(['#7f8c88', '#6e7c84', '#8f8a78', '#5f7a6a']), 0.18), n = Math.round((y1 - y0) / (slat === 0.199 ? 0.25 : slat));
     for (let i = 0; i < n; i++) { const a = y0 + ((y1 - y0) * i) / n, b = y0 + ((y1 - y0) * (i + 1)) / n, m = (a + b) / 2, f = 0.86 + r() * 0.2, c = col.map((v) => v * f); quad(M.metal, [u - w / 2, a, d], [u + w / 2, a, d], [u + w / 2, m, d + 0.024], [u - w / 2, m, d + 0.024], c); quad(M.metal, [u - w / 2, m, d + 0.024], [u + w / 2, m, d + 0.024], [u + w / 2, b, d], [u - w / 2, b, d], c.map((v) => v * 0.8)); }
     for (const s of [-1, 1]) box(M.metal, u + s * (w / 2 - 0.02), (y0 + y1) / 2, d + 0.02, 0.07, y1 - y0, 0.08, col.map((v) => v * 0.6)); box(M.metal, u, y0 + 0.04, d + 0.03, w, 0.08, 0.05, col.map((v) => v * 0.7), { ch: 0.01 });
     if (tags) for (let k = 0; k < 4; k++) if (r() < 0.7) poster(u + (r() - 0.5) * w * 0.7, y0 + between(0.9, 1.7), d + 0.03, between(0.25, 0.42), (r() - 0.5) * 0.1);
