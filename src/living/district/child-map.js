@@ -63,7 +63,7 @@ function lumps(x, y) {
 // Height of the paper's folds and wrinkles at a page point (metres).
 function foldHeight(px, py) {
   let h = 0;
-  for (const [path, a, w] of CREASES) h += a * Math.exp(-Math.hypot(distTo(path, px, py), 7) / w);    // rounded, not a seam
+  for (const [path, a, w] of CREASES) h += 1.4 * a * Math.exp(-Math.hypot(distTo(path, px, py), 7) / w);    // rounded, not a seam
   // crumpling: uneven patches, never stripes
   return h + 0.0022 * (lumps(px / 120, py / 95) - 0.5) + 0.0009 * (lumps(px / 41 + 7, py / 36 + 3) - 0.5);
 }
