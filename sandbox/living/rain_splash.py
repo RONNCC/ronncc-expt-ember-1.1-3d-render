@@ -101,6 +101,15 @@ class Moving:
             ok &= (x - cx) ** 2 + (z - cz) ** 2 > 0.28
         return ok
 
+    def above(self, p):
+        """False inside a car or tram: its roof goes with it."""
+        ok = np.ones(len(p), bool)
+        for cx, cz, dx, dz, ln, wd in self.car:
+            X, Z = p[:, 0] - cx, p[:, 2] - cz
+            tram = ln > 8
+            ok &= ~((np.abs(X * dx + Z * dz) < ln / 2) & (np.abs(X * dz - Z * dx) < (1.5 if tram else wd / 2)) & (p[:, 1] < (4.4 if tram else 1.5)))
+        return ok
+
     def beams(self, x, z, e):
         for cx, cz, dx, dz, ln, _ in self.car:
             X, Z = x - cx, z - cz
@@ -357,7 +366,7 @@ def setup(scene, cfg):
         ty = cam.data.sensor_height / 2 / cam.data.lens if cam.data.sensor_fit == "VERTICAL" else math.tan(cam.data.angle_y / 2)
         tx, pix = ty * W / H, 2 * ty / H
         down = min(1.0, abs(F[1]))
-        flat, blobs.gain = math.sqrt(1 - down * down), 1 - 0.8 * down * down
+        flat, blobs.gain = math.sqrt(1 - down * down), 1 - 0.93 * down * down
         crowns.gain = blobs.gain
         image("rain.crown", side * (1 - down) + top * down)
 

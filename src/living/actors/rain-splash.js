@@ -121,7 +121,7 @@ export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) 
   const e = [0, 0, 0], q = [];
   B.n = B.rings = 0;
   const down = Math.min(1, Math.abs(c.f[1])), side = Math.sqrt(1 - down * down); // how much from above the camera looks
-  const seen = 1 - 0.8 * down * down; // water throws light on, not back up: spray is dimmer looked down on
+  const seen = 1 - 0.93 * down * down; // water throws light on, not back up: spray is dimmer looked down on
   const quad = (x, y, z, ux, uy, uz, vx, vy, vz, k, shape) => {
     if (B.n >= MAX_QUADS) return;
     const i = B.n++ * 3, j = (B.n - 1) * 4;
@@ -326,7 +326,7 @@ export function createSplashes(THREE, district, cover) {
   let canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
   const amb = [0, 0, 0], camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
   return {
-    group, quads, rings, buffers: B, light, ambient: amb,
+    group, quads, rings, buffers: B, light, ambient: amb, lamps: list, near: { uP: U.uP, uE: U.uE, uSky: U.uSky }, get eye() { return camAt.p; },
     apply(stateMap, t, cam, rain, wet) {
       // sky and moon light the spray evenly, whatever the time of day
       let root = group; while (root.parent) root = root.parent;
