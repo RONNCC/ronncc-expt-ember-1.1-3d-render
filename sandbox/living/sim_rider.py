@@ -201,7 +201,7 @@ def guides(rng, L):
         d = d[(np.linalg.norm(d, axis=1) < 1)]
         d = unit(d)
         f = d @ H
-        ok = ((d >= lo) & (d <= hi)).all(1) & ~((f[:, 1] > 0.80) & (f[:, 2] < 0.45)) & ~((f[:, 1] > 0.30) & (f[:, 2] < -0.25)) & (f[:, 2] > -0.62)
+        ok = ((d >= lo) & (d <= hi)).all(1) & ~((f[:, 1] > 0.72) & (f[:, 2] < 0.45)) & ~((f[:, 1] > 0.30) & (f[:, 2] < -0.25)) & (f[:, 2] > -0.62)
         out = np.concatenate([out, d[ok]])
     d = out[:n]
     lift = np.array(L["lift"]) * rng.uniform(0.7, 1.3, (n, 1))
@@ -307,7 +307,7 @@ def hair_material():
     mat, node, surface = material("rider.hair.strand")
     tone = node("ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]
     ramp = node("ShaderNodeValToRGB", {0: tone})
-    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.16, 0.19, 0.26, 1), (0.80, 0.84, 0.92, 1)
+    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.13, 0.19, 0.30, 1), (0.64, 0.79, 0.97, 1)
     b = node("ShaderNodeBsdfHairPrincipled", model="CHIANG", parametrization="COLOR")
     b.inputs["Roughness"].default_value = 0.34
     b.inputs["Radial Roughness"].default_value = 0.55
@@ -335,7 +335,7 @@ def cloth_material():
     shade = math_("MULTIPLY", ramp(wear, 0.30, 0.72, 0.62, 1.28), ramp(blot, 0.3, 0.7, 0.78, 1.15))
     shade = math_("MULTIPLY", shade, math_("SUBTRACT", 1.0, math_("MULTIPLY", hem, 0.45)))
     shade = math_("MULTIPLY", shade, ramp(edge, 0.0, 0.0022, 1.5, 1.0))        # rubbed pale at the edge
-    col = node("ShaderNodeVectorMath", {0: (0.056, 0.138, 0.140)}, operation="SCALE")
+    col = node("ShaderNodeVectorMath", {0: (0.060, 0.150, 0.126)}, operation="SCALE")
     mat.node_tree.links.new(shade, col.inputs["Scale"])
     h = math_("ADD", math_("MULTIPLY", twill, 0.00006), math_("ADD", math_("MULTIPLY", fibre, 0.00022), math_("MULTIPLY", wear, 0.0022)))
     h = math_("SUBTRACT", h, math_("MULTIPLY", hem, 0.0007))
@@ -396,7 +396,7 @@ def head(col, parent):
         rings.append((c[0], c[1], c[2], 0.050 * k, 0.052 * k, FACE * u))
     lathe("rider.neck", rings, 48, skin, col, parent)
     a = np.linspace(0, 2 * math.pi, 64, endpoint=False)
-    cap = np.stack([np.stack([SKULL[0] * 1.012 * math.cos(e) * np.sin(a), SKULL[1] * 1.012 * math.cos(e) * np.cos(a) - 0.004, np.full(64, SKULL[2] * 1.012 * math.sin(e) if e > 0 else 0.118 * math.sin(e))], -1) for e in np.linspace(-0.50, 1.57, 26)], 1)
+    cap = np.stack([np.stack([SKULL[0] * 1.012 * math.cos(e) * np.sin(a), SKULL[1] * 1.012 * math.cos(e) * np.cos(a) - 0.014, np.full(64, SKULL[2] * 1.012 * math.sin(e) if e > 0 else 0.118 * math.sin(e))], -1) for e in np.linspace(-0.50, 1.57, 26)], 1)
     keep = cap @ H.T + HEAD
     me = grid_mesh("rider.scalp", keep, True)
     mesh_object("rider.scalp", me, dark, col, parent)
@@ -467,8 +467,8 @@ def hair(col, parent):
 
 
 LAMPS = [  # place, aim, size, watts, colour
-    ("rider.window", (0.92, 0.30, 0.90), (0.02, 0.0, 0.62), (0.4, 0.4), 6.5, (0.66, 0.80, 1.0)),
-    ("rider.sky", (-0.10, -0.25, 1.08), (-0.02, 0.0, 0.62), (0.9, 0.5), 0.45, (0.55, 0.74, 1.0)),  # what little of it the ceiling gives back
+    ("rider.window", (0.92, 0.30, 0.90), (0.02, 0.0, 0.62), (0.4, 0.4), 9.0, (0.60, 0.77, 1.0)),
+    ("rider.sky", (-0.10, -0.25, 1.08), (-0.02, 0.0, 0.62), (0.9, 0.5), 1.1, (0.55, 0.74, 1.0)),  # what little of it the ceiling gives back
     ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.12, (1.0, 0.55, 0.26)),
 ]
 

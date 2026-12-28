@@ -903,7 +903,7 @@ export function createView(THREE, district, meta) {
     const head = new THREE.Group(); head.position.set(0.01, 0.58, 0); head.rotation.y = -50 * Math.PI / 180; rider.add(head); // -z = her front
     const part = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); head.add(m); return m; };
     part(ball, skin, 0, 0, 0, 0.067, 0.099, 0.084); part(ball, skin, 0, -0.055, -0.026, 0.055, 0.062, 0.066);
-    part(ball, std(0x2b313a, { roughness: 1, metalness: 0 }), 0, 0.004, 0.006, 0.069, 0.102, 0.084); // scalp under the locks
+    part(ball, std(0x2b313a, { roughness: 1, metalness: 0 }), 0, 0.014, 0.018, 0.0695, 0.092, 0.078); // scalp under the locks
     part(new THREE.CylinderGeometry(0.05, 0.06, 0.15, 16), skin, 0, -0.09, 0.012);
     for (const s of [-1, 1]) {
       part(new THREE.TorusGeometry(0.02, 0.006, 6, 14), skin, s * 0.071, -0.026, 0.004, 1, 1.35, 1).rotation.y = Math.PI / 2;
@@ -917,6 +917,7 @@ export function createView(THREE, district, meta) {
     const P = triples(LOCKS.xyz), M = LOCKS.points, tones = [0x3a4352, 0x5a6677, 0x7d899b].map((c) => std(c, { roughness: 0.55, metalness: 0.08, side: THREE.DoubleSide })), out = tones.map(() => ({ pos: [], idx: [] }));
     const p = new THREE.Vector3(), q = new THREE.Vector3(), n = new THREE.Vector3(), mid = new THREE.Vector3(0.01, 0.57, 0);
     for (let l = 0; l < LOCKS.n; l++) {
+      const tip = (l * M + M - 1) * 3; if (P[tip + 1] < 0.575 && P[tip] * 0.77 - P[tip + 2] * 0.64 > 0.055) continue; // keeps her eyes free
       const layer = +LOCKS.layers[l], b = out[Math.min(2, (layer > 2 ? 1 : 0) + ((l * 7) % 3 === 0 ? 1 : 0))];
       for (let k = 0; k < 2; k++) { // two thin locks a guide, a little apart
         const base = b.pos.length / 3, side = (k - 0.5) * 0.011;

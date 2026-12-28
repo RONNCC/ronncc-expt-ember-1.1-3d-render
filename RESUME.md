@@ -119,6 +119,7 @@ Never label the file in `reference/` or a still that is still to be scored.
 | Camera | `src/living/shots/opening_<shot>.json` (`pos`, `target`, `fov`) | cheap |
 | Harbour, skyline, streets, map | `src/living/district/` (`harbour.js`, `far.js`, `crossing.js`, `child-map.js`, `streetlights.js`) | |
 | People, umbrellas, ferry, traffic, rain | `src/living/actors/` | |
+| The woman at the tram window | `sandbox/living/sim_rider.py` (cloth simulation, hair groom, her light; `--export` rewrites the browser copy `actors/window-rider.data.js`) | |
 | Water on window glass (tram, windscreens) | `src/living/actors/rain-glass.js`, `sandbox/living/rain_glass.py` | |
 | Night lighting | `src/living/lighting.js` | |
 | Rain: falling drops, glow round lights | `src/living/actors/rain-fall.js` (constants and live view), `sandbox/living/rain_fall.py` (the same drops in Blender) | |
