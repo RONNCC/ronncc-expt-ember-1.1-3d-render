@@ -170,8 +170,14 @@ runs the simulation live (`sim/live.js`), so it needs no tape and never loops; p
   anything is built: `?quality=`, else what the visitor chose last (G key, or the start screen), else a guess at the graphics card. `Q` is what
   was settled at the start (textures, number of people, rain), `LIVE` / `LIVE_U` what can change while walking. The governor in `lighting.js`
   goes down the ladder of the preset, and at most one preset, without compiling anything in one go. The tools that take pictures get `high`.
-  Without the lens the edges are smoothed in one pass (`walk-lens.js` `smooth`); four samples a point were half the cost of a crowded view.
-  `qa/walk-frame.mjs` (job `frame`) ranks what a drawn frame costs; `qa/walk-cost.mjs --quality low` counts it in node.
+  Only high measures four samples a point (half the cost of a crowded view; two samples cost the same in software drawing and blur small signs);
+  medium and low draw one and smooth the edges in one pass (`walk-lens.js`). In the first three seconds the governor steps down after a dozen slow
+  frames, and the page says so in one line; G puts it back up.
+  **Never let the number of visible lights change on foot:** three.js then compiles every material again. Small lamps of places and vehicles
+  are ordinary `PointLight`s in the scene, but `lighting.js` (`smallLamps`) hides them and lends a fixed few to the nearest.
+  `qa/walk-frame.mjs` (job `frame`) prints one table of what a drawn frame costs; `qa/walk-cost.mjs --quality low` counts it in node.
+  `qa/walk-gl.mjs --walk 60` runs the real page in node against a stand-in graphics card: programs compiled, which only after the start,
+  frames above 12 ms and why (`--programs`, `--garbage`, `--cpu`).
 - **Places between the shots:** `district/places.js` lists them (`place-harbourfront.js`, `place-lanes.js`,
   `place-tramstreet.js`, `place-mainroad.js`, `place-interiors.js`), and `district/locals.js` draws the people who have something to do there. The recorder does not load
   them, so the shots' walkers stay the same.

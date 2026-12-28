@@ -161,7 +161,7 @@ const FLUTTER = `
     float wave = sin(uBt * 5.1 + ph + an * 3.0 + position.y * 9.0), quick = sin(uBt * 11.7 + ph * 1.7 - an * 5.0 + position.y * 17.0);
     transformed += normal * (drop * (0.008 + 0.020 * m) * (1.0 + 0.6 * wave + 0.4 * quick) + leg * (0.002 + 0.006 * m) * (1.0 + quick));
     transformed += vec3(l.x, 0.0, l.z) * ((drop * 0.035 + hair * 0.030) * (1.0 + 0.5 * wave)) + hair * vec3(0.007, 0.0, 0.004) * (0.4 + m) * quick;
-    float d = length(o.xz - cameraPosition.xz); cKeep = abs(cameraPosition.y - o.y - k) < 1.6 * k ? smoothstep(0.55, 0.95, d) : 1.0; } // whoever comes too near steps out of the picture
+    float d = length(o.xz - cameraPosition.xz); cKeep = abs(cameraPosition.y - o.y - k) < 1.6 * k ? smoothstep(0.38, 0.52, d) : 1.0; } // whoever comes too near steps out of the picture
 `;
 export const FRAGMENT_HEAD = `${VARY}\nuniform float uCloth;\nfloat cRough = -1.0, cBump = 0.0, cShine = 1.0;\n${NOISE}
 vec3 cTilt(vec3 N, vec3 P, float h) { // the surface leans with the slope of h (metres)

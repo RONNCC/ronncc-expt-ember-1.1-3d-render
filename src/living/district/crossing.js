@@ -7,7 +7,7 @@
 import { buildChildMap, CHILD } from './child-map.js';
 import { createGround } from './ground.js';
 import { facadeKit } from './facades.js';
-import { WALKING, QUAY_SHOPS } from './walking.js';
+import { WALKING, QUAY_SHOPS, signFont } from './walking.js';
 import { buildAbove } from './roofs-walk.js';
 
 const SW = 0.15;              // sidewalk / plaza top
@@ -92,7 +92,7 @@ export function textMat(THREE, name, w, h, color, emissive, draw) {
   // crisp at distance instead of averaging them into a glow (the renderer clamps to its own max at upload)
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   paint();
-  fontReady?.then((f) => { if (f) paint(); });
+  if (!signFont.in) fontReady?.then((f) => { if (f) paint(); });
   return new THREE.MeshStandardMaterial({ name, map: tex, roughness: 0.7, emissiveMap: emissive ? tex : null,
     emissive: emissive ? 0xffffff : 0x000000, emissiveIntensity: emissive ? 0.8 : 0 });
 }
@@ -270,7 +270,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // On foot the tram street and the plaza are as close as the crossing: rooms, balconies and shops there too (the shots keep theirs).
   const WALKED = WALKING;
   const walked = (tag, fx, fz, len) => { // N fronts on the main road stay as they are; past the gatehouses nobody walks
-    if (!WALKED || fz < 41 || (tag === 'N' && fz === 42) || fx - len / 2 > 84 || fx + len / 2 < -44) return 0;
+    if (!WALKED || fz < 41 || fx - len / 2 > 84 || fx + len / 2 < -44) return 0;
+    if (tag === 'N' && fz === 42) return 1; // across the main road: never blank
     const out = Math.max(fx - len / 2 - 44, 6 - fx - len / 2, 0);
     return out < (tag === 'N' ? 1 : 3) ? 2 : 1;
   };
