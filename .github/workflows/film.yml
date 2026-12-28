@@ -1,0 +1,96 @@
+name: film
+
+# The 20-second film, frames 0-599, from the four opening cameras of the living world. Started by hand, or by a push to
+# film/**. Size and samples are in tools/ci/film.env, everything else is as in tools/climb.sh.
+# At most 8 jobs at a time, so that render-views keeps room on the free limit of 20.
+
+on:
+  push:
+    branches: ['film/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: film
+  cancel-in-progress: false
+
+jobs:
+  frames:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      max-parallel: 8
+      matrix:
+        include:
+          - { view: harbour, frames: 0-93 }
+          - { view: harbour, frames: 94-187 }
+          - { view: crossing, frames: 188-241 }
+          - { view: crossing, frames: 242-295 }
+          - { view: crossing, frames: 296-349 }
+          - { view: crossing, frames: 350-404 }
+          - { view: map, frames: 405-464 }
+          - { view: map, frames: 465-524 }
+          - { view: map, frames: 525-584 }
+          - { view: tram, frames: 585-599 }
+    name: ${{ matrix.view }} ${{ matrix.frames }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: images
+        with:
+          path: ~/images.tar.zst
+          key: images-render-v1-${{ hashFiles('sandbox/living/Dockerfile', 'sandbox/blender/Dockerfile', 'sandbox/blender/import_render.py', 'src/living/package.json') }}
+      - name: Load Docker images
+        if: steps.images.outputs.cache-hit == 'true'
+        run: zstd -dc ~/images.tar.zst | docker load
+      - name: Build Docker images
+        if: steps.images.outputs.cache-hit != 'true'
+        run: |
+          tools/images.sh living blender
+          docker save ember3d-climb-living ember3d-blender | zstd -T0 -3 -o ~/images.tar.zst
+      - name: Render
+        run: |
+          mkdir -p out
+          grep -v -e '^CLIP_RES=' -e '^EMBER_CYCLES_SAMPLES=' tools/render-settings.env | cat - tools/ci/film.env > out/film.env
+          RENDER_ENV=out/film.env tools/ci/render-view.sh ${{ matrix.view }} ${{ matrix.frames }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.frames }}
+          path: out/ci/${{ matrix.view }}/stills/
+          retention-days: 3
+
+  join:
+    needs: frames
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: images
+        with:
+          path: ~/pil.tar.zst
+          key: images-pil-v1-${{ hashFiles('sandbox/pil/*', 'render_first10s.py') }}
+      - run: zstd -dc ~/pil.tar.zst | docker load
+        if: steps.images.outputs.cache-hit == 'true'
+      - run: tools/images.sh pil && docker save ember3d-pil | zstd -T0 -3 -o ~/pil.tar.zst
+        if: steps.images.outputs.cache-hit != 'true'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: out/film/frames
+          merge-multiple: true
+      - run: >
+          docker run --rm --cpus=2 --memory=4g --entrypoint python3 -v "$PWD:/repo" -w /repo ember3d-pil
+          tools/ci/film.py out/film/frames out/film/videos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film
+          path: out/film/videos/
+          retention-days: 14
+      - name: Videos for tools/ci/fetch-film.sh
+        # Artifacts live on a host that some helpers cannot reach, so the videos also go into the log.
+        run: |
+          cd out/film/videos; ls -l
+          for f in *.mp4; do echo "FILE-BEGIN $f"; base64 -w 4000 "$f"; echo "FILE-END"; done
