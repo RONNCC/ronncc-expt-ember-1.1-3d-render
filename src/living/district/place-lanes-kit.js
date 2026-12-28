@@ -511,7 +511,7 @@ const fx = (THREE, name, uniforms, vertexShader, fragmentShader, blending = THRE
   new THREE.ShaderMaterial({ name, uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide });
 export function streakMesh(THREE, rows) {
   const g = quads(THREE, rows, [['position', 3], ['wide', 1], ['tint', 3]]); if (!g) return null;
-  if (SHADED) { const sh = streakShaders('attribute vec2 corner; attribute float wide; attribute vec3 tint;', `${LOW} float G = 0.172, gain = 1.0; vec3 L = position;`), m = new THREE.Mesh(g, fx(THREE, 'streaks', { ...WET_NOW }, sh.vertexShader, sh.fragmentShader)); m.name = 'streaks'; m.renderOrder = 3; return m; }
+  if (SHADED) { const sh = streakShaders('attribute vec2 corner; attribute float wide; attribute vec3 tint;', `${LOW} float G = 0.172, gain = 1.0; vec3 L = position;`), m = new THREE.Mesh(g, fx(THREE, 'streaks', { ...WET_NOW }, sh.vertexShader, sh.fragmentShader)); Object.assign(m.material, { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -14 }); m.name = 'streaks'; m.renderOrder = 3; return m; } // before the paving, which is itself drawn a little forward
   const m = new THREE.Mesh(g, fx(THREE, 'streaks', {}, `
     attribute vec2 corner; attribute float wide; attribute vec3 tint; varying vec2 vC; varying vec3 vT; varying vec3 vP;
     void main() { ${LOW}

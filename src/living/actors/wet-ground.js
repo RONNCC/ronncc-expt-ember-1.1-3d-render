@@ -79,8 +79,8 @@ export function mirrorDiscs(emitters, root) {
   if (!WALKING) return all;
   // on foot: nothing from across the harbour (its thousands of windows took every place), and red and green signs before one more amber lamp
   return all.filter((d) => d.p[2] > -60 && Math.abs(d.p[0] - 20) < 150).map((d) => {
-    const own = OVERHEAD.some((o) => o.p === d.p) ? 0 : colourful(...d.e), grey = (d.e[0] + d.e[1] + d.e[2]) / 3;
-    return { ...d, w: 0.6 + 2.4 * own, e: d.e.map((v) => Math.max(0, grey + (v - grey) * (1.02 + 0.35 * own)) * (0.6 + 1.0 * own)) };
+    const over = OVERHEAD.some((o) => o.p === d.p), own = over ? 0 : colourful(...d.e), grey = (d.e[0] + d.e[1] + d.e[2]) / 3;
+    return { ...d, w: over ? 0.3 : 0.6 + 2.4 * own, e: d.e.map((v) => Math.max(0, grey + (v - grey) * (1.02 + 0.35 * own)) * (over ? 0.2 : 0.6 + 1.0 * own)) };
   });
 }
 // The neon tubes of the house fronts (facades.js), which carry their colour in the vertices: one source per sign, 2.5 m at most.
@@ -151,7 +151,7 @@ ${WALKING ? `    float ka = k + ${STREAK.along.toFixed(4)}, kc = k + ${STREAK.ac
     q = vec2(dot(q, far), dot(q, wide)) * m; t = vec2(dot(t, far), dot(t, wide)) * m; t2 = dot(t, t) + 1e-9; k = 1.0; float whole = sqrt(ka * kc);
 ` : ''}    q -= t * clamp(dot(q, t) / t2, -1.0, 1.0); // nearest point of the bar
 ${WALKING ? '    if (dot(q, q) > 9.0) continue; // nothing of it here\n' : ''}    float F = 0.02 + 0.98 * pow(1.0 - dot(v, h) / length(h), 5.0);
-    ${WALKING ? 'vec3 one =' : 'c +='} uGlow[i] * (max(0.0, -dot(uFace[i], l)) / d2 * F * exp(-dot(q, q) / k) / (${WALKING ? 'whole * ' : ''}(${(4 * Math.PI).toFixed(4)} * k + ${(8 * Math.sqrt(Math.PI)).toFixed(4)} * sqrt(k * t2)) * ch * ch * ch * ch * max(v.y, 0.05)));${WALKING ? '\n    one *= 1.8; c += one / (1.0 + 0.9 * max(one.r, max(one.g, one.b))); // a soft ceiling: a streak keeps its colour' : ''}
+    ${WALKING ? 'vec3 one =' : 'c +='} uGlow[i] * (max(0.0, -dot(uFace[i], l)) / d2 * F * exp(-dot(q, q) / k) / (${WALKING ? 'whole * ' : ''}(${(4 * Math.PI).toFixed(4)} * k + ${(8 * Math.sqrt(Math.PI)).toFixed(4)} * sqrt(k * t2)) * ch * ch * ch * ch * max(v.y, 0.05)));${WALKING ? '\n    one *= 1.6; c += one / (1.0 + 1.7 * max(one.r, max(one.g, one.b))); // a soft ceiling: a streak keeps its colour' : ''}
   }
   return (${WALKING ? '0.7 + 0.3 * g' : '0.25 + 0.75 * g'}) * min(c, vec3(4.0));
 }`;

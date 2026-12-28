@@ -417,7 +417,7 @@ function streaks(THREE, list, name) {
         #include <colorspace_fragment>
       }`,
   });
-  if (walk) Object.assign(m, walk, { uniforms: { ...WET_NOW } });
+  if (walk) Object.assign(m, walk, { uniforms: { ...WET_NOW }, polygonOffsetFactor: -6, polygonOffsetUnits: -14 });
   const mesh = new THREE.Mesh(g, m); mesh.name = `${name}.wet`; mesh.frustumCulled = false; mesh.renderOrder = 1; return mesh;
 }
 
