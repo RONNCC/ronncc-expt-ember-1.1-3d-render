@@ -621,7 +621,7 @@ def glints(cfg):
             return x.outputs
 
         geo = nt.nodes.new("ShaderNodeNewGeometry")
-        slope = vm("MULTIPLY", vm("SUBTRACT", noise(12.0, 6.0, 1.8)["Color"], (0.5, 0.5, 0.5)), (2.0, 2.0, 0.0))
+        slope = vm("MULTIPLY", vm("SUBTRACT", noise(12.0, 6.0, 0.5)["Color"], (0.5, 0.5, 0.5)), (2.0, 2.0, 0.0))
         pools = nt.nodes.new("ShaderNodeMapRange")
         pools.interpolation_type = "SMOOTHSTEP"
         nt.links.new(noise(1.1, 4.0, 0.4)[0], pools.inputs[0])
