@@ -10,7 +10,7 @@ export const LOW = {
   tile: 16, px: 1024,                                            // m, texels: the map of low places
   octaves: [[8, 1], [16, 0.75], [32, 0.5], [64, 0.3], [128, 0.18], [256, 0.14], [512, 0.3]], // lattice cells per tile, weight
   level: 0.505, edge: 0.018, paint: 0.02,                        // water stands where the map is above level; paint lies higher
-  discs: WALKING ? 12 : 8,                                       // lights mirrored at a time
+  discs: WALKING ? 16 : 8,                                       // lights mirrored at a time
 };
 
 // Height of the ground in the tile, 0..1 with mean 0.5.

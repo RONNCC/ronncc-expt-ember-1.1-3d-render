@@ -115,7 +115,7 @@ export function createWalkGround(THREE, emitters, district) {
           if (film > 0.01 && cameraPosition.y > vWetPos.y) ${WALKING ? `{ vec2 rip = rippleAt(vWetPos.xz) * mix(0.3, 1.0, float(!(vWetPos.y > 0.1))); vec3 gn = inverseTransformDirection(normal, viewMatrix); vec2 stones = gn.xz / max(gn.y, 0.4) * ${STREAK.grain.toFixed(2)} * (1.0 - water); float free = cameraPosition.y < 6.0 ? folkFree(vWetPos, dot(rip, vec2(1.2))) : 1.0;
             diffuseColor.rgb *= (0.42 + 0.58 * free) * (1.0 - 0.4 * smoothstep(6.0, 17.0, cameraPosition.y)); // the dark of who stands there, broken by the ripples
             vec3 lit = 1.7 * film * free * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rip, stones, water); float hot = max(lit.r, max(lit.g, lit.b));
-            totalEmissiveRadiance += lit * (hot > 0.3 ? (0.3 + 0.24 * (1.0 - exp((0.3 - hot) / 0.24))) / hot : 1.0); } // a lamp right over the stones does not burn them white` : 'totalEmissiveRadiance += 1.7 * film * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));'} // 1.7 as in rain-splash.js`);
+            totalEmissiveRadiance += lit * min(1.0, mix(0.54, 0.34, water) * (1.0 - exp(-hot / mix(0.54, 0.34, water) * 1.15)) / max(hot, 1e-4)); } // no sum of lamps and signs burns the stones or a puddle white` : 'totalEmissiveRadiance += 1.7 * film * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));'} // 1.7 as in rain-splash.js`);
     };
     m.customProgramCacheKey = () => `${key}|wet${raise}`;
     m.needsUpdate = true;
