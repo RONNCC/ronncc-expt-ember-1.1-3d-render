@@ -428,8 +428,8 @@ MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shaft
 
 
 def city_lights(gains):
-    """Brightness of the far city's lights in this shot: {"windows": gain, "lamps": gain, "edges": gain}."""
-    kinds = {"windows": ("city.flats", "city.homes", "city.bands", "city.glass", "city.crown", "city.shops", "city.shopfront"),
+    """Brightness of the far city's lights in this shot: {"windows": gain, "tallest": gain, "lamps": gain, "edges": gain}."""
+    kinds = {"tallest": ("city.crown",), "windows": ("city.flats", "city.homes", "city.bands", "city.glass", "city.crown", "city.shops", "city.shopfront"),
              "lamps": ("city.light.white", "city.light.amber", "city.light.red"), "edges": ("city.light.cool", "city.light.trim")}
     done = 0
     for mat in bpy.data.materials:

@@ -9,7 +9,7 @@
    "layers": [[540.0, 84.0, 28.0, 0.16], [990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]],
    "shore": {"from": 428, "depth": 60, "height": 260, "patches": 0.45, "amount": 0.62, "color": [0.045, 0.068, 0.082]}
   },
-  "city": {"windows": 0.8, "lamps": 0.7, "edges": 0.7},
+  "city": {"windows": 0.58, "tallest": 0.48, "lamps": 0.7, "edges": 0.7},
   "clamp": 0.25,
   "glow": {
    "threshold": 0.2,
@@ -17,5 +17,5 @@
    "mix": -0.1
   }
  },
- "pixelFilter": 2.8
+ "pixelFilter": 3.3
 }
