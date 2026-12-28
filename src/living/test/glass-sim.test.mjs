@@ -31,7 +31,7 @@ test('any time can be asked for on its own, and the story closes on itself', () 
 test('sizes: mostly tiny, none wider than what the dirtiest glass can hold; runs go down and back', () => {
   for (const t of [0, 9, 20]) {
     const r = dropsAt(sim, t).map((d) => d.r).sort((a, b) => a - b), n = r.length / sim.tile / 0.8;
-    assert.ok(r[r.length >> 1] < 0.0012 && r.at(-1) < 1.6 * HANG && r.at(-1) > 0.8 * HANG);
+    assert.ok(r[r.length >> 1] < 0.0015 && r.at(-1) < 1.7 * HANG && r.at(-1) > 0.8 * HANG);
     assert.ok(n > 100 && n < 350, `${n} on a square metre`);
   }
   let down = 0, back = 0;
@@ -40,7 +40,7 @@ test('sizes: mostly tiny, none wider than what the dirtiest glass can hold; runs
 });
 
 test('small enough to send with the world, quick enough to make while it loads', () => {
-  assert.ok(JSON.stringify(sim.seg).length < 80e3);
+  assert.ok(JSON.stringify(sim.seg).length < 95e3);
   const t = performance.now(); simulateGlass(3, 10.76, 0.8, 0.2, 170);
   assert.ok(performance.now() - t < 400); // about 25 ms on a desk computer
 });

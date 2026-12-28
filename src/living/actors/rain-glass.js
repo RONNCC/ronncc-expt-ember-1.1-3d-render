@@ -208,7 +208,7 @@ void main() {
   vec2 uv = toUv(vClip - (lens.x * vCx + lens.y * vCy) * k * vD);
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
-  vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 8.0 * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
+  vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 5.0 * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
   gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 1.0 : 1.0 - 0.6 * up));
 }`.replace('GAIN', '1.6');
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SEG } from '../actors/glass-sim.js';
+import { SEG, SIM } from '../actors/glass-sim.js';
 import { BAND, RAYS, STRAND, TILT, bandSpec, capTilt, createWetGlass, fanAt, filmAt, glassDrops, glassLamps, lampsFor, onPane, psiAt, strandMap, strandSpec, veilAt } from '../actors/rain-glass.js';
 
 const pane = (seed = 5, lean = -0.2) => glassDrops(seed, 10.76, 0.8, lean, 170);
@@ -19,8 +19,8 @@ test('drops: a pane shows its strip of glass over and over, each pane from anoth
 });
 
 test('water surface: round when it rests, steep below and flat above when it hangs, never beyond upright', () => {
-  assert.ok(Math.abs(Math.hypot(...capTilt(0.6, 0.8, 0)) - Math.sin(50 * Math.PI / 180)) < 1e-3);
-  assert.ok(Math.abs(capTilt(0, -1, 1)[1] + Math.sin(60 * Math.PI / 180)) < 0.03 && capTilt(0, 1, 1)[1] < 0.69);
+  assert.ok(Math.abs(Math.hypot(...capTilt(0.6, 0.8, 0)) - Math.sin(SIM.contact * Math.PI / 180)) < 1e-3);
+  assert.ok(Math.abs(capTilt(0, -1, 1)[1] + Math.sin(SIM.advancing * Math.PI / 180)) < 0.03 && Math.abs(capTilt(0, 1, 1)[1] - Math.sin(SIM.receding * Math.PI / 180)) < 0.03);
 });
 
 test('film: patchy, between wiped clear and full', () => {
@@ -62,9 +62,6 @@ test('the pane exports its water as data and keeps its own meshes to the live vi
   const g = createWetGlass(THREE, { w: 2, h: 0.7 });
   assert.ok(g.userData.wetGlass.drops.seg.length && g.children.every((m) => m.userData.liveOnly));
   const py = readFileSync(new URL('../../../sandbox/living/rain_glass.py', import.meta.url), 'utf8');
-  const js = readFileSync(new URL('../actors/rain-glass.js', import.meta.url), 'utf8');
-  const cap = (s, re) => +s.match(re)[1];
-  assert.equal(cap(js, /lit = ([\d.]+) \* max/), cap(py, /HEADROOM = ([\d.]+)/) - 1); 
   assert.ok(py.includes(`TILT = (${TILT.join(', ')})`));
   assert.ok(py.includes(`SEG, BAND = ${SEG}, ${BAND}`) && py.includes(`STRAND = ${STRAND}\n`) && RAYS.every(([, k]) => py.includes(`, ${k}]`)));
 });

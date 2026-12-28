@@ -3,7 +3,8 @@
 Every node with a "wetGlass" extra is a pane. Three meshes are rebuilt per frame in its local axes:
   beads  drops simulated in src/living/actors/glass-sim.js, as the curved face of the water: Cycles refracts the view through it and finds
          the signs and lamps there itself. The flat faces of water and glass cancel, but for the way they turn the ray before it
-         meets the curved one, so a drop costs one bounce. Rays through a drop see signs as bright as real ones (SIGN)
+         meets the curved one, so a drop costs one bounce. Rays through a drop see signs as bright as real ones (SIGN); drops too small on
+         the picture for that get the mean of it, summed over the signs (glints)
   film   a grid over the part of the pane in view. The surface bends rays a little where the film is thick, and adds the
          light the film scatters towards the camera: a sum over the bright surfaces of the world (signs, lamps, windows),
          so the fans belong to those lights and move with camera and tram. Sampling that with 4 paths would be noise.
@@ -27,12 +28,14 @@ LAMPS, RAY = 6, (0.17, 0.0024)  # length and half width of the longest ray, radi
 WATER = 1.33
 TILT = (0.6428, 0.1483, 0.3, 0.6)  # as in rain-glass.js
 CARRY = 2.2  # index of the stand-in surface that sends a ray where the water does; it can turn a ray by up to acos(1 / CARRY)
+BIG = 3.0  # radius in pixels from which Cycles has samples enough to find the signs in a drop
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.5  # share of the light that thick film throws into its fan
 SMOOTH, THREAD = 0.75, 0.45  # of that, by the patches as a whole and by their threads
 VEIL = (0.014, 0.036, 0.038)  # share of the light on the pane that the condensation passes on; old window glass is green
 GAIN = 1.0  # of the light through a drop
-SIGN = 40.0  # how much brighter than painted the signs are that a drop shows
+SIGN = 14.0  # how much brighter than painted the signs are that a drop shows
+DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
 SPREAD, NARROW = 0.55, 0.014  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
@@ -144,7 +147,7 @@ def real_signs():
         g.links.new(v, s)
     g.links.new([x for x in mix.outputs if x.enabled][0], z.inputs["Color"])
     # dim things keep their light: only what the painting had to hold back is given back
-    more = N.m("MULTIPLY", drop, N.new("MapRange", N.m("MULTIPLY", top, a.outputs["Strength"]), 0.25, 0.8, 0.0, SIGN - 1))
+    more = N.m("MULTIPLY", drop, N.new("MapRange", N.m("MULTIPLY", top, a.outputs["Strength"]), *DIM, 0.0, SIGN - 1))
     g.links.new(N.m("MULTIPLY", a.outputs["Strength"], N.m("ADD", 1.0, more)), z.inputs["Strength"])
     for mat in bpy.data.materials:
         if not emission(mat):
@@ -272,8 +275,8 @@ def bead_material():
     N.nt.links.new(N.new("CombineColor", share, share, share), b.inputs["Color"])
     N.nt.links.new(N.m("ADD", N.m("MULTIPLY", back, 1 / CARRY - CARRY), CARRY), b.inputs["IOR"])
     N.nt.links.new(N.v("NORMALIZE", N.v("SUBTRACT", d, N.scale(to, CARRY))), b.inputs["Normal"])
-    b.inputs["Roughness"].default_value = 0.04  # a tenth of a degree: enough for real_signs() to know the ray
-    return N.surface(N.new("MixShader", N.attr("fade"), N.new("BsdfTransparent"), b.outputs[0]))
+    N.nt.links.new(N.m("MULTIPLY", N.attr("big"), 0.04), b.inputs["Roughness"])  # a tenth of a degree: enough for real_signs() to know the ray
+    return N.surface(N.new("MixShader", N.attr("fade"), N.new("BsdfTransparent"), N.new("AddShader", b.outputs[0], N.new("Emission", N.attr("Glint", "Color"), 1.0))))
 
 
 def film_material(strands):
@@ -458,10 +461,10 @@ class Lights:
         top = smp[2].max(1, keepdims=True)
         deep = smp[2] - 0.75 * smp[2].min(1, keepdims=True)  # a sign's own colour: the picture shows it burnt towards white
         deep *= top / (deep.max(1, keepdims=True) + 1e-9)
-        return np.concatenate([smp[0] @ m[:3, :3].T + m[:3, 3], n, deep * area[:, None], np.full((len(n), 1), float(two))], 1).astype(np.float32), box
+        return np.concatenate([smp[0] @ m[:3, :3].T + m[:3, 3], n, deep * area[:, None], np.full((len(n), 1), float(two)), np.interp(top, DIM, (0, SIGN - 1))], 1).astype(np.float32), box
 
     def at(self, dg, eye):
-        """Every shining surface sample within reach that faces the eye: position, colour x solid angle.
+        """Every shining surface sample within reach that faces the eye: position, colour x solid angle, what a drop adds (glints).
         Notes the boxes of all that stops light, for clear()."""
         out, self.boxes, self.what = [], [], []
         for inst in dg.object_instances:
@@ -479,7 +482,7 @@ class Lights:
                 self.boxes.append(old[3])
                 self.what.append((ob.name, old[0]))
         if not out:
-            return np.empty((0, 6))
+            return np.empty((0, 7))
         a = np.concatenate(out)
         to = np.asarray(eye, np.float32) - a[:, :3]
         d2 = (to ** 2).sum(1)
@@ -488,7 +491,7 @@ class Lights:
         cos = (a[:, 3:6] * to).sum(1) / np.sqrt(d2)
         cos = np.where(a[:, 9] > 0, np.abs(cos), cos)
         k = cos > 0.02
-        return np.concatenate([a[k, :3], a[k, 6:9] * (cos[k] / d2[k])[:, None]], 1).astype(float)
+        return np.concatenate([a[k, :3], a[k, 6:9] * (cos[k] / d2[k])[:, None], a[k, 10:]], 1).astype(float)
 
 
     def clear(self, dg, a, b, short=0.04):
@@ -543,25 +546,54 @@ def fill(ob, verts, quads, uv, attrs, uv2=None):
     me.update(calc_edges=True)
 
 
+def turned(rho):
+    """How far (radians) a cap turns a ray that leaves it at rho radii from its middle: Snell"""
+    return np.arcsin(np.minimum(1, WATER * TILT[0] * rho)) - np.arcsin(TILT[0] * rho)
+
+
+RHO = np.linspace(1e-3, 1, 65)
+
+
+def glints(P, dist, s, c):
+    """What the signs add to a drop at P, averaged over the drop: (colour, the place of the brightest in it). This is what Cycles finds with many samples; a
+    drop of a pixel or two gets four, which the denoiser takes for noise. s, c: the lights as draw_film() found them (place on the pane, colour x solid angle, times what they are stronger than painted)."""
+    col, at = np.zeros((len(P), 3)), np.zeros((len(P), 2))
+    if len(s) and len(P):
+        a = (s[None] - P[:, None]) / dist
+        ang = np.hypot(a[..., 0], a[..., 1])
+        bend = turned(RHO)
+        rho = np.interp(ang, bend, RHO)
+        shrink = np.interp(rho, RHO, bend / RHO * np.gradient(bend, RHO))  # solid angle outside per area of the drop
+        k = (ang < bend[-1]) / (math.pi * shrink)
+        col = k @ c
+        k = (k * c.sum(1)) ** 2 + 1e-12
+        at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
+    return np.minimum(col, 6.0), at
+
+
 TURN = np.linspace(0, 2 * math.pi, 11)[:-1]
 RINGS = np.array([0.0, 0.45, 0.8, 1.0])
 
 
-def draw_beads(ob, rows, pane, side):
-    """The curved face of every drop, and of the run above it, bulging away from the eye"""
+def draw_beads(ob, rows, pane, side, dist, focal, lights):
+    """The curved face of every drop, and of the run above it, bulging away from the eye. focal: pixels per radian"""
     w, h, lean = pane["w"], pane["h"], pane["lean"]
     rows = rows[(rows[:, 2] > 1e-5) & (np.abs(rows[:, 0]) < w / 2 - 0.004) & (np.abs(rows[:, 1]) < h / 2 - 0.004)]
-    V, T, F, Q, base = [], [], [], [], 0
+    V, T, F, G, Q, base = [], [], [], [], [], 0
+    big = rows[:, 2] * focal / dist > BIG  # these show their signs through Cycles alone
+    col, at = glints(rows[:, :2], dist, *lights)
+    col, (gx, gy) = col * ~big[:, None], at.T
     x, y, r, run = rows.T[:, :, None, None]
     hang = np.minimum(1, (r / pane["drops"]["hang"]) ** 2)
     tall = 1 + TILT[2] * hang
 
-    def sheet(px, py, pz, tx, ty, fade, wrap):
+    def sheet(px, py, pz, tx, ty, fade, glint, sharp, wrap):
         nonlocal base
         n, a, b = px.shape
         V.append(np.stack([px, side * (pz - 0.0035), py], -1).reshape(-1, 3))
         T.append(np.stack([tx, ty, np.full_like(tx, -side)], -1).reshape(-1, 3))
-        F.append(fade.ravel())
+        F.append(np.stack([fade, np.broadcast_to(sharp[:, None, None], fade.shape)], -1).reshape(-1, 2))
+        G.append(glint.reshape(-1, 3))
         i = np.arange(a * b).reshape(a, b)
         j = np.roll(i, -1, 1) if wrap else i[:, 1:]
         i = i if wrap else i[:, :-1]
@@ -573,7 +605,8 @@ def draw_beads(ob, rows, pane, side):
         qx, qy = np.broadcast_to(qx, (len(rows), *qx.shape)), np.broadcast_to(qy, (len(rows), *qy.shape))
         lift = r / TILT[0] * (np.sqrt(1 - (TILT[0] * RINGS[:, None]) ** 2) - math.sqrt(1 - TILT[0] ** 2))
         k = TILT[0] - TILT[1] * hang * qy  # capTilt
-        sheet(x + qx * r / np.sqrt(tall), y + qy * r * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, np.ones_like(qx), True)
+        spot = 2.8 * np.exp(-((qx - gx[:, None, None]) ** 2 + (qy - gy[:, None, None]) ** 2) / 0.4)  # 1 on average
+        sheet(x + qx * r / np.sqrt(tall), y + qy * r * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, np.ones_like(qx), col[:, None, None] * spot[..., None], big, True)
     on = run[:, 0, 0] > r[:, 0, 0]
     if on.any():
         x, y, r, run, tall = x[on], y[on], r[on], run[on], tall[on]
@@ -583,9 +616,9 @@ def draw_beads(ob, rows, pane, side):
         half = r * (0.3 + 0.6 * np.exp(-dy / r)) * (1 - 0.4 * up)  # the drop is drawn out into its run
         px = x + half * across - 0.45 * lean * dy
         tx = np.broadcast_to(TILT[3] * across, px.shape)
-        sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), np.broadcast_to(1 - 0.6 * up, px.shape), False)
+        sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), np.broadcast_to(1 - 0.6 * up, px.shape), np.broadcast_to(0.8 * col[on][:, None, None], (*px.shape, 3)), big[on], False)  # a run draws the same lights out to a line
     if V:
-        fill(ob, np.concatenate(V), np.concatenate(Q), np.zeros((base, 2)), {"tilt": np.concatenate(T), "fade": np.concatenate(F)})
+        fill(ob, np.concatenate(V), np.concatenate(Q), np.zeros((base, 2)), {"tilt": np.concatenate(T), "fade": np.concatenate(F)[:, 0], "big": np.concatenate(F)[:, 1], "Glint": np.concatenate(G)})
     else:
         ob.data.clear_geometry()
 
@@ -687,13 +720,13 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         f = eye[2] / (eye[2] - z)
         s = np.stack([eye[0] + (q[:, 0] - eye[0]) * f, eye[1] + (q[:, 2] - eye[1]) * f], 1)
         out = np.maximum(0, np.maximum(np.abs(s[:, 0]) - w / 2, np.abs(s[:, 1]) - h / 2)) / dist  # far outside the pane: weak
-        weight = S[:, 3:].sum(1) / (1 + (out / SPREAD) ** 2) ** 1.5
+        weight = S[:, 3:6].sum(1) / (1 + (out / SPREAD) ** 2) ** 1.5
         top = np.argsort(-weight)[:SOURCES]
         S, s = S[top], s[top]
         # one look per half cubic metre of sign: a ray through the whole street costs milliseconds
         _, first, cell = np.unique(np.floor(S[:, :3] * (1, 1, 1 / 1.5) / 0.8).astype(int), axis=0, return_index=True, return_inverse=True)
         cell = cell.ravel()
-        share = np.bincount(cell, S[:, 3:].sum(1))
+        share = np.bincount(cell, S[:, 3:6].sum(1))
         ask = np.argsort(-share)[:RAYCASTS]
         start = np.clip(s[first[ask]], (-w / 2, -h / 2), (w / 2, h / 2))
         side = -math.copysign(0.12, eye[2])
@@ -703,7 +736,8 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         seen[ask] = lights.clear(dg, a, S[first[ask], :3])
         ok = seen[cell]
         if ok.any():
-            used = s, c = s[ok], S[ok, 3:]
+            s, c = s[ok], S[ok, 3:6]
+            used = s, c * S[ok, 6:]
             col = glare(P, fan_at(lean, P[:, 0], P[:, 1]), dist, s, c)
             near = ((P[:, None, 0] - s[None, :, 0]) ** 2 + (P[:, None, 1] - s[None, :, 1]) ** 2) / (0.35 * dist) ** 2
             air = air + 3.0 * HEADROOM * (1 / (1 + near)) @ c
@@ -753,6 +787,8 @@ def setup(scene, cfg):
         if now == drawn[0]:  # a render sets the same frame again
             return
         drawn[0] = now
+        fr = cam.data.view_frame(scene=sc)
+        focal = sc.render.resolution_x * sc.render.resolution_percentage / 100 * -fr[0].z / (max(c.x for c in fr) - min(c.x for c in fr))
         for g, beads, film, rays in panes:
             mw = beads.evaluated_get(dg).matrix_world.copy()
             e = mw.inverted() @ cam.matrix_world.translation
@@ -762,7 +798,7 @@ def setup(scene, cfg):
             if len(film.data.vertices) and math.hypot(max(0, abs(eye[0]) - g["w"] / 2), max(0, abs(eye[1]) - g["h"] / 2), eye[2]) < FAR:
                 drops = drops_at(g["drops"], f / cfg["fps"])
                 drops[:, 2] *= wet
-                draw_beads(beads, drops, g, side)
+                draw_beads(beads, drops, g, side, abs(eye[2]), focal, seen)
             else:
                 beads.data.clear_geometry()
             n = len(seen[0])
