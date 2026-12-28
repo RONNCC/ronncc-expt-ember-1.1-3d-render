@@ -146,7 +146,7 @@ void main() {
 	vec3 e = to / d, ax = ( iB - iA ) * 0.5; ax -= e * dot( ax, e ); // the rod as the eye sees it
 	float h = length( ax ); ax = h > 0.05 ? ax / h : normalize( cross( e, vec3( 0.3, 0.1, 0.9 ) ) );
 	vH = max( h / R, 0.02 ); vP = position.xy * vec2( 1.0, 1.0 + vH );
-	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) ) * up * up * up' : ''};
+	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) ) * up * up * up * smoothstep( 1.5, 8.0, d )' : ''};
 	// drawn nearer and smaller by as much: the lit air reaches towards the eye, so the wall beside a sign must not cut it
 	gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + ( to + ( cross( ax, e ) * vP.x + ax * vP.y ) * R ) * ${WALKING ? `mix( ${FALL.haloPull.toFixed(2)}, 1.0, smoothstep( 3.5, 6.0, cameraPosition.y ) )` : FALL.haloPull.toFixed(2)}, 1.0 );
 }`;

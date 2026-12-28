@@ -231,7 +231,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
           #endif
           ${kind === 'setts' ? '' : `{ float w1 = -24.7 + 0.8 * sin(vWp.x * 0.09) + 0.25 * sin(vWp.x * 0.31), w2 = w1 - 1.45, tr = min(abs(vWp.z - w1), abs(vWp.z - w2)); // where the delivery carts and the lorry roll
             diffuseColor.rgb *= 1.0 - 0.5 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
-          diffuseColor.rgb *= (0.5 + 1.0 * gB.g) * (0.55 + 0.9 * gA.g) * (1.0 - 0.38 * damp) * (1.0 - 0.45 * wetAt) * 0.6;`)
+          diffuseColor.rgb *= (0.5 + 1.0 * gB.g) * (0.55 + 0.9 * gA.g) * (1.0 - 0.45 * damp) * (1.0 - 0.45 * wetAt) * 0.5; diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(1.12, 0.55, smoothstep(0.4, 0.6, gA.b * 0.45 + gB.r * 0.55));`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.16, wetAt);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * wetAt));')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -240,7 +240,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
             vec3 R = normalize(vec3(-V.x + rip.x, V.y, -V.z + rip.y)); float el = max(R.y, 0.0), az = R.x / max(-R.z, 0.08), north = smoothstep(0.02, 0.3, -R.z) * (1.0 - indoor);
             float col = vn(vec2(az * 26.0, 2.0)) * 0.6 + vn(vec2(az * 71.0, 5.0)) * 0.4, k = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, Nw), 0.0, 1.0), 5.0);
             vec3 city = mix(vec3(1.0, 0.66, 0.34), vec3(0.42, 0.66, 0.8), smoothstep(0.35, 0.65, vn(vec2(az * 9.0, 9.0)))) * smoothstep(0.5, 0.85, col) * exp(-5.5 * el) * north * 0.9;
-            totalEmissiveRadiance += (city + vec3(0.05, 0.075, 0.1) * (0.6 + 1.1 * exp(-4.0 * el) * north) + vLit * 0.25) * k * (0.35 + 0.65 * wetAt); }`);
+            totalEmissiveRadiance += (city + vec3(0.05, 0.062, 0.076) * (0.5 + 0.7 * exp(-4.0 * el) * north) + vLit * 0.25) * k * (0.1 + 0.9 * wetAt * smoothstep(0.3, 0.62, vn(vWp.xz * vec2(0.8, 1.3) + 3.0) * 0.65 + vn(vWp.xz * 4.1) * 0.35)); }`); // only where water stands, and broken by the stones: not one pale sheet
     };
     m.customProgramCacheKey = () => `harbourfront.ground.walk.${kind}`; return m;
   };
@@ -826,11 +826,11 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   const points = (name, n, opacity) => {
     const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['color', 3], ['aSize', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s));
     const m = new THREE.PointsMaterial({ name, map: WALKING && name === 'halo' ? card(GLARE) : radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity, sizeAttenuation: true, ...(name === 'halo' ? glowBlend(THREE) : {}) });
-    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'attribute float aSize;').replace('gl_PointSize = size;', 'gl_PointSize = aSize * projectionMatrix[1][1]; vColor.rgb *= mix(1.0, 0.3, smoothstep(10.0, 55.0, -mvPosition.z));'); if (WALKING) s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize *= ${SHRINK};\n#include <logdepthbuf_vertex>`); };
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'attribute float aSize;').replace('gl_PointSize = size;', 'gl_PointSize = aSize * projectionMatrix[1][1]; vColor.rgb *= mix(1.0, 0.3, smoothstep(10.0, 55.0, -mvPosition.z));'); if (WALKING) s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize *= ${SHRINK};${name === 'halo' ? ' vColor.rgb *= smoothstep( 1.5, 8.0, -mvPosition.z );' : ''}\n#include <logdepthbuf_vertex>`); };
     const p = new THREE.Points(g, m); p.name = `harbourfront.${name}`; p.visible = HAS_DOM; group.add(p); return g;
   };
   const haloGeo = points('halo', halos.length, 1);
-  halos.forEach(([x, y, z, s, c], i) => { haloGeo.attributes.position.setXYZ(i, x, y, z); if (WALKING) c.multiplyScalar(1.9); haloGeo.attributes.color.setXYZ(i, c.r, c.g, c.b); haloGeo.attributes.aSize.setX(i, s * 2); });
+  halos.forEach(([x, y, z, s, c], i) => { haloGeo.attributes.position.setXYZ(i, x, y, z); if (WALKING) { c.multiplyScalar(1.9); if (c.r > c.b * 1.2) { c.g *= 0.86; c.b *= 0.66; } } haloGeo.attributes.color.setXYZ(i, c.r, c.g, c.b); haloGeo.attributes.aSize.setX(i, s * 2); });
   haloGeo.computeBoundingSphere();
   const PUFF = 9, steamGeo = points('steam', puffs.length * PUFF, 1);
   steamGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(13, 2, -21), 20);

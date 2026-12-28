@@ -406,7 +406,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     }
   }
   const sideGoods = (x, y, e, h, trade, sh, s, k) => { // the same goods on the side walls, facing the middle of the shop
-    if ((Math.round(e * 53 + k * 7) & 7) === 3) return; const F0 = W.getFrame();
+    if ((Math.round(e * 53 + k * 7) & 15) === 3) return; const F0 = W.getFrame();
     const at = ([u, v, d]) => [x - s * d, v, e + s * u];
     shopGoods({ C, quad: (m, p0, p1, p2, p3, c, o) => W.quad(m, at(p0), at(p1), at(p2), at(p3), c, { sh: o.sh }) }, M.room, (seed ^ Math.round((F0.x + x) * 97) * 7919 ^ Math.round((F0.z + e) * 89) * 104729 ^ k * 977) >>> 0)(-0.075, 0.075, y, 0, Math.min(0.4, h + 0.12), trade, sh);
   };
@@ -427,7 +427,16 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (const s of [-1, 1]) box(M.metal, u + s * (w / 2 - 0.02), (y0 + y1) / 2, d + 0.02, 0.07, y1 - y0, 0.08, col.map((v) => v * 0.6)); box(M.metal, u, y0 + 0.04, d + 0.03, w, 0.08, 0.05, col.map((v) => v * 0.7), { ch: 0.01 });
     if (tags) for (let k = 0; k < 4; k++) if (r() < 0.7) poster(u + (r() - 0.5) * w * 0.7, y0 + between(0.9, 1.7), d + 0.03, between(0.25, 0.42), (r() - 0.5) * 0.1);
   }
-  function poster(u, y, d, w, rz = 0, i = Math.floor(r() * 12)) { const h = w * 1.375, c = Math.cos(rz), s = Math.sin(rz), P = (a, b) => [u + a * c - b * s, y + a * s + b * c, d]; quad(M.paint, P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), C('#fff'), { uv: uvOf(RECT.poster(i)) }); }
+  function poster(u, y, d, w, rz = 0, i = Math.floor(r() * 12)) { const h = w * 1.375, c = Math.cos(rz), s = Math.sin(rz), P = (a, b) => [u + a * c - b * s, y + a * s + b * c, d];
+    if (WALKING && D > 0) { // aged by the weather, each in its own way: yellowed, a corner torn off, a strip of an older one showing under it
+      const k = (n) => { const v = Math.sin(u * 127.1 + y * 311.7 + n * 74.7 + (W.getFrame().x + W.getFrame().z) * 3.3) * 43758.5453; return v - Math.floor(v); }, U = uvOf(RECT.poster(i)), at = (a, b) => [U[0][0] + (U[1][0] - U[0][0]) * (a / w + 0.5), U[0][1] + (U[3][1] - U[0][1]) * (b / h + 0.5)];
+      const age = [[0.92, 0.88, 0.78], [0.72, 0.64, 0.5], [0.56, 0.52, 0.44], [0.82, 0.76, 0.62], [0.62, 0.6, 0.56]][Math.floor(k(1) * 5)], dim = (v) => age.map((q) => q * v), side = k(2) < 0.5 ? -1 : 1, X = (a) => a * side, tear = k(3) < 0.62 ? [w * (0.12 + 0.34 * k(4)), h * (0.08 + 0.22 * k(5))] : [0, 0], low = k(6) < 0.4 ? h * (0.04 + 0.16 * k(7)) : 0;
+      if (k(8) < 0.45) { const V = uvOf(RECT.poster((i + 5) % 12)), o = w * (0.06 + 0.1 * k(9)), g = [0.3, 0.27, 0.21], e = d - 0.0012; quad(M.paint, [u - w / 2 + o, y - h / 2 - o * 1.3, e], [u + w / 2 + o, y - h / 2 - o * 1.1, e], [u + w / 2 + o * 0.8, y + h / 2 - o, e], [u - w / 2 + o, y + h / 2 - o, e], g, { uv: V }); }
+      const poly = (pts, v) => quad(M.paint, ...pts.map(([a, b]) => P(a, b)), dim(v), { uv: pts.map(([a, b]) => at(a, b)), cols: pts.map(([, b]) => dim(0.62 + 0.38 * Math.min(1, (b / h + 0.5) * 1.6))) }), turn = (p) => (side < 0 ? p.reverse() : p);
+      const l = -w / 2, q = w / 2, t = h / 2, f = -h / 2; poly(turn([[X(l), f + low], [X(q), f + low * 0.3], [X(q), t - tear[1]], [X(l), t - tear[1]]]), 1); if (tear[0]) { poly(turn([[X(l), t - tear[1]], [X(q), t - tear[1]], [X(q - tear[0] * 0.55), t - tear[1] * 0.5], [X(l), t - tear[1] * 0.5]]), 1); poly(turn([[X(l), t - tear[1] * 0.5], [X(q - tear[0] * 0.55), t - tear[1] * 0.5], [X(q - tear[0]), t], [X(l), t]]), 1); }
+      return;
+    }
+    quad(M.paint, P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), C('#fff'), { uv: uvOf(RECT.poster(i)) }); }
 
   // panels: what an open front throws on the wet road (actors/wet-ground.js), {p, n, r, t, e: rgb radiance x m2}
   const panels = []; let face = null;
@@ -461,7 +470,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     } else shelfWall(u0 + 0.12, u1 - 0.12, back, sh, pal, wood, 5, 0.5, 0.44);
     // side shelves, counter, someone minding it
     if (WALKING && cool && D > 0) aside(u, 2, () => shopExtras(u0, u1, F, H, dep, trade, sh, d1));
-    if (WALKING && D === 1 && cool) aside(u, 3, () => { for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const x = s < 0 ? u0 + 0.12 : u1 - 0.12; box(M.room, x, 0.95 + k * 0.42, side, 0.24, 0.03, dep * 0.7, wood, { sh }); for (let e = side - dep * 0.32; e < side + dep * 0.32; e += between(0.17, 0.25)) sideGoods(x, 0.965 + k * 0.42, e, between(0.14, 0.3), trade, sh, s, k); } });
+    if (WALKING && D === 1 && cool) aside(u, 3, () => { for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const x = s < 0 ? u0 + 0.12 : u1 - 0.12; box(M.room, x, 0.95 + k * 0.42, side, 0.24, 0.03, dep * 0.7, wood, { sh }); for (let e = side - dep * 0.32; e < side + dep * 0.32; e += between(0.15, 0.17)) sideGoods(x, 0.965 + k * 0.42, e, between(0.2, 0.34), trade, sh, s, k); } });
     if (D > 1 && trade !== 'food') for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = s < 0 ? u0 + 0.12 : u1 - 0.12; box(M.room, x, 0.6 + k * 0.48, side, 0.24, 0.03, dep * 0.7, wood, { sh }); for (let e = side - dep * 0.33; e < side + dep * 0.33; e += between(0.1, 0.2)) { const hh = between(0.14, 0.3), cc = jit(pick(pal), 0.25); if (WALKING) sideGoods(x, 0.615 + k * 0.48, e, hh, trade, sh, s, k); else box(M.room, x, 0.62 + k * 0.48 + 0.15, e, 0.17, hh, 0.09, cc, { sh, back: true, nb: true }); } }
     if (trade !== 'food') { const cu = u + w * 0.16, cd = -dep * 0.52, cw = w * 0.5; if (WALKING && cool) { // panelled wood, a worn top, a till, a roll of paper, scales
         const wd = trade === 'pharmacy' ? [0.075, 0.13, 0.11] : [0.13, 0.07, 0.035], n = Math.max(2, Math.round(cw / 0.42)), f = cd + 0.225; box(M.room, cu, 0.6, cd, cw, 0.88, 0.45, wd, { sh, ch: 0.01 }); box(M.room, cu, 1.06, cd, cw + 0.08, 0.04, 0.52, [0.24, 0.15, 0.085], { sh, ch: 0.01 }); box(M.room, cu, 0.22, f + 0.01, cw, 0.12, 0.02, wd.map((v) => v * 0.5), { sh });
@@ -478,7 +487,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       box(M.metal, u, H - 0.13, -0.02, w, 0.26, 0.24, jit('#6f7a78', 0.2), { ch: 0.03 }); // rolled-up shutter box
       const pals = trade === 'grocer' ? ['#e07a1c', '#b8281c', '#c8c23c', '#4a8a34', '#d8a028', '#7a2c4a'] : trade === 'herbs' ? ['#8a5a30', '#c8a060', '#6a3a22', '#d8c49a'] : null;
       if (pals) { let x = u0 + 0.32; const end = u - 0.2; for (const [a, b] of [[x, end], [u + w * 0.26, u1 - 0.1]]) for (let q = a; q < b - 0.1; q += 0.5) { fruitCrate(q + 0.05, 0.78, 0.18, 0.46, 0.42, 0.35, sh, pick(pals)); if (D > 1) fruitCrate(q + 0.05, 0.46, 0.42, 0.46, 0.3, 0.35, sh, pick(pals)); box(M.room, q + 0.05, 0.4, 0.1, 0.46, 0.5, 0.35, C('#4a3622'), { sh }); } }
-      if (trade === 'hardware') for (let k = 0; k < 7; k++) { const x = u0 + 0.25 + k * 0.17 * w / 2.2, c = jit(pick(WALKING ? ['#7a2a20', '#4a5c62', '#34584a', '#8a9090'] : ['#b02a20', '#2a5a9a', '#3a8a5a', '#a8acaa']), 0.2), y = WALKING ? 2.16 - (k % 2) * 0.1 : 2.0 - (k % 2) * 0.3; /* on foot not before the keeper's face */ tube(M.room, [[x, H, 0.08], [x, y + 0.3, 0.08]], 0.004, 3, [0.02, 0.02, 0.02]); lathe(M.room, x, y, 0.08, [[0.08, 0], [0.12, 0.24], [0.13, 0.25], [0.11, 0.24], [0.07, 0.02]], 9, c, sh); }
+      if (trade === 'hardware') for (let k = 0; k < 7; k++) { const x = u0 + 0.25 + k * 0.17 * w / 2.2, c = jit(pick(WALKING ? ['#7a2a20', '#4a5c62', '#34584a', '#8a9090'] : ['#b02a20', '#2a5a9a', '#3a8a5a', '#a8acaa']), 0.2), y = WALKING ? 2.16 - (k % 2) * 0.1 : 2.0 - (k % 2) * 0.3; /* on foot not before the keeper's face */ tube(M.room, [[x, H, 0.08], [x, y + 0.3, 0.08]], 0.004, 3, [0.02, 0.02, 0.02]); if (!WALKING || D < 2) lathe(M.room, x, y, 0.08, [[0.08, 0], [0.12, 0.24], [0.13, 0.25], [0.11, 0.24], [0.07, 0.02]], 9, c, sh);
+        else { // enamel and zinc pails: a foot ring, a swelling side with two beads, a rolled dark rim, ears and a wire bail; between them brushes and coils
+          const e = [[0.62, 0.66, 0.6], [0.2, 0.32, 0.36], [0.42, 0.44, 0.43], [0.5, 0.16, 0.1]][k % 4], rim = k % 4 === 2 ? [0.5, 0.52, 0.5] : [0.03, 0.05, 0.09], hi = e.map((v) => v * 1.25);
+          if (k % 3 === 2) { for (let q = 0; q < 3; q++) { const N = 14; tube(M.room, Array.from({ length: N + 1 }, (_, i) => { const a = i / N * 6.2832; return [x + Math.cos(a) * (0.1 - q * 0.008), y + 0.15 + Math.sin(a) * (0.11 - q * 0.008), 0.06 + q * 0.026]; }), 0.013, 5, [0.42, 0.33, 0.18].map((v) => v * (1 - q * 0.14)), sh); } }
+          else { lathe(M.room, x, y, 0.08, [[0.001, 0.012, [0.02, 0.02, 0.02]], [0.078, 0.01, [0.05, 0.05, 0.05]], [0.082, 0, rim], [0.086, 0.012, e], [0.1, 0.09, e], [0.104, 0.095, hi], [0.104, 0.105, e], [0.118, 0.19, e], [0.122, 0.195, hi], [0.122, 0.205, e], [0.127, 0.235, rim], [0.134, 0.243, rim], [0.131, 0.252, rim], [0.122, 0.247, rim], [0.11, 0.12, [0.04, 0.04, 0.04]]], 16, e, sh);
+            tube(M.room, Array.from({ length: 10 }, (_, i) => { const a = i / 9 * Math.PI; return [x - Math.cos(a) * 0.13, y + 0.225 + Math.sin(a) * 0.105, 0.08]; }), 0.004, 4, [0.3, 0.3, 0.28], sh); for (const s of [-1, 1]) box(M.room, x + s * 0.129, y + 0.215, 0.08, 0.012, 0.04, 0.03, rim, { sh }); }
+        } }
       if (!cool && D > 1) for (const s of [-0.3, 0.3]) pend(u + w * s, H - 0.72, 0.3, [0.45, 0.03, 0.015], H - 0.25);
     } else {
       const du = r() < 0.5 ? -1 : 1, dw = Math.min(0.95, w * 0.36), dc = u + du * (w / 2 - dw / 2 - 0.05), g0 = du < 0 ? dc + dw / 2 + 0.03 : u0 + 0.05, g1 = du < 0 ? u1 - 0.05 : dc - dw / 2 - 0.03, dy = 2.25, B = 0.62, t = 0.07, f = 0.02;
@@ -496,9 +511,16 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     }
     D = detail;
   }
+  function stairLife(u0, u1, F, top, d1, sh) { // on foot: a hall people live over. Green paint to the shoulder, climbing with the steps, a bare bulb, notices, the meters and their pipes
+    const u = (u0 + u1) / 2, g = pick([[0.035, 0.11, 0.075], [0.05, 0.1, 0.12], [0.13, 0.05, 0.03]]), hi = (z) => F + 1.12 + Math.max(0, -0.8 - z) * 0.73, n = 5;
+    for (const s of [-1, 1]) { const x = s < 0 ? u0 + 0.008 : u1 - 0.008; for (let k = 0; k < n; k++) { const a = d1 * k / n, b = d1 * (k + 1) / n, v = 0.75 + 0.4 * r(), c = g.map((q) => q * v), l = c.map((q) => q * 0.55), P = [[x, F, b], [x, F, a], [x, hi(a), a], [x, hi(b), b]], T = [[x - s * 0.001, hi(b), b], [x - s * 0.001, hi(a), a], [x - s * 0.001, hi(a) + 0.03, a], [x - s * 0.001, hi(b) + 0.03, b]], q = (p, cc, cols) => quad(M.room, ...(s < 0 ? p : [p[1], p[0], p[3], p[2]]), cc, { sh, cols }); q(P, c, [l, l, c, c]); q(T, [0.03, 0.03, 0.025]); } }
+    tube(M.room, [[u, top, -0.75], [u, top - 0.3, -0.75]], 0.005, 3, [0.02, 0.02, 0.02]); lathe(M.lamp, u, top - 0.4, -0.75, [[0.001, -0.045], [0.026, -0.036], [0.038, -0.012], [0.03, 0.02], [0.016, 0.045]], 10, [1, 0.76, 0.42]); lathe(M.room, u, top - 0.355, -0.75, [[0.018, 0], [0.02, 0.05], [0.001, 0.055]], 8, [0.03, 0.025, 0.02]);
+    const x = u1 - 0.014; for (let k = 0; k < 4; k++) { const d = -0.2 - (k % 2) * 0.3 - r() * 0.05, y = 1.5 + (k >> 1) * 0.42 + r() * 0.05, a = 0.1 + r() * 0.03, uv = uvOf(RECT.poster(Math.floor(r() * 12))), t = 0.45 + 0.4 * r(); quad(M.paint, [x, y - a * 1.37, d + a], [x, y - a * 1.37, d - a], [x, y + a * 1.37, d - a], [x, y + a * 1.37, d + a], [t, t * 0.92, t * 0.76], { uv }); }
+    for (let k = 0; k < 3; k++) { const d = -0.22 - k * 0.2; box(M.room, u0 + 0.06, 1.98, d, 0.09, 0.2, 0.15, [0.045, 0.05, 0.048], { sh, back: true }); box(M.room, u0 + 0.108, 2.01, d, 0.006, 0.08, 0.09, [0.5, 0.5, 0.42], { sh, back: true }); tube(M.room, [[u0 + 0.05, 2.08, d], [u0 + 0.05, top, d]], 0.011, 5, [0.1, 0.095, 0.08], sh); }
+  }
   function stairDoor(u0, u1, top, st) { // the way up to the flats: steps, letter boxes, one bare tube
-    const w = u1 - u0, u = (u0 + u1) / 2, F = 0.16, d1 = -2.6, sh = lightOf([[u, top - 0.25, -0.9, TUBE, 0.5]], [0.03, 0.045, 0.04]); roomShell(u0, u1, F, top, 0, d1, C('#9ab0a0'), C('#6a6a62'), C('#c8c8bc'), sh, 4);
-    for (let k = 0; k < 11; k++) box(M.room, u, F + 0.09 + k * 0.175, -0.8 - k * 0.24, w, 0.18, 0.3, C('#8a8a80'), { sh }); box(M.lamp, u, top - 0.06, -0.9, 0.05, 0.04, 0.8, [0.8, 1, 0.94]);
+    const w = u1 - u0, u = (u0 + u1) / 2, F = 0.16, d1 = -2.6, lamp = WALKING ? [1, 0.74, 0.42] : TUBE, sh = lightOf([[u, top - 0.25, -0.9, lamp, WALKING ? 0.42 : 0.5]], WALKING ? [0.035, 0.026, 0.016] : [0.03, 0.045, 0.04]); roomShell(u0, u1, F, top, 0, d1, C(WALKING ? '#a39a7c' : '#9ab0a0'), C('#6a6a62'), C('#c8c8bc'), sh, 4);
+    for (let k = 0; k < 11; k++) box(M.room, u, F + 0.09 + k * 0.175, -0.8 - k * 0.24, w, 0.18, 0.3, C('#8a8a80'), { sh }); box(M.lamp, u, top - 0.06, -0.9, 0.05, 0.04, WALKING ? 0.001 : 0.8, [0.8, 1, 0.94]); if (WALKING && D > 0) aside(u, 6, () => stairLife(u0, u1, F, top, d1, sh));
     if (D > 1) for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) box(M.room, u0 + 0.05, 1.0 + j * 0.17, -0.25 - i * 0.2, 0.08, 0.15, 0.18, jit(pick(['#5a7a6a', '#8a8a84', '#7a4a3a']), 0.2), { sh });
     tube(M.room, [[u1 - 0.06, F + 0.9, -0.7], [u1 - 0.06, F + 0.9 + 1.7, -3]], 0.02, 5, C('#6a3a24'), sh); const g = C('#3a423e'); // folded gate
     for (let k = 0; k < 6; k++) box(M.metal, u0 + 0.05 + k * 0.045, (F + 2.3) / 2, 0.03, 0.02, 2.15, 0.03, g, { back: true }); box(M.stone, u, top - 0.1, 0.05, w + 0.06, 0.2, 0.12, st.trim, { ch: 0.02 }); poster(u, top - 0.42, 0.03, 0.26, 0, Math.floor(r() * 12));
@@ -573,15 +595,15 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // On foot one stands beside the pillars between the shops: glazed tiles laid in bond with some gone, a stone foot, distemper
   // come off the brick in places, bills, a number plate. Its own chances, so the rest of the front stays the same.
   const aside = (u, y, fn) => { const was = r, f = W.getFrame(); r = rngOf((seed ^ Math.round((f.x + u * 1.31) * 97) * 7919 ^ Math.round((f.z + y * 3.7 - u * 0.77) * 89) * 104729) >>> 0); fn(); r = was; };
-  function patch(mat, u, y, d, a, b, col, n = 10) { // a ragged patch of another surface
-    const P = Array.from({ length: n + 1 }, (_, i) => { const t = (i % n) / n * 6.2832; return [t, 0.72 + 0.28 * r()]; }); P[n] = P[0];
+  function patch(mat, u, y, d, a, b, col, n = D > 1 ? 30 : 16) { // a ragged patch of another surface: bays and tongues, then nibbled along the edge, no straight sides
+    const o = r() * 6.28, o2 = r() * 6.28, P = Array.from({ length: n + 1 }, (_, i) => { const t = (i % n) / n * 6.2832; return [t, 0.74 + 0.13 * Math.sin(2 * t + o) + 0.08 * Math.sin(5 * t + o2) + 0.1 * (r() - 0.5)]; }); P[n] = P[0];
     const at = ([t, k]) => [u + Math.cos(t) * a * k, y + Math.sin(t) * b * k, d]; for (let i = 0; i < n; i += 2) quad(mat, [u, y, d], at(P[i]), at(P[i + 1]), at(P[i + 2]), col, { metres: true });
   }
   function dressPillar(u, w, st) {
     aside(u, 1, () => {
-      const col = pick([[0.055, 0.125, 0.1], [0.15, 0.05, 0.035], [0.06, 0.1, 0.12], [0.2, 0.17, 0.115]]), y0 = 0.42, y1 = 1.5, f = 0.176, hw = w / 2 + 0.006, rows = D > 1 ? 13 : 6, th = (y1 - y0) / rows, n = Math.max(2, Math.round(w / 0.2)), g = 0.005;
+      const col = pick([[0.03, 0.15, 0.1], [0.2, 0.04, 0.026], [0.04, 0.1, 0.17], [0.3, 0.25, 0.15]]), y0 = 0.42, y1 = 1.5, f = 0.176, hw = w / 2 + 0.006, rows = D > 1 ? 16 : 7, th = (y1 - y0) / rows, n = Math.max(2, Math.round(w / (D > 1 ? 0.125 : 0.2))), g = 0.0028; // small glazed tiles, each with the light on its upper edge
       box(M.prop, u, (y0 + y1) / 2, 0.08, w + 0.004, y1 - y0, 0.18, [0.035, 0.032, 0.028]); // mortar
-      const tile = (P, k) => { const v = (0.72 + 0.5 * r()) * (0.55 + 0.45 * Math.min(1, k * 2.2)), gone = r() < 0.035, c = gone ? [0.09, 0.08, 0.065] : col.map((q) => q * v), h = c.map((q) => q * 1.35 + 0.004); quad(M.prop, ...P, c, { cols: [c, c, h, h] }); };
+      const tile = (P, k) => { const v = (0.72 + 0.5 * r()) * (0.55 + 0.45 * Math.min(1, k * 2.2)), gone = r() < 0.035, c = gone ? [0.09, 0.08, 0.065] : col.map((q) => q * v), h = c.map((q) => q * 1.55 + (gone ? 0 : 0.02)), l = c.map((q) => q * 0.8), m = c.map((q) => q * 1.2 + 0.006); quad(M.prop, ...P, c, { cols: [l, c, h, m] }); };
       for (let j = 0; j < rows; j++) { const a = y0 + j * th + g, b = y0 + (j + 1) * th - g, o = j % 2 ? 0.5 : 0, k = j / rows;
         for (let i = 0; i < n + (o ? 1 : 0); i++) { const x0 = Math.max(-hw, -hw + (i - o) * 2 * hw / n) + g, x1 = Math.min(hw, -hw + (i + 1 - o) * 2 * hw / n) - g; tile([[u + x0, a, f], [u + x1, a, f], [u + x1, b, f], [u + x0, b, f]], k); }
         for (const s of [-1, 1]) { const x = u + s * (hw + 0.001), d0 = 0.005, d1 = f - 0.004; tile(s > 0 ? [[x, a, d1], [x, a, d0], [x, b, d0], [x, b, d1]] : [[x, a, d0], [x, a, d1], [x, b, d1], [x, b, d0]], k); } }
