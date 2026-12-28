@@ -269,7 +269,7 @@ class Person:
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
         W = self.skirt_weights(V, W, 0.53 * H) if hem < 0.52 else W
-        if hem >= 0.44:  # a short hem hangs from the hips, not from the thighs
+        if hem >= 0.47:  # a short hem hangs from the hips, not from the thighs
             legs = B.leg("L", W) + B.leg("R", W)
             W[:, J["hips"]] += legs * 0.55
             for q in ("thigh", "shin"):
