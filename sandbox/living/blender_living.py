@@ -499,8 +499,18 @@ def light_halos(scene, g):
     glare.threshold, glare.size, glare.mix = g.get("threshold", 0.25), g.get("size", 6), g.get("mix", -0.6)
     dst = [lk.to_socket for lk in rl.outputs["Image"].links]
     tree.links.new(rl.outputs["Image"], glare.inputs[0])
+    out = glare.outputs[0]
+    k = g.get("streaks")
+    if k:  # the long smears a wet window and lens draw through the brightest lamps and tubes
+        st = tree.nodes.new("CompositorNodeGlare")
+        st.glare_type, st.quality = "STREAKS", "HIGH"
+        st.streaks, st.angle_offset = k.get("count", 2), k.get("angle", 0.3)
+        st.iterations, st.fade = 4, k.get("fade", 0.93)
+        st.threshold, st.mix = k.get("threshold", 1.0), k.get("mix", -0.7)
+        tree.links.new(out, st.inputs[0])
+        out = st.outputs[0]
     for d in dst:
-        tree.links.new(glare.outputs[0], d)
+        tree.links.new(out, d)
     return g
 
 
@@ -514,6 +524,9 @@ def warm_lamps(cfg, scene):
         light.size, light.size_y = spec["size"]
         light.energy, light.color = spec["power"], spec["color"]
         ob = bpy.data.objects.new(light.name, light)
+        if spec.get("rel") == "camera":   # pos and aim in the camera's own axes (x right, y up, -z ahead): rides with it
+            ob.parent = scene.camera
+            ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False   # a fill just out of the lens's reach, never a thing in shot
         ob.location = spec["pos"]
         ob.rotation_euler = (mathutils.Vector(spec["aim"]) - ob.location).to_track_quat("-Z", "Y").to_euler()
         scene.collection.objects.link(ob)

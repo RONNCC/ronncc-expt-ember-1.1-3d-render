@@ -1160,7 +1160,7 @@ export function createView(THREE, district, meta) {
     for (const x of [-2.12, 0.53]) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.31, 8), poleMat); pole.position.set(x, 3.315, -0.72); g.add(pole);
     }
-    const rider = windowRider(); rider.position.set(-0.515, SEAT_Y - 0.008, -1.08); rider.scale.setScalar(1.04); rider.rotation.y = Math.PI - 0.5; g.add(rider); // local +x = her front
+    const rider = windowRider(); rider.position.set(-0.515, SEAT_Y - 0.026, -1.08); rider.scale.setScalar(1.04); rider.rotation.y = Math.PI - 0.5; g.add(rider); // local +x = her front
     for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W - 0.18, cream, x, 2.5, 0);
     // arched barrel roof (rounded crown + bevelled eaves)
     box(g, L + 0.18, 0.16, W + 0.18, roofMat, 0, 4.10, 0);
