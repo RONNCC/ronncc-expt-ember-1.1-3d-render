@@ -48,9 +48,10 @@ export function coatMaps(THREE) {
 export function coatOf(THREE, hex, gloss, shape, [a, b, c] = [1, 1, 1]) {
   const k = new THREE.Color(hex).getHSL({}, THREE.SRGBColorSpace), brown = k.h > 0.03 && k.h < 0.13 && k.s > 0.17 && k.l < 0.52, grey = k.s < 0.13;
   if (shape === 'cloth') return COAT.cloth;
-  if (shape === 'turned') return gloss ? COAT.china : COAT.metal;
+  if (shape === 'turned') return gloss && !brown ? COAT.china : COAT.metal;
   if (shape === 'ball') return gloss ? COAT.china : COAT.food;
   if (grey && (k.l < 0.75 || gloss)) return k.l > 0.7 && gloss ? COAT.china : COAT.metal;
+  if (brown && gloss && shape !== 'box') return COAT.metal; // brass and bronze
   if (brown) return shape === 'box' && b > 0.32 && !gloss ? COAT.planks : COAT.wood;
   if (gloss) return COAT.china;
   if (shape === 'box') return b > 0.4 ? COAT.boards : COAT.paint;
@@ -87,9 +88,9 @@ export const COAT_COLOR = `
       col *= mix(0.55 + 0.75 * we.r, 0.97, far) * (0.78 + 0.44 * w1.r); col = mix(col, col * vec3(0.5, 0.46, 0.38), smoothstep(0.6, 0.9, w1.g) * 0.5);
       col *= 1.0 - 0.35 * (1.0 - smoothstep(0.012, 0.016, abs(ed - 0.02) + 0.01)) * step(0.3, vFace.w); S -= (we.gb * 2.0 - 1.0) * 0.5 * (1.0 - far); S -= (vec2(texture2D(cWear, (f + vec2(0.01, 0.0)) / 1.37 + off).r, texture2D(cWear, (f + vec2(0.0, 0.01)) / 1.37 + off).r) - w1.r) * 2.4; cRough = 0.95;
     } else if (cK < 5.5) {                                                    // 5 metal: dents, scratches, rust at the edges
-      float rust = smoothstep(0.62, 0.78, w1.g * 0.6 + w2.r * 0.4 + 0.22 * worn) * (1.0 - smoothstep(0.5, 0.75, lum) * 0.75);
-      col *= 0.68 + 0.6 * w1.r; col += lum * 0.7 * w1.a + lum * 0.5 * worn; col = mix(col, vec3(0.16, 0.07, 0.03) * (0.5 + w2.b), rust * 0.75); col *= 1.0 - 0.32 * dirt;
-      S -= (vec2(texture2D(cWear, (f + vec2(0.006, 0.0)) / 0.36 + off.yx).r, texture2D(cWear, (f + vec2(0.0, 0.006)) / 0.36 + off.yx).r) - texture2D(cWear, f / 0.36 + off.yx).r) * 1.0; cRough = mix(0.3, 0.8, max(rust, dirt * 0.6)); cGloss = 1.0 - 0.8 * rust;
+      float rust = smoothstep(0.62, 0.78, w1.g * 0.6 + w2.r * 0.4 + 0.22 * worn) * (1.0 - smoothstep(0.5, 0.75, lum) * 0.75) * (1.0 - 0.85 * smoothstep(0.08, 0.2, col.r - col.b));
+      col *= 0.80 + 0.36 * w1.r; col += lum * 0.7 * w1.a + lum * 0.5 * worn; col = mix(col, vec3(0.16, 0.07, 0.03) * (0.5 + w2.b), rust * 0.75); col *= 1.0 - 0.32 * dirt;
+      S -= (vec2(texture2D(cWear, (f + vec2(0.006, 0.0)) / 0.36 + off.yx).r, texture2D(cWear, (f + vec2(0.0, 0.006)) / 0.36 + off.yx).r) - texture2D(cWear, f / 0.36 + off.yx).r) * 0.45; cRough = mix(0.3, 0.8, max(rust, dirt * 0.6)); cGloss = 1.5 - 1.3 * rust;
     } else if (cK < 6.5) {                                                    // 6 china, enamel, tin, lacquer
       float chip = smoothstep(0.80, 0.82, w2.g * 0.6 + w1.g * 0.25 + 0.2 * worn);
       col *= 0.82 + 0.36 * w1.r; col = mix(col, vec3(0.05, 0.035, 0.03), chip * 0.8); col = mix(col, col * vec3(0.62, 0.55, 0.45), smoothstep(0.55, 0.85, w1.r) * 0.6); cRough = mix(0.2, 0.5, w1.r); cGloss = 1.3 * (1.0 - chip) * (0.5 + 0.5 * (1.0 - w1.r));
@@ -103,7 +104,7 @@ export const COAT_COLOR = `
       col *= 1.0 - 0.35 * w1.a; S += (w2.rg - 0.5) * 0.22; cRough = 0.92;
     } else if (cK < 9.5) {                                                    // 9 leathercloth: welts, creases, a rubbed middle
       float crease = smoothstep(0.55, 0.9, texture2D(cWear, f.yx * vec2(1.0, 0.35) / 0.5 + off).a + 0.3 * w2.b); vec2 c = f / vFace.zw - 0.5; float rub = exp(-dot(c, c) * 9.0) * w1.r;
-      col *= 0.8 + 0.3 * w1.r; col = mix(col, col * 1.5 + 0.01, rub * 0.7); col *= 1.0 - 0.4 * crease; col *= 1.0 - 0.45 * (1.0 - smoothstep(0.002, 0.005, abs(ed - 0.022))); S += (c * 0.5) + (vec2(w2.b, fract(w2.b * 7.0)) - 0.5) * 0.16; cRough = mix(0.34, 0.55, w1.r); cGloss = 0.9;
+      col *= 0.8 + 0.3 * w1.r; col = mix(col, col * 1.5 + 0.01, rub * 0.7); col *= 1.0 - 0.4 * crease; col *= 1.0 - 0.45 * (1.0 - smoothstep(0.002, 0.005, abs(ed - 0.022))); S += (c * 0.5) + (vec2(w2.b, w2.r) - 0.5) * 0.07; cRough = mix(0.34, 0.55, w1.r); cGloss = 0.9;
     } else {                                                                  // 10 skins, crusts, paper
       col *= 0.62 + 0.76 * (w2.r * 0.6 + w2.b * 0.4); col = mix(col, col * vec3(0.55, 0.42, 0.3), smoothstep(0.55, 0.8, w2.g) * 0.6); S += (vec2(w2.b, w2.g) - 0.5) * 0.5; cRough = 0.6; cGloss = 0.35;
     }
@@ -117,7 +118,8 @@ export const COAT_LAMP = (bake) => `
     if (cK > 0.5 && cn > 0.02) { vec3 L = vCoat.xyz / cn, V = normalize(cameraPosition - vCp), H = normalize(L + V); if (dot(n0, V) < 0.0) { n0 = -n0; }
       float g = clamp((dot(cN, L) + 0.35) / (max(dot(n0, L), -0.1) + 0.35), 0.25, 1.9); totalEmissiveRadiance += albedo * ${bake} * mix(1.0, g, min(1.0, cn * 1.3));
       float nh = max(dot(cN, H), 0.0), fr = 0.05 + 0.5 * pow(1.0 - max(dot(cN, V), 0.0), 4.0), sh = mix(14.0, 120.0, 1.0 - max(cRough, 0.0)); totalEmissiveRadiance += ${bake} * pow(nh, sh) * fr * cGloss * 2.6 * cn;
-      vec3 R = reflect(-V, cN); totalEmissiveRadiance += ${bake} * fr * cGloss * 0.35 * smoothstep(-0.2, 0.9, dot(R, L)); }
+      vec3 R = reflect(-V, cN); if (cK == 5.0) totalEmissiveRadiance *= mix(0.62, 1.45, smoothstep(-0.1, 0.75, R.y)) * (1.0 - 0.4 * smoothstep(0.22, 0.0, abs(R.y + 0.12))); // the room in the metal: bright above, a dark line at eye height
+      totalEmissiveRadiance += ${bake} * fr * cGloss * 0.35 * smoothstep(-0.2, 0.9, dot(R, L)); }
     else totalEmissiveRadiance += albedo * ${bake}; }`;
 export function wearCoat(s, maps, bake) { // s: the shader in onBeforeCompile, after the place's own replacements; bake: name of its baked light
   Object.assign(s.uniforms, maps);
@@ -136,18 +138,21 @@ export function shadeGrid(tris, size = 0.08, lo = [-1e9, -1e9, -1e9], hi = [1e9,
   const [nx, ny, nz] = [0, 1, 2].map((k) => Math.max(1, Math.ceil((b[k] - a[k]) / size))), g = new Uint8Array(nx * ny * nz);
   const full = (x, y, z) => { const i = Math.floor((x - a[0]) / size), j = Math.floor((y - a[1]) / size), k = Math.floor((z - a[2]) / size); return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && g[(j * nz + k) * nx + i] === 1; };
   for (const [P, I] of tris) for (let t = 0, n = I ? I.length : P.length / 3; t < n; t += 3) {
-    const [p, q, r] = [0, 1, 2].map((k) => (I ? I[t + k] : t + k) * 3), e1 = Math.hypot(P[q] - P[p], P[q + 1] - P[p + 1], P[q + 2] - P[p + 2]), e2 = Math.hypot(P[r] - P[p], P[r + 1] - P[p + 1], P[r + 2] - P[p + 2]), n1 = Math.ceil(e1 / size * 1.3), n2 = Math.ceil(e2 / size * 1.3);
+    const [p, q, r] = [0, 1, 2].map((k) => (I ? I[t + k] : t + k) * 3); let far = false; for (let k = 0; k < 3 && !far; k++) far = (P[p + k] < a[k] && P[q + k] < a[k] && P[r + k] < a[k]) || (P[p + k] > b[k] && P[q + k] > b[k] && P[r + k] > b[k]); if (far) continue;
+    const e1 = Math.hypot(P[q] - P[p], P[q + 1] - P[p + 1], P[q + 2] - P[p + 2]), e2 = Math.hypot(P[r] - P[p], P[r + 1] - P[p + 1], P[r + 2] - P[p + 2]), n1 = Math.ceil(e1 / size * 1.3), n2 = Math.ceil(e2 / size * 1.3);
     if (Math.max(e1, e2) < size * 0.7) continue; // crumbs throw no shade
     for (let i = 0; i <= n1; i++) for (let j = 0; j <= n2; j++) { const u = i / n1, v = j / n2; if (u + v > 1.0001) break; const x = Math.floor((P[p] + (P[q] - P[p]) * u + (P[r] - P[p]) * v - a[0]) / size), y = Math.floor((P[p + 1] + (P[q + 1] - P[p + 1]) * u + (P[r + 1] - P[p + 1]) * v - a[1]) / size), z = Math.floor((P[p + 2] + (P[q + 2] - P[p + 2]) * u + (P[r + 2] - P[p + 2]) * v - a[2]) / size); if (x >= 0 && y >= 0 && z >= 0 && x < nx && y < ny && z < nz) g[(y * nz + z) * nx + x] = 1; }
   }
   const DIRS = [[0, 1, 0]]; for (let i = 0; i < 11; i++) { const y = 0.12 + 0.76 * ((i * 5) % 11) / 10, w = Math.sqrt(1 - y * y), t = i * 2.39996; DIRS.push([Math.cos(t) * w, y, Math.sin(t) * w]); }
   return {
     open(x, y, z, u, v, w, reach = 1.1) {
+      if (x < a[0] || x > b[0] || y < a[1] || y > b[1] || z < a[2] || z > b[2]) return 1;
       let sum = 0; const [ax, ay, az] = Math.abs(v) < 0.9 ? [w, 0, -u] : [0, -w, v], al = Math.hypot(ax, ay, az), tx = ax / al, ty = ay / al, tz = az / al, bx = v * tz - w * ty, by = w * tx - u * tz, bz = u * ty - v * tx, o = size * 1.6; x += u * o; y += v * o; z += w * o;
       for (const [p, q, r] of DIRS) { const dx = tx * p + u * q + bx * r, dy = ty * p + v * q + by * r, dz = tz * p + w * q + bz * r; let k = 1; for (let d = size * 0.6; d < reach; d += size * 1.1) if (full(x + dx * d, y + dy * d, z + dz * d)) { k = d / reach; break; } sum += k; }
       return sum / DIRS.length;
     },
     lit(x, y, z, u, v, w, qx, qy, qz) {
+      if (x < a[0] || x > b[0] || y < a[1] || y > b[1] || z < a[2] || z > b[2]) return 1;
       const o = size * 1.6; x += u * o; y += v * o; z += w * o; const dx = qx - x, dy = qy - y, dz = qz - z, l = Math.hypot(dx, dy, dz), end = l - 0.28; for (let d = size; d < end; d += size) if (full(x + dx * d / l, y + dy * d / l, z + dz * d / l)) return Math.min(1, 0.12 + 0.25 * d / l); return 1;
     },
   };

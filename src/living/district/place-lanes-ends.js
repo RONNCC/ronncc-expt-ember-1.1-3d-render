@@ -116,7 +116,7 @@ export function buildEnds(K, P) {
   // ================= the tram gatehouses get a face =================
   for (const [x, ry] of [[-35.97, PI / 2], [75.97, -PI / 2]]) K.frame(x, 61, ry, () => {
     if (WALKING) { const c = ry > 0 ? 0.4 : -0.4, T = 4.3; // old limewash over brick on the faces beside and over the mouth, as on the long sides, damp below the gutters
-      for (const [a, b, y0, y1] of [[-5, c - 1.9, 0, T], [c + 1.9, 5, 0, T], [-5, 5, T, 8]]) K.sheet(M.plaster, 0x8a9488, (a + b) / 2, (y0 + y1) / 2, 0.015, b - a, y1 - y0, 0, 0, 0.6);
+      for (const [a, b, y0, y1] of [[-5, c - 1.9, 0, T], [c + 1.9, 5, 0, T], [-5, 5, T, 8]]) K.sheet(M.plaster, 0x8a9488, (a + b) / 2, (y0 + y1) / 2, 0.015, b - a, y1 - y0, 0, 0, 1.4);
       for (const [u, y, w, l, d, r] of [[-4.4, 7.8, 0.5, 6, 0.9, 0.2], [4.3, 7.8, 0.6, 7, 0.9, 0.1], [-3.6, 5.5, 0.7, 2.6, 0.8, 0.4], [3.6, 5.5, 0.7, 2.6, 0.8, 0.4], [1.6, 7.7, 0.4, 2.4, 0.7, 0]]) K.stain(u, y, 0.02, w, l, d, r); K.bare(-3.9, 1.2, 0.9, 1.1, 1); K.bare(3.8, 2.6, 0.8, 0.9, 0.8); K.bare(4.2, 0.6, 0.7, 0.8, 1); K.bare(-2.6, 7.0, 1.0, 0.6, 0.7);
       K.box(M.stone, 0x8a887c, (-5 + c - 1.9) / 2, 0.35, 0.05, c + 3.1, 0.7, 0.1); K.box(M.stone, 0x8a887c, (5 + c + 1.9) / 2, 0.35, 0.05, 3.1 - c, 0.7, 0.1); P.posters(ry > 0 ? 3.0 : -4.4, 1.75, 0.025, 3); }
     const m = ry > 0 ? 0.4 : -0.4;                                                                          // the mouth is centred on z 60.6

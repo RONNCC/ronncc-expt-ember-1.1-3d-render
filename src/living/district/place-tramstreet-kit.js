@@ -23,7 +23,7 @@ const CJK = '"WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",s
 const hasDoc = () => typeof document !== 'undefined';
 
 export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS = 2048 } = {}) {
-  const rnd = rngFor(seed, name);
+  let source = rngFor(seed, name); const extra = rngFor(seed, `${name}.walk`), rnd = () => source();
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const buckets = new Map();   // `${region}|${mat}` -> { pos, nor, uv, col, bake, idx }
   const lights = [], halos = [], colliders = [], locals = [], steams = [], shade = [];
@@ -83,6 +83,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     pick: (list) => list[Math.floor(rnd() * list.length)],
     jit: (a) => (rnd() - 0.5) * 2 * a,
     region(r) { region = r; },
+    apart(fn) { const was = source; source = extra; fn(); source = was; }, // things only a walker sees: they draw their own chances, so the rest of the street stays as it is
     at(x, y, z, ry, fn) {
       const f0 = frame, y0 = yaw;
       frame = f0.clone().multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); yaw += ry;
@@ -90,7 +91,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     },
     world(x, y, z) { return V(x, y, z).applyMatrix4(frame); },
     box(color, x, y, z, sx, sy, sz, q = {}) {
-      const e = frame.elements, FINE = WALKING && (e[14] > 74 || e[14] < 0) ? 0.55 : 0.7, g = q.fine === 0 ? [1, 1, 1] : [segs(sx, FINE, 12), segs(sy, FINE, 6), segs(sz, FINE, 12)]; // baked light needs vertices on long faces
+      const e = frame.elements, FINE = WALKING && (e[14] > 74 || e[14] < 0) ? 0.55 : 0.7, g = q.fine === 0 ? [1, 1, 1] : WALKING ? [segs(sx, FINE, 12), segs(sy, FINE, 6), segs(sz, FINE, 12)] : [segs(sx, 0.7, 8), segs(sy, 0.7, 4), segs(sz, 0.7, 8)]; // baked light needs vertices on long faces
       push(tpl(`b${g}`, () => new THREE.BoxGeometry(1, 1, 1, ...g)), color, place(x, y, z, sx, sy, sz, q), q, 'box', sx, sy, sz);
     },
     cyl(color, x, y, z, rt, rb, h, q = {}) {
