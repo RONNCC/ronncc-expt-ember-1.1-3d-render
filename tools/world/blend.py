@@ -224,6 +224,12 @@ def lamps(scene, most=110):
         ob.data.use_custom_distance, ob.data.cutoff_distance = True, 11.0
         scene.collection.objects.unlink(ob)
         col.objects.link(ob)
+    for x, z in ((1.95, 1.0), (3.85, 1.0), (5.75, 1.0), (2.2, 3.55), (4.75, 3.55), (7.35, 2.7), (7.35, 4.6)):  # the tea house: GLOBES in place-interiors-room.js, from ROOM's corner
+        ob = L.add_light(scene, "lamp.teahouse", "POINT", 20, (1.0, 0.68, 0.36), Matrix.Translation((43.3 + x, 18.1 - z, 2.22)), shadow_soft_size=0.13)
+        ob.data.use_shadow = False
+        ob.data.use_custom_distance, ob.data.cutoff_distance = True, 6.0
+        scene.collection.objects.unlink(ob)
+        col.objects.link(ob)
     n["bulbs"] = [min(len(bulbs), 90), len(bulbs)]
     fill(scene)
     L.sky_light(rig)
