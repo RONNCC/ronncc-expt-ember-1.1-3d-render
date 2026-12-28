@@ -21,9 +21,30 @@ function strand(THREE, pts, r, seg = 6, steps = 10, knot = 0.12, ph = 0) {
   return g;
 }
 
+// The bed the tree stands in, x 40..44, z 42..46: weathered brick in bond on a stone foot, a rounded coping worn by those who sit on it,
+// moss where the water stands, and a plank on iron brackets along the side towards the plaza.
+function bed(K) {
+  const { THREE, rnd } = K, SW = 0.15, H = 0.5, n = 13, rows = 5, y0 = SW + 0.1, th = (H - 0.17) / rows, t = new THREE.Color();
+  const BR = [0x6e4638, 0x7a5040, 0x5e3f36, 0x745848, 0x664a3e];
+  for (const [x, z, ry, len] of [[40, 44, -Math.PI / 2, 4], [42, 46, 0, 4], [42, 42, Math.PI, 4], [44, 44, Math.PI / 2, 4]]) K.at(x, 0, z, ry, () => { // +z looks out
+    const far = ry > 0 && ry < 3; K.box(0x3a3832, 0, SW + 0.2, -0.13, len - 0.02, 0.42, 0.2, { vary: 0, coat: COAT.plaster }); if (far) return; // against the house
+    K.box((i, a, b) => t.setHex(0x6a6a60).multiplyScalar(b > 0 ? 1 : 0.55), 0, SW + 0.045, -0.06, len + 0.06, 0.09, 0.2, { coat: COAT.plaster });
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n + (j % 2); i++) { const w = len / n, a = Math.max(-len / 2, -len / 2 + (i - (j % 2) / 2) * w), b = Math.min(len / 2, -len / 2 + (i + 1 - (j % 2) / 2) * w), damp = 0.55 + 0.45 * j / rows, moss = Math.max(0, 0.5 + 0.5 * Math.sin((a + x) * 2.7 + z) - j * 0.16) * 0.55; t.setHex(K.pick(BR)).multiplyScalar(damp * (0.8 + 0.4 * rnd())).lerp(new THREE.Color(0x3c4c28), moss);
+      const c = t.getHex(); K.box(c, (a + b) / 2, y0 + (j + 0.5) * th, -0.022 + rnd() * 0.008, b - a - 0.012, th - 0.011, 0.04, { fine: 0, vary: 0, coat: COAT.plaster }); }
+    const m = 5; for (let i = 0; i < m; i++) { const w = (len + 0.12) / m, c = -(len + 0.12) / 2 + (i + 0.5) * w, k = 0.9 + 0.2 * rnd(), prof = [[0.05, 0], [0.065, 0.03], [0.06, 0.065], [0.035, 0.09], [-0.01, 0.1], [-0.2, 0.1], [-0.25, 0.085], [-0.27, 0.05], [-0.27, 0]]; // coping stones, round at the lip
+      const g = new THREE.BufferGeometry(), pos = [], idx = [], col = [], S = 6; for (let q = 0; q <= S; q++) prof.forEach(([d, h]) => { const u = c - w / 2 + 0.006 + (w - 0.012) * q / S, wet = 0.5 + 0.5 * Math.sin((u + x * 1.7 + z) * 3.1), gr = Math.max(0, Math.sin((u + z) * 1.9 + x) - 0.25) * (h > 0.08 && d > -0.15 ? 0.3 : 0.75); pos.push(u, SW + H - 0.09 + h, d); t.setHex(0x7d7b70).multiplyScalar(k * (h < 0.03 ? 0.5 : 0.75 + 0.3 * wet)).lerp(new THREE.Color(0x46582c), gr); col.push(t.r, t.g, t.b); });
+      const P = prof.length; for (let q = 0; q < S; q++) for (let p = 0; p < P - 1; p++) { const a = q * P + p, b = a + 1; idx.push(a, a + P, b, b, a + P, b + P); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); K.mesh(g, null, { m: 'gloss', coat: COAT.plaster }); }
+    for (let k = 0; k < 16; k++) { const u = (rnd() - 0.5) * (len - 0.2); K.ball(k % 3 ? 0x40542a : 0x55682e, u, k % 2 ? SW + 0.092 : SW + H - 0.075, k % 2 ? 0.03 : 0.045, 0.05 + 0.07 * rnd(), 0.012 + 0.012 * rnd(), 0.025, { coat: 0, seg: 6 }); } // cushions of moss on the foot and under the lip
+  });
+  K.at(39.76, SW, 45.15, -Math.PI / 2, () => { // plank, two boards with a gap, smooth from sitting
+    for (const d of [-0.09, 0.09]) K.box(0x6e5234, 0, 0.44, d, 1.5, 0.045, 0.165, { coat: COAT.planks }); for (const e of [-0.55, 0.55]) { K.box(0x2a3230, e, 0.405, 0, 0.05, 0.03, 0.4, { fine: 0 }); K.rod(0x2a3230, [e, 0.4, 0.16], [e, 0.12, -0.2], 0.014); } K.collide(0, 0.23, 0, 0.75, 0.23, 0.18);
+  });
+}
+
 export function buildBanyan(K) {
   const { THREE, rnd } = K, X = 41.7, Z = 44.1, Y = 0.64, EAST = 42.95; // the house front stands at x 44, its balconies reach 1 m out
-  K.region('banyan');
+  K.region('banyan'); K.apart(() => bed(K));
   const bark = (moss, seg = 0) => (i, x, y, z) => { const v = (seg ? (i % (seg + 1) % 2 ? 1.12 : 0.55) + 0.3 * Math.sin((i % (seg + 1) % seg) * 5.1 + y * 1.7) : 1) * (0.85 + 0.3 * Math.sin(x * 23 + z * 19 + y * 3) * Math.sin(y * 11 + x * 9)), m = moss * Math.max(0, 1 - (y - Y) / 1.6); return tint.setRGB((0.108 * (1 - m) + 0.04 * m) * v, (0.098 * (1 - m) + 0.06 * m) * v, (0.086 * (1 - m) + 0.035 * m) * v); };
   const tint = new THREE.Color(), B = { vary: 0.12, glow: 0.02, coat: COAT.bark, shape: 'strand' };
   const top = [X - 0.35, 3.1, Z + 0.15];

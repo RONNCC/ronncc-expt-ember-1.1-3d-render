@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { POOL, PUDDLE_GLSL } from '../district/wet-streaks.js';
+import { rippleSlopes } from '../actors/wet-ground-walk.js';
 import { WET, WET_GLSL, LAYER2, lowPlaces, waveFrame, mirrorDiscs, pickDiscs } from '../actors/wet-ground.js';
 
 test('water stands in part of the road, and the map tiles', () => {
@@ -10,6 +12,14 @@ test('water stands in part of the road, and the map tiles', () => {
   let seam = 0, inside = 0;
   for (let y = 0; y < n; y++) { seam += Math.abs(h[y * n] - h[y * n + n - 1]); inside += Math.abs(h[y * n + 100] - h[y * n + 99]); }
   assert.ok(seam < 2 * inside);
+});
+test('puddles on foot: the shader text is whole, and the lanes\' wheel tracks are where the cars run', () => {
+  assert.ok(!/undefined|NaN/.test(PUDDLE_GLSL)); assert.ok(POOL.level > 0.08 && POOL.level < 0.16);
+  for (const lane of [27.5, 30.5, 33.5, 36.5]) for (const s of [-0.75, 0.75]) assert.ok(Math.abs(((lane + s - 26.75) / 1.5) % 1) < 1e-9);
+});
+test('ripple slopes have unit length on average and no drift', () => {
+  const s = rippleSlopes(64), mean = s.reduce((a, v) => a + v, 0) / s.length, rms = Math.sqrt(s.reduce((a, v) => a + v * v, 0) / (s.length / 2));
+  assert.ok(Math.abs(mean) < 0.01); assert.ok(rms > 0.8 && rms < 1.25, `rms ${rms}`);
 });
 test('over the zebra the road mirrors the warm sign and the cool tubes, and sources fade in', () => {
   const list = mirrorDiscs([]), top = pickDiscs(list, [14.7, 7.5, 31.2], [0.08, -1, 0]);
