@@ -453,8 +453,10 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     } else if (kind === 0) { piece(-w * 0.36, w * 0.36, 0, h); piece(-w * 0.62, -w * 0.36, 0.02, h * 0.42); piece(w * 0.36, w * 0.62, 0.02, h * 0.42); } else if (kind === 1) { piece(-w * 0.5, w * 0.5, 0, h * 0.3); piece(-w * 0.5, -0.02, h * 0.3, h); piece(0.02, w * 0.5, h * 0.3, h); } else piece(-w / 2, w / 2, 0, h);
     W.soft(null); return w;
   }
-  function laundry(u, y, w) { // bamboo poles pushed out of the window
-    if (signs?.crowds(u)) return; // nobody hangs shirts over a lit name
+  function laundry(u, y, w) { // bamboo poles pushed out of the window; nobody hangs shirts over a lit name (drawn as air, so that everything after it stays as it was)
+    return signs?.crowds(u) ? W.ghost(() => poles(u, y, w)) : poles(u, y, w);
+  }
+  function poles(u, y, w) {
     const n = 1 + Math.floor(r() * 2);
     for (let k = 0; k < n; k++) { const x = u + (k - (n - 1) / 2) * 0.6 + (r() - 0.5) * 0.2, l = between(1.3, 1.9), up = between(0.05, 0.25); tube(M.prop, [[x, y, 0], [x, y + up, l]], 0.016, 5, C('#a08a58')); let d = 0.35; while (d < l - 0.2) { d += garment(x, y + up * (d / l), d + 0.1, 0) * 0.9 + 0.08; } }
   }

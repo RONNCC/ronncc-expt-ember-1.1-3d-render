@@ -23,7 +23,7 @@ const WET = {
 // How far the surface tilts across the line of sight and along it (as variances, twice), on the ground and in a puddle; how strong
 // the streak on the ground is; how far the grain's own relief (the normal map) tilts it; and the slope of the ripples.
 // chop: how much more a ripple leaning towards the light shows than one leaning away (in units of their usual slope).
-const STREAK = { across: [0.0034, 0.0010], along: [0.030, 0.0070], dry: 0.40, grain: 0.34, chop: [0.58, 0.32] }, SLOPE = WALKING ? [0.022, 0.011] : WET.slope;
+const STREAK = { across: [0.0034, 0.0010], along: [0.030, 0.0070], dry: 0.40, grain: 0.34, chop: [0.50, 0.28] }, SLOPE = WALKING ? [0.022, 0.011] : WET.slope;
 const LAYER2 = [0.8, 0.6, 0.2]; // cos, sin, scale of the second ripple layer: waves of 0.3 to 1 m that chop the far images
 
 // Slopes of a tile of small ripples from all sides (x, z per texel), rms length 1.
@@ -111,10 +111,11 @@ export function createWalkGround(THREE, emitters, district) {
           float water = ${own ? 'gWater * uWetness' : WALKING ? `0.0; { vec2 pool = puddle(vWetPos.xz, 0.0) * uWetness; water = pool.x; roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.32, water); diffuseColor.rgb *= mix(0.78, 0.68, pool.y) * (1.0 - 0.12 * water); }` : `standing(vWetPos.xz, ${raise}); roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.2, water)`};`)
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${WALKING ? '\nmaterial.specularF90 *= mix(0.6, 0.42, water); material.specularColorBlended *= mix(1.0, 0.7, water); // lamps and signs are mirrored below: of the general glow of the night a puddle keeps little, or it lies there as a pale rag' : ''}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float film = ${WALKING ? `uWetness * mix(${STREAK.dry} * uFilm * clamp(1.0 + 4.0 * (texture2D(uLow, vWetPos.xz / 3.1).r - textureLod(uLow, vWetPos.xz / 3.1, log2(float(textureSize(uLow, 0).x) / 64.0)).r), 0.22, 1.5) * mix(0.35, 1.2, smoothstep(0.40, 0.58, textureLod(uLow, vWetPos.xz * vec2(0.031, 0.047) + 0.3, 3.0).r)), 1.0, water)` : `max(water, ${WET.film} * uWetness)`};
+          float film = ${WALKING ? `uWetness * mix(${STREAK.dry} * uFilm * clamp(1.0 + 4.0 * (texture2D(uLow, vWetPos.xz / 3.1).r - textureLod(uLow, vWetPos.xz / 3.1, log2(float(textureSize(uLow, 0).x) / 64.0)).r), 0.22, 1.5) * mix(0.72, 1.38, smoothstep(0.40, 0.58, textureLod(uLow, vWetPos.xz * vec2(0.031, 0.047) + 0.3, 3.0).r)), 1.0, water)` : `max(water, ${WET.film} * uWetness)`};
           if (film > 0.01 && cameraPosition.y > vWetPos.y) ${WALKING ? `{ vec2 rip = rippleAt(vWetPos.xz) * mix(0.3, 1.0, float(!(vWetPos.y > 0.1))); vec3 gn = inverseTransformDirection(normal, viewMatrix); vec2 stones = gn.xz / max(gn.y, 0.4) * ${STREAK.grain.toFixed(2)} * (1.0 - water); float free = cameraPosition.y < 6.0 ? folkFree(vWetPos, dot(rip, vec2(1.2))) : 1.0;
             diffuseColor.rgb *= 0.42 + 0.58 * free; // the dark of who stands there, broken by the ripples
-            totalEmissiveRadiance += 1.7 * film * free * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rip, stones, water); }` : 'totalEmissiveRadiance += 1.7 * film * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));'} // 1.7 as in rain-splash.js`);
+            vec3 lit = 1.7 * film * free * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rip, stones, water); float hot = max(lit.r, max(lit.g, lit.b));
+            totalEmissiveRadiance += lit * (hot > 0.4 ? (0.4 + 0.3 * (1.0 - exp((0.4 - hot) / 0.3))) / hot : 1.0); } // a lamp right over the stones does not burn them white` : 'totalEmissiveRadiance += 1.7 * film * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));'} // 1.7 as in rain-splash.js`);
     };
     m.customProgramCacheKey = () => `${key}|wet${raise}`;
     m.needsUpdate = true;
