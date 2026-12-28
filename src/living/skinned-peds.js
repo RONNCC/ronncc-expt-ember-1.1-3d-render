@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { loadPeople, createPerson, poseWalk, umbrellaGeometry, UMBRELLA_R } from './actors/people.js';
 
-import { WALKING } from './district/walking.js';
+import { WALKING, SHADED } from './district/walking.js';
 import { Swing, airAt, canopyShader, WIND } from './actors/cloth-wind.js';
 import { groundAt as indexedGround } from './camera/walk.js';
 import { Footing } from './actors/footing.js';
@@ -155,7 +155,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   const canopy = inst(cloth, 'ped_umbrella', clothMat);
   const sticks = inst(frame, 'ped_umbrella_frame', stickMat);
   let far = null; // on foot: umbrellas some way off have the same outline in few facets
-  if (WALKING) {
+  if (SHADED) { // a file can be looked at from close by anywhere
     const g = umbrellaGeometry({ simple: true }), none = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); g.cloth.setAttribute('aLag', none); g.frame.setAttribute('aLag', none);
     far = { cloth: inst(g.cloth, 'ped_umbrella_far', clothMat), sticks: inst(g.frame, 'ped_umbrella_frame_far', stickMat), n: 0, col: UMBRELLA.map((c) => new THREE.Color(c)) };
     far.sticks.userData.noShadow = true; for (let i = 0; i < n; i++) far.cloth.setColorAt(i, far.col[0]); far.cloth.instanceColor.setUsage(THREE.DynamicDrawUsage);

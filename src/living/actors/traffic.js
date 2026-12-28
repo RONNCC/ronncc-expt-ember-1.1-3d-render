@@ -1400,9 +1400,9 @@ export function createView(THREE, district, meta) {
         if (it.cab) it.cab.visible = inside;
         // Modelled cars: the full body near the camera, the plain one beyond LOD_NEAR, none around an eye in the cockpit.
         if (it.lod) {
-          const d = cam ? cam.position.distanceTo(it.g.position) * Math.tan((cam.fov || 50) * Math.PI / 360) : 0;
-          it.lod.near.visible = (!cam || !inside) && d < LOD_NEAR;
-          it.lod.far.visible = !!cam && !inside && d >= LOD_NEAR;
+          const d = cam ? cam.position.distanceTo(it.g.position) * Math.tan((cam.fov || 50) * Math.PI / 360) : 0, full = d < LOD_NEAR || (WALKING && !SHADED); // the world as a file: all of them in full
+          it.lod.near.visible = (!cam || !inside) && full;
+          it.lod.far.visible = !!cam && !inside && !full;
         }
         // Headlight pools only while the car is stopped or braking (a1 holds the brake), and
         // never from inside its own cabin: there the pools are under the eye and read as glare.

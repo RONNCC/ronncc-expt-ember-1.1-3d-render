@@ -406,8 +406,11 @@ def main():
     rep["glitter"] = living.glitter_paths(cfg, scene)
     group = living.mist_group({**living.MIST, **cfg["atmosphere"]["mist"], "shafts": 0.0})
     rep["misted"] = sum(bool(setup_scene.add_fog(m, group)) for m in bpy.data.materials if m.use_nodes and m.name != "sky.dome")
+    rep["umbrellas"] = living.sim_umbrellas.swap()  # the film's cloth on bent ribs
+    rep["umbrellaCloth"] = living.umbrella_cloth()
     os.environ["EMBER_LOOK_SKIP"] = "look_lights"  # that part ranks the lamps by what one camera sees
     rep["look"] = look.apply(cfg, scene)
+    living.umbrella_glow()
     rep["lamps"] = lamps(scene)
     rep["warmLamps"] = living.warm_lamps(cfg, scene)
     follow_view()
