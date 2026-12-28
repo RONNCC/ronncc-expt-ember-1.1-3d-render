@@ -4,9 +4,9 @@
 // glow softly so that they do not burn out in the picture.
 import { WALKING } from './walking.js';
 
-const AMBER = [1, 0.52, 0.14], PINK = [1, 0.17, 0.12], COOL = [0.36, 0.76, 1];
+const AMBER = [1, 0.52, 0.14], PINK = [1, 0.17, 0.12], PEACH = [1, 0.5, 0.27], COOL = [0.36, 0.76, 1];
 const down = (x, y, z, r, half, c, k) => ({ p: [x, y, z], n: [0, -1, 0], r, t: [half, 0], e: c.map((v) => v * k) });
-export const OVERHEAD = [down(19.7, 8, 25.4, 0.7, 1.5, AMBER, 48), down(16.8, 8, 25.1, 0.6, 0.2, PINK, 34), down(16.9, 12.5, 33.1, 0.9, 0.9, COOL, 28)];
+export const OVERHEAD = [down(19.7, 8, 25.4, 0.7, 1.5, AMBER, 48), down(16.8, 8, 25.1, 0.6, 0.2, PINK, 34), ...(WALKING ? [] : [down(15.3, 8, 25.1, 0.55, 0.55, PEACH, 36)]), down(16.9, 12.5, 33.1, 0.9, 0.9, COOL, 28)];
 
 export function buildOverhead(THREE) {
   const group = new THREE.Group(); group.name = 'overhead';
@@ -27,9 +27,10 @@ export function buildOverhead(THREE) {
     sign('overhead.sign.red', '#c23a28', '#ffe9c4', '茶', iron, 16.8, 1.2); sign('overhead.sign.amber', '#e79a3c', '#4a120a', '海景酒樓', iron, 19.65, 4.1);
     for (const x of [16.18, 17.5, 21.72]) for (const z of [24.88, 25.72]) box(iron, x, 8.65, z, 0.08, 1.36, 0.06);
     for (const y of [8.02, 9.28]) for (const z of [24.88, 25.72]) box(iron, 18.95, y, z, 5.6, 0.07, 0.06);
-  } else { box(pink, 16.8, 8.65, 25.3, 1.2, 1.3, 0.8); for (const x of [18.6, 20.7]) box(amber, x, 8.65, 25.3, 2, 1.3, 0.8); }
-  for (const y of [8.02, 9.34]) box(iron, 19, y + 0.02, 25.3, 5.6, 0.06, 0.12);
-  for (const x of [17.4, 20.9]) { box(iron, x, 9.5, 23.7, 0.09, 0.09, 3.4); box(iron, x, 8.2, 23.4, 0.05, 0.05, 2.9); }
+  } else { box(pink, 16.8, 8.65, 25.3, 1.2, 1.3, 0.8); box(glow('overhead.peach', PEACH, 1.2), 15.35, 8.65, 25.3, 1.5, 1.3, 0.8); for (const x of [18.6, 20.7]) box(amber, x, 8.65, 25.3, 2, 1.3, 0.8); }
+  const end = WALKING ? 16.2 : 14.6; // the bar and the brackets reach as far as the panels
+  for (const y of [8.02, 9.34]) box(iron, (end + 21.8) / 2, y + 0.02, 25.3, 21.8 - end, 0.06, 0.12);
+  for (const x of [end + 1.2, 20.9]) { box(iron, x, 9.5, 23.7, 0.09, 0.09, 3.4); box(iron, x, 8.2, 23.4, 0.05, 0.05, 2.9); }
   // mast on the kerb beside the zebra, its arm along the road and the tubes under it
   box(iron, 20.7, 6.4, 38.25, 0.2, 12.8, 0.2);
   box(iron, 20.7, 12.75, 35.7, 0.1, 0.1, 5.2);

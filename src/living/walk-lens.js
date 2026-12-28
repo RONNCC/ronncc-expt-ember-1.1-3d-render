@@ -245,7 +245,8 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
         const { calls, triangles } = info; // what the page's tools ask for is the cost of the world, not of a full-screen triangle
         renderer.autoClear = false;
         const now = performance.now() / 1000, dt = Math.min(0.25, now - last); last = now;
-        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uRim.value = 0.5 / Math.tan((camera.fov ?? 60) * Math.PI / 360); U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uGrade.value = 0;
+        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uRim.value = 0.5 / Math.tan((camera.fov ?? 60) * Math.PI / 360); U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uFocusOn.value = 1 - 0.9 * THREE.MathUtils.smoothstep(eyeAt.y, 7, 16); // from above the roofs all is far: there one wants to see it sharp
+        U.uGrade.value = 0;
         camera.getWorldDirection(dir); // a jump to another place, or a cut to another view, is in focus at once
         mats.focus.uniforms.uEase.value = at.distanceTo(camera.position) > 2.5 || dir.dot(was) < 0.6 ? 1 : 1 - Math.exp(-FOCUS.ease * dt);
         at.copy(camera.position); was.copy(dir);
