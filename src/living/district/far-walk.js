@@ -30,9 +30,11 @@ export const FAR_HEAD = `
       vec3 rooms = (1.0 - (1.0 - smoothstep(0.0, 1.0, l)) * step(abs(fract(uv.x) - 0.5), 0.03)) * mix(farPanes(uv / s, seed, lit, vec2(0.2, 0.26), soft), farPanes(uv / (s * 2.0), seed, lit, vec2(0.2, 0.26), soft), l - k);
       float shop = exp(-max(W.y, 0.0) / 3.2), lamp = exp(-max(W.y, 0.0) / 7.0);
       c *= 0.55 + 0.45 * fn(W.xy * vec2(0.5, 0.12) + seed); c *= 0.75 + 0.25 * step(0.1, fract(W.y / 3.05));
+      c += C * vec3(1.9, 1.25, 0.7) * lamp;
       { vec2 f = fract(uv), e = smoothstep(vec2(0.17, 0.23), vec2(0.2, 0.26), f) * (1.0 - smoothstep(vec2(0.8, 0.74), vec2(0.83, 0.77), f)); c = mix(c, vec3(0.006, 0.009, 0.011), 0.85 * e.x * e.y * (1.0 - smoothstep(0.3, 1.8, l)) * step(3.0, W.y)); } // the dark panes, near enough to tell
-      c += C * vec3(1.9, 1.25, 0.7) * lamp + rooms * 0.55 * step(3.0, W.y);
+      c += rooms * 0.55 * step(3.0, W.y);
       c += farRoom(floor(vec2(W.x / 5.0, 1.0)), seed) * step(0.35, fh(vec2(floor(W.x / 5.0), seed))) * shop * 0.15;
+      { vec2 q = vec2(fract(W.x / 5.0), W.y); float near = 1.0 - smoothstep(0.3, 2.0, l), in_ = smoothstep(0.07, 0.09, q.x) * (1.0 - smoothstep(0.91, 0.93, q.x)) * smoothstep(0.4, 0.5, q.y) * (1.0 - smoothstep(2.5, 2.6, q.y)); vec2 id = vec2(floor(W.x / 5.0), seed); c = mix(c, step(0.35, fh(id)) * farRoom(id, 5.0) * (0.12 + 0.1 * q.y) + 0.004, 0.9 * in_ * near); } // shop fronts, open or shuttered
     } else if (W.w < 2.5) { float w = fn(P.xz * 0.22); c *= 0.6 + 0.6 * fn(P.xz * 0.9); c = mix(c, vec3(0.03, 0.043, 0.055), 0.5 * smoothstep(0.55, 0.75, w)); // wet decks
     } else if (W.w < 3.5) { float g = farStreet(P.xz) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); c += vec3(0.21, 0.125, 0.06) * g * (0.35 + 1.3 * fn(P.xz * 0.05));
     } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); vec2 g = fract(P.xz / 9.0) - 0.5; c += vec3(0.5, 0.3, 0.14) * 0.9 * step(0.972, e) * smoothstep(0.22, 0.04, length(g)) * (1.0 - smoothstep(60.0, 130.0, P.y)); }

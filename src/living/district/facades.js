@@ -288,21 +288,21 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function home(u, y, w, h, rec, o) {
     const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = -rec - 0.05, near = o.near ?? 9, shut = near < 0.6, q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols }), g = (c, ...k) => k.map((v) => c.map((x) => x * v));
     const v = r() / (o.busy ?? 1), amber = r() < 0.13, glow = pick(amber ? [[1, 0.6, 0.25], [1, 0.52, 0.19], [1, 0.72, 0.4]] : COOL);
-    if (v < 0.29 && !shut && !amber) { // a room under tubes: the ceiling is what one sees from the pavement
+    if (v < 0.33 && !shut && !amber) { // a room under tubes: the ceiling is what one sees from the pavement
       const tight = rec < 0.1 ? 0 : 0.22, k = between(0.5, 0.85), c = jit(pick(PALE), 0.12).map((e, i) => e * glow[i] * k);
       tubeRoom(L - tight, R + tight, B, T, z, Math.min(near - 0.1, between(1.7, 2.6)), glow, k); const what = r();
       if (what < 0.3) blind(L, R, T - h * between(0.25, 0.6), T, z + 0.012, c); else if (what < 0.62) { curtain(L, L + w * between(0.14, 0.32), B, T, z, c, null, 0.8); if (r() < 0.5) curtain(R - w * between(0.12, 0.3), R, B, T, z, c, null, 0.8); }
       if (r() < 0.3) person(L + w * between(0.3, 0.7), B, z - 0.35, h, glow.map((e) => e * 0.06));
       return null;
     }
-    if (v < 0.29 && !shut) { // one looks in: the lamp, the wardrobe, a curtain pushed aside
+    if (v < 0.33 && !shut) { // one looks in: the lamp, the wardrobe, a curtain pushed aside
       const kind = glow[0] === 1 ? 'warm' : 'cool', sh = flat(u, y, w, h, rec + 0.05, kind, near, rec < 0.1), bright = 0.4;
       if (D < 2) { const x = L + w * between(0.25, 0.75), v0 = T - h * 0.16; if (kind === 'warm') { box(M.room, x, (T + v0) / 2, z - 0.4, 0.015, T - v0 + 0.2, 0.01, [0.02, 0.02, 0.02], { only: 'f' }); lathe(M.lamp, x, v0, z - 0.4, [[0.13, -0.05], [0.05, 0.06], [0.01, 0.08]], 6, [1, 0.62, 0.28]); } }
       const c = jit(pick(CLOTHS), 0.25).map((e, i) => (e * 0.8 + 0.12) * glow[i]); if (r() < 0.75) curtain(L, L + w * between(0.14, 0.34), B, T, z - 0.03, c, sh, bright); if (r() < 0.6) curtain(R - w * between(0.12, 0.3), R, B, T, z - 0.03, c, sh, bright);
       if (r() < 0.45) person(L + w * between(0.3, 0.7), B, z - 0.06, h, [0.035, 0.026, 0.02]);
       return sh;
     }
-    if (v < 0.4) { // closed: a curtain or a blind with the lamp behind it, now and then somebody's shadow on it
+    if (v < 0.46) { // closed: a curtain or a blind with the lamp behind it, now and then somebody's shadow on it
       const m = L + w * between(0.25, 0.75), k = between(0.3, 0.55), top = T - (r() < 0.3 ? h * 0.27 : 0), c = jit(pick(amber ? ['#c9b48c', '#b98a6a', '#a8b29a', '#c2a06a', '#9ab0b0', '#b4746a'] : PALE), 0.2).map((e, i) => (e * 0.85 + 0.12) * glow[i] * k * 1.7), fall = (a, b) => Math.exp(-(((a - m) / (0.45 * w + 0.35)) ** 2) - (((b - T + 0.35) / (0.9 * h)) ** 2)) + 0.16;
       if (top < T) q(L, R, top, T, z - 0.02, g(glow, 0.3 * k, 0.3 * k, 0.42 * k, 0.42 * k));
       if (r() < 0.62) { const n = Math.max(6, Math.round(w / (D > 1 ? 0.085 : 0.19))), ph = r() * 6, gap = between(0.3, 0.7); sheet(M.room, n, 2, (s, t) => [L + w * s, B + (top - B) * t, z + Math.sin(s * n * 1.5 + ph) * 0.02], (s, t) => { const f = fall(L + w * s, B + h * t) * (0.62 + 0.38 * Math.sin(s * n * 1.5 + ph + 1)) * (Math.abs(s - gap) < 0.6 / n ? 1.9 : 1); return c.map((e) => e * f); }); }
@@ -324,7 +324,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function tubeRoom(L, R, B, T, z, dep, glow, k, { rows = 1, bare = false } = {}) {
     const top = T + 0.2, d1 = z - dep, w = R - L, wall = C(pick(ROOM_PALE)), g = (...f) => f.map((e) => wall.map((v, i) => v * glow[i] * k * e)), Q4 = (a, b, c, d, cols) => quad(M.room, a, b, c, d, null, { cols });
     const n = Math.max(1, Math.round(w / 2.1)), half = Math.min(0.62, w * 0.36), m = (B + top) / 2 + 0.1;
-    Q4([L, top, d1], [R, top, d1], [R, top, z], [L, top, z], g(0.34, 0.34, 0.6, 0.6));
+    Q4([L, top, d1], [R, top, d1], [R, top, z], [L, top, z], g(0.62, 0.62, 0.92, 0.92));
     Q4([L, B, d1], [R, B, d1], [R, m, d1], [L, m, d1], g(0.2, 0.26, 0.82, 0.7)); Q4([L, m, d1], [R, m, d1], [R, top, d1], [L, top, d1], g(0.7, 0.82, 0.62, 0.54));
     Q4([L, B, z], [L, B, d1], [L, top, d1], [L, top, z], g(0.12, 0.18, 0.5, 0.42)); Q4([R, B, d1], [R, B, z], [R, top, z], [R, top, d1], g(0.24, 0.16, 0.5, 0.6));
     for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const x = L + w * (i + 0.5) / n, d = z - dep * (rows > 1 ? 0.2 + 0.52 * j : 0.4), y = T - (rows > 1 ? 0.2 : 0.14), l = half * 2; // hung low enough to be seen from the pavement, each with its glow on what is behind it
@@ -712,7 +712,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const bays = Math.max(1, Math.round((len - 0.3) / between(2.7, 3.5))), bw = len / bays, types = [];
     for (let i = 0; i < bays; i++) types.push(pick(D > 0 ? ['wide', 'pair', 'balcony', 'balcony', 'enclosed', 'enclosed', 'pair'] : ['wide', 'pair']));
     if (o.types) for (let i = 0; i < bays; i++) types[i] = o.types[i % o.types.length];
-    const band = signs && ground === 'shops' && full > 0 && len > 7 && !o.calm && signs.hash(3, 17) < 0.5 ? Math.floor(signs.hash(5, 17) * Math.min(3, n)) : -1, bands = signs && signs.hash(7, 17) < 0.35 ? 2 : 1; // the glazed storeys
+    const band = signs && ground === 'shops' && full > 0 && len > 7 && !o.calm && signs.hash(3, 17) < 0.66 ? Math.floor(signs.hash(5, 17) * Math.min(3, n)) : -1, bands = signs && signs.hash(7, 17) < 0.35 ? 2 : 1; // the glazed storeys
     for (let k = 0; k < n; k++) {
       D = full > 1 && k > 3 ? 1 : full; if (full > 0 && k > (full > 1 ? 5 : 4)) D = 0; // the rain and the dark eat the upper floors
       const y0 = G + k * fh, y1 = y0 + fh, storey = () => {
@@ -794,7 +794,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   const keepers = []; // for locals.js: nobody, since facade-people.js puts a keeper in the shops
   // The far windows (no room behind them): on foot the flat pane gets sashes, curtains or a blind, light that falls off from the lamp, now and then somebody.
   function farWindow(u, y, w, h, kind, fr) {
-    const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = 0.012, on = { warm: [0.3, 0.16, 0.06], cool: [0.23, 0.33, 0.33], tv: [0.03, 0.05, 0.12], altar: [0.09, 0.012, 0.006], dim: [0.06, 0.036, 0.016] }[kind = r() < 0.38 ? (r() < 0.13 ? 'warm' : 'cool') : r() < 0.06 ? 'altar' : 'dark'], q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols });
+    const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = 0.012, on = { warm: [0.3, 0.16, 0.06], cool: [0.23, 0.33, 0.33], tv: [0.03, 0.05, 0.12], altar: [0.09, 0.012, 0.006], dim: [0.06, 0.036, 0.016] }[kind = r() < 0.43 ? (r() < 0.13 ? 'warm' : 'cool') : r() < 0.06 ? 'altar' : 'dark'], q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols });
     const g = (c, ...k) => k.map((v) => c.map((x) => x * v));
     if (!on) q(L, R, B, T, z, g([0.012, 0.019, 0.024], 1.4, 1.0, 2.6, 1.8));
     else {
