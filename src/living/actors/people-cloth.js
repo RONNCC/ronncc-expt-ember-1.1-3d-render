@@ -236,7 +236,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
           float drop = smoothstep(0.62, 0.45, y) * (1.0 - leg * 0.35); // coats and skirts fall in long folds
           h = 0.55 * soft * (cr * (0.0085 * big + 0.0040 * fine) + (1.0 - 0.55 * cr) * hang * (0.0040 + 0.0065 * drop) + 0.0022 * big);
           float deep = soft * (cr * (0.52 * big + 0.26 * fine) + (1.0 - 0.6 * cr) * hang * (0.40 + 0.30 * drop) + 0.18 * big); // ridges carry the light, valleys lose it
-          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.44 - 0.16 * stiff));
+          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.54 - 0.24 * stiff));
           // seams: shoulder, side, trouser leg; the button side of a front; a pocket; the hem
           float w = 0.0011 + px * 0.6, seam = 0.0, stitch = 0.0;
           seam += trunk * cG(p.z + 0.012, w) * step(0.1, abs(p.x)) + leg * cG(p.z + 0.004, w) * step(0.4, abs(n.x)) * step(cTint, 0.75) + 0.7 * cG(cClo.z - 0.5, fwidth(cClo.z) * 0.8 + 0.012) * step(0.6, y);
@@ -249,7 +249,9 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
           if (cTint > 0.25 && cTint < 0.75) seam += 0.8 * step(0.5, y) * cG(abs(p.x) - 0.115 - (y - 0.5) * 0.3, w) * step(0.2, n.z); // slanted trouser pockets
           c *= 1.0 - near * (0.55 * clamp(seam, 0.0, 1.0) + 0.22 * clamp(stitch, 0.0, 1.0) * step(0.4, fract(p.y * 220.0))); h -= near * 0.0013 * clamp(seam, 0.0, 1.0);
           // the weave, a hand's breadth from the eye; ribs of knitwear a little further
-          float fw = 1.0 - smoothstep(0.0003, 0.0009, px); if (k != 6.0) { float yarn = 1.0 - smoothstep(0.0012, 0.0036, px); if (yarn > 0.0) c *= 1.0 + near * yarn * 0.125 * (cN3(vec3((p.x + p.z) * 620.0, p.y * 70.0, seed)) + cN3(vec3((p.x - p.z) * 70.0, p.y * 620.0, seed + 4.0)) - 1.0); } // uneven yarn, seen from an arm's length
+          float fw = 1.0 - smoothstep(0.0003, 0.0009, px); if (k != 6.0) { float yarn = 1.0 - smoothstep(0.0012, 0.0036, px), slub = 1.0 - smoothstep(0.0035, 0.0085, px); // uneven yarn, seen from an arm's length; its thick places and small creases from across a table
+            if (yarn > 0.0) c *= 1.0 + near * yarn * 0.17 * (cN3(vec3((p.x + p.z) * 620.0, p.y * 70.0, seed)) + cN3(vec3((p.x - p.z) * 70.0, p.y * 620.0, seed + 4.0)) - 1.0);
+            if (slub > 0.0) { float t1 = cN3(vec3((p.x + p.z) * 190.0, p.y * 26.0, seed + 2.0)), t2 = cN3(vec3((p.x - p.z) * 26.0, p.y * 190.0, seed + 6.0)), t3 = cN3(p * 62.0 + seed); c *= 1.0 + near * slub * (0.16 * (t1 + t2 - 1.0) + 0.14 * (t3 - 0.5)); h += near * slub * 0.0011 * (t3 + 0.5 * t1 + 0.5 * t2); } }
           if (fw > 0.0 && k != 6.0) { vec2 wv = vec2(p.x + p.z, p.y) * 2900.0; c *= 1.0 + near * fw * 0.10 * sin(wv.x) * sin(wv.y); }
           if (k == 4.0) { float rb = (1.0 - smoothstep(0.0005, 0.0012, px)) * (1.0 - 0.7 * arm); float rr = sin((arm > 0.5 ? b * 1.6 + p.z : atan(p.x, p.z) * 0.13) * 1500.0); c *= 1.0 + near * rb * 0.14 * rr; h += near * rb * rr * 0.0004; }
           cBump += near * h;

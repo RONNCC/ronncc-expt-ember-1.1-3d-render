@@ -206,7 +206,9 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
             for p in roots(N(34 if thin else 64), 0.001, 1, lambda X, u, q: q > 0.76):
                 u, q = S.uq(p)
                 L = 0.085 if not thin else 0.06
-                strand(p, L * length * rng.uniform(0.75, 1.15), 0.017, 0.003 + 0.003 * lay, (0.010 + 0.004 * lay) * vol, 6, jit=0.14, fall=0.25)
+                front = not thin and u > 0.30  # what falls forward is cut above the brows too, and combed thinner
+                strand(p, L * length * rng.uniform(0.75, 1.15), 0.011 if front else 0.017, 0.003 + 0.003 * lay, (0.010 + 0.004 * lay) * vol, 6, jit=0.14, fall=0.25,
+                       stop=P.mid[1] + ((0.021 if fringe is None else fringe) + rng.uniform(0.002, 0.016)) * k if front else None)
         if not thin:
             lo = P.mid[1] + (0.021 if fringe is None else fringe) * k
             for p in roots(N(52), 0.0, 0.022, lambda X, u, q: (u > 0.45)):  # many thin locks that stand a little off the forehead: a few wide ones look wet and stuck on

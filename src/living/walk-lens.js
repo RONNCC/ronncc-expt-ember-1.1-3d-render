@@ -144,9 +144,9 @@ export const PASSES = {
     void main() {
       vec3 c = texture2D( tScene, vUv ).rgb; vec4 soft = texture2D( tSoft, vUv );
       c = mix( c, soft.rgb, smoothstep( 0.10, 0.32, soft.a ) );
-      vec3 b = texture2D( tBloom, vUv ).rgb * uBloom;
-      c = sqrt( c * c + b * ( 1.0 - c * c ) );
       float m = metres( texture2D( tDepth, vUv ).r );
+      vec3 b = texture2D( tBloom, vUv ).rgb * uBloom * mix( 0.3, 1.0, smoothstep( 0.8, 3.5, m ) ); // the glow of a bright wall must not turn the dark head right in front of it pale
+      c = sqrt( c * c + b * ( 1.0 - c * c ) );
       if ( uRim > 0.0 && m < ${RIM.far[1].toFixed(1)} ) {
         float w = clamp( ${RIM.wide.toFixed(4)} * uRim / m, 1.2 / uSize.y, 0.007 ), far = m * ${RIM.behind[0].toFixed(2)} + ${RIM.behind[1].toFixed(2)}; vec3 edge = c;
         for ( int i = 0; i < 3; i ++ ) { // left, right, above

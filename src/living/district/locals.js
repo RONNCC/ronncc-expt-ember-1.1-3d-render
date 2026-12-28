@@ -538,8 +538,18 @@ export function createLocals(THREE, list) {
       const boxed = p.load === 'box'; walk(0.075); hp += 0.02; if (boxed) { cpitch = -0.05 + 0.02 * gw; pyaw *= 0.5; cyaw *= 0.4; } else { cyaw *= 0.5; cpitch += 0.05; } body();
       const b = 0.012 * cos(gc * TAU * 2 - 0.6) * gw;
       if (boxed) {
-        const x = wx, y = 1.05 + (py - 0.88) + b * 0.5, z = 0.33; rot(M, pyaw + cyaw, -0.05, 0); box(0x7a6244, M, x, y, z, 0.42, 0.25, 0.3);
-        for (let k = -1; k <= 1; k += 2) for (let j = -1; j <= 1; j += 2) box(0x5c4830, M, x + 0.16 * k, y, z + 0.153 * j, 0.045, 0.256, 0.01); box(0x9a8a62, M, x, y + 0.127, z, 0.3, 0.004, 0.2);
+        const x = wx, y = 1.05 + (py - 0.88) + b * 0.5, z = 0.33; rot(M, pyaw + cyaw, -0.05, 0);
+        if (!WALKING) {
+          box(0x7a6244, M, x, y, z, 0.42, 0.25, 0.3);
+          for (let k = -1; k <= 1; k += 2) for (let j = -1; j <= 1; j += 2) box(0x5c4830, M, x + 0.16 * k, y, z + 0.153 * j, 0.045, 0.256, 0.01); box(0x9a8a62, M, x, y + 0.127, z, 0.3, 0.004, 0.2);
+        } else { // on foot one stands beside it: a slatted crate of bottles
+          const X = M[0], Xy = M[1], Xz = M[2], Y = M[3], Yy = M[4], Yz = M[5], Zx = M[6], Zy = M[7], Zz = M[8], at = (a, b_, c) => { ox = x + a * X + b_ * Y + c * Zx; oy = y + a * Xy + b_ * Yy + c * Zy; oz = z + a * Xz + b_ * Yz + c * Zz; };
+          const slat = (c, a, b_, d, sx, sy, sz) => { at(a, b_, d); box(c, M, ox, oy, oz, sx, sy, sz); };
+          slat(0x4a3820, 0, -0.118, 0, 0.40, 0.012, 0.28); slat(0x17130e, 0, -0.02, 0, 0.39, 0.17, 0.27);
+          for (let r = 0; r < 3; r++) { const yy = -0.085 + 0.082 * r, c = [0x8a6c42, 0x7c5f39, 0x93754a][r]; for (let j = -1; j <= 1; j += 2) { slat(c, 0, yy, 0.146 * j, 0.42, 0.066, 0.011); slat(r === 1 ? 0x8a6c42 : 0x7a5d38, 0.205 * j, yy, 0, 0.011, 0.066, 0.282); } }
+          for (let k = -1; k <= 1; k += 2) for (let j = -1; j <= 1; j += 2) slat(0x6a5030, 0.188 * k, -0.002, 0.134 * j, 0.022, 0.236, 0.014);
+          for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) { const a = -0.138 + 0.092 * k, d = -0.086 + 0.086 * j; at(a, 0.06, d); const x0 = ox, y0 = oy, z0 = oz; at(a, 0.125, d); const x1 = ox, y1 = oy, z1 = oz; at(a, 0.176, d); rod(0x2c5038, x0, y0, z0, x1, y1, z1, 0.031); rod(0x2c5038, x1, y1, z1, ox, oy, oz, 0.0125); at(a, 0.183, d); const x2 = ox, y2 = oy, z2 = oz; at(a, 0.172, d); rod(0xb9a878, ox, oy, oz, x2, y2, z2, 0.0148); }
+        }
         for (let s = 0; s < 2; s++) { const g = s ? -1 : 1; pole(s, 0.7 * g, -1, -0.5); hand(s, false, x + 0.165 * g, y - 0.128, z + 0.085, -0.30 * g, -0.05, 1, 1 * g, 0.12, 0.3 * g, 0, -0.09, 0.012); }
       } else { // shoulder pole, a basket fore and aft
         const x = SX[1] + 0.015, y = SY[1] + 0.072, z = SZ[1], e = 0.8; let qx = x, qy = y + 0.012;
