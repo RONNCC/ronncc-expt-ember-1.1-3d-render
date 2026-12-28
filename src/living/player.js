@@ -53,7 +53,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setPixelRatio(1);
 renderer.setSize(W, H);
 renderer.toneMapping = WALK && installTone(THREE) ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping; // on foot: lamps and signs keep their colour (walk-lens.js)
-renderer.toneMappingExposure = 1.25;
+renderer.toneMappingExposure = WALK ? 1.5 : 1.25;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 

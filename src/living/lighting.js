@@ -54,7 +54,7 @@ export const QUALITY = {
 export const LAMP_REACH = 32; // m from the walker at which a lamp's light has faded to nothing
 // On the walking page the lamps are lower and amber and fall off fast; signs and shop fronts do the rest, and what no light
 // reaches is a dark blue green in which one still sees where one walks.
-const FOOT = { cd: 50, color: 0xffab5e, decay: 2.1, angle: 1.2, hemi: 0.56, sky: 0x5f97a6, ground: 0x24343a, moon: 0.62, moonColor: 0x86b4c4, env: 0.5, card: 12 };
+const FOOT = { cd: 60, color: 0xffab5e, decay: 2.1, angle: 1.2, hemi: 0.66, sky: 0x5f97a6, ground: 0x24343a, moon: 0.76, moonColor: 0x86b4c4, env: 0.5, card: 12 };
 const LAMP_CD = WALKING ? FOOT.cd : 85, LAMP_Y = 4.8;
 
 // Nearest sites first, each with a strength 0..1 that is 0 at the pool's edge, so a lamp never pops when it is swapped.

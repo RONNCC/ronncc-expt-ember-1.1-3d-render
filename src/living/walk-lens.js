@@ -24,9 +24,13 @@ export function installTone(THREE) {
 }
 
 // ------------------------------------------------------------------------------------------------ focus
-export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085 }; // m, m, 1/s, picture heights x m, picture heights
+export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2] }; // m, m, 1/s, picture heights x m, picture heights
 // Radius of the blur of a thing at d metres with the eye set to s metres, in picture heights: a real lens, up to a limit.
-export const blurAt = (d, s) => Math.min(FOCUS.most, FOCUS.blur * Math.abs(1 / Math.min(FOCUS.far, Math.max(FOCUS.near, s)) - 1 / d));
+// In front of the focus only what is right at the nose goes soft (all of it at soft[0] metres, nothing beyond soft[1]): the people one meets stay sharp.
+export const blurAt = (d, s) => {
+  const e = 1 / Math.min(FOCUS.far, Math.max(FOCUS.near, s)) - 1 / d, u = Math.min(1, Math.max(0, (d - FOCUS.soft[0]) / (FOCUS.soft[1] - FOCUS.soft[0])));
+  return Math.min(FOCUS.most, FOCUS.blur * Math.abs(e) * (e < 0 ? 1 - u * u * (3 - 2 * u) : 1));
+};
 
 const VERT = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
 const METRES = 'uniform vec2 uClip; float metres( float z ) { return uClip.x * uClip.y / max( uClip.y - z * ( uClip.y - uClip.x ), 1e-4 ); }';
@@ -45,7 +49,8 @@ export const PASSES = {
   half: `uniform sampler2D tScene, tDepth, tFocus; uniform vec2 uStep; uniform float uFocusOn; ${METRES}
     void main() {
       float z = min( min( texture2D( tDepth, vUv + uStep * vec2( -0.5, -0.5 ) ).r, texture2D( tDepth, vUv + uStep * vec2( 0.5, -0.5 ) ).r ), min( texture2D( tDepth, vUv + uStep * vec2( -0.5, 0.5 ) ).r, texture2D( tDepth, vUv + uStep * 0.5 ).r ) );
-      float c = ${FOCUS.blur.toFixed(4)} * abs( texture2D( tFocus, vec2( 0.5 ) ).r - 1.0 / metres( z ) );
+      float d = metres( z ), e = texture2D( tFocus, vec2( 0.5 ) ).r - 1.0 / d;
+      float c = ${FOCUS.blur.toFixed(4)} * ( e < 0.0 ? -e * ( 1.0 - smoothstep( ${FOCUS.soft[0].toFixed(2)}, ${FOCUS.soft[1].toFixed(2)}, d ) ) : e );
       gl_FragColor = vec4( texture2D( tScene, vUv ).rgb, uFocusOn * min( c / ${FOCUS.most.toFixed(4)}, 1.0 ) );
     }`,
   // Soft where out of focus: points on a disc. A sharp thing does not bleed into the soft ground behind it.
@@ -98,7 +103,7 @@ export const PASSES = {
       float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
       c = mix( c * vec3( 0.86, 1.01, 1.07 ) + vec3( 0.0, 0.004, 0.007 ), c * vec3( 1.03, 1.0, 0.955 ), smoothstep( 0.06, 0.55, l ) ); // cool shadows, warm lights
       vec2 q = ( vUv - 0.5 ) * vec2( min( uSize.x / uSize.y, 1.5 ), 1.0 );
-      c *= 1.0 - 0.26 * smoothstep( 0.18, 1.0, dot( q, q ) );
+      c *= 1.0 - 0.22 * smoothstep( 0.18, 1.0, dot( q, q ) );
       c += ( grain( gl_FragCoord.xy + fract( uTime * 7.13 ) * 311.0 ) - 0.5 ) * 0.022 * ( 1.0 - 0.6 * l );
       gl_FragColor = vec4( c, 1.0 );
     }`,
