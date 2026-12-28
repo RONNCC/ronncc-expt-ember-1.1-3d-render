@@ -2,7 +2,7 @@
 // Same interface as far.js (MERGE.md): a static group, nothing walkable. The cloud is a flat ceiling seen in
 // perspective (noise sampled where the view ray meets a plane), so it is large overhead and bunches into
 // streaks toward the horizon, where a pale band of lit haze shows under it. Unlit; writes no depth.
-import { WALKING } from './walking.js';
+import { WALKING, SHADED } from './walking.js';
 export const DOME = { r: 2400, centre: [20, 0, 20], uMax: 3072, vMax: 640, elMin: -0.06 };
 const GAIN = 2.6;   // texture stores radiance x GAIN, so the dark cloud keeps enough 8-bit steps
 
@@ -29,7 +29,7 @@ const elev = (v) => DOME.elMin + (Math.PI / 2 - DOME.elMin) * (0.42 * v + 0.58 *
 // Linear radiance toward (azimuth, elevation). Cloud belly, torn edges, and the lit haze under it.
 // On foot the cloud is 2 to 3 times lighter and greyer: the roofs stand before it, not cut out of black, and a band of mist lies over the hills.
 const [BELLY, BODY, TORN, HAZE] = WALKING
-  ? [[0.0190, 0.0275, 0.0340], [0.0325, 0.0450, 0.0545], [0.057, 0.075, 0.087], [0.086, 0.110, 0.123]]
+  ? [[0.0225, 0.0320, 0.0395], [0.0300, 0.0418, 0.0508], [0.048, 0.064, 0.075], [0.086, 0.110, 0.123]]
   : [[0.0082, 0.0140, 0.0230], [0.0138, 0.0218, 0.0318], [0.035, 0.048, 0.060], [0.070, 0.091, 0.103]];
 export function skyRadiance(az, el) {
   const e = Math.max(el, 0.02), d = 1 / Math.tan(e), x = Math.cos(az) * d, y = Math.sin(az) * d;
@@ -45,10 +45,10 @@ export function skyRadiance(az, el) {
   c = mix(c, TORN, 0.3 * smooth(0.60, 0.85, n) + 0.22 * smooth(0.5, 0.75, wisp));
   const glow = mix(TORN, HAZE, smooth(0.30, 0.72, wisp * 0.6 + n * 0.4));
   c = mix(c, glow, under);
-  const puff = 1 + 0.6 * lump * smooth(0.04, 0.16, el) * (1 - 0.6 * smooth(0.45, 0.8, el));
+  const puff = 1 + (WALKING ? 0.3 : 0.6) * lump * smooth(0.04, 0.16, el) * (1 - 0.6 * smooth(0.45, 0.8, el));
   // Soft masses above that: paler heads and darker bellies, twice the size of the lumps.
   const mass = fbm(az * 7 + 2.2 * wy, el * 15 + 2.0 * wx, 71, 4) - 0.5;
-  const heap = 1 + 0.75 * mass * smooth(0.07, 0.2, el) * (1 - smooth(0.5, 0.9, el));
+  const heap = 1 + (WALKING ? 0.32 : 0.75) * mass * smooth(0.07, 0.2, el) * (1 - smooth(0.5, 0.9, el));
   c = c.map((v) => v * puff * heap);
   return mix(c, TORN, 0.35 * (1 - smooth(0.0, 0.10, el)));            // thicker air low down
 }
@@ -86,6 +86,8 @@ export function buildDistrict(THREE) {
   const map = skyTex(THREE);
   const mat = new THREE.MeshBasicMaterial({ name: 'sky.dome', map, side: THREE.DoubleSide, fog: false, depthWrite: false });
   if (map) mat.color.setRGB(1 / GAIN, 1 / GAIN, 1 / GAIN, THREE.LinearSRGBColorSpace); else mat.color.setHex(0x0e161b);
+  // At the harbour the cloud hangs darker over the open water, as in the film, and the lit band over the hills stays; between the houses nothing changes.
+  if (SHADED) { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n{ float quay = smoothstep(-15.0, -25.0, cameraPosition.z) * (1.0 - smoothstep(8.0, 30.0, cameraPosition.y)); diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.82, 0.74, 0.70), vec3(0.62, 0.57, 0.545), smoothstep(0.24, 0.42, vMapUv.y)), quay); }`); }; mat.customProgramCacheKey = () => 'sky.dome.walk'; }
   const m = new THREE.Mesh(geo, mat); m.name = 'sky.dome'; m.renderOrder = -10; m.frustumCulled = false;
   m.position.set(...DOME.centre); m.matrixAutoUpdate = false; m.updateMatrix(); group.add(m);
   return { group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) } };

@@ -48,6 +48,14 @@ export function dressGeometry(pack, name, look) {
     for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = idx[i + k], b = idx[i + (k + 1) % 3]; s[a] += ao[b]; s[b] += ao[a]; m[a]++; m[b]++; }
     for (let i = 0; i < n; i++) ao[i] = s[i] / m[i];
   }
+  // the folds of the cloth simulation: where neighbouring normals lean towards each other lies a crease, where they part a ridge
+  const bend = new Float32Array(n), cnt = new Float32Array(n), cloth = (i) => { const k = Math.round(uv[2 * i] * 15.94); return k > 2 && k !== 7 && k !== 8 && k !== 9 && k !== 12; };
+  for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) {
+    const a = idx[i + k], b = idx[i + (k + 1) % 3], x = P[3 * b] - P[3 * a], y = P[3 * b + 1] - P[3 * a + 1], z = P[3 * b + 2] - P[3 * a + 2];
+    const v = -((N[3 * b] - N[3 * a]) * x + (N[3 * b + 1] - N[3 * a + 1]) * y + (N[3 * b + 2] - N[3 * a + 2]) * z) / max(1e-5, x * x + y * y + z * z);
+    bend[a] += v; bend[b] += v; cnt[a]++; cnt[b]++;
+  }
+  for (let i = 0; i < n; i++) if (cnt[i] && cloth(i)) ao[i] *= clamp((1 - 0.011 * (bend[i] / cnt[i] + 5)) * (g.userData.crease ? 0.10 + 1.02 * g.userData.crease[i] : 1), 0.25, 1.18);
   g.userData.fringe?.forEach((_, i) => { ao[i] = 0.62; }); // a fringe lies in no hollow of its own
   const near = (i, j, r) => { const a = rest[I[j]]; return exp(-(((P[3 * i] - a[0]) ** 2 + (P[3 * i + 1] - a[1]) ** 2 + (P[3 * i + 2] - a[2]) ** 2) / (r * r))); };
   const H = look.height, out = new Uint8Array(4 * n), fringe = g.userData.fringe;
@@ -161,7 +169,8 @@ const FLUTTER = `
     float wave = sin(uBt * 5.1 + ph + an * 3.0 + position.y * 9.0), quick = sin(uBt * 11.7 + ph * 1.7 - an * 5.0 + position.y * 17.0);
     transformed += normal * (drop * (0.008 + 0.020 * m) * (1.0 + 0.6 * wave + 0.4 * quick) + leg * (0.002 + 0.006 * m) * (1.0 + quick));
     transformed += vec3(l.x, 0.0, l.z) * ((drop * 0.035 + hair * 0.030) * (1.0 + 0.5 * wave)) + hair * vec3(0.007, 0.0, 0.004) * (0.4 + m) * quick;
-    float d = length(o.xz - cameraPosition.xz); cKeep = abs(cameraPosition.y - o.y - k) < 1.6 * k ? smoothstep(0.38, 0.52, d) : 1.0; } // whoever comes too near steps out of the picture
+    float d = length(o.xz - cameraPosition.xz); cKeep = abs(cameraPosition.y - o.y - k) < 1.6 * k ? smoothstep(0.38, 0.52, d) : 1.0;
+    cB[3].z = smoothstep(-0.3, 0.8, dot(normalize(modelMatrix[2].xyz), normalize(vec3(o.x - cameraPosition.x, 0.0, o.z - cameraPosition.z) + 1e-4))); } // whoever comes too near steps out of the picture; cB[3].z: 1 seen from behind, 0 from the front
 `;
 export const FRAGMENT_HEAD = `${VARY}\nuniform float uCloth;\nfloat cRough = -1.0, cBump = 0.0, cShine = 1.0;\n${NOISE}
 vec3 cTilt(vec3 N, vec3 P, float h) { // the surface leans with the slope of h (metres)
@@ -175,39 +184,43 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
     float px = max(length(dFdx(p)), length(dFdy(p))), H = 1.7 * cA[2].w, ao = cClo.x, side = p.x < 0.0 ? -1.0 : 1.0;
     vec3 f = (p - vec3(0.0, cA[2].y, cA[2].z)) / cA[2].w; float L = dot(c, vec3(0.3, 0.6, 0.1));
     if (k < 0.5) { // skin
-      c *= cA[0].rgb; float head = step(cClo.z, 0.5) * smoothstep(-0.17, -0.13, f.y), ax = abs(f.x), front = smoothstep(-0.03, 0.02, f.z);
+      c *= cA[0].rgb; { float g = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(g), c, 0.88) * vec3(0.97, 0.99, 1.01); } // the painted tones are for a lamp's white light: under the street's warm ones they went orange
+      float head = step(cClo.z, 0.5) * smoothstep(-0.17, -0.13, f.y), ax = abs(f.x), front = smoothstep(-0.03, 0.02, f.z);
       if (near > 0.01) {
         float m = cN3(p * 95.0 + seed), m2 = cN3(p * 26.0 + seed), blush = 0.55 + 0.6 * cB[1].y, age = cA[1].x;
         float red = head * (front * (0.75 * cG(length(vec2(ax - 0.042, f.y + 0.038)), 0.021) + 0.8 * cG(length(vec2(ax * 0.9, f.y + 0.036)), 0.013) + 0.25 * cG(length(vec2(ax, f.y + 0.10)), 0.016)) + 0.8 * smoothstep(0.062, 0.076, ax) * step(-0.07, f.y));
         red += (1.0 - head) * cClo.z * (0.25 + 0.5 * m2); // knuckles and fingertips
-        c = mix(c, c * vec3(1.10, 0.70, 0.62), near * clamp(red * blush, 0.0, 1.0) * 0.46);
-        c *= mix(1.0, 0.90 + 0.14 * m2 + 0.07 * m, near);
+        c = mix(c, c * vec3(1.10, 0.70, 0.62), near * clamp(red * blush, 0.0, 1.0) * 0.30);
+        c *= mix(1.0, 0.84 + 0.22 * m2 + 0.10 * m, near);
         float eyeD = length(vec2((ax - cA[2].x / cA[2].w) / 1.45, f.y - 0.003)); // sockets, the fold above the lid, bags of the older
-        c *= mix(vec3(1.0), vec3(0.63, 0.55, 0.55), near * head * front * (0.62 * cG(eyeD, 0.0135) + 0.30 * age * cG(length(vec2((ax - cA[2].x / cA[2].w) / 1.7, f.y + 0.014)), 0.006)));
-        c *= 1.0 - near * head * front * 0.28 * cG(f.y + 0.049, 0.0035) * cG(ax - 0.006, 0.007); // under the nose
+        c *= mix(vec3(1.0), vec3(0.63, 0.55, 0.55), near * head * front * (0.92 * cG(eyeD, 0.0150) + 0.30 * cG(eyeD, 0.0260) + 0.30 * age * cG(length(vec2((ax - cA[2].x / cA[2].w) / 1.7, f.y + 0.014)), 0.006)));
+        c *= 1.0 - near * head * front * 0.60 * cG(f.y + 0.049, 0.0042) * cG(ax - 0.004, 0.009); // under the nose
         float lines = cG(ax - 0.030 - 0.35 * (-0.045 - f.y), 0.0022) * smoothstep(-0.078, -0.066, f.y) * smoothstep(-0.040, -0.052, f.y); // from the nose to the corners of the mouth
         lines += age * (cG(fract(f.y * 105.0) - 0.5, 0.13) * smoothstep(0.030, 0.038, f.y) * smoothstep(0.075, 0.055, f.y) * smoothstep(0.045, 0.02, ax) * 0.7 + cG(fract((f.y + ax * 0.5) * 190.0) - 0.5, 0.16) * cG(length(vec2(ax - 0.056, f.y - 0.002)), 0.010));
         c *= 1.0 - near * head * front * clamp(lines, 0.0, 1.0) * (0.10 + 0.40 * age); cBump -= near * head * front * lines * 0.0006 * age;
         float my = f.y - cB[3].y, lip = smoothstep(0.025, 0.017, ax) * front * head * near; // the lower lip as wide as the upper, the line between them dark
-        c = mix(c, c * vec3(0.92, 0.60, 0.58), lip * smoothstep(0.0, -0.002, my) * smoothstep(-0.013, -0.008, my) * step(0.24, L) * 0.7); c *= 1.0 - lip * 0.72 * cG(my + 0.0008, 0.0024);
+        c = mix(c, c * vec3(0.92, 0.60, 0.58), lip * smoothstep(0.0, -0.002, my) * smoothstep(-0.013, -0.008, my) * step(0.24, L) * 0.40); c *= 1.0 - lip * 0.50 * cG(my + 0.0008, 0.0028);
         float beard = smoothstep(-0.050, -0.062, f.y) * smoothstep(-0.150, -0.112, f.y) * smoothstep(-0.075, -0.02, f.z) * (1.0 - 0.95 * cG(length(vec2(ax * 0.55, my + 0.002)), 0.012)) + 0.7 * cG(length(vec2(ax * 0.5, my - 0.016)), 0.006) * front;
         c = mix(c, c * vec3(0.50, 0.53, 0.58), near * head * cA[1].w * clamp(beard, 0.0, 1.0) * (0.35 + 0.35 * smoothstep(0.35, 0.65, cN3(p * 1400.0)) + 0.2 * m2));
         cBump += near * (m - 0.5) * 0.0003;
       }
+      c *= 1.0 - near * head * front * (0.36 * cG(ax - 0.017, 0.0050) * cG(f.y + 0.036, 0.011) + 0.36 * cG(f.y + 0.084, 0.006) * cG(ax, 0.017) + 0.24 * smoothstep(0.040, 0.066, ax + 0.18 * max(0.0, -0.05 - f.y))); // beside the nose, under the lower lip
+      c *= 1.0 - 0.45 * smoothstep(-0.10, -0.125, f.y) * smoothstep(0.075, 0.03, f.z); // the chin's shade on the throat
+      c *= mix(1.0, 0.56 + 0.26 * smoothstep(0.02, -0.11, f.y), head); // the canopy shades brow and eyes most, the wet street lights the chin
       cRough = mix(0.56, 0.64, cClo.z); { float in_ = smoothstep(0.015, 0.09, L); cShine = in_ * (0.35 + 0.65 * ao); cBump *= in_; } // no gleam from inside the mouth
-      c *= mix(vec3(1.0), vec3(0.50, 0.40, 0.40) + ao * vec3(0.5, 0.6, 0.6), 0.9); // light bleeds warm into the hollows of skin
-    } else if (k < 1.5) { c *= 1.0 - 0.55 * smoothstep(0.001, 0.007, f.y); c *= 0.55 + 0.45 * ao; // the lid's shade on the eye
+      c *= mix(vec3(1.0), vec3(0.40, 0.35, 0.36) + ao * vec3(0.60, 0.65, 0.64), 0.9); // light bleeds warm into the hollows of skin
+    } else if (k < 1.5) { c *= 0.62 - 0.36 * smoothstep(0.000, 0.006, f.y); c *= 0.55 + 0.45 * ao; c += near * vec3(0.30, 0.33, 0.36) * cG(length(vec2(abs(f.x) - cA[2].x / cA[2].w - 0.0012 * sign(f.x), f.y - 0.0016)), 0.0009 + 0.5 * px); // one glint; // the lid's shade on the eye
     } else if (k < 2.5) { // hair: strands out of a whorl at the crown, a parting, grey that comes strand by strand
       float grey = cA[1].y, brow = step(length(f - vec3(0.0, 0.02, 0.0)), 0.062); vec3 w = f - vec3(cB[2].x * 0.6, 0.0, -0.085); float a = atan(w.x, w.z), r = length(w);
       float s1 = cN3(vec3(a * 17.0, r * 9.0 + f.y * 6.0, seed)), s2 = cN3(vec3(a * 62.0 + s1 * 3.0, r * 16.0 + f.y * 12.0, seed + 7.0)), s3 = cN3(vec3(a * 190.0, r * 22.0, seed + 3.0));
       float fine = 1.0 - smoothstep(0.0002, 0.0006, px), mid = 1.0 - smoothstep(0.0007, 0.0022, px), low = 1.0 - smoothstep(0.0030, 0.0080, px); s1 = mix(0.5, s1, low); s2 = mix(0.5, s2, mid); s3 = mix(0.5, s3, fine);
       float st = mix(0.5, s1 * 0.45 + s2 * 0.4 + s3 * 0.25, near);
-      c = mix(c, vec3(L) * vec3(1.75, 1.05, 0.68), 0.45 + 0.4 * cA[1].z); c = max(c, vec3(0.0065, 0.0055, 0.0050)); c *= 0.42 + 1.75 * st * st + 0.25 * cA[1].z;
+      c = mix(c, vec3(L) * vec3(1.42, 1.02, 0.78), 0.45 + 0.4 * cA[1].z); c = max(c, vec3(0.0120, 0.0098, 0.0086)); c *= 0.72 + 1.45 * st * st + 0.20 * cA[1].z;
       c = mix(c, vec3(0.30, 0.295, 0.285) * (0.35 + 1.0 * st), clamp(grey * 1.5 * smoothstep(0.75 - grey, 1.15 - grey * 0.6, s2 + 0.35 * smoothstep(0.03, -0.02, f.y)), 0.0, 0.9) * (1.0 - 0.6 * brow));
       if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0022 + (s2 - 0.5) * 0.0017 + (s3 - 0.5) * 0.0006);
-        float pt = cG(f.x - cB[2].x - 0.004 * sin(f.z * 90.0), 0.0016 + px * 0.5) * smoothstep(0.055, 0.075, f.y) * smoothstep(-0.055, -0.03, f.z); c = mix(c, vec3(0.16, 0.085, 0.055) * cA[0].rgb, near * pt * 0.3 * step(cB[2].w, 1.5)); cBump -= near * pt * 0.0012; }
+        float pt = cG(f.x - cB[2].x - 0.004 * sin(f.z * 90.0), 0.0016 + px * 0.5) * smoothstep(0.055, 0.075, f.y) * smoothstep(-0.055, -0.03, f.z); c = mix(c, vec3(0.16, 0.085, 0.055) * cA[0].rgb, near * pt * 0.12 * step(cB[2].w, 1.5)); cBump -= near * pt * 0.0012; }
       cRough = 0.74 + 0.2 * s2; cShine = 0.22 + 0.10 * cA[3].x; c *= 0.35 + 0.65 * ao;
-      if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z); if (mix(0.5, smoothstep(0.18, 0.82, 0.6 * cN3(vec3(an * 46.0, p.y * 26.0, seed)) + 0.4 * cN3(vec3(an * 125.0, p.y * 40.0, seed + 5.0))), near) < cClo.y * 1.04) discard; } // the neckline ends in single locks
+      if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z); if (mix(0.5, smoothstep(0.18, 0.82, 0.40 * cN3(vec3(an * 18.0, p.y * 9.0, seed)) + 0.40 * mix(0.5, cN3(vec3(an * 46.0, p.y * 14.0, seed)), mid) + 0.20 * mix(0.5, cN3(vec3(an * 125.0, p.y * 22.0, seed + 5.0)), fine)), near) < cClo.y * 0.90) discard; } // the neckline ends in single locks
     } else if (k == 7.0 || k == 8.0 || k == 9.0 || k == 1.0) { float m = near > 0.01 ? cN3(p * 60.0 + seed) : 0.5; c *= (0.88 + 0.24 * m) * (0.45 + 0.55 * ao); cRough = k == 7.0 ? 0.34 + 0.25 * m : k == 9.0 ? 0.35 : 0.8; // leather, soles, metal
     } else { // cloth
       float arm = cClo.z, leg = cClo.w * (1.0 - arm), trunk = max(0.0, 1.0 - arm - leg), cr = cClo.y, stiff = k == 6.0 ? 1.0 : 0.0, soft = k == 4.0 ? 0.6 : 1.0, h = 0.0, y = p.y / H;
@@ -221,9 +234,9 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
           if (trunk > 0.02) { q = vec3(p.x * 9.0, p.y * 25.0 + p.x * 16.0 * (fract(seed) - 0.5) + 9.0 * (cN3(p * 4.5 + seed * 1.7) - 0.5), p.z * 9.0) + seed; big += trunk * cS(q); fine += trunk * cR(q * vec3(0.9, 1.4, 0.9) + 9.0);
             hang += trunk * cS(vec3(p.x * 19.0 + wob, p.y * 3.4 + abs(p.x) * 2.0, p.z * 19.0) + seed + 1.0); }
           float drop = smoothstep(0.62, 0.45, y) * (1.0 - leg * 0.35); // coats and skirts fall in long folds
-          h = soft * (cr * (0.0075 * big + 0.0022 * fine) + (1.0 - 0.55 * cr) * hang * (0.0040 + 0.0065 * drop) + 0.0022 * big);
-          float deep = soft * (cr * (0.62 * big + 0.22 * fine) + (1.0 - 0.6 * cr) * hang * (0.40 + 0.30 * drop) + 0.18 * big); // ridges carry the light, valleys lose it
-          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.92 - 0.25 * stiff));
+          h = 0.55 * soft * (cr * (0.0075 * big + 0.0022 * fine) + (1.0 - 0.55 * cr) * hang * (0.0040 + 0.0065 * drop) + 0.0022 * big);
+          float deep = soft * (cr * (0.52 * big + 0.26 * fine) + (1.0 - 0.6 * cr) * hang * (0.40 + 0.30 * drop) + 0.18 * big); // ridges carry the light, valleys lose it
+          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.30 - 0.08 * stiff));
           // seams: shoulder, side, trouser leg; the button side of a front; a pocket; the hem
           float w = 0.0011 + px * 0.6, seam = 0.0, stitch = 0.0;
           seam += trunk * cG(p.z + 0.012, w) * step(0.1, abs(p.x)) + leg * cG(p.z + 0.004, w) * step(0.4, abs(n.x)) * step(cTint, 0.75) + 0.7 * cG(cClo.z - 0.5, fwidth(cClo.z) * 0.8 + 0.012) * step(0.6, y);
@@ -242,13 +255,26 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
         } else c *= 0.87;
         float dust = smoothstep(0.10, 0.02, y) * leg; c = mix(c, c * 0.6 + 0.004, dust * 0.8); // splashed trouser ends
         float wetN = cN3(p * 14.0 + seed), wet = cA[3].x * smoothstep(0.15, 0.55, n.y * 0.8 + 0.35 * wetN + 0.5 * smoothstep(0.74, 0.82, y) - 0.12) ; wet = max(wet, cA[3].x * 0.7 * smoothstep(0.16, 0.04, y + 0.05 * wetN));
-        c *= 1.0 - 0.45 * wet; cRough = mix(k == 6.0 ? 0.46 : 0.90, k == 6.0 ? 0.3 : 0.55, wet); cShine = k == 6.0 ? 0.8 : 0.55 + 0.3 * wet;
+        wet = clamp(max(wet * 1.25, 0.75 * min(1.0, 4.0 * cA[3].x) * smoothstep(0.30, 0.06, y + 0.10 * (wetN - 0.5))), 0.0, 1.0); // the street splashes whoever is out in it up to the knee
+        c *= 1.0 - 0.50 * wet; cRough = mix(k == 6.0 ? 0.46 : 0.86, k == 6.0 ? 0.26 : 0.42, wet); cShine = k == 6.0 ? 0.9 : 0.55 + 0.75 * wet;
+        c *= mix(0.68, 1.0, smoothstep(0.05, 0.60, y)); // between other people's legs there is less sky
         c *= 0.30 + 0.70 * ao;
       }
     }
     ${col} = c; }
 `;
 const DEFAULTS = 'cA = mat4(1.0, 1.0, 1.0, 3.0, 0.2, 0.0, 0.5, 0.0, 0.031, 1.55, 0.09, 1.0, 0.0, 0.9, 0.0, 0.0); cB = mat4(0.0);';
+
+// A thin cool edge of sky and rain light on the outline (the smooth normal: creases would sparkle), as strong as the open light of the place allows, strongest on a back.
+const RIM = `
+  { float rE = 1.0 - clamp(abs(dot(nonPerturbedNormal, geometryViewDir)), 0.0, 1.0); rE *= rE; rE *= rE;
+    float rA = dot(reflectedLight.indirectDiffuse, vec3(0.3333)) / max(dot(material.diffuseColor, vec3(0.3333)), 0.02);
+    // lit windows and wet ground all round: under a dark umbrella a face and hair still get this much
+    if (cKd < 2.5) { float fill = max(0.0, (cKd < 1.5 ? 0.16 : 0.24) - rA) * (0.35 + 0.65 * clamp(1.0 - abs(dot(nonPerturbedNormal, geometryViewDir)) * 0.6, 0.0, 1.0)) * (0.4 + 0.6 * cClo.x);
+      reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1.12, 0.98, 0.84) * fill;
+      if (cKd > 1.5) reflectedLight.indirectSpecular += vec3(0.80, 0.92, 1.0) * 0.045 * fill; }
+    reflectedLight.indirectSpecular += vec3(0.62, 0.82, 1.0) * (min(rA, 0.5) * rE * (0.12 + 0.46 * cB[3].z) * (0.3 + 0.7 * cClo.x) * (abs(cKd - 2.0) < 0.5 ? 0.60 : 1.0)); } // loose locks turn their edge to you all over the head
+`;
 
 export function wear(s) {
   s.uniforms.uCloth = LIVE_U.cloth;
@@ -259,5 +285,6 @@ export function wear(s) {
     .replace('#include <color_fragment>', `#include <color_fragment>\n if (bGone(cKeep)) discard;\n${FRAGMENT_BODY('diffuseColor.rgb', 'cKd', 'length(vViewPosition)')}`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if (cRough >= 0.0) roughnessFactor = cRough;')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (cBump != 0.0) normal = cTilt(normal, -vViewPosition, cBump);')
-    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= cShine; material.specularColorBlended *= cShine;');
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= cShine; material.specularColorBlended *= cShine;')
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${RIM}`);
 }

@@ -70,8 +70,13 @@ RIG = {
     # ("mirror": {"gain", "most" radiance, "pure": > 1 pushes the colour away from grey}); None leaves the page's own
     "globeWatts": 1.0, "globeTint": None, "headTint": [1.0, 0.78, 0.52], "mirror": None,
     # long soft streaks of the signs and shops in the wet ground: {"count", "gain", "rough", "long", "torn", "pure"} and a
-    # strength per kind (front, board, blade, sign, lens, head, tail); None: only what the page mirrors
+    # strength per kind (front, board, blade, sign, lens, head, tail, taxi); "grey" and "tame" take purity and strength off the
+    # saturated ones, "blade_w" half width of a neon blade, "across" roughness across the view beside along it, "ripple" and
+    # "dry" break the sides and the length, "people"/"cars" how many stand in the way of it, "block" how much they take.
+    # None: only what the page mirrors
     "streaks": None,
+    # wet air round the signs: how much of their light it sends to the eye; what the lacquer of the cars mirrors of them
+    "signMist": 0.0, "carMirror": 0.0,
     "real": True,  # False: only the noise-free share ("soft"), for a shot lit by its own few "warmLamps"
 }
 
@@ -583,51 +588,181 @@ STREAK_ON = {"asphalt": 1.0, "asphalt.patch": 1.1, "asphalt.tar": 1.1, "gutter":
              "sidewalk": 0.7, "plaza": 0.7, "tactile": 0.5, "castIron": 1.0}
 
 
-def streak_sources(eye, rig, found, lit, cars):
-    """What a wet street draws towards the eye: neon blades, light boxes, open shop fronts, signals and car lamps as upright
-    luminous strips (foot, top, half width, radiance), the ones that show most in the ground this shot sees."""
-    k, out = rig["streaks"], []
-    for s in lit:
-        n = s["normal"]
-        r, w = float(s["size"][2]) / 2, float(s["wide"]) / 2 if s["kind"] != "blade" else 0.35
-        z = float(s["at"][2])
-        out.append((s["kind"], s["at"], max(z - r, 0.1), z + r, w, np.array(s["tint"]), n))
-    for s in found:
-        if s["kind"] in ("sign", "lens"):
-            z, r = float(s["at"][2]), max(float(s["size"][2]) / 2, 0.1)
-            out.append((s["kind"], s["at"], z - r, z + r, min(max(float(np.hypot(*s["size"][:2])) / 2, 0.12), 0.8), np.array(split(s["colour"])[1]), None))
-    for at, nose, red in cars:
-        out.append(("tail" if red else "head", at, at[2] - 0.12, at[2] + 0.12, 0.7 if red else 0.35, np.array((1.0, 0.05, 0.02) if red else rig["headTint"]), nose))
-    ground = eye.P[(eye.N[:, 2] > 0.9) & (eye.P[:, 2] < 0.3)]
-    O, best = np.array(eye.at[len(eye.at) // 2]), []
-    for kind, at, z0, z1, w, c, n in out:
-        c = np.clip(c / max(c.max(), 1e-6), 0, 1) ** k.get("pure", 1.5) * k.get(kind, 1.0)
-        if len(ground) == 0 or c.max() <= 0:
+def film_frames(cfg):
+    """The frames this render will ask for; everything that moves is keyed on each of them."""
+    return list(cfg.get("renderFrames") or range(cfg["frame0"], cfg["frame1"] + 1))
+
+
+def lenses(scene, frames):
+    """Signal lenses with their strength per frame, also those that are dark in the shot's middle frame."""
+    out = []
+    for ob in scene.objects:
+        if ob.type != "MESH" or ob.hide_render:
             continue
-        a, b = (O - ground)[:, :2], (np.array(at) - ground)[:, :2]
-        da, db = np.linalg.norm(a, axis=1), np.linalg.norm(b, axis=1) + 0.3
-        side = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / (da * db)
-        el = (O[2] - ground[:, 2]) / da
-        seen = np.exp(-(np.maximum(side - w / db, 0) / (4 * k["rough"] * np.maximum(el, 0.08))) ** 2) * ((a * b).sum(axis=1) < 0)
-        up = np.exp(-(np.maximum(np.maximum(z0 / db - el, el - z1 / db), 0) / (2 * k["rough"] * k["long"])) ** 2)
-        facing_ = np.clip(-(b @ np.array(n)[:2]) / db + 0.25, 0, 1) if n is not None else 1.0
-        chroma = 0.25 + 1.5 * (c.max() - c.min()) / c.max()
-        best.append((float((seen * up * facing_ * np.minimum(w / db * 6, 1)).mean()) * float(c.max()) * chroma, kind, at, z0, z1, w, c, n))
-    best.sort(key=lambda x: -x[0])
-    return [b[1:] for b in best[:k["count"]] if b[0] > 0]
+        for i, slot in enumerate(ob.material_slots):
+            mat = slot.material
+            if not mat or not match(mat.name, ("signal.*",)) or principled(mat) is None:
+                continue
+            track = strength_track(mat, frames)
+            c = principled(mat).inputs["Emission Color"]
+            if track is None:  # it does not change in this shot
+                track = [principled(mat).inputs["Emission Strength"].default_value] * len(frames)
+            if max(track) <= 0 or c.is_linked:
+                continue
+            got = faces(ob, i)
+            for g in groups(got[0], 0.4) if got else ():
+                out.append({"kind": "lens", "at": got[0][g].mean(axis=0), "size": np.ptp(got[0][g], axis=0),
+                            "colour": np.array(c.default_value[:3]), "track": [v / max(track) for v in track]})
+    return out
 
 
-def streaks(rig, them):
+def follow(scene, eye, frames):
+    """Where the eye, the car lamps, the taxi signs, and the people and cars that stand in the way are, frame by frame."""
+    lamps = [o for o in scene.objects if o.type == "LIGHT" and o.name.startswith(("light.tail", "light.head"))]
+    cars = sorted({o.parent.name for o in lamps if o.parent})
+    signs = []  # the lit box on a cab's roof, or the route board of a bus
+    for c in cars:
+        up = [p for p in lamp_boxes(bpy.data.objects[c], ("veh.sign*",)) if p[2] > 1.3]
+        if up:
+            signs.append((bpy.data.objects[c], np.mean(up, axis=0)))
+    folk = [o for o in scene.objects if o.type == "MESH" and any(m and m.name.split(".")[0] == "people" for m in o.data.materials)]
+    arm = {o: next((m.object for m in o.modifiers if m.type == "ARMATURE"), None) for o in folk}
+    out = {"eye": [], "look": [], "lamps": [], "people": {}, "cars": {}}
+    for n, f in enumerate(frames):
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        mw = scene.camera.matrix_world
+        O, L = np.array(mw.translation), np.array(mw.to_3x3() @ Vector((0, 0, -1)))
+        out["eye"].append(O)
+        out["look"].append(L)
+        now = []
+        for o in lamps:
+            m = o.matrix_world
+            now.append(("tail" if o.name.startswith("light.tail") else "head", np.array(m.translation), np.array(m.to_3x3() @ Vector((0, 0, -1)))))
+        for r, at in signs:
+            now.append(("taxi", np.array(r.matrix_world @ Vector(at)), None))
+        out["lamps"].append(now)
+        for o in folk:
+            a = arm[o]
+            e = (a or o).evaluated_get(dg)
+            if abs(e.matrix_world.determinant()) < 1e-6 or abs(o.evaluated_get(dg).matrix_world.determinant()) < 1e-6:
+                continue
+            b = a and next((b for b in e.pose.bones if b.name.endswith(("_head", "_head_mesh"))), None)
+            q = np.array(e.matrix_world @ b.head if b else e.matrix_world.translation + Vector((0, 0, 1.5)))
+            out["people"].setdefault(o.name, {})[n] = q
+        for c in cars:
+            m = bpy.data.objects[c].matrix_world
+            out["cars"].setdefault(c, {})[n] = (np.array(m.translation), np.array(m.to_3x3() @ Vector((1, 0, 0))))
+    return out
+
+
+def streak_sources(eye, rig, found, lit, lens_, moving):
+    """What a wet street draws towards the eye: neon blades, light boxes, open shop fronts, signals, car lamps and taxi signs as
+    upright luminous strips, the ones that show most in the ground this shot sees. Each has one entry per frame for its place
+    and strength: {"kind", "at": [..], "z0", "z1", "w", "c", "n": [..] or None, "k": [..]}."""
+    k, out, frames = rig["streaks"], [], len(moving["eye"])
+
+    def put(kind, at, half, w, c, n=None, on=None):
+        at = at if isinstance(at, list) else [at] * frames
+        n = n if n is None or isinstance(n, list) else [n] * frames
+        c = np.clip(np.array(c, float) / max(float(np.max(c)), 1e-6), 0, 1) ** k.get("pure", 1.5)
+        grey = float(np.dot(c, (0.3, 0.6, 0.1)))
+        pure = float(c.max() - c.min())  # a tube's red or green is never a pure primary by the time it has crossed wet air
+        c = (c + (grey - c) * k.get("grey", 0.0) * pure) * (1 - k.get("tame", 0.0) * pure) * k.get(kind, 1.0)
+        out.append({"kind": kind, "at": at, "half": half, "w": w, "c": c, "n": n, "k": on or [1.0] * frames})
+
+    for s in lit:
+        put(s["kind"], s["at"], float(s["size"][2]) / 2, float(s["wide"]) / 2 if s["kind"] != "blade" else k.get("blade_w", 0.35), s["tint"], s["normal"])
+    for s in found:
+        if s["kind"] == "sign":
+            put("sign", s["at"], max(float(s["size"][2]) / 2, 0.1), min(max(float(np.hypot(*s["size"][:2])) / 2, 0.12), 0.8), s["colour"])
+    for s in lens_:
+        put("lens", s["at"], 0.1, 0.12, s["colour"], None, s["track"])
+    for i, (kind, _, nose) in enumerate(moving["lamps"][0]):
+        at = [f[i][1] for f in moving["lamps"]]
+        way = None if nose is None else [f[i][2] for f in moving["lamps"]]
+        put(kind, at, 0.12, {"tail": 0.7, "head": 0.16, "taxi": 0.22}[kind], {"tail": (1.0, 0.05, 0.02), "head": rig["headTint"], "taxi": (1.0, 0.62, 0.22)}[kind], way)
+    ground = eye.P[(eye.N[:, 2] > 0.9) & (eye.P[:, 2] < 0.3)]
+    if not len(ground):
+        return []
+    look_at = sorted({0, frames // 4, frames // 2, 3 * frames // 4, frames - 1})
+    for s in out:
+        s["score"] = 0.0
+        for f in look_at:
+            O, at, c = moving["eye"][f], s["at"][f], s["c"]
+            z0, z1 = max(at[2] - s["half"], 0.1), at[2] + s["half"]
+            a, b = (O - ground)[:, :2], (at - ground)[:, :2]
+            da, db = np.linalg.norm(a, axis=1), np.linalg.norm(b, axis=1) + 0.3
+            side = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / (da * db)
+            el = (O[2] - ground[:, 2]) / da
+            seen = np.exp(-(np.maximum(side - s["w"] / db, 0) / (4 * k["rough"] * np.maximum(el, 0.08))) ** 2) * ((a * b).sum(axis=1) < 0)
+            up = np.exp(-(np.maximum(np.maximum(z0 / db - el, el - z1 / db), 0) / (2 * k["rough"] * k["long"])) ** 2)
+            facing_ = np.clip(-(b @ np.array(s["n"][f])[:2]) / db + 0.25, 0, 1) if s["n"] is not None else 1.0
+            chroma = 0.25 + 1.5 * (c.max() - c.min()) / max(c.max(), 1e-6)
+            s["score"] = max(s["score"], float((seen * up * facing_ * np.minimum(s["w"] / db * 6, 1)).mean()) * float(c.max()) * chroma * s["k"][f])
+    out.sort(key=lambda x: -x["score"])
+    return [s for s in out[:k["count"]] if s["score"] > 0]
+
+
+def blockers(rig, moving):
+    """People (and cars, as three posts each) that stand between the wet ground and the lights behind them:
+    [name, height, thickness, [place per frame]], the ones nearest to the eye first. Out of the picture = far away."""
+    k, frames = rig["streaks"], len(moving["eye"])
+    away = np.array((0.0, 0.0, -500.0))
+
+    def path(where, reach):
+        out, best = [], 1e9
+        for f in range(frames):
+            q = where(f)
+            if q is None:
+                out.append(away)
+                continue
+            d = (q - moving["eye"][f])[:2]
+            ahead = float(d @ moving["look"][f][:2]) / max(float(np.linalg.norm(moving["look"][f][:2])), 1e-6)
+            side = abs(float(d[0] * moving["look"][f][1] - d[1] * moving["look"][f][0]))
+            if 0.5 < ahead < reach and side < ahead * 0.75 + 1.0:
+                best = min(best, ahead)
+            out.append(np.array(q))
+        return best, out
+
+    folk, cars = [], []
+    for name, at in moving["people"].items():
+        best, p = path(lambda f, at=at: at.get(f), 18.0)
+        if best < 1e8:
+            folk.append((best, name, float(np.median([q[2] for q in at.values()])) + 0.12, 0.21, p))
+    for name, at in moving["cars"].items():
+        for off in (-1.35, 0.0, 1.35):
+            best, p = path(lambda f, at=at, off=off: at[f][0] + at[f][1] * off, 30.0)
+            if best < 1e8:
+                cars.append((best, name, 1.3, 0.75, p))
+    folk.sort(key=lambda x: x[0]), cars.sort(key=lambda x: x[0])
+    return [x[1:] for x in folk[:k.get("people", 10)]], [x[1:] for x in cars[:k.get("cars", 6)]]
+
+
+def streaks(rig, them, frames, block=((), ())):
     """The long soft coloured streaks on a wet road at night. The film of water on the stones is a mirror broken into small
     facets; seen along the ground, the facets that catch a sign lie in a narrow strip from its foot to the eye. Worked out in
     closed form per point (as wet_ground.py does for lamps), so four samples draw it without noise: for each source the nearest
     height of its strip that a level mirror would show, the slope a facet needs to show it, and the share of facets that have
-    that slope. "rough": spread of the slopes; "long": how much more they spread along the view, where one facet hides the next."""
+    that slope. "rough": spread of the slopes; "long": how much more they spread along the view, where one facet hides the next.
+    What moves (car lamps, taxi signs, signals, the people in the way) sits in value nodes with a key on every frame, which also
+    works in a background render; the camera's own movement comes in through the view direction."""
     k = rig["streaks"]
     g = bpy.data.node_groups.new("wet.streaks", "ShaderNodeTree")
     g.interface.new_socket("Water", in_out="INPUT", socket_type="NodeSocketFloat")
     g.interface.new_socket("Light", in_out="OUTPUT", socket_type="NodeSocketColor")
     t = look_surfaces.Tree(g)
+
+    def track(values):
+        v = [float(x) for x in values]
+        if max(v) - min(v) < 1e-5:
+            return v[0]
+        node = t.new("ShaderNodeValue")
+        for f, x in zip(frames, v):
+            node.outputs[0].default_value = x
+            node.outputs[0].keyframe_insert("default_value", frame=f)
+        return node.outputs[0]
+
     geo = t.new("ShaderNodeNewGeometry")
     P, V = geo.outputs["Position"], geo.outputs["Incoming"]
     px, py, pz = t.xyz(P)
@@ -640,15 +775,36 @@ def streaks(rig, them):
     # the skin of the film: pushed about by stones and drops, so that a streak has torn sides and gaps
     far = t.new("ShaderNodeLightPath").outputs["Ray Length"]
     torn = t.m("DIVIDE", 1.0, t.add(1.0, t.mul(0.10, far)))
-    n1, n2 = (t.xyz(t.new_colour(P, a, b)) for a, b in ((7.0, 3.0), (38.0, 2.0)))
+    n0, n1, n2 = (t.xyz(t.new_colour(P, a, b)) for a, b in ((2.3, 2.0), (7.0, 3.0), (38.0, 2.0)))
     still = t.lerp(water, 1.0, 0.45)
-    sx, sy = (t.mul(t.add(t.mul(t.sub(n1[i], 0.5), k["torn"]), t.mul(t.sub(n2[i], 0.5), 1.6 * k["torn"], torn)), still) for i in (0, 1))
+    ripple = k.get("ripple", 0.0)
+    sx, sy = (t.mul(t.add(t.mul(t.sub(n0[i], 0.5), ripple), t.mul(t.sub(n1[i], 0.5), k["torn"]), t.mul(t.sub(n2[i], 0.5), 1.6 * k["torn"], torn)), still) for i in (0, 1))
     r = t.mul(k["rough"], t.lerp(water, 1.0, 0.4), t.add(0.7, t.mul(t.noise(P, 0.9, 3.0), 0.6)))
     r2 = t.mul(r, r)
+    rb = t.mul(r2, k.get("across", 1.0) ** 2)
     fres = t.add(0.02, t.mul(0.98, t.m("POWER", t.m("MAXIMUM", t.sub(1.0, t.m("MINIMUM", t.add(vz, 0.06), 1.0)), 0.0), 4.0)))  # a rough film turns facets to the eye
-    total = None
-    for i, (kind, at, z0, z1, w, c, n) in enumerate(them):
-        dx, dy = t.sub(float(at[0]), px), t.sub(float(at[1]), py)
+    push = t.sub(t.mul(sy, ex), t.mul(sx, ey))  # what the ripples shift sideways
+
+    def shade(posts):
+        """What is left of the light from behind these posts: the mirrored line of sight climbs as it runs away from the eye."""
+        left = None
+        for _, h, thick, at in posts:
+            qx, qy = t.sub(track([q[0] for q in at]), px), t.sub(track([q[1] for q in at]), py)
+            along = t.mul(-1.0, t.add(t.mul(qx, ex), t.mul(qy, ey)))
+            side = t.m("ABSOLUTE", t.add(t.sub(t.mul(qy, ex), t.mul(qx, ey)), t.mul(push, along, tall)))
+            soft = t.add(0.05, t.mul(0.05, t.m("MAXIMUM", along, 0.0), tall))
+            z = t.mul(tall, along)
+            wide = t.add(thick * 0.75, t.mul(thick * 0.25, t.ramp(z, h * 0.35, h * 0.6)))
+            e = t.mul(t.ramp(t.m("DIVIDE", t.sub(side, wide), soft), -1.0, 1.0, 1.0, 0.0), t.ramp(z, h * 0.75, h * 1.2, 1.0, 0.0), t.ramp(along, 0.0, 0.25))
+            one = t.sub(1.0, t.mul(k.get("block", 0.85), e))
+            left = one if left is None else t.mul(left, one)
+        return left
+
+    total, own = None, None
+    for s in them:
+        at, n, c, w = s["at"], s["n"], s["c"], s["w"]
+        dx, dy = t.sub(track([q[0] for q in at]), px), t.sub(track([q[1] for q in at]), py)
+        z0, z1 = track([max(q[2] - s["half"], 0.1) for q in at]), track([q[2] + s["half"] for q in at])
         d2 = t.add(t.mul(dx, dx), t.mul(dy, dy), 0.04)
         d = t.m("SQRT", d2)
         lx, ly = t.m("DIVIDE", dx, d), t.m("DIVIDE", dy, d)
@@ -660,17 +816,32 @@ def streaks(rig, them):
         a = t.add(t.mul(qx, ex), t.mul(qy, ey))  # along the view, and across it
         b = t.sub(t.mul(qy, ex), t.mul(qx, ey))
         ww = t.m("DIVIDE", t.m("DIVIDE", w, d), hz)
-        sb = t.add(r2, t.mul(0.35, ww, ww))
+        sb = t.add(rb, t.mul(0.35, ww, ww))
         sa = t.mul(r2, k["long"] ** 2)
         lobe = t.m("EXPONENT", t.mul(-0.5, t.add(t.m("DIVIDE", t.mul(a, a), sa), t.m("DIVIDE", t.mul(b, b), sb))))
         tight = t.mul(t.m("SQRT", t.m("DIVIDE", t.mul(0.35, ww, ww), sb)),  # share of the lobe that the source fills, across and along
-                      t.m("MINIMUM", t.m("DIVIDE", t.m("DIVIDE", (z1 - z0) * 0.5, d), t.mul(hz, r, k["long"] * 0.6)), 1.0))
+                      t.m("MINIMUM", t.m("DIVIDE", t.m("DIVIDE", s["half"], d), t.mul(hz, r, k["long"] * 0.6)), 1.0))
         e = t.mul(lobe, t.m("POWER", tight, 0.7), t.m("LESS_THAN", t.add(t.mul(lx, ex), t.mul(ly, ey)), 0.0))
         if n is not None:
-            e = t.mul(e, t.m("MINIMUM", t.m("MAXIMUM", t.sub(0.25, t.add(t.mul(lx, float(n[0])), t.mul(ly, float(n[1])))), 0.0), 1.0))
+            e = t.mul(e, t.m("MINIMUM", t.m("MAXIMUM", t.sub(0.25, t.add(t.mul(lx, track([q[0] for q in n])), t.mul(ly, track([q[1] for q in n])))), 0.0), 1.0))
+        if min(s["k"]) < 1.0:
+            e = t.mul(e, track(s["k"]))
         one = t.tint(tuple(float(v) for v in c), e)
-        total = one if total is None else t.vadd(total, one)
-    t.put(t.new("NodeGroupOutput").inputs[0], t.tint(total, t.mul(fres, k["gain"], t.add(0.45, t.mul(t.ramp(t.noise(P, 1.7, 4.0, 0.6), 0.36, 0.62), 0.75)))))
+        if s["kind"] in ("head", "tail", "taxi"):  # a car does not stand in its own light
+            own = one if own is None else t.vadd(own, one)
+        else:
+            total = one if total is None else t.vadd(total, one)
+    folk, cars = shade(block[0]), shade(block[1])
+    if cars is not None and total is not None:
+        total = t.tint(total, cars)
+    total = own if total is None else total if own is None else t.vadd(total, own)
+    dry = k.get("dry", 0.0)  # patches where the water has run off, and ripples that show the dark sky between the lights
+    much = t.add(0.45, t.mul(t.ramp(t.noise(P, 1.7, 4.0, 0.6), 0.36, 0.62), 0.75))
+    if dry:
+        much = t.mul(much, t.lerp(dry, 1.0, t.ramp(t.noise(P, 0.85, 5.0, 0.65), 0.40, 0.56)), t.lerp(dry * 0.7, 1.0, t.ramp(t.noise(P, 5.5, 3.0, 0.6), 0.36, 0.60)))
+    if folk is not None:
+        much = t.mul(much, folk)
+    t.put(t.new("NodeGroupOutput").inputs[0], t.tint(total, t.mul(fres, k["gain"], much)))
     n = 0
     for name, much in STREAK_ON.items():
         mat = bpy.data.materials.get(name)
@@ -719,6 +890,171 @@ def floors():
                 mat.node_tree.links.remove(lk)
             p.inputs["Emission Color"].default_value = (0, 0, 0, 1)
             p.inputs["Emission Strength"].default_value = 0.0
+
+
+def standouts(eye, lit, found, n):
+    """The n signs and shop fronts that glow most in what this shot sees: place, half height, radiance colour, facing."""
+    out = []
+    for s in lit + [s for s in found if s["kind"] == "sign"]:
+        c = np.array(s["tint"], float)
+        near = float(np.sort(np.linalg.norm(eye.P - np.array(s["at"]), axis=1))[:20].mean())
+        k = {"blade": 1.0, "sign": 0.7, "board": 0.45, "front": 0.4}.get(s["kind"], 0.0)
+        out.append((k * (0.3 + float(c.max() - c.min())) / (3.0 + near), s["kind"], np.array(s["at"], float), float(s["size"][2]) / 2,
+                    c ** 1.5 * k * (0.2 + 0.8 * float(c.max() - c.min())), s["normal"]))  # a pale sign would only grey the air
+    out.sort(key=lambda x: -x[0])
+    return [x[1:] for x in out[:n] if x[0] > 0]
+
+
+def sign_mist(rig, them):
+    """Wet air close to a sign takes its colour. Light scattered once along the line of sight, in closed form (no volume), added
+    to the mist that every surface carries (blender_living.py, mist_group)."""
+    g = next((g for g in bpy.data.node_groups if g.name.startswith("Ember3dMist")), None)
+    if g is None or not them or not rig["signMist"]:
+        return 0
+    t = look_surfaces.Tree(g)
+    out = next(x for x in g.nodes if x.type == "GROUP_OUTPUT")
+    geo, L = t.new("ShaderNodeNewGeometry"), t.new("ShaderNodeLightPath").outputs["Ray Length"]
+    px, py, pz = t.xyz(geo.outputs["Position"])
+    vx, vy, vz = t.xyz(geo.outputs["Incoming"])
+    total = None
+    for _, at, half, c, _ in them:
+        dx, dy, dz = t.sub(float(at[0]), px), t.sub(float(at[1]), py), t.mul(t.sub(float(at[2]), pz), 0.75)
+        s = t.add(t.mul(dx, vx), t.mul(dy, vy), t.mul(dz, vz))  # from the surface back along the ray to the point nearest the sign
+        h = t.m("SQRT", t.m("MAXIMUM", t.sub(t.add(t.mul(dx, dx), t.mul(dy, dy), t.mul(dz, dz)), t.mul(s, s)), 0.10 + 0.12 * half * half))
+        e = t.m("DIVIDE", t.sub(t.m("ARCTANGENT", t.m("DIVIDE", t.sub(L, s), h)), t.m("ARCTANGENT", t.m("DIVIDE", t.mul(s, -1.0), h))), h)
+        one = t.tint(tuple(float(v) for v in c), t.mul(e, e, rig["signMist"]))
+        total = one if total is None else t.vadd(total, one)
+    fac, col = (out.inputs[i].links[0].from_socket for i in (0, 1))
+    f = t.m("MAXIMUM", fac, 0.02)
+    t.put(out.inputs[0], f)
+    t.put(out.inputs[1], t.vadd(col, t.tint(total, t.m("DIVIDE", 1.0, f))))
+    return len(them)
+
+
+def car_mirror(rig, them):
+    """Signs mirrored in wet lacquer, drawn out along the flank: found per point from the direction in which the bumped coat
+    mirrors the eye, so that four samples show them without noise."""
+    if not them or not rig["carMirror"]:
+        return 0
+    n = 0
+    for mat in bpy.data.materials:
+        p = principled(mat)
+        if p is None or not match(mat.name, ("veh.paint*", "veh.roof*")):
+            continue
+        t = look_surfaces.Tree(mat.node_tree)
+        geo = t.new("ShaderNodeNewGeometry")
+        N = p.inputs["Coat Normal"].links[0].from_socket if p.inputs["Coat Normal"].links else geo.outputs["Normal"]
+        v = t.new("ShaderNodeVectorMath", operation="SCALE")
+        t.put(v.inputs[0], geo.outputs["Incoming"])
+        v.inputs["Scale"].default_value = -1.0
+        r = t.new("ShaderNodeVectorMath", operation="REFLECT")
+        t.put(r.inputs[0], v.outputs[0]), t.put(r.inputs[1], N)
+        rx, ry, rz = t.xyz(r.outputs[0])
+        px, py, pz = t.xyz(geo.outputs["Position"])
+        flat = t.m("SQRT", t.add(t.mul(rx, rx), t.mul(ry, ry), 1e-4))
+        total = None
+        for _, at, half, c, face in them:
+            dx, dy, dz = t.sub(float(at[0]), px), t.sub(float(at[1]), py), t.sub(float(at[2]), pz)
+            d = t.m("SQRT", t.add(t.mul(dx, dx), t.mul(dy, dy), 0.1))
+            ahead = t.m("DIVIDE", t.add(t.mul(dx, rx), t.mul(dy, ry)), t.mul(d, flat))
+            side = t.m("DIVIDE", t.sub(t.mul(dx, ry), t.mul(dy, rx)), t.mul(d, flat))
+            climb = t.sub(t.m("DIVIDE", rz, flat), t.m("DIVIDE", dz, d))
+            tall = t.add(t.m("DIVIDE", half, d), 0.16)  # a door is a barrel: it squeezes the height and smears it
+            e = t.m("EXPONENT", t.mul(-0.5, t.add(t.mul(side, side, 1 / 0.10 ** 2), t.m("DIVIDE", t.mul(climb, climb), t.mul(tall, tall)))))
+            e = t.mul(e, t.ramp(ahead, 0.0, 0.3), t.m("DIVIDE", 6.0, t.add(6.0, d)))
+            if face is not None:
+                e = t.mul(e, t.ramp(t.mul(-1.0, t.add(t.mul(rx, float(face[0])), t.mul(ry, float(face[1])))), -0.2, 0.4))
+            one = t.tint(tuple(float(x) for x in c), e)
+            total = one if total is None else t.vadd(total, one)
+        fr = t.new("ShaderNodeFresnel")
+        fr.inputs["IOR"].default_value = 1.6
+        t.put(fr.inputs["Normal"], N)
+        k = t.mul(t.add(fr.outputs[0], 0.03), rig["carMirror"], p.inputs["Coat Weight"].links[0].from_socket if p.inputs["Coat Weight"].links else 1.0)
+        out = next(x for x in mat.node_tree.nodes if x.type == "OUTPUT_MATERIAL" and x.is_active_output)
+        em, add = t.new("ShaderNodeEmission"), t.new("ShaderNodeAddShader")
+        t.put(em.inputs["Color"], t.tint(total, k))
+        t.put(add.inputs[0], out.inputs["Surface"].links[0].from_socket)
+        t.put(add.inputs[1], em.outputs[0])
+        t.put(out.inputs["Surface"], add.outputs[0])
+        n += 1
+    return n
+
+
+VINYL = (0.238, 0.270, 0.254)  # as CLEAR_VINYL in blender_living.py
+
+
+def canopies(cfg):
+    """Umbrellas close to the lens, only in shots that ask for it ("canopies": true). Runs after umbrella_cloth of
+    blender_living.py. Clear vinyl there is mixed with milk by a cloudy noise: here it is clear, with drops, a bright rim and
+    thin dark ribs. Opaque cloth there is one even colour from below: here each panel hangs between its ribs, dark along them,
+    with street light coming through the middle, soaked darker towards the hem."""
+    n = 0
+    for mat in bpy.data.materials if cfg.get("canopies") else ():
+        p = principled(mat)
+        if p is None or not mat.name.startswith("ped_umbrella") or "frame" in mat.name:
+            continue
+        nt = mat.node_tree
+        t = look_surfaces.Tree(nt)
+        out = next(x for x in nt.nodes if x.type == "OUTPUT_MATERIAL" and x.is_active_output)
+        own = tuple(p.inputs["Base Color"].default_value)[:3]
+        obj = t.new("ShaderNodeTexCoord").outputs["Object"]
+        x, y, _ = t.xyz(obj)
+        rad = t.m("DIVIDE", t.m("SQRT", t.add(t.mul(x, x), t.mul(y, y))), 0.55)
+        turn = t.mul(t.m("ARCTAN2", x, t.mul(y, -1.0)), 8 / (2 * math.pi))
+        rib = t.m("ABSOLUTE", t.mul(2.0, t.sub(t.m("FRACT", t.add(turn, 8.0)), 0.5)))  # 1 on a rib, 0 in the middle of a panel
+        if max(abs(a - b) for a, b in zip(own, VINYL)) < 0.02:
+            def beads(scale, share):
+                v = t.new("ShaderNodeTexVoronoi")
+                t.put(v.inputs["Vector"], obj)
+                v.inputs["Scale"].default_value = scale
+                size = t.mul(t.ramp(t.xyz(v.outputs["Color"])[0], 1 - share, 1.0), 0.40)
+                q = t.m("DIVIDE", v.outputs["Distance"], t.m("MAXIMUM", size, 0.02))
+                return t.m("MAXIMUM", t.sub(1.0, t.mul(q, q)), 0.0)
+            drops = t.m("MAXIMUM", beads(34.0, 0.45), t.mul(beads(70.0, 0.6), 0.6))
+            hem = t.ramp(rad, 0.90, 0.99)
+            b = t.new("ShaderNodeBump")
+            b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = 0.9, 0.006
+            t.put(b.inputs["Height"], t.add(drops, t.mul(t.noise(obj, 6.0, 2.0), 0.8)))
+            lw = t.new("ShaderNodeLayerWeight")
+            lw.inputs["Blend"].default_value = 0.35
+            edge = lw.outputs["Facing"]
+            clear, gloss, mix = t.new("ShaderNodeBsdfTransparent"), t.new("ShaderNodeBsdfGlossy"), t.new("ShaderNodeMixShader")
+            seam = t.ramp(rib, 0.972, 0.990)
+            dim = t.sub(1.0, t.add(t.mul(seam, 0.75), t.mul(hem, 0.20), t.mul(t.ramp(drops, 0.05, 0.5), 0.30)))
+            t.put(clear.inputs["Color"], t.tint((0.90, 0.95, 0.94), dim))
+            gloss.inputs["Roughness"].default_value = 0.05
+            t.put(gloss.inputs["Color"], (0.9, 0.95, 0.95))
+            t.put(gloss.inputs["Normal"], b.outputs[0])
+            t.put(mix.inputs[0], t.m("MINIMUM", t.add(0.04, t.mul(edge, edge, 0.12), t.mul(t.ramp(drops, 0.05, 0.4), 0.16), t.mul(hem, 0.2)), 0.4))
+            t.put(mix.inputs[1], clear.outputs[0])
+            t.put(mix.inputs[2], gloss.outputs[0])
+            em, add = t.new("ShaderNodeEmission"), t.new("ShaderNodeAddShader")  # each drop is a lens full of street light
+            t.put(em.inputs["Color"], t.tint((0.75, 0.95, 1.0), t.add(t.mul(t.ramp(drops, 0.55, 0.95), 0.045), t.mul(hem, 0.035))))
+            t.put(add.inputs[0], mix.outputs[0])
+            t.put(add.inputs[1], em.outputs[0])
+            t.put(out.inputs["Surface"], add.outputs[0])
+        else:
+            src = p.inputs["Base Color"].links[0].from_socket if p.inputs["Base Color"].links else own
+            under = t.m("SUBTRACT", 1.0, t.ramp(t.xyz(t.new("ShaderNodeNewGeometry").outputs["Normal"])[2], -0.15, 0.15))
+            belly = t.sub(1.0, t.m("POWER", rib, 2.5))
+            soak = t.ramp(t.add(rad, t.mul(t.noise(obj, 7.0, 4.0), 0.35)), 0.85, 1.15, 1.0, 0.55)
+            shape = t.mul(t.lerp(belly, 0.42, 1.08), t.ramp(rad, 0.0, 0.7, 0.45, 1.0), soak)
+            k = t.lerp(under, t.lerp(belly, 0.80, 1.04), shape)
+            col = t.tint(src, k)
+            t.put(p.inputs["Base Color"], col)
+            b = t.new("ShaderNodeBump")  # the sag between the ribs, drawn deeper than the simulated cloth hangs
+            b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = 0.6, 0.05
+            t.put(b.inputs["Height"], t.mul(t.m("POWER", rib, 2.0), rad))
+            old = p.inputs["Normal"].links
+            if old:
+                t.put(b.inputs["Normal"], old[0].from_socket)
+            t.put(p.inputs["Normal"], b.outputs[0])
+            red = own[0] > 6 * own[1]
+            mat["glow"] = mat.get("glow", 0.0) if red else 0.035 if max(own) < 0.1 else 0.05  # light through the cloth (umbrella_glow)
+            for h in [q for q in nt.nodes if q.type == "GROUP" and q.node_tree and q.node_tree.name.startswith("Ember3dHemi")]:
+                t.put(h.inputs["Base Color"], col)
+        n += 1
+    return n
 
 
 GLINT = {"asphalt": 1.0, "asphalt.patch": 1.0, "asphalt.tar": 1.0, "gutter": 1.0, "zebra": 0.3, "paint": 0.25, "sidewalk": 0.2}
@@ -800,11 +1136,26 @@ def lens(cfg, scene):
 def apply(cfg, scene):
     seen = lens(cfg, scene)
     rep = rig_up(cfg, scene)
-    spark = glints(cfg)
-    return {**(rep or {}), "lens": seen, "glints": spark} if rep or seen or spark else None
+    spark, tops = glints(cfg), canopies(cfg)
+    return {**(rep or {}), "lens": seen, "glints": spark, "canopies": tops} if rep or seen or spark else None
 
 
 def rig_up(cfg, scene):
+    """The street views visit many frames here: without the rain and hair of each, which they do not look at."""
+    opts, calls = cfg.get("streetLights"), bpy.app.handlers.frame_change_post
+    if not (opts and opts.get("streaks")):
+        return light_up(cfg, scene)
+    keep = list(calls)
+    calls.clear()
+    try:
+        rep = light_up(cfg, scene)
+    finally:
+        calls.extend(keep)
+    scene.frame_set(scene.frame_current)
+    return rep
+
+
+def light_up(cfg, scene):
     opts = cfg.get("streetLights")
     if opts is False:
         return None
@@ -920,10 +1271,13 @@ def rig_up(cfg, scene):
                 ob.hide_render = True
     if rig["streaks"]:
         bpy.context.view_layer.update()
-        cars = [(np.array(o.matrix_world.translation), np.array(o.matrix_world.to_3x3() @ Vector((0, 0, -1))), o.name.startswith("light.tail"))
-                for o in scene.objects if o.type == "LIGHT" and o.name.startswith(("light.tail", "light.head"))]
-        them = streak_sources(eye, rig, found, all_lit, cars)
-        rep["streaks"] = [streaks(rig, them), [[x[0], [round(float(v), 1) for v in x[1]], [round(float(v), 2) for v in x[5]]] for x in them]]
+        every = film_frames(cfg)
+        moving = follow(scene, eye, every)
+        them, block = streak_sources(eye, rig, found, all_lit, lenses(scene, every), moving), blockers(rig, moving)
+        rep["streaks"] = [streaks(rig, them, every, block) if them else 0, [len(b) for b in block],
+                          [[x["kind"], [round(float(v), 1) for v in x["at"][0]], [round(float(v), 1) for v in x["at"][-1]], round(x["w"], 2)] for x in them]]
+    best = standouts(eye, all_lit, found, 9)
+    rep["signMist"], rep["carMirror"] = sign_mist(rig, best), car_mirror(rig, best[:7])
     rep["fronts"] = [len(lit), {k: sum(s["kind"] == k for s in lit) for k in ("front", "board", "blade")}]
     rep["globes"], rep["mirror"] = lamp_glow(cfg, rig), mirror_discs(cfg, rig)
     rep["emitters"] = quiet_emitters()

@@ -267,7 +267,7 @@ export function createLocals(THREE, list) {
   const pole = (s, x, y, z) => { PX[s] = x; PY[s] = y; PZ[s] = z; };
   const onThigh = (s, u = 0.72, lift = 0) => { // palm resting on the thigh
     const g = s ? -1 : 1, hx = px + g * Z.hipX; pole(s, 0.8 * g, -0.5, -0.8);
-    palm(s, mix(hx, KX[s], u) + 0.005 * g, mix(py, KY[s], u) + 0.083 + (p.skirt > 0 ? 0.012 : 0) + lift, mix(pz, KZ[s], u), -0.35 * g, -0.12, 1, -g, 0, -0.35);
+    palm(s, mix(hx, KX[s], u) + 0.005 * g, mix(py, KY[s], u) + 0.083 + (fig?.skirted ? 0.036 : p.skirt > 0 ? 0.012 : 0) + lift, mix(pz, KZ[s], u), -0.35 * g, -0.12, 1, -g, 0, -0.35);
   };
 
   // ---- shared stances
@@ -283,10 +283,11 @@ export function createLocals(THREE, list) {
     }
   }
   function seatedPose(lean = 0.05, apart = 0.5) {
-    free = false; kneeOut = p.skirt > 0 ? 0 : 0.1 + 0.6 * apart; const w = p.skirt > 0 ? 0 : apart;
+    const lap = p.skirt > 0 || fig?.skirted; // in a skirt the knees stay together
+    free = false; kneeOut = lap ? 0 : 0.1 + 0.6 * apart; const w = lap ? 0 : apart;
     py = p.seat + 0.09; pz = 0; ppitch = lean - 0.16; cpitch = lean + 0.01 * slow(0.4, 1); proll = 0.012 * slow(0.17, 2); croll = -0.015 * slow(0.23, 0);
     const k = clamp(py - 0.46, -0.3, 0.35), z = sqrt(max(0.02, Z.thigh * Z.thigh - k * k));
-    for (let s = 0; s < 2; s++) { const g = s ? -1 : 1, a = s === (p.r1 > 0.5 ? 1 : 0); FX[s] = g * (0.075 + 0.09 * w); FA[s] = g * (0.08 + 0.25 * w); FZ[s] = z - 0.03 + (a ? 0.09 : -0.02) * (0.4 + 0.6 * p.r3) * (p.skirt > 0 ? 0.35 : 1); }
+    for (let s = 0; s < 2; s++) { const g = s ? -1 : 1, a = s === (p.r1 > 0.5 ? 1 : 0); FX[s] = g * (0.075 + 0.09 * w); FA[s] = g * (0.08 + 0.25 * w); FZ[s] = z - 0.03 + (a ? 0.09 : -0.02) * (0.4 + 0.6 * p.r3) * (lap ? 0.35 : 1); }
   }
   function stool() { // folding stool: two crossed pairs of legs and a canvas seat
     const h = p.seat, w = 0.15;
@@ -365,7 +366,8 @@ export function createLocals(THREE, list) {
       const v = floor(p.r6 * 3); body();
       if (v === 0) { hang(0); hang(1); } else if (v === 1) { // hands held behind the back
         pole(0, 0.9, -0.4, -0.3); pole(1, -0.9, -0.4, -0.3);
-        palm(0, px + 0.02, py + 0.04, pz - 0.2, -0.9, -0.55, -0.1, -0.5, 0.8, 0); palm(1, px - 0.025, py + 0.015, pz - 0.225, 0.9, -0.55, -0.1, 0.5, 0.8, 0);
+        palm(1, px + 0.045, py + 0.005, pz - 0.205, 0.83, -0.55, -0.05, 0.55, 0.83, 0); // the right hand half closed, its wrist held by the left
+        hand(0, false, px - 0.03, py + 0.055, pz - 0.205, -0.55, -0.83, 0, -0.83, 0.55, 0, 0, -0.085, 0.034);
       } else { // one hand on the hip
         const s = p.r1 > 0.5 ? 0 : 1, g = s ? -1 : 1; pole(s, g, -0.2, -0.55); palm(s, px + 0.172 * g, py + 0.105, pz + 0.03, -0.35 * g, -0.5, 0.8, 0.1 * g, 0.8, 0.5); hang(1 - s);
       }
@@ -423,10 +425,10 @@ export function createLocals(THREE, list) {
       seatedPose(0.2, 0.45); hp = mix(0.34, 0.05, look); hy = mix(0, p.mate ? clamp(atan2(p.mx, p.mz), -0.9, 0.9) : 0.4, look); visitor = 0.35 * (1 - a); body();
       const bx = 0.035, by = my - 0.115 - 0.02 * (1 - a), bz = mz + 0.115; pole(0, 0.7, -1, -0.2); pole(1, -0.75, -1, -0.1);
       put(K.bowl, CHINA, ID, bx, by, bz, 0.062, 0.055, 0.062); rod(0xd9d6c6, bx, by - 0.012, bz, bx, by - 0.02, bz, 0.056);
-      hand(0, false, bx + 0.012, by - 0.048, bz, -0.75, 0.15, 0.6, 0.6, -0.1, 0.75, 0.0, -0.095, 0.022);
+      hand(0, false, bx + 0.012, by - 0.052, bz, -0.75, 0.15, 0.6, 0.6, -0.1, 0.75, 0.0, -0.095, 0.022);
       const stir = (1 - a) * smooth(0, 0.05, u), tx = mix(bx - 0.012 + 0.016 * sin(t * 7) * stir, mx - 0.004, a), ty = mix(by - 0.005 + 0.008 * sin(t * 9) * stir, my - 0.002, a), tz = mix(bz, mz + 0.004, a); // chopstick tips
-      hand(1, false, tx, ty, tz, mix(0.72, 0.8, a), mix(-0.62, -0.08, a), mix(-0.12, -0.5, a), mix(0.45, 0.1, a), mix(0.75, 1, a), mix(0.35, 0.1, a), 0.024, -0.235, 0.055);
-      for (let k = -1; k <= 1; k += 2) { inHand(1, 0.045 + 0.004 * k, -0.02, 0.0 + 0.004 * k); const x = ox, y = oy, z = oz; inHand(1, 0.024 + 0.002 * k, -0.235, 0.055); rod(0x9c8256, x, y, z, ox, oy, oz, 0.0028); }
+      hand(1, false, tx, ty, tz, mix(0.72, 0.8, a), mix(-0.62, -0.08, a), mix(-0.12, -0.5, a), mix(0.45, 0.1, a), mix(0.75, 1, a), mix(0.35, 0.1, a), 0.020, -0.235, 0.075);
+      for (let k = -1; k <= 1; k += 2) { inHand(1, 0.062, 0.015 + 0.004 * k, -0.017 + 0.005 * k); const x = ox, y = oy, z = oz; inHand(1, 0.020 + 0.002 * k, -0.235, 0.075); rod(0x9c8256, x, y, z, ox, oy, oz, 0.0028); }
     },
     cook() {
       stance(0.5); const u = fract(t / 6.5 + p.r2), toss = pulse(u, 0.7, 0.76, 0.8, 0.9), a = t * 3.4 + p.r1 * 9; cpitch = 0.17; hp = 0.42; hy = mix(0, 0.45 * slow(0.2, 1), 0.4); visitor = 0.6; cyaw = 0.05 * sin(a) * (1 - toss); body();

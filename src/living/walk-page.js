@@ -2,6 +2,7 @@
 import { PLACES } from './camera/walk-mode.js';
 import { installFly } from './fly-page.js';
 import { makeWalkGovernor } from './lighting.js';
+import { installSound } from './walk-sound.js';
 import { ORDER, PRESETS, Q, chosen, qualityLine, remember, setLive } from './quality.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,11 +51,12 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
   }
   addEventListener('keydown', (e) => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) pick(lowered ? want : ORDER[(ORDER.indexOf(want) + 1) % ORDER.length]); });
   start?.addEventListener('click', () => { begin(); renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); });
-  addEventListener('keydown', (e) => { if (e.code !== 'KeyG' && (e.key === 'Enter' || e.key.length === 1 || e.key.startsWith('Arrow'))) begin(); if (e.key === 'h' || e.key === 'H') help?.classList.toggle('show'); });
+  addEventListener('keydown', (e) => { if (e.code !== 'KeyG' && e.code !== 'KeyM' && (e.key === 'Enter' || e.key.length === 1 || e.key.startsWith('Arrow'))) begin(); if (e.key === 'h' || e.key === 'H') help?.classList.toggle('show'); });
   const tell = (name) => { if (!sign || !name) return; sign.textContent = name; sign.classList.add('show'); shown = performance.now(); };
   walk.onJump = (p) => { area = p.name; tell(p.name); };
   const fly = installFly({ THREE, scene, camera, renderer, walk, reader, params, tell, clock: now, begin: (lock) => { begin(); if (lock) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } }); // looking round from the air
   if (started) fly.start(); window.__fly = fly;
+  const sound = window.__sound = installSound({ scene, camera, walk, fly, reader, now, tell, started: () => started }); // M, off until asked for
 
   let last = performance.now(), hidden = false;
   document.addEventListener('visibilitychange', () => { hidden = document.hidden; last = performance.now(); });
@@ -66,7 +68,7 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
     walk.enabled = started && !fly.active;
     const next = fly.time(fly.paused ? 0 : dt);
     if (!fly.tick(dt)) walk.tick(dt);
-    setTime(next);
+    setTime(next); sound.tick(dt);
     if (started) {
       const a = fly.active ? '' : walk.area();
       if (a && a !== area) { area = a; tell(a); }

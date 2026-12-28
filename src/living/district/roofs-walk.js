@@ -9,7 +9,7 @@ import { lampSites } from './streetlights.js';
 export const HIGH = 'smoothstep(6.0, 17.0, cameraPosition.y)'; // 0 for a walker, 1 from above the first roofs
 
 export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
-  const rng = rng32(seed + 57), P = [], N = [], C = [], G = [], pick = (a) => a[Math.floor(rng() * a.length)], hex = (h, k = 1) => { const c = new THREE.Color(h); return [c.r * k, c.g * k, c.b * k]; };
+  const rng2 = rng32(seed + 811), rng = rng32(seed + 57), P = [], N = [], C = [], G = [], pick = (a) => a[Math.floor(rng() * a.length)], hex = (h, k = 1) => { const c = new THREE.Color(h); return [c.r * k, c.g * k, c.b * k]; };
   const quad = (a, b, c, d, col) => { const u = b.map((v, i) => v - a[i]), w = d.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1; for (const v of [a, b, c, a, c, d]) { P.push(...v); N.push(n[0] / l, n[1] / l, n[2] / l); C.push(...col); } };
   const box = (x0, x1, y0, y1, z0, z1, col, top = col, y2 = y1) => { // y2: height of the top along z1 (a pitched lid)
     quad([x0, y0, z1], [x1, y0, z1], [x1, y2, z1], [x0, y2, z1], col); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col.map((v) => v * 0.8));
@@ -29,11 +29,16 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
     for (const [ze, s] of ends) for (let x = x0 + 0.6; x < x1 - 2.6;) { // along the two parapets, where the stair heads are not
       const t = rng(), room = x1 - x - 0.5;
       if (t < 0.30 && room > 3.2) { // a shed
-        const L = 2.4 + rng() * Math.min(2.2, room - 2.8), D = Math.min(2.6, d * 0.22), H = 2.0 + rng() * 0.5, a = Math.min(ze + s * 0.35, ze + s * (0.35 + D)), b = a + D, tin = hex(pick(TIN)), n = Math.max(4, Math.round(L / 0.45));
+        const L = 2.4 + rng() * Math.min(2.2, room - 2.8), D = Math.min(2.6, d * 0.22), H = 2.0 + rng() * 0.5, off = 0.6 + rng2() * 1.3, a = Math.min(ze + s * off, ze + s * (off + D)), b = a + D, tin = hex(pick(TIN)), n = Math.max(4, Math.round(L / 0.45));
         box(x, x + L, y, y + H + (s > 0 ? 0.35 : 0), a, b, hex(pick([0x4e4a40, 0x3f4c48, 0x5c4a3a])), tin, y + H + (s > 0 ? 0 : 0.35));
         for (let i = 0; i < n; i++) { const u = x - 0.15 + (L + 0.3) * (i + 0.5) / n, ya = y + H + (s > 0 ? 0.35 : 0) + 0.05, yb = y + H + (s > 0 ? 0 : 0.35) + 0.05; quad([u - 0.13, yb, b + 0.2], [u + 0.13, yb, b + 0.2], [u + 0.13, ya, a - 0.2], [u - 0.13, ya, a - 0.2], tin.map((v) => v * (i % 3 ? 1.25 : 0.8))); }
         const f = s > 0 ? b + 0.02 : a - 0.02, q = (u0, u1, v0, v1, c) => quad(...(s > 0 ? [[u0, v0, f], [u1, v0, f], [u1, v1, f], [u0, v1, f]] : [[u1, v0, f], [u0, v0, f], [u0, v1, f], [u1, v1, f]]), c);
         q(x + 0.25, x + 1.0, y, y + 1.85, hex(0x2a332f)); if (rng() < 0.6) { const c = pick([[1, 0.62, 0.28], [1, 0.7, 0.4], [0.7, 0.95, 0.9]]); card([[x + 1.25, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.6, f + s * 0.02], [x + 1.25, y + 1.6, f + s * 0.02]], [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]], c.map((v) => v * 0.3)); pool(x + 1.5, y + 0.06, f + s * 0.9, 1.7, 1.3, c.map((v) => v * 0.03)); }
+        { // the side the street sees, over the parapet: old boards and sheets, each its own colour, a small window
+          const g = (s > 0 ? a : b) - s * 0.025, y9 = y + H + (s > 0 ? 0.32 : 0.32), face = (u0, u1, v0, v1, k0, k1, e = 0) => { const p = s > 0 ? [[u1, v0, g - s * e], [u0, v0, g - s * e], [u0, v1, g - s * e], [u1, v1, g - s * e]] : [[u0, v0, g - s * e], [u1, v0, g - s * e], [u1, v1, g - s * e], [u0, v1, g - s * e]]; quad(...p, k0); for (let i = C.length - 18, q = 0; q < 6; q++, i += 3) if (P[P.length - 18 + q * 3 + 1] > (v0 + v1) / 2) { C[i] = k1[0]; C[i + 1] = k1[1]; C[i + 2] = k1[2]; } };
+          const m = Math.round(L / 0.42), base = hex(TIN[Math.floor(rng2() * 4)]); for (let i = 0; i < m; i++) { const k = 0.45 + rng2() * 0.75, c = (rng2() < 0.2 ? hex(TARP[Math.floor(rng2() * 4)], 0.7) : base).map((v) => v * k); face(x + L * i / m + 0.012, x + L * (i + 1) / m - 0.012, y, y9 - rng2() * 0.12, [c[0] * 0.5, c[1] * 0.4, c[2] * 0.32], c); }
+          if (rng2() < 0.75) { const u = x + 0.4 + rng2() * (L - 1.5), k = rng2() < 0.5 ? [1.5, 0.75, 0.26] : [0.12, 0.2, 0.22]; face(u - 0.06, u + 0.76, y + 1.14, y + 1.86, [0.1, 0.1, 0.09], [0.13, 0.13, 0.12], 0.012); for (const e of [0, 0.36]) face(u + e, u + e + 0.33, y + 1.2, y + 1.8, k.map((v) => v * 0.5), k, 0.02); }
+        }
         used.push(x); x += L + 0.5;
       } else if (t < 0.48 && room > 3.4) { // a tarpaulin on poles, bellied with rain
         const L = 2.6 + rng() * Math.min(1.8, room - 3), D = Math.min(2.4, d * 0.22), H = 2.1, col = hex(pick(TARP), 0.8), a = ze + s * 0.5, g = (i, j) => [x + L * i / 4, y + H + 0.25 * (j / 3) - 0.9 * (i / 4) * (1 - i / 4) * (j / 3) * (1 - j / 3) * 2.2, a + s * D * j / 3];
@@ -74,9 +79,9 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
   const lg = new THREE.BufferGeometry(), buf = new THREE.InterleavedBuffer(new Float32Array(G), 8); lg.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0)); lg.setAttribute('at', new THREE.InterleavedBufferAttribute(buf, 2, 3)); lg.setAttribute('tint', new THREE.InterleavedBufferAttribute(buf, 3, 5));
   const light = new THREE.Mesh(lg, new THREE.ShaderMaterial({ name: 'above.light', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide, // like slides on one screen: pools that overlap never burn out to white
     vertexShader: `attribute vec2 at; attribute vec3 tint; varying vec2 vA; varying vec3 vT;
-void main() { float h = ${HIGH}; vA = at; vT = tint * h * exp( - distance( position, cameraPosition ) / 420.0 ); gl_Position = h > 0.0 ? projectionMatrix * viewMatrix * vec4( position, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 ); }`,
+void main() { float h = ${HIGH}; vA = at; vT = tint * h * mix( 1.0, 2.3, smoothstep( 20.0, 38.0, cameraPosition.y ) ) * exp( - distance( position, cameraPosition ) / 420.0 ); gl_Position = h > 0.0 ? projectionMatrix * viewMatrix * vec4( position, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 ); }`,
     fragmentShader: `varying vec2 vA; varying vec3 vT;
-void main() { float r = min( dot( vA, vA ), 1.0 ); gl_FragColor = vec4( vT * ( 1.0 - r ) * ( 1.0 - r ) * ( 0.55 + 0.45 * exp( - 4.0 * r ) ), 1.0 );
+void main() { float r = min( dot( vA, vA ), 1.0 ); float f = ( 1.0 - r ) * ( 1.0 - r ) * exp( - 1.2 * r ); gl_FragColor = vec4( vT * 0.36 * f * f, 1.0 ); // squared: the picture's own curve lifts faint light, and a pool that ends evenly in light ends in an edge on the screen
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }));

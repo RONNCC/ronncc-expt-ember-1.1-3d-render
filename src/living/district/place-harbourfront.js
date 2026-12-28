@@ -17,6 +17,7 @@ import { MOORED } from './harbour-water-walk.js';
 import { signText } from './crossing.js';
 import { WALKING, SHADED, SHRINK, GLARE, glowBlend, onQuayShop, signFont } from './walking.js';
 import { hang } from '../actors/cloth-wind.js';
+import { grimeOn } from './grime-walk.js';
 import { signScale } from '../quality.js';
 import { wetSurface } from './ground.js';
 import { PUDDLE_GLSL, WET_NOW } from './wet-streaks.js';
@@ -60,7 +61,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
   const pieces = (kind, mat, sx, sy, sz) => {
     if (!mat.userData.lit || (kind !== 'box' && kind !== 'plane')) return tpl[kind];
     const px = m.elements[12], pz = m.elements[14], near = mat.userData.coat && ((px > -39 && px < -12 && pz > -47 && pz < -31) || (px > -2 && px < 28 && pz > -28 && pz < -18)); // where walkers stand among the things
-    const d = kind === 'box' ? [sx, sy, sz] : [sx, sy], big = [...d].sort((a, b) => b - a), c = big[1] > 0.5 ? (mat.userData.fine ?? (near ? 0.7 : 2.5)) : near ? 1.2 : 9, far = Math.abs(o.position.x - 20) > 63 ? 2.2 : 1;
+    const d = kind === 'box' ? [sx, sy, sz] : [sx, sy], big = [...d].sort((a, b) => b - a), c = big[1] > 0.5 ? (mat.userData.fine ?? (near ? 0.7 : WALKING && !mat.userData.coat && ao ? 1.7 : WALKING && ao && sy < 1.2 ? 1.6 : 2.5)) : near ? 1.2 : 9, far = Math.abs(o.position.x - 20) > 63 ? 2.2 : 1;
     const n = d.map((v) => Math.min(110, Math.max(1, Math.round(v / c / far))));
     if (n.every((v) => v === 1)) return tpl[kind];
     const id = kind + n.join(); if (!cut.has(id)) cut.set(id, (kind === 'box' ? new THREE.BoxGeometry(1, 1, 1, ...n) : new THREE.PlaneGeometry(1, 1, ...n)).toNonIndexed());
@@ -147,8 +148,8 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
       }
       if (geos.some((g) => g.attributes.sway)) { const q = new Float32Array(out.attributes.position.count); let at = 0; for (const g of geos) { if (g.attributes.sway) q.set(g.attributes.sway.array, at); at += g.attributes.position.count; } out.setAttribute('sway', new THREE.BufferAttribute(q, 1)); }
       if (mat.userData.lit) { // lamps, then the night itself: a cool sky from above, the lights of the other shore from the north
-        const N = out.attributes.normal.array, L = bake({ p: out.attributes.position.array, n: N }, lamps, mat.side === THREE.DoubleSide, 14);
-        for (let i = 0; i < L.length; i += 3) { const u = 0.5 + 0.5 * N[i + 1], c = Math.max(0, -N[i + 2]); const top = Math.max(L[i], L[i + 1], L[i + 2]), k = 1 / (1 + 0.3 * top); L[i] *= k; L[i + 1] *= k; L[i + 2] *= k; L[i] += 0.018 + 0.05 * u + 0.03 * c; L[i + 1] += 0.024 + 0.066 * u + 0.036 * c; L[i + 2] += 0.03 + 0.085 * u + 0.042 * c; }
+        const N = out.attributes.normal.array, L = bake({ p: out.attributes.position.array, n: N }, lamps, mat.side === THREE.DoubleSide, 14), steep = WALKING && ao && !mat.userData.fine; // on foot the light falls off quicker away from a lamp; the ground does so in its shader
+        for (let i = 0; i < L.length; i += 3) { const u = 0.5 + 0.5 * N[i + 1], c = Math.max(0, -N[i + 2]); const top = Math.max(L[i], L[i + 1], L[i + 2]), q = steep ? Math.min(1, Math.max(0, (top - 0.06) / 0.8)) : 0, fall = steep ? 0.54 + 0.90 * q * q * (3 - 2 * q) : 1, k = fall / (1 + 0.3 * top * fall); L[i] *= k; L[i + 1] *= k; L[i + 2] *= k; L[i] += 0.018 + 0.05 * u + 0.03 * c; L[i + 1] += 0.024 + 0.066 * u + 0.036 * c; L[i + 2] += 0.03 + 0.085 * u + 0.042 * c; }
         if (mat.userData.coat) { const f = new Float32Array(L.length / 3 * 4), q = new Float32Array(L.length / 3); let at = 0; for (const g of geos) { f.set(g.attributes.face.array, at * 4); q.set(g.attributes.coat.array, at); at += q.length ? g.attributes.coat.count : 0; } out.setAttribute('face', new THREE.BufferAttribute(f, 4)); out.setAttribute('coat', new THREE.BufferAttribute(q, 1)); }
         if (mat.userData.coat || zones.length) { const D = lampSide(out.attributes.position.array, N, lamps, zones, L, out.attributes.color.array, mat.userData.coat, mat.side === THREE.DoubleSide); if (mat.userData.coat) out.setAttribute('lampDir', new THREE.BufferAttribute(D, 3)); }
         out.setAttribute('lit', new THREE.BufferAttribute(L, 3));
@@ -212,7 +213,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const B = makeBatch(THREE, rnd, true, lights);
 
   // ---------- materials ----------
-  const std = (name, o, metres, wet) => {
+  const std = (name, o, metres, wet, afloat = false) => {
+    const old = SHADED && !wet && !afloat && /^(matte|metal|plaster|brick|plank)$/.test(name); // on foot: splashed dark at the foot, runs, grain
     const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0.05, ...o }); if (metres) m.userData.metres = metres;
     const worn = name === 'plaster' || name === 'brick', coats = WALKING && (name === 'matte' || name === 'metal') ? coatMaps(THREE) : null; m.userData.lit = true; if (WALKING && (name === 'matte' || name === 'metal')) m.userData.coat = true; if (wet) m.userData.fine = 1.35;
     m.onBeforeCompile = (s) => {
@@ -228,8 +230,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       if (wet) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nwetAt = smoothstep(0.42, 0.66, vn(vWp.xz * vec2(0.55, 0.8)) * 0.7 + vn(vWp.xz * 2.3) * 0.3); roughnessFactor = mix(0.68, 0.42, wetAt); diffuseColor.rgb *= mix(1.0, 0.68, wetAt);');
       if (coats) wearCoat(s, coats, 'vLit');
       if (coats && SHADED) hang(s); // washing on the boats
+      if (old) { grimeOn(THREE, s, { wall: name === 'plaster' || name === 'brick' }); // what lies flat in the paving (lids, grates, joints) is as dirty as it was
+        s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', 'vec3 swept = diffuseColor.rgb;\n#include <normal_fragment_maps>').replace('#include <emissivemap_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, swept, 0.9 * step(0.9, vGrimeN.y) * smoothstep(0.10, 0.05, vGrime.w));\n#include <emissivemap_fragment>'); }
     };
-    m.customProgramCacheKey = () => `harbourfront.lit${coats ? '.coat' : ''}${wet ? '.wet' : worn ? '.worn' : ''}${WALKING ? name === 'plaster' : ''}`;
+    m.customProgramCacheKey = () => `harbourfront.lit${coats ? '.coat' : ''}${wet ? '.wet' : worn ? '.worn' : ''}${WALKING ? name === 'plaster' : ''}${old ? '.old' : ''}`;
     return m;
   };
   // Walking: the crossing's own wet surfaces (ground.js: relief, roughness, standing water, a mirrored night) under this
@@ -246,25 +250,30 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 gA = texture2D(uMacro, vWp.xz / 21.0).rgb, gB = texture2D(uMacro, vWp.zx / 6.7 + 0.37).rgb;
           float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), wetAt = 0.0, damp = 0.0; { vec2 pool = puddle(vWp.xz, 0.0) * (1.0 - indoor); wetAt = pool.x; damp = pool.y; } float gWater = wetAt;
-          float eyeD = distance(cameraPosition, vWp), nearG = 1.0 - smoothstep(9.0, 32.0, eyeD);
+          float eyeD = distance(cameraPosition, vWp), nearG = 1.0 - smoothstep(9.0, 32.0, eyeD), seam = 0.0;
           #ifdef USE_MAP
           { vec2 pv = vMapUv * vec2(${kind === 'setts' ? '8.0' : '6.0'}, 12.0); pv.x += mod(floor(pv.y), 2.0) * 0.5; vec2 id = floor(pv), fp = fract(pv); float h1 = vh(id), h2 = vh(id + 17.0); // every paver its own tone, some replaced
             float tone = mix(0.7, 1.2, h1) * (h2 > 0.94 ? 0.55 : h2 < 0.04 ? 1.35 : 1.0); diffuseColor.rgb *= mix(1.0, tone, 0.35 + 0.65 * nearG);
             float edge = min(min(fp.x, 1.0 - fp.x) * ${kind === 'setts' ? '0.2, min(fp.y, 1.0 - fp.y) * 0.133' : '0.4, min(fp.y, 1.0 - fp.y) * 0.2'}); // moss and grit in the joints, where nobody walks
-            float moss = (1.0 - smoothstep(0.006, 0.02 + 0.012 * h2, edge)) * smoothstep(0.46, 0.66, vn(vWp.xz * 0.33 + 30.0)) * nearG * (1.0 - indoor); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.06, 0.022), moss * 0.85); }
+            seam = (1.0 - smoothstep(0.004, 0.016, edge)) * nearG; float moss = (1.0 - smoothstep(0.006, 0.02 + 0.012 * h2, edge)) * smoothstep(0.46, 0.66, vn(vWp.xz * 0.33 + 30.0)) * nearG * (1.0 - indoor); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.06, 0.022), moss * 0.85); }
           #endif
           ${kind === 'setts' ? '' : `{ float w1 = -24.7 + 0.8 * sin(vWp.x * 0.09) + 0.25 * sin(vWp.x * 0.31), w2 = w1 - 1.45, tr = min(abs(vWp.z - w1), abs(vWp.z - w2)); // where the delivery carts and the lorry roll
             diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
-          diffuseColor.rgb *= (0.88 + 0.24 * gB.g) * (0.9 + 0.2 * gA.g) * mix(1.0, 0.85 - 0.30 * damp, 1.0 - indoor) * (1.0 - 0.45 * wetAt) * 0.36; diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.92, 0.78, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55)); // soaked stone is dark, and standing water darker still but for what it mirrors`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.07, wetAt);')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * wetAt));')
+          diffuseColor.rgb *= (0.88 + 0.24 * gB.g) * (0.9 + 0.2 * gA.g) * mix(1.0, mix(0.84, 0.64, damp), 1.0 - indoor) * (1.0 - 0.12 * wetAt) * 0.36; diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.92, 0.78, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55)); // soaked stone is dark; a puddle is only where it mirrors sharper, as on the streets (ground.js)`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(mix(roughnessFactor * (0.8 + 0.4 * gB.b) * mix(1.2, 1.0, damp), 0.95, 0.7 * seam), 0.32, wetAt); // grit in the joints does not shine')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { float pix = fwidth(vWp.x) + fwidth(vWp.z); normal = normalize(mix(normal, nonPerturbedNormal, max(0.80 * wetAt, max(0.45 * seam, 0.85 * smoothstep(0.012, 0.05, pix))))); } // a joint finer than a pixel would only sparkle')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { float lk = max(vLit.r, max(vLit.g, vLit.b)); totalEmissiveRadiance += diffuseColor.rgb * vLit * (0.45 + 2.0 * smoothstep(0.12, 0.7, lk)); vec3 V = normalize(cameraPosition - vWp), Nw = inverseTransformDirection(normal, viewMatrix);
-            vec2 rip = (vec2(vn(vWp.xz * vec2(7.0, 3.0)), vn(vWp.xz * vec2(5.0, 9.0) + 4.0)) - 0.5) * 0.05 / (1.0 + 0.05 * distance(cameraPosition, vWp)) + Nw.xz * (0.5 - 0.4 * wetAt); // the far shore and the sky, mirrored
-            vec3 R = normalize(vec3(-V.x + rip.x, V.y, -V.z + rip.y)); float el = max(R.y, 0.0), az = R.x / max(-R.z, 0.08), north = smoothstep(0.02, 0.3, -R.z) * (1.0 - indoor);
-            float col = vn(vec2(az * 26.0, 2.0)) * 0.6 + vn(vec2(az * 71.0, 5.0)) * 0.4, k = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, Nw), 0.0, 1.0), 5.0);
-            vec3 city = mix(vec3(1.0, 0.66, 0.34), vec3(0.42, 0.66, 0.8), smoothstep(0.35, 0.65, vn(vec2(az * 9.0, 9.0)))) * smoothstep(0.5, 0.85, col) * exp(-5.5 * el) * north * 0.9;
-            totalEmissiveRadiance += (city + vec3(0.05, 0.062, 0.076) * (0.5 + 0.7 * exp(-4.0 * el) * north) + vLit * 0.25) * k * (0.07 + 0.45 * wetAt); }`); // only where water stands, and dim: no pale sheet
+            // The far shore and the sky, mirrored: long soft streaks towards the eye. The ripples draw a light out along the line of sight and hardly
+            // move it across, and its place on the shore is an angle: divided by the way north it ran into thin jagged lines wherever one looks along the quay.
+            vec2 gaze = V.xz / max(length(V.xz), 1e-3), wide = vec2(-gaze.y, gaze.x); float pix = fwidth(vWp.x) + fwidth(vWp.z);
+            vec2 rip = mix(vec2(vn(vWp.xz * vec2(2.3, 1.7)), vn(vWp.xz * vec2(1.9, 2.9) + 4.0)) - 0.5, vec2(0.0), smoothstep(0.10, 0.30, pix)) * 0.09 + Nw.xz * 0.34 * (1.0 - wetAt);
+            rip = gaze * dot(rip, gaze) + wide * dot(rip, wide) * 0.22;
+            vec3 R = normalize(vec3(-V.x + rip.x, V.y, -V.z + rip.y)); float el = max(V.y + dot(rip, gaze) * 0.6, 0.0), phi = atan(R.x, -R.z), north = smoothstep(0.02, 0.45, -R.z) * (1.0 - indoor), fp = fwidth(phi);
+            float col = mix(vn(vec2(phi * 13.0 + 40.0, 2.0)), 0.5, smoothstep(0.02, 0.06, fp)) * 0.62 + mix(vn(vec2(phi * 34.0 + 90.0, 5.0)), 0.5, smoothstep(0.008, 0.025, fp)) * 0.38;
+            vec3 Nf = normalize(mix(vec3(0.0, 1.0, 0.0), Nw, 0.35 * (1.0 - wetAt))); float k = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, Nf), 0.0, 1.0), 5.0);
+            vec3 city = mix(vec3(1.0, 0.66, 0.34), vec3(0.42, 0.66, 0.8), smoothstep(0.35, 0.65, vn(vec2(phi * 6.0 + 20.0, 9.0)))) * smoothstep(0.44, 0.80, col) * exp(-5.5 * el) * north * 0.8 * (0.45 + 1.1 * vn(vWp.xz * vec2(0.9, 0.7) + 8.0));
+            totalEmissiveRadiance += (city + vec3(0.05, 0.062, 0.076) * (0.5 + 0.7 * exp(-4.0 * el) * north) + vLit * 0.25) * k * (0.13 + 0.29 * wetAt); }`); // only where water stands, and dim: no pale sheet
     };
     m.customProgramCacheKey = () => `harbourfront.ground.walk.${kind}`; return m;
   };
@@ -817,7 +826,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     for (const e of [-1, 1]) { const [x, w, b, t] = sec(e), q = [[x, b, -w * 0.55 * e], [x, b, w * 0.55 * e], [x, t, w * e], [x, t, -w * e]]; BO.tris(M.matte, cols[0], [q[1], q[0], q[3], q[1], q[3], q[2]]); }
   };
   // sampan: hooped mat shelter, lantern, someone aboard
-  const MB = WALKING ? { ...M, matte: std('matte', { color: 0xb4b2b0 }) } : M; // the boats' own copy: seen from both sides, light from outside
+  const MB = WALKING ? { ...M, matte: std('matte', { color: 0xb4b2b0 }, 0, false, true) } : M; // the boats' own copy: seen from both sides, light from outside
   if (WALKING) buildSampan(BO, MB, C);
   else {
   hull(5.6, 1.7, -0.3, 0.38, 0.42, [0x4a3826, 0x2f5a5e, 0x6b5236], 8);

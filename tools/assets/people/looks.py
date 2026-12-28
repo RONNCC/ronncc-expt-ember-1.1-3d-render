@@ -5,7 +5,7 @@ import geo as G
 
 W = (0.92, 0.92, 0.92)
 FAIR, MID, TAN, WARM = (0.85, 0.71, 0.63), (0.78, 0.635, 0.54), (0.68, 0.525, 0.425), (0.81, 0.665, 0.575)
-BLACK, DARK, BROWN, WHITEH = (0.105, 0.088, 0.082), (0.13, 0.105, 0.092), (0.20, 0.145, 0.115), (0.62, 0.61, 0.60)
+BLACK, DARK, BROWN, WHITEH = (0.105, 0.088, 0.082), (0.13, 0.105, 0.092), (0.145, 0.108, 0.090), (0.62, 0.61, 0.60)
 
 
 def lapels(P, drop, wide=0.075, col=(0.86, 0.86, 0.86), tint=1.0):
@@ -62,7 +62,7 @@ def office(P):
     P.ring(0.564 * P.H, 0.030, (0.06, 0.05, 0.05), "leather", lift=0.003, out=0.004)
     P.patch([(0.564 * P.H + 0.017, -0.020, 0.020), (0.564 * P.H - 0.017, -0.020, 0.020)], (0.55, 0.52, 0.46), "metal", 0, lift=0.010, thick=0.003, nx=3, ny=3, far=0)
     P.shoes()
-    P.top(W, ease=0.007, shoulder=0.0035, arms=(0.053, 0.046, 0.034), cuff=0.985, hem=0.552, seed=8, near=2300, neck=0.022, slack=0.085, stiff=3, bend=0.05, band=True, cinch=0.002, smooth=5, cell=0.0085, gap=0.003, calm=0.8)
+    P.top(W, ease=0.007, shoulder=0.0035, arms=(0.050, 0.041, 0.030), cuff=0.985, hem=0.552, seed=8, near=2300, neck=0.022, slack=0.055, stiff=3, bend=0.05, band=True, cinch=-0.004, smooth=5, cell=0.0085, gap=0.003, calm=0.8)
     shirt_collar(P)
     n, H = P.B.rest["neck"], P.H
     P.patch([(n[1] - 0.02, -0.014, 0.014), (0.565 * H, -0.016, 0.016)], (0.97, 0.97, 0.97), lift=0.002, thick=0.002, nx=3, ny=18, far=0)
@@ -73,7 +73,7 @@ def office(P):
         P.seam([(sx * 0.178, n[1] - 0.045), (sx * 0.168, n[1] - 0.10), (sx * 0.166, n[1] - 0.15)], 0.003)
     tie = (0.20, 0.06, 0.08)
     P.patch([(n[1] + 0.002, -0.0185, 0.0185), (n[1] - 0.014, -0.0165, 0.0165), (n[1] - 0.036, -0.0095, 0.0095)], tie, "shiny", 0, lift=0.013, thick=0.010, nx=6, ny=6)
-    P.patch([(n[1] - 0.034, -0.0105, 0.0105), (n[1] - 0.075, -0.020, 0.020), (0.665 * H, -0.031, 0.031), (0.605 * H, -0.038, 0.038), (0.583 * H, -0.003, 0.003)], tie, "shiny", 0, lift=0.007, thick=0.004, nx=6, ny=18)
+    P.patch([(n[1] - 0.034, -0.0105, 0.0105), (n[1] - 0.075, -0.020, 0.020), (0.665 * H, -0.031, 0.031), (0.605 * H, -0.038, 0.038), (0.583 * H, -0.003, 0.003)], tie, "shiny", 0, lift=0.0125, thick=0.004, nx=6, ny=18)
     P.patch([(0.735 * H, 0.055, 0.125), (0.685 * H, 0.057, 0.123)], (0.96, 0.96, 0.96), lift=0.003, thick=0.002, nx=5, ny=4, far=0)
     P.hairdo("part", BLACK, 5)
     P.hairdo("crop", DARK, 15, grey=0.35)
@@ -85,14 +85,14 @@ def cardigan(P):
     P.skirt(W, hem=0.265, top=0.60, flare=0.10, ease=0.013, near=1400, under=0.497)
     P.shoes((0.10, 0.06, 0.05), style="pump")
     crew(P, (0.83, 0.80, 0.74))
-    P.top(W, "knit", ease=0.013, arms=(0.056, 0.050, 0.040), hem=0.495, vneck=0.20, seed=12, near=2200, neck=0.005, slack=0.055, stiff=5, bend=0.8, band=True, cinch=0.022, calm=1.0)
+    P.top(W, "knit", ease=0.013, arms=(0.053, 0.045, 0.035), hem=0.495, vneck=0.20, seed=12, near=2200, neck=0.005, slack=0.055, stiff=5, bend=0.8, band=True, cinch=0.022, calm=1.0)
     n, H = P.B.rest["neck"], P.H
     for sx in (1, -1):
         P.patch([(n[1] - 0.03, sx * 0.050, sx * 0.075), (n[1] - 0.20, sx * -0.004, sx * 0.022), (0.502 * H, sx * -0.004, sx * 0.022)], (0.84, 0.84, 0.84), "knit", lift=0.004, nx=3, ny=22)
     P.buttons([(0.008, y * H) for y in (0.69, 0.64, 0.59, 0.54)], (0.75, 0.70, 0.62), 0.007)
     P.shoulder_bag((0.55, 0.50, 0.42), 1, (0.09, 0.30, 0.32))
-    P.hairdo("bun", BROWN, 9, fringe=0.030, vol=1.8)
     P.hairdo("bob", DARK, 11, part=-0.3, end=0.0)
+    P.hairdo("bun", BROWN, 9, fringe=0.030, vol=1.8)
 
 
 def hoodie(P):
@@ -116,7 +116,7 @@ def elder(P):
     P.skin((0.74, 0.61, 0.53), brow_w=1.2, lip=(0.60, 0.40, 0.36), inner=(0.72, 0.73, 0.74), brow=(0.50, 0.49, 0.47), open_neck=0.03, age=1.0, line="thin", under=(0.60, 0.55, 0.52), dense=0.30)
     P.trousers(W, cut=(0.080, 0.070, 0.062), seed=31, under=0.490, slack=0.08)
     P.shoes((0.09, 0.08, 0.08), "leather", "oxford", (0.10, 0.09, 0.09))
-    P.top((0.70, 0.72, 0.74), ease=0.008, shoulder=0.004, arms=(0.053, 0.046, 0.036), hem=0.545, seed=33, near=2000, neck=0.03, tint=0, cuff=0.98, slack=0.075, stiff=3, bend=0.06, smooth=5, cell=0.0085, gap=0.003, band=True, cinch=0.002)
+    P.top((0.70, 0.72, 0.74), ease=0.008, shoulder=0.004, arms=(0.050, 0.041, 0.031), hem=0.545, seed=33, near=2000, neck=0.03, tint=0, cuff=0.98, slack=0.05, stiff=3, bend=0.06, smooth=5, cell=0.0085, gap=0.003, band=True, cinch=0.002)
     P.top(W, "quilt", ease=0.015, shoulder=0.010, cuff=0.10, hem=0.485, seed=35, near=2000, neck=0.026, vneck=0.05, bare_arms=True, slack=0.05, stiff=9, bend=1.2, gap=0.007, smooth=6)
     n, H = P.B.rest["neck"], P.H
     P.neck_ring([(0.002, -0.045), (0.004, 0.027), (0.009, 0.031), (0.015, 0.027), (0.018, -0.045)], 0.30, W, "quilt")
@@ -169,7 +169,7 @@ def cook(P):
     P.skin(TAN, brow_w=1.3, inner=(0.80, 0.80, 0.78), open_neck=0.05, short=True, stubble=0.6, line="crop")
     P.trousers(W, seed=73, under=0.500, cut=(0.084, 0.070, 0.061))
     P.shoes((0.10, 0.10, 0.11), "shiny", "boot")
-    P.top((0.84, 0.84, 0.81), "knit", ease=0.013, arms=(0.068, 0.062, 0.05), cuff=0.40, hem=0.50, seed=75, near=2200, tint=0, neck=0.012, slack=0.06, stiff=3, bend=0.15)
+    P.top((0.84, 0.84, 0.81), "knit", ease=0.013, arms=(0.068, 0.062, 0.05), cuff=0.40, hem=0.548, seed=75, near=2200, tint=0, neck=0.012, slack=0.05, stiff=3, bend=0.15, band=True, cinch=-0.004, smooth=5, cell=0.0085, gap=0.003)
     P.neck_ring([(0.004, -0.012), (0.007, 0.004), (0.014, 0.002), (0.014, -0.016)], 0, (0.78, 0.78, 0.76), "knit", 0, n=24)
     n, H = P.B.rest["neck"], P.H
     w = P.slice(0.56 * H)[0]
@@ -198,7 +198,7 @@ def auntie(P):
     P.patch([(n[1] - 0.02, -0.010, 0.010), (0.465 * H, -0.010, 0.010)], (0.8, 0.8, 0.8), "cloth", 1, lift=0.004, thick=0.003, nx=3, ny=18, far=0.3)
     P.buttons([(0, y * H) for y in (0.76, 0.69, 0.62, 0.55, 0.49)], (0.12, 0.10, 0.10), 0.009)
     P.shoulder_bag((0.12, 0.10, 0.11), -1, (0.09, 0.17, 0.24))
-    P.hairdo("perm", (0.21, 0.165, 0.145), 81, grey=0.15)
+    P.hairdo("perm", (0.150, 0.122, 0.108), 81, grey=0.10)
     P.hairdo("bob", (0.30, 0.28, 0.27), 82, end=0.22, part=0.2, grey=0.5)
 
 

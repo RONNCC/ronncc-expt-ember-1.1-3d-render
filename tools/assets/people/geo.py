@@ -36,6 +36,12 @@ def normals(V, T):
     return unit(n)
 
 
+def border(T):
+    """Edges that only one triangle has."""
+    e, n = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0, return_counts=True)
+    return e[n == 1]
+
+
 def compact(V, T, *attrs):
     used = np.unique(T)
     m = np.full(len(V), -1)
@@ -291,10 +297,10 @@ def rounded_box(size, r=0.03, seg=3, puff=0.0):
     return V, outward(V, T)
 
 
-def drape(V, T, body, pin=None, slack=0.04, frames=28, stiff=6.0, bend=0.4, mass=0.25, quality=5, gap=0.004, damping=2.0):
+def drape(V, T, body, pin=None, slack=0.04, frames=28, stiff=6.0, bend=0.4, mass=0.25, quality=5, gap=0.004, damping=2.0, cut=None):
     """Let cloth hang: Blender's cloth simulation of a garment on a still body. slack: how much wider the cloth is than its
-    cut (that is what makes folds); pin: 0..1 per vertex, 1 stays where it is."""
-    key = hashlib.sha1(repr((V.tobytes(), T.tobytes(), np.asarray(body[0]).tobytes(), None if pin is None else np.round(pin, 1).tobytes(), slack, frames, stiff, bend, mass, quality, gap, damping)).encode()).hexdigest()
+    cut (that is what makes folds); pin: 0..1 per vertex, 1 stays where it is. cut: the same mesh at rest, when V is already bent."""
+    key = hashlib.sha1(repr((V.tobytes(), T.tobytes(), np.asarray(body[0]).tobytes(), None if pin is None else np.round(pin, 1).tobytes(), slack, frames, stiff, bend, mass, quality, gap, damping) + (() if cut is None else (np.asarray(cut).tobytes(),))).encode()).hexdigest()
     keep = os.path.join(tempfile.gettempdir(), "people-drape", key + ".npy")  # a simulation is the slow part: never run one twice
     if os.path.exists(keep):
         return np.load(keep)
@@ -319,6 +325,11 @@ def drape(V, T, body, pin=None, slack=0.04, frames=28, stiff=6.0, bend=0.4, mass
                 g.add([int(i) for i in np.nonzero(np.round(pin, 1) == lv)[0]], float(lv), "REPLACE")
         s.vertex_group_mass, s.pin_stiffness = "pin", 1.0
         s.vertex_group_shrink = "pin"
+    if cut is not None:
+        ob.shape_key_add(name="worn", from_mix=False)
+        rk = ob.shape_key_add(name="cut", from_mix=False)
+        rk.data.foreach_set("co", np.asarray(cut, float).ravel())
+        s.rest_shape_key = rk
     c.use_collision, c.distance_min, c.collision_quality, c.use_self_collision = True, gap, 3, False
     m.point_cache.frame_start, m.point_cache.frame_end = 1, frames
     for f in range(1, frames + 1):

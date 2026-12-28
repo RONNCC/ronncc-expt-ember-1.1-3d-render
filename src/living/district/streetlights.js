@@ -13,7 +13,7 @@ import { WALKING, SHRINK } from './walking.js';
 
 const SW = 0.15;              // sidewalk top, same as crossing.js
 const POLE_H = 5.05;          // globe centre height on a lamp pole (crossing.js)
-const HALO_R = WALKING ? 0.6 : 1.25;           // m, halo sprite half-size before distance fade
+const HALO_R = WALKING ? 2.3 : 1.25;           // m, halo sprite half-size before distance fade
 const POOL_RX = 3.2, POOL_RZ = 2.4; // m, ellipse light pool half-axes on the road
 
 // mulberry32: local so the breakup is seed-stable without a sim (same as far.js / harbour.js).
@@ -37,7 +37,7 @@ export function lampSites() {
 const POOL_STOPS = [[0, 1], [0.25, 0.55], [0.6, 0.12], [1, 0]]; // soft pool, unchanged
 // Halo: Gaussian core windowed by (1-r^2)^2, so alpha and its slope are both exactly 0 at the
 // quad edge: the linear ramp it replaces ended with a visible rim against the dark sky.
-const HALO_STOPS = Array.from({ length: 21 }, (_, i) => { const r = i / 20; return [r, Math.exp(-3.5 * r * r) * (1 - r * r) ** 2]; });
+const HALO_STOPS = Array.from({ length: 21 }, (_, i) => { const r = i / 20; return [r, Math.exp(-(WALKING ? 7 : 3.5) * r * r) * (1 - r * r) ** 2]; });
 
 function glowTex(THREE, stops) {
   if (typeof document === 'undefined') return null; // headless district build (record.mjs) needs no texture
@@ -81,7 +81,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const tex = glowTex(THREE, POOL_STOPS);
   const haloMat = new THREE.SpriteMaterial({
     name: 'lamp.halo', color: WALKING ? 0xffecd2 : 0xffd9a0, map: glowTex(THREE, HALO_STOPS), transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.34 : 0.35, fog: true,
+    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.27 : 0.35, fog: true,
   });
   const poolMat = new THREE.MeshBasicMaterial({
     name: 'lamp.pool', color: WALKING ? 0xffc48a : 0xffd9a0, map: tex, transparent: true, depthWrite: false,
@@ -90,19 +90,31 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const poolGeo = new THREE.PlaneGeometry(POOL_RX * 2, POOL_RZ * 2);
 
   // Halo sprites: camera-facing by construction (Sprite), one per lamp globe.
-  let halos = 0;
+  let halos = 0; const glows = []; // on foot: [place, half width, share of the light], all in one draw
   for (const [x, z] of sites) {
     const f = fadeAt(x, z);
     if (f < 0.02) continue;
+    if (WALKING) { glows.push([x, POLE_H, z, HALO_R * (0.6 + 0.4 * f), f]); halos++; continue; }
     const s = new THREE.Sprite(haloMat.clone());
     s.material.opacity = haloMat.opacity * f;
-    if (WALKING) { s.material.onBeforeCompile = (h) => { h.vertexShader = h.vertexShader.replace('position.xy - ( center - vec2( 0.5 ) )', `position.xy * ${SHRINK} - ( center - vec2( 0.5 ) )`); }; s.material.customProgramCacheKey = () => 'lamp.halo.walk'; }
     s.position.set(x, POLE_H, z);
     const r = HALO_R * (0.6 + 0.4 * f);
     s.scale.set(r * 2, r * 2, 1);
     s.name = 'lamp.halo';
     group.add(s);
     halos++;
+  }
+
+  if (glows.length) { // drawn just as three.js draws a sprite
+    const m = new THREE.MeshBasicMaterial({ name: 'lamp.halo', color: haloMat.color, map: haloMat.map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: haloMat.opacity, fog: true });
+    m.onBeforeCompile = (h) => {
+      h.vertexShader = h.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * instanceMatrix[3]; mvPosition.xy += position.xy * ${SHRINK} * instanceMatrix[0].x; vColor *= smoothstep(2.5, 13.0, length(mvPosition.xyz)); gl_Position = projectionMatrix * mvPosition; // close by it would fill half the view and end at the next roof`);
+      h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.a *= vColor.r;');
+    };
+    m.customProgramCacheKey = () => 'lamp.halo.walk';
+    const all = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, glows.length), at = new THREE.Matrix4(), c = new THREE.Color();
+    glows.forEach(([x, y, z, r, f], i) => { all.setMatrixAt(i, at.makeScale(r * 2, r * 2, r * 2).setPosition(x, y, z)); all.setColorAt(i, c.setRGB(f, f, f)); });
+    all.name = 'lamp.halo'; group.add(all);
   }
 
   // Light pools: additive ellipses flat on the road just above the asphalt, under each lamp.

@@ -24,6 +24,7 @@ os.environ["LEGACY_DIR"] = os.path.join(REPO, "sandbox", "blender")
 sys.path.insert(0, os.path.join(REPO, "sandbox", "living"))
 import blender_living as living  # noqa: E402
 import look  # noqa: E402
+import look_buildings as buildings  # noqa: E402
 import setup_scene  # noqa: E402
 
 EXPOSURE = {"harbour": 2.8, "crossing": 3.2, "map": 1.6, "tram": 2.2}  # per film camera, as stops on the scene's exposure
@@ -194,7 +195,7 @@ def lamps(scene, most=110):
     for _, watts, tint, s in todo[:most]:
         at, w = Vector(s["at"]), watts * rig["gain"]
         if s["kind"] == "globe":  # the wide roads are nearly black and swallow most of it
-            ob = L.add_light(scene, "lamp.street", "SPOT", w * (12 if at.y < -60 else 7 if at.y < -30 else 5), tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
+            ob = L.add_light(scene, "lamp.street", "SPOT", w * (20 if at.y < -60 else 11 if at.y < -30 else 7), tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
         elif s["kind"] == "panel":
             ob = L.add_light(scene, "lamp.shop", "AREA", w * 2, tint, L.facing(at + Vector(s["normal"]) * 0.4, tuple(s["normal"])), shape="RECTANGLE", size=float(max(s["size"][0], s["size"][1], 0.5)), size_y=float(max(s["size"][2], 0.4)))
         else:
@@ -222,6 +223,12 @@ def lamps(scene, most=110):
         ob = L.add_light(scene, "lamp.place", "POINT", 130 * min(max(area / 0.15, 0.6), 2.2), (1.0, 0.72, 0.42), Matrix.Translation((at.x, at.y, low - 0.12)), shadow_soft_size=0.12)
         ob.data.use_shadow = False  # it hangs inside its own shade or stands on its post
         ob.data.use_custom_distance, ob.data.cutoff_distance = True, 11.0
+        scene.collection.objects.unlink(ob)
+        col.objects.link(ob)
+    for x, z in ((1.95, 1.0), (3.85, 1.0), (5.75, 1.0), (2.2, 3.55), (4.75, 3.55), (7.35, 2.7), (7.35, 4.6)):  # the tea house: GLOBES in place-interiors-room.js, from ROOM's corner
+        ob = L.add_light(scene, "lamp.teahouse", "POINT", 20, (1.0, 0.68, 0.36), Matrix.Translation((43.3 + x, 18.1 - z, 2.22)), shadow_soft_size=0.13)
+        ob.data.use_shadow = False
+        ob.data.use_custom_distance, ob.data.cutoff_distance = True, 6.0
         scene.collection.objects.unlink(ob)
         col.objects.link(ob)
     n["bulbs"] = [min(len(bulbs), 90), len(bulbs)]
@@ -357,7 +364,8 @@ def screens(eye):
                     continue
                 sp.clip_start, sp.clip_end, sp.lens = 0.05, 6000, 35
                 sp.overlay.show_floor = sp.overlay.show_axis_x = sp.overlay.show_axis_y = sp.overlay.show_extras = sp.overlay.show_relationship_lines = False
-                sp.shading.type = "RENDERED" if scr.name == "Layout" else "SOLID"
+                sp.shading.type = "MATERIAL" if scr.name == "Layout" else "SOLID"  # not "RENDERED": Blender turns that into Solid whenever it opens a file
+                sp.shading.use_scene_lights = sp.shading.use_scene_world = True  # so it shows the night all the same
                 sp.shading.color_type = "TEXTURE"
                 r = sp.region_3d
                 r.view_perspective = "PERSP"
@@ -417,6 +425,137 @@ def wet_places():
         p.inputs["Specular IOR Level"].default_value = 0.5
         done.append(m.name)
     return done
+
+
+# How worn the things of a place are whose age is drawn by a shader in the page, and so stays behind there: object -> 0..1.
+WORN = {"lanes.stone": 0.9, "harbourfront.brick": 0.8, "above.roofs": 1.0, "district.roof": 0.9, "shop.wingkee.roof": 0.9, "lanes.matte": 0.7, "harbourfront.matte": 0.6, "mainroad.matte": 0.7,
+        "lanes.metal": 0.8, "harbourfront.metal": 0.7, "mainroad.metal": 0.8, "tramstreet.*.solid": 0.6, "shops.*.solid": 0.7, "street.marketStall.stallWood": 0.8, "interiors.*solid": 0.35, "harbourfront.junk.matte": 1.0, "harbourfront.sampans.*": 1.0}
+PLASTER = ["lanes.plaster", "harbourfront.plaster", "shop.wingkee.wkWall"]  # old render: paint lost, cracks, bare brick
+
+
+def worn(scene):
+    """Rain runs, soot, damp feet and chipped paint on walls and things that came out in one clean colour."""
+    paint, done = buildings.paint, {}
+    for ob in scene.objects:
+        if ob.type != "MESH" or not ob.material_slots:
+            continue
+        mat, k = ob.material_slots[0].material, next((v for q, v in WORN.items() if fnmatch.fnmatch(ob.name, q)), None)
+        old = any(fnmatch.fnmatch(ob.name, q) for q in PLASTER)
+        if (k is None and not old) or mat is None or mat.name in done or look.principled(mat) is None:
+            continue
+        base = look.principled(mat).inputs["Base Color"]
+        n = buildings.N(mat)
+        if base.is_linked:
+            own = base.links[0].from_socket
+        else:
+            rgb = n.new("ShaderNodeRGB")
+            rgb.outputs[0].default_value = base.default_value
+            own = rgb.outputs[0]
+        done[mat.name] = k or 1.0
+        if old:
+            buildings.paint = lambda _, own=own: own
+            buildings.wall(mat, "plaster")
+            continue
+        mid, blotch, runs = n.noise(3.4, 5.0, 0.65), n.noise(0.6, 4.0, 0.6), n.noise(1.0, 4.0, 0.6, n.at(6.0, 6.0, 0.4))
+        way = n.new("ShaderNodeSeparateXYZ")
+        n.put(way.inputs[0], n.geo.outputs["Normal"])
+        side = n.ramp(n.m("ABSOLUTE", way.outputs["Z"]), 0.35, 0.8, 1.0, 0.0)
+        col = n.gain(own, n.m("MULTIPLY", n.ramp(mid, 0.25, 0.75, 1 - 0.32 * k, 1 + 0.2 * k), n.ramp(blotch, 0.3, 0.7, 1 - 0.32 * k, 1 + 0.16 * k)))
+        chip = n.ramp(n.noise(7.0, 6.0, 0.7), 0.64, 0.655)
+        col = n.mix(n.m("MULTIPLY", chip, 0.5 * k), col, (0.075, 0.062, 0.05))
+        col = n.mix(n.m("MULTIPLY", side, n.ramp(runs, 0.48, 0.68, 0.0, 0.75 * k)), col, n.gain(col, 0.25))
+        foot = n.ramp(n.m("ADD", n.z()["Z"], n.m("MULTIPLY", mid, -0.5)), -0.2, 0.55, 0.65 * k, 0.0)
+        look.feed(mat, "Base Color", n.mix(foot, col, n.gain(col, 0.3)))
+        look.feed(mat, "Normal", n.bump(n.m("SUBTRACT", mid, chip), 0.3 * k, 0.008))
+    buildings.paint = paint
+    return done
+
+
+def ripples(scene):
+    """Small wind ripples on the harbour near the eye. The film sees the water from a lookout; from the quay it lay there like glass."""
+    ob = scene.objects.get("harbour.water")
+    m = ob.material_slots[0].material if ob and ob.material_slots else None
+    if m is None or look.principled(m) is None:
+        return False
+    n, p = buildings.N(m), look.principled(m)
+    old = p.inputs["Normal"].links[0].from_socket if p.inputs["Normal"].is_linked else None
+    clock = n.new("ShaderNodeValue", label="time")
+    for f in (0, 600):
+        clock.outputs[0].default_value = f / 30.0
+        clock.outputs[0].keyframe_insert("default_value", frame=f)
+    for fc in m.node_tree.animation_data.action.fcurves:
+        for k in fc.keyframe_points:
+            k.interpolation = "LINEAR"
+
+    def wave(sx, sy, turn, pace, detail):
+        t = n.new("ShaderNodeVectorRotate", rotation_type="Z_AXIS")
+        n.put(t.inputs["Vector"], n.P)
+        t.inputs["Angle"].default_value = turn
+        x = n.new("ShaderNodeTexNoise", noise_dimensions="4D")
+        n.put(x.inputs["Vector"], n.at(sx, sy, 0.0, t.outputs[0]))
+        n.put(x.inputs["W"], n.m("MULTIPLY", clock.outputs[0], pace))
+        x.inputs["Scale"].default_value, x.inputs["Detail"].default_value, x.inputs["Distortion"].default_value = 1.0, detail, 0.6
+        return x.outputs["Fac"]
+    height = n.m("ADD", n.m("MULTIPLY", wave(0.55, 1.5, 0.3, 0.5, 2.0), 1.0), n.m("MULTIPLY", wave(2.2, 5.0, -0.5, 0.9, 2.0), 0.28))
+    eye = n.new("ShaderNodeCameraData")
+    gust = n.ramp(n.noise(0.05, 2.0), 0.35, 0.65, 0.55, 1.0)
+    b = n.new("ShaderNodeBump")
+    b.inputs["Distance"].default_value = 0.16
+    n.put(b.inputs["Strength"], n.m("MULTIPLY", gust, n.ramp(eye.outputs["View Distance"], 25.0, 140.0, 1.0, 0.0)))
+    n.put(b.inputs["Height"], height)
+    if old:
+        n.put(b.inputs["Normal"], old)
+    look.feed(m, "Normal", b.outputs["Normal"])
+    return True
+
+
+def bark(scene):
+    """The banyan: ribs that run up its trunk and down its hanging roots, brown in the hollows, wet on the ribs. Its planter stays."""
+    ob = scene.objects.get("tramstreet.banyan.solid")
+    if ob is None or look.principled(ob.material_slots[0].material) is None:
+        return False
+    m = ob.material_slots[0].material.copy()
+    m.name = "banyan.bark"
+    ob.data.materials[0] = m
+    p, nt = look.principled(m), m.node_tree
+
+    def node(kind, *args, **props):
+        x = nt.nodes.new(kind)
+        for k, v in props.items():
+            setattr(x, k, v)
+        for i, v in enumerate(args):
+            if v is not None:
+                nt.links.new(v, x.inputs[i]) if hasattr(v, "is_output") else setattr(x.inputs[i], "default_value", v)
+        return x
+
+    def noise(scale, detail, along, bend):
+        x = node("ShaderNodeTexNoise", node("ShaderNodeVectorMath", at, (1.0, 1.0, along), operation="MULTIPLY").outputs[0])
+        x.inputs["Scale"].default_value, x.inputs["Detail"].default_value, x.inputs["Distortion"].default_value = scale, detail, bend
+        return x.outputs[0]
+
+    def span(v, a, b, c, d):
+        return node("ShaderNodeMapRange", v, a, b, c, d, interpolation_type="SMOOTHSTEP").outputs[0]
+    at = node("ShaderNodeNewGeometry").outputs["Position"]
+    tree = span(node("ShaderNodeSeparateXYZ", at).outputs["Z"], 0.58, 0.8, 0.0, 1.0)
+    rib = span(noise(8.0, 5.0, 0.09, 0.5), 0.36, 0.64, 0.0, 1.0)
+    grain = noise(34.0, 3.0, 0.22, 0.0)
+    tone = node("ShaderNodeVectorMath", (0.95, 0.67, 0.43), span(rib, 0.0, 1.0, 0.5, 1.9), operation="SCALE")
+    nt.links.new(span(rib, 0.0, 1.0, 0.5, 1.9), tone.inputs["Scale"])
+    src = p.inputs["Base Color"].links[0].from_socket if p.inputs["Base Color"].is_linked else None
+    if src is None:
+        return False
+    whole = node("ShaderNodeMix", tree, data_type="VECTOR")
+    whole.inputs[4].default_value = (1, 1, 1)
+    nt.links.new(tone.outputs[0], whole.inputs[5])
+    nt.links.new(node("ShaderNodeVectorMath", src, whole.outputs[1], operation="MULTIPLY").outputs[0], p.inputs["Base Color"])
+    height = node("ShaderNodeMath", grain, 0.25, rib, operation="MULTIPLY_ADD").outputs[0]
+    bump = node("ShaderNodeBump")
+    bump.inputs["Distance"].default_value = 0.05
+    nt.links.new(node("ShaderNodeMath", tree, 0.9, operation="MULTIPLY").outputs[0], bump.inputs["Strength"])
+    nt.links.new(height, bump.inputs["Height"])
+    nt.links.new(bump.outputs[0], p.inputs["Normal"])
+    nt.links.new(span(rib, 0.4, 1.0, 0.85, 0.45), p.inputs["Roughness"])
+    return True
 
 
 def lighter():
@@ -517,7 +656,8 @@ def main():
     os.environ["EMBER_LOOK_SKIP"] = "look_lights"  # that part ranks the lamps by what one camera sees
     rep["look"] = look.apply(cfg, scene)
     living.umbrella_glow()
-    rep["wetPlaces"] = wet_places()
+    rep["worn"] = worn(scene)
+    rep["wetPlaces"], rep["bark"], rep["ripples"] = wet_places(), bark(scene), ripples(scene)
     rep["lamps"] = lamps(scene)
     rep["warmLamps"] = living.warm_lamps(cfg, scene)
     follow_view()
@@ -526,7 +666,11 @@ def main():
     rep["collections"] = tidy(scene)
     back = scene.camera, scene.frame_current
     scene.camera = bpy.data.objects["Film: tram"]
-    rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592]}, scene)  # after tidy: her lamps go by her collection
+    with open(CAMS) as f:
+        tram = next(c for c in json.load(f) if c["name"] == "tram")  # she drifts with the camera during her shot only
+    shot = {"frame0": tram["frame0"], "frame1": tram["frame0"] + len(tram["frames"]) - 1}
+    rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592], **shot}, scene)  # after tidy: her lamps go by her collection
+    scene.cycles.use_light_tree = True  # sim_rider.py turns it off for the film's few lamps; with the world's 190 the light would come out noisy and washed out
     scene.camera = back[0]
     scene.frame_set(back[1])
     rep["lighter"] = lighter()

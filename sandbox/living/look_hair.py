@@ -1,5 +1,8 @@
 """Real strands for the people nearest the camera, film only.
 
+Closer than SCALP metres the hair grows from the scalp (look_hair_scalp.py) and this file only chooses the people and lights
+the strands. What follows describes the older and cheaper way, along the cards, for anybody farther (EMBER_HAIR_SCALP=0: all).
+
 The browser draws hair as layered cards (tools/assets/people/hair.py). Here every card becomes some tens of strands of a
 Blender hair-curves object: they run along the card from root to tip, are spread across it and off it, gather into locks
 that close towards the tip (more in the rain), and a few fly away. The cards themselves are taken out of the mesh; the
@@ -17,7 +20,8 @@ from bpy.app.handlers import persistent
 from mathutils import Matrix, Vector
 
 NEAR = float(os.environ.get("EMBER_HAIR_NEAR", 7.5))   # metres: people who come closer than this get strands
-BUDGET = int(os.environ.get("EMBER_HAIR_STRANDS", 90000))  # strands in the whole picture
+BUDGET = int(os.environ.get("EMBER_HAIR_STRANDS", 160000))  # strands in the whole picture
+SCALP = float(os.environ.get("EMBER_HAIR_SCALP", 7.5))      # metres: closer than this the hair grows from the scalp (look_hair_scalp.py)
 AO = float(os.environ.get("EMBER_HAIR_AO", 0.35))
 _heads = []
 
@@ -282,9 +286,9 @@ def round_normals():
                 p.inputs[1].default_value *= AO
 
 
-def material(people, wet):
+def material(people, wet, scalp=False):
     """Principled Hair BSDF, plus the scene's own sky light (Ember3dHemi), which is an emission and would miss it otherwise."""
-    name = "hair_strands" + ("_wet" if wet else "")
+    name = "hair_strands" + ("_scalp" if scalp else "") + ("_wet" if wet else "")
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -311,6 +315,13 @@ def material(people, wet):
     hair.model, hair.parametrization = "CHIANG", "MELANIN"
     link(attr("melanin").outputs["Fac"], hair.inputs["Melanin"])
     link(attr("red").outputs["Fac"], hair.inputs["Melanin Redness"])
+    if scalp:  # by colour: grey hair is not blond hair. Darker towards the root, where the light does not get in
+        hair.parametrization = "COLOR"
+        deep = N("ShaderNodeVectorMath")
+        deep.operation = "SCALE"
+        link(attr("tone").outputs["Vector"], deep.inputs[0])
+        link(math_("MULTIPLY_ADD", math_("POWER", attr("along").outputs["Fac"], 0.6), 0.75, 0.30), deep.inputs["Scale"])
+        link(deep.outputs[0], hair.inputs["Color"])
     odd, lock, along = attr("odd").outputs["Fac"], attr("lock").outputs["Fac"], attr("along").outputs["Fac"]
     link(odd, hair.inputs["Random"])
     rough = 0.20 if wet else 0.34
@@ -340,7 +351,21 @@ def material(people, wet):
         return x.outputs[out]
     k = math_("MULTIPLY", math_("MULTIPLY_ADD", odd, 0.8, 0.6), math_("MULTIPLY_ADD", lock, 1.0, 0.5))
     k = math_("MULTIPLY", k, math_("MULTIPLY_ADD", math_("POWER", along, 0.7), 0.60, 0.45))
-    body = vec("SCALE", attr("tone").outputs["Vector"], math_("MULTIPLY", k, 2.6))
+    crown = None
+    if scalp:  # the sky reaches the crown and leaves the nape and the underside in shade
+        up = N("ShaderNodeSeparateXYZ")
+        link(attr("out").outputs["Vector"], up.inputs[0])
+        crown = N("ShaderNodeMapRange")
+        crown.interpolation_type = "SMOOTHSTEP"
+        link(up.outputs[2], crown.inputs[0])
+        for i, v in enumerate((-0.45, 0.75, 0.30, 1.55)):
+            crown.inputs[i + 1].default_value = v
+        crown = crown.outputs[0]
+        k = math_("MULTIPLY", k, crown)
+    tone = attr("tone").outputs["Vector"]
+    if scalp:  # the sky is blue-green, wet hair under street lamps is not
+        tone = vec("MULTIPLY", tone, (1.16, 0.95, 0.86))
+    body = vec("SCALE", tone, math_("MULTIPLY", k, 3.2 if scalp else 2.6))
     # the glancing half of the same sky light (Kajiya and Kay): a cool band where the strand lies across the half vector
     geo = N("ShaderNodeNewGeometry")
     sheen = None
@@ -352,7 +377,9 @@ def material(people, wet):
         one = math_("MULTIPLY", math_("MULTIPLY", one, amount), math_("MULTIPLY_ADD", odd, 1.2, 0.4))
         sheen = one if sheen is None else math_("ADD", sheen, one)
     sheen = math_("MULTIPLY", sheen, math_("MULTIPLY_ADD", lock, 1.3, 0.35))
-    link(vec("ADD", body, vec("SCALE", (0.66, 0.92, 1.12), sheen)), g.inputs["Base Color"])
+    if crown:
+        sheen = math_("MULTIPLY", sheen, crown)
+    link(vec("ADD", body, vec("SCALE", (0.92, 0.88, 0.84) if scalp else (0.66, 0.92, 1.12), sheen)), g.inputs["Base Color"])
     if "Metallic" in g.inputs:
         g.inputs["Metallic"].default_value = 0
     add = N("ShaderNodeAddShader")
@@ -419,15 +446,22 @@ def apply(scene, frames, people=None):
         return None
     mats, rep = {}, {}
     share = min(1.0, 5.0 / len(near))
+    many = {o: float(np.clip(58000 / max(d, 1.0), 9000, 46000)) for o, d in near.items() if d < SCALP}
+    fit = min(1.0, 0.95 * BUDGET / max(sum(many.values()), 1))  # everybody near gets hair of the same kind: thinner, not nobody
     for i, (ob, d) in enumerate(sorted(near.items(), key=lambda x: x[1])):
         wet = not dry(ob)
-        dens = float(np.clip(190 / max(d, 1.0) ** 0.75, 30, 130)) * max(share, 0.4)
-        h = Head(ob, d, 11 + i, dens, wet)
+        if d < SCALP:
+            import look_hair_scalp
+            h = look_hair_scalp.Head(ob, d, 11 + i, int(many[ob] * fit), wet)
+        else:
+            dens = float(np.clip(190 / max(d, 1.0) ** 0.75, 30, 130)) * max(share, 0.4)
+            h = Head(ob, d, 11 + i, dens, wet)
         if not h.n:
             continue
-        if wet not in mats:
-            mats[wet] = material(people, wet)
-        h.cu.materials.append(mats[wet])
+        key = (wet, d < SCALP)
+        if key not in mats:
+            mats[key] = material(people, *key)
+        h.cu.materials.append(mats[key])
         _heads.append(h)
         rep[ob.name] = [round(d, 1), h.n, "wet" if wet else "dry"]
         if sum(x.n for x in _heads) > BUDGET:

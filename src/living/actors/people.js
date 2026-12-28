@@ -54,6 +54,7 @@ async function readPeople(url) {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
     g.setIndex(new THREE.BufferAttribute(Uint16Array.from(o.geometry.index.array), 1));
     g.userData.base = read(a.color, 3, (y) => (y <= 0.04045 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4)); // stored as sRGB bytes
+    if (WALKING && a.color.itemSize > 3) { g.userData.crease = new Float32Array(n); for (let i = 0; i < n; i++) g.userData.crease[i] = a.color.getW(i); } // how deep in a fold (build_people.py)
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.6);
     geo[o.name] = g;
   });
@@ -101,6 +102,7 @@ function shape(pack, look, hair, face) {
   let off = 0; const ix = []; for (const a of parts) { for (const i of a.index.array) ix.push(i + off); off += a.attributes.position.count; }
   g.setIndex(new THREE.BufferAttribute(Uint16Array.from(ix), 1));
   g.userData.base = join((a) => a.userData.base, 3);
+  if (WALKING && parts[1]?.userData.crease) g.userData.edge = join((a) => a.userData.crease ?? new Float32Array(a.attributes.position.count).fill(1), 1); // a haircut: how near its edge
   g.boundingSphere = parts[0].boundingSphere;
   if (face > 0 && parts.every((a) => a.userData.faces[face - 1])) { // move the head to the other face and turn its normals by as much as the surface turned
     const d = join((a) => a.userData.faces[face - 1], 3), P = g.attributes.position.array, M = g.attributes.normal.array, q = new THREE.BufferGeometry();
@@ -122,7 +124,7 @@ function shape(pack, look, hair, face) {
 function clothOf(pack, name, src) {
   const body = pack.geo[name].userData.clothed ??= dressGeometry(pack, name, pack.looks[name.replace(/_(near|far)$/, '')]), n = src.attributes.position.count;
   if (body.count === n) return body;
-  const a = new Uint8Array(4 * n); a.set(body.array); for (let i = body.count; i < n; i++) a[4 * i] = 215;
+  const a = new Uint8Array(4 * n); a.set(body.array); for (let i = body.count; i < n; i++) { a[4 * i] = 215; if (src.userData.edge) a[4 * i + 1] = Math.round(255 * (1 - src.userData.edge[i])); } // the edge ends in single locks
   return new THREE.BufferAttribute(a, 4, true);
 }
 
@@ -223,7 +225,7 @@ function curl(p, sd, a, b, th) { // fingers close about the thumb axis
   p.R[p.I[`curlA${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, a));
   p.R[p.I[`curlB${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, a + b));
   p.R[p.I[`thumb${sd}`]].copy(H).multiply(q2.setFromAxisAngle(ax, th));
-  if (WALKING && a < 1) thumbIn(p.R[p.I[`thumb${sd}`]], h, 0.62);
+  if (a < 1) thumbIn(p.R[p.I[`thumb${sd}`]], h, 0.62);
 }
 // An open hand at ease: the thumb lies along the fingers instead of standing off like a claw.
 export const thumbIn = (R, h, a) => R.multiply(q2.setFromAxisAngle(v3.copy(h.t).cross(h.f).normalize(), a));
@@ -236,7 +238,7 @@ export function grip(p, sd, point, up, fwd, pole) {
   const wrist = new THREE.Vector3().copy(point).addScaledVector(f, -(h.len + 0.004)).addScaledVector(pl, -0.030 * p.k);
   p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, wrist, pole);
   p.R[p.I[`hand${sd}`]].setFromRotationMatrix(m1);
-  curl(p, sd, 1.25, 1.55, 0.75);
+  curl(p, sd, 1.24, 1.05, 0.55); thumbIn(p.R[p.I[`thumb${sd}`]], p.hand[sd], 0.75);
 }
 
 const FOOT = { S: 0.61, LEAD: 0.245 };
@@ -269,6 +271,8 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
   const { seed, k, I, R } = p, g = p.gait ??= {
     off: hash(seed, 1), sway: 0.8 + 0.5 * hash(seed, 2), arm: 0.7 + 0.6 * hash(seed, 3), asym: (hash(seed, 4) - 0.5) * 0.3, lean: 0.015 + 0.05 * hash(seed, 5),
     out: 0.05 + 0.14 * hash(seed, 6), width: 0.36 + 0.20 * hash(seed, 7), stand: 0.55 + 0.25 * hash(seed, 20), hip: hash(seed, 8) < 0.5 ? 1 : -1, nod: 0.03 + 0.12 * hash(seed, 9),
+    tilt: 0.20 * (hash(seed, 21) - 0.5), slump: 0.07 * hash(seed, 31), roll: 0.07 * (hash(seed, 32) - 0.5), // head to one side, round back, one shoulder lower
+    el: [0.42 * hash(seed, 33) ** 1.4, 0.42 * hash(seed, 34) ** 1.4], hang: [0.20 * hash(seed, 35) - 0.08, 0.20 * hash(seed, 36) - 0.08], // how much each arm stays bent; how far ahead it hangs
   };
   p.reset();
   const w = 1 - exp(-((speed / 0.32) ** 2)), idle = 1 - w; // 0 standing .. 1 walking
@@ -325,15 +329,15 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
   p.world('skirtB', hemB, yawP, rollP * 0.5);
   // trunk: counter-turn, slight lean, head level and mostly still
   const yawC = 0.09 * cos(a) * w * g.arm, old = p.look === 'elder' ? 1 : 0;
-  p.world('spine', g.lean * w + 0.01 + 0.10 * old, yawP * 0.35 + yawC * 0.3, rollP * 0.2 - 0.05 * ws * idle);
-  p.world('chest', g.lean * 1.5 * w + 0.17 * old - 0.012 * breathe, yawC, -0.022 * sin(a) * w - 0.075 * ws * idle);
+  p.world('spine', g.lean * w + 0.01 + 0.10 * old + g.slump * 0.4, yawP * 0.35 + yawC * 0.3, rollP * 0.2 - 0.05 * ws * idle + g.roll * 0.4);
+  p.world('chest', g.lean * 1.5 * w + 0.17 * old + g.slump - 0.012 * breathe, yawC, -0.022 * sin(a) * w - 0.075 * ws * idle + g.roll);
   // under an umbrella the head is up; in the open rain it goes down and in. Now and then a look to the side, a pure function of t
   const nod = g.nod * 0.6 + (hold ? -0.03 : 0.10 * w + 0.03);
   const look = w * (0.42 * (hash(seed, 26) - 0.5) + 0.40 * sin(t * 0.43 + seed * 31) * smooth(0.35, 0.9, sin(t * 0.27 + seed * 17)));
   const wet = WALKING ? (hold ? 0.05 : 0.17) : 0; // on foot, in the rain: heads down, more so without an umbrella
-  if (wet) p.world('chest', g.lean * 1.5 * w + 0.17 * old - 0.012 * breathe + wet * 0.45, yawC, -0.022 * sin(a) * w - 0.075 * ws * idle);
-  p.world('neck', wet * 0.9 + nod * 0.5 + 0.10 + 0.12 * old, yawC * 0.4 + glance * 0.4 * idle, -0.02 * ws * idle);
-  p.world('head', wet * (1.35 - 0.6 * idle * smooth(0.1, 0.6, sin(it * 0.19 + 2))) + nod + 0.012 * cos(2 * a) * w, glance * idle + (hash(seed, 12) - 0.5) * 0.3 * w + look, 0.03 * ws * idle + 0.05 * (hash(seed, 21) - 0.5));
+  if (wet) p.world('chest', g.lean * 1.5 * w + 0.17 * old + g.slump - 0.012 * breathe + wet * 0.45, yawC, -0.022 * sin(a) * w - 0.075 * ws * idle + g.roll);
+  p.world('neck', wet * 0.9 + nod * 0.5 + 0.10 + 0.12 * old, yawC * 0.4 + glance * 0.4 * idle, -0.02 * ws * idle + g.tilt * 0.4);
+  p.world('head', wet * (1.35 - 0.6 * idle * smooth(0.1, 0.6, sin(it * 0.19 + 2))) + nod + 0.012 * cos(2 * a) * w, glance * idle + (hash(seed, 12) - 0.5) * 0.3 * w + look, 0.03 * ws * idle + g.tilt);
   const free = (s) => { // what the hand without the umbrella does: strap, pocket or just swinging
     const act = hash(seed, 22 + (s > 0 ? 1 : 0)), bag = BAG[p.look];
     if (PACK[p.look] && act < 0.42) return 'strap';
@@ -342,14 +346,14 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
   };
   for (const [s, sd] of fs) {
     p.follow(`clav${sd}`);
-    if (hold === s) continue;
+    if (hold === s) { p.R[I[`clav${sd}`]].multiply(q2.setFromAxisAngle(v1.set(0, 0, 1), s * (0.05 + 0.08 * hash(seed, 37)))); continue; } // the shoulder under the umbrella rides up
     const act = free(s);
     if (act === 'pocket') {
       const c = p.joint('spine', new THREE.Vector3()).sub(p.rest.spine), kx = p.rest[`thigh${sd}`].x;
-      tgt.set(kx * 1.22 + s * 0.012, 0.548 * p.height, 0.050 * k).add(c);
+      tgt.set(kx * 1.22 + s * 0.012, 0.548 * p.height, 0.030 * k).add(c);
       p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, tgt, pole.set(s * 0.75, 0.1, -1));
-      p.aim(`hand${sd}`, `curlA${sd}`, v1.set(-s * 0.12, -1, 0.22));
-      curl(p, sd, 0.2, 0.3, 0.1);
+      p.aim(`hand${sd}`, `curlA${sd}`, v1.set(-s * 0.05, -1, 0.06));
+      curl(p, sd, 0.08, 0.16, 0.0);
       continue;
     }
     if (act) { // round the strap in front of the shoulder
@@ -359,16 +363,15 @@ export function poseWalk(p, { phase = 0, speed = 0, t = 0, hold = 0, rise = null
       continue;
     }
     const sw = -s * cos(a + 0.12) * 0.40 * g.arm * (1 + s * g.asym) * w * spd * (load === s ? 0.35 : 1); // opposite the leg of the same side
-    const abd = (0.105 + 0.04 * hash(seed, 13)) + (p.look === 'raincoat' || p.look === 'hoodie' ? 0.07 : 0), fwd = sw + 0.03, el = 0.21 + 0.07 * idle + 0.42 * max(0, sw) + 0.10 * w;
+    const abd = (0.105 + 0.04 * hash(seed, 13)) + (p.look === 'raincoat' || p.look === 'hoodie' ? 0.07 : 0), side = s > 0 ? 1 : 0, fwd = sw + 0.03 + g.hang[side], el = 0.21 + 0.07 * idle + g.el[side] + 0.42 * max(0, sw) + 0.10 * w;
     p.aim(`uarm${sd}`, `farm${sd}`, v1.set(s * abd, -cos(fwd), sin(fwd)));
     p.aim(`farm${sd}`, `hand${sd}`, v1.set(s * (abd * 0.35 - 0.05), -cos(fwd + el), sin(fwd + el)));
     R[I[`hand${sd}`]].copy(R[I[`farm${sd}`]]).premultiply(q2.setFromAxisAngle(X, -0.08));
-    if (WALKING) { // the palm turns to the thigh, the thumb ahead; forearm and hand share the turn
+    { // the palm turns to the thigh, the thumb ahead; forearm and hand share the turn
       const h = p.hand[sd], H = R[I[`hand${sd}`]], f = v1.copy(h.f).applyQuaternion(H), th = v2.copy(h.t).applyQuaternion(H), to = v3.set(-s * 0.25, 0, 1); to.addScaledVector(f, -to.dot(f)).normalize();
       const tw = clamp(atan2(v4.crossVectors(th, to).dot(f), th.dot(to)), -1.5, 1.5) * 0.85; q2.setFromAxisAngle(f, tw * 0.45); R[I[`farm${sd}`]].premultiply(q2); H.premultiply(q2.setFromAxisAngle(f, tw));
-      curl(p, sd, 0.04 + 0.16 * hash(seed, 14 + s), 0.24, 0.04); continue;
+      curl(p, sd, 0.16 + 0.32 * hash(seed, 14 + s), 0.38 + 0.30 * hash(seed, 28 + s), 0.10);
     }
-    curl(p, sd, 0.20 + 0.22 * hash(seed, 14 + s), 0.32 + 0.2 * hash(seed, 28 + s), 0.12);
   }
   const um = p.umbrella ??= { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
   if (hold) {
