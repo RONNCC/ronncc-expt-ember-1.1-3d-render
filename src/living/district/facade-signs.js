@@ -191,5 +191,6 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
   const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i, big) => (HANG[i][2] ? (big ? 1.7 : 0.95) : big ? 2.7 : 1.15);
   // the street on a pane between a and b (u, d), from y0 to y1
   function pane(a, b, y0, y1, k = 0.16) { const s = hash(a[0], y0) * 0.24, t = Math.min(0.26, Math.abs(b[0] - a[0]) * 0.12 + 0.05), U = 0.505 + s, V = [0.02 + (y0 - 0.16) / 3, 0.02 + (y1 - 0.16) / 3]; quad(M.wash, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [k, k, k], { uv: [[U, V[0]], [U + t, V[0]], [U + t, V[1]], [U, V[1]]] }); }
-  return { board, blade, under, flank, order, bigAt, bladeUV, bladeTone, card, halo, pane, hash, lamps, uvs };
+  const crowds = (u) => { const { x, z, nx, nz } = W.getFrame(); return !!bigNear(x + u * nz, z - u * nx, nx, 3.6); };
+  return { crowds, board, blade, under, flank, order, bigAt, bladeUV, bladeTone, card, halo, pane, hash, lamps, uvs };
 }

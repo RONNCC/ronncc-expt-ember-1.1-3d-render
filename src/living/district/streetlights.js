@@ -108,7 +108,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   if (glows.length) { // drawn just as three.js draws a sprite
     const m = new THREE.MeshBasicMaterial({ name: 'lamp.halo', color: haloMat.color, map: haloMat.map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: haloMat.opacity, fog: true });
     m.onBeforeCompile = (h) => {
-      h.vertexShader = h.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * instanceMatrix[3]; mvPosition.xy += position.xy * ${SHRINK} * instanceMatrix[0].x; gl_Position = projectionMatrix * mvPosition;`);
+      h.vertexShader = h.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * instanceMatrix[3]; mvPosition.xy += position.xy * ${SHRINK} * instanceMatrix[0].x; vColor *= smoothstep(2.5, 13.0, length(mvPosition.xyz)); gl_Position = projectionMatrix * mvPosition; // close by it would fill half the view and end at the next roof`);
       h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.a *= vColor.r;');
     };
     m.customProgramCacheKey = () => 'lamp.halo.walk';

@@ -23,7 +23,7 @@ const WET = {
 // How far the surface tilts across the line of sight and along it (as variances, twice), on the ground and in a puddle; how strong
 // the streak on the ground is; how far the grain's own relief (the normal map) tilts it; and the slope of the ripples.
 // chop: how much more a ripple leaning towards the light shows than one leaning away (in units of their usual slope).
-const STREAK = { across: [0.0034, 0.0010], along: [0.030, 0.0070], dry: 0.40, grain: 0.34, chop: [0.42, 0.24] }, SLOPE = WALKING ? [0.022, 0.011] : WET.slope;
+const STREAK = { across: [0.0034, 0.0010], along: [0.030, 0.0070], dry: 0.40, grain: 0.34, chop: [0.58, 0.32] }, SLOPE = WALKING ? [0.022, 0.011] : WET.slope;
 const LAYER2 = [0.8, 0.6, 0.2]; // cos, sin, scale of the second ripple layer: waves of 0.3 to 1 m that chop the far images
 
 // Slopes of a tile of small ripples from all sides (x, z per texel), rms length 1.
