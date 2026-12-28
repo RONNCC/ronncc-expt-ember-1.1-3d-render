@@ -620,19 +620,20 @@ def road_grain():
             tear(mat, N, pos)
 
 
-STRIPES = 26.56, 1.2, 0.38, (9.8, 18.2)  # the big zebra (crossing.js): z of the first stripe, from stripe to stripe, half its width; from x to x
+STRIPES = 26.56, 1.2, 0.38, (9.8, 18.55)  # the big zebra (crossing.js): z of the first stripe, from stripe to stripe, half its width; from x to x
 RUBBER, STONE = (0.36, 0.38, 0.38), (1.35, 1.33, 1.3)
 BROWN, TEAL = (1.4, 1.0, 0.86), (0.72, 1.06, 1.06)
 
 
 def tear(mat, N, pos):
-    """The stripes of the zebra have lost their edges: chips of a few centimetres are gone, and the road shows."""
+    """The stripes of the zebra have lost their edges in places: here and there a bite is gone and the road shows, between them the line is clean."""
     x, z = N.axis(pos, 0), N.m("MULTIPLY", N.axis(pos, 1), -1.0)
     z0, period, half, (x0, x1) = STRIPES
     v = N.m("ABSOLUTE", N.m("SUBTRACT", N.m("FLOORED_MODULO", N.m("SUBTRACT", z, z0 - period / 2), period), period / 2))
     end = N.m("MINIMUM", N.m("SUBTRACT", x, x0), N.m("SUBTRACT", x1, x))
     inside = N.m("MINIMUM", N.m("SUBTRACT", half, v), end)  # metres in from the edge
-    gone = N.m("ADD", N.m("MULTIPLY", N.ramp(N.noise(pos, 11.0, 4.0), 0.38, 0.68, 0.0, 1.0), 0.038), N.m("MULTIPLY", N.ramp(N.noise(pos, 45.0, 2.0), 0.4, 0.65, 0.0, 1.0), 0.016))
+    bite = N.m("MULTIPLY", N.ramp(N.noise(pos, 5.5, 3.0), 0.52, 0.68), N.ramp(N.noise(pos, 1.1, 2.0), 0.42, 0.6))
+    gone = N.m("ADD", N.m("MULTIPLY", bite, 0.13), N.m("MULTIPLY", N.ramp(N.noise(pos, 38.0, 3.0), 0.4, 0.68), 0.014))
     here = N.m("GREATER_THAN", end, -0.05)  # another zebra lies elsewhere
     keep = N.m("MAXIMUM", N.ramp(N.m("SUBTRACT", inside, gone), 0.0, 0.006, 0.0, 1.0), N.m("SUBTRACT", 1.0, here))
     out = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeOutputMaterial" and n.is_active_output)
