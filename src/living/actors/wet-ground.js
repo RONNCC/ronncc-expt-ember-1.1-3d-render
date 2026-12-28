@@ -98,7 +98,7 @@ float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.
 float gloss(vec2 p) { return smoothstep(${WET.gloss[0]}, ${WET.gloss[1]}, texture2D(uLow, p.yx / ${WET.gloss[2]} + 0.31).r); }
 float blurred(vec3 toEye) { float f = dot(toEye, toEye) * uPix / max(toEye.y, 0.05 * length(toEye)) / 0.022; return f * f; } // a pixel on the road against the short waves
 vec2 rippleAt(vec2 p) {${WALKING ? ' if (uRipples < 0.5) return vec2(0.0);' : ''}
-  float f = blurred(cameraPosition - vec3(p.x, 0.0, p.y));
+  float f = blurred(cameraPosition - vec3(p.x, 0.0, p.y));${WALKING ? ' if (f > 80.0) return vec2(0.0); // far off the waves are finer than a point: nothing left to read' : ''}
   vec2 a = texture2D(uRipple, (p - uTime * vec2(${WET.drift})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
   vec2 q = vec2(${LAYER2[0]} * p.x + ${LAYER2[1]} * p.y, ${LAYER2[0]} * p.y - ${LAYER2[1]} * p.x);
   vec2 b = texture2D(uRipple, (q * ${LAYER2[2]} - uTime * vec2(${WET.drift[1]}, ${WET.drift[0]})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
@@ -111,9 +111,9 @@ vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
   s += extra;
   for (int i = 0; i < ${WET.discs}; i++) {${WALKING ? ' if (float(i) >= uDiscs) break;' : ''}
     vec3 l = uDisc[i].xyz - w; float d2 = dot(l, l), d = sqrt(d2); l /= d;
-    vec3 h = l + v; float r = uDisc[i].w / (d * h.y), k = s2 + 0.5 * r * r, ch = h.y / length(h); vec2 q = h.xz / h.y - s, t = (uBar[i] - l.xz * dot(l.xz, uBar[i])) / (d * h.y); float t2 = dot(t, t) + 1e-9;
+${WALKING ? '    if (dot(uFace[i], l) >= 0.0) continue; // it shines the other way\n' : ''}    vec3 h = l + v; float r = uDisc[i].w / (d * h.y), k = s2 + 0.5 * r * r, ch = h.y / length(h); vec2 q = h.xz / h.y - s, t = (uBar[i] - l.xz * dot(l.xz, uBar[i])) / (d * h.y); float t2 = dot(t, t) + 1e-9;
     q -= t * clamp(dot(q, t) / t2, -1.0, 1.0); // nearest point of the bar
-    float F = 0.02 + 0.98 * pow(1.0 - dot(v, h) / length(h), 5.0);
+${WALKING ? '    if (dot(q, q) > 14.0 * k) continue; // nothing of it here\n' : ''}    float F = 0.02 + 0.98 * pow(1.0 - dot(v, h) / length(h), 5.0);
     c += uGlow[i] * (max(0.0, -dot(uFace[i], l)) / d2 * F * exp(-dot(q, q) / k) / ((${(4 * Math.PI).toFixed(4)} * k + ${(8 * Math.sqrt(Math.PI)).toFixed(4)} * sqrt(k * t2)) * ch * ch * ch * ch * max(v.y, 0.05)));
   }
   return (0.25 + 0.75 * g) * min(c, vec3(4.0));

@@ -16,6 +16,7 @@ import { waveHeight } from './harbour.js';
 import { MOORED } from './harbour-water-walk.js';
 import { signText } from './crossing.js';
 import { WALKING, SHADED, SHRINK, GLARE, glowBlend, onQuayShop } from './walking.js';
+import { signScale } from '../quality.js';
 import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
 import { COAT, coatFace, coatMaps, coatOf, lampSide, shadeGrid, wearCoat } from './place-coats.js';
@@ -350,7 +351,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   region('poster0', 150, 210, (c, w, h) => { c.fillStyle = '#d8c39a'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f5a5e'; c.fillRect(10, 10, w - 20, 120); c.fillStyle = '#e8d9ae'; c.beginPath(); c.arc(100, 50, 20, 0, 6.3); c.fill(); c.fillStyle = '#7a1f16'; c.beginPath(); c.moveTo(24, 104); c.lineTo(128, 104); c.lineTo(112, 122); c.lineTo(40, 122); c.fill(); c.fillRect(60, 60, 5, 44); c.beginPath(); c.moveTo(68, 58); c.lineTo(68, 98); c.lineTo(104, 98); c.fill(); c.font = '700 40px "WingKeeSign",sans-serif'; c.textAlign = 'center'; c.fillText('海國', w / 2, 180); });
   region('poster1', 150, 210, (c, w, h) => { c.fillStyle = '#7e2a1c'; c.fillRect(0, 0, w, h); c.fillStyle = '#e8c86a'; c.beginPath(); c.arc(w / 2, 78, 46, 0, 6.3); c.fill(); c.fillStyle = '#7e2a1c'; head(c, w / 2, 62, 16); c.fillStyle = '#f0e2b4'; c.font = '700 44px "WingKeeSign",sans-serif'; c.textAlign = 'center'; c.fillText('香茶', w / 2, 185); });
   if (HAS_DOM) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = ATLAS; const c = cv.getContext('2d');
+    const cv = document.createElement('canvas'); cv.width = cv.height = ATLAS * signScale; const c = cv.getContext('2d'); if (signScale !== 1) c.scale(signScale, signScale);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16; M.sign.map = tex;
     const paint = () => { for (const [x, y, w, h, draw] of jobs) { c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); draw(c, w, h); c.restore(); } tex.needsUpdate = true; };
     paint();

@@ -7,6 +7,7 @@
 // the scene; these cost nothing.
 import { signText } from './crossing.js';
 import { WALKING, SHADED, glowBlend } from './walking.js';
+import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { wallMaps, wallMaterial, bakeWalls, billsTexture, BILL } from './place-lanes-walls.js';
 
@@ -449,7 +450,7 @@ export function bake(b, lamps, twoSided, S = 6) { // S: cell size, at least the 
 function makeAtlas(THREE) {
   const W = 4096, H = 2048, cells = new Map(), rows = [{ x: 0, y: 0, h: 480 }, { x: 0, y: 488, h: 360 }]; // tall shelves first: blade signs and doors
   if (HEADLESS) return { tex: null, cell: () => null, done() {}, cells };
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cv = document.createElement('canvas'); cv.width = W * signScale; cv.height = H * signScale;
   const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const paint = ({ x, y, w, h, draw }) => { c.save(); c.beginPath(); c.rect(x - 2, y - 2, w + 4, h + 4); c.clip(); c.translate(x, y); draw(c, w, h); c.restore(); };
@@ -465,6 +466,7 @@ function makeAtlas(THREE) {
       return [(k.x + 1) / W, 1 - (k.y + k.h - 1) / H, (k.x + k.w - 1) / W, 1 - (k.y + 1) / H];
     },
     done() {
+      if (signScale !== 1) c.scale(signScale, signScale);
       const all = () => { cells.forEach(paint); tex.needsUpdate = true; };
       all();
       if (typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); all(); }, () => {});

@@ -58,7 +58,7 @@ jobs:
   # What a drawn frame costs at each quality, and which parts cost most. Software drawing: only the ranking counts.
   frame:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     defaults:
       run:
         working-directory: src/living
@@ -70,7 +70,7 @@ jobs:
           cache: npm
           cache-dependency-path: src/living/package.json
       - run: npm install --no-audit --no-fund
-      - run: node qa/walk-frame.mjs --out out/look
+      - run: node qa/walk-frame.mjs --out out/look --most 170
       - if: always()
         run: |
           for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done
