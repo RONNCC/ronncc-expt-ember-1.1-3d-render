@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { PAL, lightingSeparation, FOG_FAR, FOG_MIN_FAR, nearestLamps, makeGovernor, makeWalkGovernor, RUNGS, createWalkLights, QUALITY } from '../lighting.js';
+import { PAL, lightingSeparation, FOG_FAR, FOG_MIN_FAR, nearestLamps, makeGovernor, makeWalkGovernor, rungsOf, createWalkLights, QUALITY } from '../lighting.js';
+import { below } from '../quality.js';
 import { lampSites } from '../district/streetlights.js';
 import { TOD_STOPS } from '../sim/time-of-day.js';
 
@@ -63,18 +64,26 @@ test('walk lights: fixed small pool, at most one shadow map, and quality only st
   for (let i = 0; i < 400; i++) assert.equal(fast(0.016), null);
 });
 
-test('walk governor: size, then lamps, then sharpness, and the shadow near the end; back up without swinging', () => {
-  const g = makeWalkGovernor({ most: 1.5 }), seen = [];
-  for (let i = 0; i < 2000; i++) { const r = g.frame(45); if (r) seen.push(`${r.size} ${r.lights}${r.lens ? ' lens' : ''}`); }
-  assert.ok(makeWalkGovernor({ most: 1.5 }).now.lens && makeWalkGovernor({ most: 1 }).now.lens, 'a walk starts with the lens');
-  assert.deepEqual(seen, RUNGS.slice(1).map((r) => `${r.size} ${r.lights}`)); // the first step down is the same size without the lens
-  // a machine that holds 60 up to rung 3 and 35 above it: it tries again ever more rarely
-  const h = makeWalkGovernor({ most: 1.5 }), at = []; let t = 0, cur = h.now;
-  while (t < 1800) { const ms = cur.size < 1 || cur.lights !== 'medium' ? 16.7 : 28; t += ms / 1000; const r = h.frame(ms); if (r) { cur = r; at.push(t); } }
+test('walk governor: size, then the lens, then what the next preset does without, then sharpness; back up without swinging', () => {
+  const key = (r) => `${r.size} ${r.lights} ${r.live}${r.lens ? ' lens' : ''}`;
+  for (const preset of ['high', 'medium', 'low']) {
+    const g = makeWalkGovernor({ preset }), seen = [key(g.now)], all = rungsOf(preset).map(key);
+    for (let i = 0; i < 2000; i++) { const r = g.frame(45); if (r) seen.push(key(r)); }
+    assert.deepEqual(seen, all.slice(all.indexOf(seen[0])), preset); assert.ok(all.indexOf(seen[0]) <= 1);
+    assert.equal(new Set(all).size, all.length, 'every rung is something else');
+    const kept = rungsOf(preset, { keep: true }); assert.ok(kept.every((r) => r.live === preset), 'a preset the visitor chose stays');
+    assert.ok(rungsOf(preset).every((r) => r.live === preset || r.live === below(preset)), 'one preset down at most');
+  }
+  assert.ok(makeWalkGovernor({ preset: 'medium', most: 1 }).now.lens, 'a walk starts with the lens');
+  assert.ok(!makeWalkGovernor({ preset: 'low' }).now.lens);
+  assert.ok(makeWalkGovernor({ preset: 'medium', most: 1, area: 8 }).now.size < 0.7, 'a very large window is not drawn point for point');
+  // a machine that holds 60 without the lens and 35 with it: it tries again ever more rarely
+  const h = makeWalkGovernor({ preset: 'medium' }), at = []; let t = 0, cur = h.now;
+  while (t < 1800) { const ms = !cur.lens ? 16.7 : 28; t += ms / 1000; const r = h.frame(ms); if (r) { cur = r; at.push(t); } }
   assert.ok(at.length <= 14, `${at.length} changes in half an hour`);
   assert.ok(at.filter((x) => x > 900).length <= 4, 'settles');
   // a fast machine climbs to the top and stays; hitches do nothing
-  const f = makeWalkGovernor({ most: 1.5 }); for (let i = 0; i < 4000; i++) f.frame(i % 50 ? 16.7 : 400);
+  const f = makeWalkGovernor({ preset: 'high', most: 1.5 }); for (let i = 0; i < 4000; i++) f.frame(i % 50 ? 16.7 : 400);
   assert.equal(f.now.size, 1.5);
-  assert.equal(makeWalkGovernor({ most: 1 }).now.size, 1);
+  assert.equal(makeWalkGovernor({ preset: 'high', most: 1 }).now.size, 1);
 });

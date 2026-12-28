@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { loadPeople, createPerson, poseWalk, umbrellaGeometry, UMBRELLA_R } from './actors/people.js';
 
 import { WALKING } from './district/walking.js';
+import { LIVE } from './quality.js';
 import { periodClothes } from './district/clothes-walk.js';
 
 const HERO_ID = 'ped_hero';
@@ -209,7 +210,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
       const [phase, speed, umbrella, variantF] = st.a, g = p.group;
       g.position.copy(d.drawn); g.quaternion.fromArray(st.quat); g.updateMatrix();
       const dist = camera ? camera.position.distanceTo(d.drawn) : 5;
-      p.lod(bake ? 0 : dist);
+      p.lod(bake ? 0 : dist / LIVE.near);
       const hold = umbrella > 0.5 ? d.side : 0;
       const rise = walk ? (s, z, x) => {
         const at = (dz) => { foot.set(x, 0, z + dz).applyMatrix4(g.matrix); return groundAt(foot.x, foot.z); };

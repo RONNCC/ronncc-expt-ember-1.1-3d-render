@@ -693,7 +693,7 @@ export function createLocals(THREE, list) {
   function cast() {
     let n = 0; queue.length = 0;
     for (const q of people) {
-      if (q.figOn && (!q.on || q.dist > OUT)) { q.figOn = false; q.fig.hide(); }
+      if (q.figOn && (!q.on || q.dist > OUT || n >= figures.size)) { q.figOn = false; q.fig.hide(); }
       if (q.figOn) n++; else if (q.on && q.dist < IN) queue.push(q);
     }
     if (!queue.length) return;

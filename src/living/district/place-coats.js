@@ -7,7 +7,8 @@
 // thing is made of (`coat` = kind + a random fraction per thing). So the grain follows each plank, paint chips along real
 // edges, and every edge has a rounded shine. The baked lamps carry a direction (`lampDir`): relief and gloss answer to them.
 export const COAT = { none: 0, wood: 1, paint: 2, boards: 3, cloth: 4, metal: 5, china: 6, tile: 7, plaster: 8, vinyl: 9, food: 10, planks: 11, top: 12 };
-const N = 512, W1 = N - 1, HEADLESS = typeof document === 'undefined';
+import { texSize } from '../quality.js';
+const N = texSize(512, 256), W1 = N - 1, HEADLESS = typeof document === 'undefined';
 const rng = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function noise(octaves, seed) { // tiling value noise: [cells across, cells up, weight]; mean 0.5, spread to 0..1
@@ -34,7 +35,7 @@ export function makeCoats() {
   for (let k = 0; k < 150; k++) { let x = r() * N, y = r() * N; const a = (r() - 0.5) * 1.3 + (r() < 0.2 ? 1.5 : 0), l = 12 + r() * r() * 150, s = 0.25 + r() * 0.75; for (let i = 0; i < l; i++) { x += Math.cos(a); y += Math.sin(a); scr[(Math.floor(y) & W1) * N + (Math.floor(x) & W1)] = s * Math.sin(i / l * Math.PI); } }
   for (let i = 0; i < N * N; i++) { wear[i * 4] = broad[i] * 255; wear[i * 4 + 1] = chip[i] * 255; wear[i * 4 + 2] = fine[i] * 255; wear[i * 4 + 3] = scr[i] * 255; }
   const slub = noise([[8, 128, 1], [128, 8, 1]], 61), wh = new Float32Array(N * N), wt = new Float32Array(N * N); // 64 x 64 threads
-  for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o++) { const u = x / 8, v = y / 8, over = (Math.floor(u) + Math.floor(v)) & 1, a = Math.sin((u % 1) * Math.PI), b = Math.sin((v % 1) * Math.PI), q = over ? a * (0.45 + 0.55 * b) : b * (0.45 + 0.55 * a); wh[o] = q; wt[o] = Math.min(1, 0.3 + 0.45 * q + 0.25 * slub[o]); }
+  for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o++) { const u = x * 64 / N, v = y * 64 / N, over = (Math.floor(u) + Math.floor(v)) & 1, a = Math.sin((u % 1) * Math.PI), b = Math.sin((v % 1) * Math.PI), q = over ? a * (0.45 + 0.55 * b) : b * (0.45 + 0.55 * a); wh[o] = q; wt[o] = Math.min(1, 0.3 + 0.45 * q + 0.25 * slub[o]); }
   return { grain, wear, weave: pack(wt, wh, slub, 0.9) };
 }
 let shared = null; // one set for every place

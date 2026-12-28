@@ -55,6 +55,25 @@ jobs:
       - if: always()
         run: |
           for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done
+  # What a drawn frame costs at each quality, and which parts cost most. Software drawing: only the ranking counts.
+  frame:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/living
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/living/package.json
+      - run: npm install --no-audit --no-fund
+      - run: node qa/walk-frame.mjs --out out/look
+      - if: always()
+        run: |
+          for f in out/look/*.jpg; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 4000 "$f"; echo "IMG-END"; done
   look:
     needs: list
     runs-on: ubuntu-latest

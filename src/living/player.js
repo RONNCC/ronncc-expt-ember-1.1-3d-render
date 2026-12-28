@@ -2,7 +2,7 @@
 // URL: ?t=<sec>&shot=<name>&free=1&tape=<base>&res=WxH
 //   shot  -> ./shots/<name>.json evaluated by camera/shot.js (catmull keys, follow actor, DoF)
 //   tape  -> <base>.tape.json + <base>.tape.bin (default ./out/m1; ./out/opening20 for opening_* shots)
-//   quality=low|medium|high|off -> real lamps around the walker (free mode only; steps down by itself when slow)
+//   quality=low|medium|high|off -> on foot: the preset of quality.js; free mode: real lamps around the walker (steps down by itself when slow)
 //   walk=1 -> on foot in the live world (sim/live.js, no tape): walk.html, or living.html?walk=1. at=<place> starts there.
 //   free=1 -> OrbitControls + time scrubber + "Copy shot key" for scouting new shots + walk mode (WASD/arrows, drag to look)
 // Window API: __ready (Promise), __setTime(t) (sync render), __shot (shot JSON or null), __cam(t).
@@ -22,6 +22,7 @@ import { PAL, HEMI_I, MOON_I, STREET_I, FOG_NEAR, FOG_FAR, FOG_MIN_FAR, createWa
 import { installMist } from './mist.js';
 installMist(THREE); // before any material compiles
 import { installTone, createLens } from './walk-lens.js';
+import { Q, LIVE, LIVE_U, chosen } from './quality.js';
 
 const params = new URLSearchParams(location.search);
 const WALK = params.get('walk') === '1' || !!window.__walkPage;
@@ -163,7 +164,7 @@ const QUALITY_ASKED = params.get('quality');
 if ((FREE || WALK) && !TOD && QUALITY_ASKED !== 'off' && lampsMod?.lampSites) {
   walkLights = createWalkLights(THREE, { scene, renderer, sites: [...lampsMod.lampSites(), ...(WALK && harbourMod?.lampSites?.() || [])], hemi, moon, street,
     casters: [...views.filter((v) => ['traffic', 'pedestrians', 'props'].includes(v.name)).map((v) => v.view.group), ...(skinnedPeds ? [skinnedPeds.group] : []), ...(locals ? [locals.group] : [])],
-    quality: QUALITY_ASKED ?? 'medium' });
+    quality: WALK ? Q.lights : QUALITY_ASKED ?? 'medium' });
 }
 
 // DoF preview: three's BokehPass (approximate thin-lens), only when the shot asks for it.
@@ -347,7 +348,27 @@ if (WALK && district) {
   camera.userData.hidden = cheap.hider.hidden; camera.userData.lamp = walkLights?.shade ?? null;
   try { lens = params.get('lens') === '0' ? null : createLens(THREE, { renderer, scene, camera }); } catch (e) { console.warn('no lens:', e.message); }
   window.__lens = lens;
-  runWalk({ THREE, scene, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: QUALITY_ASKED ? null : walkLights, lens });
+  scene.traverse((o) => { for (const m of [].concat(o.material ?? [])) for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap']) if (m[k]?.anisotropy > Q.aniso) m[k].anisotropy = Q.aniso; });
+  const page = window.__page = runWalk({ THREE, scene, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: walkLights, lens });
+  await warmUp();
+  page.open();
+}
+// Before the visitor starts: every program compiled (in the background, where the browser can), and one small picture in each of
+// four directions, so that textures and shapes are on the card. The first seconds of the walk then have nothing left to fetch.
+async function warmUp() {
+  const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), yaw = walk.yaw, pitch = walk.pitch, t0 = performance.now();
+  try {
+    if (lens) renderer.setRenderTarget(lens.target); // the same tone curve and colours as on the screen, so the same programs
+    const ground = []; scene.traverse((o) => { if (o.isMesh && o.name.startsWith('district.') && Object.hasOwn(o, 'onAfterRender')) ground.push(o); for (const m of [].concat(o.material ?? [])) m.userData.dress?.(); });
+    for (const o of ground) o.onBeforeRender(); // these hang their textures on only while they are drawn
+    const all = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); for (const o of ground) o.onAfterRender();
+    await Promise.race([all, new Promise((r) => setTimeout(r, 20000))]);
+    renderer.setPixelRatio(1); renderer.setSize(240, 135, false);
+    for (let i = 0; i < 4; i++) { walk.yaw = yaw + i * Math.PI / 2; walk.aim(); setTime(curT); if (goLine) await new Promise((r) => setTimeout(r)); }
+  } catch (e) { console.warn('warm-up:', e.message); } finally {
+    renderer.setRenderTarget(null); walk.yaw = yaw; walk.pitch = pitch; walk.aim(); renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y);
+  }
+  window.__lights = walkLights; window.__quality = { ...chosen, LIVE, LIVE_U, warm: Math.round(performance.now() - t0), programs: renderer.info.programs.length };
 }
 
 window.__shot = shot;

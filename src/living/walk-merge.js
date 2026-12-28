@@ -5,6 +5,7 @@
 // 2. The merged meshes are cut into pieces of CELL metres, so what is behind the walker, or behind a row of houses, is not drawn.
 // 3. Far pieces leave out facets thinner than about half a pixel. Nothing is left out nearer than FINE[0] metres.
 import { batchStatic } from './district/batch.js';
+import { LIVE } from './quality.js';
 
 const CELL = 24, WIDE = 180, SPLIT = 1000, HEAVY = 8000; // m on foot's ground, m over the water and the far city; triangles from which a mesh is worth cutting, and from which a cell is cut in four
 const cellOf = (x, z) => (x > -84 && x < 132 && z > -96 && z < 120 ? Math.floor(x / CELL) * 4096 + Math.floor(z / CELL) : 1e7 + Math.floor(x / WIDE) * 4096 + Math.floor(z / WIDE));
@@ -299,7 +300,7 @@ export function mergeForWalk(THREE, { district, views }) {
         const [x0, y0, z0, x1, y1, z1] = p.b, on = !hider.hidden(x0, y0, z0, x1, y1, z1);
         if (on !== p.on) { p.on = on; p.mesh.visible = on; }
         if (!on || !p.upto) continue;
-        const d = Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1), Math.max(z0 - lz, 0, lz - z1));
+        const d = LIVE.lod * Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1), Math.max(z0 - lz, 0, lz - z1));
         let k = 0; while (k < FINE.length && d >= FINE[k][0]) k++;
         p.mesh.geometry.drawRange.count = p.upto[FINE.length - k];
       }
