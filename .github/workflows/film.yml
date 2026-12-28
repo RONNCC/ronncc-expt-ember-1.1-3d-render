@@ -1,12 +1,19 @@
 name: film
 
 # The 20-second film, or one shot of it, for people to watch: 1920x960, denoised, with sound and labels.
-# Started by a push to film/<harbour, crossing, map, tram or film>[-<note>], or film/<shot>@<a>-<b> for a few frames;
-# see tools/ci/film-plan.py. The videos are the artifact `film`, and tools/ci/fetch.sh --film <branch> gets them.
+# Started by hand, on any branch and without making one:  tools/ci/film.sh <shot> [<branch>]
+# <shot> is harbour, crossing, map, tram or film, or <shot>@<a>-<b> for a few frames; see tools/ci/film-plan.py.
+# The videos are the artifact `film`, and tools/ci/fetch.sh --film <run id> gets them.
+
+run-name: film ${{ inputs.shot }} (${{ github.ref_name }})
 
 on:
-  push:
-    branches: ['film/**']
+  workflow_dispatch:
+    inputs:
+      shot:
+        description: harbour, crossing, map, tram or film, or for example tram@590-592
+        required: true
+        default: film
 
 permissions:
   contents: read
@@ -30,7 +37,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: plan
-        run: python3 tools/ci/film-plan.py "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+        env: { SHOT: "${{ inputs.shot }}" }
+        run: python3 tools/ci/film-plan.py "$SHOT" | tee -a "$GITHUB_OUTPUT"
 
   frames:
     needs: plan
