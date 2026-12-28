@@ -118,6 +118,7 @@ Never label the file in `reference/` or a still that is still to be scored.
 | Exposure, fog, lights, materials of one shot | `sandbox/blender/shots/opening_<shot>.json` (keys: `BASE` in `sandbox/blender/setup_scene.py`) | cheapest |
 | Camera | `src/living/shots/opening_<shot>.json` (`pos`, `target`, `fov`) | cheap |
 | Harbour, skyline, streets, map | `src/living/district/` (`harbour.js`, `far.js`, `crossing.js`, `child-map.js`, `streetlights.js`) | |
+| The harbour on foot | `src/living/district/` (`sea.js` waves for shader and boats, `harbour-water-walk.js` the water's look, `city-night-walk.js` the far shore's lights and mist) | `test/sea.test.mjs` |
 | People, umbrellas, ferry, traffic, rain | `src/living/actors/` | |
 | Water on window glass (tram, windscreens) | `src/living/actors/rain-glass.js`, `sandbox/living/rain_glass.py` | |
 | Night lighting | `src/living/lighting.js` | |

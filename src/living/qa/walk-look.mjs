@@ -27,7 +27,7 @@ for (const [i, s] of file.spots.entries()) {
       by = [...v.by].sort((a, b) => b[1].n - a[1].n).slice(0, 6).map(([k, e]) => `${k} ${e.n}`).join(', ') + `; shadow map ${sh.n}`;
     } catch (e) { by = String(e.message); }
     return { url, light, plain: s.other, by, calls: n.calls, tris: n.triangles, feet: window.__walk.feet };
-  }, s, file.t ?? 10);
+  }, s, s.t ?? file.t ?? 10); // a spot may have its own time, to see things move
   const name = `${String(i + 1).padStart(2, '0')}-${s.name.replace(/[^\w]+/g, '-')}.jpg`;
   fs.writeFileSync(path.join(out, name), Buffer.from(r.url.split(',')[1], 'base64'));
   console.log(name, 'draws', r.calls, 'tris', r.tris, 'feet', r.feet.map((v) => v.toFixed(2)).join(' '), ((Date.now() - t0) / 1000).toFixed(1) + 's');
