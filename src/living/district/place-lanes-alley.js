@@ -135,6 +135,10 @@ export function buildAlley(K, P) {
   east(18.3, () => { P.litDoor(-0.2, 0, { id: 3, w: 0.9, c: 0xffc080, deep: 0.17, bead: true }); P.pipe(1.0, 0, 3.3, 0.09, 0.07); P.pot(0.75, 0, 0.3); K.person(-0.9, 0.42, 0.5, 'smoke', { coat: 0x46524e, pants: 0x26282c, hair: 0x1a1816 }); K.solid(-0.9, 0.42, 0.22, 0.22, 1.6); K.sign('茶樓', { x: 1.3, y: 2.55, z: 0.55, w: 0.55, h: 1.05, ry: PI / 2, kind: 'neon', fg: '#ffc850', both: true }); K.rod(M.metal, 0x22282a, [1.3, 3.12, 0], [1.3, 3.12, 0.9], 0.02); });
   east(20.8, () => P.posters(-0.8, 1.6, 0, 3));
 
+  // plaster gone in six places, no two alike
+  west(9.7, () => P.patch(0, 0.62, 0, 0.9, 0.5, 0)); west(-7.75, () => P.patch(0, 1.05, 0, 0.6, 0.85, 1)); west(15.1, () => P.patch(0, 2.55, 0, 0.75, 0.5, 2)); west(0.9, () => P.patch(0, 2.5, 0, 0.5, 0.42, 1, 1.4));
+  east(-1.75, () => P.patch(0, 2.35, 0, 0.8, 0.6, 2, 2.9)); east(9.75, () => P.patch(0, 0.55, 0, 0.55, 0.5, 0, 0.6)); east(-8.7, () => P.patch(0, 1.35, 0, 1.0, 0.7, 0, 3.3));
+
   // ---- overhead: air conditioners, pipes, cables, washing, bulbs strung across ----
   for (const [z, y, side] of [[17.2, 4.35, 0], [12.4, 5.2, 1], [9.6, 4.3, 0], [4.4, 4.4, 0], [3.2, 5.3, 1], [-1.8, 4.3, 0], [-2.4, 4.4, 1], [-5.4, 5.2, 0], [-7.6, 4.35, 1], [8.6, 7.4, 1], [14.6, 7.6, 0], [0.4, 7.5, 0]]) (side ? east : west)(z, () => P.ac(0, y, -0.2));
   for (const [z, side] of [[20.2, 0], [15.2, 0], [7.0, 0], [-4.8, 0], [19.8, 1], [8.6, 1], [-1.2, 1], [-9, 1]]) (side ? east : west)(z, () => P.pipe(0, 3.4, 13, -0.1, 0.06, [0x3a4240, 0x4c4038][side]));

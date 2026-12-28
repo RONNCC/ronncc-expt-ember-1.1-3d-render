@@ -28,20 +28,13 @@ const blot = (c, x, y, r, rgb, a) => {
   const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
   c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
 };
-// old limewash: trowel marks, faint hairlines, one small place where the brick shows. Tile = 6.4 m; the damp at the foot and
+// old limewash: trowel marks, faint hairlines. Tile = 6.4 m; the damp at the foot and
 // the stains are in the material (weathered), from world position, so they do not repeat along a wall.
 const drawPlaster = (c, w, h) => {
   const r = rng32(91), px = w / 6.4;
   c.fillStyle = '#d6d2c6'; c.fillRect(0, 0, w, h);
   for (let i = 0; i < 260; i++) blot(c, r() * w, r() * h, 14 + r() * 80, r() < 0.55 ? '112,108,96' : '238,234,222', 0.1);
   for (let i = 0; i < 700; i++) { const x = r() * w, y = r() * h, l = 6 + r() * 34, a = r() * 3.14; c.strokeStyle = r() < 0.5 ? 'rgba(255,252,240,0.03)' : 'rgba(60,56,48,0.03)'; c.lineWidth = 1 + r() * 2.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
-  for (const [ux, uy, rw, rh] of [[1.3, 3.75, 0.3, 0.17], [4.7, 4.3, 0.16, 0.24]]) { // plaster gone: a chipped edge, a shadow under its lip, grey undercoat, then a little brick
-    const X = ux * px, Y = uy * px, ring = (k, seed) => { const q = rng32(seed); c.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, m = k * (0.84 + 0.1 * q() + 0.16 * Math.sin(a * 3 + seed) + 0.09 * Math.sin(a * 7 + seed * 2)); c[i ? 'lineTo' : 'moveTo'](X + Math.cos(a) * rw * px * m, Y + Math.sin(a) * rh * px * m); } c.closePath(); };
-    ring(1.14, 7); c.fillStyle = 'rgba(244,240,228,0.5)'; c.fill(); ring(1.04, 7); c.fillStyle = '#a69f91'; c.fill();
-    c.save(); ring(0.72, 9); c.clip(); c.fillStyle = '#857d71'; c.fillRect(X - 200, Y - 200, 400, 400);
-    for (let by = Y - 80, n = 0; by < Y + 80; by += 0.075 * px, n++) for (let bx = X - 120 - (n % 2) * 0.115 * px; bx < X + 120; bx += 0.23 * px) { const v = 122 + r() * 22 | 0; c.fillStyle = `rgb(${v + 16},${v - 6},${v - 18})`; c.fillRect(bx + 1, by + 1, 0.23 * px - 2.4, 0.075 * px - 2); }
-    c.restore();
-  }
   c.strokeStyle = 'rgba(70,64,54,0.28)'; c.lineWidth = 0.8;
   for (let i = 0; i < 7; i++) { let x = r() * w, y = r() * h, a = 1.2 + r() * 0.7; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 22; k++) { a += (r() - 0.5) * 0.7; c.lineTo(x += Math.cos(a) * 6, y += Math.sin(a) * 6); } c.stroke(); }
 };
@@ -55,7 +48,7 @@ const drawStone = (c, w, h) => {
     c.fillStyle = `rgb(${v},${v - 4},${v - 14})`; c.fillRect(x + 2, j * bh + 2, bw - 4, bh - 4);
     for (let k = 0; k < 16; k++) { const q = r() < 0.5 ? 40 : 230; c.fillStyle = `rgba(${q},${q},${q - 8},0.07)`; c.fillRect(x + r() * bw, j * bh + r() * bh, 1 + r() * 3, 1 + r() * 3); }
   }
-  for (let i = 0; i < 34; i++) { const x = r() * w, y = r() * h, l = 40 + r() * 160, g = c.createLinearGradient(0, y, 0, y + l); g.addColorStop(0, 'rgba(26,34,28,0)'); g.addColorStop(0.25, 'rgba(26,34,28,0.16)'); g.addColorStop(1, 'rgba(26,34,28,0)'); c.fillStyle = g; const sw = 14 + r() * 40; for (let k = 0; k < 4; k++) c.fillRect(x + k * sw * 0.12, y, sw * (1 - k * 0.24), l); }
+  for (let i = 0; i < 34; i++) { const x = r() * w, y = r() * h, l = 40 + r() * 160, g = c.createLinearGradient(0, y, 0, y + l); g.addColorStop(0, 'rgba(26,34,28,0)'); g.addColorStop(0.25, 'rgba(26,34,28,0.07)'); g.addColorStop(1, 'rgba(26,34,28,0)'); c.fillStyle = g; const sw = 14 + r() * 40; for (let k = 0; k < 4; k++) c.fillRect(x + k * sw * 0.12, y, sw * (1 - k * 0.24), l); }
 };
 // worn setts, wet: dark joints, pale crowns. Tile = 2 m.
 const drawSetts = (c, w, h) => {
@@ -118,25 +111,33 @@ export const PICS = {
     c.strokeStyle = '#1c120a'; c.lineWidth = 2; c.beginPath(); c.moveTo(w * 0.56, 0); c.lineTo(w * 0.56, h * 0.1); c.stroke();
     blot(c, w * 0.56, h * 0.13, w * 0.42, '255,240,200', 0.95); blot(c, w * 0.56, h * 0.13, 12, '255,255,245', 1);
   },
+  // a place where the plaster has come off: chipped pale rim, grey undercoat, a few bricks. Clear around it.
+  patch: (i) => (c, w, h) => {
+    const r = rng32(500 + i), X = w / 2, Y = h / 2, wob = Array.from({ length: 5 }, () => [r() * 6.3, 0.02 + r() * 0.07]);
+    const ring = (k) => { c.beginPath(); for (let n = 0; n <= 64; n++) { const a = n / 64 * Math.PI * 2, m = k * (0.8 + wob.reduce((q, [f, v], j) => q + v * Math.sin(a * (j + 2) + f), 0)); c[n ? 'lineTo' : 'moveTo'](X + Math.cos(a) * X * m, Y + Math.sin(a) * Y * m); } c.closePath(); };
+    ring(1); c.fillStyle = '#b5ae9d'; c.fill(); ring(0.92); c.fillStyle = '#5d574d'; c.fill(); ring(0.89); c.fillStyle = '#7d766a'; c.fill();
+    c.save(); ring(0.66); c.clip(); c.fillStyle = '#575046'; c.fillRect(0, 0, w, h); const bw = 60, bh = 20; for (let y = 0, n = i; y < h; y += bh, n++) for (let x = -(n % 2) * bw / 2; x < w; x += bw) { const v = 84 + r() * 30 | 0; c.fillStyle = `rgb(${v + 22},${v - 4},${v - 18})`; c.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3); } c.restore();
+    c.save(); ring(0.89); c.clip(); for (let k = 0; k < 26; k++) blot(c, r() * w, r() * h, 10 + r() * 34, r() < 0.6 ? '48,44,38' : '170,162,146', 0.3); c.restore();
+  },
   // goods on lit shelves: jars, tins, bottles and wrapped boxes, each round or square with its own light side, shadow and label
   shelves: (tone) => (c, w, h) => {
     const r = rng32(tone), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a87a44'); g.addColorStop(1, '#4a3019'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     const rows = 4, sh = h / rows, INK = ['#6e3022', '#2a4c40', '#b9a271', '#37455c', '#8e6a2e', '#5a3f2c', '#7b7d6a'];
-    const solid = (x, y, bw, bh, col, round) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, bw, bh, round); c.fill(); const s = c.createLinearGradient(x, 0, x + bw, 0); s.addColorStop(0, 'rgba(255,226,170,0.28)'); s.addColorStop(0.35, 'rgba(255,226,170,0.05)'); s.addColorStop(1, 'rgba(12,8,4,0.5)'); c.fillStyle = s; c.beginPath(); c.roundRect(x, y, bw, bh, round); c.fill(); };
+    const solid = (x, y, bw, bh, col, round) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, bw, bh, round); c.fill(); const s = c.createLinearGradient(x, 0, x + bw, 0); s.addColorStop(0, 'rgba(255,220,160,0.12)'); s.addColorStop(0.35, 'rgba(255,220,160,0.03)'); s.addColorStop(1, 'rgba(12,8,4,0.5)'); c.fillStyle = s; c.beginPath(); c.roundRect(x, y, bw, bh, round); c.fill(); };
     for (let k = 0; k < rows; k++) {
       const y = (k + 1) * sh - 5, s = c.createLinearGradient(0, y - sh, 0, y); s.addColorStop(0, 'rgba(16,9,4,0.6)'); s.addColorStop(0.35, 'rgba(16,9,4,0.08)'); s.addColorStop(1, 'rgba(16,9,4,0.3)'); c.fillStyle = s; c.fillRect(0, y - sh, w, sh);
       for (let x = 3; x < w - 9;) {
         const kind = r(), n = 1 + (r() * 3 | 0), col = INK[r() * 7 | 0], bh = sh * (0.42 + r() * 0.34), bw = kind < 0.3 ? 9 + r() * 4 : kind < 0.65 ? 13 + r() * 8 : 16 + r() * 14;
         for (let q = 0; q < n && x < w - bw; q++, x += bw + 1.5) {
-          if (kind < 0.3) { solid(x, y - bh * 0.68, bw, bh * 0.68, ['#26402e', '#5a3416', '#3c4a48'][n - 1], 2); solid(x + bw * 0.33, y - bh, bw * 0.34, bh * 0.36, '#2a2a20', 1); c.fillStyle = 'rgba(214,198,150,0.75)'; c.fillRect(x + 1, y - bh * 0.45, bw - 2, bh * 0.24); }
-          else if (kind < 0.65) { solid(x, y - bh * 0.8, bw, bh * 0.8, n > 1 ? col : '#9c8a62', 3); solid(x + 1, y - bh * 0.9, bw - 2, bh * 0.13, '#6b2a1c', 1.5); c.fillStyle = 'rgba(224,208,162,0.6)'; c.beginPath(); c.ellipse(x + bw / 2, y - bh * 0.4, bw * 0.27, bh * 0.15, 0, 0, 7); c.fill(); }
+          if (kind < 0.3) { solid(x, y - bh * 0.68, bw, bh * 0.68, ['#26402e', '#5a3416', '#3c4a48'][n - 1], 2); solid(x + bw * 0.33, y - bh, bw * 0.34, bh * 0.36, '#2a2a20', 1); c.fillStyle = 'rgba(190,170,120,0.65)'; c.fillRect(x + 1, y - bh * 0.45, bw - 2, bh * 0.24); }
+          else if (kind < 0.65) { solid(x, y - bh * 0.8, bw, bh * 0.8, n > 1 ? col : '#6e5c3c', 3); solid(x + 1, y - bh * 0.9, bw - 2, bh * 0.13, '#6b2a1c', 1.5); c.fillStyle = 'rgba(196,176,128,0.5)'; c.beginPath(); c.ellipse(x + bw / 2, y - bh * 0.4, bw * 0.27, bh * 0.15, 0, 0, 7); c.fill(); }
           else { solid(x, y - bh, bw, bh, col, 0.5); c.strokeStyle = 'rgba(226,206,150,0.45)'; c.lineWidth = 1; c.strokeRect(x + 3, y - bh + 4, bw - 6, bh - 8); }
         }
         x += 2 + r() * 7;
       }
       c.fillStyle = '#2b1b0e'; c.fillRect(0, y, w, 5); c.fillStyle = 'rgba(255,214,150,0.25)'; c.fillRect(0, y, w, 1);
     }
-    const v = c.createRadialGradient(w / 2, h * 0.3, w * 0.2, w / 2, h * 0.45, w * 0.85); v.addColorStop(0, 'rgba(255,206,130,0.16)'); v.addColorStop(1, 'rgba(10,6,3,0.55)'); c.fillStyle = v; c.fillRect(0, 0, w, h);
+    const v = c.createRadialGradient(w / 2, h * 0.3, w * 0.2, w / 2, h * 0.45, w * 0.85); v.addColorStop(0, 'rgba(255,190,110,0.08)'); v.addColorStop(1, 'rgba(10,6,3,0.55)'); c.fillStyle = v; c.fillRect(0, 0, w, h);
   },
   drawers: (c, w, h) => {
     c.fillStyle = '#5a3a20'; c.fillRect(0, 0, w, h);
@@ -190,7 +191,7 @@ export const PICS = {
       c.fillStyle = f; c.beginPath(); c.moveTo(x0, vy + (h - vy) * s0 * 0.8); c.lineTo(x0, vy - vy * hh * s0); c.lineTo(x1, vy - vy * hh * s1); c.lineTo(x1, vy + (h - vy) * s1 * 0.8); c.fill();
       const q = (u, k) => { const s = 1 / (1 + (i + u) * 0.36); return [vx + e * W2 * s, vy - vy * k * s]; }, quad = (u0, u1, k0, k1, col) => { const a = q(u0, k0), b = q(u1, k0), m = q(u1, k1), n = q(u0, k1); c.fillStyle = col; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.lineTo(...m); c.lineTo(...n); c.fill(); };
       for (let y = 0; y < 5; y++) for (let k = 0; k < 4; k++) { const lit = r(); quad(0.1 + k * 0.22, 0.24 + k * 0.22, 0.24 + y * 0.17, 0.34 + y * 0.17, lit < 0.3 ? `rgba(222,178,106,${0.7 - 0.4 * d})` : lit < 0.38 ? `rgba(130,168,170,${0.45 - 0.2 * d})` : 'rgba(6,10,12,0.4)'); }
-      quad(0.04, 0.96, -0.1, 0.11, `rgba(226,170,96,${0.5 - 0.2 * d})`); quad(0.04, 0.96, 0.11, 0.15, 'rgba(14,14,12,0.8)');
+      for (let k = 0; k < 4; k++) { const u = r(); quad(0.05 + k * 0.23, 0.24 + k * 0.23, -0.13, 0.1, u < 0.55 ? `rgba(${200 + u * 60 | 0},150,84,${0.5 - 0.25 * d})` : u < 0.7 ? 'rgba(110,150,140,0.3)' : 'rgba(10,12,12,0.5)'); if (u < 0.55) quad(0.07 + k * 0.23, 0.22 + k * 0.23, -0.13, -0.04, 'rgba(30,20,12,0.5)'); } quad(0.04, 0.96, 0.11, 0.15, 'rgba(14,14,12,0.8)');
       if (i % 3 === 1) { const [nx, ny] = q(0.4, 0.4), col = ['255,96,70', '92,214,176', '240,190,96'][(i / 3 | 0) % 3]; c.fillStyle = `rgba(${col},0.85)`; c.fillRect(nx - e * 9 * s0 - 3 * s0, ny - 26 * s0, 7 * s0, 56 * s0); blot(c, nx - e * 6 * s0, ny, 46 * s0, col, 0.22); }
     }
     const road = c.createLinearGradient(0, vy, 0, h); road.addColorStop(0, '#59594e'); road.addColorStop(0.25, '#23292a'); road.addColorStop(1, '#11171a'); c.fillStyle = road; c.beginPath(); c.moveTo(-w * 0.5, h); c.lineTo(vx - 4, vy + 2); c.lineTo(vx + 4, vy + 2); c.lineTo(w * 1.5, h); c.fill();
@@ -500,12 +501,12 @@ export function streakMesh(THREE, rows) {
       float a = D * k / (k + h * 1.9), b = D * k / (k + h * 0.45); // the mirror point, smeared along the line of sight
       float s = mix(a, b, corner.y * 0.5 + 0.5), graze = k / length(vec2(k, s));
       vec3 p = vec3(e.x + u.x * s, G, e.z + u.y * s) + vec3(-u.y, 0.0, u.x) * corner.x * wide * (0.35 + 0.65 * s / D);
-      vC = corner; vP = p; vT = tint * low * smoothstep(1.2, 3.2, s) * (0.12 + 0.88 * pow(1.0 - graze, 1.3)) * (1.0 - smoothstep(24.0, 48.0, D));
+      vC = corner; vP = p; vT = tint * low * smoothstep(1.8, 5.0, s) * (0.12 + 0.88 * pow(1.0 - graze, 1.3)) * (1.0 - smoothstep(24.0, 48.0, D));
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, `
     varying vec2 vC; varying vec3 vT; varying vec3 vP;
     ${NOISE}
-    void main() { float r = vn(vP.xz * 9.0) * 0.55 + vn(vP.xz * 23.0) * 0.45, x = vC.x + (r - 0.5) * 1.1;
-      float wet = smoothstep(0.18, 0.72, r) * (0.3 + 0.7 * smoothstep(0.25, 0.7, vn(vP.xz * 0.9 + 7.0)));
+    void main() { float r = vn(vP.xz * 9.0) * 0.5 + vn(vP.xz * 23.0) * 0.5, x = vC.x + (r - 0.5) * 0.8;
+      float wet = smoothstep(0.08, 0.8, r) * (0.3 + 0.7 * smoothstep(0.25, 0.7, vn(vP.xz * 0.9 + 7.0)));
       float a = exp(-5.0 * x * x) * (1.0 - smoothstep(0.75, 1.0, abs(vC.x))) * smoothstep(-1.0, -0.2, vC.y) * (1.0 - smoothstep(0.2, 1.0, vC.y));
       vec3 c = vT * a * wet * 1.5; gl_FragColor = vec4(c / (1.0 + 0.45 * max(c.r, max(c.g, c.b))), 1.0); ${OUT} }`));
   m.name = 'streaks'; m.renderOrder = 3; return m;

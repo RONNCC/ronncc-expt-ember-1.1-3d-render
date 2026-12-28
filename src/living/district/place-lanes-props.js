@@ -23,7 +23,13 @@ export function makeProps(K) {
     sack(x, y, z, c = 0xa89a78, r = 0.24) { K.ball(M.matte, c, x, y + r * 0.85, z, r, r * 0.95, r * 0.8, rnd() * 3); K.cyl(M.matte, c, x, y + r * 1.75, z, 0.07, 0.12, rnd() * 0.3, 0, 'taper'); },
     basket(x, y, z, r = 0.24, h = 0.28, c = 0xa08856) { K.cyl(M.matte, c, x, y + h / 2, z, r, h, 0, 0, 'taper'); K.cyl(M.matte, 0x2c2214, x, y + h - 0.005, z, r * 0.9, 0.02); K.ring(M.matte, 0xb89c66, x, y + h, z, r, 0, PI / 2); },
     bucket(x, y, z, c = 0x5c7a80) { K.cyl(M.metal, c, x, y + 0.14, z, 0.15, 0.28, 0, 0, 'taper'); K.cyl(M.metal, 0x0e1618, x, y + 0.272, z, 0.13, 0.01); },
-    pot(x, y, z, r = 0.13, leaf = 0x3e6a44) { K.cyl(M.matte, 0x8a4a30, x, y + r, z, r, r * 2, 0, 0, 'taper'); for (let i = 0; i < 6; i++) { const a = rnd() * 7, l = r * (2 + rnd() * 1.6); K.rod(M.matte, C(leaf).multiplyScalar(0.7 + rnd() * 0.6), [x, y + r * 1.8, z], [x + Math.cos(a) * l * 0.6, y + r * 1.8 + l, z + Math.sin(a) * l * 0.6], 0.018); K.ball(M.matte, C(leaf).multiplyScalar(0.7 + rnd() * 0.6), x + Math.cos(a) * l * 0.5, y + r * 1.8 + l * 0.8, z + Math.sin(a) * l * 0.5, r * 0.55, r * 0.35, r * 0.5, a); } },
+    pot(x, y, z, r = 0.13, leaf = 0x3e6a44) { K.cyl(M.matte, 0x8a4a30, x, y + r, z, r, r * 2, 0, 0, 'taper'); K.cyl(M.matte, 0x1c140c, x, y + r * 1.9, z, r * 0.85, 0.02);
+      for (let i = 0; i < 11; i++) { // blades that rise and bend over
+        const a = i * 2.4 + rnd(), l = r * (2.2 + rnd() * 1.8), b = r * (0.16 + rnd() * 0.1), lean = 0.25 + rnd() * 0.5, col = C(leaf).multiplyScalar(0.55 + rnd() * 0.7), sx = -Math.sin(a) * b, sz = Math.cos(a) * b;
+        const at = (u) => [x + Math.cos(a) * l * lean * u * u, y + r * 1.85 + l * (u - 0.32 * u * u * lean * 1.6), z + Math.sin(a) * l * lean * u * u], p0 = at(0), p1 = at(0.55), p2 = at(1), e = (p, k) => [p[0] + sx * k, p[1], p[2] + sz * k];
+        K.quad(M.cloth, col, e(p0, 0.5), e(p0, -0.5), e(p1, -1), e(p1, 1)); K.quad(M.cloth, col, e(p1, 1), e(p1, -1), e(p2, -0.08), e(p2, 0.08));
+      }
+    },
     stool(x, z, h = 0.44, c = 0x7a3a28, r = 0.15) { K.cyl(M.matte, c, x, h - 0.02, z, r, 0.04); for (let i = 0; i < 3; i++) { const a = i * 2.09 + x; K.rod(M.matte, c, [x + Math.cos(a) * r * 0.6, h - 0.04, z + Math.sin(a) * r * 0.6], [x + Math.cos(a) * r, 0, z + Math.sin(a) * r], 0.016); } },
     bench(x, z, w = 0.9, h = 0.42, ry = 0, c = 0x5a4630) { K.box(M.matte, c, x, h, z, w, 0.05, 0.24, ry); for (const e of [-1, 1]) K.box(M.matte, c, x + e * (w / 2 - 0.1) * Math.cos(ry), h / 2, z - e * (w / 2 - 0.1) * Math.sin(ry), 0.05, h, 0.2, ry); },
     table(x, z, w = 0.8, d = 0.8, h = 0.74, c = 0x6a4a2c, top = c) { K.box(M.matte, top, x, h - 0.02, z, w, 0.04, d); for (const a of [-1, 1]) for (const b of [-1, 1]) K.box(M.matte, c, x + a * (w / 2 - 0.05), h / 2, z + b * (d / 2 - 0.05), 0.05, h, 0.05); },
@@ -43,7 +49,7 @@ export function makeProps(K) {
     meters(x, y, z) { K.box(M.matte, 0x4a4438, x, y, z + 0.03, 0.9, 0.6, 0.05); for (let i = 0; i < 3; i++) { K.box(M.metal, 0x2c3230, x - 0.28 + i * 0.28, y + 0.08, z + 0.1, 0.2, 0.26, 0.12); K.cyl(M.matte, 0xb8b4a0, x - 0.28 + i * 0.28, y + 0.12, z + 0.165, 0.065, 0.01, PI / 2); K.rod(M.matte, 0x18181a, [x - 0.28 + i * 0.28, y - 0.05, z + 0.08], [x - 0.2 + i * 0.2, y - 0.9, z + 0.04], 0.012); } },
     window(x, y, z, w = 1, h = 1.1, { lit = 0.8, id = 0, cage = true } = {}) {
       K.box(M.matte, 0x2a2a24, x, y, z + 0.03, w + 0.14, h + 0.14, 0.06);
-      if (lit) { K.pic(`shelves${id}`, PICS.shelves(40 + id), 180, 180, x, y, z + 0.065, w, h, 0, { dim: lit, flat: 0xd09a58 }); K.lamp(x, y, z + 0.5, 0xffb870, 0.4 * lit, 3); K.streak(x, y, z + 0.1, 0xffb060, 0.5, 0.22 * lit); }
+      if (lit) { K.pic(`shelves${id}`, PICS.shelves(40 + id), 180, 180, x, y, z + 0.065, w, h, 0, { dim: lit * 0.75, flat: 0xd09a58 }); K.lamp(x, y, z + 0.5, 0xffb870, 0.4 * lit, 3); K.streak(x, y, z + 0.1, 0xffb060, 0.5, 0.22 * lit); }
       else K.plane(M.metal, 0x141c20, x, y, z + 0.065, w, h);
       K.box(M.matte, 0x35322a, x, y, z + 0.08, 0.05, h, 0.03); K.box(M.matte, 0x35322a, x, y + h * 0.18, z + 0.08, w, 0.05, 0.03);
       K.box(M.stone, 0x9a9688, x, y - h / 2 - 0.09, z + 0.09, w + 0.24, 0.08, 0.2);
@@ -67,6 +73,7 @@ export function makeProps(K) {
       const w = n * 0.5 + 0.35, k = Math.floor(rnd() * 3); K.pic(`scraps${k}`, PICS.scraps(k), 300, 230, x + (n - 1) * 0.25, y - 0.04, z + 0.008, w, w * 0.767 > 1.1 ? 1.1 : w * 0.767, 0, { lit: false, flat: 0x9a8f78, rz: (rnd() - 0.5) * 0.05 });
       for (let i = 0; i < n; i++) if (rnd() < 0.8) { const q = Math.floor(rnd() * 4); K.pic(`poster${q}`, PICS.poster(q), 180, 252, x + i * 0.5 + (rnd() - 0.5) * 0.14, y + (rnd() - 0.5) * 0.3, z + 0.014 + i * 0.002, 0.42, 0.59, 0, { lit: false, flat: 0xb09468, rz: (rnd() - 0.5) * 0.09 }); }
     },
+    patch(x, y, z, w, h, i, rz = 0) { K.pic(`patch${i}`, PICS.patch(i), 230, 170, x, y, z + 0.008, w, h, 0, { lit: false, flat: 0x8f887a, rz }); },
     // doorway let into a wall skin 0.2 m thick: reveals, a dark lintel, a panelled door at the back, a worn step
     recess(x, w = 0.95, h = 2.15, c = 0x3a4a44, wall = 0x8a867a) {
       const d = 0.2, y0 = 0.12;

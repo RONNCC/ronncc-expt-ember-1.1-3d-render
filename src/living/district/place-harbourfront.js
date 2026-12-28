@@ -30,7 +30,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
     box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1),
     cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 6), cylF: new THREE.CylinderGeometry(0.5, 0.5, 1, 11),
     tub: new THREE.CylinderGeometry(0.5, 0.38, 1, 8, 1, true), rod: new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true),
-    cone: new THREE.ConeGeometry(0.5, 1, 9), roof4: new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
+    cone: new THREE.ConeGeometry(0.5, 1, 7), roof4: new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
     ball: new THREE.SphereGeometry(0.5, 7, 5), ring: new THREE.TorusGeometry(0.5, 0.11, 4, 10),
     wheel: new THREE.TorusGeometry(0.5, 0.04, 3, 16), pole: new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true),
     ballS: new THREE.SphereGeometry(0.5, 5, 3), ringS: new THREE.TorusGeometry(0.5, 0.11, 3, 8), cylS: new THREE.CylinderGeometry(0.5, 0.5, 1, 5), // hand-sized things
@@ -259,19 +259,20 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const panes = (c, w, h, nx, ny, lw = 7) => { c.fillStyle = '#1b211e'; for (let i = 0; i <= nx; i++) c.fillRect(i * w / nx - lw / 2, 0, lw, h); for (let i = 0; i <= ny; i++) c.fillRect(0, i * h / ny - lw / 2, w, lw); };
   // someone behind glass: hair, a bit of cheek, collar, coat; soft edges, no icons
   const sitter = (c, x, y, k, coat, hair = '#1f1814', skin = '#a8764e', turn = 0) => {
-    c.fillStyle = coat; c.beginPath(); c.moveTo(x - k * 1.9, y + k * 5.4); c.quadraticCurveTo(x - k * 2.1, y + k * 1.7, x - k * 0.55, y + k * 1.25); c.lineTo(x + k * 0.55, y + k * 1.25); c.quadraticCurveTo(x + k * 2.1, y + k * 1.7, x + k * 1.9, y + k * 5.4); c.fill();
-    c.fillStyle = 'rgba(255,214,150,0.22)'; c.beginPath(); c.ellipse(x, y + k * 1.75, k * 1.5, k * 0.4, 0, 0, 6.3); c.fill();
-    c.fillStyle = skin; c.fillRect(x - k * 0.34, y + k * 0.6, k * 0.68, k * 0.85); c.beginPath(); c.ellipse(x + turn * k * 0.25, y + k * 0.08, k * 0.78, k * 0.98, 0, 0, 6.3); c.fill();
-    c.fillStyle = hair; c.beginPath(); c.ellipse(x - turn * k * 0.12, y - k * 0.22, k * 0.86, k * 0.86, 0, 0, 6.3); c.fill();
+    c.fillStyle = skin; c.fillRect(x - k * 0.36, y + k * 0.5, k * 0.72, k * 0.8);
+    c.fillStyle = coat; c.beginPath(); c.moveTo(x - k * 2.0, y + k * 6); c.bezierCurveTo(x - k * 2.3, y + k * 2.2, x - k * 1.9, y + k * 1.5, x - k * 0.6, y + k * 1.0); c.lineTo(x + k * 0.6, y + k * 1.0); c.bezierCurveTo(x + k * 1.9, y + k * 1.5, x + k * 2.3, y + k * 2.2, x + k * 2.0, y + k * 6); c.fill();
+    const s = c.createLinearGradient(0, y + k, 0, y + k * 4); s.addColorStop(0, 'rgba(255,206,130,0.2)'); s.addColorStop(0.4, 'rgba(255,206,130,0)'); s.addColorStop(1, 'rgba(8,8,8,0.5)'); c.fillStyle = s; c.fill();
+    c.fillStyle = skin; c.beginPath(); c.ellipse(x + turn * k * 0.22, y + k * 0.05, k * 0.8, k * 0.95, 0, 0, 6.3); c.fill();
+    c.fillStyle = hair; c.beginPath(); c.ellipse(x - turn * k * 0.16, y - k * 0.12, k * (turn ? 0.82 : 0.9), k * (turn ? 0.84 : 1.0), 0, 0, 6.3); c.fill();
   };
-  lit('hall', 512, 360, '#d9b67a', '#6d4f2e', (c, w, h) => { // waiting room seen through its windows
+  lit('hall', 512, 360, '#b98f55', '#4a341d', (c, w, h) => { // waiting room seen through its windows
     const lampAt = (x, y, q) => { const g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, 'rgba(255,246,214,0.95)'); g.addColorStop(0.12, 'rgba(255,232,180,0.6)'); g.addColorStop(1, 'rgba(255,220,150,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); };
     c.fillStyle = 'rgba(44,72,60,0.8)'; c.fillRect(0, h * 0.56, w, h * 0.44); c.fillStyle = 'rgba(30,40,34,0.9)'; c.fillRect(0, h * 0.555, w, 4);
     c.fillStyle = '#3a2a1c'; c.fillRect(178, 72, 104, 82); c.fillStyle = '#dcc79a'; c.fillRect(184, 78, 92, 70); c.fillStyle = 'rgba(60,46,32,0.8)'; for (let i = 0; i < 6; i++) { c.fillRect(192, 88 + i * 9.5, 44, 3); c.fillRect(246, 88 + i * 9.5, 20, 3); } // times board
     c.fillStyle = '#5a3d24'; c.fillRect(352, 40, 92, 220); c.fillStyle = '#8a6238'; c.fillRect(360, 48, 76, 206); c.fillStyle = 'rgba(255,226,160,0.6)'; c.fillRect(368, 60, 60, 74); // a door with a glazed top
     lampAt(96, 34, 150); lampAt(318, 30, 170);
     c.fillStyle = '#4b321d'; c.fillRect(0, h * 0.8, w, 13); c.fillRect(0, h * 0.9, w, 12);
-    sitter(c, 62, 196, 21, '#33474f'); sitter(c, 122, 206, 19, '#7a4a3c', '#241a16', '#b28058', 1); sitter(c, 296, 202, 20, '#5a5f4c', '#6e6a64', '#a8764e', -1); sitter(c, 466, 192, 22, '#3b3f4a', '#17120f');
+    sitter(c, 58, 196, 25, '#26363c'); sitter(c, 140, 210, 23, '#54332a', '#1a1210', '#8d6040', 1); sitter(c, 300, 204, 24, '#3d4134', '#4e4a44', '#85593a', -1); sitter(c, 458, 194, 26, '#2a2d36', '#120e0c');
     const g = c.createLinearGradient(0, h * 0.6, 0, h); g.addColorStop(0, 'rgba(18,16,12,0)'); g.addColorStop(1, 'rgba(18,16,12,0.65)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(210,225,220,0.07)'; c.beginPath(); c.moveTo(w * 0.1, 0); c.lineTo(w * 0.34, 0); c.lineTo(w * 0.1, h); c.lineTo(0, h); c.lineTo(0, h * 0.4); c.fill();
     panes(c, w, h, 6, 4, 6);
   });
@@ -334,8 +335,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   for (let x = -37; x < 34; x += 5) slab(M.matte, 0x8a8c84, x, x + 2, -16.25, -16.13, 0.03);
   for (const [x, z] of [[-31, -13.6], [-7, -19.3], [28, -13.6], [47, -19.2], [77, -13.6]]) { box(M.metal, 0x2a3032, x, 0.02, z, 0.7, 0.03, 0.4); for (let k = -3; k < 4; k++) box(M.matte, 0x07090a, x + k * 0.09, 0.037, z, 0.035, 0.004, 0.32); } // drains
   for (let i = 0; i < 26 * 4; i++) rnd(); // (keeps the rest of the layout where it was)
-  for (let x = X0 + 6; x < X1; x += 16) { shine(x, 4.6, -21.2, 11, 12, 0xffc27c, 0.8, 0.3); halo(x, 4.75, -21.2, 2.0, 0xffcf90, 0.3);
-    const tall = x < 39 || x > 65; B.add('cylF', M.metal, 0x48685c, x, SW + (tall ? 2.2 : 0.42), -21.2, 0.255, tall ? 4.4 : 0.84, 0.255); B.add('cylF', M.metal, 0x3c584d, x, SW + 0.2, -21.2, 0.42, 0.4, 0.42); if (tall) B.add('cylF', M.metal, 0x3c584d, x, SW + 4.36, -21.2, 0.34, 0.07, 0.34); } // enamel over the iron // the promenade's own lamp posts (harbour.js)
+  for (let x = X0 + 6; x < X1; x += 16) { shine(x, 4.6, -21.2, 15, 11, 0xffb868, 0.8, 0.3); halo(x, 4.75, -21.2, 2.0, 0xffcf90, 0.3);
+    B.add('cylF', M.metal, 0x48685c, x, SW + 2.2, -21.2, 0.255, 4.4, 0.255); B.add('cylF', M.metal, 0x3c584d, x, SW + 0.2, -21.2, 0.42, 0.4, 0.42); B.add('cylF', M.metal, 0x3c584d, x, SW + 4.36, -21.2, 0.34, 0.07, 0.34); } // enamel over the iron // the promenade's own lamp posts (harbour.js)
   // ================= small things =================
   const bollard = (x, z, y = SW) => { post(M.metal, C.iron, x, y, y + 0.62, z, 0.11); B.add('ball', M.metal, C.iron, x, y + 0.66, z, 0.32, 0.2, 0.32); B.add('cyl', M.metal, C.iron, x, y + 0.04, z, 0.36, 0.08, 0.36); block(x, z, 0.14, 0.14, 1); };
   const coil = (x, y, z, r = 0.32, n = 3) => { for (let i = 0; i < n; i++) B.add('ringS', M.matte, C.rope, x, y + 0.05 + i * 0.075, z, r * 2 - i * 0.05, r * 2 - i * 0.05, 0.9, 0, Math.PI / 2); };
@@ -382,7 +383,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const suitcase = (x, y, z, ry, col = 0x5a3522, s = 1) => B.at(x, y, z, ry, () => { box(M.matte, col, 0, 0.21 * s, 0, 0.62 * s, 0.42 * s, 0.2 * s); for (const k of [-0.2, 0.2]) box(M.matte, 0x2a1a10, k * s, 0.21 * s, 0, 0.05 * s, 0.43 * s, 0.215 * s); box(M.matte, 0x1c120c, 0, 0.45 * s, 0, 0.16 * s, 0.04 * s, 0.03 * s); });
   const bundle = (x, y, z, col) => { B.add('ball', M.matte, col, x, y + 0.2, z, 0.56, 0.42, 0.5); B.add('ball', M.matte, col, x, y + 0.43, z, 0.14, 0.12, 0.1); };
   const bulb = (x, y, z, drop = 0.35, haloSize = 0.9, shade = true) => { B.bar(M.matte, 0x0c0e0f, [x, y, z], [x, y + drop, z], 0.008); if (shade) B.add('cone', M.metal, 0x2f5f4e, x, y + 0.1, z, 0.34, 0.14, 0.34); lamp(x, y, z, 0.055, 0xffd694, 3); halo(x, y, z, haloSize); };
-  const lampPost = (x, z, h, y = SW) => { post(M.metal, 0x3f5a50, x, y, y + h, z, 0.05); post(M.metal, 0x3f5a50, x, y, y + 0.5, z, 0.09); B.add('cone', M.metal, 0x2f4a42, x, y + h + 0.06, z, 0.46, 0.14, 0.46); lamp(x, y + h - 0.13, z, 0.12, 0xffd694, 2.4, 3.6, 9); halo(x, y + h - 0.14, z, 1.0, 0xffc27a, 0.35); block(x, z, 0.1, 0.1, h); };
+  const lampPost = (x, z, h, y = SW) => { post(M.metal, 0x3f5a50, x, y, y + h, z, 0.05); post(M.metal, 0x3f5a50, x, y, y + 0.5, z, 0.09); B.add('cone', M.metal, 0x2f4a42, x, y + h + 0.06, z, 0.46, 0.14, 0.46); lamp(x, y + h - 0.13, z, 0.12, 0xffd694, 2.4, 0, 9); shine(x, y + h - 0.13, z, 5.5, 8.5, 0xffb868, 0); halo(x, y + h - 0.14, z, 1.0, 0xffc27a, 0.35); block(x, z, 0.1, 0.1, h); };
 
   // ================= cooked-food stalls: backs to the road, tables on the promenade =================
   const PAINT = [0x2f6b55, 0x35606b, 0x3f6a48];
@@ -487,9 +488,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (const x of [-35.5, -33.5]) { for (const z of [-31.2, -29.8]) post(M.metal, 0x8a9294, x, SW, SW + 0.95, z, 0.025); box(M.metal, 0x8a9294, x, SW + 0.95, -30.5, 0.05, 0.05, 1.45); block(x, -30.5, 0.05, 0.72, 1); }
     // east wing: waiting room behind the quay rail
     box(M.wall, wallC, -17.95, 2.3, -39.1, 7.9, 4.3, 9.8); box(M.wall, trim, -17.95, 0.72, -39.1, 7.96, 1.14, 9.86); block(-17.95, -39.25, 3.9, 4.65, 4);
-    for (const x of [-20.2, -17.95, -15.7]) { box(M.matte, trim, x, 2.25, -34.18, 2.0, 1.9, 0.1); pane('hall', x, 2.25, -34.12, 1.82, 1.72, 0, 1.05); }
+    for (const x of [-20.2, -17.95, -15.7]) { box(M.matte, trim, x, 2.25, -34.18, 2.0, 1.9, 0.1); pane('hall', x, 2.25, -34.12, 1.82, 1.72, 0, 0.9); }
     pane('waiting', -17.95, 3.72, -34.1, 2.1, 0.62, 0, 0.8); pool(-17.95, -32.6, 4, 1.4, 0.3);
-    for (const z of [-41.5, -37]) { box(M.matte, trim, -13.96, 2.25, z, 0.1, 1.9, 2.0); pane('hall', -13.88, 2.25, z, 1.82, 1.72, Math.PI / 2, 1.05); }
+    for (const z of [-41.5, -37]) { box(M.matte, trim, -13.96, 2.25, z, 0.1, 1.9, 2.0); pane('hall', -13.88, 2.25, z, 1.82, 1.72, Math.PI / 2, 0.9); }
     // hall: portal beams, ceiling, posts, side walls dressed
     box(M.wall, 0x9a957e, -26, 4.2, -40.2, 8.4, 0.24, 11.8); for (const z of [-34.7, -38.5, -42.3, -45.9]) box(M.matte, trim, -26, 3.96, z, 8.2, 0.3, 0.24);
     for (const x of [-29.85, -22.15]) for (const z of [-34.7, -45.9]) box(M.wall, wallC, x, 2.1, z, 0.36, 4.1, 0.36);
@@ -570,7 +571,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   for (let k = 0; k < 3; k++) { const x = 42.6 + k * 8.2, z = -22.0; // clipped beds: a low brick box with a stone rim, soil, a hedge that fills it (under 1 m: the shot's camera passes)
     box(M.brick, 0x8a6a58, x, SW + 0.17, z, 5.4, 0.34, 0.9); for (const s of [-1, 1]) { box(M.matte, 0x8d8f86, x, SW + 0.36, z + s * 0.4, 5.5, 0.07, 0.17); box(M.matte, 0x8d8f86, x + s * 2.67, SW + 0.36, z, 0.17, 0.07, 0.7); }
     box(M.matte, 0x1c1812, x, SW + 0.35, z, 5.2, 0.02, 0.68); box(M.matte, 0x16241a, x, SW + 0.4, z, 5.0, 0.12, 0.3); block(x, z, 2.75, 0.5, 0.6);
-    for (let i = 0; i < 13; i++) leafBall(x - 2.4 + i * 0.4, SW + 0.4, z, 0.3, 15, [0x4f7a4c, 0x3f6a45, 0x5c8550][i % 3], 1.35); }
+    for (let i = 0; i < 13; i++) leafBall(x - 2.4 + i * 0.4, SW + 0.4, z, 0.3, 13, [0x4f7a4c, 0x3f6a45, 0x5c8550][i % 3], 1.35); }
   { // net spread to dry over trestles
     const x = 62.6, z = -27.2; for (const s of [-1, 1]) { B.bar(M.matte, C.woodPale, [x + s * 1.9, SW, z - 0.5], [x + s * 1.9, SW + 1.5, z], 0.035); B.bar(M.matte, C.woodPale, [x + s * 1.9, SW, z + 0.5], [x + s * 1.9, SW + 1.5, z], 0.035); } B.bar(M.matte, C.woodPale, [x - 2.1, SW + 1.48, z], [x + 2.1, SW + 1.48, z], 0.03);
     for (const s of [-1, 1]) { for (let i = 0; i <= 14; i++) B.bar(M.matte, 0x5a5a44, [x - 1.8 + i * 0.257, SW + 1.48, z], [x - 1.8 + i * 0.257 + 0.04, SW + 0.22, z + s * 0.62], 0.008); for (let j = 1; j < 7; j++) B.bar(M.matte, 0x5a5a44, [x - 1.8, SW + 1.48 - j * 0.19, z + s * j * 0.093], [x + 1.8, SW + 1.48 - j * 0.19, z + s * j * 0.093], 0.008); }
