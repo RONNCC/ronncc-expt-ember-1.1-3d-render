@@ -269,7 +269,7 @@ const DEFAULTS = 'cA = mat4(1.0, 1.0, 1.0, 3.0, 0.2, 0.0, 0.5, 0.0, 0.031, 1.55,
 const RIM = `
   { float rE = 1.0 - clamp(abs(dot(nonPerturbedNormal, geometryViewDir)), 0.0, 1.0); rE *= rE; rE *= rE;
     float rA = dot(reflectedLight.indirectDiffuse, vec3(0.3333)) / max(dot(material.diffuseColor, vec3(0.3333)), 0.02);
-    reflectedLight.indirectSpecular += vec3(0.62, 0.82, 1.0) * (min(rA, 0.5) * rE * (0.12 + 0.46 * cB[3].z) * (0.3 + 0.7 * cClo.x)); }
+    reflectedLight.indirectSpecular += vec3(0.62, 0.82, 1.0) * (min(rA, 0.5) * rE * (0.12 + 0.46 * cB[3].z) * (0.3 + 0.7 * cClo.x) * (abs(cKd - 2.0) < 0.5 ? 0.40 : 1.0)); } // loose locks turn their edge to you all over the head
 `;
 
 export function wear(s) {

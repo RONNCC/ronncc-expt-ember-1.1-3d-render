@@ -683,7 +683,7 @@ def umbrella_cloth():
             nt = mat.node_tree
             mix, tr = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfTransparent")
             tr.inputs[0].default_value = (0.88, 0.93, 0.93, 1)
-            nt.links.new(m("MAXIMUM", m("ADD", 0.07, m("MULTIPLY", fold, 0.12)), m("MULTIPLY", rib, 0.85)), mix.inputs[0])
+            nt.links.new(m("MAXIMUM", m("ADD", 0.11, m("MULTIPLY", fold, 0.14)), m("MULTIPLY", rib, 0.85)), mix.inputs[0])
             src = lk.from_socket
             nt.links.new(tr.outputs[0], mix.inputs[1])
             nt.links.new(src, mix.inputs[2])

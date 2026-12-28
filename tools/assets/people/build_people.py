@@ -898,7 +898,7 @@ class Person:
         W = np.zeros((len(V), len(NAMES)))
         k = ss(chin + 0.02, chin - 0.12, V[:, 1])
         W[:, J["head"]], W[:, J["chest"]] = 1 - 0.8 * k, 0.8 * k
-        self.add(V, T, c, "hair", 0, W, near, crease=1 - 0.97 * ss(0.015, 0.004, edge))  # the walk lets it end in single locks
+        self.add(V, T, c, "hair", 0, W, near, crease=1 - (0.14 + 0.83 * ss(0.45, 0.62, (V[:, 2] - zc) / hz)) * ss(0.015, 0.004, edge))  # the walk lets it end in single locks: a fringe most, round the ear and at the nape hardly
 
     # ---- shoes, bags ----------------------------------------------------------------------------------------------
     def shoes(self, col=(0.07, 0.055, 0.05), kind="leather", style="oxford", sole=(0.05, 0.045, 0.045)):

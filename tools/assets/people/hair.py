@@ -297,7 +297,7 @@ def undercap(P, S, style, vol=1.0, near=420, seed=1):
     e = np.zeros(len(B.V), bool)
     e[np.unique(B.T[m[B.T].all(1)])] = True
     out = ((B.V[e] - V) * N).sum(1)  # how far the real ear stands off the ironed one: the cap stays under it, in its hollow too
-    h = np.where(P.ear[e] > 0.05, np.minimum(h, out - 0.002), h)
+    h = np.where(P.ear[e] > 0.3, np.minimum(h, out - 0.002), np.maximum(h, out + 0.0015))  # and outside the skin beside it
     V = V + N * h[:, None]
     V, T = G.clip(V, T, s - 0.005)
     lab = P.biggest(V, T)
