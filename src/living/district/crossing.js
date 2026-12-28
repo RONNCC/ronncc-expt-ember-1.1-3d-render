@@ -369,7 +369,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       // neon-street.js builds its own frontage across this stretch of the tram street
       const neonFront = tag === 'S' && z1 === 52 && fx + len / 2 > -25 && fx - len / 2 < -9;
       const far = Math.max(fx - len / 2 - HERO[0], HERO[0] - fx - len / 2, 0) + Math.max(0, Math.abs(fz - HERO[1]) - 20) * 0.8;
-      const back = tag === 'N' && z0 < 0, detail = blank ? 1 : back ? 0 : neonFront ? 1 : far < (z0 >= 80 ? 8 : 18) ? 2 : far < 40 ? 1 : 0;
+      const back = tag === 'N' && z0 < 0, detail = blank ? 1 : back ? 0 : neonFront ? 1 : far < (z0 >= 80 ? 8 : 15) ? 2 : far < 40 || (x0 === 74 && z0 < 0 && tag !== 'N') ? 1 : 0;
       kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail, region, calm: neonFront || (tag === 'S' && x0 === 3.6),
         corner: side && shops ? [fronts.includes(nx > 0 ? 'S' : 'N') ? 3.3 : 0, fronts.includes(nx > 0 ? 'N' : 'S') ? 3.3 : 0] : null });
     }

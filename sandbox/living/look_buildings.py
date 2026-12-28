@@ -9,7 +9,7 @@ import bpy
 import look
 import setup_scene
 
-ROOM, LAMP, SIGN = 0.62, 1.9, 0.9  # brightness of rooms, bare lamps and lit boards beside the live view
+ROOM, LAMP, SIGN = 0.48, 1.9, 0.9  # brightness of rooms, bare lamps and lit boards beside the live view
 
 
 class N:
