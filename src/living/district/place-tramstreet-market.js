@@ -88,7 +88,7 @@ const STALLS = {
     K.rod(WOOD, [-w / 2, 2.12, -0.12], [w / 2, 2.12, -0.12], 0.015);
     for (let k = 0; k < Math.floor(w / 0.26); k++) { // goldfish in tied bags on a pole
       const x = -w / 2 + 0.2 + k * 0.26, y = 1.93 - (k % 2) * 0.09; K.rod(0xc9c2ac, [x, y + 0.06, -0.12], [x, 2.12, -0.12], 0.006, { seg: 3 });
-      K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.075, 0.095, 0.075, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); K.ball(0xe07a2c, x + 0.02, y - 0.05, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
+      K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.078, 0.098, 0.078, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); K.ball(0xe07a2c, x + 0.02, y - 0.05, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
     }
     for (const x of [-w / 2 - 0.25, w / 2 + 0.22]) { K.cyl(0x4a7a86, x, 0.2, 0.3, 0.2, 0.16, 0.36, { m: 'gloss' }); K.cyl(0x16292c, x, 0.37, 0.3, 0.18, 0.18, 0.01, { m: 'gloss' }); K.collide(x, 0.2, 0.3, 0.18, 0.2, 0.18); }
     seller(K, w / 2 - 0.7, 1.45, 'stand', 0x3c5560);
@@ -134,7 +134,7 @@ const STALLS = {
     for (let r = 0; r < 2; r++) for (let k = 0; k < Math.floor((w - 0.2) / 0.3); k++) cover(K, -w / 2 + 0.26 + k * 0.3, 1.95 - r * 0.38, -0.02, 0.24, 0.31, (k * 7 + r * 5 + i + 2) % 12, { ry: Math.PI + K.jit(0.12) });
     for (const y of [2.12, 1.74]) K.rod(0x8a8470, [-w / 2, y, 0], [w / 2, y, 0], 0.006, { seg: 3 });
     for (let k = 0; k < 4; k++) K.box(PAPER, -w / 2 + 0.4 + k * 0.42, 0.12, -0.28, 0.34, 0.24 - (k % 2) * 0.08, 0.26); // tied bundles in front
-    seller(K, 0.5, 1.45, 'sit_read', 0x4c5458, { hair: 0xa0a09a });
+    seller(K, 0.5, 1.45, 'phone', 0x4c5458, { hair: 0xa0a09a });
   },
 };
 
@@ -243,14 +243,14 @@ export function buildMarket(K) {
   });
   K.region('west'); K.at(-2.9, SW, FRONT, 0, () => { dapaidong(K, -1, '香記麵家'); table(K, 1.0, 0.55, [[1, look(0x5a6a74, 0x2a3036)], [3, look(0x8a6a4a, 0x33363a), 'sit_talk']]); table(K, 2.75, 0.75, [[2, look(0x46584e, 0x2a2e30)]]); tarp(K, 1.9, 3.4); });
   K.region('east'); K.at(47.2, SW, FRONT, 0, () => { dapaidong(K, 1, '大明燒臘'); table(K, -0.95, 0.5, [[0, look(0x74808a, 0x2a3036)], [2, look(0x9a7a5a, 0x3a3430)], [3, look(0x4c6a66, 0x2a2e30), 'sit_talk']]); table(K, -2.7, 0.8, [[1, look(0x6a5a70, 0x2c3034)], [3, look(0xb0a07c, 0x2c3034), 'sit_talk']]); tarp(K, -1.85, 3.5); });
-  // bulbs strung along the front of the whole line
-  for (const [a, b] of [[-31, 5.8], [29.6, 69]]) for (let x = a, k = 0; x < b - 1; x += 3.1, k++) {
-    K.region(x < 0 ? 'west' : x < 45 ? 'mid' : 'east');
-    const p = (u) => [x + u * 3.1, 3.15 - Math.sin(u * Math.PI) * 0.32, 74.7];
-    for (let j = 0; j < 4; j++) K.rod(0x15181a, p(j / 4), p((j + 1) / 4), 0.007, { seg: 3 });
-    for (const u of [0.25, 0.5, 0.75]) { const q = p(u); K.ball(0xffe2a8, q[0], q[1] - 0.05, q[2], 0.035, 0.045, 0.035, { m: 'glow', glow: 1.8, seg: 5, vary: 0 }); K.halo(q[0], q[1] - 0.05, q[2], 0.34, 0xffb868, 0.22, 0.5); }
-    K.light(x + 1.55, 2.75, 74.7, { i: 0.45, r: 5 }); if (k % 2 === 0) K.rod(WOOD, [x, SW, 74.72], [x, 3.2, 74.72], 0.028);
-  }
+  // bulbs strung along the front of the whole line, from poles at the stalls' corners
+  for (const nodes of [[-31.2, -26.3, -21.2, -16.2, -11.6, -6.0, 0.9, 6.0], [29.3, 34.1, 38.8, 43.3, 50.3, 52.2, 56.7, 61.2, 65.8, 69.4]]) nodes.forEach((x, i) => {
+    K.region(x < 0 ? 'west' : x < 45 ? 'mid' : 'east'); K.rod(WOOD, [x, SW, 74.86], [x, 3.25, 74.86], 0.028); K.collide(x, 1.7, 74.86, 0.04, 1.6, 0.04);
+    if (i + 1 === nodes.length) return;
+    const w = nodes[i + 1] - x, n = Math.max(3, Math.round(w / 0.85)), p = (u) => [x + u * w, 3.22 - Math.sin(u * Math.PI) * 0.07 * w, 74.86];
+    for (let j = 0; j < n; j++) { K.rod(0x15181a, p(j / n), p((j + 1) / n), 0.007, { seg: 3 }); if (!j) continue; const q = p(j / n); K.ball(0xffe2a8, q[0], q[1] - 0.05, q[2], 0.035, 0.045, 0.035, { m: 'glow', glow: 1.8, seg: 5, vary: 0 }); K.halo(q[0], q[1] - 0.05, q[2], 0.34, 0xffb868, 0.22, 0.5); }
+    K.light(x + w / 2, 2.8, 74.7, { i: 0.5, r: 5 });
+  });
 }
 function tarp(K, x, w) { // canvas over the eating tables, with a bulb over each
   const hw = w / 2; for (const e of [-1, 1]) for (const z of [-0.5, 2.0]) K.rod(WOOD, [x + e * hw, 0, z], [x + e * hw, z > 0 ? 2.75 : 2.4, z], 0.026);
