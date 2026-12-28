@@ -28,13 +28,13 @@ export function createWalk({ camera, district, dom = null }) {
   const world = { ...district, walkable: withRoads(district.walkable), movers: [] };
   world.solids = solidsFor(world);
   const held = new Set();
-  let feet = [38, 0.15, 23], yaw = Math.PI, pitch = 0, eyeY = feet[1], vf = 0, vs = 0, stride = 0, sway = 0, target = null;
+  let feet = [38, 0.15, 23], yaw = Math.PI, pitch = 0, eyeY = feet[1], vf = 0, vs = 0, stride = 0, sway = 0, clear = feet, stuck = 0;
   const api = {
     world, held, enabled: true,
     get feet() { return feet; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; },
     get speed() { return Math.hypot(vf, vs); },
     place(x, z, look = null) {
-      feet = [x, groundAt(world.walkable, x, z) ?? 0.15, z]; eyeY = feet[1]; vf = vs = 0;
+      feet = [x, groundAt(world.walkable, x, z) ?? 0.15, z]; eyeY = feet[1]; vf = vs = 0; clear = feet; stuck = 0;
       if (look) { yaw = Math.atan2(-(look[0] - x), -(look[2] - z)); pitch = Math.atan2(look[1] - feet[1] - EYE, Math.hypot(look[0] - x, look[2] - z)); }
       api.aim();
     },
@@ -74,6 +74,8 @@ export function createWalk({ camera, district, dom = null }) {
       const sin = Math.sin(yaw), cos = Math.cos(yaw), old = feet;
       if (vf || vs) feet = walkStep(world, feet, (vs * cos - vf * sin) * dt, (-vf * cos - vs * sin) * dt);
       else if (world.movers.length && bodyOverlap(world, feet) > 0.07) feet = walkStep(world, feet, cos * 2 * dt, -sin * 2 * dt); // something came at a standing walker: step aside
+      // Pushed into something with no way out: back to the last open spot.
+      if (bodyOverlap(world, feet) < 0.03) { clear = feet; stuck = 0; } else if ((stuck += dt) > 1.2) { feet = clear; stuck = 0; }
       const went = Math.hypot(feet[0] - old[0], feet[2] - old[2]);
       stride += (went * Math.PI) / 0.72; sway += (Math.min(1, went / Math.max(dt, 1e-3) / WALK) - sway) * (1 - Math.exp(-dt * 6));
       eyeY += (feet[1] - eyeY) * (1 - Math.exp(-dt * 14));

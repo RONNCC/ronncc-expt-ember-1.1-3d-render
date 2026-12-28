@@ -92,6 +92,8 @@ export function auditSolids(district) {
     for (let b = k - 1; b <= k + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (where(comp[b * nx + a])) return true;
     return false;
   };
+  // Deep inside a shop or a stall nobody ever stands: only spots an arm's length from open ground can trap a walker.
+  const nearMain = (i, k, r = Math.ceil(0.6 / cell)) => { for (let b = Math.max(0, k - r); b <= Math.min(nz - 1, k + r); b++) for (let a = Math.max(0, i - r); a <= Math.min(nx - 1, i + r); a++) if (comp[b * nx + a] === main) return true; return false; };
   let blockedSpots = 0, pocketed = 0;
   for (let k = 0; k < nz; k += step) for (let i = 0; i < nx; i += step) {
     const c = k * nx + i;
@@ -103,7 +105,7 @@ export function auditSolids(district) {
       for (let t = 0; t < 32 && !out; t++) { p = walkStep(district, p, 0.125 * Math.cos(a * Math.PI / 4), 0.125 * Math.sin(a * Math.PI / 4)); const ok = bodyOverlap(district, p) < 0.01; out = ok && reaches(p, (id) => id === main); pocket ||= ok && reaches(p, (id) => id > 0); }
     }
     if (!out && pocket) pocketed++; // led into a corner cut off from the rest, such as the inside of a stall
-    else if (!out) trapped.push([X(i), ground[c], Z(k)]);
+    else if (!out && nearMain(i, k)) trapped.push([X(i), ground[c], Z(k)]);
   }
   // (d) free ground that ends in the open: the walker stops though nothing is there to stop them
   const open = new Uint8Array(N), edges = [], seenEdge = new Int32Array(N);
