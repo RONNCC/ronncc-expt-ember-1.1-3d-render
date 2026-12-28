@@ -9,7 +9,7 @@
 
 **One persistent 3D world that can be walked through later, with people doing things in it.**
 Each shot is a camera filming that world. Flat per-shot drawings, or a 3D backdrop pasted into a 2D
-frame, are not what is wanted. [`rebuild/`](../rebuild/README.md) works that way, so do not extend it;
+frame, are not what is wanted. [`rebuild/`](rebuild/README.md) works that way, so do not extend it;
 use it only as a reference for framing and colour against the original video.
 
 **Handoff, what exists and what to do next: [RESUME.md](../RESUME.md).**
@@ -25,7 +25,7 @@ The current goal is to match its **first 20 seconds**. Judge every change agains
 | Original (target) | `reference/original-gold-video.mp4` |
 | Latest rebuild | [`rebuild-first20s.mp4`](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/download/living-world-2026-12-18/rebuild-first20s.mp4) |
 | Side by side, original on top | [`compare-first20s.mp4`](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/download/living-world-2026-12-18/compare-first20s.mp4) |
-| Code that draws the rebuild | [`rebuild/`](../rebuild/README.md) |
+| Code that draws the rebuild | [`rebuild/`](rebuild/README.md) |
 
 The original is for measuring and comparison only: none of its pixels are used as
 assets in the rebuild.
