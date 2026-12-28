@@ -79,7 +79,7 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
   const lg = new THREE.BufferGeometry(), buf = new THREE.InterleavedBuffer(new Float32Array(G), 8); lg.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0)); lg.setAttribute('at', new THREE.InterleavedBufferAttribute(buf, 2, 3)); lg.setAttribute('tint', new THREE.InterleavedBufferAttribute(buf, 3, 5));
   const light = new THREE.Mesh(lg, new THREE.ShaderMaterial({ name: 'above.light', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide, // like slides on one screen: pools that overlap never burn out to white
     vertexShader: `attribute vec2 at; attribute vec3 tint; varying vec2 vA; varying vec3 vT;
-void main() { float h = ${HIGH}; vA = at; vT = tint * h * exp( - distance( position, cameraPosition ) / 420.0 ); gl_Position = h > 0.0 ? projectionMatrix * viewMatrix * vec4( position, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 ); }`,
+void main() { float h = ${HIGH}; vA = at; vT = tint * h * mix( 1.0, 2.3, smoothstep( 20.0, 38.0, cameraPosition.y ) ) * exp( - distance( position, cameraPosition ) / 420.0 ); gl_Position = h > 0.0 ? projectionMatrix * viewMatrix * vec4( position, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 ); }`,
     fragmentShader: `varying vec2 vA; varying vec3 vT;
 void main() { float r = min( dot( vA, vA ), 1.0 ); float f = ( 1.0 - r ) * ( 1.0 - r ) * exp( - 1.2 * r ); gl_FragColor = vec4( vT * 0.36 * f * f, 1.0 ); // squared: the picture's own curve lifts faint light, and a pool that ends evenly in light ends in an edge on the screen
 #include <tonemapping_fragment>

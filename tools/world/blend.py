@@ -364,7 +364,8 @@ def screens(eye):
                     continue
                 sp.clip_start, sp.clip_end, sp.lens = 0.05, 6000, 35
                 sp.overlay.show_floor = sp.overlay.show_axis_x = sp.overlay.show_axis_y = sp.overlay.show_extras = sp.overlay.show_relationship_lines = False
-                sp.shading.type = "RENDERED" if scr.name == "Layout" else "SOLID"
+                sp.shading.type = "MATERIAL" if scr.name == "Layout" else "SOLID"  # not "RENDERED": Blender turns that into Solid whenever it opens a file
+                sp.shading.use_scene_lights = sp.shading.use_scene_world = True  # so it shows the night all the same
                 sp.shading.color_type = "TEXTURE"
                 r = sp.region_3d
                 r.view_perspective = "PERSP"
@@ -666,6 +667,7 @@ def main():
     back = scene.camera, scene.frame_current
     scene.camera = bpy.data.objects["Film: tram"]
     rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592]}, scene)  # after tidy: her lamps go by her collection
+    scene.cycles.use_light_tree = True  # sim_rider.py turns it off for the film's few lamps; with the world's 190 the light would come out noisy and washed out
     scene.camera = back[0]
     scene.frame_set(back[1])
     rep["lighter"] = lighter()
