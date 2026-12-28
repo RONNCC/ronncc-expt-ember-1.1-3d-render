@@ -1,12 +1,13 @@
 // Neon tong-lau frontage on the tram street, west of Wing Kee (south block, face z = 52, facing +z): grocer fascia,
 // cinema marquee, tall neon blades, balconies, lit upper windows, wet-night shoppers under umbrellas and a lamp.
-// This is what the tram passes at 19.5 s. Real geometry, visible from anywhere on the street. No Light objects:
+// This is the one for walkers; what the film's tram passes at 19.5 s is neon-street-front.js. Real geometry, no Light objects:
 // everything that glows is emissive or additive. Same interface as crossing.js (MERGE.md).
 import { textMat, signText } from './crossing.js';
 import { WALKING } from './walking.js';
+import { buildFront } from './neon-street-front.js';
 
 const Z = 52.0;        // building line of the south block
-const CX = -17.4;      // centre of the composed stretch (abreast of the tram window at 19.7 s)
+const CX = -17.4;      // centre of the composed stretch (the walkers' shops stand round it)
 
 function rng32(seed) {
   let a = seed >>> 0;
@@ -42,15 +43,17 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05, ...o });
   const glow = (color, k, base = 0x050505) => std(base, { emissive: color, emissiveIntensity: k });
   const box = (mat, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); group.add(m); return m; };
+  const done = (colliders = []) => ({ group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders, anchors: {}, locals: WALKING ? SHOPPERS : [] });
+  if (!WALKING) { buildFront(THREE, { group, halo: haloTex(THREE), rnd: r }); return done(); }
   const wallA = std(0x2b4143, { emissive: 0x0b181c, emissiveIntensity: 1 }), wallB = std(0x34423f, { emissive: 0x0d1a1c, emissiveIntensity: 1 }), ledge = std(0x4c5c57, { emissive: 0x0a1416, emissiveIntensity: 1 }), iron = std(0x10181a, { roughness: 0.6, metalness: 0.4 });
-  const dim = glow(0x2b4448, 1.0), teal = glow(0x4f9a90, 0.55), warm = glow(0xd68a3a, 0.55), amber = glow(0xffb14a, 1.4), off = std(0x0a1214, { roughness: 0.3 });
+  const dim = glow(0x2b4448, 1.0), teal = glow(0x4f9a90, 0.55), warm = glow(0xd68a3a, 0.55), off = std(0x0a1214, { roughness: 0.3 });
 
   // ---------- facade wall: two slightly different bays so it does not read as one slab ----------
-  const low = WALKING ? 2.6 : 0; // on foot the ground floors are place-shops.js's, with depth behind them
+  const low = 2.6; // on foot the ground floors are place-shops.js's, with depth behind them
   box(wallA, CX - 3.8, (10 + low) / 2, Z + 0.1, 7.6, 10 - low, 0.3);
   box(wallB, CX + 4.4, (10 + low) / 2, Z + 0.1, 8.8, 10 - low, 0.3);
   for (const y of [3.02, 5.05, 7.15]) box(ledge, CX + 0.3, y, Z + 0.32, 16.2, 0.09, 0.16);
-  for (const x of [-7.5, -3.2, -0.05, 2.55, 5.85, 8.7]) box(wallB, CX + x, WALKING ? 6.5 : 5.2, Z + 0.33, 0.16, WALKING ? 7 : 9.6, 0.18);
+  for (const x of [-7.5, -3.2, -0.05, 2.55, 5.85, 8.7]) box(wallB, CX + x, 6.5, Z + 0.33, 0.16, 7, 0.18);
 
   // ---------- upper windows: frames + mullions; lit ones teal or warm, some with blinds ----------
   const zw = Z + 0.26;
@@ -97,21 +100,18 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const sign = (text, x, y, z, w, h, fg, bg, { vertical = false, sub, k = 1.0, halo: hc, ho = 0.22 } = {}) => {
     const px = 200; // canvas pixels per metre
     const mat = textMat(THREE, `neonStreet.sign${n++}`, Math.round(w * px), Math.round(h * px), parseInt(bg.slice(1), 16), true, signText(text, fg, bg, vertical, sub));
-    const pale = WALKING && [1, 3, 5].every((i) => parseInt(bg.slice(i, i + 2), 16) > 150); // a light box: opal glass over tubes, with letters one can read; what glows is the air round its edge
-    mat.emissiveIntensity = pale ? 0.27 : WALKING ? Math.min(k, 1.35) : k; if (pale) mat.color.setScalar(0.35);
+    const pale = [1, 3, 5].every((i) => parseInt(bg.slice(i, i + 2), 16) > 150); // a light box: opal glass over tubes, with letters one can read; what glows is the air round its edge
+    mat.emissiveIntensity = pale ? 0.27 : Math.min(k, 1.35); if (pale) mat.color.setScalar(0.35);
     box(iron, x, y, z - 0.07, w + 0.07, h + 0.07, 0.11);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); group.add(m);
-    if (hc !== undefined) bloom(x, y, pale ? z - 0.13 : z + 0.06, w * 1.6 + 1.2, h * 1.25 + 1.0, hc, WALKING ? Math.min(0.4, ho * 1.2) : ho);
+    if (hc !== undefined) bloom(x, y, pale ? z - 0.13 : z + 0.06, w * 1.6 + 1.2, h * 1.25 + 1.0, hc, Math.min(0.4, ho * 1.2));
   };
-  const up = 0, over = WALKING ? 2.72 : 0; // on foot the awnings hang above people's heads, and the boards above the awnings
+  const over = 2.72; // the awnings hang above people's heads, and the boards above the awnings
   // grocer fascia: amber characters on a dark board
-  sign('廣發辦館', CX - (WALKING ? 1.95 : 1.2), over || 2.45, Z + 0.5, 2.75, 0.56, '#f4b84a', '#15130e', { k: 1.0, halo: 0xffa030, ho: 0.08 });
-  if (!WALKING) sign('KWONG FAT', CX + 0.62, 2.45, Z + 0.5, 0.86, 0.3, '#f4b84a', '#15130e', { k: 1.0 });
+  sign('廣發辦館', CX - 1.95, over, Z + 0.5, 2.75, 0.56, '#f4b84a', '#15130e', { k: 1.0, halo: 0xffa030, ho: 0.08 });
   // cinema: cream lightbox with a row of bulbs under it
-  const cy = WALKING ? 2.63 : 2.52, cz = WALKING ? 1.58 : 0.95; // on foot they hang on the edge of a real canopy
-  sign('星輝戲院', CX + (WALKING ? 2.9 : 2.03), cy, Z + cz, 1.55, 0.42, '#8c2a12', '#fff0cc', { k: 1.25, halo: 0xffc070, ho: 0.22 });
-  if (!WALKING) sign('CINEMA', CX + 3.12, 2.52, Z + 0.95, 0.6, 0.42, '#8c2a12', '#fff0cc', { k: 1.25 });
-  if (!WALKING) for (let x = 1.3; x < 3.45; x += 0.17) box(amber, CX + x, 2.24, Z + 1.0, 0.055, 0.055, 0.055);
+  const cy = 2.63, cz = 1.58; // they hang on the edge of a real canopy
+  sign('星輝戲院', CX + 2.9, cy, Z + cz, 1.55, 0.42, '#8c2a12', '#fff0cc', { k: 1.25, halo: 0xffc070, ho: 0.22 });
   // tall blade: white lightbox, green characters, English foot board
   sign('廣發辦館', CX - 0.1, 4.75, Z + 1.05, 0.55, 2.55, '#0f6a3c', '#e9f6ea', { vertical: true, k: 1.15, halo: 0xbfffdc, ho: 0.3 });
   sign('KWONG FAT', CX - 0.1, 3.28, Z + 1.05, 0.55, 0.3, '#e9f6ea', '#0f5a36', { k: 0.9 });
@@ -121,37 +121,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // white hardware blade and green foot
   sign('日昌五金', CX + 4.86, 4.15, Z + 0.95, 0.4, 2.0, '#8c1f10', '#efeee2', { vertical: true, k: 1.0, halo: 0xfff6e0, ho: 0.07 });
   sign('WO KEE', CX + 4.86, 2.98, Z + 0.95, 0.4, 0.22, '#eaf4e0', '#1c4a2c', { k: 0.8 });
-  sign('和記五金', CX + 4.85, over || 2.42, Z + 0.45, 1.05, 0.27, '#f4b84a', '#17140e', { k: 0.9 });
+  sign('和記五金', CX + 4.85, over, Z + 0.45, 1.05, 0.27, '#f4b84a', '#17140e', { k: 0.9 });
   sign('明珠冰室', CX + 6.35, 2.55, Z + 0.9, 1.15, 0.38, '#2a2a22', '#f6f4e8', { k: 1.1, halo: 0xfff4da, ho: 0.15 });
   sign('永順押', CX - 5.4, 3.9, Z + 0.95, 0.6, 1.9, '#ffd9a0', '#7a120a', { vertical: true, k: 1.1, halo: 0xff5030, ho: 0.25 });
 
-  // ---------- ground floor: awnings, dim shop mouths, door lights ----------
-  const awn = std(0x17302e, { roughness: 0.9 });
-  if (!WALKING) for (const [x, w, y, m] of [[-4.9, 3.2, 1.98, awn], [-1.25, 3.3, 1.96, awn], [5.2, 2.6, 2.0, std(0x2c2420)]]) {
-    const a = box(m, CX + x, y + up, Z + 0.8, w, 0.06, 1.05); a.rotation.x = 0.28;
-    box(m, CX + x, y + up - 0.24, Z + 1.3, w, 0.18, 0.03);
-  }
-  const mouth = glow(0x8a5a2a, 0.6), mouthCool = glow(0x2e5456, 0.7);
-  for (const [x, w, m] of [[-5.2, 2.2, mouthCool], [-2.5, 1.9, mouth], [-0.45, 1.7, mouthCool], [2.2, 2.3, mouth], [5.0, 2.1, mouthCool], [7.4, 1.8, mouth]]) {
-    if (WALKING) { for (let i = 0; i < 6; i++) { r(); r(); r(); r(); } continue; }
-    box(m, CX + x, 0.95, Z + 0.27, w, 1.9, 0.03);
-    for (let i = 0; i < 6; i++) box(std(0x141a1a), CX + x - w / 2 + 0.2 + r() * (w - 0.4), 0.25 + r() * 0.9, Z + 0.34, 0.12 + r() * 0.22, 0.2 + r() * 0.5, 0.1); // stock
-  }
-  if (!WALKING) {
-  for (const x of [0.72, 3.62]) box(amber, CX + x, 1.35, Z + 0.55, 0.075, 1.2, 0.06);
-  sign('售票處', CX + 2.1, 1.82, Z + 0.45, 0.6, 0.2, '#ffd0b0', '#7a1408', { k: 0.9 });
-  for (const x of [1.45, 2.95]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), amber); m.position.set(CX + x, 1.55, Z + 0.4); group.add(m); }
-  for (const x of [-6.3, -3.55, -1.4, 0.45, 3.95, 6.45]) box(wallB, CX + x, 1.15, Z + 0.5, 0.3, 2.3, 0.3); // piers between shops
-  for (const [x, y, c] of [[-2.9, 1.5, 0xffb060], [-1.9, 1.62, 0x7fe0c8], [0.1, 1.45, 0xffd9a0], [4.5, 1.55, 0x9fe8d8], [5.7, 1.4, 0xff9a50], [-5.6, 1.5, 0xffc070]]) {
-    box(glow(c, 0.9), CX + x, y, Z + 0.36, 0.5 + r() * 0.4, 0.1, 0.03); // shop strip lights
-  }
-  } else for (let i = 0; i < 6; i++) r();
-
-  // ---------- shoppers under umbrellas on the pavement ----------
-  const cyl = (mat, x, y, z, r0, r1, h) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 10), mat); m.position.set(x, y, z); group.add(m); return m; };
-  const coats = [0x14201f, 0x23262c, 0x2a1c18, 0x173028, 0x30302a].map((c) => std(c));
-  const skin = std(0x6a4a38), canopy = [0x10181c, 0x1a2226, 0x25282e, 0x122420].map((c) => std(c, { roughness: 0.35, metalness: 0.2 }));
-  if (WALKING) { // a fruit stall under the hardware shop's awning (nothing below draws from r)
+  { // a fruit stall under the hardware shop's awning (nothing below draws from r)
     const wood = std(0x5a4028), pale = std(0x8a6c44), fruit = [0xc8721e, 0x7f9a45, 0xb03a24].map((c) => std(c, { roughness: 0.5, emissive: c, emissiveIntensity: 0.1 })), ball = new THREE.IcosahedronGeometry(0.046, 2), ripe = fruit.map((m) => [0.72, 1, 1.22].map((q, i) => { const n = m.clone(); n.color.multiplyScalar(q); if (i === 2) n.color.lerp(new THREE.Color(0xd8a83a), 0.28); n.emissive.copy(n.color); return n; }));
     for (const e of [-0.72, 0.72]) for (const z of [0.42, 0.86]) box(wood, -12.75 + e, 0.48, Z + z, 0.05, 0.66, 0.05);
     box(wood, -12.75, 0.82, Z + 0.64, 1.56, 0.04, 0.54);
@@ -164,35 +138,20 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
         const s = new THREE.Mesh(ball, ripe[k][Math.floor(h(2) * 3)]); s.scale.set(w, w * (0.86 + 0.1 * h(3)), w); s.rotation.set(h(6), h(7) * 6, h(8)); s.position.set(x - (up ? 0.13 : 0.172) + i * 0.0865 + 0.02 * (h(4) - 0.5), 0.884 + (up ? 0.056 : 0) + 0.014 * h(5), Z + (up ? 0.51 : 0.468) + j * 0.0865 + 0.02 * (h(9) - 0.5)); group.add(s); }
     });
     box(pale, -13.75, 0.27, Z + 0.62, 0.4, 0.24, 0.4); box(wood, -11.72, 0.27, Z + 0.55, 0.36, 0.24, 0.42);
-  } else for (let i = 0; i < 26; i++) {
-    const x = CX - 4.5 + (i % 17) * 0.6 + (r() - 0.5) * 0.4, z = Z + 1.2 + r() * 1.9, h = 0.9 + r() * 0.1, coat = coats[Math.floor(r() * coats.length)];
-    for (const s of [-0.08, 0.08]) cyl(coat, x + s, 0.33, z, 0.065, 0.055, 0.66);
-    cyl(coat, x, 0.66 + h * 0.32, z, 0.13, 0.19, h * 0.66);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), skin); head.position.set(x, 0.66 + h * 0.82, z); group.add(head);
-    if (r() < 0.7) {
-      const u = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.2, 14, 1, true), canopy[Math.floor(r() * canopy.length)]);
-      u.material.side = THREE.DoubleSide; u.position.set(x + 0.08, 0.66 + h * 0.82 + 0.3, z); group.add(u);
-      cyl(iron, x + 0.08, 0.66 + h * 0.82, z, 0.01, 0.01, 0.55);
-    }
   }
   // ---------- street lamp with a sodium globe ----------
   const colliders = [];
-  if (WALKING) { // on foot a proper one, at the kerb beside the picture house instead of before its doors: cast-iron foot, fluted post, swan neck, enamel shade
+  { // a proper one, at the kerb beside the picture house: cast-iron foot, fluted post, swan neck, enamel shade
     const X = -18.35, zp = Z + 3.72, green = std(0x24423a, { roughness: 0.55, metalness: 0.2 }), at = (x, y, z, geo, m) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); group.add(q); return q; };
     at(X, 0.15, zp, new THREE.LatheGeometry([[0.15, 0], [0.15, 0.06], [0.115, 0.1], [0.105, 0.52], [0.125, 0.56], [0.085, 0.64], [0.06, 0.7], [0.052, 2.9], [0.075, 2.94], [0.075, 3.0], [0.045, 3.05], [0.036, 4.3], [0.05, 4.33], [0.03, 4.4], [0.001, 4.46]].map(([a, b]) => new THREE.Vector2(a, b)), 14), green);
     const arm = new THREE.CatmullRomCurve3([[0, 4.2, 0], [0, 4.62, -0.12], [0, 4.78, -0.5], [0, 4.66, -0.86], [0, 4.5, -0.92]].map((p) => new THREE.Vector3(...p))); at(X, 0.15, zp, new THREE.TubeGeometry(arm, 14, 0.02, 7), green); at(X, 0.15, zp, new THREE.TorusGeometry(0.13, 0.011, 5, 16), green).position.set(X, 4.6, zp - 0.17); group.children.at(-1).rotation.y = Math.PI / 2;
     at(X, 4.42, zp - 0.92, new THREE.LatheGeometry([[0.25, 0], [0.245, 0.02], [0.17, 0.09], [0.08, 0.15], [0.05, 0.24], [0.001, 0.26]].map(([a, b]) => new THREE.Vector2(a, b)), 18), green); at(X, 4.42, zp - 0.92, new THREE.LatheGeometry([[0.001, 0.13], [0.09, 0.12], [0.235, 0.002]].map(([a, b]) => new THREE.Vector2(a, b)), 18), glow(0xd8a060, 0.5));
     at(X, 4.42, zp - 0.92, new THREE.SphereGeometry(0.085, 14, 10), glow(0xffc070, 2.4)); const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffa040, map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42 })); s.position.set(X, 4.42, zp - 0.92); s.scale.set(1.3, 1.3, 1); group.add(s);
     colliders.push({ type: 'box', center: [X, 1.5, zp], half: [0.11, 1.5, 0.11], rotY: 0 });
-  } else {
-  cyl(iron, CX + 1.75, 2.42, Z + 1.7, 0.04, 0.055, 4.84);
-  box(iron, CX + 2.4, 4.9, Z + 1.7, 1.35, 0.045, 0.045).rotation.z = 0.04;
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), glow(0xffa030, 5)); globe.position.set(CX + 3.0, 4.85, Z + 1.7); group.add(globe);
-  bloom(CX + 3.0, 4.85, Z + 1.85, 1.5, 1.1, 0xffa030, 0.8);
   }
   // overhead wires and a drain pipe
   for (const [y, z, tilt] of [[4.9, Z + 2.4, 0.03], [5.35, Z + 1.9, -0.045], [3.95, Z + 2.9, 0.015]]) box(iron, CX, y, z, 17, 0.012, 0.012).rotation.z = tilt;
-  for (const x of [-3.05, 3.85]) cyl(iron, CX + x, 4.6, Z + 0.42, 0.045, 0.045, 9.2);
+  for (const x of [-3.05, 3.85]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 9.2, 10), iron); m.position.set(CX + x, 4.6, Z + 0.42); group.add(m); }
 
-  return { group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders, anchors: {}, locals: WALKING ? SHOPPERS : [] };
+  return done(colliders);
 }
