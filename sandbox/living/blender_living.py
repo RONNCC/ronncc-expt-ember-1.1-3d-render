@@ -387,7 +387,7 @@ def glitter_paths(cfg, scene):
     time_ = N.new("ShaderNodeValue", name="GlitterTime")
     N.feed(c.inputs[0], eye.outputs[0])
     f0, f1 = cfg["frame0"], cfg["frame1"]
-    for f in range(f0, f1 + 1):
+    for f in cfg.get("renderFrames") or range(f0, f1 + 1):   # only the frames asked for: each frame_set costs
         scene.frame_set(f)
         for i, v in enumerate(scene.camera.matrix_world.translation):
             eye.inputs[i].default_value = v
@@ -435,7 +435,7 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     at, ahead = N.new("ShaderNodeCombineXYZ", name="FerryAt"), N.new("ShaderNodeCombineXYZ", name="FerryAhead")
     if ob is None:
         return at.outputs[0]
-    for f in range(cfg["frame0"], cfg["frame1"] + 1):
+    for f in cfg.get("renderFrames") or range(cfg["frame0"], cfg["frame1"] + 1):
         scene.frame_set(f)
         mw = ob.matrix_world
         fwd = mw.col[0].xyz.normalized()
@@ -627,6 +627,7 @@ def main():
     setup_scene.shot_key = lambda path: shot  # legacy derives the shot from the file name ('umbrella_crane' -> 'umbrella')
     t = time.time()
     scene, cfg = setup_scene.setup(glb)
+    cfg["renderFrames"] = [f for f in frames_arg(spec, cfg, mode) if cfg["frame0"] <= f <= cfg["frame1"]]
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
     wet_road()
