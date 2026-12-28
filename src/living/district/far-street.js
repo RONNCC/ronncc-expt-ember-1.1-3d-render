@@ -29,8 +29,8 @@ export function mistSigns(THREE, map) {
     fragmentShader: `uniform sampler2D map; varying vec2 vA; varying vec3 vB, vT;
 void main() {
 	bool up = vB.y > vB.x; vec2 q = vA / vB.xy * 0.5 + 0.5, s = up ? vec2( q.x, fract( q.y * 4.0 ) ) : vec2( fract( q.x * 4.0 ), q.y ); float at = up ? 3.0 - floor( q.y * 4.0 ) : floor( q.x * 4.0 );
-	float ink = textureLod( map, vec2( ( vB.z * 4.0 + clamp( at, 0.0, 3.0 ) + mix( 0.08, 0.92, s.x ) ) / 16.0, s.y ), 2.2 ).r, d = length( max( abs( vA ) - vB.xy, 0.0 ) ), on = 1.0 - smoothstep( 0.0, 0.5, d ), rim = 1.0 - d / ${R.toFixed(1)};
-	gl_FragColor = vec4( vT * ( on * ( 0.12 + 0.95 * ink ) + max( rim, 0.0 ) * max( rim, 0.0 ) * ( 0.22 * exp( - d / 1.1 ) + 0.10 * exp( - d / 5.0 ) ) ), 1.0 );
+	float ink = textureLod( map, vec2( ( vB.z * 4.0 + clamp( at, 0.0, 3.0 ) + mix( 0.08, 0.92, s.x ) ) / 16.0, s.y ), 1.2 ).r, d = length( max( abs( vA ) - vB.xy, 0.0 ) ), on = 1.0 - smoothstep( 0.0, 0.5, d ), rim = 1.0 - d / ${R.toFixed(1)};
+	gl_FragColor = vec4( vT * ( on * ( 0.05 + 0.85 * ink ) + max( rim, 0.0 ) * max( rim, 0.0 ) * ( 0.22 * exp( - d / 1.1 ) + 0.10 * exp( - d / 5.0 ) ) ), 1.0 );
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }));
@@ -56,7 +56,7 @@ export const NEAR_WALL_GLSL = `
         float x = (f.x - 0.2) / 0.6, y = (f.y - 0.26) / 0.48, fold = 0.7 + 0.3 * sin(x * 44.0 + h * 9.0), side = h < 0.5 ? step(x, 0.3) + step(0.74, x) : h < 0.72 ? 1.0 : 0.0;
         float dress = mix(0.35 + 0.65 * y, 0.5 * fold, side); if (h > 0.72) dress *= y > 0.45 ? 0.45 + 0.55 * step(0.45, fract(y * 11.0)) : 0.8;
         vec3 tone = a < 0.55 ? vec3(1.0, 0.56, 0.24) : a < 0.9 ? vec3(0.34, 0.62, 0.62) : vec3(0.5, 0.62, 0.5);
-        float e = dot(rooms, vec3(0.4)); rooms = mix(rooms, tone * min(e, 0.5) * 0.62 * dress, near_);
+        float e = dot(rooms, vec3(0.4)); rooms = mix(rooms, tone * min(e, 0.6) * 0.95 * dress, near_);
         c *= 1.0 - 0.38 * near_ * lamp; c *= mix(1.0, 0.72 + 0.56 * fh(vec2(id.x, seed + 4.0)), near_); c *= mix(vec3(1.0), mix(vec3(0.9, 1.06, 1.0), vec3(1.14, 0.98, 0.84), fh(id + seed + 21.0)), near_);
         c *= 1.0 - 0.45 * near_ * smoothstep(0.35, 0.8, fn(vec2(W.x * 3.1 + seed, W.y * 0.16))) * step(f.y, 0.9); }`;
 export const SHOP_GLSL = '(0.12 + 0.75 * fn(W.xy * vec2(2.6, 1.5) + seed) * (0.55 + 0.45 * smoothstep(0.1, 0.3, fract(W.y * 1.6))) * vec3(1.0, 0.86, 0.66))', SHUT_GLSL = '(1.0 - step(0.35, fh(id))) * C * (0.6 + 0.7 * smoothstep(0.2, 0.6, fract(W.y * 6.0)))'; // shelves in lamplight, not a sheet of light; ribs on a shutter

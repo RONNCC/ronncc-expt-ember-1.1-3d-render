@@ -1,8 +1,8 @@
 { "t": 17, "spots": [
   {"name": "main road east", "pos": [28, 33], "look": [70, 5, 34]},
   {"name": "main road west", "pos": [16, 31], "look": [-30, 6, 31]},
+  {"name": "tram street east", "pos": [50, 68.5], "look": [80, 6, 70]},
   {"name": "tram street west", "pos": [10, 68.5], "look": [-36, 6, 68]},
-  {"name": "beyond the arch", "pos": [79, 33], "look": [130, 9, 32]},
-  {"name": "air north-east", "pos": [0, 96], "eye": 58, "look": [90, 0, -50]},
+  {"name": "air west", "pos": [70, 74], "eye": 48, "look": [-60, 0, 20]},
   {"name": "air south", "pos": [40, 30], "eye": 38, "look": [25, 0, 110]}
 ] }

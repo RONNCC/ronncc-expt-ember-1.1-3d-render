@@ -24,7 +24,7 @@ export const FAR_HEAD = `
   vec3 farRoom(vec2 id, float seed) { float t = fh(id + seed * 7.7 + 3.1); return t < 0.36 ? vec3(1.0, 0.62, 0.30) : t < 0.6 ? vec3(1.0, 0.45, 0.17) : t < 0.82 ? vec3(0.42, 0.78, 0.76) : t < 0.94 ? vec3(0.76, 0.92, 0.88) : vec3(1.0, 0.36, 0.14); }
   vec3 farPanes(vec2 uv, float seed, float lit, vec2 pane, float soft, float loose) { // one room to a cell; loose: far off, where a cell is several rooms, they keep no line
     float col = floor(uv.x); uv.y += loose * fh(vec2(col, seed + 3.0)); pane += loose * vec2(0.2 * fh(vec2(col, seed + 6.0)), 0.0);
-    vec2 id = floor(uv), f = fract(uv); float on = step(fh(id + seed), lit * 2.1 * fh(vec2(id.y, seed + 2.0)) * smoothstep(0.25, 0.6, fh(vec2(floor(col / 2.0), seed + 8.0)))), g = 0.12 + 1.5 * pow(fh(id * 1.7 + seed + 9.0), 5.0); // whole flats dark, few lamps bright
+    vec2 id = floor(uv), f = fract(uv); float on = step(fh(id + seed), lit * 2.6 * fh(vec2(id.y, seed + 2.0)) * smoothstep(0.25, 0.6, fh(vec2(floor(col / 2.0), seed + 8.0)))), g = 0.12 + 1.5 * pow(fh(id * 1.7 + seed + 9.0), 5.0); // whole flats dark, few lamps bright
     vec2 e = smoothstep(pane - soft, pane + soft, f) * (1.0 - smoothstep(1.0 - pane - soft, 1.0 - pane + soft, f + vec2(0.0, 0.3 * step(0.7, fh(id * 1.3 + seed + 4.0))))); return farRoom(id, seed) * on * g * e.x * e.y; } // some shutters half down
   float farStreet(vec2 p) { // 0..1: lamplight on the streets between the blocks
     float x = abs(mod(p.x + 76.0 + 24.0, 48.0) - 24.0), z = p.y > 82.0 ? abs(mod(p.y - 103.0 + 21.0, 42.0) - 21.0) : min(abs(p.y - 32.0), min(abs(p.y - 60.0), abs(p.y + 20.0)));
@@ -48,8 +48,8 @@ export const FAR_HEAD = `
         float hole = 1.0 - smoothstep(1.0 - t * 2.0, 1.0 + t * 2.0, d), bar = max(1.0 - smoothstep(0.016, 0.016 + t, abs(f.x - 0.5)), 1.0 - smoothstep(0.018, 0.018 + t, abs(f.y - 0.6)));
         vec3 w = c * (0.78 + 0.44 * fn(vec2(W.x * 2.6, W.y * 0.3) + seed)); // rain has run down the plaster
         w *= 1.0 + 0.5 * smoothstep(0.19 - t, 0.19, f.y) * (1.0 - smoothstep(0.235, 0.235 + t, f.y)) * step(q.x, 1.14) - 0.35 * smoothstep(0.06, 0.19, f.y) * (1.0 - smoothstep(0.19, 0.19 + t, f.y)) * step(q.x, 1.1);
-        w *= 1.0 + 0.35 * step(0.985, fract(W.y / 3.05 + 0.02)) - 0.5 * step(0.94, fract(W.x / 8.7 + fh(vec2(seed, 1.0)))) * step(0.05, fract(W.y / 3.05)); // floor ledge, drain pipe
-        w = mix(w, vec3(0.009, 0.014, 0.018) * (0.3 + 1.3 * h * h + 0.6 * f.y), hole); w = mix(w, C * 1.5, hole * bar * 0.8); // dark glass, frame
+        w *= 1.0 + 0.15 * step(0.985, fract(W.y / 3.05 + 0.02)) - 0.3 * step(0.94, fract(W.x / 8.7 + fh(vec2(seed, 1.0)))) * step(0.05, fract(W.y / 3.05)); // floor ledge, drain pipe
+        w = mix(w, vec3(0.009, 0.014, 0.018) * (0.3 + 1.3 * h * h + 0.6 * f.y), hole); w = mix(w, C * 0.75, hole * bar * 0.8); // dark glass, frame
         if (h < 0.34) { vec2 a = abs(f - vec2(0.36, 0.1)) / vec2(0.13, 0.075); float in1 = 1.0 - smoothstep(0.96, 1.04, max(a.x, a.y)); w = mix(w, vec3(0.06, 0.066, 0.064) * (1.0 - 0.6 * step(length((f - vec2(0.33, 0.1)) * vec2(2.9, 3.05)), 0.19)), in1); } // a cooler under the sill
         if (fh(vec2(id.x, seed + 4.0)) < 0.3 && h > 0.2) { float rail = step(f.y, 0.3) * max(step(0.27, f.y), step(0.6, fract(f.x * 9.0)) * 0.7); w = mix(w, C * 0.45, rail * step(0.06, f.x) * step(f.x, 0.94)); w *= 1.0 + 0.7 * step(f.y, 0.045); } // balconies one above another
         c = mix(c, w, close); rooms *= mix(1.0, (1.0 - 0.85 * bar) * (0.62 + 0.5 * f.y), close);
