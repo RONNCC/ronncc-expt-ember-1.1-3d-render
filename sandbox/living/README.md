@@ -11,11 +11,16 @@ The full guide is [BLENDER-LIVING.md](BLENDER-LIVING.md).
 | `look_buildings.py` | Walls, glass, signs |
 | `look_people.py` | Skin, cloth, hair, umbrellas |
 | `look_hair.py` | Real strands of hair for the people nearest the camera |
+| `look_hair_scalp.py` | Hair grown from the scalp, for the closest heads |
+| `look_open.py` | Shade under chins, in eye sockets and in folds |
+| `sim_rider.py` | The woman at the tram window: jacket and hair |
 | `sim_umbrellas.py` | Umbrella cloth, from a cloth simulation |
 | `look_vehicles.py` | Cars: paint, glass, lamps, tyres |
 | `look_lights.py` | Street lamps, shop fronts, signs and headlamps as real lights |
 | `rain.py` | Calls the rain files below |
 | `rain_fall.py`, `rain_splash.py`, `rain_glass.py` | Falling drops, splashes, and water on windows |
+| `sea.py` | The harbour water and the ferry's wake |
+| `wet_sim.py` | How water runs and settles on the road, simulated |
 | `wet_ground.py` | Standing water on the road |
 | `Dockerfile` | The machine that exports the world for Blender |
 
