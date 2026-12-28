@@ -18,19 +18,19 @@ export function farSigns(THREE) {
 }
 // Signs far down the main road and the tram street, on the towers of far-walk.js: one sees more of their light in the mist than of
 // their glyphs. [x, y, z of the middle, facing -1 west | 1 east, width, height, which name, colour of NEONS]; tall ones are read from the top down.
-const IN_MIST = [[265.4, 48, 21, -1, 4.4, 17, 2, 0], [171.4, 48.5, 47, -1, 3.2, 12.5, 1, 1], [410.4, 101.5, 29, -1, 22, 5.5, 0, 2], [123.4, 33, 45, -1, 2.8, 11, 3, 3],
+const IN_MIST = [[265.4, 60, 21, -1, 4.4, 17, 2, 0], [171.4, 57, 47, -1, 3.2, 12.5, 1, 1], [410.4, 101.5, 29, -1, 22, 5.5, 0, 2], [123.4, 33, 45, -1, 2.8, 11, 3, 3],
   [-110.4, 51, 45, 1, 3.2, 13, 1, 0], [-106.4, 77, 10, 1, 13, 3.4, 2, 3], [-136.4, 36, 74, 1, 3, 12, 0, 0], [-204.4, 78, 46, 1, 4, 14, 3, 2]];
 export function mistSigns(THREE, map) {
   const P = [], A = [], B = [], T = [], R = 13; // R: metres of glow round a board
   for (const [x, y, z, f, w, h, word, c] of IN_MIST) for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { const a = u * (w / 2 + R), b = v * (h / 2 + R); P.push(x, y + b, z - f * a); A.push(a, b); B.push(w / 2, h / 2, word); T.push(...NEONS[c]); }
   const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['at', A, 2], ['board', B, 3], ['tint', T, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k));
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'far.signs', uniforms: { map }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor,
-    vertexShader: 'attribute vec2 at; attribute vec3 board, tint; varying vec2 vA; varying vec3 vB, vT; void main() { vA = at; vB = board; float d = distance( position, cameraPosition ); vT = tint * exp( - d / 420.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }',
+    vertexShader: 'attribute vec2 at; attribute vec3 board, tint; varying vec2 vA; varying vec3 vB, vT; void main() { vA = at; vB = board; float d = distance( position, cameraPosition ); vT = 0.9 * tint * exp( - d / 420.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: `uniform sampler2D map; varying vec2 vA; varying vec3 vB, vT;
 void main() {
 	bool up = vB.y > vB.x; vec2 q = vA / vB.xy * 0.5 + 0.5, s = up ? vec2( q.x, fract( q.y * 4.0 ) ) : vec2( fract( q.x * 4.0 ), q.y ); float at = up ? 3.0 - floor( q.y * 4.0 ) : floor( q.x * 4.0 );
 	float ink = textureLod( map, vec2( ( vB.z * 4.0 + clamp( at, 0.0, 3.0 ) + mix( 0.08, 0.92, s.x ) ) / 16.0, s.y ), 2.2 ).r, d = length( max( abs( vA ) - vB.xy, 0.0 ) ), on = 1.0 - smoothstep( 0.0, 0.5, d ), rim = 1.0 - d / ${R.toFixed(1)};
-	gl_FragColor = vec4( vT * ( on * ( 0.10 + 0.75 * ink ) + max( rim, 0.0 ) * max( rim, 0.0 ) * ( 0.22 * exp( - d / 1.1 ) + 0.10 * exp( - d / 5.0 ) ) ), 1.0 );
+	gl_FragColor = vec4( vT * ( on * ( 0.12 + 0.95 * ink ) + max( rim, 0.0 ) * max( rim, 0.0 ) * ( 0.22 * exp( - d / 1.1 ) + 0.10 * exp( - d / 5.0 ) ) ), 1.0 );
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }));
