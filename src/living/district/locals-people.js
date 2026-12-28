@@ -131,7 +131,7 @@ export function createLocalPeople(pack, { max: room = 16 } = {}) {
     }
     const pitchOf = (S, yaw) => { v1.copy(S.l1).applyQuaternion(S.rThigh); return atan2(v1.z * cos(yaw) + v1.x * sin(yaw), -v1.y); };
     const fig = {
-      q, p, look: w.look, hat: new THREE.Vector3(), lean: 0,
+      q, p, look: w.look, skirted: w.look === 'cardigan' || w.look === CHILD, hat: new THREE.Vector3(), lean: 0,
       trunk(J) {
         fromM9(R.hips, J.Rp); fromM9(R.chest, J.Rc); fromM9(R.head, J.Rh);
         hips.set(J.px, J.py, J.pz).multiplyScalar(k).sub(v1.copy(mid).applyQuaternion(R.hips));
@@ -149,7 +149,7 @@ export function createLocalPeople(pack, { max: room = 16 } = {}) {
           const a = pitchOf(S, yaw); hi = max(hi, a); lo = min(lo, a);
         }
         qy.setFromAxisAngle(Y, yaw); // coat tails, skirt and apron go with the thighs
-        R.skirtF.copy(qy).multiply(q1.setFromAxisAngle(X, -clamp(hi * (hi > 1 ? 0.97 : 0.88), -0.3, 1.75)));
+        R.skirtF.copy(qy).multiply(q1.setFromAxisAngle(X, -clamp(hi * (hi > 1 ? 0.97 : 0.88) + (fig.skirted && q.seated ? 0.17 : 0), -0.3, 1.75)));
         R.skirtB.copy(qy).multiply(q1.setFromAxisAngle(X, -clamp(lo * (q.seated ? 0.92 : 0.8), -0.7, 1.45)));
         R.spine.copy(R.hips).slerp(R.chest, 0.55); R.neck.copy(R.chest).slerp(R.head, 0.45);
         const base = v3.copy(O.spine).applyQuaternion(R.hips).add(hips);
