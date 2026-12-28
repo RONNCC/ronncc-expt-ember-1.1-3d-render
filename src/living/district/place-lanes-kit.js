@@ -210,7 +210,7 @@ export function makeKit(THREE, seed) {
     plaster: std('plaster', { map: canvasTex(THREE, 512, 512, drawPlaster, true) }),
     stone: std('stone', { map: canvasTex(THREE, 512, 512, drawStone, true), roughness: 0.75 }),
     setts: std('setts', { map: canvasTex(THREE, 512, 512, drawSetts, true), roughness: 0.42, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    wet: std('wet', { roughness: 0.06, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    wet: std('wet', { roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     paint: std('paint', { map: atlas.tex, roughness: 0.7 }),
     screen: new THREE.MeshBasicMaterial({ name: 'screen', map: atlas.tex, vertexColors: true }),
     glow: new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true }),
