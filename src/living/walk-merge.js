@@ -13,7 +13,7 @@ import { contactShade } from './district/contact-walk.js';
 import { grimeOn } from './district/grime-walk.js';
 
 const SPLIT = 1000; // triangles from which a mesh is worth cutting
-const AHEAD = 0.45, RISE = 0.1, TURN = 0.12;
+const AHEAD = 0.45, RISE = 0.1, TURN = 0.12, BLOWN = AHEAD + 0.25; // the last: and what the wind moves
 const FINE = [[27, 0.014], [36, 0.02], [50, 0.028], [66, 0.038], [90, 0.052], [130, 0.075], [200, 0.115]]; // beyond [m], facets thinner than [m] are left out: about 0.55 mrad
 const PLAIN = ['side', 'fog', 'toneMapped', 'depthTest', 'depthWrite', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'envMapIntensity', 'colorWrite'];
 const MAPS = ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'envMap', 'lightMap', 'aoMap', 'displacementMap'];
@@ -90,17 +90,24 @@ const mergeable = (o) => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !
   && o.geometry.drawRange.start === 0 && o.geometry.drawRange.count === Infinity && !Object.values(o.geometry.attributes).some((a) => a.isInterleavedBufferAttribute);
 
 // Merge every paintable, still part under `root` into root itself. moving: Set of objects (and so their children) to leave alone.
-export function paintUnder(THREE, root, { moving = new Set(), into = root } = {}) {
+export function paintUnder(THREE, root, { moving = new Set(), into = root, many = false } = {}) {
   into.updateWorldMatrix(true, false); root.updateMatrixWorld(true);
-  const inv = into.matrixWorld.clone().invert(), list = [];
+  const inv = into.matrixWorld.clone().invert(), list = [], whole = [];
   const visit = (o, top) => {
     if (!top && (!o.visible || moving.has(o) || o.userData.moving)) return;
     if (!top && mergeable(o) && paintable(o.material) && (o.geometry.attributes.normal || o.material.type === 'MeshBasicMaterial') && (o.geometry.attributes.color?.itemSize ?? 3) === 3) list.push([o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)]);
+    // the same thing in many places (manholes, grates, railings): part of the merged town as well, and so only drawn where it can be seen
+    if (!top && many && o.isInstancedMesh && !o.children.length && !Array.isArray(o.material) && !Object.hasOwn(o, 'onBeforeRender') && paintable(o.material) && o.geometry.attributes.normal && !o.geometry.attributes.color && o.count * (o.geometry.index ?? o.geometry.attributes.position).count < 120000) {
+      const at = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+      for (let i = 0; i < o.count; i++) { const m = new THREE.Matrix4(); o.getMatrixAt(i, m); let mat = o.material; if (o.instanceColor) { mat = Object.create(mat, { color: { value: mat.color.clone() } }); mat.color.r *= o.instanceColor.getX(i); mat.color.g *= o.instanceColor.getY(i); mat.color.b *= o.instanceColor.getZ(i); }
+        list.push([{ geometry: o.geometry, material: mat, castShadow: o.castShadow, receiveShadow: o.receiveShadow, renderOrder: o.renderOrder, layers: o.layers }, m.premultiply(at)]); }
+      whole.push(o);
+    }
     for (const c of o.children) visit(c);
   };
   visit(root, true);
-  const made = paintMerge(THREE, list);
-  for (const [o] of list) o.removeFromParent();
+  const made = paintMerge(THREE, list); for (const o of whole) o.removeFromParent();
+  for (const [o] of list) o.removeFromParent?.();
   for (const m of made) { m.matrixAutoUpdate = false; into.add(m); }
   return made;
 }
@@ -177,18 +184,20 @@ function throughOpening(r, b, ex, ey, ez, slack) {
 }
 
 // A mesh in small clusters of triangles, each with its own box: what cannot be seen is left out of the index the graphics card gets,
-// so one draw call shows all that is left of the mesh. Within a cluster thin facets come last (FINE).
+// so one draw call shows all that is left of the mesh. A cluster is sorted by which way its facets look: straight along an axis (east, west,
+// up, down, south, north), or any way; of a one-sided mesh those that look away from the eye are left out. Within each, thin facets come last (FINE).
 const GRID = 4, WIDER = 60, ROOMS = 1.2, SCRAP = 24; // m: side of a cluster in the streets, over the water and in the far city, inside a room; triangles below which it is shared with its neighbours
-function clusters(THREE, mesh, room, rooms) {
+function clusters(THREE, mesh, room, rooms, { fine = true, front = Infinity } = {}) { // front: triangles after this one are for those who fly
   const g = mesh.geometry, P0 = g.attributes.position, R = g.attributes.room?.array, ix = g.index?.array ?? Uint32Array.from({ length: P0.count }, (_, i) => i), n = ix.length / 3, nv = P0.count, E = mesh.matrixWorld.elements, A = P0.array, W = new Float32Array(nv * 3);
   for (let i = 0; i < nv * 3; i += 3) { const x = A[i], y = A[i + 1], z = A[i + 2]; W[i] = E[0] * x + E[4] * y + E[8] * z + E[12]; W[i + 1] = E[1] * x + E[5] * y + E[9] * z + E[13]; W[i + 2] = E[2] * x + E[6] * y + E[10] * z + E[14]; }
-  const ids = new Map(), of = new Uint32Array(n), bin = new Uint8Array(n), wide = [], ofRoom = [], sums = [], L = FINE.length, small = Math.min(1, n / SPLIT); let last = null, li = 0;
+  const ids = new Map(), of = new Uint32Array(n), bin = new Uint8Array(n), oneSided = mesh.material.side === THREE.FrontSide, hand = mesh.matrixWorld.determinant() < 0 ? -1 : 1, wide = [], ofRoom = [], sums = [], L = FINE.length, small = Math.min(1, n / SPLIT); let last = null, li = 0;
   for (let f = 0; f < n; f++) {
     const a = ix[f * 3] * 3, b = ix[f * 3 + 1] * 3, c = ix[f * 3 + 2] * 3, ax = W[a], ay = W[a + 1], az = W[a + 2], bx = W[b], by = W[b + 1], bz = W[b + 2], cx = W[c], cy = W[c + 1], cz = W[c + 2];
     const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const long = Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2), thin = long ? Math.sqrt((nx * nx + ny * ny + nz * nz) / long) : 0;
-    let k = 0; while (k < L && thin >= FINE[k][1]) k++; bin[f] = L - k; // 0: thick enough for any distance
-    const mx = (ax + bx + cx) / 3, my = (ay + by + cy) / 3, mz = (az + bz + cz) / 3, r = R ? room(R[ix[f * 3]], ax, ay, az, bx, by, bz, cx, cy, cz) : -1;
+    let k = 0; while (k < L && thin >= FINE[k][1]) k++; bin[f] = fine ? L - k : 0; // 0: thick enough for any distance
+    if (f >= front) bin[f] = 7 * (L + 1); else if (oneSided || (R && R[ix[f * 3]] % 1)) { const l = Math.sqrt(nx * nx + ny * ny + nz * nz) * 0.999999 * hand, w = nx / l > 1 ? 1 : nx / l < -1 ? 2 : ny / l > 1 ? 3 : ny / l < -1 ? 4 : nz / l > 1 ? 5 : nz / l < -1 ? 6 : 0; bin[f] += w * (L + 1); }
+    const mx = (ax + bx + cx) / 3, my = (ay + by + cy) / 3, mz = (az + bz + cz) / 3, r = R ? room(Math.floor(R[ix[f * 3]]), ax, ay, az, bx, by, bz, cx, cy, cz) : -1;
     const near = mx > -84 && mx < 132 && mz > -96 && mz < 120, s = r >= 0 ? ROOMS : near ? GRID : WIDER;
     const key = ((Math.floor(mx / s) + 2048) * 4096 + Math.floor(mz / s) + 2048) * 512 + (Math.floor(my / s) & 511) + (r + 1) * 8589934592 + (near ? 0 : 4398046511104);
     if (key !== last) { last = key; li = ids.get(key); if (li === undefined) { ids.set(key, li = ids.size); wide.push(near); ofRoom.push(r); sums.push([0, mx, mz]); } }
@@ -201,7 +210,7 @@ function clusters(THREE, mesh, room, rooms) {
     if (k < SCRAP) { const r = ofRoom[i], q = r >= 0 ? `r${r}` : `${wide[i]}${Math.floor(x / 8 * (wide[i] ? 1 : 0.05))}/${Math.floor(z / 8 * (wide[i] ? 1 : 0.05))}`; if (scraps.has(q)) j = scraps.get(q); else scraps.set(q, m); }
     if (j === m) { box.push([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]); start.push(ofRoom[i]); m++; } to[i] = j;
   }
-  const B = L + 1, fill = new Uint32Array(m * B + 1), src = new ix.constructor(n * 3);
+  const B = (L + 1) * 8, fill = new Uint32Array(m * B + 1), src = new ix.constructor(n * 3);
   for (let f = 0; f < n; f++) { of[f] = to[of[f]] * B + bin[f]; fill[of[f] + 1]++; }
   for (let i = 0; i < m * B; i++) fill[i + 1] += fill[i];
   const upto = fill.slice();
@@ -211,7 +220,8 @@ function clusters(THREE, mesh, room, rooms) {
   }
   const index = new THREE.BufferAttribute(src.slice(), 1); index.setUsage(THREE.DynamicDrawUsage); g.setIndex(index); g.setDrawRange(0, n * 3);
   g.deleteAttribute('room'); mesh.frustumCulled = false;
-  return { mesh, src, index, list: box.map((b, i) => ({ b, i, room: start[i] < 0 ? null : rooms[start[i]], upto: Array.from({ length: B }, (_, k) => upto[i * B + k + 1] * 3), from: upto[i * B] * 3, d: 0, n: 0 })) };
+  const M = L + 1; // ways: where the facets of each way begin and, by fineness, end
+  return { mesh, src, index, list: box.map((b, i) => ({ b, room: start[i] < 0 ? null : rooms[start[i]], d: 0, k: 0, n: 0, ways: Array.from({ length: B / M }, (_, w) => w).filter((w) => upto[i * B + w * M + M] > upto[i * B + w * M]).map((w) => ({ w, from: upto[i * B + w * M] * 3, upto: Array.from({ length: M }, (_, k) => upto[i * B + w * M + k + 1] * 3) })) })) };
 }
 
 // The rows of houses as thin upright slabs inside them: what lies wholly behind one cannot be seen. Rooms and shops are up to
@@ -243,7 +253,7 @@ export function slabsFrom(district, { room = 4, rooms = [] } = {}) {
 }
 // eye behind slabs? hidden(x0, y0, z0, x1, y1, z1): true when the whole box is behind one slab (the shadow of a convex thing is convex,
 // so eight corners are enough).
-export function createHider(slabs, reach = 90) {
+export function createHider(slabs, reach = 90, fuse = false) {
   let ex = 1e9, ey = 0, ez = 0, near = [];
   const blocked = (s, x, y, z) => { // does the way from the eye to the point pass through the slab
     let a = 0, b = 1; const dx = x - ex, dy = y - ey, dz = z - ez;
@@ -263,7 +273,33 @@ export function createHider(slabs, reach = 90) {
     }
     return false;
   };
-  return { from, hidden, slabs };
+  if (!fuse) return { from, hidden, slabs };
+  // Several houses side by side hide what no single one does: for each of BINS directions round the eye, the slabs that fill it, with how far
+  // off they begin and how high they reach there. A box is hidden when in each direction it takes up some slab stands before it, high enough.
+  const BINS = 1024, STEP = 2 * Math.PI / BINS, MOST = 8, far = new Float32Array(BINS * MOST), high = new Float32Array(BINS * MOST), many = new Uint8Array(BINS);
+  const span = new Float64Array(2), round = (x0, z0, x1, z1) => { // directions a rectangle takes up, as seen from outside it
+    const m = Math.atan2((z0 + z1) / 2 - ez, (x0 + x1) / 2 - ex); let a = 0, b = 0;
+    for (let i = 0; i < 4; i++) { let d = Math.atan2((i & 2 ? z1 : z0) - ez, (i & 1 ? x1 : x0) - ex) - m; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; if (d < a) a = d; if (d > b) b = d; }
+    span[0] = (m + a) / STEP; span[1] = (m + b) / STEP;
+  };
+  const enter = (s, k) => { const c = Math.cos(k * STEP), q = Math.sin(k * STEP); let t = 0; if (ex < s[0]) t = Math.max(t, (s[0] - ex) / c); else if (ex > s[3]) t = Math.max(t, (s[3] - ex) / c); if (ez < s[2]) t = Math.max(t, (s[2] - ez) / q); else if (ez > s[5]) t = Math.max(t, (s[5] - ez) / q); return t; };
+  return { slabs, hidden: (x0, y0, z0, x1, y1, z1) => {
+    if (hidden(x0, y0, z0, x1, y1, z1)) return true;
+    const dx = Math.max(x0 - ex, 0, ex - x1), dz = Math.max(z0 - ez, 0, ez - z1), D = Math.sqrt(dx * dx + dz * dz); if (D < 1) return false;
+    round(x0, z0, x1, z1); const top = y1 > ey ? (y1 - ey) / D : 0;
+    for (let k = Math.floor(span[0]), end = Math.floor(span[1]); k <= end; k++) {
+      const q = ((k % BINS) + BINS) % BINS; let ok = false;
+      for (let i = q * MOST, e = i + many[q]; i < e; i++) if (far[i] < D && high[i] > top) { ok = true; break; }
+      if (!ok) return false;
+    }
+    return true;
+  }, from: (x, y, z) => {
+    if (x === ex && y === ey && z === ez) return; from(x, y, z); many.fill(0);
+    for (const s of near) {
+      if (ey > s[4]) continue; round(s[0], s[2], s[3], s[5]); let k = Math.ceil(span[0]); const end = Math.floor(span[1]); if (k >= end) continue;
+      for (let was = enter(s, k); k < end; k++) { const now = enter(s, k + 1), q = ((k % BINS) + BINS) % BINS, f = Math.max(was, now); was = now; if (many[q] < MOST && f > 0.01) { const i = q * MOST + many[q]++; far[i] = f; high[i] = (s[4] - ey) / f; } }
+    }
+  } };
 }
 
 const far3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z); // Math.hypot makes garbage
@@ -300,11 +336,11 @@ export function mergeForWalk(THREE, { district, views }) {
   const own = (o) => moving.has(o) || /ferris|water/.test(o.name) || (o.isMesh && !Array.isArray(o.material) && paintable(o.material));
   for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { cell: 1e6, keep: (o) => own(o) || (o.isMesh && [].concat(o.material)[0].transparent) }); // walls with a texture
   for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: own });
-  paintUnder(THREE, world, { moving });
+  paintUnder(THREE, world, { moving, many: true });
   const pieces = [], big = [], rooms = []; world.traverse((o) => { if (o.userData.rooms) rooms.push(...o.userData.rooms); });
   const slabs = slabsFrom(district, { rooms }), room = roomFinder(rooms), hider = createHider(slabs), v = new THREE.Vector3(), box = new THREE.Box3();
   // hidden behind a slab made smaller all round by AHEAD is hidden behind the slab itself from everywhere within AHEAD of the eye
-  const ahead = createHider(slabs.map(([a, b, c, d, e, f]) => [a + AHEAD, b, Math.min(c + AHEAD, (c + f) / 2), d - AHEAD, e - RISE, Math.max(f - AHEAD, (c + f) / 2)]).filter((q) => q[3] > q[0]));
+  const ahead = createHider(slabs.map(([a, b, c, d, e, f]) => [a + AHEAD, b, Math.min(c + AHEAD, (c + f) / 2), d - AHEAD, e - RISE, Math.max(f - AHEAD, (c + f) / 2)]).filter((q) => q[3] > q[0]), 160, true);
   const add = (mesh) => { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); pieces.push({ mesh, b: [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z], on: true }); };
   const visit = (o) => {
     if (!o.visible || moving.has(o) || o.userData.moving) return;
@@ -321,11 +357,12 @@ export function mergeForWalk(THREE, { district, views }) {
   // The water is one wide moving sheet: it is drawn when any strip of it can be seen, and only then does harbour.js make waves.
   const water = world.getObjectByName('harbour.water'), strips = [], see = new THREE.Frustum(), pv = new THREE.Matrix4();
   if (water) { water.geometry.computeBoundingBox(); box.copy(water.geometry.boundingBox).applyMatrix4(water.matrixWorld); const w = (box.max.x - box.min.x) / 48; for (let i = 0; i < 48; i++) strips.push(new THREE.Box3(new THREE.Vector3(box.min.x + i * w, box.min.y - 1.5, box.min.z), new THREE.Vector3(box.min.x + (i + 1) * w, box.max.y + 1.5, box.max.z))); }
-  // The towers across the harbour are one mesh as well: from the streets behind the houses they are left out when every slice of them is behind a house.
-  const towers = world.getObjectByName('harbour.city.towers'), slices = [];
-  if (towers) { const p = towers.geometry.attributes.position, q = new THREE.Vector3(), N = 64; towers.geometry.computeBoundingBox(); box.copy(towers.geometry.boundingBox).applyMatrix4(towers.matrixWorld); const x0 = box.min.x, w = (box.max.x - x0) / N, ix = towers.geometry.index, all = Array.from({ length: N }, () => new THREE.Box3());
-    for (let i = 0; i < ix.count; i += 3) { const t = new THREE.Box3(); for (let k = 0; k < 3; k++) t.expandByPoint(q.fromBufferAttribute(p, ix.getX(i + k)).applyMatrix4(towers.matrixWorld)); all[Math.min(N - 1, Math.max(0, Math.floor(((t.min.x + t.max.x) / 2 - x0) / w)))].union(t); }
-    slices.push(...all.filter((b) => !b.isEmpty())); }
+  // The city across the harbour and the roads beyond the last houses, in clusters too, at any distance with all their facets.
+  const towers = world.getObjectByName('harbour.city.towers');
+  if (towers) { const near = towers.userData.near; towers.onBeforeRender = THREE.Object3D.prototype.onBeforeRender; towers.geometry.setDrawRange(0, Infinity); big.push(clusters(THREE, towers, room, rooms, { fine: false, front: near / 3 })); }
+  world.traverse((o) => { if (/^far\.walk\./.test(o.name)) big.push(clusters(THREE, o, room, rooms, { fine: false })); });
+  // Moored boats and flags stir, but stay where they are.
+  world.traverse((o) => { if (!moving.has(o) || !o.isMesh || !/sampans|junk|flags/.test(o.name)) return; if (o.isInstancedMesh) o.computeBoundingBox(); else o.geometry.computeBoundingBox(); const b = box.copy(o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox).applyMatrix4(o.matrixWorld).expandByScalar(2); pieces.push({ mesh: o, b: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], on: true }); });
   if (shade) world.add(shade);
   // The slabs are really there, dark, inside the houses: through a gap over a shop one looks into the dark, not at what is or is not drawn behind the house.
   const core = paintMerge(THREE, slabs.map(([a, b, c, d, e, f]) => [new THREE.Mesh(new THREE.BoxGeometry(d - a, e - b, f - c), new THREE.MeshBasicMaterial({ color: 0x1b2123 })), new THREE.Matrix4().makeTranslation((a + d) / 2, (b + e) / 2, (c + f) / 2)]))[0];
@@ -346,12 +383,15 @@ export function mergeForWalk(THREE, { district, views }) {
   const stats = { before: before.meshes, pieces: pieces.length, clusters: big.reduce((a, m) => a + m.list.length, 0), slabs: slabs.length };
   let lx = 1e9, ly = 0, lz = 0, lod = 0; const lq = new THREE.Quaternion(), q = new THREE.Quaternion(), lp = new THREE.Matrix4(), S = new Float64Array(24), shown = [];
   // Which clusters to draw, and how finely, from here and a little around here.
+  const open = { strips: strips.map(() => true) }, free = (b) => !ahead.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z);
   const choose = () => {
+    open.strips = strips.map(free);
     for (let i = 0; i < 6; i++) { const p = see.planes[i]; S[i * 4] = p.normal.x; S[i * 4 + 1] = p.normal.y; S[i * 4 + 2] = p.normal.z; S[i * 4 + 3] = p.constant + AHEAD; }
     const inView = (b, far) => { // the edges of the picture may turn by TURN
       for (let i = 0; i < 20; i += 4) { const x = S[i], y = S[i + 1], z = S[i + 2]; if (x * b[x > 0 ? 3 : 0] + y * b[y > 0 ? 4 : 1] + z * b[z > 0 ? 5 : 2] + S[i + 3] < -TURN * far) return false; }
       return true;
     };
+    const away = (w, b) => (w === 0 ? false : w === 1 ? lx < b[0] - BLOWN : w === 2 ? lx > b[3] + BLOWN : w === 3 ? ly < b[1] - BLOWN : w === 4 ? ly > b[4] + BLOWN : w === 5 ? lz < b[2] - BLOWN : w === 6 ? lz > b[5] + BLOWN : ly < 12);
     for (const p of pieces) { const b = p.b, on = !ahead.hidden(b[0], b[1], b[2], b[3], b[4], b[5]); if (on !== p.on) p.mesh.visible = p.on = on; }
     for (const m of big) {
       shown.length = 0; let n = 0;
@@ -362,11 +402,11 @@ export function mergeForWalk(THREE, { district, views }) {
         if (!globalThis.NOSLAB && ahead.hidden(x0, y0, z0, x1, y1, z1)) continue;
         c.d = far3(x0 > lx ? x0 - lx : lx > x1 ? lx - x1 : 0, y0 > ly ? y0 - ly : ly > y1 ? ly - y1 : 0, z0 > lz ? z0 - lz : lz > z1 ? lz - z1 : 0);
         const d = LIVE.lod * (c.d - AHEAD); let k = 0; while (k < FINE.length && d >= FINE[k][0]) k++;
-        c.n = c.upto[FINE.length - k] - c.from; if (c.n) { c.shown = true; shown.push(c); n += c.n; }
+        c.k = FINE.length - k; c.n = 0; for (const e of c.ways) if (!away(e.w, b)) c.n += e.upto[c.k] - e.from; if (c.n) { c.shown = true; shown.push(c); n += c.n; }
       }
       m.mesh.visible = n > 0; if (!n) continue;
       shown.sort((a, b) => a.d - b.d); // near ones first: they hide the others
-      const to = m.index.array; let at = 0; for (const c of shown) { const e = c.from + c.n; if (c.n < 64) for (let i = c.from; i < e; i++) to[at++] = m.src[i]; else { to.set(m.src.subarray(c.from, e), at); at += c.n; } }
+      const to = m.index.array; let at = 0; for (const c of shown) for (const { w, from, upto } of c.ways) { if (away(w, c.b)) continue; const e = upto[c.k]; if (e - from < 64) for (let i = from; i < e; i++) to[at++] = m.src[i]; else { to.set(m.src.subarray(from, e), at); at += e - from; } }
       m.mesh.geometry.drawRange.count = n; m.index.clearUpdateRanges(); m.index.addUpdateRange(0, n); m.index.needsUpdate = true;
     }
   };
@@ -377,15 +417,13 @@ export function mergeForWalk(THREE, { district, views }) {
     cull(camera) {
       follow.sync?.();
       see.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      if (towers) towers.visible = slices.some((b) => see.intersectsBox(b) && !hider.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z));
-      if (water) {
-        water.visible = strips.some((b) => see.intersectsBox(b) && !hider.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z));
-      }
       v.setFromMatrixPosition(camera.matrixWorld); hider.from(v.x, v.y, v.z);
       for (const [o, r, h] of follow) { const p = o.children.length && o.children[0].isGroup ? o.children[0].position : null, q = o.position.lengthSq() ? o.position : p ?? o.position; o.visible = !hider.hidden(q.x - r, q.y - 1, q.z - r, q.x + r, q.y + h, q.z + r); }
       q.setFromRotationMatrix(camera.matrixWorld); // two orientations differ by 2 acos |dot|
-      if (Math.abs(v.y - ly) < RISE * 0.9 && far3(v.x - lx, 0, v.z - lz) < AHEAD * 0.95 && 2 * Math.acos(Math.min(1, Math.abs(q.dot(lq)))) < TURN * 0.95 && lod === LIVE.lod && lp.equals(camera.projectionMatrix)) return;
-      lx = v.x; ly = v.y; lz = v.z; lod = LIVE.lod; lq.copy(q); lp.copy(camera.projectionMatrix); ahead.from(lx, ly, lz); choose();
+      const stays = Math.abs(v.y - ly) < RISE * 0.9 && far3(v.x - lx, 0, v.z - lz) < AHEAD * 0.95 && 2 * Math.acos(Math.min(1, Math.abs(q.dot(lq)))) < TURN * 0.95 && lod === LIVE.lod && lp.equals(camera.projectionMatrix); if (!stays) { lx = v.x; ly = v.y; lz = v.z; lod = LIVE.lod; lq.copy(q); lp.copy(camera.projectionMatrix); ahead.from(lx, ly, lz); choose(); }
+      if (water) {
+        water.visible = strips.some((b, i) => open.strips[i] && see.intersectsBox(b));
+      }
     },
   };
 }
