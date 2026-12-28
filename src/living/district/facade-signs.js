@@ -172,7 +172,7 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
   function blade(i, u, y, d0, d1, h, big) {
     const [, col, mid] = HANG[i], c = mid ? C(col) : WHITE, w = d1 - d0, m = big ? 2.5 : mid ? 0.95 : 0.7, k = big ? 1 : 0.8, at = [u, y, (d0 + d1) / 2], Z = [0, 0, 1], Y = [0, 1, 0];
     halo(at, Z, Y, w, h, big ? 0.36 : 0.2, scale(c, big ? (mid ? 0.12 : 0.07) : mid ? 0.24 : 0.11)); halo(at, Z, Y, w, h, m, scale(c, k * (big ? (mid ? 0.04 : 0.02) : mid ? 0.034 : 0.022))); // in its own plane, seen from both sides
-    if (big) { halo(at, Z, Y, w, h, 1.0, scale(c, mid ? 0.055 : 0.028)); card([u, y, 0.03], [3.6, 0, 0], [0, h * 0.6 + 1.7, 0], scale(c, mid ? 0.15 : 0.07)); card([u, 0.172, 1.75], [2.6, 0, 0], [0, 0, -1.75], scale(c, mid ? 0.07 : 0.04)); } // on the wall over three storeys, and on the pavement under it
+    if (big) { halo(at, Z, Y, w, h, 1.0, scale(c, mid ? 0.055 : 0.028)); card([u, y, 0.03], [3.6, 0, 0], [0, h * 0.6 + 1.7, 0], scale(c, mid ? 0.15 : 0.07));} // on the wall over three storeys; the pavement under it mirrors it already (actors/wet-ground-walk.js), and a card there on top of a shop's own burnt it white
     else card([u, y, 0.03], [mid ? 2.0 : 1.5, 0, 0], [0, h * 0.62 + 0.9, 0], scale(c, mid ? 0.075 : 0.045));
     const from = lamps.length; for (const s of [-1, 1]) lamp(u + s * 0.12, y, (d0 + d1) / 2, [s, 0], [0, w * 0.4], scale(c, k * w * h * (mid ? 3 : 1.6)), Math.min(big ? 1.5 : 0.8, 0.3 * h));
     if (big) { const { p: [x, , z] } = lamps[from], g = mid ? 30 : 20; lamps[from].air = [x, y - h / 2 + w / 2, z, x, y + h / 2 - w / 2, z, ...c.map((v) => v * g)]; } // its glow in the wet air, for actors/rain-fall.js
