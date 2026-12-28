@@ -7,8 +7,8 @@ import { groundAt } from '../camera/walk.js';
 const TAU = Math.PI * 2;
 // [people wanted, x0, x1, z0, z1]; first match wins.
 const AREAS = {
-  pier: [5, -40, -14, -130, -33.4], harbour: [36, -41, 81, -33.4, -10], alley: [1, 35.5, 40.5, -10, 22], side: [8, 53.5, 74.5, -10, 22],
-  road: [22, -41, 81, 22, 42], plaza: [7, 26, 44, 42, 52], tram: [15, -41, 81, 52, 70.5], market: [8, -41, 81, 70.5, 81],
+  pier: [5, -40, -14, -130, -33.4], harbour: [34, -41, 81, -33.4, -10], alley: [1, 35.5, 40.5, -10, 22], side: [11, 53.5, 74.5, -10, 22],
+  road: [20, -41, 81, 22, 42], plaza: [7, 26, 44, 42, 52], tram: [17, -41, 81, 52, 70.5], market: [10, -41, 81, 70.5, 81],
 };
 const areaOf = (x, z) => Object.keys(AREAS).find((k) => { const a = AREAS[k]; return x >= a[1] && x <= a[2] && z >= a[3] && z <= a[4]; });
 // Where the tram takes people: local x of its door, side of the body, floor height; actors/traffic.js opens it on the north side.
@@ -132,6 +132,15 @@ export function createPlan({ district, navmesh, walkable, solids, rng }) {
     if (p.goalKind === 'tram') { api.idle(p, 60, 80); p.face = [22, 60.6]; return; }
     if (p.goalKind === 'spot' && p.spot && !p.pass) { api.idle(p, ...p.spot.stay); p.face = p.spot.face; return; }
     next(p);
+  }
+  // Walking up to the visitor: a step to the side in good time (up to 0.9 m/s), to whichever side is nearer; null: nothing in the way.
+  function giveWay(sim, p, dt) {
+    const [ax, az] = sim.visitorV ?? [0, 0], V = { x: p.v.velocity.x - ax, z: p.v.velocity.z - az }, v = Math.hypot(V.x, V.z), dx = sim.visitor[0] - p.v.position.x, dz = sim.visitor[2] - p.v.position.z;
+    if (v < 0.3 || dx * dx + dz * dz > 9) return null;
+    const ux = V.x / v, uz = V.z / v, on = dx * ux + dz * uz, off = dx * uz - dz * ux; // metres ahead and to the left, as the two of them move
+    if (on < 0.1 || Math.abs(off) > 0.8) return null;
+    p.way = Math.abs(off) > 0.25 || !p.way ? (off > 0 ? -1 : 1) : p.way;
+    const s = 0.9 * dt * p.way; return [uz * s, -ux * s];
   }
   // Held up: no ground won in 1.5 s means squeeze past whoever is there; still none after three tries, go somewhere else.
   function stuck(sim, p) {
@@ -258,14 +267,14 @@ export function createPlan({ district, navmesh, walkable, solids, rng }) {
   // Round things nobody walks through, as pedestrians.js takes props: the visitor, the walking locals and a cart in front of them.
   const round = Array.from({ length: 1 + movers.length * 2 }, () => ({ pos: [0, 99, 0], a: [2] }));
   const bodies = (sim) => {
-    const v = sim.visitor, [wx, wz] = sim.visitorV ?? [0, 0]; // of a walking visitor, the place a third of a second ahead and a hand to the left: people met head on give way early, to their own left
-    round[0].pos = [v[0] + 0.32 * wx + 0.09 * wz, 0, v[2] + 0.32 * wz - 0.09 * wx]; let n = 1;
+    const v = sim.visitor, [wx, wz] = sim.visitorV ?? [0, 0]; // of a walking visitor, a hand to the left: people met head on give way to one side
+    round[0].pos = [v[0] + 0.07 * wz, 0, v[2] - 0.07 * wx]; let n = 1;
     for (const m of movers) { const q = moverAt(m, sim.t); round[n++].pos = [q.x, 0, q.z]; if (m.cart) round[n++].pos = [q.x + q.dx * 1.25, 0, q.z + q.dz * 1.25]; }
     return round.slice(0, n);
   };
 
   return {
-    count: COUNT, parties, beside, _peds: () => api.peds, spots, taken, passengers, movers, moverAt, areaOf, next, arrive, start, path, bodies, stuck, step, stepOff, solids,
+    count: COUNT, parties, beside, _peds: () => api.peds, spots, taken, passengers, movers, moverAt, areaOf, next, arrive, start, path, bodies, giveWay, stuck, step, stepOff, solids,
     bind(a, traffic) { api = a; tram = traffic; dwell = tram?.dwell; },
     ready() { pair(); for (const p of api.peds.slice(-3)) { leave(p); off(p); passengers.riding.push(p); } }, // already on the first tram
   };

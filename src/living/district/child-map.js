@@ -148,7 +148,7 @@ function clothGeometry(THREE, w, d) {
 }
 
 // On foot the child is a real figure (district/locals.js): on a higher stool, so that the arms lie on the table. Ground 0.15, table top 0.95.
-export const CHILD = WALKING ? [{ pos: [38.95, 0.15, 43.22], yaw: 0, act: 'draw', seat: 0.5, table: 0.806, warm: [0.62, 0.4, 0.19], phase: 3, look: { h: 0.76, sex: 'f', style: 'bob', wear: 'shorts', coat: 0x7a3b38 } }] : [];
+export const CHILD = WALKING ? [{ pos: [38.95, 0.15, 43.22], yaw: 0, act: 'draw', seat: 0.5, table: 0.806, warm: [1.25, 0.8, 0.38], phase: 3, look: { h: 0.76, sex: 'f', style: 'bob', wear: 'shorts', coat: 0x3f5a52 } }] : [];
 
 export function buildChildMap(THREE) {
   const group = new THREE.Group(); group.name = 'childMap';

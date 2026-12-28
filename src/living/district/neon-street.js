@@ -101,9 +101,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); group.add(m);
     if (hc !== undefined) bloom(x, y, z + 0.06, w * 1.6 + 1.2, h * 1.25 + 1.0, hc, ho);
   };
+  const up = WALKING ? 0.32 : 0, over = WALKING ? 2.72 : 0; // on foot the awnings hang above people's heads, and the boards above the awnings
   // grocer fascia: amber characters on a dark board
-  sign('廣發辦館', CX - 1.2, 2.45, Z + 0.5, 2.75, 0.56, '#f4b84a', '#15130e', { k: 1.0, halo: 0xffa030, ho: 0.08 });
-  sign('KWONG FAT', CX + 0.62, 2.45, Z + 0.5, 0.86, 0.3, '#f4b84a', '#15130e', { k: 1.0 });
+  sign('廣發辦館', CX - 1.2, over || 2.45, Z + 0.5, 2.75, 0.56, '#f4b84a', '#15130e', { k: 1.0, halo: 0xffa030, ho: 0.08 });
+  sign('KWONG FAT', CX + 0.62, over || 2.45, Z + 0.5, 0.86, 0.3, '#f4b84a', '#15130e', { k: 1.0 });
   // cinema: cream lightbox with a row of bulbs under it
   sign('星輝戲院', CX + 2.03, 2.52, Z + 0.95, 1.55, 0.42, '#8c2a12', '#fff0cc', { k: 1.25, halo: 0xffc070, ho: 0.22 });
   sign('CINEMA', CX + 3.12, 2.52, Z + 0.95, 0.6, 0.42, '#8c2a12', '#fff0cc', { k: 1.25 });
@@ -117,20 +118,27 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // white hardware blade and green foot
   sign('日昌五金', CX + 4.86, 4.15, Z + 0.95, 0.4, 2.0, '#8c1f10', '#efeee2', { vertical: true, k: 1.0, halo: 0xfff6e0, ho: 0.07 });
   sign('WO KEE', CX + 4.86, 2.98, Z + 0.95, 0.4, 0.22, '#eaf4e0', '#1c4a2c', { k: 0.8 });
-  sign('和記五金', CX + 4.85, 2.42, Z + 0.45, 1.05, 0.27, '#f4b84a', '#17140e', { k: 0.9 });
+  sign('和記五金', CX + 4.85, over || 2.42, Z + 0.45, 1.05, 0.27, '#f4b84a', '#17140e', { k: 0.9 });
   sign('明珠冰室', CX + 6.35, 2.55, Z + 0.9, 1.15, 0.38, '#2a2a22', '#f6f4e8', { k: 1.1, halo: 0xfff4da, ho: 0.15 });
   sign('永順押', CX - 5.4, 3.9, Z + 0.95, 0.6, 1.9, '#ffd9a0', '#7a120a', { vertical: true, k: 1.1, halo: 0xff5030, ho: 0.25 });
 
   // ---------- ground floor: awnings, dim shop mouths, door lights ----------
   const awn = std(0x17302e, { roughness: 0.9 });
   for (const [x, w, y, m] of [[-4.9, 3.2, 1.98, awn], [-1.25, 3.3, 1.96, awn], [5.2, 2.6, 2.0, std(0x2c2420)]]) {
-    const a = box(m, CX + x, y, Z + 0.8, w, 0.06, 1.05); a.rotation.x = 0.28;
-    box(m, CX + x, y - 0.24, Z + 1.3, w, 0.18, 0.03);
+    const a = box(m, CX + x, y + up, Z + 0.8, w, 0.06, 1.05); a.rotation.x = 0.28;
+    box(m, CX + x, y + up - 0.24, Z + 1.3, w, 0.18, 0.03);
   }
   const mouth = glow(0x8a5a2a, 0.6), mouthCool = glow(0x2e5456, 0.7);
   for (const [x, w, m] of [[-5.2, 2.2, mouthCool], [-2.5, 1.9, mouth], [-0.45, 1.7, mouthCool], [2.2, 2.3, mouth], [5.0, 2.1, mouthCool], [7.4, 1.8, mouth]]) {
     box(m, CX + x, 0.95, Z + 0.27, w, 1.9, 0.03);
     for (let i = 0; i < 6; i++) box(std(0x141a1a), CX + x - w / 2 + 0.2 + r() * (w - 0.4), 0.25 + r() * 0.9, Z + 0.34, 0.12 + r() * 0.22, 0.2 + r() * 0.5, 0.1); // stock
+  }
+  if (WALKING) { // shelves of tins, bottles and packets in the shop mouths, on a random stream of their own
+    const q = rng32(seed ^ 0x51f3), board = std(0x3a2a1c), goods = [0xa8782c, 0x7a3028, 0x3a5f50, 0xb8a880, 0x46606c, 0x6a4a30].map((c) => glow(c, 0.42, c));
+    for (const [x, w] of [[-5.2, 2.2], [-2.5, 1.9], [-0.45, 1.7], [2.2, 2.3], [5.0, 2.1], [7.4, 1.8]]) if (x !== 2.2) for (let y = 0.62; y < 1.75; y += 0.36) {
+      box(board, CX + x, y, Z + 0.36, w - 0.06, 0.03, 0.16);
+      for (let u = -w / 2 + 0.08; u < w / 2 - 0.1;) { const n = 1 + Math.floor(q() * 5), a = 0.05 + q() * 0.07, h = 0.1 + q() * 0.17, m = goods[Math.floor(q() * goods.length)]; for (let i = 0; i < n && u < w / 2 - 0.1; i++, u += a + 0.012) box(m, CX + x + u + a / 2, y + 0.015 + h / 2, Z + 0.36, a, h, 0.1); u += 0.03 + q() * 0.08; }
+    }
   }
   for (const x of [0.72, 3.62]) box(amber, CX + x, 1.35, Z + 0.55, 0.075, 1.2, 0.06);
   sign('售票處', CX + 2.1, 1.82, Z + 0.45, 0.6, 0.2, '#ffd0b0', '#7a1408', { k: 0.9 });

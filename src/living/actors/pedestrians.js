@@ -221,6 +221,18 @@ export function createSystem({ count = 80 } = {}) {
       v.position.x += near.nx * (RADIUS - near.d); v.position.z += near.nz * (RADIUS - near.d);
     }
   }
+  // Live: out of a car that stands on the crossing, and along it to its nearer end. Someone who is stuck may squeeze by.
+  function roundCars(sim, p, dt) {
+    if (p.squeeze > sim.t) return;
+    const pos = p.v.position;
+    for (const b of boxes) {
+      const dx = pos.x - b.x, dz = pos.z - b.z; if (dx * dx + dz * dz > 14) continue;
+      let u = b.c * dx - b.s * dz, w = b.s * dx + b.c * dz; const ox = b.hx + 0.25 - Math.abs(u), oz = b.hz + 0.25 - Math.abs(w);
+      if (ox <= 0 || oz <= 0) continue;
+      if (ox < oz) u += Math.sign(u || 1) * Math.min(ox, 0.05); else { w += Math.sign(w || 1) * Math.min(oz, 0.05); u += Math.sign(u || 1) * 0.8 * dt; }
+      const q = clamp([b.x + b.c * u + b.s * w, p.y, b.z - b.s * u + b.c * w]); pos.x = q[0]; pos.z = q[2]; p.y = q[1] ?? p.y;
+    }
+  }
   const near = { d: 0, nx: 0, nz: 0 };
   // Live only: nobody turns on the spot in one frame.
   function turn(p, dx, dz, dt, rate = 5) {
@@ -232,8 +244,9 @@ export function createSystem({ count = 80 } = {}) {
   }
 
   // Cars/tram as yuka obstacles, refreshed each step from the traffic system's snapshot.
+  const boxes = []; // live: the cars, as boxes nobody walks through
   function refreshObstacles(sim) {
-    let n = 0;
+    let n = 0; boxes.length = 0;
     const put = (x, z, r) => {
       const o = obstacles[n] ?? (obstacles[n] = new GameEntity());
       o.position.set(x, 0, z);
@@ -243,7 +256,10 @@ export function createSystem({ count = 80 } = {}) {
     for (const sys of sim.systems ?? []) {
       if (!sys.kinds?.some((k) => k === 'car' || k === 'tram')) continue;
       for (const s of sys.snapshot(sim)) {
-        if (s.kind === 'car') put(s.pos[0], s.pos[2], 2.2);
+        if (s.kind === 'car') {
+          put(s.pos[0], s.pos[2], 2.2);
+          if (plan && s.pos[1] > -1) { const [, qy, , qw] = s.quat, bus = Math.round(s.a[2]) === 1; boxes.push({ x: s.pos[0], z: s.pos[2], c: 1 - 2 * qy * qy, s: 2 * qw * qy, hx: bus ? 3.1 : 2.35, hz: bus ? 1.03 : 0.9 }); }
+        }
         else if (s.kind === 'tram') {
           // tram is long: spheres along its heading (local +z rotated by quat)
           const [qx, qy, qz, qw] = s.quat;
@@ -448,7 +464,13 @@ export function createSystem({ count = 80 } = {}) {
           const d = Math.hypot(dx, dz);
           if (d >= r) continue;
           if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
-          shift(sim, a, dx * (r - d), dz * (r - d));
+          const { x, z } = a.v.position, w = r - d;
+          shift(sim, a, dx * w, dz * w);
+          if (plan && q.pos[1] === 0 && a.v.position.x === x && a.v.position.z === z) { // a red crossing behind them: step sideways instead
+            const k = dz * a.v.velocity.x - dx * a.v.velocity.z > 0 ? 1 : -1, m = Math.min(0.05, w);
+            shift(sim, a, k * dz * m, -k * dx * m);
+            if (a.v.position.x === x && a.v.position.z === z) shift(sim, a, -k * dz * m, k * dx * m);
+          }
         }
       }
     }
@@ -475,7 +497,7 @@ export function createSystem({ count = 80 } = {}) {
     const pos = p.v.position, px = pos.x, pz = pos.z, was = cwAt(px, pz);
     plan.beside(sim, p, dt);
     const q = clamp([pos.x, p.y, pos.z]); pos.x = q[0]; pos.z = q[2]; p.y = q[1] ?? p.y;
-    pushOut(p.v);
+    pushOut(p.v); roundCars(sim, p, dt);
     if (was < 0) { const now = cwAt(pos.x, pos.z); if (now >= 0 && !cwOpen(sim, now)) { pos.x = px; pos.z = pz; p.v.velocity.set(0, 0, 0); } }
     p.actual = Math.hypot(pos.x - px, pos.z - pz) / dt;
     p.phase = (p.phase + (p.actual * dt * Math.PI * 2) / STRIDE) % PHASE_WRAP;
@@ -533,6 +555,7 @@ export function createSystem({ count = 80 } = {}) {
     p.stuckT = p.actual < 0.15 ? p.stuckT + dt : 0;
     if (plan) { if (plan.stuck(sim, p)) chooseGoal(p); } else if (p.stuckT > STUCK_S) p.hero ? setGoal(p, 'hero', p.goal) : chooseGoal(p);
     keepLane(sim, p, onCw, tgt);
+    if (plan) { roundCars(sim, p, dt); const w = plan.giveWay(sim, p, dt); if (w) shift(sim, p, w[0], w[1]); }
   }
 
   // Two-way foot traffic on one zebra: each direction drifts to its own side of the centre line.
