@@ -15,6 +15,7 @@
 import { textMat, CJK } from './crossing.js';
 import { meshWriter } from './facade-mesh.js';
 import { WALKING } from './walking.js';
+import { garment as sewn } from './washing-walk.js';
 import { shopGoods } from './shop-goods.js';
 
 function rngOf(seed) {
@@ -301,7 +302,10 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const kind = Math.floor(r() * 4), w = [0.5, 0.34, 0.42, 0.85][kind] * between(0.85, 1.1), h = [0.62, 0.85, 0.7, 0.9][kind], c = jit(pick(CLOTHS), 0.25), ph = r() * 6, sway = (r() - 0.5) * 0.08, X = (a, b, e) => (along ? [u + a, b, d + e] : [u + e, b, d + a]);
     const piece = (a0, a1, y0, y1) => sheet(M.cloth, D > 1 ? 6 : 2, D > 1 ? 4 : 1, (s, t) => { const v = 1 - t; return X(a0 + (a1 - a0) * s, y - y0 - (y1 - y0) * v, Math.sin(s * 5 + ph + v * 2) * 0.03 * (0.3 + v) + sway * v); }, (s, t) => { const f = 0.7 + 0.3 * t + 0.12 * Math.sin(s * 9 + ph); return [c[0] * f, c[1] * f, c[2] * f]; });
     W.soft((_, v) => Math.max(0, y - v)); // hangs from its pole
-    if (kind === 0) { piece(-w * 0.36, w * 0.36, 0, h); piece(-w * 0.62, -w * 0.36, 0.02, h * 0.42); piece(w * 0.36, w * 0.62, 0.02, h * 0.42); } else if (kind === 1) { piece(-w * 0.5, w * 0.5, 0, h * 0.3); piece(-w * 0.5, -0.02, h * 0.3, h); piece(0.02, w * 0.5, h * 0.3, h); } else piece(-w / 2, w / 2, 0, h);
+    if (WALKING) { const g = sewn(['shirt', 'trousers', 'towel', 'sheet'][kind], ph + sway * 9, D > 1 ? 0.8 : 0.5), k = w / [0.5, 0.36, 0.44, 1.1][kind], pin = C('#8a7048'); // on foot: sewn and folded
+      for (const p of g.parts) sheet(M.cloth, p.nu, p.nv, (s, t) => { const [a, b, e] = p.at(s, 1 - t); return X(a * k, y - b, e); }, (s, t) => { const f = p.shade(s, 1 - t); return [c[0] * f, c[1] * f, c[2] * f]; });
+      if (D > 1) for (const a of g.pegs) { const q = X(a * k, y - 0.01, 0); box(M.cloth, q[0], q[1], q[2], along ? 0.016 : 0.034, 0.07, along ? 0.034 : 0.016, pin); }
+    } else if (kind === 0) { piece(-w * 0.36, w * 0.36, 0, h); piece(-w * 0.62, -w * 0.36, 0.02, h * 0.42); piece(w * 0.36, w * 0.62, 0.02, h * 0.42); } else if (kind === 1) { piece(-w * 0.5, w * 0.5, 0, h * 0.3); piece(-w * 0.5, -0.02, h * 0.3, h); piece(0.02, w * 0.5, h * 0.3, h); } else piece(-w / 2, w / 2, 0, h);
     W.soft(null); return w;
   }
   function laundry(u, y, w) { // bamboo poles pushed out of the window

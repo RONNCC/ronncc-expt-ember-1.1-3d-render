@@ -6,7 +6,8 @@
 // Every vertex says where it lies on its own face in metres (`face`: along, across, face length, face width) and what the
 // thing is made of (`coat` = kind + a random fraction per thing). So the grain follows each plank, paint chips along real
 // edges, and every edge has a rounded shine. The baked lamps carry a direction (`lampDir`): relief and gloss answer to them.
-export const COAT = { none: 0, wood: 1, paint: 2, boards: 3, cloth: 4, metal: 5, china: 6, tile: 7, plaster: 8, vinyl: 9, food: 10, planks: 11, top: 12, bark: 13 };
+export const COAT = { none: 0, wood: 1, paint: 2, boards: 3, cloth: 4, metal: 5, china: 6, tile: 7, plaster: 8, vinyl: 9, food: 10, planks: 11, top: 12, bark: 13, mat: 14, rope: 15, lay: 16, hull: 17, hullPaint: 18, sail: 19, iron: 20 };
+// 14 rattan matting, 15 a rope (face: along, round its girth), 16 rope lying in turns, 17/18 a boat's planks bare/painted, wet at the waterline, 19 sailcloth, 20 iron under many coats of paint.
 import { texSize } from '../quality.js';
 const N = texSize(512, 256), W1 = N - 1, HEADLESS = typeof document === 'undefined';
 const rng = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -61,18 +62,49 @@ export function coatOf(THREE, hex, gloss, shape, [a, b, c] = [1, 1, 1]) {
 
 const VARY = 'varying vec4 vFace; varying vec4 vCoat; varying vec3 vCp; varying vec3 vCn;';
 export const COAT_VERTEX = [`${VARY}\nattribute vec4 face; attribute float coat; attribute vec3 lampDir;`,
-  'vFace = face; vCoat = vec4(lampDir, coat); vCp = (modelMatrix * vec4(position, 1.0)).xyz; vCn = mat3(modelMatrix) * normal;'];
+  `#ifdef USE_INSTANCING
+    mat4 cM = modelMatrix * instanceMatrix;
+  #else
+    mat4 cM = modelMatrix;
+  #endif
+  vFace = face; vCoat = vec4(mat3(cM) * lampDir, coat); vCp = (cM * vec4(position, 1.0)).xyz; vCn = mat3(cM) * normal;`];
 export const COAT_HEAD = `${VARY}
 uniform sampler2D cGrain, cWear, cWeave; vec3 cN; float cRough, cGloss;`;
 export const COAT_COLOR = `
   float cK = floor(vCoat.w + 0.001), cSeed = fract(vCoat.w + 0.001); cN = normalize(vCn); cRough = -1.0; cGloss = 0.0;
+  bool afloat = cK > 16.5 && cK < 18.5; if (afloat) cK -= 16.0;
   if (cK > 0.5) {
     vec2 f = vFace.xy, off = vec2(cSeed * 7.31, fract(cSeed * 37.7)); vec3 col = diffuseColor.rgb; vec2 S = vec2(0.0);
     vec4 w1 = texture2D(cWear, f / 1.37 + off), w2 = texture2D(cWear, f.yx / 0.36 + off.yx), gr = texture2D(cGrain, f / vec2(1.6, 0.4) + off);
     vec2 e2 = min(f, vFace.zw - f); float ed = max(0.0, min(e2.x, e2.y)), px = max(fwidth(f.x), fwidth(f.y));
     float worn = 1.0 - smoothstep(0.002, 0.006 + 0.022 * w2.g * w2.g, ed), dirt = smoothstep(0.42, 0.8, w1.r), lum = dot(col, vec3(0.3, 0.6, 0.1));
     vec3 bare = vec3(0.13, 0.085, 0.052) * (0.5 + 1.0 * gr.r);
-    if (cK > 12.5) {                                                          // 13 bark: along the strand, round its girth, in metres
+    if (cK > 13.5 && cK < 14.5) {                                             // 14 matting: strips of rattan in a herringbone, over two and under two
+      const float W = 0.021; vec2 q = f / W, id = floor(q), t = fract(q); float turn = mod(id.x, 16.0) < 8.0 ? id.x : -id.x, m4 = mod(turn + id.y + 64.0, 4.0); bool up = m4 < 1.5;
+      float along = up ? t.y : t.x, x = up ? t.x : t.y, far = smoothstep(0.35, 0.9, px / W), seg = up ? mod(id.y + turn + 64.0, 4.0) : mod(m4 - 2.0, 4.0), arch = sin((seg + along) * 1.5708), h = fract(sin(dot(up ? vec2(id.x, floor((id.y + turn) / 4.0)) : vec2(floor((turn + id.y) / 4.0) + 31.0, id.y), vec2(12.9, 78.2)) + cSeed * 9.0) * 4375.5);
+      float gap = smoothstep(0.02, 0.16, min(x, 1.0 - x)); vec3 straw = col * (0.62 + 0.75 * h) * (0.6 + 0.4 * arch) * (0.22 + 0.78 * gap) * (0.85 + 0.3 * step(0.5, fract(x * 3.0)));
+      float band = mod(floor(id.x / 8.0), 2.0); col = mix(straw, col * (0.56 + 0.08 * band), far); // the zigzag still shows when the strips no longer do
+      col = mix(col, vec3(dot(col, vec3(0.34))) * vec3(1.0, 1.02, 0.96), smoothstep(0.35, 0.7, w1.r) * 0.55); col *= 0.7 + 0.6 * w1.r; col = mix(col, col * vec3(0.32, 0.33, 0.28), smoothstep(0.55, 0.8, texture2D(cWear, vec2(f.x * 0.9, f.y * 0.16) + off).g) * 0.75); // bleached above, runs of damp
+      float torn = smoothstep(0.80, 0.83, w2.g * 0.45 + w1.g * 0.55) * (1.0 - far * 0.5); col *= 1.0 - 0.8 * torn; float lace = 1.0 - smoothstep(0.004, 0.009, abs(ed - 0.035)); col = mix(col, vec3(0.09, 0.075, 0.05), lace * step(0.45, fract(f.x * 14.0 + f.y * 14.0)));
+      vec2 sl = up ? vec2(cos(x * 3.1416), 0.0) : vec2(0.0, cos(x * 3.1416)); S -= sl * 0.6 * (1.0 - far); cRough = 0.7; cGloss = 0.45;
+    } else if (cK > 14.5 && cK < 16.5) {                                      // 15, 16 rope: three strands laid up, yarns in each
+      vec2 g; float q, turnShade = 1.0;
+      if (cK < 15.5) { float per = vFace.w - 100.0, n = max(1.0, floor(vFace.z / (per * 0.42) + 0.5)); g = vec2(n / vFace.z, 3.0 / per); q = dot(vec2(f.x, f.y - 50.0), g); }
+      else { const float D = 0.036; float t = f.y / D, u = fract(t); g = vec2(1.0 / 0.05, 0.9 / D); q = f.x * g.x + u * 0.9 + floor(t) * 0.37; float r = sin(u * 3.1416); turnShade = 0.12 + 0.88 * smoothstep(0.0, 0.55, r); S.y -= cos(u * 3.1416) * 1.5 * (1.0 - smoothstep(0.3, 0.9, px / D)); }
+      float s = fract(q), h = sin(s * 3.1416), far = smoothstep(0.25, 0.8, fwidth(q)); vec2 gn = normalize(g);
+      col *= mix((0.25 + 0.9 * h) * (0.82 + 0.3 * step(0.45, fract(s * 4.0 + dot(f, vec2(-gn.y, gn.x)) * 30.0))), 0.8, far) * turnShade * (0.65 + 0.7 * w1.r); col = mix(col, col * vec3(0.45, 0.45, 0.42), dirt * 0.7);
+      S -= gn * cos(s * 3.1416) * 1.1 * (1.0 - far); cRough = 0.75; cGloss = 0.35;
+    } else if (cK > 18.5 && cK < 19.5) {                                      // 19 sailcloth: seams, patches, tan bark washed out by the rain
+      float cw = f.x / 0.62, seam = 1.0 - smoothstep(0.004, 0.008 + px, abs(fract(cw) - 0.5) * 0.62 - 0.29 + 0.012); vec2 pq = f / vec2(0.83, 0.57) + off, pid = floor(pq), pt = (fract(pq) - 0.5) * vec2(0.83, 0.57); float ph = fract(sin(dot(pid, vec2(12.9, 78.2))) * 4375.5);
+      vec2 half2 = vec2(0.13 + 0.2 * fract(ph * 7.0), 0.1 + 0.13 * fract(ph * 13.0)), pe = half2 - abs(pt + 0.1 * (vec2(fract(ph * 23.0), fract(ph * 31.0)) - 0.5)); float pd = min(pe.x, pe.y), patchy = step(0.66, ph) * smoothstep(-px, px, pd), stitch = step(0.66, ph) * (1.0 - smoothstep(0.003, 0.006 + px, abs(pd - 0.016))) * step(0.4, fract((pt.x + pt.y) * 28.0));
+      vec4 we = texture2D(cWeave, f / 0.3 + off); col *= (0.7 + 0.6 * w1.r) * mix(0.75 + 0.45 * we.r, 1.0, smoothstep(0.001, 0.003, px)); col *= 0.94 + 0.12 * mod(floor(cw + 0.5), 2.0);
+      vec3 other = ph > 0.88 ? vec3(0.23, 0.21, 0.16) : ph > 0.78 ? col * vec3(0.5, 0.55, 0.6) : col * 1.5; col = mix(col, other * (0.75 + 0.5 * w2.r), patchy); col = mix(col, vec3(0.3, 0.26, 0.19), stitch * 0.7);
+      col *= 1.0 - 0.45 * max(1.0 - smoothstep(0.004, 0.01 + px, abs(abs(fract(cw) - 0.5) * 0.62 - 0.3)), 0.0); col = mix(col, col * vec3(0.4, 0.42, 0.4), smoothstep(0.55, 0.85, texture2D(cWear, vec2(f.x * 0.7, f.y * 0.12) + off).g) * 0.7); S -= vec2(texture2D(cWear, (f + vec2(0.02, 0.0)) / 1.9 + off).r - texture2D(cWear, f / 1.9 + off).r, texture2D(cWear, (f + vec2(0.0, 0.02)) / 1.9 + off).r - texture2D(cWear, f / 1.9 + off).r) * 3.0; cRough = 0.85; cGloss = 0.15; col = mix(col, col * 0.7, seam * 0.3);
+    } else if (cK > 19.5) {                                                   // 20 iron: flaked paint over red lead over rust, with runs below
+      float lift = w2.g * 0.5 + w1.g * 0.5 + 0.16 * worn, chip = smoothstep(0.66, 0.672, lift), rust = smoothstep(0.71, 0.75, lift), lip = smoothstep(0.62, 0.66, lift) * (1.0 - chip), run = smoothstep(0.55, 0.8, texture2D(cWear, vec2((vCp.x + vCp.z) * 1.7, vCp.y * 0.35)).g) * (1.0 - abs(cN.y));
+      col *= (0.72 + 0.5 * w1.r) * (0.94 + 0.12 * w2.b); col = mix(col, col * vec3(0.7, 0.5, 0.32), run * 0.6); col = mix(col, col * 1.35 + 0.015, lip * 0.6); col = mix(col, vec3(0.16, 0.055, 0.03) * (0.7 + 0.5 * w2.r), chip); col = mix(col, vec3(0.10, 0.048, 0.022) * (0.4 + 1.3 * w2.b), rust); col *= 1.0 - 0.4 * dirt;
+      S -= vec2(texture2D(cWear, ((f + vec2(0.0015, 0.0)).yx) / 0.36 + off.yx).g - w2.g, texture2D(cWear, ((f + vec2(0.0, 0.0015)).yx) / 0.36 + off.yx).g - w2.g) * 5.0 * smoothstep(0.55, 0.66, lift); cRough = mix(0.36, 0.85, chip); cGloss = 1.1 * (1.0 - 0.85 * chip);
+    } else if (cK > 12.5) {                                                          // 13 bark: along the strand, round its girth, in metres
       vec2 q = vec2(f.x * 0.55, f.y * 2.6) + off; float r0 = texture2D(cWear, q).g, r1 = texture2D(cWear, q * 2.3 + 0.37).g, ridge = 0.65 * r0 + 0.35 * r1;
       vec2 dq = vec2(0.02, 0.0); float rx = texture2D(cWear, q + dq).g, ry = texture2D(cWear, q + dq.yx).g; gr = texture2D(cGrain, f / vec2(0.9, 0.22) + off);
       float furrow = 1.0 - smoothstep(0.34, 0.56, ridge), run = smoothstep(0.52, 0.7, texture2D(cWear, vec2((vCp.x + vCp.z * 0.8) * 0.9, vCp.y * 0.07) + 0.2).r);
@@ -116,6 +148,8 @@ export const COAT_COLOR = `
     } else {                                                                  // 10 skins, crusts, paper
       col *= 0.62 + 0.76 * (w2.r * 0.6 + w2.b * 0.4); col = mix(col, col * vec3(0.55, 0.42, 0.3), smoothstep(0.55, 0.8, w2.g) * 0.6); S += (vec2(w2.b, w2.g) - 0.5) * 0.5; cRough = 0.6; cGloss = 0.35;
     }
+    if (afloat) { float wl = vCp.y + 0.05 * (w1.g - 0.5), wet = 1.0 - smoothstep(0.10, 0.24, wl), weed = 1.0 - smoothstep(0.0, 0.11, wl), salt = (1.0 - smoothstep(0.0, 0.03, abs(wl - 0.25))) * w2.b; // wet to where the last wave reached, weed below, a line of salt above
+      col *= 1.0 - 0.5 * wet; col = mix(col, vec3(0.018, 0.03, 0.014) * (0.4 + 1.2 * w2.r), weed * 0.8); col += 0.05 * salt; cRough = mix(cRough, 0.18, wet); cGloss = mix(cGloss + 0.15, 1.5, wet); }
     if (cK != 7.0 && cK != 4.0 && cK != 8.0 && cK < 12.5) { vec2 sd = sign(f - 0.5 * vFace.zw); S += sd * (1.0 - smoothstep(vec2(0.0), vec2(0.009), e2)) * 0.75; } // no edge is knife-sharp
     vec3 dpx = dFdx(vCp), dpy = dFdy(vCp); vec2 dux = dFdx(f), duy = dFdy(f); float det = dux.x * duy.y - duy.x * dux.y;
     if (abs(det) > 1e-14) { vec3 T = (dpx * duy.y - dpy * dux.y) * sign(det), B = (dpy * dux.x - dpx * duy.x) * sign(det); T /= max(length(T), 1e-9); B /= max(length(B), 1e-9); cN = normalize(cN + T * S.x + B * S.y); }

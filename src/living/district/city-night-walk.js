@@ -6,7 +6,9 @@ import { rng32 } from './city.js';
 import { fbm } from './sky.js';
 
 const NEON = [[1.0, 0.30, 0.12], [0.16, 0.85, 0.72], [1.0, 0.62, 0.18], [0.30, 0.62, 1.0], [1.0, 0.24, 0.40], [0.45, 1.0, 0.50], [1.0, 0.85, 0.60]];
-const MIST = [[-457, 0, 22, 0.28], [-475, 0, 34, 0.36], [-503, 0, 46, 0.44], [-540, 0, 58, 0.46], [-594, 6, 70, 0.44], [-645, 18, 84, 0.34], [-695, 34, 104, 0.34], [-755, 52, 124, 0.36]]; // z, foot, top, how thick
+// Big neon on the roofs of the first rows, large enough to be read from the other side: [where along the shore, words, Latin line, letters, frame]. Invented names.
+const NAMES = [[-262, '蓮香茶', 'LIN HEUNG TEA', '#ff5a3c', '#ffb45a'], [-118, '海國', 'HOI KWOK LINE', '#45e6d0', '#2f8fff'], [-22, '永泰貨倉', 'WING TAI GODOWN', '#ffb04a', '#ff5a3c'], [62, '大安', 'TAI ON HOTEL', '#ff4a6a', '#ffd9a0'], [168, '海安船廠', 'HOI ON SHIPYARD', '#6fb6ff', '#45e6d0'], [286, '廣生', 'KWONG SANG OIL', '#ffd27a', '#5ae08a']];
+const MIST = [[-457, 0, 24, 0.40], [-475, 0, 36, 0.48], [-503, 0, 48, 0.50], [-540, 0, 58, 0.46], [-594, 6, 70, 0.44], [-645, 18, 84, 0.34], [-695, 34, 104, 0.34], [-755, 52, 124, 0.36]]; // z, foot, top, how thick
 const X0 = -660, WIDTH = 1400, N = 2048;
 
 export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ, wheel, time }) {
@@ -26,17 +28,38 @@ export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ
   for (const [x, w, z, base, h] of faces) {
     if (z < -466) continue; const cx = x + w / 2, front = z + 0.35, r = rng();
     note(high, cx, w, [1.0, 0.74, 0.46], 0.10 + 0.012 * h);
-    if (z > -452) { const c = rng() < 0.7 ? [1, 0.68, 0.36] : [0.85, 0.95, 0.9], k = 1.6 + 2.0 * rng(); for (let u = x + 1.2; u < x + w - 1; u += 2.6) if (rng() < 0.75) board(u, base + 2.1, front, 1.9, 1.9, c, k * (0.6 + 0.6 * rng())); note(low, cx, w * 0.8, c, 0.022 * k); } // open shops at the foot
+    if (z > -452) { const c = rng() < 0.7 ? [1, 0.68, 0.36] : [0.85, 0.95, 0.9], k = 2.6 + 2.6 * rng(); for (let u = x + 1.2; u < x + w - 1; u += 2.6) if (rng() < 0.75) board(u, base + 2.1, front, 1.9, 1.9, c, k * (0.6 + 0.6 * rng())); note(low, cx, w * 0.8, c, 0.022 * k); } // open shops at the foot
     if (r < 0.40) { // a name along the parapet, letter by letter
       const c = NEON[Math.floor(rng() * NEON.length)], n = 3 + Math.floor(rng() * 4), s = Math.min(3.6, (w - 1) / n / 1.25), y = base + h + s * 0.8; if (s < 1) continue;
       for (let i = 0; i < n; i++) { const u = cx + (i - (n - 1) / 2) * s * 1.25; board(u, y + s * 0.32, front, s * 0.9, s * 0.2, c, 11); board(u, y - s * 0.34, front, s * 0.9, s * 0.18, c, 11); board(u - s * 0.28 * (i % 2 ? 1 : -1), y, front, s * 0.2, s * 0.95, c, 11); }
-      note(low, cx, n * s, c, rng() < 0.4 ? 0.35 : 0.08); point(cx, y, front + 0.3, 9 + n * s * 1.1, c, 0.18, -2);
+      note(low, cx, n * s, c, rng() < 0.4 ? 0.35 : 0.08); point(cx, y, front + 0.3, 9 + n * s * 1.1, c, 0.11, -2);
     } else if (r < 0.62) { // an upright sign down one corner
       const c = NEON[Math.floor(rng() * NEON.length)], n = 3 + Math.floor(rng() * 3), s = Math.min(3.2, h * 0.6 / n), u = x + (rng() < 0.5 ? 1.8 : w - 1.8), top = base + h * 0.92; if (s < 1) continue;
       for (let i = 0; i < n; i++) { const y = top - (i + 0.5) * s * 1.2; board(u, y + s * 0.3, front, s * 0.85, s * 0.2, c, 10); board(u, y - s * 0.3, front, s * 0.85, s * 0.2, c, 10); board(u + s * 0.1 * (i % 2 ? 1 : -1), y, front, s * 0.22, s * 0.85, c, 10); }
-      note(low, u, 2.2, c, rng() < 0.4 ? 0.55 : 0.12); point(u, top - n * s * 0.6, front + 0.3, 9 + n * s * 0.9, c, 0.18, -2);
+      note(low, u, 2.2, c, rng() < 0.4 ? 0.55 : 0.12); point(u, top - n * s * 0.6, front + 0.3, 9 + n * s * 0.9, c, 0.11, -2);
     }
   }
+  // ---------- the names on the roofs: one picture for all, one draw call ----------
+  const roofs = faces.filter(([, w, z, , h]) => z > -470 && w > 12 && h > 14), CW = 1024, RH = 160, used = new Set(), np = [], nu = [], ni = [], rowsAt = [];
+  NAMES.forEach(([at, zh, en, ink, edge], i) => {
+    const f = roofs.filter((q) => !used.has(q) && Math.abs(q[0] + q[1] / 2 - wheel.at[0]) > wheel.r + 24).sort((a, b) => Math.abs(a[0] + a[1] / 2 - at) - Math.abs(b[0] + b[1] / 2 - at))[0]; if (!f) return; used.add(f);
+    const [x, w, z, base, h] = f, H = 12.5, len = H * (0.86 * zh.length + 0.2 + 0.4 * en.length), W = H * CW / RH, cx = x + w / 2, y0 = base + h + 1.2, o = np.length / 3; // letters stand on a scaffold over the parapet
+    np.push(cx - W / 2, y0, z + 0.6, cx + W / 2, y0, z + 0.6, cx + W / 2, y0 + H, z + 0.6, cx - W / 2, y0 + H, z + 0.6); const v0 = 1 - (i + 1) / 6, v1 = 1 - i / 6; nu.push(0, v0, 1, v0, 1, v1, 0, v1); ni.push(o, o + 1, o + 2, o, o + 2, o + 3); rowsAt.push(i);
+    const c = new THREE.Color(ink); note(low, cx, Math.min(len, 60), [c.r, c.g, c.b], 0.34); point(cx, y0 + H / 2, z + 0.9, 58, [c.r, c.g, c.b], 0.16, -2);
+  });
+  if (typeof document !== 'undefined' && np.length) {
+    const cv = document.createElement('canvas'); cv.width = CW; cv.height = RH * 6; const c = cv.getContext('2d'), tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+    const paint = () => { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, CW, RH * 6); c.textBaseline = 'middle'; c.lineJoin = 'round';
+      for (const i of rowsAt) { const [, zh, en, ink, edge] = NAMES[i], y = i * RH + RH / 2 + 2, f1 = '700 122px "WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang HK",sans-serif', f2 = '700 76px "Arial Narrow","DejaVu Sans Condensed",Arial,sans-serif';
+        c.font = f1; const a = c.measureText(zh).width; c.font = f2; const b = c.measureText(en).width, k = Math.min(1, (CW - 60) / (a + b + 40)), x0 = (CW - (a + b + 40) * k) / 2; c.save(); c.translate(x0, y); c.scale(k, 1); c.textAlign = 'left';
+        for (const [t, f, x, col] of [[zh, f1, 0, ink], [en, f2, a + 40, edge]]) { c.font = f; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 16; c.globalAlpha = 0.9; c.fillText(t, x, 0); c.shadowBlur = 0; c.globalAlpha = 0.45; c.fillStyle = '#fff'; c.fillText(t, x, 0); c.globalAlpha = 1; }
+        c.restore(); }
+      tx.needsUpdate = true; };
+    paint(); document.fonts?.load?.('700 60px "WingKeeSign"', '海').then(paint, () => {}); document.fonts?.ready?.then?.(paint);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(np, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(nu, 2)); g.setIndex(ni); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ name: 'city.names.walk', map: tx, color: new THREE.Color(2.6, 2.6, 2.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.name = 'city.names.walk'; m.matrixAutoUpdate = false; m.userData.moving = true; m.renderOrder = 2; group.add(m);
+  }
+
   // ---------- towers: red lamps that flash; the wheel: bulbs round the rim and along the spokes ----------
   const RED = [1.0, 0.10, 0.05]; point(supertall[0], supertall[1] + 9, supertall[2], 9, RED, 2.4, 1.9); point(braced[0] + 3, braced[1] + 15, braced[2] - 8, 8, RED, 2.2, 2.6);
   for (const [px, y, z, s] of [[-250, 78, -520, 3.1], [180, 74, -520, 2.3], [330, 80, -548, 2.8], [-60, 66, -500, 2.2]]) point(px, y, z, 6, RED, 1.4, s);

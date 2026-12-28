@@ -20,13 +20,13 @@ import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
 import { COAT, coatFace, coatMaps, coatOf, lampSide, shadeGrid, wearCoat } from './place-coats.js';
 import { dressPierHall } from './place-harbourfront-hall.js';
-import { BOAT_LAMPS, buildSampan } from './place-harbourfront-boats.js';
+import { BOAT_LAMPS, JUNK_LAMPS, buildJunk, buildSampan } from './place-harbourfront-boats.js';
 import { buildWaitingRoom } from './place-harbourfront-room.js';
 import { fillGodown } from './place-harbourfront-godown.js';
 import { PEELED, dressQuay } from './place-harbourfront-dress.js';
 import { NOISE, WEATHER_WALL, bake, streakMesh, warmPeople } from './place-lanes-kit.js';
 
-const SW = 0.15, ROAD = 0.02;
+const SW = 0.15, ROAD = 0.02, ROPE = WALKING ? 0x8f8468 : 0xa08a5c;
 const X0 = -40, X1 = 80;
 
 function rng32(seed) {
@@ -101,7 +101,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
       dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = dir.length();
       o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
       o.quaternion.setFromUnitVectors(up, dir.normalize()); o.scale.set(r * 2, len, r * 2);
-      put('rod', mat, hex, gain);
+      const was = next; if (WALKING && hex === ROPE) next = COAT.rope; put('rod', mat, hex, gain); next = was;
     },
     // free-hand triangles: pts [[x,y,z]*3n]
     tris(mat, hex, pts, gain = 1) {
@@ -111,6 +111,17 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
       g.computeVertexNormals(); tpl.free = g;
       o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
       put('free', mat, hex, gain);
+    },
+    // Walking: a smooth sheet from fn(u, v) -> [x, y, z], seen from the side u x v points to. coat: what it is made of (COAT), su x sv: its size in
+    // metres along u and v (sv >= 100: closed round v), shade(u, v): how light, uv(u, v): where on the texture (rect: a region of it)
+    skin(mat, hex, nu, nv, fn, { coat = 0, su = 1, sv = 1, gain = 1, flip = false, shade = null, uv = null, rect = null } = {}) {
+      const e = 0.004, k = flip ? -1 : 1, P = [], N = [], U = [], F = [], G = [], grid = [];
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, w = j / nv, a = fn(u - e, w), b = fn(u + e, w), c = fn(u, w - e), d = fn(u, w + e), p = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], q = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = (Math.hypot(...n) || 1) * k; grid.push([fn(u, w), n.map((x) => x / l), uv ? uv(u, w) : [u, w], [u * su, w * (sv > 99 ? sv - 100 : sv) + (sv > 99 ? 50 : 0), su, sv], shade ? shade(u, w) : 1]); }
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, d = a + nu + 1, c = d + 1; for (const g of flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d]) { const [p, n, t, f, s] = grid[g]; P.push(...p); N.push(...n); U.push(...t); F.push(...f); G.push(s); } }
+      const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), s)); tpl.free = g;
+      o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); put('free', mat, hex, gain, 0, rect);
+      const made = buckets.get(mat).at(-1).attributes; for (let i = 0; i < G.length * 3; i++) made.color.array[i] *= G[(i / 3) | 0];
+      if (mat.userData.coat && coat) { made.face.array.set(F); made.coat.array.fill(coat + 0.02 + 0.96 * ((++things * 0.618034) % 1)); }
     },
     at(x, y, z, ry, fn) {
       o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(1, 1, 1); o.updateMatrix();
@@ -296,6 +307,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   });
   const two = (name, zh, en, fg, bg, w = 440, h = 170) => region(name, w, h, signText(zh, fg, bg, false, en));
   two('tickets', '船票', 'TICKETS', CREAM, '#5b2017'); two('waiting', '候船室', 'WAITING ROOM', CREAM, GREEN);
+  if (WALKING) region('buoy', 300, 300, (c, w) => { // the pier's life ring: white canvas, red quarters, its name round it
+    c.fillStyle = '#d9d4c2'; c.fillRect(0, 0, w, w); c.translate(w / 2, w / 2); const R = w * 0.375, T = w * 0.24; c.lineWidth = T; c.strokeStyle = '#a83222';
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; c.beginPath(); c.arc(0, 0, R, a - 0.25, a + 0.25); c.stroke(); } c.strokeStyle = 'rgba(60,40,24,0.55)'; c.lineWidth = 2; for (let i = 0; i < 4; i++) for (const s of [-0.25, 0.25]) { const a = i * Math.PI / 2 + Math.PI / 4 + s; c.beginPath(); c.moveTo(Math.cos(a) * (R - T), Math.sin(a) * (R - T)); c.lineTo(Math.cos(a) * (R + T), Math.sin(a) * (R + T)); c.stroke(); }
+    c.fillStyle = '#1b2a30'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const word = (t, mid, px, step, turn, f) => { c.font = `700 ${px}px ${f}`; [...t].forEach((ch, i) => { const a = mid + (i - (t.length - 1) / 2) * step * turn; c.save(); c.rotate(a); c.translate(0, turn > 0 ? -R : R); c.fillText(ch, 0, 0); c.restore(); }); };
+    word('渡輪碼頭', 0, 33, 0.31, 1, FACE); word('FERRY PIER', 0, 25, 0.155, -1, 'Georgia,serif');
+    for (let k = 0; k < 160; k++) { const a = k * 2.4, r = R + ((k * 37) % 60 - 30) * w / 300; c.fillStyle = `rgba(${k % 4 ? '70,58,40' : '235,230,215'},${0.06 + (k * 7 % 10) / 60})`; c.fillRect(Math.cos(a) * r, Math.sin(a) * r, 2 + (k * 13) % 14, 1 + (k * 5) % 6); }
+  });
   two('godown', '永泰貨倉', 'WING TAI GODOWN', '#d9cfae', '#23302f', 700, 190); two('boatyard', '海安船廠', 'HOI ON BOATYARD', '#d9cfae', '#2b2a24', 700, 190);
   two('noentry', '貨場重地', 'NO THROUGH ROAD', '#1a1612', '#c9b57a', 440, 180);
   region('stallA', 520, 120, signText('海記麵家', '#f6e7b8', '#7a1f16', false)); region('stallB', 520, 120, signText('廣記燒臘', '#7a1f16', '#e6c46a', false)); region('stallC', 520, 120, signText('大安涼茶', '#f0ead0', '#205244', false));
@@ -375,14 +394,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     let p = a; for (let i = 1; i <= n; i++) { const u = i / n, q = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - drop * 4 * u * (1 - u), a[2] + (b[2] - a[2]) * u]; B.bar(mat, col, p, q, r); p = q; }
   };
 
-  const C = { wood: 0x6b4d31, woodDark: 0x3d2c1e, woodPale: 0x9a7a4e, iron: 0x22282a, green: 0x2f5f4e, greenDark: 0x1f4035, cream: 0xc9bd9c, stone: 0x8d8f8a, granite: 0x787b77, rope: 0xa08a5c, basket: 0xa5803f, rust: 0x6a3b26, tarp: 0x3d5a63, white: 0xd6d2c4, red: 0x8a2c1e };
+  const C = { wood: 0x6b4d31, woodDark: 0x3d2c1e, woodPale: 0x9a7a4e, iron: 0x22282a, green: 0x2f5f4e, greenDark: 0x1f4035, cream: 0xc9bd9c, stone: 0x8d8f8a, granite: 0x787b77, rope: ROPE, basket: 0xa5803f, rust: 0x6a3b26, tarp: 0x3d5a63, white: 0xd6d2c4, red: 0x8a2c1e };
 
   // ================= ground =================
   const slab = (mat, col, x0, x1, z0, z1, y) => B.add('plane', mat, col, (x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, z1 - z0, 1, 0, -Math.PI / 2);
   const FL = 0xaab0ac, ST = 0x929a9a;
   slab(M.flags, FL, X0, X1, -33.2, -20.35, SW + 0.012);
   slab(M.flags, 0xc4c8c2, X0, X1, -34, -33.2, SW + 0.014);                       // granite coping along the quay
-  for (let x = X0; x < X1; x += 3) B.add('box', M.matte, 0x23292b, x, SW + 0.018, -33.6, 0.03, 0.006, 0.8); // coping joints
+  for (let x = X0; x < X1; x += 3) WALKING ? B.add('plane', M.matte, 0x23292b, x, SW + 0.021, -33.6, 0.03, 0.8, 1, 0, -Math.PI / 2) : B.add('box', M.matte, 0x23292b, x, SW + 0.018, -33.6, 0.03, 0.006, 0.8); // coping joints
   for (const [a, b] of [[X0, 36], [40, 54], [58, 70], [74, X1]]) {                // kerb line where the promenade meets the road
     box(M.matte, C.granite, (a + b) / 2, 0.085, -20.15, b - a, 0.19, 0.36);
   }
@@ -405,8 +424,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   for (let x = X0 + 6; x < X1; x += 16) { shine(x, 4.6, -21.2, 15, 11, 0xffb868, 0.8, 0.3); halo(x, 4.75, -21.2, 2.0, 0xffcf90, 0.3);
     B.add('cylF', M.metal, 0x48685c, x, SW + 2.2, -21.2, 0.255, 4.4, 0.255); B.add('cylF', M.metal, 0x3c584d, x, SW + 0.2, -21.2, 0.42, 0.4, 0.42); B.add('cylF', M.metal, 0x3c584d, x, SW + 4.36, -21.2, 0.34, 0.07, 0.34); } // enamel over the iron // the promenade's own lamp posts (harbour.js)
   // ================= small things =================
-  const bollard = (x, z, y = SW) => { post(M.metal, C.iron, x, y, y + 0.62, z, 0.11); B.add('ball', M.metal, C.iron, x, y + 0.66, z, 0.32, 0.2, 0.32); B.add('cyl', M.metal, C.iron, x, y + 0.04, z, 0.36, 0.08, 0.36); block(x, z, 0.14, 0.14, 1); };
-  const coil = (x, y, z, r = 0.32, n = 3) => { for (let i = 0; i < n; i++) B.add('ringS', M.matte, C.rope, x, y + 0.05 + i * 0.075, z, r * 2 - i * 0.05, r * 2 - i * 0.05, 0.9, 0, Math.PI / 2); };
+  // on foot: turned iron with a lip, and rope that lies in turns
+  const turned = (mat, col, x, y, z, prof, coat, o = {}) => { const n = prof.length - 1, at = (w) => { const q = Math.min(n - 1e-6, Math.max(0, w * n)), i = Math.floor(q), f = q - i; return [prof[i][0] + (prof[i + 1][0] - prof[i][0]) * f, prof[i][1] + (prof[i + 1][1] - prof[i][1]) * f]; }; let len = 0; for (let i = 0; i < n; i++) len += Math.hypot(prof[i + 1][0] - prof[i][0], prof[i + 1][1] - prof[i][1]);
+    B.skin(mat, col, o.seg ?? 11, n, (u, w) => { const [r, h] = at(w), a = -u * 2 * Math.PI; return [x + Math.cos(a) * r, y + h + (o.lift ? o.lift(a, w) : 0), z + Math.sin(a) * r]; }, { coat, su: 2 * Math.PI * Math.max(...prof.map((p) => p[0])), sv: len, ...o }); };
+  const bollard = (x, z, y = SW) => { if (WALKING) { turned(M.metal, 0x3a4644, x, y, z, [[0.2, 0], [0.18, 0.07], [0.11, 0.11], [0.105, 0.5], [0.17, 0.6], [0.13, 0.69], [0.001, 0.72]], COAT.iron); block(x, z, 0.14, 0.14, 1); return; } post(M.metal, C.iron, x, y, y + 0.62, z, 0.11); B.add('ball', M.metal, C.iron, x, y + 0.66, z, 0.32, 0.2, 0.32); B.add('cyl', M.metal, C.iron, x, y + 0.04, z, 0.36, 0.08, 0.36); block(x, z, 0.14, 0.14, 1); };
+  const coil = (x, y, z, r = 0.32, n = 3) => { if (WALKING) { const h = 0.05 * n; turned(M.matte, C.rope, x, y, z, [[r, 0.0], [r * 0.99, h], [r * 0.52, h * 1.04], [r * 0.5, 0.0]], COAT.lay, { seg: 16, lift: (a, w) => 0.012 * Math.sin(a * 2 + x) * (w > 0.2 && w < 0.8 ? 1 : 0) }); const e = [x + r * 1.05, y + 0.022, z + r * 0.2]; B.bar(M.matte, C.rope, [x + r * 0.7, y + h, z - r * 0.5], e, 0.018); B.bar(M.matte, C.rope, e, [x + r * 1.5, y + 0.02, z + r * 0.75], 0.018); return; } for (let i = 0; i < n; i++) B.add('ringS', M.matte, C.rope, x, y + 0.05 + i * 0.075, z, r * 2 - i * 0.05, r * 2 - i * 0.05, 0.9, 0, Math.PI / 2); };
   const basket = (x, y, z, r = 0.26, h = 0.3, fill = 0) => { B.add('tub', M.matte, C.basket, x, y + h / 2, z, r * 2, h, r * 2); B.add('ringS', M.matte, 0xc09a56, x, y + h, z, r * 1.92, r * 1.92, 0.45, 0, Math.PI / 2); B.add('disc', M.matte, fill || 0x2a2016, x, y + h * 0.78, z, r * 1.8, r * 1.8, 1, 0, -Math.PI / 2);
     if (fill) for (let i = 0; i < 5; i++) { const a = rnd() * 6.3, q = r * 0.5 * rnd(); B.add('ballS', M.metal, fill, x + Math.cos(a) * q, y + h * 0.82, z + Math.sin(a) * q, 0.26, 0.05, 0.08, a); } };
   const crate = (x, y, z, w = 0.8, h = 0.55, d = 0.6, ry = 0, col = C.woodPale) => { B.at(x, y, z, ry, () => {
@@ -418,7 +440,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const sacks = (x, z, ry, y = SW) => B.at(x, y, z, ry, () => { for (let i = 0; i < 3; i++) sack((i - 1) * 0.7, 0, 0, 0.1 * i); for (let i = 0; i < 2; i++) sack((i - 0.5) * 0.7, 0.24, 0.03, -0.1); sack(0.1, 0.48, 0, 0.2); block(0, 0, 1.1, 0.32, 0.8); });
   const drum = (x, z, y = SW, col = C.rust) => { B.add('cylF', M.metal, col, x, y + 0.44, z, 0.58, 0.88, 0.58); for (const h of [0.3, 0.58]) B.add('cylF', M.metal, col, x, y + h, z, 0.62, 0.035, 0.62); };
   const bin = (x, z, y = SW) => { B.add('tub', M.metal, 0x4c5a58, x, y + 0.4, z, 0.56, 0.8, 0.56); B.add('cylF', M.metal, 0x5c6a68, x, y + 0.82, z, 0.6, 0.06, 0.6); B.add('ball', M.metal, 0x5c6a68, x, y + 0.87, z, 0.16, 0.08, 0.16); block(x, z, 0.28, 0.28, 0.9); };
-  const buoy = (x, y, z, ry) => B.at(x, y, z, ry, () => { B.add('ring', M.matte, C.white, 0, 0, 0, 0.62, 0.62, 0.9); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; box(M.matte, 0xa83a22, Math.cos(a) * 0.31, Math.sin(a) * 0.31, 0, 0.16, 0.17, 0.17, 0, 0, a); } });
+  const buoy = (x, y, z, ry, gain = 0.5) => B.at(x, y, z, ry, () => {
+    if (WALKING) { const R = 0.27, q = 0.075, at = (u, w, a0, a1) => { const a = -u * 2 * Math.PI, b = a0 + (a1 - a0) * w, r = R + Math.cos(b) * q; return [Math.cos(a) * r, Math.sin(a) * r, Math.sin(b) * q]; }; // cork ring in painted canvas: its lettered side is a picture bent round it
+      for (const s of [1, -1]) B.skin(M.sign, 0xffffff, s > 0 ? 16 : 10, s > 0 ? 3 : 2, (u, w) => (s > 0 ? at(u, w, -0.35, Math.PI + 0.35) : at(u, w, Math.PI + 0.35, 2 * Math.PI - 0.35)), { gain, uv: (u, w) => { const [px, py] = at(u, w, s > 0 ? -0.35 : Math.PI + 0.35, s > 0 ? Math.PI + 0.35 : 2 * Math.PI - 0.35); return [0.5 + s * px / 0.72, 0.5 + py / 0.72]; }, rect: regions.get('buoy'), shade: (u, w) => 0.62 + 0.38 * Math.sin(Math.min(1, w) * Math.PI) - 0.16 * Math.sin(u * 2 * Math.PI) }); // (lit from above)
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, b = a + Math.PI / 2; let p = null; for (let k = 0; k <= 3; k++) { const c = a + (b - a) * k / 3, r = 0.35 + 0.04 * Math.sin(k / 3 * Math.PI), p1 = [Math.cos(c + 0.785) * r, Math.sin(c + 0.785) * r - 0.02 * Math.sin(k / 3 * Math.PI), 0.0]; if (p) B.bar(M.matte, C.rope, p, p1, 0.009); p = p1; } } // the grab line
+      return; }
+    B.add('ring', M.matte, C.white, 0, 0, 0, 0.62, 0.62, 0.9); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; box(M.matte, 0xa83a22, Math.cos(a) * 0.31, Math.sin(a) * 0.31, 0, 0.16, 0.17, 0.17, 0, 0, a); } });
   const bench = (x, z, ry, y = SW, w = 1.8) => B.at(x, y, z, ry, () => { // sits facing +z local
     for (const k of [-0.14, 0.02, 0.18]) box(M.matte, C.wood, 0, 0.44, k, w, 0.045, 0.13);
     for (const k of [0.62, 0.8]) box(M.matte, C.wood, 0, k, -0.26 - (k - 0.6) * 0.25, w, 0.12, 0.04, 0, -0.2);
@@ -776,22 +803,24 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     for (const e of [-1, 1]) { const [x, w, b, t] = sec(e), q = [[x, b, -w * 0.55 * e], [x, b, w * 0.55 * e], [x, t, w * e], [x, t, -w * e]]; BO.tris(M.matte, cols[0], [q[1], q[0], q[3], q[1], q[3], q[2]]); }
   };
   // sampan: hooped mat shelter, lantern, someone aboard
-  if (WALKING) buildSampan(BO, M, C);
+  const MB = WALKING ? { ...M, matte: std('matte', {}) } : M; // the boats' own copy: seen from both sides, light from outside
+  if (WALKING) buildSampan(BO, MB, C);
   else {
   hull(5.6, 1.7, -0.3, 0.38, 0.42, [0x4a3826, 0x2f5a5e, 0x6b5236], 8);
   for (let i = 0; i < 4; i++) BO.add('hood', M.matte, i % 2 ? 0x8a7446 : 0x76643e, -0.75 + i * 0.52, 0.34, 0, 0.56, 1.9 + (i % 2) * 0.06, 1.42 + (i % 2) * 0.05);
   BO.bar(M.matte, C.wood, [2.3, 0.5, 0.2], [-2.0, 1.35, 0.62], 0.03); BO.add('box', M.matte, C.wood, 1.7, 0.42, 0, 0.3, 0.05, 1.3); boatFigure(1.55, 0.36, 0, 0x4a5a60);
   BO.add('tub', M.matte, C.basket, 2.1, 0.3, -0.35, 0.4, 0.26, 0.4); BO.add('ball', M.glow, 0xffc070, 1.12, 1.02, 0.1, 0.13, 0.17, 0.13, 0, 0, 0, 2.4); BO.add('ring', M.matte, C.rope, -2.0, 0.2, 0, 0.5, 0.5, 0.7, 0, Math.PI / 2);
   }
-  const sampanGeo = BO.geometry(M.matte), sampanGlow = BO.geometry(M.glow);
+  const sampanGeo = BO.geometry(MB.matte), sampanGlow = BO.geometry(M.glow);
   const SAMPANS = MOORED;
-  const sampans = [new THREE.InstancedMesh(sampanGeo, M.matte.clone(), SAMPANS.length), new THREE.InstancedMesh(sampanGlow, M.glow, SAMPANS.length)];
-  sampans[0].material.side = THREE.DoubleSide;
+  const sampans = [new THREE.InstancedMesh(sampanGeo, WALKING ? MB.matte : M.matte.clone(), SAMPANS.length), new THREE.InstancedMesh(sampanGlow, M.glow, SAMPANS.length)];
+  if (!WALKING) sampans[0].material.side = THREE.DoubleSide;
   sampans.forEach((s, i) => { s.name = `harbourfront.sampans.${i ? 'glow' : 'hull'}`; s.frustumCulled = WALKING; s.boundingSphere = new THREE.Sphere(new THREE.Vector3(31, 0, -36.5), 46); s.userData.moving = true; group.add(s); });
   // junk: high stern, two masts, one battened sail half up
-  const JB = makeBatch(THREE, rnd, false);
+  const JB = makeBatch(THREE, rnd, false, WALKING ? JUNK_LAMPS : []);
   const junk = new THREE.Group(); junk.name = 'harbourfront.junk'; junk.userData.moving = true; group.add(junk);
-  {
+  if (WALKING) { buildJunk(JB, { ...MB, sign: M.sign }, C, regions.get('win')); JB.flush(junk, 'harbourfront.junk'); }
+  else {
     const L = 13, n = 12, sec = (u) => { const k = 1 - Math.max(0, u) ** 3 * 0.62 - Math.max(0, -u) ** 4 * 0.25; return [u * L / 2, 2.1 * k, -0.7 + 0.8 * u ** 4, 1.0 + (u < 0 ? 1.5 * u * u : 0.95 * u * u)]; };
     for (let i = 0; i < n; i++) { const [xa, wa, ba, ta] = sec(-1 + 2 * i / n), [xb, wb, bb, tb] = sec(-1 + 2 * (i + 1) / n), da = Math.min(ta - 0.35, 1.0), db = Math.min(tb - 0.35, 1.0);
       for (const s of [-1, 1]) for (let j = 0; j < 4; j++) { const q = (x, w, b, t, v) => [x, b + (t - b) * v, s * w * (0.5 + 0.5 * Math.sin(v * 1.57))], v0 = j / 4, v1 = (j + 1) / 4, p = [q(xa, wa, ba, ta, v0), q(xb, wb, bb, tb, v0), q(xb, wb, bb, tb, v1), q(xa, wa, ba, ta, v1)];
@@ -809,6 +838,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     for (let i = 0; i < 4; i++) JB.add('box', M.plank, C.woodPale, 3.0 + (i % 2) * 0.8, 1.28 + ((i / 2) | 0) * 0.5, 0.9 - (i % 2) * 0.1, 0.7, 0.5, 0.6, 0.1 * i); for (let i = 0; i < 5; i++) JB.add('ring', M.matte, 0x15181a, -4 + i * 2, 0.5, 2.05, 0.8, 0.8, 1.4);
     JB.flush(junk, 'harbourfront.junk'); junk.children.forEach((m) => { if (m.material === M.matte) m.material = sampans[0].material; });
   }
+  sampans[0].material.side = THREE.DoubleSide; // (walking, only now: their light was worked out one side at a time)
   const JUNK = [4.2, -38.6, Math.PI];
   // mooring lines are slack enough not to follow the bob
   const L2 = makeBatch(THREE, rnd, false), ropes = []; // ropes: on foot their far ends ride with the boats: [y array, rest y, share of the lift, x, z]

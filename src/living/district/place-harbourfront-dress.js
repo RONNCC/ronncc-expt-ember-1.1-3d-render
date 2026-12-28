@@ -76,7 +76,7 @@ export function dressQuay({ B, M, rnd, C, SW, box, post, pane, lamp, shine, halo
 
   // ---------- bollards with mooring rope along the edge ----------
   for (const x of [3.9, 16.6, 39.4, 64.4]) bollard(x, -33.1);
-  const hitch = (x) => { for (let k = 0; k < 4; k++) B.add('ringS', M.matte, C.rope, x, SW + 0.3 + k * 0.05, -33.1, 0.27 - (k % 2) * 0.01, 0.27, 0.9, 0, Math.PI / 2 + 0.05 * (k - 1.5)); };
+  const hitch = (x) => B.skin(M.matte, C.rope, 14, 2, (u, w) => { const a = -u * 2 * Math.PI, r = 0.136 - 0.012 * Math.abs(w - 0.5); return [x + Math.cos(a) * r, SW + 0.27 + 0.18 * w + 0.018 * Math.sin(a + x), -33.1 + Math.sin(a) * r]; }, { coat: 16, su: 0.85, sv: 0.18 }); // five turns of the line
   for (const x of [-0.6, 3.9, 9.4, 16.6, 24.8, 39.4, 43, 51, 60, 64.4, 74]) hitch(x);
   for (const [a, b] of [[3.9, 2.9], [16.6, 17.8], [39.4, 38.2], [64.4, 65.6]]) { sag(M.matte, C.rope, [a, SW + 0.36, -33.0], [b, SW + 0.02, -32.9], 0.08, 0.016, 5); coil(b, SW, -32.75, 0.3, 4); }
 
