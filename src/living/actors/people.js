@@ -235,10 +235,10 @@ export function grip(p, sd, point, up, fwd, pole) {
   const h = p.hand[sd];
   const t = v1.copy(up).normalize(), f = v2.copy(fwd).addScaledVector(t, -t.dot(fwd)).normalize(), pl = v3.copy(f).cross(t).multiplyScalar(h.s);
   m1.makeBasis(f, t, pl).multiply(m2.copy(h.basis).transpose());
-  const wrist = new THREE.Vector3().copy(point).addScaledVector(f, -(h.len + 0.004)).addScaledVector(pl, -0.030 * p.k);
+  const wrist = new THREE.Vector3().copy(point).addScaledVector(f, -0.84 * h.len).addScaledVector(pl, -0.021 * p.k);
   p.reach(`uarm${sd}`, `farm${sd}`, `hand${sd}`, wrist, pole);
   p.R[p.I[`hand${sd}`]].setFromRotationMatrix(m1);
-  curl(p, sd, 1.24, 1.05, 0.55); thumbIn(p.R[p.I[`thumb${sd}`]], p.hand[sd], 0.75);
+  curl(p, sd, 1.25, 1.30, 0.15); thumbIn(p.R[p.I[`thumb${sd}`]], p.hand[sd], 1.0);
 }
 
 const FOOT = { S: 0.61, LEAD: 0.245 };
