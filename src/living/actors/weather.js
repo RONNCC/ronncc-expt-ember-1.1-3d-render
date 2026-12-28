@@ -121,7 +121,7 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
   const cover = buildCover(THREE, district);
   const splash = createSplashes(THREE, district, cover); // rings and spray where drops land
   group.add(splash.group);
-  const wetGround = createWetGround(THREE, splash.lamps); // standing water on the road and what it mirrors
+  const wetGround = createWetGround(THREE, splash.lamps, district?.group); // standing water on the road and what it mirrors
   splash.mirror(wetGround.uniforms);
   const fall = createFall(THREE, { seed, gusts: gustTable(seed), cover, lamps: splash.lamps, near: splash.near });
   group.add(fall.group);
@@ -165,7 +165,7 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
       view.wetRoad.colorMul = 1 - 0.35 * wet;
 
       splash.apply(stateMap, t, cam, rain, wet);
-      wetGround.apply(group, t, wet, splash.view);
+      wetGround.apply(group, t, wet, splash.view, stateMap);
       fall.apply(stateMap, t, cam, st, splash.eye); // after splash: they share the lights near the camera
 
       rippleUniform.value = t;

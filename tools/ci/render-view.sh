@@ -37,7 +37,7 @@ for f in "$@"; do
   docker run --rm --cpus=2 --memory=4g --env-file tools/render-settings.env -e SHOTS_DIR=$shots_dir \
     --entrypoint blender \
     -v "$W/glb:/glb:ro" -v "$R/sandbox/living:/sandbox/living:ro" \
-    -v "$R/sandbox/blender:/sandbox/blender:ro" -v "$W:/w" \
+    -v "$R/sandbox/blender:/sandbox/blender:ro" -v "$R/tools/assets/vehicles:/tools/assets/vehicles:ro" -v "$W:/w" \
     ember3d-blender -b -t 2 --factory-startup --python-exit-code 1 \
     -P /sandbox/living/blender_living.py -- "/glb/$shot.glb" "$shot" clip "$f" "/w/still_$f.mp4" \
     > "$W/blender_$f.log" 2>&1 || { tail -40 "$W/blender_$f.log"; exit 1; }

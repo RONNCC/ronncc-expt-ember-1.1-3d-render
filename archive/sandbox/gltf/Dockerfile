@@ -1,13 +1,14 @@
 # glTF-export sandbox: exports every camera shot S01..S18 of src/world3d/scene.html as a binary glTF
 # (src/world3d/export-gltf.mjs + export-gltf-page.js: three's GLTFExporter in headless Chromium/SwiftShader).
-# Build (repo root): docker build -t ember3d-gltf --build-arg REF=<sha|main> sandbox/gltf
+# Build (repo root): docker build -t ember3d-gltf --build-arg REF=<sha before 2026-12-28> sandbox/gltf
 # Run:               docker run --rm --name ember3d-gltf --cpus 4 --memory 6g -v ember3d-restore:/restore ember3d-gltf
 # Output:            /restore/gltf/world3d/S<NN>.glb, index.json, export-details.json, REPO_SHA
 FROM zenika/alpine-chrome:with-puppeteer
 USER root
 RUN apk add --no-cache git curl
 ARG REPO=https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render
-ARG REF=main
+# The last main with src/world3d at this path; it is archive/src/world3d since.
+ARG REF=853ded10d79044973eed3a00d505216a6b86ceba
 RUN git clone -q "$REPO" /opt/ember/repo \
  && git -C /opt/ember/repo checkout -q "$REF" \
  && git -C /opt/ember/repo rev-parse HEAD > /opt/ember/REPO_SHA

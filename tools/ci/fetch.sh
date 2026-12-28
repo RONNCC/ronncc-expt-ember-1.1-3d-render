@@ -1,20 +1,25 @@
 #!/bin/sh
-# Get the files of the newest render-views (or film) run of a branch. Needs only `gh api`.
-# Usage: tools/ci/fetch.sh [--film] [<branch>] [<out dir>]     (defaults: the current branch, out/ci-fetch/<branch>)
+# Get the files of the newest render-views run of a branch, or of a film run. Needs only `gh api`.
+# Usage: tools/ci/fetch.sh [<branch>] [<out dir>]        (defaults: the current branch, out/ci-fetch/<branch>)
+#        tools/ci/fetch.sh --film <run id> [<out dir>]   (the id that tools/ci/film.sh printed)
 # Exit 0: finished run saved. Exit 3: still going, or no run yet; carry on and ask again later.
 set -eu
-workflow=render-views; last=sheet
-if [ "${1:-}" = --film ]; then workflow=film; last=join; shift; fi
+last=sheet
+if [ "${1:-}" = --film ]; then film=$2; last=join; shift; fi
 branch=${1:-$(git rev-parse --abbrev-ref HEAD)}
 out=${2:-out/ci-fetch/$branch}
 repo=repos/RONNCC/ronncc-expt-ember-1.1-3d-render
-run=$(gh api -X GET "$repo/actions/workflows/$workflow.yml/runs" -f branch="$branch" -f per_page=1 \
-  --jq '.workflow_runs[0] | select(.) | [.id, .status, .conclusion // "-", .head_sha[:7], .html_url] | @tsv')
-[ -n "$run" ] || { echo "no $workflow run for $branch yet"; exit 3; }
+row='[.id, .status, .conclusion // "-", .head_sha[:7], .html_url] | @tsv'
+if [ -n "${film:-}" ]; then
+  run=$(gh api "$repo/actions/runs/$film" --jq "$row")
+else
+  run=$(gh api -X GET "$repo/actions/workflows/render-views.yml/runs" -f branch="$branch" -f per_page=1 --jq ".workflow_runs[0] | select(.) | $row")
+fi
+[ -n "$run" ] || { echo "no render-views run for $branch yet"; exit 3; }
 echo "$run"
 [ "$(echo "$run" | cut -f2)" = completed ] || exit 3
 id=$(echo "$run" | cut -f1)
-job=$(gh api "$repo/actions/runs/$id/jobs?per_page=50" --jq ".jobs[] | select(.name == \"$last\") | .id")
+job=$(gh api "$repo/actions/runs/$id/jobs?per_page=100" --jq ".jobs[] | select(.name == \"$last\") | .id")
 mkdir -p "$out"
 [ -n "$job" ] && gh api "$repo/actions/jobs/$job/logs" | tr -d '\r' | sed 's/^[^ ]*Z //' > "$out/log.txt"
 names=$(sed -n 's/^FILE-BEGIN \([A-Za-z0-9_.-]*\)$/\1/p' "$out/log.txt")

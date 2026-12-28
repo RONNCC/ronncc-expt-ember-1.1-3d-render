@@ -1,11 +1,12 @@
 // What the walk costs per frame, measured in node: draw calls and triangles by top-level object in a walker's view and in the
 // lamp's shadow map, and milliseconds per frame by part (nothing is drawn). Everything is put together as player.js does.
-// Usage: node qa/walk-cost.mjs [--spots tour] [--top 8] [--only name] [--frames 60]
+// Usage: node qa/walk-cost.mjs [--quality low] [--spots tour] [--top 8] [--only name] [--frames 60]
 import fs from 'node:fs';
 import { count, shadowCam } from './draw-count.js';
 
 globalThis.window ??= globalThis; globalThis.self ??= globalThis; globalThis.__walkPage = true; globalThis.ProgressEvent ??= class {};
-globalThis.location ??= { search: '', href: 'http://local/walk.html' };
+const quality = process.argv.indexOf('--quality'); // --quality low: as that preset draws it (quality.js)
+globalThis.location ??= { search: quality > 0 ? `?quality=${process.argv[quality + 1]}` : '', href: 'http://local/walk.html' };
 // A page without a screen: canvases that take any drawing order and keep nothing.
 const blank = () => new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => 1 : k === 'width' ? 10 : k === 'data' ? (o.data ??= new Uint8ClampedArray(4)) : k in o ? o[k] : blank()), set: (o, k, v) => ((o[k] = v), true), apply: () => blank() });
 const context = (cv) => new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'canvas' ? cv : k === 'measureText' ? (s) => ({ width: 10 * String(s).length }) : k === 'createImageData' || k === 'getImageData' ? (...a) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; } : blank()), set: (o, k, v) => ((o[k] = v), true) });
@@ -36,10 +37,10 @@ export async function buildWalk({ log = () => {} } = {}) {
   }
   const people = await (await import('../skinned-peds.js')).createSkinnedPeds(reader, { district }); scene.add(people.group); lap('people');
   locals.useFigures((await import('../district/locals-people.js')).createLocalPeople(people.pack)); lap('figures');
-  const { createWalkLights } = await import('../lighting.js');
+  const { createWalkLights } = await import('../lighting.js'), { Q } = await import('../quality.js');
   const light = () => ({ intensity: 1 }), lamps = mods[3].lampSites, more = mods[1].lampSites;
   const lights = createWalkLights({ ...THREE, PMREMGenerator: null }, { scene, renderer: { shadowMap: {} }, sites: [...lamps(), ...(more?.() || [])], hemi: light(), moon: light(), street: light(),
-    casters: [...views.filter((v) => ['traffic', 'props'].includes(v.name)).map((v) => v.view.group), people.group, locals.group], quality: 'medium' });
+    casters: [...views.filter((v) => ['traffic', 'props'].includes(v.name)).map((v) => v.view.group), people.group, locals.group], quality: Q.lights });
   const page = process.argv.includes('--before') ? null : await import('../walk-merge.js'), cheap = page?.mergeForWalk(THREE, { district, views, locals, people, scene });
   if (cheap) log(cheap.stats);
   else {

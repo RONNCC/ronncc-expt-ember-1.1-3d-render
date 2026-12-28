@@ -17,6 +17,8 @@
 //   choose: goods 0.5 in front, their height in `table`. lean: rail 0.42 in front, 1.05 high. cook: wok rim 0.93 high, 0.50 in front (stove top at 0.82). serve: hands reach 0.55 in front at 1.1 (counter <= 1.0).
 //   draw: the paper lies on a table (`table` high), its near edge from 0.40, the pencil about 0.65 in front. eat: the bowl is held up, table edge from 0.40 in front. play_board: the piece lands 0.50 in front. push_cart: the cart reaches 1.75 in front.
 import { WALKING } from './walking.js';
+import { WIND, airAt, canopyShader, CLOSE, FADE_GLSL } from '../actors/cloth-wind.js';
+import { LIVE } from '../quality.js';
 import { coarse } from '../walk-merge.js';
 import { PARTS, SIZE as Z, SINGLET, SINGLET_SKIN } from './locals-parts.js';
 
@@ -28,6 +30,7 @@ export const WOK = [0.93, 0.5];
 const EMBER = -2; // a colour far above white: the night floor below makes it glow
 const FAR = 70; // people further from the camera than this are not drawn
 const SEATED = new Set(['sit', 'sit_talk', 'sit_read', 'eat', 'mend', 'play_board', 'draw']);
+const FREE = new Set(['stand', 'talk', 'phone', 'smoke', 'umbrella', 'wave']); // touch nothing of a place, so they may be tall or short
 const WALKS = new Set(['carry', 'push_cart', 'stroll']);
 const COATS_M = [0x2c3d50, 0x3d4c55, 0x5b4838, 0x50523c, 0x6b6e6c, 0xa9a89c, 0x7690a0, 0x27484b, 0x8d8468];
 const COATS_F = [0x4d6f78, 0x7a5a63, 0x8f8a7a, 0x3f5d6e, 0x6d7f6a, 0xa59b8b, 0x5a4d68];
@@ -163,7 +166,7 @@ export function createLocals(THREE, list) {
     for (let s = 0; s < 2; s++) { const g = s ? -p.shX : p.shX; SX[s] = wx + Rc[0] * g + Rc[3] * shy; SY[s] = wy + Rc[1] * g + Rc[4] * shy; SZ[s] = wz + Rc[2] * g + Rc[5] * shy; }
     nx = wx + Rc[3] * Z.neck; ny = wy + Rc[4] * Z.neck; nz = wz + Rc[5] * Z.neck;
     if (camOn && visitor > 0) { // a visitor right in front gets a look; how much is a function of where they stand, nothing else
-      const dx = camX - nx, dz = camZ - nz, d = sqrt(dx * dx + dz * dz), a = atan2(dx, dz), w = visitor * 0.85 * (1 - smooth(1.8, 3.5, d)) * (1 - smooth(1.0, 1.31, abs(a)));
+      const dx = camX - nx, dz = camZ - nz, d = sqrt(dx * dx + dz * dz), a = atan2(dx, dz), w = visitor * 0.85 * (1 - (WALKING ? smooth(1.5, 2.5, d) : smooth(1.8, 3.5, d))) * (1 - smooth(1.0, 1.31, abs(a)));
       if (w > 0) { hy = mix(hy, clamp(a, -0.87, 0.87), w); hp = mix(hp, clamp(-atan2(camY - ny - 0.14, max(0.4, d)), -0.4, 0.4), w); }
     }
     hy = pyaw + cyaw + 1.15 * tanh((hy - pyaw - cyaw) / 1.15);
@@ -274,6 +277,10 @@ export function createLocals(THREE, list) {
     px = 0.034 * w + 0.004 * slow(0.7, 1); pz = -0.01 + 0.005 * slow(0.53, 2); proll = 0.045 * w; croll = -0.035 * w; pyaw = 0.05 * w; cyaw = -0.03 * w;
     const f = p.r1 > 0.5 ? 1 : 0; FZ[f] = 0.055 + 0.04 * p.r2; FZ[1 - f] = -0.03; FA[0] = 0.18 + 0.15 * p.r3; FA[1] = -0.18 - 0.15 * p.r4;
     if (p.skirt > 0) { FX[0] = 0.075; FX[1] = -0.075; } cpitch = 0.02 + 0.03 * p.r2; hp = 0.05; hy = 0.5 * tanh(2 * slow(0.21, 0));
+    if (WALKING) { // more weight on one leg; eyes on whoever is near, else often on the ground
+      px *= 1.35; proll *= 1.4; croll *= 1.3; FZ[f] += 0.02; const g = smooth(-0.25, 0.35, slow(0.17, 4)), y = hy;
+      if (p.mate) { lookAt(p.mx, p.my + 1.5 * p.mh, p.mz, 0.9); hy = mix(y, hy, g); hp = mix(0.22, hp, g); } else { hp = mix(0.08, 0.36, g); hy *= 1 - 0.6 * g; }
+    }
   }
   function seatedPose(lean = 0.05, apart = 0.5) {
     free = false; kneeOut = p.skirt > 0 ? 0 : 0.1 + 0.6 * apart; const w = p.skirt > 0 ? 0 : apart;
@@ -288,9 +295,13 @@ export function createLocals(THREE, list) {
     box(0x4c5a52, ID, 0, h - 0.012, 0, 0.3, 0.014, 0.28);
   }
   function umbrellaIn(s, x, y, z, lean) { // held upright by hand s
-    const g = s ? -1 : 1, tx = lean * 0.12 * -g, tz = 0.05; pole(s, 0.6 * g, -1, -0.35);
+    const g = s ? -1 : 1; let tx = lean * 0.12 * -g, tz = 0.05; pole(s, 0.6 * g, -1, -0.35);
+    if (WALKING) { // it gives to the wind and is brought back, a little late
+      const w = WIND.uBw.value, a = 0.045 * airAt(RX, RZ) / (Math.hypot(w.x, w.y) || 1) * (0.7 + 0.3 * sin(t * 2.3 + p.r1 * 9)), q = 0.012 * sin(t * 3.7 + p.r2 * 9);
+      tx += a * (RC * w.x - RS * w.y) + q * 0.6; tz += a * (RS * w.x + RC * w.y) + q;
+    }
     grip(s, x, y, z, -0.45 * g, 0.1, 1, tx, 1, tz);
-    const a = 0.8, b = -0.13; rod(0x3a3632, x + tx * a, y + a, z + tz * a, x + tx * b, y + b, z + tz * b, 0.0065);
+    const a = WALKING ? 0.745 : 0.8, b = -0.13; rod(0x3a3632, x + tx * a, y + a, z + tz * a, x + tx * b, y + b, z + tz * b, 0.0065);
     bone(K.canopy, p.umbrella, x + tx * a, y + a, z + tz * a, x + tx * (a - 0.2), y + a - 0.2, z + tz * (a - 0.2), 0.2, 0, 0, 1);
     rod(0x4a3524, x + tx * -0.05, y - 0.05, z + tz * -0.05, x + tx * -0.15, y - 0.15, z + tz * -0.15, 0.011);
   }
@@ -573,7 +584,7 @@ export function createLocals(THREE, list) {
 
   // ---- people: clothes, colours, partners. Everything random comes from a hash of the position.
   const people = list.map((d, i) => {
-    const L = d.look ?? {}, [x, y, z] = d.pos, r = (k) => hash(x, z, k), h = L.h ?? 0.96 + 0.07 * r(20), child = h < 0.86;
+    const L = d.look ?? {}, [x, y, z] = d.pos, r = (k) => hash(x, z, k), h = L.h ?? (WALKING && FREE.has(d.act) ? 0.93 + 0.13 * r(20) : 0.96 + 0.07 * r(20)), child = h < 0.86;
     const actName = act[d.act] ? d.act : 'stand', seated = SEATED.has(actName) || (['smoke', 'phone', 'talk'].includes(actName) && d.seat != null), worker = ['cook', 'carry', 'push_cart', 'sweep', 'mend', 'crouch', 'fish'].includes(actName);
     const female = L.sex ? L.sex === 'f' : L.wear === 'dress' || L.style === 'bun' || L.style === 'bob' ? true : ['fish', 'push_cart'].includes(actName) || L.wear === 'singlet' ? false : r(7) < 0.42;
     let wear = L.wear ?? (child ? 'shorts' : female ? (r(8) < 0.42 && !worker && actName !== 'taichi' && actName !== 'lean' ? 'dress' : 'shirt') : actName === 'cook' || (worker && r(8) < 0.4) || (seated && r(8) < 0.2) ? 'singlet' : r(8) < 0.55 ? 'jacket' : 'shirt');
@@ -600,7 +611,7 @@ export function createLocals(THREE, list) {
     return q;
   });
   const SOCIAL = new Set(['talk', 'sit_talk', 'eat', 'serve', 'play_board', 'stand', 'smoke', 'sit', 'crouch', 'phone', 'mend', 'umbrella', 'wave', 'cook', 'sit_read']);
-  for (const a of people) if (['talk', 'sit_talk', 'eat', 'serve', 'play_board'].includes(a.act)) { // nearest person within 2.4 m and not behind
+  for (const a of people) if (['talk', 'sit_talk', 'eat', 'serve', 'play_board'].includes(a.act) || (WALKING && FREE.has(a.act))) { // nearest person within 2.4 m and not behind
     let best = null, bd = 2.4 ** 2; const c = cos(a.yaw), s = sin(a.yaw), talker = a.act === 'talk' || a.act === 'sit_talk';
     for (const b of people) if (b !== a && SOCIAL.has(b.act)) { const dx = b.x - a.x, dz = b.z - a.z, d2 = (dx * dx + dz * dz) * (talker && (b.act === 'talk' || b.act === 'sit_talk') ? 0.4 : 1); if (d2 < bd && s * dx + c * dz > -0.3) { bd = d2; best = b; } }
     if (!best) continue;
@@ -617,22 +628,24 @@ export function createLocals(THREE, list) {
   // first pass: count the instances and collect their colours; the same calls then write the matrices
   for (const q of people) { for (let k = 0; k < NK; k++) q.base[k] = q.start[k] = colors[k].length; q.blob = blobCount; pose(q, 0); for (let k = 0; k < NK; k++) q.num[k] = colors[k].length - q.base[k]; }
   recording = false;
-  const mat = (o) => { // night floor in the colour of the thing itself, so faces and dark coats never go to black or to grey
+  const mat = (o, open = false) => { // open: an umbrella, in the wind; // night floor in the colour of the thing itself, so faces and dark coats never go to black or to grey
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, ...o });
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 localWarm;\nvarying vec3 vWarm;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec3 n = normalize(mat3(instanceMatrix) * normal); float k = 0.5 + 0.5 * dot(n, normalize(vec3(sin(localWarm.w), 1.0, cos(localWarm.w)))); vWarm = localWarm.rgb * (0.12 + 1.1 * k * k); }');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWarm;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.05, 0.058, 0.066) + vWarm);');
+      if (WALKING && !open) s.uniforms.uClose = CLOSE, s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FADE_GLSL}`).replace('#include <color_fragment>', '#include <color_fragment>\n if (bGone(smoothstep(0.35, 0.7, length(vViewPosition)))) discard;');
+      if (open) canopyShader(s, { r: 0.54, top: 0, inner: '(vBn < 0.0)' });
     };
-    m.customProgramCacheKey = () => 'locals-floor'; return m;
+    m.customProgramCacheKey = () => (open ? 'locals-canopy' : 'locals-floor'); return m;
   };
-  const cloth = mat(), skinM = mat({ roughness: 0.72 }), hard = mat({ roughness: 0.5 });
+  const cloth = mat(), skinM = mat({ roughness: 0.72 }), hard = mat({ roughness: 0.5 }), brolly = WALKING ? mat({ roughness: 0.5 }, true) : hard;
   const SKIN_PARTS = new Set(['head', 'handL', 'handR', 'gripL', 'gripR', 'farm', 'calf']), HARD = new Set(['bowl', 'shoe', 'canopy']);
   const fars = [], FAR_BODY = [30, 33]; // m: out at the second, back at the first
   const col = new THREE.Color(), baseCol = [], baseWarm = [], warm = [];
   kinds.forEach((name, k) => {
     const n = colors[k].length; if (!n) return;
-    const m = new THREE.InstancedMesh(PARTS[name](THREE), SKIN_PARTS.has(name) ? skinM : HARD.has(name) ? hard : cloth, n);
+    const m = new THREE.InstancedMesh(PARTS[name](THREE), SKIN_PARTS.has(name) ? skinM : name === 'canopy' ? brolly : HARD.has(name) ? hard : cloth, n);
     m.name = `local_${name}`; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < n; i++) m.setColorAt(i, colors[k][i] === EMBER ? col.setRGB(22, 5, 0.6) : col.setHex(colors[k][i]));
     m.instanceColor.setUsage(THREE.DynamicDrawUsage); baseCol[k] = m.instanceColor.array.slice();
@@ -688,7 +701,7 @@ export function createLocals(THREE, list) {
   function cast() {
     let n = 0; queue.length = 0;
     for (const q of people) {
-      if (q.figOn && (!q.on || q.dist > OUT)) { q.figOn = false; q.fig.hide(); }
+      if (q.figOn && (!q.on || q.dist > OUT || n >= figures.size)) { q.figOn = false; q.fig.hide(); }
       if (q.figOn) n++; else if (q.on && q.dist < IN) queue.push(q);
     }
     if (!queue.length) return;
@@ -715,7 +728,7 @@ export function createLocals(THREE, list) {
       }
       if (on && behind && behind(q.x - 1.5, q.y - 0.5, q.z - 1.5, q.x + 1.5, q.y + 2.6, q.z + 1.5) && !q.path) on = false;
       if (on !== q.on) { q.on = on; changed = true; }
-      if (WALKING && e) { const far = q.dist > FAR_BODY[q.far ? 0 : 1]; if (far !== q.far) { q.far = far; if (on) changed = true; } }
+      if (WALKING && e) { const far = q.dist > FAR_BODY[q.far ? 0 : 1] * LIVE.near; if (far !== q.far) { q.far = far; if (on) changed = true; } }
       if (lamp) { const near = (q.x - lamp.x) ** 2 + (q.z - lamp.z) ** 2 < (q.path ? 900 : 170); if (near !== q.lit) { q.lit = near; if (on) changed = true; } }
     }
     if (changed) pack();

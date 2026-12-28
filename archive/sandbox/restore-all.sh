@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Rebuild every restore lane image and run it into volume ember3d-restore.
-# Usage: sandbox/restore-all.sh [film] [first10s] [pil] [v1] [tools]   (default: all)
+# Usage: archive/sandbox/restore-all.sh [film] [first10s] [pil] [v1] [tools]   (default: all)
 # Commands are copied from sandbox/<lane>/REPORT.md.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.."   # archive/, laid out as the repository was
 
 REF=19bcf5ce9f50009b3118d36ca6fc98fd631aa736   # film render sha (sandbox/film/REPORT.md)
 RUN="docker run --rm --cpus 4 --memory 6g -v ember3d-restore:/restore"
@@ -25,7 +25,7 @@ for lane in "${lanes[@]}"; do
       docker run --rm --cpus 4 --memory 6g --shm-size 1g -v ember3d-restore:/restore ember3d-first10s
       ;;
     pil)
-      docker build -f sandbox/pil/Dockerfile -t ember3d-pil .
+      docker build -f ../sandbox/pil/Dockerfile -t ember3d-pil .. # still in use, so not in the archive
       $RUN ember3d-pil
       ;;
     v1)

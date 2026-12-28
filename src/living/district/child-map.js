@@ -62,13 +62,13 @@ function along(path, t) { // point at fraction t of a polyline's length
 }
 
 function distTo(path, x, y) {
-  let best = Infinity;
+  let best = Infinity, bx = Infinity, by = 0;
   for (let i = 1; i < path.length; i++) {
-    const [ax, ay] = path[i - 1], dx = path[i][0] - ax, dy = path[i][1] - ay;
-    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-    best = Math.min(best, Math.hypot(x - ax - dx * u, y - ay - dy * u));
+    const a = path[i - 1], b = path[i], ax = a[0], ay = a[1], dx = b[0] - ax, dy = b[1] - ay;
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), ex = x - ax - dx * u, ey = y - ay - dy * u, d = ex * ex + ey * ey;
+    if (d < best) { best = d; bx = ex; by = ey; }
   }
-  return best;
+  return Math.hypot(bx, by);
 }
 
 // Smooth value noise, 0..1.

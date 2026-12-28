@@ -8,7 +8,7 @@
 //   veil   condensation, thickest low on the pane: it passes on a little of all the light that reaches the pane
 // The layout (beadSpec, bandSpec, strandSpec) is data; beadAt, filmAt, strandMap and veilAt are pure functions of it and of time. The live view bends a
 // copy of the frame drawn so far, which costs no second render. Blender builds the same water from the group's
-// userData (extras in the glTF) in sandbox/living/rain_glass.py: keep beadAt, filmAt, psiAt, strandMap, veilAt and RAYS equal there.
+// userData (extras in the glTF) in sandbox/living/rain_glass.py: keep beadAt, filmAt, psiAt, strandMap, veilAt, RAYS and the shape and gain of a bead equal there.
 
 export const BEAD = 8; // numbers per bead: x, y, radius, run above it, slide length, period (s), phase, wetness it needs
 export const BAND = 5; // numbers per film patch: x, y, half length, half height, amount
@@ -28,17 +28,25 @@ const rng = (seed) => () => { // mulberry32
 const r4 = (x) => +x.toPrecision(4);
 const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
-// density: beads per square metre. Most are one to two millimetres; a few are big enough to hang and slide. The runs feed
-// the lower part of the pane, and the wind the stretches it can reach.
+// density: beads per square metre. Drops land and join where the glass is already wet, so the beads stand in clumps with clear
+// glass between: one to three big enough to hang (some on a short run, which soon breaks into a string of tiny beads) among
+// tiny ones. A few tiny ones stand alone, and few slide.
 export function beadSpec(seed, w, h, density = 170) {
-  const r = rng(seed), out = [];
-  for (let i = Math.round(w * h * density); i > 0; i--) {
-    const big = r(), rad = 0.0012 + 0.0022 * big ** 2.5, slides = big > 0.9, hangs = big > 0.45 && r() < 0.6;
-    const x = (r() - 0.5) * (w - 0.02), y = (r() ** 1.5 - 0.5) * (h - 0.02), need = 0.5 + 0.5 * Math.sin(2.6 * x + seed);
-    if (r() < 0.55 * need) continue;
-    const row = [x, y, rad, hangs ? 0.005 + 0.03 * r() ** 3 : 0,
-      slides ? 0.05 + 0.2 * r() : 0, 14 + 22 * r(), r(), 0.15 + 0.7 * r()];
-    out.push(...row.map(r4));
+  const r = rng(seed), out = [], n = 0.75 * Math.round(w * h * density);
+  const put = (x, y, rad, tail, slide, need) => {
+    const row = [x, y, rad, tail, slide, 14 + 22 * r(), r(), need];
+    if (Math.abs(x) < w / 2 - 0.01 && Math.abs(y) < h / 2 - 0.01) out.push(...row.map(r4));
+  };
+  const tiny = () => 0.0009 + 0.0018 * r() ** 2;
+  while (out.length < 0.15 * n * BEAD) put((r() - 0.5) * w, (r() - 0.5) * h, tiny(), 0, 0, 0.15 + 0.7 * r());
+  while (out.length < n * BEAD) {
+    const cx = (r() - 0.5) * w, cy = (r() ** 1.2 - 0.5) * h, wide = 0.009 + 0.028 * r(), wet = 0.1 + 0.5 * r();
+    for (let i = Math.floor(1 + 3 * r()); i > 0; i--) {
+      const x = cx + (r() - 0.5) * 2.5 * wide, y = cy + (r() - 0.5) * 0.024, rad = 0.002 + 0.0026 * r() ** 2, tail = r() < 0.65 ? 0.008 + 0.034 * r() ** 2 : 0;
+      put(x, y, rad, tail, r() < 0.12 ? 0.05 + 0.2 * r() : 0, wet + 0.2 * r());
+      if (r() < 0.4) for (let k = 2 + Math.floor(3 * r()), up = tail + 2 * rad; k > 0; k--, up += 0.004 + 0.012 * r()) put(x + (r() - 0.5) * 0.002, y + up, 0.0007 + 0.0006 * r(), 0, 0, wet + 0.2);
+    }
+    for (let i = Math.floor(1 + 6 * r() ** 2); i > 0; i--) put(cx + (r() + r() + r() - 1.5) * 2 * wide, cy + (r() + r() + r() - 1.5) * 0.06, tiny(), 0, 0, wet + 0.2 * r());
   }
   return out;
 }
@@ -68,7 +76,7 @@ export function strandSpec(seed, bands, lean) {
   const r = rng(seed ^ 0x7e11), out = [];
   for (let i = 0; i < bands.length; i += BAND) for (let n = 5 + Math.floor(9 * r()); n > 0; n--) {
     const off = (r() + r() - 1) * 1.7 * bands[i + 3];
-    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.35 + 0.7 * r()), 0.0006 + 0.0016 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2), 0.05 * (r() - 0.5)].map(r4));
+    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.35 + 0.7 * r()), 0.002 + 0.005 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2), 0.05 * (r() - 0.5)].map(r4));
   }
   return out;
 }
@@ -101,6 +109,21 @@ export function filmAt(bands, lean, x, y) {
   return Math.min(1, f);
 }
 
+export function bytes(a, k, c) { const d = new Uint8Array(a.length); for (let i = 0; i < d.length; i++) d[i] = a[i] * k + c; return d; } // many times quicker than Uint8Array.from(a, f)
+// 255 * filmAt() over a whole pane: each patch only touches the points it reaches.
+function filmInto(data, nx, ny, bands, lean, w, h) {
+  const f = new Float64Array(nx * ny).fill(0.02), c = Math.cos(lean), s = Math.sin(lean), X = Float64Array.from({ length: nx }, (_, i) => ((i + 0.5) / nx - 0.5) * w);
+  for (let k = 0; k < bands.length; k += BAND) {
+    const bx = bands[k], by = bands[k + 1], L = bands[k + 2], H = bands[k + 3], amount = bands[k + 4], rx = 3 * Math.hypot(L * c, H * s) + 1e-6, ry = 3 * Math.hypot(L * s, H * c) + 1e-6;
+    const i0 = Math.max(0, Math.floor(((bx - rx) / w + 0.5) * nx - 0.5)), i1 = Math.min(nx - 1, Math.ceil(((bx + rx) / w + 0.5) * nx - 0.5)), j0 = Math.max(0, Math.floor(((by - ry) / h + 0.5) * ny - 0.5)), j1 = Math.min(ny - 1, Math.ceil(((by + ry) / h + 0.5) * ny - 0.5));
+    for (let j = j0; j <= j1; j++) {
+      const dy = ((j + 0.5) / ny - 0.5) * h - by;
+      for (let i = i0; i <= i1; i++) { const dx = X[i] - bx, a = (dx * c + dy * s) / L, b = (dy * c - dx * s) / H, q = a * a + b * b; if (q < 9) f[j * nx + i] += amount * Math.exp(-q); }
+    }
+  }
+  for (let i = 0; i < f.length; i++) data[i] = 255 * Math.min(1, f[i]);
+}
+
 // ---------- live view ----------
 
 const COMMON = `
@@ -129,7 +152,7 @@ void main() {
   vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), 0.5 * film).rgb);
   float veil = (1.0 - smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet; // veilAt
   if (veil > 0.0) col += veil * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb));
-  float fan = 0.3 * max(0.0, film - 0.03) + 1.4 * thread;
+  float fan = 0.75 * max(0.0, film - 0.03) + 0.45 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
     vec2 d = normalize(vec2(1.0 - 0.2 * cos(c1) + 0.036 * cos(c2), k + 0.068 * cos(c1) + 0.0516 * cos(c2))); // fanAt
     vec4 along = (d.x * vCx + d.y * vCy) * vD;
@@ -183,7 +206,7 @@ void main() {
 }`;
 const BEAD_FS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade; ${COMMON}
 void main() {
-  float up = clamp(vQ.y / max(vTail, 0.001), 0.0, 1.0), rho = length(vQ), w = 0.42 * (1.0 - 0.75 * up);
+  float up = clamp(vQ.y / max(vTail, 0.001), 0.0, 1.0), rho = length(vQ), w = (0.2 + 0.7 * exp(-max(vQ.y, 0.0))) * (1.0 - 0.4 * up); // the drop is drawn out into its run
   bool run = vQ.y > 0.0 && vTail > 1.0 && vQ.y < vTail && abs(vQ.x) < w;
   if (rho > 1.0 && !run) discard;
   vec2 lens = rho < 1.0 ? vQ * (1.0 + 0.6 * rho * rho) : vec2(vQ.x / w * 0.9, 0.0);
@@ -191,8 +214,9 @@ void main() {
   vec2 uv = toUv(vClip - (lens.x * vCx + lens.y * vCy) * k * vD);
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
-  vec3 c = dec(textureLod(tScene, uv, lod).rgb) * 2.2 * (1.0 - 0.7 * smoothstep(0.75, 1.0, rho < 1.0 ? rho : 0.0));
-  gl_FragColor = vec4(enc(c), vFade * (rho < 1.0 ? 1.0 : 0.8 * (1.0 - up)));
+  vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 3.0 * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: glints()
+  vec3 c = (2.2 * seen + lit / (1.0 + 1.7 * max(lit.r, max(lit.g, lit.b)))) * (1.0 - 0.7 * smoothstep(0.75, 1.0, rho < 1.0 ? rho : 0.0));
+  gl_FragColor = vec4(enc(c), vFade * (rho < 1.0 ? 1.0 : 1.0 - 0.8 * up));
 }`;
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and
@@ -227,12 +251,19 @@ function grab(THREE, renderer, u) {
   }
   const gl = renderer.getContext();
   renderer.state.activeTexture(gl.TEXTURE0); // three skips this when the copy is still bound there from the last pane
-  renderer.copyFramebufferToTexture(screen);
+  const many = rt?.samples > 0 && renderer.properties.get(rt), st = renderer.state; // a texture drawn with several samples a point (the walk's lens): they are put together first
+  if (many?.__webglMultisampledFramebuffer) {
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, many.__webglMultisampledFramebuffer); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, many.__webglFramebuffer);
+    gl.blitFramebuffer(0, 0, size.x, size.y, 0, 0, size.x, size.y, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, many.__webglFramebuffer);
+    renderer.copyFramebufferToTexture(screen);
+    st.bindFramebuffer(gl.READ_FRAMEBUFFER, null); st.bindFramebuffer(gl.FRAMEBUFFER, many.__webglMultisampledFramebuffer); gl.bindFramebuffer(gl.FRAMEBUFFER, many.__webglMultisampledFramebuffer);
+  } else renderer.copyFramebufferToTexture(screen);
   // three fills the smaller copies only for textures it uploads itself
   renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(screen).__webglTexture);
   gl.generateMipmap(gl.TEXTURE_2D);
   renderer.state.unbindTexture();
-  u.tScene.value = screen; u.uRes.value.copy(size); u.uLinear.value = rt ? 1 : 0;
+  u.tScene.value = screen; u.uRes.value.copy(size); u.uLinear.value = rt && !rt.isXRRenderTarget ? 1 : 0; // the lens keeps display values
 }
 
 // Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls
@@ -242,10 +273,10 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, density = 1
   const beads = beadSpec(seed, w, h, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
   g.userData.wetGlass = { w, h, lean, beads, bands, strands };
   const nx = Math.min(1024, Math.round(w * 100)), ny = Math.max(8, Math.round(h * 100)), data = new Uint8Array(nx * ny);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = 255 * filmAt(bands, lean, ((i + 0.5) / nx - 0.5) * w, ((j + 0.5) / ny - 0.5) * h);
+  filmInto(data, nx, ny, bands, lean, w, h);
   const tFilm = new THREE.DataTexture(data, nx, ny, THREE.RedFormat);
   Object.assign(tFilm, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
-  const tStrand = new THREE.DataTexture(Uint8Array.from(map.data, (v) => 255 * v), map.nx, map.ny, THREE.RedFormat);
+  const tStrand = new THREE.DataTexture(bytes(map.data, 255, 0), map.nx, map.ny, THREE.RedFormat);
   Object.assign(tStrand, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapT: THREE.RepeatWrapping, anisotropy: 4, unpackAlignment: 1, needsUpdate: true });
   const lamp = Array.from({ length: LAMPS }, () => new THREE.Vector4()), glow = Array.from({ length: LAMPS }, () => new THREE.Vector3());
   const uniforms = { tStrand: { value: tStrand }, uPeriod: { value: map.period }, uH: { value: h }, uSky: glassClock.sky, uSize: { value: new THREE.Vector2(w, h) }, uLamp: { value: lamp }, uGlow: { value: glow }, tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLinear: { value: 0 }, tFilm: { value: tFilm }, uLean: { value: lean }, uT: glassClock.t, uWet: glassClock.wet };

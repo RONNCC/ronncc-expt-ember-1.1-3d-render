@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { loadPeople, createPerson, poseWalk, umbrellaGeometry, UMBRELLA_R } from './actors/people.js';
 
 import { WALKING } from './district/walking.js';
+import { Swing, airAt, canopyShader, WIND } from './actors/cloth-wind.js';
+import { LIVE } from './quality.js';
 import { periodClothes } from './district/clothes-walk.js';
 
 const HERO_ID = 'ped_hero';
@@ -28,6 +30,10 @@ const WARDROBE = {
   cook: { coat: [0x32506a, 0x3d5244, 0x2b2d33], legs: [0x24262c, 0x33343a] },
   auntie: { coat: [0x5a2f3c, 0x34445a, 0x5b4b60, 0x3f4a42], legs: [0x232327, 0x2d2a2c] },
 };
+const OWN = { hoodie: 1, auntie: 1, raincoat: 1 }, RARE = { cook: 1.2, pupil: 0.8, elder: 0.3 }; // looks that may wear the variant's own colour; seldom seen
+// multiplied into skin and hair: fair to tanned, a little ruddier or paler; black to dark brown
+const SKIN = [0xffffff, 0xf6eee6, 0xfff4f0, 0xf0e4da, 0xf4e8dc, 0xe8d8ca, 0xfaf0ea];
+const HAIR = [0xffffff, 0xd8d4d2, 0xfff0e4, 0xffffff, 0xc8c4c4];
 // dry walkers can be anyone; under an umbrella nobody wears a rain hood or an apron
 const DRY = ['hoodie', 'office', 'raincoat', 'cardigan', 'elder', 'raincoat', 'auntie', 'hoodie', 'cook', 'trench', 'raincoat', 'pupil', 'office'];
 const UNDER = ['trench', 'office', 'hoodie', 'cardigan', 'elder', 'hero', 'auntie', 'hoodie', 'trench', 'office', 'pupil', 'cardigan', 'hero', 'hoodie'];
@@ -60,42 +66,49 @@ const keepOutOfDoorway = (v) => {
   if (dz <= dx) v.z = z1; else v.x = v.x - x0 < x1 - v.x ? x0 : x1;
 };
 
+let XS = new Float64Array(64), YS = new Float64Array(64), ZS = new Float64Array(64);
 // Same crowd separation as the old view: a pure function of this frame's state, the tape is untouched.
 function spread(entries, props) {
   for (const it of entries) keepOutOfDoorway(it.pos);
+  const n = entries.length; if (n > XS.length) { XS = new Float64Array(n * 2); YS = new Float64Array(n * 2); ZS = new Float64Array(n * 2); }
+  const X = XS, Y = YS, Z = ZS; for (let i = 0; i < n; i++) { const p = entries[i].pos; X[i] = p.x; Y[i] = p.y; Z[i] = p.z; } // worked on side by side: far quicker to go through
+  const door = (i) => { const p = entries[i].pos; p.x = X[i]; p.z = Z[i]; keepOutOfDoorway(p); X[i] = p.x; Z[i] = p.z; };
+  const one = VIEW_SEP, mixed = Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15), both = CANOPY_R * 2 + (WALKING ? 0.07 : 0) /* on foot they swing */, most = Math.max(one, mixed, both);
   for (let pass = 0; pass < 24; pass++) {
     let moved = false;
-    for (let i = 0; i < entries.length; i++) {
-      const a = entries[i].pos, au = entries[i].umb;
-      for (let j = i + 1; j < entries.length; j++) {
-        if (entries[i].party && entries[i].party === entries[j].party) continue; // out together: they keep their own distance
-        const b = entries[j].pos, bu = entries[j].umb;
-        const sep = au && bu ? CANOPY_R * 2 : au || bu ? Math.max(VIEW_SEP, CANOPY_R + RADIUS + 0.15) : VIEW_SEP;
-        let dx = b.x - a.x, dz = b.z - a.z;
-        if (dx >= sep || dx <= -sep || dz >= sep || dz <= -sep) continue; // most pairs are far apart
+    for (let i = 0; i < n; i++) {
+      const A = entries[i], au = A.umb;
+      for (let j = i + 1; j < n; j++) {
+        let dx = X[j] - X[i], dz = Z[j] - Z[i];
+        if (dx >= most || dx <= -most || dz >= most || dz <= -most) continue; // most pairs are far apart
+        const B = entries[j], bu = B.umb;
+        if (A.party && A.party === B.party) continue; // out together: they keep their own distance
+        const sep = au && bu ? both : au || bu ? mixed : one;
+        if (dx >= sep || dx <= -sep || dz >= sep || dz <= -sep) continue;
         const d = Math.hypot(dx, dz);
-        if (d >= sep - 0.005 || Math.abs(a.y - b.y) > 1) continue;
+        if (d >= sep - 0.005 || Math.abs(Y[i] - Y[j]) > 1) continue;
         if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
         const push = (sep - d) / 2;
-        a.x -= dx * push; a.z -= dz * push;
-        b.x += dx * push; b.z += dz * push;
-        keepOutOfDoorway(a); keepOutOfDoorway(b);
+        X[i] -= dx * push; Z[i] -= dz * push;
+        X[j] += dx * push; Z[j] += dz * push;
+        door(i); door(j);
         moved = true;
       }
-      for (const q of props) {
-        const r = RADIUS + q.r + PROP_CLEAR;
-        let dx = a.x - q.x, dz = a.z - q.z;
+      for (let k = 0; k < props.length; k++) {
+        const q = props[k], r = RADIUS + q.r + PROP_CLEAR;
+        let dx = X[i] - q.x, dz = Z[i] - q.z;
         if (dx >= r || dx <= -r || dz >= r || dz <= -r) continue;
         const d = Math.hypot(dx, dz);
-        if (d >= r - 0.005 || Math.abs(a.y - q.y) > 1.2) continue;
+        if (d >= r - 0.005 || Math.abs(Y[i] - q.y) > 1.2) continue;
         if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
-        a.x += dx * (r - d); a.z += dz * (r - d);
-        keepOutOfDoorway(a);
+        X[i] += dx * (r - d); Z[i] += dz * (r - d);
+        door(i);
         moved = true;
       }
     }
     if (!moved) break;
   }
+  for (let i = 0; i < n; i++) { const p = entries[i].pos; p.x = X[i]; p.z = Z[i]; }
 }
 
 function blobMesh(count) {
@@ -132,24 +145,52 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   // the cloth lets a little lamp light through: a low glow in its own colour keeps the underside from going black in the live view
   const clothMat = new THREE.MeshStandardMaterial({ name: 'ped_umbrella', roughness: 0.5, side: THREE.DoubleSide });
   clothMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (gl_FrontFacing ? 0.02 : 0.16);'); };
+  const stickMat = new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }), lag = WALKING ? new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage) : null;
+  if (WALKING) { // cloth in the wind: actors/cloth-wind.js
+    clothMat.onBeforeCompile = (s) => canopyShader(s, { r: UMBRELLA_R, lag: true }); stickMat.onBeforeCompile = (s) => canopyShader(s, { r: UMBRELLA_R, lag: true, cloth: false });
+    clothMat.customProgramCacheKey = () => 'umbrella.cloth'; stickMat.customProgramCacheKey = () => 'umbrella.frame'; cloth.setAttribute('aLag', lag); frame.setAttribute('aLag', lag);
+  }
   const canopy = inst(cloth, 'ped_umbrella', clothMat);
-  const sticks = inst(frame, 'ped_umbrella_frame', new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }));
+  const sticks = inst(frame, 'ped_umbrella_frame', stickMat);
 
   if (WALKING) sticks.userData.noShadow = true; // ribs and shaft are finer than a point of the shadow map
 
   const first = reader.at(0), people = new Map((WALKING && reader._peds || []).map((q) => [q.id, q])); // of the live world: who is out with whom, in what
   if (WALKING) periodClothes(pack);
-  const dry = WALKING ? DRY_WALK : DRY, under = WALKING ? UNDER_WALK : UNDER, mine = (id, k) => people.get(id)?.[k];
-  let iDry = 0, iUnder = 0;
+  const dryLooks = WALKING ? DRY_WALK : DRY, underLooks = WALKING ? UNDER_WALK : UNDER, mine = (id, k) => people.get(id)?.[k];
+  const wardrobe = (look) => (WALKING && WEAR_WALK[look]) || WARDROBE[look], own = (look) => !WALKING && OWN[look]; // own: may wear the variant's colour
+  // where everyone is at a few moments, so that people who meet differ in outfit, coat colour, face and hair
+  const when = reader.tape ? [0, 2.5, 5, 7.5, 9.5, 12, 15, 18] : [0];
+  const track = when.map((t) => { const at = reader.at(t); return ids.map((id) => { const q = at.get(id)?.pos; return q ? [q[0], q[2]] : null; }); });
+  const closeness = (i, j) => { let d = 99; for (const T of track) if (T[i] && T[j]) d = Math.min(d, Math.hypot(T[i][0] - T[j][0], T[i][1] - T[j][1])); return Math.exp(-d / 3.5); };
+  const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255], alike = (a, b) => { const x = rgb(a), y = rgb(b); return Math.max(0, 1 - Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) / 70); };
+  const used = {}, chosen = [];
+  const choose = (id, i, st, umb) => {
+    const k = (((Math.round(st?.a[3] ?? 0)) % 7) + 7) % 7, near = chosen.map((c, j) => [c, closeness(i, j)]);
+    let best = null;
+    (mine(id, 'wear') ? [mine(id, 'wear')] : [...new Set(umb ? underLooks : dryLooks)]).forEach((look, n) => {
+      const w = wardrobe(look), L = pack.looks[look], coats = own(look) ? [...w.coat, COAT[k]] : w.coat;
+      coats.forEach((coat, c) => {
+        for (let v = 0; v < 3; v++) {
+          const face = Math.floor(idHash(id, 31 + v) * (L.faces ?? 1)), hair = L.hairs ? Math.floor(idHash(id, 41 + v) * L.hairs) : 0;
+          let cost = 0.5 * idHash(id, 50 + 37 * n + 5 * c + v) + (used[look] ?? 0) * 0.35 + (RARE[look] ?? 0);
+          for (const [o, q] of near) cost += q * ((o.look === look ? (look === 'office' || look === 'cook' || look === 'pupil' ? 5 : 2.5) + (o.face === face ? 1 : 0) + (o.hair === hair ? 1 : 0) : 0) + 1.5 * alike(o.coat, coat));
+          if (!best || cost < best.cost) best = { cost, look, coat, face, hair };
+        }
+      });
+    });
+    used[best.look] = (used[best.look] ?? 0) + 1;
+    const w = wardrobe(best.look); best.legs = own(best.look) && idHash(id, 23) < 0.4 ? LEGS[k] : w.legs[Math.floor(idHash(id, 24) * w.legs.length)];
+    return best;
+  };
   const peds = ids.map((id, i) => {
     const hero = id === HERO_ID, st = first.get(id), umb = (st?.a[2] ?? 0) > 0.5;
-    const look = hero ? 'hero' : mine(id, 'wear') ?? (umb ? under[(iUnder++ * 5) % under.length] : dry[(iDry++ * 5) % dry.length]);
-    const w = (WALKING && WEAR_WALK[look]) || WARDROBE[look], k = (((Math.round(st?.a[3] ?? 0)) % 7) + 7) % 7;
-    const own = !WALKING && (look === 'hoodie' || look === 'auntie' || look === 'raincoat');
-    const coat = hero ? COAT[6] : own && idHash(id, 21) < 0.35 ? COAT[k] : w.coat[Math.floor(idHash(id, 22) * w.coat.length)];
-    const legs = own && idHash(id, 23) < 0.4 ? LEGS[k] : w.legs[Math.floor(idHash(id, 24) * w.legs.length)];
-    const p = createPerson(pack, { look, seed: idHash(id, 25), coat, legs, name: `ped_${id.replace(/^ped_/, '')}` });
-    p.group.scale.setScalar(0.97 + 0.06 * idHash(id, 26));
+    const c = hero ? { look: 'hero', coat: COAT[6], legs: 0x222222, hair: 0, face: 0 } : choose(id, i, st, umb);
+    chosen.push(c);
+    const skin = SKIN[hero ? 0 : Math.floor(idHash(id, 28) * SKIN.length)], hairTint = HAIR[hero ? 0 : Math.floor(idHash(id, 29) * HAIR.length)];
+    const p = createPerson(pack, { ...c, skin, hairTint, dry: umb, seed: idHash(id, 25), name: `ped_${id.replace(/^ped_/, '')}` });
+    const tall = 0.95 + 0.10 * idHash(id, 26), wide = tall * (0.96 + 0.10 * idHash(id, 30)); // stature and build
+    p.group.scale.set(wide, tall, wide); p.wet(umb ? 0.25 : 1);
     p.group.visible = false;
     group.add(p.group);
     if (WALKING) { const g = p.group, up = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); }; }
@@ -170,12 +211,14 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   const slotOf = (i) => { if (!slots) return i; if (slots[i] < 0) { let s = 0; while (taken[s]) s++; taken[s] = true; slots[i] = s; peds[i].variant = -1; } return slots[i]; };
   const zero = new THREE.Matrix4().makeScale(0, 0, 0), local = new THREE.Matrix4(), out = new THREE.Matrix4(), vp = new THREE.Matrix4();
   const off = new THREE.Vector3(), rq = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), foot = new THREE.Vector3(), col = new THREE.Color();
+  const tilt = new THREE.Quaternion(), unturn = new THREE.Quaternion(), axis = new THREE.Vector3(), eye = { x: 0, y: 0, z: 0, r: 0.5 }; let lastT = 0; // walking only
   const frustum = new THREE.Frustum(), ball = new THREE.Sphere();
 
   // seek-safe: a pure function of tape time and the camera (which only decides who is worth drawing)
   function apply(t, camera) {
     const state = reader.at(t), bake = !!globalThis.__exportReady;
-    const live = [], props = []; turn++;
+    const live = [], props = []; turn++; const dt = WALKING && t > lastT && t - lastT < 0.4 ? t - lastT : 0; lastT = t;
+    if (WALKING && camera) { const c = camera.position; eye.x = c.x; eye.y = c.y - 1.5; eye.z = c.z; props.push(eye); } // nobody walks into the visitor's face
     for (const [id, st] of state) {
       if ((st.kind === 'prop' || String(id).startsWith('prop:')) && st.pos[1] < 1.5) {
         const isDoorCone = st.a[0] === 0 && st.pos[0] > 18.0 && st.pos[0] < 20.0 && st.pos[2] > 54.0 && st.pos[2] < 56.0;
@@ -202,16 +245,22 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
       const [phase, speed, umbrella, variantF] = st.a, g = p.group;
       g.position.copy(d.drawn); g.quaternion.fromArray(st.quat); g.updateMatrix();
       const dist = camera ? camera.position.distanceTo(d.drawn) : 5;
-      p.lod(bake ? 0 : dist);
+      p.lod(bake ? 0 : dist / LIVE.near);
       const hold = umbrella > 0.5 ? d.side : 0;
       const rise = walk ? (s, z, x) => {
         const at = (dz) => { foot.set(x, 0, z + dz).applyMatrix4(g.matrix); return groundAt(foot.x, foot.z); };
         return (Math.max(at(-0.05), at(0.13)) - d.drawn.y) / g.scale.y;
       } : null;
-      if (slots && dist > 25 && d.posed && (turn + i) % 2) { /* walking: far people move their limbs in every other frame */ } else { poseWalk(p, { phase, speed, t, hold, rise }); d.posed = true; }
+      if (slots && dist > 25 && d.posed && (turn + i) % 2) { /* walking: far people move their limbs in every other frame */ } else { let gust = 0; if (dt && dist < 14) { const w = WIND.uBw.value, a = airAt(d.drawn.x, d.drawn.z) / (Math.hypot(w.x, w.y) || 1); gust = a * (2 * (st.quat[0] * st.quat[2] + st.quat[3] * st.quat[1]) * w.x + (1 - 2 * (st.quat[0] ** 2 + st.quat[1] ** 2)) * w.y); }
+        poseWalk(p, { phase, speed, t, hold, rise, dt: dist < 14 ? dt : 0, gust }); d.posed = true; }
       if (hold) {
         const um = p.umbrella, v = ((Math.round(variantF) % UMBRELLA.length) + UMBRELLA.length) % UMBRELLA.length;
         if (d.variant !== v) { d.variant = v; canopy.setColorAt(slot, col.setHex(UMBRELLA[v])); canopy.instanceColor.needsUpdate = true; }
+        if (lag) { // the nearest swing about the hand; the rest only move in the shader
+          const sw = d.swing ??= new Swing(), s1 = Math.min(1, speed);
+          if (dist < 14) { sw.step(t, d.drawn.x, d.drawn.z, phase * p.cadence, s1); tilt.setFromAxisAngle(axis.set(sw.z, 0, -sw.x).normalize(), Math.hypot(sw.x, sw.z)); if (axis.lengthSq() > 0.5) um.quat.premultiply(unturn.copy(g.quaternion).invert().multiply(tilt).multiply(g.quaternion)); }
+          lag.setX(slot, dist < 14 ? sw.nod : 0);
+        }
         local.compose(um.pos, um.quat, sv.set(um.scale * d.size, um.scale, um.scale * d.size)); out.multiplyMatrices(g.matrix, local);
         sticks.setMatrixAt(slot, out); canopy.setMatrixAt(slot, out);
       } else { canopy.setMatrixAt(slot, zero); sticks.setMatrixAt(slot, zero); }
@@ -221,6 +270,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
     }
     if (slots) { while (taken.length && !taken[taken.length - 1]) taken.pop(); blobs.count = canopy.count = sticks.count = taken.length; }
     for (const m of [blobs, canopy, sticks]) m.instanceMatrix.needsUpdate = true;
+    if (lag) lag.needsUpdate = true;
   }
   for (const d of peds) canopy.setColorAt(d.i, col.setHex(UMBRELLA[0]));
   return { group, apply, count: peds.length, peds, pack };

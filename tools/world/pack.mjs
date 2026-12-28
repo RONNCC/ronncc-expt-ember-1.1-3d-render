@@ -18,7 +18,7 @@ for (const t of root.listTextures()) { // big pictures without holes are a tenth
   const png = t.getImage(); if (t.getMimeType() !== 'image/png' || png.length < 250000) continue;
   const i = await loadImage(Buffer.from(png)), c = createCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0);
   const px = g.getImageData(0, 0, i.width, i.height).data; let solid = true; for (let k = 3; k < px.length && solid; k += 4) solid = px[k] === 255;
-  if (solid) t.setImage(new Uint8Array(await c.encode('jpeg', 90))).setMimeType('image/jpeg');
+  if (solid) t.setImage(new Uint8Array(await c.encode('jpeg', 82))).setMimeType('image/jpeg');
 }
 await doc.transform(uninstance(), resample(), dedup(), prune({ keepAttributes: false }), weld(), draco({ quantizePosition: 15, quantizeNormal: 8, quantizeTexcoord: 13, quantizeColor: 8, quantizationVolume: 'mesh' }));
 await io.write(process.argv[3], doc);

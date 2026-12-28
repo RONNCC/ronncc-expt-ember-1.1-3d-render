@@ -13,10 +13,21 @@ test('beads: same seed same pane, most of them still, positions a pure function 
     const p = beadAt(b, i, 3), q = beadAt(b, i, 4);
     assert.deepEqual(p, beadAt(b, i, 3));
     still += p.y === q.y;
-    assert.ok(q.r <= 0.0035 && Math.abs(q.x) <= 5.1);
+    assert.ok(q.r <= 0.0046 && Math.abs(q.x) <= 5.1);
     assert.ok(Math.abs(q.y - p.y) < 0.12 || p.r < 0.0003 || q.r < 0.0003, 'water crawls, it does not jump');
   }
   assert.ok(still / n > 0.85);
+});
+
+test('beads: most are tiny, they stand in clumps, and runs are short', () => {
+  const b = beadSpec(5, 10, 0.8), p = [];
+  for (let i = 0; i < b.length; i += BEAD) p.push(b.slice(i, i + BEAD));
+  assert.ok(Math.abs(p.length - 0.75 * 170 * 8) < 20);
+  const size = p.map((q) => q[2]).sort((x, y) => x - y);
+  assert.ok(size[p.length >> 1] < 0.0018 && size.at(-1) > 0.004);
+  assert.ok(p.every((q) => q[3] <= 0.0421) && p.filter((q) => q[3] > 0.02).length < 0.1 * p.length);
+  const near = p.map((q) => Math.min(...p.map((o) => (o === q ? 9 : Math.hypot(o[0] - q[0], o[1] - q[1]))))).reduce((a, d) => a + d) / p.length;
+  assert.ok(near < 0.65 * 0.5 / Math.sqrt(p.length / 8), 'spread evenly by chance this would be 1');
 });
 
 test('a sliding bead goes down, leans back with the airflow, and leaves unseen', () => {
@@ -40,12 +51,12 @@ test('the smear runs along the lines of equal psi', () => {
   }
 });
 
-test('threads: hair-fine, and most of the pane is clear of them', () => {
+test('threads: soft ridges a few mm wide, and most of the pane is clear of them', () => {
   const s = strandSpec(3, bandSpec(3, 10, 0.8), -0.2), m = strandMap(s, 10, 0.8);
   assert.equal(s.length % STRAND, 0);
-  for (let i = 0; i < s.length; i += STRAND) assert.ok(s[i + 3] <= 0.0022);
+  for (let i = 0; i < s.length; i += STRAND) assert.ok(s[i + 3] >= 0.002 && s[i + 3] <= 0.007);
   assert.ok(m.period > 0.8 && m.data.every((v) => v >= 0 && v <= 1));
-  assert.ok(m.data.filter((v) => v > 0.1).length < 0.15 * m.data.length && Math.max(...m.data.subarray(0, 1e5)) > 0.2);
+  assert.ok(m.data.filter((v) => v > 0.1).length < 0.4 * m.data.length && Math.max(...m.data.subarray(0, 1e5)) > 0.2);
 });
 
 test('condensation lies low on the pane', () => {
@@ -65,5 +76,9 @@ test('the pane exports its water as data and keeps its own meshes to the live vi
   const g = createWetGlass(THREE, { w: 2, h: 0.7 });
   assert.ok(g.userData.wetGlass.beads.length && g.children.every((m) => m.userData.liveOnly));
   const py = readFileSync(new URL('../../../sandbox/living/rain_glass.py', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../actors/rain-glass.js', import.meta.url), 'utf8');
+  const cap = (s, re) => +s.match(re)[1];
+  assert.equal(cap(js, /lit = ([\d.]+) \* max/), cap(py, /HEADROOM = ([\d.]+)/) - 1); // glints
+  assert.equal(cap(js, /lit \/ \(1\.0 \+ ([\d.]+) \*/), cap(py, /col \/ \(1 \+ ([\d.]+) \*/));
   assert.ok(py.includes(`BEAD, BAND = ${BEAD}, ${BAND}`) && py.includes(`STRAND = ${STRAND}\n`) && RAYS.every(([, k]) => py.includes(`, ${k}]`)));
 });

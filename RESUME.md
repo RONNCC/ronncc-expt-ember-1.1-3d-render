@@ -1,12 +1,13 @@
-# RESUME — keep hill-climbing the opening 20 seconds
+# RESUME: how to work on this
 
-This file is the whole brief. Older notes: [`docs/RESUME-history.md`](docs/RESUME-history.md).
+For whoever works on the code, people and agents. [README.md](README.md) says what the project is, where to see it and what each
+folder is. The goal there comes first: one 3D world to walk through, with every shot a camera filming it.
+Older notes: [`archive/docs/RESUME-history.md`](archive/docs/RESUME-history.md).
 
-## Goal
+## The four shots
 
-**One persistent 3D world that can be walked through later, with people doing things in it.** Each shot is
-a camera filming that world. Make the first 20 seconds look like
-[`reference/original-gold-video.mp4`](reference/original-gold-video.mp4).
+Make the first 20 seconds look like [`reference/original-gold-video.mp4`](reference/original-gold-video.mp4). What was measured in
+it is in [`reference/shot-lists/`](reference/shot-lists).
 
 | Shot file (`opening_…`) | Frames | Content | Check frame |
 |---|---|---|---|
@@ -118,6 +119,7 @@ Never label the file in `reference/` or a still that is still to be scored.
 | Exposure, fog, lights, materials of one shot | `sandbox/blender/shots/opening_<shot>.json` (keys: `BASE` in `sandbox/blender/setup_scene.py`) | cheapest |
 | Camera | `src/living/shots/opening_<shot>.json` (`pos`, `target`, `fov`) | cheap |
 | Harbour, skyline, streets, map | `src/living/district/` (`harbour.js`, `far.js`, `crossing.js`, `child-map.js`, `streetlights.js`) | |
+| The harbour on foot | `src/living/district/` (`sea.js` waves for shader and boats, `harbour-water-walk.js` the water's look, `city-night-walk.js` the far shore's lights and mist) | `test/sea.test.mjs` |
 | People, umbrellas, ferry, traffic, rain | `src/living/actors/` | |
 | Water on window glass (tram, windscreens) | `src/living/actors/rain-glass.js`, `sandbox/living/rain_glass.py` | |
 | Night lighting | `src/living/lighting.js` | |
@@ -138,6 +140,10 @@ Never label the file in `reference/` or a still that is still to be scored.
 
 ## Rules
 
+- **A branch is a one-off** (Ronnie, 2026-12-27), for parallel work or for a render, and it is cleaned up when its work is in
+  `main` or its run is done. Cloud sessions can't delete branches (GitHub answers 403; don't look for another way). So keep to one
+  branch per thread and one per kind of render, and use them again instead of making new ones. When one is finished, add it to
+  `tram-film/finished-branches.txt` in the shared project folder, where Ronnie finds them all.
 - Change the world or the render. **No grading the video, no per-shot 2D drawings or backdrops, no hacks
   that only work on a check frame.** The free walk view must keep working.
 - The original is for measuring only: none of its pixels or audio as assets.
@@ -146,7 +152,9 @@ Never label the file in `reference/` or a still that is still to be scored.
 - The renders use 4 samples, so they are noisy. More samples is not progress.
 - Run everything in Docker, one climb at a time.
 - This repository is public. No binaries in git: put videos and images on a release.
-- CI: no runners larger than 2 vCPU. Never delete the Docker volume `ember3d-restore`.
+- CI: only GitHub's standard free runners, with all 4 of their CPUs, and as many at once as the account allows (20) while helpers
+  still get some (Ronnie, 2026-12-27: more machines are fine within GitHub's terms). Nothing larger or paid, no way round the
+  limits, no duplicate runs, and cancel runs that newer ones have overtaken. Never delete the Docker volume `ember3d-restore`.
 
 ## Walk the world
 
@@ -158,6 +166,12 @@ runs the simulation live (`sim/live.js`), so it needs no tape and never loops; p
 - **As one file to double-click:** `tools/walk/bundle.mjs` (needs esbuild) writes a single HTML file of about 5 MB.
 - **Pictures:** every push to `walk/**` or `climb/walk*` photographs the spots in `src/living/qa/spots/` in Chrome;
   `tools/walk/look.sh <branch>` fetches them, with the checks of keys, mouse and frame time.
+- **Picture quality:** `src/living/quality.js` has one table with three presets (low, medium, high = the full picture). It is chosen before
+  anything is built: `?quality=`, else what the visitor chose last (G key, or the start screen), else a guess at the graphics card. `Q` is what
+  was settled at the start (textures, number of people, rain), `LIVE` / `LIVE_U` what can change while walking. The governor in `lighting.js`
+  goes down the ladder of the preset, and at most one preset, without compiling anything in one go. The tools that take pictures get `high`.
+  Without the lens the edges are smoothed in one pass (`walk-lens.js` `smooth`); four samples a point were half the cost of a crowded view.
+  `qa/walk-frame.mjs` (job `frame`) ranks what a drawn frame costs; `qa/walk-cost.mjs --quality low` counts it in node.
 - **Places between the shots:** `district/places.js` lists them (`place-harbourfront.js`, `place-lanes.js`,
   `place-tramstreet.js`, `place-mainroad.js`, `place-interiors.js`), and `district/locals.js` draws the people who have something to do there. The recorder does not load
   them, so the shots' walkers stay the same.
@@ -177,21 +191,26 @@ story/opening20.json --out out/opening20` first). `?shot=opening_harbour` (and s
   takes its materials from `sandbox/living/look*.py`; rain is left out, and the 170 people with a job stand still.
 - `harbour-district.glb`: the models for any other 3D program, without the lights of the night.
 
+Both files have the walkers' town (`WALKING`). What only a shader can show belongs behind `SHADED` (`district/walking.js`) instead, with
+the film's plain material as the other way: in a file it comes out white. The film's tram, with its window passenger, stays beside the
+walkers' one and is switched on for the tram camera (`tram-walk.js`, `userData.filmTram`).
+
 `.github/workflows/world-files.yml` builds the page after each merge and tries it in Chrome from disk with real clicks;
 `tools/ci/fetch-world.sh <branch>` fetches its pictures. Build and send the files again after a merge that changes the look.
 
 ## Full film (after real gains)
 
-`.github/workflows/film.yml` renders frames 0-599 through the four opening cameras in 21 parts, joins them and
-adds the sound of `rebuild/sound.py`. Start it by hand, or push the commit to a `film/**` branch:
+`.github/workflows/film.yml` renders the film through the four opening cameras at 1920x960, or only one shot, joins the
+frames and adds the sound of `tools/sound/sound.py`. It needs no branch of its own:
 
 ```sh
-git push origin HEAD:refs/heads/film/<topic>
-tools/ci/fetch.sh --film film/<topic>       # exit 3 = still going
+id=$(tools/ci/film.sh film)             # all of it, frames 0-599, from main; or one shot: harbour, crossing, map or tram
+tools/ci/film.sh tram@590-592 climb/x   # a few frames, from another branch
+tools/ci/fetch.sh --film $id            # exit 3 = still going
 ```
 
-It writes `opening20_generated.mp4` and `opening20_original-top_generated-bottom.mp4`, both labelled. Size and
-samples are in `tools/ci/good.env`. One film runs at a time, on at most 10 jobs, so the helpers' renders keep room.
+It writes `opening20_<shot>_generated.mp4` and `opening20_<shot>_original-top_generated-bottom.mp4`, both labelled. Size and
+samples are at the top of the workflow. One run at a time, on at most 14 jobs, so the helpers' renders keep room.
 Watch it move: flicker, popping and jumps at the cuts do not show in the check frames.
 
 The last full draft (before per-shot exposure, brightened in the video) is on the pre-release
