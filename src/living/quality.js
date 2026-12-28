@@ -15,7 +15,7 @@ export const ORDER = ['low', 'medium', 'high'];
 // figures: people with a job drawn as full figures; near: share of the distance at which the full models are used;
 // lod: how much sooner fine facets are left out; brolly: metres beyond which umbrellas have fewer facets
 export const PRESETS = {
-  high: { size: [1.5, 1.25, 1], px: 3.2, lens: true, lights: 'medium', tex: 1, aniso: 16, people: 92, rain: 1, splash: 1, live: { discs: 12, film: 1, ripples: 1, cloth: 9, rings: 1, glints: 19, samples: 4, brolly: 16, figures: 16, near: 1, lod: 1 } },
+  high: { size: [1.5, 1.25, 1], px: 3.2, lens: true, lights: 'medium', tex: 1, aniso: 16, people: 92, rain: 1, splash: 1, live: { discs: 16, film: 1, ripples: 1, cloth: 9, rings: 1, glints: 19, samples: 4, brolly: 16, figures: 16, near: 1, lod: 1 } },
   medium: { size: [1.25, 1], px: 1.5, lens: true, lights: 'fewer', tex: 0.5, aniso: 4, people: 70, rain: 0.6, splash: 0.8, live: { discs: 7, film: 1, ripples: 1, cloth: 6, rings: 1, glints: 19, samples: 0, brolly: 9, figures: 9, near: 0.6, lod: 1.4 } },
   low: { size: [1, 0.8], px: 0.8, lens: false, lights: 'low', tex: 0.25, aniso: 2, people: 45, rain: 0.3, splash: 0.5, live: { discs: 4, film: 0, ripples: 0, cloth: 3, rings: 0, glints: 8, samples: 0, brolly: 5, figures: 4, near: 0.35, lod: 2.2 } },
 };
