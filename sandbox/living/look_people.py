@@ -15,8 +15,8 @@ KINDS = [
     ((0.54, 0.34, 0.10), (0.00, 0.22, 0.0), (0.14, 0.03, 0.0)),   # skin
     ((0.06, 0.60, 0.00), (0.00, 0.00, 0.0), (0.00, 0.90, 0.0)),   # eye
     ((0.48, 0.16, 0.00), (0.00, 0.00, 1.0), (0.00, 0.00, 0.0)),   # hair
-    ((0.90, 0.22, 0.00), (0.18, 0.45, 0.0), (0.15, 0.00, 0.7)),   # cloth
-    ((0.95, 0.15, 0.00), (0.10, 1.00, 0.0), (0.45, 0.00, 0.4)),   # knit
+    ((0.90, 0.22, 0.00), (0.26, 0.45, 0.0), (0.15, 0.00, 0.7)),   # cloth
+    ((0.95, 0.15, 0.00), (0.16, 1.00, 0.0), (0.45, 0.00, 0.4)),   # knit
     ((0.90, 0.20, 0.00), (0.30, 1.00, 0.0), (0.12, 0.00, 0.8)),   # denim
     ((0.56, 0.32, 0.00), (0.40, 0.25, 0.0), (0.05, 0.06, 0.6)),   # shiny
     ((0.30, 0.55, 0.00), (0.12, 0.25, 0.0), (0.00, 0.45, 0.2)),   # leather
@@ -196,7 +196,7 @@ def people(mat):
     t.put(p.inputs["Sheen Weight"], sheen)
     p.inputs["Sheen Roughness"].default_value = 0.45
     p.inputs["Sheen Tint"].default_value = (0.78, 0.92, 1.0, 1)  # what brushes along skin and wool comes from the sky
-    t.put(p.inputs["Coat Weight"], t.math("ADD", t.math("ADD", coat, shine), t.math("MULTIPLY", wet, 0.42), clamp=True))
+    t.put(p.inputs["Coat Weight"], t.math("ADD", t.math("ADD", coat, shine), t.math("MULTIPLY", wet, 0.30), clamp=True))
     p.inputs["Coat Roughness"].default_value = 0.28
     for k in ("Emission Strength",):  # the live view's night floor is not wanted in the film
         if not p.inputs[k].links:

@@ -316,7 +316,13 @@ class Person:
             u = ss(0.055, 0.022, np.abs(V[:, 1] - waist[0])) * (arm < 0.3)
             V = V + (G.smooth(V, T, 12) - V) * (0.9 * u)[:, None]
         if wear:
-            V = self.crumple(V, T, W, pin, wear, stiff * 0.7, bend * 0.6, gap, crease=crease, seed=seed)
+            V0, V = V, self.crumple(V, T, W, pin, wear, stiff * 0.7, bend * 0.6, gap, crease=crease, seed=seed)
+            still = np.zeros(len(V))  # a belt or a held hem lies on the cloth as it hung: no fold may break through it
+            if waist:
+                still = ss(0.055, 0.026, np.abs(V0[:, 1] - waist[0])) * (arm < 0.3)
+            if band:
+                still = ss(hem * H + 0.040, hem * H + 0.012, V0[:, 1]) * (arm < 0.3)
+            V = V + (V0 - V) * still[:, None]
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
         V, T, lin = G.hem(V, T)
@@ -990,7 +996,7 @@ class Glb:
         q = np.round(np.clip(A["V"] / SC, -1, 1) * 32767).astype("<i2")
         pos = np.concatenate([q, np.zeros((len(q), 1), "<i2")], 1).astype("<i2")
         n = np.round(np.concatenate([A["N"], np.zeros((len(q), 1))], 1) * 127).astype("i1")
-        col = np.round(np.clip(A["col"], 0, 1) * 255).astype("u1")
+        col = np.round(np.clip(A["col"] if A["col"].shape[1] == 4 else np.pad(A["col"], ((0, 0), (0, 1)), constant_values=1), 0, 1) * 255).astype("u1")
         uv = np.zeros((len(q), 4), "u1")
         uv[:, 0], uv[:, 1] = np.round(A["kind"] / 16 * 255), np.round(A["tint"] * 255)
         ji = np.argsort(-A["W"], axis=1)[:, :4]
