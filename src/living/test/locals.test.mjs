@@ -97,8 +97,10 @@ test('a visitor in front gets a look, one behind does not; far people are not dr
   assert.ok(l > 0.4 && l < 0.9 && r < -0.4 && r > -0.9, `${l} ${r}`);
   assert.equal(see(0.4, -2), free); assert.equal(see(3, 3), free);
   let last = null; for (let d = 5; d > 0.6; d -= 0.02) { const a = see(d * 0.6, d * 0.8); if (last != null) assert.ok(Math.abs(a - last) < 0.03, `snap at ${d}`); last = a; }
-  see(0, 90); assert.equal(head[0] ** 2 + head[5] ** 2, 0);
-  see(0, 3); assert.ok(head[5] > 0.5);
+  const mesh = one.group.children.find((m) => m.name === 'local_head');
+  see(0, 90); assert.equal(mesh.count, 0);
+  see(0, 3); assert.equal(mesh.count, 1);
+  cam.lookAt(0, 1.5, 9); one.update(4, cam); assert.equal(mesh.count, 0);
 });
 
 test('80 people cost little', () => {
@@ -109,3 +111,11 @@ test('80 people cost little', () => {
 });
 
 test('the test row builds and poses', () => { const d = row(THREE); const R = createLocals(THREE, d.locals); assert.equal(R.people, d.locals.length); for (const a of ACTS) assert.ok(d.locals.some((l) => l.act === a), a); });
+
+test('people in view keep their own colours when others drop out', () => {
+  const two = createLocals(THREE, [{ pos: [0, 0, 0], act: 'stand', look: { sex: 'm', skin: 0x112233 } }, { pos: [30, 0, 0], act: 'stand', look: { sex: 'm', skin: 0x445566 }, warm: [1, 0.5, 0.2] }]);
+  const m = two.group.children.find((o) => o.name === 'local_head'), cam = new THREE.PerspectiveCamera(), c = new THREE.Color();
+  cam.position.set(30, 1.6, 6); cam.lookAt(30, 1.5, 0); two.update(1, cam);
+  m.getColorAt(0, c); assert.equal(m.count, 1); assert.equal(c.getHex(), 0x445566); assert.equal(m.geometry.getAttribute('localWarm').getX(0), 1);
+  two.update(1); m.getColorAt(0, c); assert.equal(m.count, 2); assert.equal(c.getHex(), 0x112233);
+});

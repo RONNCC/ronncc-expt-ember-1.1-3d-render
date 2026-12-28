@@ -9,8 +9,9 @@
 //   path   [[x, z], ...] for 'carry', 'push_cart', 'stroll': walked back and forth, corners rounded
 //   phase  seconds added to t for this person (default: from a hash of the position)
 //   load   'box' | 'pole' for 'carry'
+//   warm   [r, g, b] lamp light falling on this person where no real light does (added as if from above and in front)
 //   look   { coat, pants, skin, hair, hat, umbrella } hex colours; h height scale (child 0.62..0.8);
-//          sex 'm' | 'f'; wear 'jacket' | 'shirt' | 'singlet' | 'dress' | 'raincoat' | 'shorts'; apron (hex); hair style: style 'short' | 'bun' | 'bob' | 'bald';
+//          sex 'm' | 'f'; prop 'erhu' (with 'mend': plays the instrument a place has set up); wear 'jacket' | 'shirt' | 'singlet' | 'dress' | 'raincoat' | 'shorts'; apron (hex); hair style: style 'short' | 'bun' | 'bob' | 'bald';
 //          headwear 'cap' | 'straw'. All optional.
 // Where the work is, so places can put the furniture under it (metres in front of pos, height above it; a child scales by h):
 //   lean: rail 0.42 in front, 1.05 high. cook: wok rim 0.93 high, 0.50 in front (stove top at 0.82). serve: hands reach 0.55 in front at 1.1 (counter <= 1.0).
@@ -347,6 +348,7 @@ export function createLocals(THREE, list) {
       }
     },
     talk() {
+      if (p.seated) { act.sit_talk(); return; }
       const w = speaking(); stance(0.7); converse(w); cpitch += 0.03 * w; body();
       const a = t * 2.3 + p.r1 * 9, b = t * 1.7 + p.r2 * 9, m = 0.7 + 0.3 * sin(t * 0.7);
       const L = p.r5 > 0.5 ? 0 : 1, g = L ? -1 : 1;
@@ -355,6 +357,7 @@ export function createLocals(THREE, list) {
       else if (p.r6 > 0.55) { pole(1 - L, -g, -0.2, -0.55); palm(1 - L, px - 0.172 * g, py + 0.105, pz + 0.03, 0.35 * g, -0.5, 0.8, -0.1 * g, 0.8, 0.5); } else toward(1 - L, w * 0.55 * (0.5 + 0.5 * sin(t * 0.9 + 2)), SX[1 - L] - 0.02 * g, 1.05 + 0.05 * sin(b), SZ[1 - L] + 0.27, 0.3 * g, 0.2, 1, -0.4 * g, 0.8, 0.2);
     },
     phone() {
+      if (p.seated) { act.sit_read(); return; }
       stance(); const peek = pulse(fract(t * 0.07 + p.r2), 0.1, 0.14, 0.24, 0.3);
       if (p.r6 > 0.5) { hy = 0.1 * slow(0.3, 1); hp = mix(0.42, 0.05, peek); hy = mix(hy, 0.5, peek); body(); readPaper(0, 1.2 + (py - 0.88), 0.35, -0.42); return; }
       hy = mix(-0.12, 0.5, peek); hp = mix(0.5, 0.05, peek); visitor = 0.7; body(); // pocket radio, the other hand on the dial
@@ -366,13 +369,13 @@ export function createLocals(THREE, list) {
       const d = 0.01 * sin(t * 2.2) * (1 - peek); hand(0, false, x + 0.05, y + 0.03 + d, z + 0.01, -0.8, 0.1, 0.55, 0.1, 0.9, -0.3, 0.01, -0.15, 0.02);
     },
     smoke() {
-      const u = fract(t / 11 + p.r2), a = pulse(u, 0.05, 0.17, 0.3, 0.43); stance(); hp = 0.04 - 0.16 * pulse(u, 0.34, 0.4, 0.5, 0.6); hy *= 1 - a; visitor = 1 - a; body();
+      const u = fract(t / 11 + p.r2), a = pulse(u, 0.05, 0.17, 0.3, 0.43); if (p.seated) { if (p.stool) stool(); seatedPose(0.12, 0.5); hy = 0.5 * tanh(2 * slow(0.2, 0)); } else stance(); hp = 0.04 - 0.16 * pulse(u, 0.34, 0.4, 0.5, 0.6); hy *= 1 - a; visitor = 1 - a; body();
       const fx = 0.85, fy = 0.45; // filter on the palm side of the fingertips, brought to the lips
       pole(1, mix(-0.5, -0.9, a), -1, mix(-0.4, 0.1, a));
-      hand(1, false, mix(SX[1] - 0.02, mx - 0.006, a), mix(0.98, my, a), mix(SZ[1] + 0.27, mz + 0.012, a) + 0.05 * sin(PI * a), mix(0.25, fx, a), mix(-0.15, fy, a), mix(1, 0.1, a), mix(0.3, -0.45, a), mix(0.9, 0.85, a), mix(0.1, 0.1, a), 0.021, -0.135, 0.034);
+      hand(1, false, mix(SX[1] - 0.02, mx - 0.006, a), mix(p.seated ? KY[1] + 0.2 : 0.98, my, a), mix(SZ[1] + (p.seated ? 0.24 : 0.27), mz + 0.012, a) + 0.05 * sin(PI * a), mix(0.25, fx, a), mix(-0.15, fy, a), mix(1, 0.1, a), mix(0.3, -0.45, a), mix(0.9, 0.85, a), mix(0.1, 0.1, a), 0.021, -0.135, 0.034);
       inHand(1, 0.021, -0.135, 0.034); const x = ox, y = oy, z = oz; inHand(1, 0.021, -0.135, -0.04); rod(0xd8d4c8, x, y, z, ox, oy, oz, 0.0042);
       inHand(1, 0.021, -0.135, -0.047); rod(EMBER, mix(ox, x, 0.1), mix(oy, y, 0.1), mix(oz, z, 0.1), ox, oy, oz, 0.0036 + 0.0012 * a);
-      if (p.r6 > 0.5) { pole(0, 1, -0.2, -0.55); palm(0, px + 0.172, py + 0.105, pz + 0.03, -0.35, -0.5, 0.8, 0.1, 0.8, 0.5); } else hang(0);
+      if (p.seated) onThigh(0, 0.7); else if (p.r6 > 0.5) { pole(0, 1, -0.2, -0.55); palm(0, px + 0.172, py + 0.105, pz + 0.03, -0.35, -0.5, 0.8, 0.1, 0.8, 0.5); } else hang(0);
     },
     sit() {
       const v = p.r6; if (p.stool) stool(); hy = 0.5 * tanh(2 * slow(0.2, 0)); hp = 0.08;
@@ -455,6 +458,10 @@ export function createLocals(THREE, list) {
       }
     },
     mend() { // a shoe on the lap, needle and thread drawn up and pushed back
+      if (p.erhu) { // the place has set up the erhu: left hand slides on the neck, right hand draws the bow
+        if (p.stool) stool(); seatedPose(0.08, 0.45); const b = sin(t * 2.1) * 0.02, v = 0.95 + 0.09 * slow(1.3, 1); hy = 0.22 + 0.15 * slow(0.4, 2); hp = 0.2 + 0.05 * sin(t * 1.05); croll = 0.03 * sin(t * 1.05); body();
+        pole(0, 0.8, -1, -0.2); grip(0, 0.185 / p.h, v / p.h, 0.222 / p.h, -0.5, 0.15, 0.6, 0.03, 1, -0.05); pole(1, -0.8, -0.9, -0.3); hand(1, true, -0.17 / p.h + b, 0.66 / p.h, 0.3 / p.h, 0.35, -0.75, 0.55, 1, -0.06, 0, 0, -0.083, 0.025); return;
+      }
       if (p.stool) stool(); seatedPose(0.24, 0.35); const u = fract(t / 2.6 + p.r2), a = pulse(u, 0.15, 0.5, 0.6, 0.95); hp = 0.5; hy = 0.08 * slow(0.3, 1); visitor = 0.8; body();
       const x = 0.05, y = py + 0.24, z = 0.27; rot(M, -1.1, 0.15, 0.1); put(K.shoe, 0x3a2a20, M, x, y, z, 1.02, 1.02, 1.02);
       pole(0, 0.85, -0.8, -0.2); pole(1, -0.85, -0.8, -0.2); palm(0, x + 0.045, y - 0.045, z + 0.02, -0.8, -0.05, 0.6, 0.4, 0.6, 0.55);
@@ -536,14 +543,14 @@ export function createLocals(THREE, list) {
   // ---- people: clothes, colours, partners. Everything random comes from a hash of the position.
   const people = list.map((d, i) => {
     const L = d.look ?? {}, [x, y, z] = d.pos, r = (k) => hash(x, z, k), h = L.h ?? 0.96 + 0.07 * r(20), child = h < 0.86;
-    const actName = act[d.act] ? d.act : 'stand', seated = SEATED.has(actName), worker = ['cook', 'carry', 'push_cart', 'sweep', 'mend', 'crouch', 'fish'].includes(actName);
+    const actName = act[d.act] ? d.act : 'stand', seated = SEATED.has(actName) || (['smoke', 'phone', 'talk'].includes(actName) && d.seat != null), worker = ['cook', 'carry', 'push_cart', 'sweep', 'mend', 'crouch', 'fish'].includes(actName);
     const female = L.sex ? L.sex === 'f' : L.wear === 'dress' || L.style === 'bun' || L.style === 'bob' ? true : ['fish', 'push_cart'].includes(actName) || L.wear === 'singlet' ? false : r(7) < 0.42;
     let wear = L.wear ?? (child ? 'shorts' : female ? (r(8) < 0.42 && !worker && actName !== 'taichi' && actName !== 'lean' ? 'dress' : 'shirt') : actName === 'cook' || (worker && r(8) < 0.4) || (seated && r(8) < 0.2) ? 'singlet' : r(8) < 0.55 ? 'jacket' : 'shirt');
     if (['crouch', 'taichi'].includes(actName) && (wear === 'dress' || wear === 'raincoat')) wear = 'shirt';
     if (seated && wear === 'raincoat') wear = 'jacket';
     const old = !child && !L.hair && r(9) < 0.24, coatDefault = wear === 'dress' ? pick(DRESSES, r(10)) : child ? pick([0xb5b3a6, 0x8fa3a8, 0xa9a08a], r(10)) : pick(female ? COATS_F : COATS_M, r(10));
     const coat = wear === 'singlet' ? SINGLET : L.coat ?? (wear === 'raincoat' ? 0x9a8f63 : coatDefault), pants = L.pants ?? (child ? 0x2c3a4a : pick(PANTS, r(11)));
-    const wantsHat = L.headwear ?? (L.hat != null ? (worker ? 'straw' : 'cap') : ['carry', 'push_cart', 'fish'].includes(actName) && r(12) < 0.6 ? 'straw' : !female && !child && r(12) < 0.22 ? 'cap' : null);
+    const strawy = L.hat != null && (L.hat >> 16) > 1.3 * (L.hat & 255) && (L.hat >> 16) > 120, wantsHat = L.headwear ?? (L.hat != null ? (strawy ? 'straw' : 'cap') : ['carry', 'push_cart', 'fish'].includes(actName) && r(12) < 0.6 ? 'straw' : !female && !child && r(12) < 0.22 ? 'cap' : null);
     const style = L.style ?? (female ? (wantsHat ? 'bun' : r(13) < 0.5 ? 'bun' : 'bob') : !child && old && r(13) < 0.35 ? 'bald' : 'short');
     const skin = wear === 'singlet' ? SINGLET_SKIN : L.skin ?? pick(SKINS, r(14));
     const q = {
@@ -554,7 +561,7 @@ export function createLocals(THREE, list) {
       apron: L.apron ?? (actName === 'cook' ? 0x9d9b8e : actName === 'serve' ? pick([0x9d9b8e, 0x4a6470, 0x5d6b58], r(19)) : -1), umbrella: L.umbrella ?? (actName === 'umbrella' ? pick([0x26323a, 0x3a4650, 0x2f4a48, 0x6b2f2a], r(21)) : -1),
       shX: (female ? 0.15 : 0.165) * (child ? 0.92 : 1), cs: (female ? 0.86 : 1) * (child ? 0.92 : 1), ps: female ? 0.99 : 0.95, hs: child ? 1 + (0.9 - h) * 1.2 : female ? 0.97 : 1, fs: child ? 1.06 : female ? 0.93 : 1, as: female ? 0.85 : child ? 0.92 : 1,
       seat: (d.seat ?? 0.45) / h, stool: !!d.stool, shadow: true, load: d.load ?? (r(22) < 0.5 ? 'box' : 'pole'), bag: pick([0x8a5a3a, 0x5a6b70, 0x9a8a60], r(23)), wayR: 1,
-      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, i,
+      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, base: new Int32Array(NK), start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, i, warm: d.warm, erhu: L.prop === 'erhu', blob0: 0,
     };
     q.table = (d.table ?? (d.seat ?? 0.45) + 0.3) / h;
     if (WALKS.has(actName) && d.path?.length > 1) q.path = makePath(d.path, h, (actName === 'stroll' ? 0.95 + 0.25 * r(25) : actName === 'carry' ? 0.95 : 0.8) * (0.4 + 0.6 * h), actName === 'push_cart' ? 5 : 2.6, wear === 'dress' ? 0.46 : 0.575);
@@ -576,21 +583,29 @@ export function createLocals(THREE, list) {
   }
 
   // first pass: count the instances and collect their colours; the same calls then write the matrices
-  for (const q of people) { for (let k = 0; k < NK; k++) q.start[k] = colors[k].length; q.blob = blobCount; pose(q, 0); for (let k = 0; k < NK; k++) q.num[k] = colors[k].length - q.start[k]; }
+  for (const q of people) { for (let k = 0; k < NK; k++) q.base[k] = q.start[k] = colors[k].length; q.blob = blobCount; pose(q, 0); for (let k = 0; k < NK; k++) q.num[k] = colors[k].length - q.base[k]; }
   recording = false;
   const mat = (o) => { // night floor in the colour of the thing itself, so faces and dark coats never go to black or to grey
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, ...o });
-    m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(0.05, 0.058, 0.066);'); };
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 localWarm;\nvarying vec3 vWarm;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec3 n = normalize(mat3(instanceMatrix) * normal); float k = 0.5 + 0.5 * dot(n, normalize(vec3(sin(localWarm.w), 1.0, cos(localWarm.w)))); vWarm = localWarm.rgb * (0.12 + 1.1 * k * k); }');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWarm;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.05, 0.058, 0.066) + vWarm);');
+    };
     m.customProgramCacheKey = () => 'locals-floor'; return m;
   };
   const cloth = mat(), skinM = mat({ roughness: 0.72 }), hard = mat({ roughness: 0.5 });
   const SKIN_PARTS = new Set(['head', 'handL', 'handR', 'gripL', 'gripR', 'farm', 'calf']), HARD = new Set(['bowl', 'shoe', 'canopy']);
-  const col = new THREE.Color();
+  const col = new THREE.Color(), baseCol = [], baseWarm = [], warm = [];
   kinds.forEach((name, k) => {
     const n = colors[k].length; if (!n) return;
     const m = new THREE.InstancedMesh(PARTS[name](THREE), SKIN_PARTS.has(name) ? skinM : HARD.has(name) ? hard : cloth, n);
     m.name = `local_${name}`; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < n; i++) m.setColorAt(i, colors[k][i] === EMBER ? col.setRGB(22, 5, 0.6) : col.setHex(colors[k][i]));
+    m.instanceColor.setUsage(THREE.DynamicDrawUsage); baseCol[k] = m.instanceColor.array.slice();
+    const w = warm[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); m.geometry.setAttribute('localWarm', w);
+    for (const q of people) for (let i = 0; i < q.num[k]; i++) { const o = (q.base[k] + i) * 4; if (q.warm) w.array.set(q.warm, o); w.array[o + 3] = q.yaw; }
+    baseWarm[k] = w.array.slice();
     meshes[k] = m; arr[k] = m.instanceMatrix.array; group.add(m);
   });
   if (blobCount) { // soft contact shadow, like the walkers'
@@ -598,21 +613,47 @@ export function createLocals(THREE, list) {
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = smooth(0, 1, 1 - 2 * Math.hypot((x + 0.5) / S - 0.5, (y + 0.5) / S - 0.5)) * 255, i = (y * S + x) * 4; data[i] = data[i + 1] = data[i + 2] = a; data[i + 3] = 255; }
     const tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat); tex.needsUpdate = true;
     const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.6, depthWrite: false, alphaMap: tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), blobCount);
-    m.name = 'local_shadow'; m.frustumCulled = false; m.renderOrder = -1; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); blobA = m.instanceMatrix.array; meshes.push(m); group.add(m);
+    m.name = 'local_shadow'; m.frustumCulled = false; m.renderOrder = -1; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); blobA = m.instanceMatrix.array; meshes[NK] = m; group.add(m);
   }
 
-  function place(q, time) { for (let k = 0; k < NK; k++) cursor[k] = q.start[k]; blobN = q.blob; pose(q, time); q.on = true; }
-  function hide(q) { for (let k = 0; k < NK; k++) if (q.num[k]) arr[k].fill(0, q.start[k] * 16, (q.start[k] + q.num[k]) * 16); if (blobA) blobA.fill(0, q.blob * 16, q.blob * 16 + 16); q.on = false; }
-  function update(time, camera) {
-    let e = null; if (camera) { camera.updateMatrixWorld?.(); e = camera.matrixWorld.elements; }
+  function place(q, time) { for (let k = 0; k < NK; k++) cursor[k] = q.start[k]; blobN = q.blob; pose(q, time); }
+  // The people in view are packed at the front of each mesh, so nobody else costs a vertex; colours move only when that set changes.
+  const fill = new Int32Array(NK), blobs = meshes[NK] ?? null;
+  function pack() {
+    fill.fill(0); let nb = 0;
     for (let i = 0; i < people.length; i++) {
-      const q = people[i]; camOn = false;
-      if (e) {
-        let x = q.x, z = q.z, near = 2.5; if (q.path) { near += 2; walkAt(q, time); x = ppx; z = ppz; }
-        const dx = x - e[12], dy = q.y + 1 - e[13], dz = z - e[14], d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > FAR * FAR || -(dx * e[8] + dy * e[9] + dz * e[10]) < -near) { if (q.on) hide(q); continue; }
-        if (d2 < 20 && !q.path) { const c = cos(q.yaw), s = sin(q.yaw); camOn = true; camX = (-c * dx + s * dz) / q.h; camZ = (-s * dx - c * dz) / q.h; camY = (e[13] - q.y) / q.h; }
+      const q = people[i]; if (!q.on) continue;
+      q.blob = nb++;
+      for (let k = 0; k < NK; k++) {
+        const n = q.num[k]; if (!n) continue;
+        const a = q.base[k], b = q.start[k] = fill[k]; fill[k] += n;
+        const c = meshes[k].instanceColor.array, C = baseCol[k], w = warm[k].array, W = baseWarm[k];
+        for (let j = 0, m = n * 3; j < m; j++) c[b * 3 + j] = C[a * 3 + j];
+        for (let j = 0, m = n * 4; j < m; j++) w[b * 4 + j] = W[a * 4 + j];
       }
+    }
+    for (let k = 0; k < NK; k++) if (meshes[k]) { meshes[k].count = fill[k]; meshes[k].instanceColor.needsUpdate = true; warm[k].needsUpdate = true; }
+    if (blobs) blobs.count = nb;
+  }
+  const frustum = new THREE.Frustum(), PV = new THREE.Matrix4(), ball = new THREE.Sphere();
+  function update(time, camera) { // without a camera everybody is drawn; with one, those in view, and people in front of it may look at it
+    let e = null, changed = false;
+    if (camera) { camera.updateMatrixWorld(); e = camera.matrixWorld.elements; frustum.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    for (let i = 0; i < people.length; i++) {
+      const q = people[i]; let on = true; q.near = false;
+      if (e) {
+        let x = q.x, z = q.z; if (q.path) { walkAt(q, time); x = ppx; z = ppz; }
+        const dx = x - e[12], dy = q.y + 1 - e[13], dz = z - e[14], d2 = dx * dx + dy * dy + dz * dz;
+        ball.center.set(x, q.y + 1, z); ball.radius = q.path || q.act === 'fish' ? 3.6 : 1.5;
+        on = d2 < FAR * FAR && frustum.intersectsSphere(ball); q.near = on && d2 < 20 && !q.path;
+      }
+      if (on !== q.on) { q.on = on; changed = true; }
+    }
+    if (changed) pack();
+    for (let i = 0; i < people.length; i++) {
+      const q = people[i]; if (!q.on) continue;
+      camOn = q.near;
+      if (camOn) { const dx = e[12] - q.x, dz = e[14] - q.z, c = cos(q.yaw), s = sin(q.yaw); camX = (c * dx - s * dz) / q.h; camZ = (s * dx + c * dz) / q.h; camY = (e[13] - q.y) / q.h; }
       place(q, time);
     }
     camOn = false;
@@ -623,7 +664,7 @@ export function createLocals(THREE, list) {
   }
   // for tests and measuring: joints of person i in world metres
   function inspect(i, time) {
-    const q = people[i]; camOn = false; place(q, time);
+    const q = people[i]; camOn = false; if (!q.on) { for (const o of people) o.on = true; pack(); } place(q, time);
     const w = (x, y, z) => [RX + RH * (RC * x + RS * z), RY + RH * y, RZ + RH * (RC * z - RS * x)], two = (A, B, C) => [w(A[0], B[0], C[0]), w(A[1], B[1], C[1])];
     return { act: q.act, h: q.h, reach: err * RH, pelvis: w(px, py, pz), neck: w(nx, ny, nz), mouth: w(mx, my, mz), shoulders: two(SX, SY, SZ), elbows: two(EX, EY, EZ), wrists: two(WX, WY, WZ), asked: two(TX, TY, TZ), knees: two(KX, KY, KZ), ankles: two(AX, AY, AZ), heel: [FP[0], FP[1]], lift: [FL[0] * RH, FL[1] * RH], headYaw: hy };
   }
