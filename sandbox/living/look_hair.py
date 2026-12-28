@@ -17,7 +17,8 @@ from bpy.app.handlers import persistent
 from mathutils import Matrix, Vector
 
 NEAR = float(os.environ.get("EMBER_HAIR_NEAR", 7.5))   # metres: people who come closer than this get strands
-BUDGET = int(os.environ.get("EMBER_HAIR_STRANDS", 90000))  # strands in the whole picture
+BUDGET = int(os.environ.get("EMBER_HAIR_STRANDS", 160000))  # strands in the whole picture
+SCALP = float(os.environ.get("EMBER_HAIR_SCALP", 7.5))      # metres: closer than this the hair grows from the scalp (look_hair_scalp.py)
 AO = float(os.environ.get("EMBER_HAIR_AO", 0.35))
 _heads = []
 
@@ -421,8 +422,12 @@ def apply(scene, frames, people=None):
     share = min(1.0, 5.0 / len(near))
     for i, (ob, d) in enumerate(sorted(near.items(), key=lambda x: x[1])):
         wet = not dry(ob)
-        dens = float(np.clip(190 / max(d, 1.0) ** 0.75, 30, 130)) * max(share, 0.4)
-        h = Head(ob, d, 11 + i, dens, wet)
+        if d < SCALP:
+            import look_hair_scalp
+            h = look_hair_scalp.Head(ob, d, 11 + i, int(np.clip(46000 / max(d, 1.0), 9000, 46000)), wet)
+        else:
+            dens = float(np.clip(190 / max(d, 1.0) ** 0.75, 30, 130)) * max(share, 0.4)
+            h = Head(ob, d, 11 + i, dens, wet)
         if not h.n:
             continue
         if wet not in mats:
