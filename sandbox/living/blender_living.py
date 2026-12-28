@@ -541,7 +541,7 @@ def road_grain():
         k = N.ramp(N.noise(pos, 1.7, 3.0), 0.35, 0.65, 0.35, 0.8 if paint else 1.0)  # how bare the stones lie
         gain = N.m("ADD", N.m("MULTIPLY", grain, k), N.m("SUBTRACT", 1.0, k))
         if paint:  # trodden and driven over: grey dirt lies in it, thicker in some places
-            dirt = N.m("MULTIPLY", N.ramp(N.noise(pos, 2.6, 5.0), 0.36, 0.64, 0.42, 1.0), N.ramp(N.noise(pos, 9.0, 4.0), 0.34, 0.6, 0.62, 1.1))
+            dirt = N.m("MULTIPLY", N.ramp(N.noise(pos, 2.6, 5.0), 0.36, 0.64, 0.58, 1.12), N.ramp(N.noise(pos, 9.0, 4.0), 0.34, 0.6, 0.62, 1.1))
             gain = N.v("SCALE", PAINT_DIRT, N.m("MULTIPLY", gain, dirt))
         tint(mat, N, p, gain)
 
@@ -646,7 +646,7 @@ def umbrella_cloth():
         shade = m("MULTIPLY", shade, N.ramp(panel, 0.0, 0.12, 0.74, 1.0))
         shade = m("MULTIPLY", shade, N.ramp(r, 0.55, 1.05, 1.0, 0.78))
         if not red:
-            shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.5)))
+            shade = m("MULTIPLY", shade, m("ADD", 0.6, m("MULTIPLY", rnd, 0.42)))
         tint(mat, N, p, shade)
         N.feed(p.inputs["Roughness"], N.ramp(runs, 0.42, 0.66, 0.66, 0.42))
         p.inputs["Specular IOR Level"].default_value = 0.22  # wet cloth, not lacquer: dark ones stay dark
