@@ -84,8 +84,12 @@ export function createLocals(THREE, list) {
 
   // ---- instance output. Everything below works in the person's own frame (1.68 m adult, +z ahead); put() takes it to the world.
   let RX = 0, RY = 0, RZ = 0, RC = 1, RS = 0, RH = 1;
+  const BODY = new Uint8Array(NK); // parts that a real figure (locals-people.js) replaces; everything else is a prop and stays
+  for (const k of ['torso', 'singlet', 'pelvis', 'hem', 'skirt', 'skirtSit', 'panel', 'head', 'hairShort', 'hairBun', 'hairBob', 'cap', 'thigh', 'shin', 'calf', 'farm', 'sleeve', 'handL', 'handR', 'gripL', 'gripR', 'shoe']) BODY[K[k]] = 1;
+  let fig = null, held = false; // the figure of the person being posed; held: a body part used as a prop (the shoe being mended)
   function put(k, color, m, x, y, z, sx, sy, sz) {
     if (recording) { colors[k].push(color); return; }
+    if (fig && BODY[k] && !held) { const o = cursor[k]++ * 16; arr[k].fill(0, o, o + 16); return; }
     const a = arr[k], o = cursor[k]++ * 16, c = RC * RH, s = RS * RH, h = RH;
     a[o] = (c * m[0] + s * m[2]) * sx; a[o + 1] = h * m[1] * sx; a[o + 2] = (c * m[2] - s * m[0]) * sx;
     a[o + 4] = (c * m[3] + s * m[5]) * sy; a[o + 5] = h * m[4] * sy; a[o + 6] = (c * m[5] - s * m[3]) * sy;
@@ -127,6 +131,8 @@ export function createLocals(THREE, list) {
   let camX = 0, camY = 0, camZ = 0, camOn = false;
   let t = 0, p = null; // the person being posed and their time
 
+  // what a figure needs of all this
+  const J = { Rp, Rc, Rh, HF, FX, FZ, FA, FP, FL, KX, KY, KZ, EX, EY, EZ, PX, PY, PZ, px: 0, py: 0, pz: 0, mx: 0, my: 0, mz: 0, free: true };
   function reset() {
     px = 0; py = p.skirt > 0 ? 0.9 : 0.887; pz = 0; pyaw = ppitch = proll = cyaw = cpitch = croll = hy = hp = hr = 0; kneeOut = 0.12; visitor = 1; free = true; err = 0;
     for (let s = 0; s < 2; s++) { const g = s ? -1 : 1; FX[s] = 0.1 * g; FZ[s] = 0; FA[s] = 0.2 * g; FP[s] = 0; FL[s] = 0; PX[s] = 0.45 * g; PY[s] = -1; PZ[s] = -0.55; }
@@ -167,7 +173,6 @@ export function createLocals(THREE, list) {
     if (p.skirt === 0) { if (p.skirt === 0 && p.hem < 0) put(K.pelvis, p.pants, Rp, px, py, pz, p.ps, 1, 1); }
     put(K.head, p.skin, Rh, nx, ny, nz, p.hs, p.hs, p.hs);
     if (p.hairKind >= 0) put(p.hairKind, p.hair, Rh, nx, ny, nz, p.hs, p.hs, p.hs);
-    if (p.hatKind >= 0) put(p.hatKind, p.hat, Rh, nx, ny, nz, p.hs, p.hs, p.hs);
     if (p.apron >= 0) {
       const y = 0.29, z = 0.128;
       put(K.panel, p.apron, Rc, wx + Rc[3] * y + Rc[6] * z, wy + Rc[4] * y + Rc[7] * z, wz + Rc[5] * y + Rc[8] * z, 0.25 * cs, 0.33, 0.04);
@@ -193,6 +198,10 @@ export function createLocals(THREE, list) {
       }
     }
     if (p.apron >= 0) { const u = 0.135, v = 0.146, e = max(0, max(KZ[0], KZ[1]) - pz + 0.118 - v) / 0.5; for (let k = 0; k < 9; k++) M[k] = Rp[k]; for (let k = 0; k < 3; k++) M[3 + k] -= Rp[6 + k] * e; put(K.panel, p.apron, M, px + Rp[3] * u + Rp[6] * v, py + Rp[4] * u + Rp[7] * v, pz + Rp[5] * u + Rp[8] * v, 0.39, 0.56, v + 0.01); }
+    if (fig) { J.px = px; J.py = py; J.pz = pz; J.mx = mx; J.my = my; J.mz = mz; J.free = free; fig.trunk(J); }
+    if (p.hatKind >= 0) {
+      if (fig) { const h = fig.hat, k = 1.06; put(p.hatKind, p.hat, Rh, h.x - k * (Rh[3] * 0.145 + Rh[6] * 0.018), h.y - k * (Rh[4] * 0.145 + Rh[7] * 0.018), h.z - k * (Rh[5] * 0.145 + Rh[8] * 0.018), k, k, k); } else put(p.hatKind, p.hat, Rh, nx, ny, nz, p.hs, p.hs, p.hs);
+    }
     if (p.shadow) { const c = (min(AZ[0], AZ[1]) + max(AZ[0], AZ[1]) + pz) / 3; shadow(px * 0.5, c + 0.03, 0.62 + 0.3 * abs(AX[0] - AX[1]), 0.78 + abs(sp) * 0.6 + abs(pz - c) * 0.8); }
   }
   let mid0 = 0, mid1 = 0, mid2 = 0, end0 = 0, end1 = 0, end2 = 0;
@@ -233,6 +242,7 @@ export function createLocals(THREE, list) {
     ax += dx * g; ay += dy * g; az += dz * g;
     ik(ax, ay, az, tx, ty, tz, Z.uarm, Z.farm, PX[s], PY[s], PZ[s]);
     EX[s] = mid0; EY[s] = mid1; EZ[s] = mid2; WX[s] = end0; WY[s] = end1; WZ[s] = end2;
+    if (fig) fig.arm(J, s, grip, x, y, z, lx, ly, lz);
     const bare = p.wear === 'singlet', w = p.as;
     bone(K.thigh, bare ? p.skin : p.coat, ax, ay, az, mid0, mid1, mid2, Z.thigh, 0, 0.2, 1, (bare ? 0.6 : 0.635) * w);
     bone(p.shortSleeve ? K.farm : K.sleeve, p.shortSleeve ? p.skin : p.coat, mid0, mid1, mid2, end0, end1, end2, Z.farm, cx, cy, cz, p.shortSleeve && !bare ? w * 0.92 : w);
@@ -472,7 +482,7 @@ export function createLocals(THREE, list) {
         pole(0, 0.8, -1, -0.2); grip(0, 0.185 / p.h, v / p.h, 0.222 / p.h, -0.5, 0.15, 0.6, 0.03, 1, -0.05); pole(1, -0.8, -0.9, -0.3); hand(1, true, -0.17 / p.h + b, 0.66 / p.h, 0.3 / p.h, 0.35, -0.75, 0.55, 1, -0.06, 0, 0, -0.083, 0.025); return;
       }
       if (p.stool) stool(); seatedPose(0.24, 0.35); const u = fract(t / 2.6 + p.r2), a = pulse(u, 0.15, 0.5, 0.6, 0.95); hp = 0.5; hy = 0.08 * slow(0.3, 1); visitor = 0.8; body();
-      const x = 0.05, y = py + 0.24, z = 0.27; rot(M, -1.1, 0.15, 0.1); put(K.shoe, 0x3a2a20, M, x, y, z, 1.02, 1.02, 1.02);
+      const x = 0.05, y = py + 0.24, z = 0.27; rot(M, -1.1, 0.15, 0.1); held = true; put(K.shoe, 0x3a2a20, M, x, y, z, 1.02, 1.02, 1.02); held = false;
       pole(0, 0.85, -0.8, -0.2); pole(1, -0.85, -0.8, -0.2); palm(0, x + 0.045, y - 0.045, z + 0.02, -0.8, -0.05, 0.6, 0.4, 0.6, 0.55);
       const nx_ = x - 0.075 - 0.13 * a, ny_ = y + 0.005 + 0.15 * a, nz_ = z + 0.02 - 0.02 * a; hand(1, false, nx_, ny_, nz_, 0.8, -0.35, 0.45, 0.25, 0.85, 0.3, 0.04, -0.13, 0.032);
       inHand(1, 0.04, -0.135, 0.034); rod(0xcfc9b8, ox, oy, oz, x - 0.05, y - 0.02, z + 0.015, 0.0014);
@@ -570,7 +580,7 @@ export function createLocals(THREE, list) {
       apron: L.apron ?? (actName === 'cook' ? 0x9d9b8e : actName === 'serve' ? pick([0x9d9b8e, 0x4a6470, 0x5d6b58], r(19)) : -1), umbrella: L.umbrella ?? (actName === 'umbrella' ? pick([0x26323a, 0x3a4650, 0x2f4a48, 0x6b2f2a], r(21)) : -1),
       shX: (female ? 0.15 : 0.165) * (child ? 0.92 : 1), cs: (female ? 0.86 : 1) * (child ? 0.92 : 1), ps: female ? 0.99 : 0.95, hs: child ? 1 + (0.9 - h) * 1.2 : female ? 0.97 : 1, fs: child ? 1.06 : female ? 0.93 : 1, as: female ? 0.85 : child ? 0.92 : 1,
       seat: (d.seat ?? 0.45) / h, stool: !!d.stool, shadow: true, load: d.load ?? (r(22) < 0.5 ? 'box' : 'pole'), bag: pick([0x8a5a3a, 0x5a6b70, 0x9a8a60], r(23)), wayR: 1,
-      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, base: new Int32Array(NK), start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, i, warm: d.warm, erhu: L.prop === 'erhu', prop: L.prop, rim: (d.table ?? WOK[0] * h) / h,
+      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, base: new Int32Array(NK), start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, fig: null, figOn: false, dist: 1e9, i, warm: d.warm, erhu: L.prop === 'erhu', prop: L.prop, rim: (d.table ?? WOK[0] * h) / h,
     };
     q.table = (d.table ?? (d.seat ?? 0.45) + 0.3) / h;
     if (WALKS.has(actName) && d.path?.length > 1) q.path = makePath(d.path, h, (actName === 'stroll' ? 0.95 + 0.25 * r(25) : actName === 'carry' ? 0.95 : 0.8) * (0.4 + 0.6 * h), actName === 'push_cart' ? 5 : 2.6, wear === 'dress' ? 0.46 : 0.575);
@@ -588,7 +598,8 @@ export function createLocals(THREE, list) {
 
   function pose(q, time) {
     p = q; t = time + q.time; q.talkT = time + (q.talkO ?? 0); RH = q.h; RY = q.y; RX = q.x; RZ = q.z; RC = cos(q.yaw); RS = sin(q.yaw); q.wayR = 1;
-    reset(); act[q.act]();
+    fig = q.figOn ? q.fig : null; reset(); act[q.act]();
+    if (fig) { fig.end(RX, RY, RZ, RC, RS, RH); fig = null; }
   }
 
   // first pass: count the instances and collect their colours; the same calls then write the matrices
@@ -645,6 +656,27 @@ export function createLocals(THREE, list) {
     if (blobs) blobs.count = nb;
   }
   const frustum = new THREE.Frustum(), PV = new THREE.Matrix4(), ball = new THREE.Sphere();
+  // ---- the nearest people get a real figure. Who has one is settled with some slack, so nobody flips between two bodies in view:
+  // they come in at 22 m and leave at 26 m or when out of the picture and somebody else needs the place.
+  let figures = null; const IN = 22, OUT = 26, queue = [];
+  function useFigures(f) { figures = f; f.plan(people); group.add(f.group); }
+  function cast() {
+    let n = 0; queue.length = 0;
+    for (const q of people) {
+      if (q.figOn && (!q.on || q.dist > OUT)) { q.figOn = false; q.fig.hide(); }
+      if (q.figOn) n++; else if (q.on && q.dist < IN) queue.push(q);
+    }
+    if (!queue.length) return;
+    queue.sort((a, b) => a.dist - b.dist);
+    for (const q of queue) {
+      if (n >= figures.size) { // full: only someone clearly nearer takes the place of the farthest
+        let far = null; for (const o of people) if (o.figOn && (!far || o.dist > far.dist)) far = o;
+        if (!far || far.dist < q.dist + 4) break;
+        far.figOn = false; far.fig.hide(); n--;
+      }
+      q.fig ??= figures.make(q); q.figOn = true; n++;
+    }
+  }
   function update(time, camera) { // without a camera everybody is drawn; with one, those in view, and people in front of it may look at it
     let e = null, changed = false;
     if (camera) { camera.updateMatrixWorld(); e = camera.matrixWorld.elements; frustum.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
@@ -654,13 +686,15 @@ export function createLocals(THREE, list) {
         let x = q.x, z = q.z; if (q.path) { walkAt(q, time); x = ppx; z = ppz; }
         const dx = x - e[12], dy = q.y + 1 - e[13], dz = z - e[14], d2 = dx * dx + dy * dy + dz * dz;
         ball.center.set(x, q.y + 1, z); ball.radius = q.path || q.act === 'fish' ? 3.6 : 1.5;
-        on = d2 < FAR * FAR && frustum.intersectsSphere(ball); q.near = on && d2 < 20 && !q.path;
+        on = d2 < FAR * FAR && frustum.intersectsSphere(ball); q.dist = sqrt(d2); q.near = on && d2 < 20 && !q.path;
       }
       if (on !== q.on) { q.on = on; changed = true; }
     }
     if (changed) pack();
+    if (figures && e) cast();
     for (let i = 0; i < people.length; i++) {
       const q = people[i]; if (!q.on) continue;
+      if (q.figOn) q.fig.lod(q.dist);
       camOn = q.near;
       if (camOn) { const dx = e[12] - q.x, dz = e[14] - q.z, c = cos(q.yaw), s = sin(q.yaw); camX = (c * dx - s * dz) / q.h; camZ = (s * dx + c * dz) / q.h; camY = (e[13] - q.y) / q.h; }
       place(q, time);
@@ -677,6 +711,8 @@ export function createLocals(THREE, list) {
     const w = (x, y, z) => [RX + RH * (RC * x + RS * z), RY + RH * y, RZ + RH * (RC * z - RS * x)], two = (A, B, C) => [w(A[0], B[0], C[0]), w(A[1], B[1], C[1])];
     return { act: q.act, h: q.h, reach: err * RH, pelvis: w(px, py, pz), neck: w(nx, ny, nz), mouth: w(mx, my, mz), shoulders: two(SX, SY, SZ), elbows: two(EX, EY, EZ), wrists: two(WX, WY, WZ), asked: two(TX, TY, TZ), knees: two(KX, KY, KZ), ankles: two(AX, AY, AZ), heel: [FP[0], FP[1]], lift: [FL[0] * RH, FL[1] * RH], headYaw: hy };
   }
+  // for tests: give person i a figure (made with useFigures' factory) whatever the distance
+  function figure(i) { const q = people[i]; q.fig ??= figures.make(q); q.figOn = true; return q.fig; }
   update(0);
-  return { group, update, inspect, people: people.length };
+  return { group, update, inspect, useFigures, figure, people: people.length };
 }
