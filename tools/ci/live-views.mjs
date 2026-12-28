@@ -39,8 +39,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-// protocolTimeout has to stay above the 240 s that open() waits: five pages load at once and take 120 to 150 s here.
-const launch = () => puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 270000,
+const launch = () => puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 300000,
   args: ['--no-sandbox', '--window-size=1280,640', '--force-device-scale-factor=1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 const t0 = Date.now(), log = (...a) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s`, ...a);
@@ -104,8 +103,10 @@ let browser;
 try {
   browser = await launch();
   const pages = await Promise.all(PAGES.map(async (p) => {
-    try { const page = await open(browser, p); await shoot(page, p); return page; } catch (e) { errors.add(`${p.q}: ${e.message}`); return null; }
+    try { return await open(browser, p); } catch (e) { errors.add(`${p.q}: ${e.message}`); return null; }
   }));
+  // pictures only once every page is up: the pages share a thread, and one that draws keeps the others from opening in time
+  for (const [i, p] of PAGES.entries()) if (pages[i]) try { await shoot(pages[i], p); } catch (e) { errors.add(`${p.q}: ${e.message}`); pages[i] = null; }
   for (const [i, p] of PAGES.entries()) { // one at a time: they share the runner's cores
     if (!pages[i]) continue; // the other pages still show their pictures
     for (const v of p.views) {
