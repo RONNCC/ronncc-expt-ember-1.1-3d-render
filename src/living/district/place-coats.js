@@ -6,8 +6,8 @@
 // Every vertex says where it lies on its own face in metres (`face`: along, across, face length, face width) and what the
 // thing is made of (`coat` = kind + a random fraction per thing). So the grain follows each plank, paint chips along real
 // edges, and every edge has a rounded shine. The baked lamps carry a direction (`lampDir`): relief and gloss answer to them.
-export const COAT = { none: 0, wood: 1, paint: 2, boards: 3, cloth: 4, metal: 5, china: 6, tile: 7, plaster: 8, vinyl: 9, food: 10, planks: 11, top: 12, bark: 13, mat: 14, rope: 15, lay: 16, hull: 17, hullPaint: 18, sail: 19, iron: 20 };
-// 14 rattan matting, 15 a rope (face: along, round its girth), 16 rope lying in turns, 17/18 a boat's planks bare/painted, wet at the waterline, 19 sailcloth, 20 iron under many coats of paint.
+export const COAT = { none: 0, wood: 1, paint: 2, boards: 3, cloth: 4, metal: 5, china: 6, tile: 7, plaster: 8, vinyl: 9, food: 10, planks: 11, top: 12, bark: 13, mat: 14, rope: 15, lay: 16, hull: 17, hullPaint: 18, sail: 19, iron: 20, stone: 21, soil: 22 };
+// 14 rattan matting, 15 a rope (face: along, round its girth), 16 rope lying in turns, 17/18 a boat's planks bare/painted, wet at the waterline, 19 sailcloth, 20 iron under many coats of paint, 21 stone out in the rain, 22 trodden soil.
 import { texSize } from '../quality.js';
 const N = texSize(512, 256), W1 = N - 1, HEADLESS = typeof document === 'undefined';
 const rng = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -100,6 +100,13 @@ export const COAT_COLOR = `
       vec4 we = texture2D(cWeave, f / 0.3 + off); col *= (0.7 + 0.6 * w1.r) * mix(0.75 + 0.45 * we.r, 1.0, smoothstep(0.001, 0.003, px)); col *= 0.94 + 0.12 * mod(floor(cw + 0.5), 2.0);
       vec3 other = ph > 0.88 ? vec3(0.23, 0.21, 0.16) : ph > 0.78 ? col * vec3(0.5, 0.55, 0.6) : col * 1.5; col = mix(col, other * (0.75 + 0.5 * w2.r), patchy); col = mix(col, vec3(0.3, 0.26, 0.19), stitch * 0.7);
       col *= 1.0 - 0.45 * max(1.0 - smoothstep(0.004, 0.01 + px, abs(abs(fract(cw) - 0.5) * 0.62 - 0.3)), 0.0); col = mix(col, col * vec3(0.4, 0.42, 0.4), smoothstep(0.55, 0.85, texture2D(cWear, vec2(f.x * 0.7, f.y * 0.12) + off).g) * 0.7); S -= vec2(texture2D(cWear, (f + vec2(0.02, 0.0)) / 1.9 + off).r - texture2D(cWear, f / 1.9 + off).r, texture2D(cWear, (f + vec2(0.0, 0.02)) / 1.9 + off).r - texture2D(cWear, f / 1.9 + off).r) * 3.0; cRough = 0.85; cGloss = 0.15; col = mix(col, col * 0.7, seam * 0.3);
+    } else if (cK > 20.5) {                                                   // 21 stone: grain, pits, stains, wet where it is worn hollow; 22 soil: clods, crumbs, wet hollows
+      float soil = step(21.5, cK); vec2 q = f / mix(0.46, 0.62, soil) + off, q2 = q.yx * 3.1 + 0.37, d = vec2(0.006, 0.0); vec4 a0 = texture2D(cWear, q), b0 = texture2D(cWear, q2); vec2 wt = mix(vec2(0.3, 0.7), vec2(0.62, 0.38), soil);
+      float h0 = dot(wt, vec2(a0.g, b0.g)), hx = dot(wt, vec2(texture2D(cWear, q + d).g, texture2D(cWear, q2 + d.yx * 3.1).g)), hy = dot(wt, vec2(texture2D(cWear, q + d.yx).g, texture2D(cWear, q2 + d * 3.1).g)), fine = 1.0 - smoothstep(0.004, 0.02, px);
+      float pit = 1.0 - smoothstep(0.24, 0.36, h0), wet = smoothstep(0.40, 0.66, 0.75 * w1.r + 0.35 * (1.0 - h0)), crumb = smoothstep(0.70, 0.76, b0.g) * fine;
+      vec3 st = col * (0.42 + 0.95 * w1.r) * (0.72 + 0.56 * b0.b) * (1.0 - 0.6 * pit); st = mix(st, st * vec3(0.62, 0.66, 0.5), smoothstep(0.5, 0.75, a0.r) * 0.7); st *= 1.0 - 0.3 * wet; // green-black where water stands
+      vec3 so = col * (0.28 + 1.5 * h0 * h0 + 0.5 * a0.r) * (0.7 + 0.6 * b0.b); so = mix(so, col * 2.6 + 0.012, crumb * step(0.55, a0.b) * 0.7); so *= 1.0 - 0.4 * wet;
+      col = mix(st, so, soil); S -= vec2(hx - h0, hy - h0) * mix(2.6, 6.5, soil) * (0.35 + 0.65 * fine); cRough = mix(0.82, 0.34, wet); cGloss = mix(0.2, mix(0.75, 1.0, soil), wet);
     } else if (cK > 19.5) {                                                   // 20 iron: flaked paint over red lead over rust, with runs below
       float lift = w2.g * 0.5 + w1.g * 0.5 + 0.16 * worn, chip = smoothstep(0.69, 0.702, lift), rust = smoothstep(0.735, 0.775, lift), lip = smoothstep(0.65, 0.69, lift) * (1.0 - chip), run = smoothstep(0.55, 0.8, texture2D(cWear, vec2((vCp.x + vCp.z) * 1.7, vCp.y * 0.35)).g) * (1.0 - abs(cN.y));
       col *= (0.72 + 0.5 * w1.r) * (0.94 + 0.12 * w2.b); col = mix(col, col * vec3(0.7, 0.5, 0.32), run * 0.6); col = mix(col, col * 1.35 + 0.015, lip * 0.6); col = mix(col, vec3(0.16, 0.055, 0.03) * (0.7 + 0.5 * w2.r), chip); col = mix(col, vec3(0.10, 0.048, 0.022) * (0.4 + 1.3 * w2.b), rust); col *= 1.0 - 0.4 * dirt;

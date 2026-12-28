@@ -50,10 +50,11 @@ export function canopyShader(s, { r = 0.55, top = 0.8, lag = false, cloth = true
   blow(s); const R = r.toFixed(4);
   if (cloth) { s.uniforms.uBP = WIND.uP; s.uniforms.uBE = WIND.uE; }
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-    ${WIND_GLSL}${lag ? 'attribute vec2 aLag;' : ''} varying vec3 vBo; vec3 bP;
+    ${WIND_GLSL}${lag ? 'attribute vec2 aLag;' : ''} varying vec3 vBo; flat varying float vKeep; vec3 bP;
     ${cloth ? 'uniform vec4 uBP[12]; uniform vec3 uBE[12]; varying vec3 vBt, vBu; varying float vBn;' : ''}`)
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-    { bP = position; vBo = position; float d = length(position.xz), u = min(d / ${R}, 1.04);
+    { bP = position; vBo = position; vKeep = smoothstep(${(r + 0.12).toFixed(2)}, ${(r + 0.27).toFixed(2)}, distance(cameraPosition, (modelMatrix * instanceMatrix * vec4(0.0, ${(top - 0.08).toFixed(3)}, 0.0, 1.0)).xyz)); // about to be walked into: all of it goes at once
+      float d = length(position.xz), u = min(d / ${R}, 1.04);
       if (position.y > ${(top - 0.27).toFixed(3)}) {
         float a = atan(position.x, position.z) * 1.2732395 + 0.0005, f = fract(a), q = sin(3.14159265 * f), ph = floor(a) * 2.39996;
         vec2 w = bAir(instanceMatrix[3].xz); vec3 l = transpose(mat3(instanceMatrix)) * vec3(w.x, 0.0, w.y); float m = length(w), side = dot(position.xz, l.xz) / (d + 0.001);
@@ -64,10 +65,10 @@ export function canopyShader(s, { r = 0.55, top = 0.8, lag = false, cloth = true
       ${cloth ? `vBn = objectNormal.y; vec3 wp = (modelMatrix * instanceMatrix * vec4(bP, 1.0)).xyz, n = normalize(mat3(instanceMatrix) * objectNormal) * sign(objectNormal.y); vBt = vec3(0.0); vBu = vec3(0.0);
       for (int i = 0; i < 12; i++) { vec3 k = uBP[i].xyz - wp; float r2 = dot(k, k), c = dot(n, k) / sqrt(r2 + 0.0001); vec3 e = uBE[i] / (r2 + 0.4); vBt += e * max(c, 0.0); vBu += e * max(-c, 0.0); }` : ''} }`)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = bP;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vBo;${cloth ? ' uniform float uBt; varying vec3 vBt, vBu; varying float vBn; float bWet = 0.0;' : ''}\n${FADE_GLSL}
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vBo; flat varying float vKeep;${cloth ? ' uniform float uBt; varying vec3 vBt, vBu; varying float vBn; float bWet = 0.0;' : ''}\n${FADE_GLSL}
     float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bHash(i), bHash(i + vec2(1, 0)), f.x), mix(bHash(i + vec2(0, 1)), bHash(i + vec2(1, 1)), f.x), f.y); }`)
-    .replace('#include <color_fragment>', `#include <color_fragment>\n if (bGone(smoothstep(0.30, 0.42, length(vViewPosition)))) discard;${cloth ? `
+    .replace('#include <color_fragment>', `#include <color_fragment>\n if (bGone(vKeep)) discard;${cloth ? `
     { float d = length(vBo.xz), a = atan(vBo.x, vBo.z) * 1.2732395, f = fract(a), q = sin(3.14159265 * f), px = max(length(dFdx(vBo)), length(dFdy(vBo)));
       float rim = d / (${R} * (1.0 - 0.055 * pow(q, 0.8) * pow(min(d / ${R}, 1.0), 4.0))), near = 1.0 - smoothstep(3.0, 8.0, length(vViewPosition));
       vec3 c = diffuseColor.rgb * (0.93 + 0.14 * bHash(vec2(floor(a), 3.0))); // each panel is cut on its own bias

@@ -23,23 +23,41 @@ function strand(THREE, pts, r, seg = 6, steps = 10, knot = 0.12, ph = 0) {
 
 // The bed the tree stands in, x 40..44, z 42..46: weathered brick in bond on a stone foot, a rounded coping worn by those who sit on it,
 // moss where the water stands, and a plank on iron brackets along the side towards the plaza.
+const LIP = [[0.05, 0], [0.065, 0.03], [0.06, 0.065], [0.035, 0.09], [-0.01, 0.1], [-0.2, 0.1], [-0.25, 0.085], [-0.27, 0.05], [-0.27, 0]]; // out, up
 function bed(K) {
   const { THREE, rnd } = K, SW = 0.15, H = 0.5, n = 13, rows = 5, y0 = SW + 0.1, th = (H - 0.17) / rows, t = new THREE.Color();
   const BR = [0x6e4638, 0x7a5040, 0x5e3f36, 0x745848, 0x664a3e];
   for (const [x, z, ry, len] of [[40, 44, -Math.PI / 2, 4], [42, 46, 0, 4], [42, 42, Math.PI, 4], [44, 44, Math.PI / 2, 4]]) K.at(x, 0, z, ry, () => { // +z looks out
     const far = ry > 0 && ry < 3; K.box(0x3a3832, 0, SW + 0.2, -0.13, len - 0.02, 0.42, 0.2, { vary: 0, coat: COAT.plaster }); if (far) return; // against the house
-    K.box((i, a, b) => t.setHex(0x6a6a60).multiplyScalar(b > 0 ? 1 : 0.55), 0, SW + 0.045, -0.06, len + 0.06, 0.09, 0.2, { coat: COAT.plaster });
+    K.box((i, a, b) => t.setHex(0x54544c).multiplyScalar(b > 0 ? 1 : 0.6), 0, SW + 0.045, -0.06, len + 0.06, 0.09, 0.2, { coat: COAT.stone });
     for (let j = 0; j < rows; j++) for (let i = 0; i < n + (j % 2); i++) { const w = len / n, a = Math.max(-len / 2, -len / 2 + (i - (j % 2) / 2) * w), b = Math.min(len / 2, -len / 2 + (i + 1 - (j % 2) / 2) * w), damp = 0.55 + 0.45 * j / rows, moss = Math.max(0, 0.5 + 0.5 * Math.sin((a + x) * 2.7 + z) - j * 0.16) * 0.55; t.setHex(K.pick(BR)).multiplyScalar(damp * (0.8 + 0.4 * rnd())).lerp(new THREE.Color(0x3c4c28), moss);
       const c = t.getHex(); K.box(c, (a + b) / 2, y0 + (j + 0.5) * th, -0.022 + rnd() * 0.008, b - a - 0.012, th - 0.011, 0.04, { fine: 0, vary: 0, coat: COAT.plaster }); }
-    const m = 5; for (let i = 0; i < m; i++) { const w = (len + 0.12) / m, c = -(len + 0.12) / 2 + (i + 0.5) * w, k = 0.9 + 0.2 * rnd(), prof = [[0.05, 0], [0.065, 0.03], [0.06, 0.065], [0.035, 0.09], [-0.01, 0.1], [-0.2, 0.1], [-0.25, 0.085], [-0.27, 0.05], [-0.27, 0]]; // coping stones, round at the lip
-      const g = new THREE.BufferGeometry(), pos = [], idx = [], col = [], S = 6; for (let q = 0; q <= S; q++) prof.forEach(([d, h]) => { const u = c - w / 2 + 0.006 + (w - 0.012) * q / S, wet = 0.5 + 0.5 * Math.sin((u + x * 1.7 + z) * 3.1), gr = Math.max(0, Math.sin((u + z) * 1.9 + x) - 0.25) * (h > 0.08 && d > -0.15 ? 0.3 : 0.75); pos.push(u, SW + H - 0.09 + h, d); t.setHex(0x5a584e).multiplyScalar(k * (h < 0.03 ? 0.45 : 0.5 + 0.5 * wet * wet)).lerp(new THREE.Color(0x46582c), gr); col.push(t.r, t.g, t.b); });
-      const P = prof.length; for (let q = 0; q < S; q++) for (let p = 0; p < P - 1; p++) { const a = q * P + p, b = a + 1; idx.push(a, a + P, b, b, a + P, b + P); }
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); K.mesh(g, null, { m: 'gloss', coat: COAT.plaster }); }
+    // coping stones, round at the lip; the long run goes through at the corner and the others stop against it
+    const lo = -len / 2 - 0.06 + (ry === 0 ? 0.335 : 0), hi = len / 2 + 0.06 - (ry > 3 ? 0.335 : 0), m = 5, w = (hi - lo) / m, G = [0]; for (let p = 1; p < LIP.length; p++) G.push(G[p - 1] + Math.hypot(LIP[p][0] - LIP[p - 1][0], LIP[p][1] - LIP[p - 1][1]));
+    for (let i = 0; i < m; i++) { const c = lo + (i + 0.5) * w, k = 0.9 + 0.2 * rnd(), tip = 0.004 * (rnd() - 0.5), pos = [], idx = [], col = [], uv = [], S = 8, P = LIP.length;
+      const put = (u, d, h, g) => { const hollow = 0.006 * Math.sin((u + x) * 2.3 + z) * (h > 0.08 ? 1 : 0), damp = 0.5 + 0.5 * Math.sin((u + x * 1.7 + z) * 3.1), gr = Math.max(0, Math.sin((u + z) * 1.9 + x) - 0.25) * (h > 0.08 && d > -0.15 ? 0.25 : 0.7); pos.push(u, SW + H - 0.09 + h + tip + hollow, d); uv.push(g / TAU, u + 5 + i * 0.37); t.setHex(0x6a675c).multiplyScalar(k * (h < 0.03 ? 0.4 : 0.6 + 0.4 * damp)).lerp(new THREE.Color(0x46582c), gr); col.push(t.r, t.g, t.b); };
+      for (let q = 0; q <= S; q++) { const e = q === 0 || q === S ? 0.006 : 0; LIP.forEach(([d, h], p) => put(c - w / 2 + 0.003 + (w - 0.006) * q / S, d - (d > 0 ? e : -e * (d < -0.2)), h - (h > 0.05 ? e : 0), G[p])); }
+      for (let q = 0; q < S; q++) for (let p = 0; p < P - 1; p++) { const a = q * P + p, b = a + 1; idx.push(a, a + P, b, b, a + P, b + P); }
+      for (const e of [0, 1]) { const o = pos.length / 3; LIP.forEach(([d, h]) => put(c + (e - 0.5) * (w - 0.006), d, h - (h > 0.05 ? 0.006 : 0), d + 0.3)); for (let p = 1; p < P - 1; p++) idx.push(...(e ? [o, o + p + 1, o + p] : [o, o + p, o + p + 1])); } // the ends, seen in the joints and at the corner
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); K.mesh(g, null, { coat: COAT.stone, shape: 'strand' }); }
     for (let k = 0; k < 16; k++) { const u = (rnd() - 0.5) * (len - 0.2); K.ball(k % 3 ? 0x40542a : 0x55682e, u, k % 2 ? SW + 0.092 : SW + H - 0.075, k % 2 ? 0.03 : 0.045, 0.05 + 0.07 * rnd(), 0.012 + 0.012 * rnd(), 0.025, { coat: 0, seg: 6 }); } // cushions of moss on the foot and under the lip
   });
   K.at(39.76, SW, 45.15, -Math.PI / 2, () => { // plank, two boards with a gap, smooth from sitting
     for (const d of [-0.09, 0.09]) K.box(0x6e5234, 0, 0.44, d, 1.5, 0.045, 0.165, { coat: COAT.planks }); for (const e of [-0.55, 0.55]) { K.box(0x2a3230, e, 0.405, 0, 0.05, 0.03, 0.4, { fine: 0 }); K.rod(0x2a3230, [e, 0.4, 0.16], [e, 0.12, -0.2], 0.014); } K.collide(0, 0.23, 0, 0.75, 0.23, 0.18);
   });
+}
+
+// Leaves the tree has dropped: on the soil, a few on the rim and on the paving round it. Each folded along its rib, yellow, brown or still green.
+function fallen(K, cx, Y, soil) {
+  const { THREE, rnd } = K, pos = [], col = [], idx = [], c = new THREE.Color(), HUE = [0x6a5a20, 0x7a6a28, 0x4a3418, 0x38280f, 0x4c5a22, 0x5a3a18];
+  for (let k = 0; k < 230; k++) {
+    let x, y, z; if (k < 130) { x = (rnd() - 0.5) * 3.4; z = (rnd() - 0.5) * 3.4; y = Y + 0.002 + 0.07 * soil(x, z) + 0.004; x += cx; z += 44; }
+    else if (k < 150) { x = 39.95 + 0.2 * rnd(); z = 42.1 + 3.8 * rnd(); y = 0.668; } else { const a = Math.PI * (0.45 + 1.0 * rnd()), r = 2.9 + 2.6 * rnd() * rnd(); x = 42 + Math.cos(a) * r; z = 44 + Math.sin(a) * r; y = 0.156; if (x > 39.8 && x < 44.2 && z > 41.8 && z < 46.2) continue; }
+    const a = rnd() * TAU, L = 0.032 + 0.03 * rnd(), w = L * (0.42 + 0.12 * rnd()), lift = 0.004 + 0.012 * rnd() * rnd(), dx = Math.cos(a), dz = Math.sin(a), o = pos.length / 3, s = 0.7 + 0.6 * rnd(); c.setHex(K.pick(HUE)).multiplyScalar(s);
+    for (const [u, v, h] of [[-1, 0, 0], [-0.25, 1, lift], [-0.25, -1, lift * 0.7], [1, 0, 0.003], [-0.15, 0, 0.001]]) { pos.push(x + dx * u * L - dz * v * w, y + h, z + dz * u * L + dx * v * w); const d = v ? 1 : 0.7; col.push(c.r * d, c.g * d, c.b * d); }
+    idx.push(o, o + 1, o + 4, o + 1, o + 3, o + 4, o, o + 4, o + 2, o + 4, o + 3, o + 2);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); K.mesh(g, null, { m: 'gloss', coat: 0 });
 }
 
 export function buildBanyan(K) {
@@ -58,7 +76,8 @@ export function buildBanyan(K) {
   { // soil: trodden and heaped, dark where the rain stands; ferns along the rim
     const g = new THREE.PlaneGeometry(3.56, 3.56, 16, 16).rotateX(-Math.PI / 2), p = g.attributes.position, col = [], c = new THREE.Color(), n = (x, z) => 0.5 + 0.2 * Math.sin(x * 3.1 + 1.3 * Math.sin(z * 2.3)) + 0.18 * Math.sin(z * 5.3 + x * 2.1) + 0.12 * Math.sin(x * 9.7 - z * 7.9);
     for (let i = 0; i < p.count; i++) { const h = n(p.getX(i), p.getZ(i)); p.setY(i, 0.07 * h - 0.02); c.setHex(0x1a1510).lerp(new THREE.Color(0x3d3020), h * h).multiplyScalar(0.85 + 0.3 * rnd()); col.push(c.r, c.g, c.b); }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); K.mesh(g, null, { coat: 0 }, new THREE.Matrix4().makeTranslation(X + 0.3, Y + 0.01, 44));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) / TAU, p.getX(i) + 3); K.mesh(g, null, { coat: COAT.soil, shape: 'strand' }, new THREE.Matrix4().makeTranslation(X + 0.3, Y + 0.01, 44));
+    K.apart(() => fallen(K, X + 0.3, Y, n));
   }
   [[40.85, 45.5, 0.42, 0], [41.9, 45.65, 0.5, 3], [43.3, 45.5, 0.5, 2], [43.45, 42.8, 0.55, 3], [40.95, 42.45, 0.38, 0], [41.9, 42.5, 0.46, 3], [42.7, 42.35, 0.34, 0], [43.5, 44.3, 0.4, 0]].forEach(([x, z, h, kind], i) => K.mesh(plantShape(THREE, i + 40, h, true, kind), null, { coat: 0 }, new THREE.Matrix4().makeTranslation(x, Y + 0.01, z))); // sown in the soil
   // limbs, forking once; the crown hangs on their ends
