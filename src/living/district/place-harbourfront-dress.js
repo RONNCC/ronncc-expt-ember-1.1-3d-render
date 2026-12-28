@@ -83,7 +83,7 @@ export function dressQuay({ sacks, lampPost, B, M, rnd, C, SW, box, post, pane, 
   // ---------- the long pier where the ferry berths: boards underfoot, painted rails, a lamp every sixteen metres, things waiting ----------
   { const X0 = -39, X1 = -31, Z0 = -129; for (const [a, b] of [[-46, -34], [-64, -46], [-86, -64], [-108, -86], [Z0, -108]]) slab(M.plank, 0x7d6d58, X0 + 0.16, X1 - 0.16, a, b, SW + 0.014);
     B.coated(20, () => { for (const x of [X0 + 0.1, X1 - 0.1]) { box(M.matte, 0x5a4a38, x, SW + 0.05, (Z0 - 34) / 2, 0.2, 0.12, -34 - Z0); box(M.metal, 0x7f9086, x, SW + 1.05, (Z0 - 47) / 2, 0.1, 0.1, -47 - Z0); box(M.metal, 0x7f9086, x, SW + 0.58, (Z0 - 47) / 2, 0.05, 0.05, -47 - Z0); for (let z = Z0 + 0.1; z < -47; z += 2.6) bar(M.metal, 0x7f9086, [x, SW, z], [x, SW + 1.02, z], 0.035); } });
-    for (let z = -54; z > -128; z -= 16) { lampPost(z % 32 ? -38.5 : -31.5, z, 3.2); shine(-35, 3.1, z, 1.6, 9, 0xffc78c, 0); pool(-35, z, 3.4, 4, 0.3); }
+    for (let z = -54; z > -128; z -= 16) { lampPost(z % 32 ? -38.5 : -31.5, z, 3.2); shine(-35, 3.1, z, 3.0, 11, 0xffc78c, 0); pool(-35, z, 3.4, 4, 0.3); }
     bench(-31.6, -62.5, -Math.PI / 2, SW, 2.2); bench(-31.6, -94.5, -Math.PI / 2, SW, 2.2); bench(-38.4, -78.5, Math.PI / 2, SW, 2.2); for (const z of [-74, -102, -122]) { bollard(-38.4, z); coil(-37.9, SW, z - 0.7, 0.34, 3); }
     sacks(-38.2, -90, Math.PI / 2); crates(-31.9, -78.4, Math.PI / 2, SW, [2, 1]);
     lampPost(-22.7, -82.6, 2.9); shine(-26, 3, -86, 1.5, 8, 0xffc78c, 0); } // and one for the open head of the landing stage

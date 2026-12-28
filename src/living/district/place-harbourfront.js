@@ -316,7 +316,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; c.beginPath(); c.arc(0, 0, R, a - 0.25, a + 0.25); c.stroke(); } c.strokeStyle = 'rgba(60,40,24,0.55)'; c.lineWidth = 2; for (let i = 0; i < 4; i++) for (const s of [-0.25, 0.25]) { const a = i * Math.PI / 2 + Math.PI / 4 + s; c.beginPath(); c.moveTo(Math.cos(a) * (R - T), Math.sin(a) * (R - T)); c.lineTo(Math.cos(a) * (R + T), Math.sin(a) * (R + T)); c.stroke(); }
     c.fillStyle = '#1b2a30'; c.textAlign = 'center'; c.textBaseline = 'middle';
     const word = (t, mid, px, step, turn, f) => { c.font = `700 ${px}px ${f}`; [...t].forEach((ch, i) => { const a = mid + (i - (t.length - 1) / 2) * step * turn; c.save(); c.rotate(a); c.translate(0, turn > 0 ? -R : R); c.fillText(ch, 0, 0); c.restore(); }); };
-    word('渡輪碼頭', 0, 33, 0.31, 1, FACE); word('FERRY PIER', 0, 25, 0.155, -1, 'Georgia,serif');
+    word('渡輪碼頭', 0, 30, 0.265, 1, FACE); word('FERRY PIER', 0, 21, 0.125, -1, 'Georgia,serif');
     for (let k = 0; k < 160; k++) { const a = k * 2.4, r = R + ((k * 37) % 60 - 30) * w / 300; c.fillStyle = `rgba(${k % 4 ? '70,58,40' : '235,230,215'},${0.06 + (k * 7 % 10) / 60})`; c.fillRect(Math.cos(a) * r, Math.sin(a) * r, 2 + (k * 13) % 14, 1 + (k * 5) % 6); }
   });
   two('godown', '永泰貨倉', 'WING TAI GODOWN', '#d9cfae', '#23302f', 700, 190); two('boatyard', '海安船廠', 'HOI ON BOATYARD', '#d9cfae', '#2b2a24', 700, 190);
@@ -690,7 +690,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   for (let x = 34; x < 80; x += 8) { fender(x); } for (let x = -10; x < 34; x += 7) fender(x); // tyre fenders
 
   // ================= along the quay rail: enamel over the old iron, a string of bulbs on short poles =================
-  B.coated(COAT.iron, () => { for (const [a, b] of [[X0, -39.02], [-21.98, X1]]) { for (const y of [1.05, 0.55]) box(M.metal, 0x7d9086, (a + b) / 2, SW + y, -33.7, b - a, y > 1 ? 0.094 : 0.05, y > 1 ? 0.094 : 0.05); for (let x = Math.ceil(a / 2) * 2; x <= b; x += 2) { box(M.metal, 0x6d8076, x, SW + 0.5, -33.7, 0.074, 1.0, 0.074); box(M.metal, 0x5a6a62, x, SW + 0.04, -33.7, 0.17, 0.08, 0.17); } } });
+  B.coated(COAT.iron, () => { for (const [a, b] of [[X0, -39.02], [-21.98, X1]]) { for (const y of [1.05, 0.55]) box(M.metal, 0x7d9086, (a + b) / 2, SW + y + (WALKING && y > 1 ? 0.006 : 0), -33.7, b - a, y > 1 ? (WALKING ? 0.106 : 0.094) : 0.05, y > 1 ? 0.094 : 0.05); for (let x = Math.ceil(a / 2) * 2; x <= b; x += 2) { box(M.metal, 0x6d8076, x, SW + 0.5, -33.7, 0.074, 1.0, 0.074); box(M.metal, 0x5a6a62, x, SW + 0.04, -33.7, 0.17, 0.08, 0.17); } } });
   {
     const X = [-20, -12, -4, 4, 12, 20, 28, 34, 42, 50, 58, 66, 74, 79.6], H = 2.62;
     X.forEach((x, i) => { post(M.metal, 0x6d8076, x, SW, H, -33.7, 0.03); B.add('ballS', M.metal, 0x7d9086, x, H + 0.02, -33.7, 0.1, 0.1, 0.1);
