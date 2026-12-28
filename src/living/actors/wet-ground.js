@@ -17,8 +17,8 @@ export const WET = {
   octaves: [[8, 1], [16, 0.75], [32, 0.5], [64, 0.3], [128, 0.18], [256, 0.14], [512, 0.3]], // lattice cells per tile, weight
   level: 0.505, edge: 0.018, paint: 0.02,                        // water stands where the map is above level; paint lies higher
   rippleTile: 0.4, ripplePx: 256, waves: 28, slope: [0.09, 0.02], // m, texels, waves, rms slope of the short and the long waves
-  fine: [0.014, 0.002],                                          // variance of what is finer still: where the film is dull, glossy
-  gloss: [0.45, 0.56, 2.3], film: 0.6,                           // threshold from, to; m: size of the tile of glossy places; share of the image the film shows
+  fine: WALKING ? [0.010, 0.003] : [0.014, 0.002],                                          // variance of what is finer still: where the film is dull, glossy
+  gloss: WALKING ? [0.34, 0.64, 3.1] : [0.45, 0.56, 2.3], film: 0.6,                           // threshold from, to; m: size of the tile of glossy places; share of the image the film shows
   drift: [0.11, 0.17],                                           // m/s
   discs: WALKING ? 12 : 8,
 };
@@ -95,7 +95,7 @@ export const WET_GLSL = `
 uniform sampler2D uLow, uRipple; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform vec2 uBar[${WET.discs}]; uniform float uTime, uWetness, uPix;${WALKING ? ' uniform float uDiscs, uFilm, uRipples;' : ''}
 float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.0 - uWetness); return smoothstep(l - ${WET.edge}, l + ${WET.edge}, texture2D(uLow, p / ${WET.tile.toFixed(1)}).r); }
 // where the film is smooth (1) and where the stones break it (0): places a few decimetres across
-float gloss(vec2 p) { return smoothstep(${WET.gloss[0]}, ${WET.gloss[1]}, texture2D(uLow, p.yx / ${WET.gloss[2]} + 0.31).r); }
+float gloss(vec2 p) { return smoothstep(${WET.gloss[0]}, ${WET.gloss[1]}, texture2D(uLow, p.yx / ${WET.gloss[2]} + 0.31${WALKING ? ', 2.5' : ''}).r); }
 float blurred(vec3 toEye) { float f = dot(toEye, toEye) * uPix / max(toEye.y, 0.05 * length(toEye)) / 0.022; return f * f; } // a pixel on the road against the short waves
 vec2 rippleAt(vec2 p) {${WALKING ? ' if (uRipples < 0.5) return vec2(0.0);' : ''}
   float f = blurred(cameraPosition - vec3(p.x, 0.0, p.y));${WALKING ? ' if (f > 80.0) return vec2(0.0); // far off the waves are finer than a point: nothing left to read' : ''}
@@ -116,7 +116,7 @@ ${WALKING ? '    if (dot(uFace[i], l) >= 0.0) continue; // it shines the other w
 ${WALKING ? '    if (dot(q, q) > 14.0 * k) continue; // nothing of it here\n' : ''}    float F = 0.02 + 0.98 * pow(1.0 - dot(v, h) / length(h), 5.0);
     c += uGlow[i] * (max(0.0, -dot(uFace[i], l)) / d2 * F * exp(-dot(q, q) / k) / ((${(4 * Math.PI).toFixed(4)} * k + ${(8 * Math.sqrt(Math.PI)).toFixed(4)} * sqrt(k * t2)) * ch * ch * ch * ch * max(v.y, 0.05)));
   }
-  return (0.25 + 0.75 * g) * min(c, vec3(4.0));
+  return (${WALKING ? '0.6 + 0.4 * g' : '0.25 + 0.75 * g'}) * min(c, vec3(4.0));
 }`;
 
 const RAISE = { ...(WALKING ? { flags: 0.05, setts: 0.02 } : {}), asphalt: 0, zebra: WET.paint, sidewalk: 0.05, plaza: 0.05, 'asphalt.patch': 0, gutter: 0, paint: WET.paint, paintYellow: WET.paint };

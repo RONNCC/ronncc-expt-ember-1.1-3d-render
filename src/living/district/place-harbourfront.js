@@ -16,6 +16,7 @@ import { waveHeight } from './harbour.js';
 import { MOORED } from './harbour-water-walk.js';
 import { signText } from './crossing.js';
 import { WALKING, SHADED, SHRINK, GLARE, glowBlend, onQuayShop, signFont } from './walking.js';
+import { hang } from '../actors/cloth-wind.js';
 import { signScale } from '../quality.js';
 import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
@@ -66,6 +67,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
   const kinds = new Map(); let things = 0;
   const coatId = (hex, kind, mat, s) => { const d = [s.x, s.y, kind === 'plane' ? 0 : s.z].sort((a, b) => b - a), id = `${hex}${kind}${mat.name}${d[1] > 0.32}${d[1] > 0.4}`; if (!kinds.has(id)) kinds.set(id, coatOf(THREE, hex, mat.name === 'metal', kind === 'plane' ? 'box' : /ball/.test(kind) ? 'ball' : kind === 'box' ? 'box' : 'round', d)); return (next ?? kinds.get(id)) + 0.02 + 0.96 * ((++things * 0.618034) % 1); };
   let next = null; // the coat asked for by coated()
+  let line = null; // height of the line that cloth is hanging from: it moves with the wind (actors/cloth-wind.js)
   const zones = []; // shade of the solids where a walker stands among them: [grid, x0, x1, z0, z1]
   const buckets = new Map(), stack = [new THREE.Matrix4()], yaws = [0];
   const o = new THREE.Object3D(), m = new THREE.Matrix4(), c = new THREE.Color(), v = new THREE.Vector3();
@@ -85,6 +87,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
     if (mat.userData.coat) coatFace(g, T, kind === 'plane' ? 'sheet' : kind === 'box' ? 'box' : /ball/.test(kind) ? 'ball' : /ring|wheel|free|prism|hood/.test(kind) ? null : 'round', o.scale.x, o.scale.y, o.scale.z, coatId(hex, kind, mat, o.scale));
     if (uvRect) for (let i = 0; i < n; i++) uv.setXY(i, uvRect[0] + uv.getX(i) * uvRect[2], uvRect[1] + uv.getY(i) * uvRect[3]);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (line !== null) { const q = new Float32Array(n); for (let i = 0; i < n; i++) q[i] = Math.max(0, line - p.getY(i)); g.setAttribute('sway', new THREE.BufferAttribute(q, 1)); }
     if (!buckets.has(mat)) buckets.set(mat, []);
     buckets.get(mat).push(g);
   }
@@ -95,6 +98,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
   };
   return {
     add,
+    hung(y, fn) { const was = line; line = WALKING ? y : null; fn(); line = was; },
     coated(kind, fn) { const was = next; next = WALKING ? kind : null; fn(); next = was; },
     shadeIn(lo, hi, size) { const tris = []; for (const [mat, gs] of buckets) if (mat.userData.lit && mat.name !== 'leaf') for (const g of gs) tris.push([g.attributes.position.array, null]); zones.push([shadeGrid(tris, size, lo, hi), lo[0], hi[0], lo[2], hi[2], hi[1]]); },
     // round bar between two points
@@ -139,6 +143,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
         for (const g of geos) { arr.set(g.attributes[k].array, off); off += g.attributes[k].array.length; }
         out.setAttribute(k, new THREE.BufferAttribute(arr, size));
       }
+      if (geos.some((g) => g.attributes.sway)) { const q = new Float32Array(out.attributes.position.count); let at = 0; for (const g of geos) { if (g.attributes.sway) q.set(g.attributes.sway.array, at); at += g.attributes.position.count; } out.setAttribute('sway', new THREE.BufferAttribute(q, 1)); }
       if (mat.userData.lit) { // lamps, then the night itself: a cool sky from above, the lights of the other shore from the north
         const N = out.attributes.normal.array, L = bake({ p: out.attributes.position.array, n: N }, lamps, mat.side === THREE.DoubleSide, 14);
         for (let i = 0; i < L.length; i += 3) { const u = 0.5 + 0.5 * N[i + 1], c = Math.max(0, -N[i + 2]); const top = Math.max(L[i], L[i + 1], L[i + 2]), k = 1 / (1 + 0.3 * top); L[i] *= k; L[i + 1] *= k; L[i + 2] *= k; L[i] += 0.018 + 0.05 * u + 0.03 * c; L[i + 1] += 0.024 + 0.066 * u + 0.036 * c; L[i + 2] += 0.03 + 0.085 * u + 0.042 * c; }
@@ -220,6 +225,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       if (wet) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float d1 = vn(vWp.xz * 0.45 + 11.0), d2 = vn(vWp.xz * 2.7), d3 = vn(vWp.xz * 14.0); diffuseColor.rgb *= 0.52 + 0.5 * d1 + 0.2 * d2 + 0.14 * d3; }');
       if (wet) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nwetAt = smoothstep(0.42, 0.66, vn(vWp.xz * vec2(0.55, 0.8)) * 0.7 + vn(vWp.xz * 2.3) * 0.3); roughnessFactor = mix(0.68, 0.42, wetAt); diffuseColor.rgb *= mix(1.0, 0.68, wetAt);');
       if (coats) wearCoat(s, coats, 'vLit');
+      if (coats && SHADED) hang(s); // washing on the boats
     };
     m.customProgramCacheKey = () => `harbourfront.lit${coats ? '.coat' : ''}${wet ? '.wet' : worn ? '.worn' : ''}${WALKING ? name === 'plaster' : ''}`;
     return m;

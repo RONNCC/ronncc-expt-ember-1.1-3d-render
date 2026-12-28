@@ -634,7 +634,7 @@ export function createLocals(THREE, list) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 localWarm;\nvarying vec3 vWarm;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec3 n = normalize(mat3(instanceMatrix) * normal); float k = 0.5 + 0.5 * dot(n, normalize(vec3(sin(localWarm.w), 1.0, cos(localWarm.w)))); vWarm = localWarm.rgb * (0.12 + 1.1 * k * k); }');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWarm;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.05, 0.058, 0.066) + vWarm);');
-      if (WALKING && !open) s.uniforms.uClose = CLOSE, s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FADE_GLSL}`).replace('#include <color_fragment>', '#include <color_fragment>\n if (bGone(smoothstep(0.35, 0.7, length(vViewPosition)))) discard;');
+      if (WALKING && !open) s.uniforms.uClose = CLOSE, s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FADE_GLSL}`).replace('#include <color_fragment>', '#include <color_fragment>\n if (bGone(smoothstep(0.30, 0.42, length(vViewPosition)))) discard;');
       if (open) canopyShader(s, { r: 0.54, top: 0, inner: '(vBn < 0.0)' });
     };
     m.customProgramCacheKey = () => (open ? 'locals-canopy' : 'locals-floor'); return m;

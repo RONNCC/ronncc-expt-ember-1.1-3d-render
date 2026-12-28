@@ -18,14 +18,14 @@ export const FALL = {
   shutter: 1 / 48, aperture: 0.004, focus: 11, // s; m: lens opening, distance in focus
   minPx: 0.7, near: [0.6, 1.8], fade: [3.5, 7.9], // px; m: close drops are too far out of focus to see; m: drops merge into the mist
   dash: [0.03, 0.055],                     // rad: a drop that runs further across the view while the shutter is open leaves no trace
-  lee: 0.3, most: 0.2, hides: 0.3, glare: 0.7,          // share of the wind that gets down between the houses; strength and light of the clearest streak; water is clear: how much of what is behind a streak it takes away
+  lee: 0.3, most: WALKING ? 0.3 : 0.2, hides: 0.3, glare: 0.7,          // share of the wind that gets down between the houses; strength and light of the clearest streak; water is clear: how much of what is behind a streak it takes away
   lens: 0.364, ahead: 8,                    // tan of half the angle of the lens these distances are for (40 degrees); a longer lens sees as many drops as much further off, so the box (m) moves ahead
-  gain: 20, sky: [0.45, 3], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
+  gain: WALKING ? 27 : 20, sky: [0.45, 3], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
                                              // from a lamp behind the eye .. behind the drop
   thin: 0.7, faint: 0.6, bright: 2,       // share of the drops left in the thin places; most drops are faint, a few flash
   halo: 0.013, haloNeon: [0.6, 4], haloRoom: 0.25, haloLamp: 0.17, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
-  cone: 0.0014, coneW: 2.4, coneCount: 10,   // lit rain under a street lamp; m: half its width on the ground
-  sheets: 320, sheetBox: 120, sheetFade: [13, 24, 48, 60], sheetW: [0.25, 1.5], sheetH: [2.5, 4.5], sheet: 0.16, // curtains; m: half sizes
+  cone: WALKING ? 0.0024 : 0.0014, coneW: 2.4, coneCount: 10,   // lit rain under a street lamp; m: half its width on the ground
+  sheets: 320, sheetBox: 120, sheetFade: [13, 24, 48, 60], sheetW: [0.25, 1.5], sheetH: [2.5, 4.5], sheet: WALKING ? 0.24 : 0.16, // curtains; m: half sizes
 };
 const LAMPS = 12;
 const erf = (x) => { const s = Math.sign(x), a = Math.abs(x), k = 1 / (1 + 0.3275911 * a); return s * (1 - ((((1.061405429 * k - 1.453152027) * k + 1.421413741) * k - 0.284496736) * k + 0.254829592) * k * Math.exp(-a * a)); };
