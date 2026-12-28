@@ -1,11 +1,22 @@
-// lanes: the alley (x 36..40), the side street (x 54..74), both z -20..22, and the closed ends of every street at x -40 and x 80.
+// lanes: the alley (x 36..40), the side street (x 54..74), both z -20..22, and the closed ends of every street at
+// x -40 and x 80. Built from place-lanes-{kit,props,alley,side,ends}.js into one mesh per material (about 17 draw calls).
+import { makeKit } from './place-lanes-kit.js';
+import { makeProps } from './place-lanes-props.js';
+import { buildAlley } from './place-lanes-alley.js';
+import { buildSide } from './place-lanes-side.js';
+import { buildEnds } from './place-lanes-ends.js';
 
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'place.lanes';
+  const K = makeKit(THREE, seed + 40), P = makeProps(K);
+  buildAlley(K, P); buildSide(K, P); buildEnds(K, P);
+  K.flush(group, 'lanes');
+  for (const l of K.lights) group.add(l);
   return {
     group,
-    walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) },
+    walkable: K.walkable(), // nothing new to walk on: alley, pavements and road ends are crossing.js's
     lanes: [], tramTrack: null, crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] },
-    colliders: [], anchors: {}, locals: [],
+    colliders: K.colliders, anchors: {}, locals: K.locals,
+    update(t) { K.uT.value = t; },
   };
 }

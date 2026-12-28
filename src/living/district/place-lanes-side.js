@@ -1,0 +1,117 @@
+// place-lanes-side: the pavements of the side street, x 54..58 and 70..74, z -20..22. The road x 58..70 stays empty.
+// The building faces already have painted shop bays, awnings (to 1.2 m out, 3 m up) and blades at their ends;
+// here four of the shops come out onto the pavement under those awnings. Nothing south of z 14 (the zebra, its lights
+// and the corner where people wait), nothing taller than a crate north of z -12 (a harbour camera passes at z -18).
+import { PICS, SW } from './place-lanes-kit.js';
+
+const PI = Math.PI;
+export function buildSide(K, P) {
+  const { M, rnd, C } = K;
+  const west = (z, fn) => K.frame(54.16, z, PI / 2, fn), east = (z, fn) => K.frame(73.84, z, -PI / 2, fn);
+  // shop box under the awning: two cheeks, a ceiling board with a tube, a warm floor
+  const booth = (w, d, wood, light = 0xffc890, i = 1.2) => {
+    for (const e of [-1, 1]) { // cheeks: panel to the waist, posts and a glazed half above, a bill stuck on the outside
+      K.box(M.matte, wood, e * w / 2, 0.55, d / 2, 0.07, 1.1, d); for (const q of [0.04, d - 0.04]) K.box(M.matte, wood, e * w / 2, 1.9, q, 0.07, 1.6, 0.08); K.box(M.matte, wood, e * w / 2, 2.6, d / 2, 0.07, 0.2, d); K.box(M.matte, wood, e * w / 2, 1.86, d / 2, 0.04, 0.05, d);
+      K.pic('poster' + (e > 0 ? 0 : 2), PICS.poster(e > 0 ? 0 : 2), 150, 210, e * (w / 2 + 0.045), 0.62, d * 0.5, 0.5, 0.7, e * PI / 2, { lit: false, flat: 0xb09468 });
+    }
+    K.box(M.matte, C(wood).multiplyScalar(0.6), 0, 2.72, d / 2, w, 0.06, d);
+    K.box(M.glow, C(light).multiplyScalar(1.6), 0, 2.62, d * 0.62, w * 0.55, 0.04, 0.05);
+    for (const u of [-w * 0.3, 0, w * 0.3]) K.lamp(u, 2.45, d * 0.75, light, i, 4.6);
+    K.streak(0, 2.3, d, light, w * 0.35, 0.5); K.halo(0, 2.5, d * 0.7, 2.4, light, 0.22);
+    K.pool(0, 0.02, d + 0.3, w * 1.5, 3.2, light, 0.32);
+  };
+  const blade = (text, z, side, y, h, fg, reach = 0.95) => K.frame(side ? 73.95 : 54.05, z, side ? -PI / 2 : PI / 2, () => { // hanging sign, square to the wall
+    K.sign(text, { x: 0, y: y + h / 2, z: reach, w: 0.78, h, ry: PI / 2, kind: 'neon', fg, both: true, light: 0.8 });
+    for (const q of [y + 0.12, y + h - 0.12]) K.rod(M.metal, 0x22282a, [0, q, 0], [0, q, reach - 0.38], 0.025);
+  });
+
+  // ---- herbal tea: two brass urns, bowls under glass lids ----
+  west(9.6, () => {
+    booth(4.2, 1.15, 0x2c4a40);
+    K.pic('drawers', PICS.drawers, 420, 240, 0, 1.75, 0.1, 4.0, 1.7, 0, { lit: false, flat: 0x80552e }); P.shelf(0, 0.86, 0.18, 3.9, 0.2, 18);
+    for (let i = 0; i < 14; i++) for (let j = 0; j < 3; j++) K.box(M.metal, (i + j) % 2 ? 0x3c7a62 : 0x2f6450, -1.86 + i * 0.286, 0.18 + j * 0.27, 1.1, 0.275, 0.26, 0.04);
+    K.box(M.matte, 0x1c2a24, 0, 0.45, 0.95, 4.0, 0.88, 0.26); K.box(M.metal, 0xb8b4a4, 0, 0.93, 0.92, 4.1, 0.05, 0.5);
+    for (const u of [-1.45, 1.35]) { K.cyl(M.metal, 0xc89a48, u, 1.2, 0.9, 0.22, 0.48); K.ball(M.metal, 0xd8ac58, u, 1.45, 0.9, 0.22, 0.17); K.cyl(M.metal, 0xb0843c, u, 1.66, 0.9, 0.035, 0.1); K.rod(M.metal, 0xb0843c, [u, 1.08, 1.1], [u, 1.05, 1.27], 0.02); K.ring(M.metal, 0xe0b868, u, 1.02, 0.9, 0.225, 0, PI / 2); K.steam(u, 1.75, 0.9, 4, 0.35, 1.1); }
+    for (let i = 0; i < 8; i++) { P.bowl(-0.85 + i * 0.24, 0.955, 0.86 + (i % 2) * 0.16, i % 3 ? 0xd8d4c4 : 0x8aa8a0, 0.08); K.box(M.metal, 0x9ab0ac, -0.85 + i * 0.24, 1.022, 0.86 + (i % 2) * 0.16, 0.13, 0.008, 0.13); }
+    K.pic('price', PICS.price, 200, 260, -0.2, 2.15, 1.02, 0.5, 0.62, 0, { lit: false, flat: 0xd8ccb0 });
+    K.sign('涼茶', { x: 1.72, y: 2.05, z: 1.12, w: 0.42, h: 0.9, kind: 'box', fg: '#7e1d18', bg: '#f0e0b0', d: 0.05, light: 0.3 });
+    K.person(0.3, 0.52, 0, 'serve', { coat: 0xc8ccc0, pants: 0x2c3036, hair: 0x3a3634 });
+    K.person(0.1, 1.55, PI - 0.2, 'stand', { coat: 0x6a5a4a, pants: 0x2a2c30, hair: 0x1a1816 }); K.person(-0.75, 1.6, PI - 0.7, 'talk', { coat: 0x5a7078, pants: 0x2c2e34, hair: 0x2a2220, h: 0.94 });
+    K.solid(0, 0.6, 2.14, 0.58, 2); K.solid(-0.35, 1.58, 0.65, 0.2, 1.6);
+  });
+  blade('涼茶', 11.6, 0, 3.75, 2.3, '#5fe0b4', 1.35);
+
+  // ---- noodle shop: the kitchen in the window, two tables beside it ----
+  west(1.6, () => {
+    booth(3.6, 1.15, 0x5a3a28, 0xffc078, 1.4);
+    K.pic('shelves2', PICS.shelves(42), 200, 200, -0.85, 1.75, 0.1, 1.7, 1.6, 0, { lit: false, flat: 0xa07848 }); K.pic('shelves3', PICS.shelves(43), 200, 200, 0.85, 1.75, 0.1, 1.7, 1.6, 0, { lit: false, flat: 0xa07848 });
+    K.box(M.metal, 0xb8bab0, 0, 0.46, 0.92, 3.5, 0.88, 0.4); K.box(M.metal, 0xd0d2c8, 0, 0.92, 0.9, 3.56, 0.05, 0.5);
+    P.stockpot(-1.2, 0.94, 0.88, 0.22, 0xa0a49c, 8); P.stockpot(-0.65, 0.94, 0.88, 0.18, 0x8a7458, 6);
+    K.box(M.matte, 0x5a3a24, 1.05, 1.02, 0.9, 1.1, 0.12, 0.4); for (const e of [0.5, 1.6]) K.box(M.metal, 0x8a7850, e, 1.45, 0.9, 0.03, 0.8, 0.4); K.box(M.metal, 0x8a7850, 1.05, 1.86, 0.9, 1.14, 0.05, 0.42);
+    K.rod(M.metal, 0xb0b4b0, [0.5, 1.76, 0.92], [1.6, 1.76, 0.92], 0.012);
+    for (let i = 0; i < 4; i++) { const u = 0.66 + i * 0.26; K.ball(M.metal, 0x9a4a1c, u, 1.5, 0.92, 0.085, 0.14, 0.09); K.rod(M.metal, 0xa85a24, [u, 1.62, 0.92], [u, 1.76, 0.92], 0.022); } // roast ducks
+    K.lamp(1.05, 1.75, 1.05, 0xffa850, 0.9, 1.8); K.box(M.glow, C(0xffd090).multiplyScalar(1.5), 1.05, 1.82, 0.98, 0.9, 0.02, 0.03);
+    for (let i = 0; i < 5; i++) K.cyl(M.metal, 0xd8d4c4, 0.15, 0.97 + i * 0.045, 0.95, 0.085, 0.04, 0, 0, 'taper');
+    for (let i = 0; i < 6; i++) K.quad(M.cloth, 0xe0cc90, [-0.2 + i * 0.07, 1.55, 0.86], [-0.15 + i * 0.07, 1.55, 0.86], [-0.15 + i * 0.07, 1.95, 0.86], [-0.2 + i * 0.07, 1.95, 0.86]);
+    K.rod(M.matte, 0x5a3a24, [-0.35, 1.95, 0.86], [0.35, 1.95, 0.86], 0.014);
+    K.person(-0.85, 0.5, 0.1, 'cook', { coat: 0xd0d0c4, pants: 0x34363a, hair: 0x1a1816, hat: 0xd8d8d0 }); K.person(0.35, 0.5, -0.2, 'serve', { coat: 0xa8b0a4, pants: 0x34363a, hair: 0x2c2826, h: 0.95 });
+    K.person(0.5, 1.6, PI, 'stand', { coat: 0x7a4a48, pants: 0x2e2a30, hair: 0x1a1618, h: 0.94 });
+    K.solid(0, 0.6, 1.84, 0.58, 2); K.solid(0.5, 1.6, 0.22, 0.22, 1.6);
+  });
+  west(-3.0, () => {
+    for (const u of [-1.15, 0.95]) {
+      P.table(u, 0.62, 0.72, 0.72, 0.72, 0x5a4630, 0x8a7458); P.bowl(u - 0.16, 0.72, 0.66); P.bowl(u + 0.18, 0.72, 0.56); K.cyl(M.metal, 0x9a8a50, u, 0.78, 0.4, 0.035, 0.12); for (let i = 0; i < 5; i++) K.rod(M.matte, 0xb89a60, [u, 0.8, 0.4], [u + (i - 2) * 0.012, 1.0, 0.4 + (i % 2) * 0.02], 0.004);
+      for (const e of [-1, 1]) P.stool(u + e * 0.56, 0.62, 0.44, 0x2f5a58);
+      K.solid(u, 0.62, 0.8, 0.4, 1.1); K.bulb(u, 2.3, 0.75, { i: 1.1, shade: 0x5a2a1c }); K.wire([u, 3.05, 0.4], [u, 2.4, 0.75], 0, 0.008); K.pool(u, 0.02, 0.8, 2.6, 2.4, 0xffb860, 0.28);
+    }
+    K.person(-1.71, 0.62, PI / 2, 'eat', { coat: 0x4a5a6a, pants: 0x2a2c30, hair: 0x1c1a18 }); K.person(-0.59, 0.62, -PI / 2, 'eat', { coat: 0x8a7a5a, pants: 0x3a3430, hair: 0x6a6864, h: 0.95 }); K.person(0.39, 0.62, PI / 2, 'sit_talk', { coat: 0x5c6a58, pants: 0x2c2e32, hair: 0x1a1816 }); K.person(1.51, 0.62, -PI / 2, 'eat', { coat: 0x7a5058, pants: 0x342e34, hair: 0x18141a, h: 0.93 });
+    K.sign('麵家', { x: 2.3, y: 1.0, z: 0.7, w: 0.5, h: 0.9, ry: PI / 2, fg: '#f2d492', bg: '#7e1d18', both: true }); K.box(M.matte, 0x3a2a1c, 2.3, 0.25, 0.7, 0.06, 0.5, 0.5); K.solid(2.3, 0.7, 0.08, 0.27, 1.4);
+  });
+  blade('麵家', 3.9, 0, 3.7, 2.4, '#ffb648', 1.45); blade('海景旅館', -3.4, 0, 4.1, 3.4, '#ff6a4a', 1.2);
+
+  // ---- tailor: cloth, a dressed form, the machine by the street ----
+  east(9.4, () => {
+    booth(4.0, 1.15, 0x4a3a30, 0xffe0b8, 1.15);
+    K.pic('cloth', PICS.cloth, 400, 220, 0, 1.55, 0.1, 3.8, 2.2, 0, { lit: false, flat: 0x6a4a4a });
+    for (const [u, c] of [[-1.5, 0x3a4a5a], [-0.95, 0x7a2f3a]]) { K.cyl(M.matte, 0x5a4630, u, 0.42, 0.72, 0.02, 0.84); K.cyl(M.matte, 0x3a2a1c, u, 0.02, 0.72, 0.17, 0.04); K.ball(M.cloth, c, u, 1.38, 0.72, 0.21, 0.24, 0.14); K.ball(M.cloth, c, u, 1.08, 0.72, 0.15, 0.22, 0.12); K.cyl(M.cloth, c, u, 0.8, 0.72, 0.24, 0.55, 0, 0, 'cone'); K.cyl(M.matte, 0xb89c70, u, 1.66, 0.72, 0.045, 0.12); K.ball(M.matte, 0x5a4630, u, 1.74, 0.72, 0.03); }
+    P.table(0.55, 0.85, 1.0, 0.5, 0.74, 0x5a3c24); K.box(M.metal, 0x14181a, 0.55, 0.78, 0.85, 0.42, 0.05, 0.17); K.box(M.metal, 0x14181a, 0.42, 1.0, 0.85, 0.38, 0.07, 0.07); K.box(M.metal, 0x14181a, 0.7, 0.9, 0.85, 0.08, 0.26, 0.08); K.ring(M.metal, 0xa8904c, 0.77, 0.94, 0.85, 0.08, PI / 2); K.box(M.metal, 0x14181a, 0.25, 0.9, 0.85, 0.025, 0.2, 0.025); K.ring(M.metal, 0x1c2022, 0.55, 0.34, 0.85, 0.17); K.quad(M.cloth, 0x3a5a6a, [0.05, 0.42, 1.12], [0.5, 0.4, 1.12], [0.55, 0.77, 0.95], [0.08, 0.77, 0.9]);
+    P.stool(0.5, 0.38, 0.46, 0x4a3420); K.person(0.5, 0.38, 0, 'mend', { coat: 0xc8c4b4, pants: 0x34363c, hair: 0x5a5654 }, { seat: 0.48 });
+    for (let i = 0; i < 6; i++) K.cyl(M.cloth, [0x7e2f3a, 0x2f4f6a, 0xc8a860, 0x3c6a58, 0x8a6a90, 0xd8ccb4][i], 1.55 + (i % 2) * 0.13, 0.5 + 0.02 * i, 0.4 + i * 0.12, 0.055, 1.0, 0.06, 0);
+    K.person(-0.3, 1.5, PI + 0.6, 'stand', { coat: 0x5a6a7a, pants: 0x2a2a30, hair: 0x1c1614, h: 0.94 }); K.person(-1.0, 1.62, PI - 0.5, 'talk', { coat: 0x46544e, pants: 0x26282c, hair: 0x1a1816 });
+    K.solid(0, 0.6, 2.04, 0.58, 2); K.solid(-0.65, 1.56, 0.6, 0.22, 1.6);
+    K.sign('新華綢緞', { x: 0, y: 2.5, z: 1.18, w: 2.2, h: 0.36, fg: '#f0d890', bg: '#26343c', d: 0.05 });
+  });
+  blade('綢緞', 7.2, 1, 3.8, 2.3, '#ffd268', 1.4);
+
+  // ---- stationer: paper lanterns, racks of papers and exercise books ----
+  east(1.2, () => {
+    booth(4.0, 1.15, 0x3a4c58, 0xffd8a0, 1.2);
+    K.pic('shelves0', PICS.shelves(40), 200, 200, -1.0, 1.6, 0.1, 1.9, 2.0, 0, { lit: false, flat: 0xa08858 }); K.pic('shelves3', PICS.shelves(43), 200, 200, 1.0, 1.6, 0.1, 1.9, 2.0, 0, { lit: false, flat: 0xa08858 });
+    K.box(M.matte, 0x4a3826, 0.5, 0.42, 0.92, 2.4, 0.84, 0.36); K.box(M.matte, 0x7a6240, 0.5, 0.86, 0.9, 2.5, 0.04, 0.46);
+    for (let i = 0; i < 11; i++) for (let j = 0; j < 2; j++) { const n = 1 + (rnd() * 4 | 0); K.box(M.matte, [0xd8d0b8, 0x8c3a30, 0x3a5a7a, 0x3c6a58, 0xc8a860][(i * 3 + j) % 5], -0.6 + i * 0.22, 0.88 + n * 0.018, 0.8 + j * 0.2, 0.17, n * 0.036, 0.15, rnd() * 0.2 - 0.1); }
+    for (let i = 0; i < 6; i++) P.lantern(-1.7 + i * 0.66, 2.36 - (i % 2) * 0.12, 1.1, [0xe8a048, 0xd86a40, 0xc8c070, 0xe89050, 0x7ab8a0, 0xe0a860][i], 0.14, i % 2 ? 0.7 : 1);
+    K.frame(-1.35, 0.95, 0, () => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) K.pic(`poster${(i + j) % 4}`, PICS.poster((i + j) % 4), 150, 210, -0.42 + i * 0.28, 0.4 + j * 0.36, 0.06 - j * 0.05, 0.25, 0.32, 0, { lit: false, flat: 0xb8a888 }); K.box(M.matte, 0x5a4630, 0, 0.95, -0.12, 1.2, 1.6, 0.04, 0, -0.1); }, 0);
+    K.person(0.7, 0.5, 0, 'serve', { coat: 0x6a7a88, pants: 0x34343a, hair: 0x1c181a, h: 0.94 });
+    K.person(0.35, 1.5, PI + 0.2, 'stand', { coat: 0x8a4a3a, pants: 0x3a4a5a, hair: 0x18141a, h: 0.7 }); K.person(0.95, 1.55, PI - 0.2, 'stand', { coat: 0x4a5a58, pants: 0x2a2c30, hair: 0x201c1a, h: 0.95 });
+    K.person(-1.5, 1.5, PI, 'phone', { coat: 0x5a5a52, pants: 0x2a2a2c, hair: 0x7a7876 });
+    K.solid(0, 0.6, 2.04, 0.58, 2); K.solid(0.65, 1.52, 0.52, 0.2, 1.4); K.solid(-1.5, 1.5, 0.22, 0.2, 1.6);
+    K.sign('南華紙鋪', { x: 0.6, y: 2.72, z: 1.2, w: 2.0, h: 0.34, fg: '#efe3c8', bg: '#24424c', d: 0.05 });
+  });
+  blade('紙鋪', -1.2, 1, 3.8, 2.3, '#6ad0e8', 1.35); blade('藥房', -5.6, 1, 3.7, 2.2, '#5fe0b4', 1.3);
+
+  // ---- north ends: small trades on the ground ----
+  west(-7.6, () => { P.goods(-0.9, 0, 0.4, 0xd88430, 0.7, 0.5, 18); P.goods(-0.1, 0, 0.42, 0x8aa040, 0.7, 0.5, 18, 0.06); P.goods(0.7, 0, 0.4, 0xb03a2c, 0.7, 0.5, 18, 0.05); P.goods(-0.5, 0.26, 0.2, 0xc8b050, 0.6, 0.4, 12); P.stormLamp(0.3, 0.27, 0.24, 0xffc070); P.stool(1.45, 0.5, 0.36); K.person(1.45, 0.5, 0.2, 'sit', { coat: 0x5a6a5c, pants: 0x2a2a2c, hair: 0x5a5856, hat: 0xb09a60, h: 0.93 }, { seat: 0.38 }); K.solid(0.2, 0.42, 1.55, 0.36, 1); K.pool(0, 0.02, 0.8, 3, 2.4, 0xffb868, 0.25); });
+  east(-5.6, () => { P.litDoor(-1.6, 0, { id: 0, bead: true, w: 0.9 }); K.box(M.matte, 0x5a4630, 0.4, 0.5, 0.45, 1.3, 0.06, 0.6); for (const e of [-1, 1]) K.box(M.matte, 0x4a3826, 0.4 + e * 0.58, 0.25, 0.45, 0.05, 0.5, 0.5); for (let i = 0; i < 12; i++) K.box(M.matte, [0xc8c4b0, 0xb0ac98, 0xd8d0b8][i % 3], -0.1 + (i % 4) * 0.33, 0.55 + (i % 3) * 0.012, 0.28 + (i % 3) * 0.17, 0.28, 0.03, 0.15); K.bulb(0.4, 1.9, 0.5, { i: 1.1, shade: 0x2c4a58 }); K.rod(M.matte, 0x4a3826, [1.0, 0, 0.2], [1.0, 1.95, 0.2], 0.02); K.rod(M.matte, 0x4a3826, [1.0, 1.95, 0.2], [0.4, 2.0, 0.5], 0.014); P.stool(0.4, 0.05, 0.4); K.person(0.5, 0.1, 0, 'sit_read', { coat: 0x4a4e58, pants: 0x2a2a2c, hair: 0x8a8886 }, { seat: 0.42 }); K.solid(0.4, 0.4, 0.7, 0.42, 1); K.solid(-1.6, 0.22, 0.6, 0.22, 0.13); K.pool(0.4, 0.02, 0.8, 2.6, 2.4, 0xffc070, 0.26); });
+
+  // ---- along the kerbs: bicycles, a handcart, a hydrant; at least 1.8 m left beside them ----
+  for (const [x, z, ry, c] of [[57.45, 6.1, PI / 2 + 0.1, 0x1e3230], [57.4, 4.3, PI / 2 - 0.08, 0x3a2420], [57.42, -5.6, PI / 2, 0x26302a], [70.62, 5.2, PI / 2 + 0.06, 0x2a3440], [70.6, 3.6, PI / 2 - 0.1, 0x3a2c1c], [70.6, -7.6, PI / 2, 0x1e2a30]]) { P.bicycle(x, z, ry, c); K.solid(0, 0, 0, 0); K.colliders.pop(); K.colliders.push({ type: 'box', center: [x, SW + 0.5, z], half: [0.26, 0.5, 0.85], rotY: 0 }); }
+  K.frame(57.3, -1.4, PI / 2, () => { // handcart with sacks, shafts resting on the ground
+    K.box(M.matte, 0x5a4630, 0, 0.62, 0, 1.5, 0.06, 0.66); for (const e of [-1, 1]) { K.box(M.matte, 0x6a5438, 0, 0.76, e * 0.33, 1.5, 0.2, 0.04); K.ring(M.metal, 0x2a2420, 0.1, 0.36, e * 0.4, 0.36); for (let i = 0; i < 4; i++) { const a = i * PI / 4; K.rod(M.matte, 0x4a3420, [0.1 + Math.cos(a) * 0.35, 0.36 + Math.sin(a) * 0.35, e * 0.4], [0.1 - Math.cos(a) * 0.35, 0.36 - Math.sin(a) * 0.35, e * 0.4], 0.016); } K.rod(M.matte, 0x6a5438, [0.7, 0.62, e * 0.28], [1.6, 0.1, e * 0.24], 0.024); }
+    P.sack(-0.45, 0.66, 0, 0xa89a78, 0.24); P.sack(0.05, 0.66, 0.05, 0x9a8e70, 0.23); P.sack(-0.2, 1.0, 0, 0xb0a484, 0.22); K.solid(0.15, 0, 1.4, 0.42, 1.2);
+  });
+  K.frame(57.55, 12.9, PI / 2, () => { K.cyl(M.metal, 0x8a2a20, 0, 0.3, 0, 0.1, 0.6); K.ball(M.metal, 0x8a2a20, 0, 0.62, 0, 0.11); K.rod(M.metal, 0x8a2a20, [-0.17, 0.42, 0], [0.17, 0.42, 0], 0.045); K.solid(0, 0, 0.12, 0.12, 0.7); });
+  K.person(71.2, -9.5, 0, 'push_cart', { coat: 0x6a6450, pants: 0x2c2a28, hair: 0x1a1816, hat: 0xb09a60 }, { path: [[71.55, -13.5], [71.55, 13.0]] });
+  K.person(56.4, 14.6, 0, 'umbrella', { coat: 0x3c4a50, pants: 0x24262a, hair: 0x1a1816, umbrella: 0x2c4a48 });
+
+  const l = new K.THREE.PointLight(0xffbe80, 10, 9, 2); l.position.set(56.0, 2.5, 5.4); l.name = 'lanes.side.light'; K.lights.push(l);
+}

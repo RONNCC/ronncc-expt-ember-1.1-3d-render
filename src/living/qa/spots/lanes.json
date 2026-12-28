@@ -1,0 +1,10 @@
+{ "t": 12, "spots": [
+  { "name": "alley mouth", "pos": [38, 25], "look": [38, 1.6, 10] },
+  { "name": "alley middle", "pos": [37.2, 11.5], "look": [38.6, 1.5, 0] },
+  { "name": "alley back south", "pos": [37.6, -9.5], "look": [38.4, 1.6, 6] },
+  { "name": "side street west", "pos": [56.7, 14], "look": [54.8, 1.5, 0] },
+  { "name": "side street east", "pos": [70.9, -4], "look": [73.6, 1.6, 8] },
+  { "name": "tunnel, road west", "pos": [-24, 39.6], "look": [-36, 3.2, 31] },
+  { "name": "road east", "pos": [65, 40], "look": [77, 3.2, 31] },
+  { "name": "tram street east", "pos": [66, 68], "look": [80, 2.4, 71.5] }
+] }
