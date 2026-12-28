@@ -79,7 +79,7 @@ async function shoot(page, { views }) {
 }
 
 // js: the main thread's share (rain and crowd placement, three.js), which a real GPU does not lower.
-// all: until SwiftShader has drawn it, on the runner's CPU; only good for comparing two runs of the same view.
+// all: until SwiftShader has drawn it, on the runner's CPU. Runners differ by 40%, so compare all/dry between runs, not ms.
 const measure = (page, t) => page.evaluate((t, ms, n) => {
   const gl = document.querySelector('canvas').getContext('webgl2'), px = new Uint8Array(4), rain = window.__scene.getObjectByName('weather');
   const flush = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
