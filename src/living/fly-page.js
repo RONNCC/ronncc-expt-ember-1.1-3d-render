@@ -5,7 +5,7 @@ import { PLACES } from './camera/walk-mode.js';
 import { groundAt } from './camera/walk.js';
 
 export const OVERVIEW = { pos: [-32, 44, 98], target: [26, 4, 14] };
-const VIEWS = { crossing: { pos: [28, 4.6, 32], look: [13, 1.2, 31.5] } }; // places whose spot, seen from higher up, is inside an awning
+const VIEWS = { crossing: { pos: [28, 4.6, 32], look: [13, 1.2, 31.5] }, teahouse: { pos: [42.4, 1.75, -15.85], look: [49.5, 1.35, -13.9] } }; // places whose spot, seen from higher up, is inside an awning or a roof
 const SHOTS = [['opening_harbour', 'Harbour'], ['opening_crossing', 'Crossing'], ['opening_map', 'Map'], ['opening_tram', 'Tram']];
 const CSS = `
 #fly{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:center;padding:26px 16px 14px;font:13px/1 ui-sans-serif,system-ui,sans-serif;color:#cfcabb;background:linear-gradient(to top,rgba(8,12,15,.82),rgba(8,12,15,0));pointer-events:none;transition:opacity .4s}
