@@ -112,3 +112,7 @@ the PR.
 `report.template.md` is the template; each run writes the filled report to
 `--out` (`out/qa/report.md` by default). `report.md` in this directory is
 the committed snapshot from the measured run documented in the PR.
+
+## How the walk moves
+`node qa/motion-audit.mjs [--seconds 6] [--only quay]` runs the page's live world in node at 60 pictures a second and measures what moves: sliding soles, knees, turns, steps, umbrellas, cars, boats (`test/motion.test.mjs` holds the limits).
+To see it: `"strip": 12` in a spot of `qa/spots/*.json` makes `walk-look.mjs` put twelve moments, 0.12 s apart, on one sheet.

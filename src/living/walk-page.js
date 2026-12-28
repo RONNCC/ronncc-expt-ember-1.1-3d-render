@@ -23,6 +23,7 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
   let lensAsked = false;
   if (lens) lens.on = governor ? governor.now.lens : params.get('lens') === '1' || Q.lens;
   addEventListener('keydown', (e) => { if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || !lens || lens.broken) return; lens.on = !lens.on; lensAsked = true; tell(lens.on ? 'Lens on' : 'Lens off'); });
+  let lowered = false; // by itself; G then first puts it back up
   const use = (rung) => { // nothing here compiles or builds anything: lamps are made ready in the background first
     if (lens && !lensAsked && !lens.broken) lens.on = rung.lens;
     if (rung.size !== ratio) { ratio = rung.size; fit(); }
@@ -38,7 +39,7 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
   const line = $('quality'), buttons = {};
   const show = () => { if (line) line.firstChild.textContent = qualityLine(want, chosen.by === 'guess' && want === Q.name); for (const k in buttons) buttons[k].setAttribute('aria-pressed', String(k === want)); };
   const pick = (name) => {
-    want = name; remember(name); governor = govern(true);
+    want = name; lowered = false; remember(name); governor = govern(true);
     if (governor) use(governor.now); else { setLive(name); lights?.prepare(PRESETS[name].lights); if (lens && !lensAsked && !lens.broken) lens.on = PRESETS[name].lens; }
     show(); if (started) tell(`Picture quality: ${name}`);
   };
@@ -47,7 +48,7 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
     for (const k of ORDER) { const b = buttons[k] = document.createElement('button'); b.type = 'button'; b.textContent = k[0].toUpperCase() + k.slice(1); b.addEventListener('click', (e) => { e.stopPropagation(); pick(k); }); line.lastChild.append(b); }
     show();
   }
-  addEventListener('keydown', (e) => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) pick(ORDER[(ORDER.indexOf(want) + 1) % ORDER.length]); });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) pick(lowered ? want : ORDER[(ORDER.indexOf(want) + 1) % ORDER.length]); });
   start?.addEventListener('click', () => { begin(); renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); });
   addEventListener('keydown', (e) => { if (e.code !== 'KeyG' && (e.key === 'Enter' || e.key.length === 1 || e.key.startsWith('Arrow'))) begin(); if (e.key === 'h' || e.key === 'H') help?.classList.toggle('show'); });
   const tell = (name) => { if (!sign || !name) return; sign.textContent = name; sign.classList.add('show'); shown = performance.now(); };
@@ -73,7 +74,7 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
     }
     lights?.step(camera);
     const rung = started ? governor?.frame(ms) : null; // the first seconds behind the title are for loading
-    if (rung) use(rung);
+    if (rung) { if (!lowered && rung.size <= ratio && (rung.size < ratio || !rung.lens || rung.live !== want)) { lowered = true; tell('Simpler picture, to keep it smooth. G raises it'); } use(rung); }
   };
   window.__places = PLACES;
   // open(): everything is drawn once and ready (player.js warmUp), the visitor may start

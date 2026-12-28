@@ -6,6 +6,7 @@
 // Frames: +z out of the wall, y 0 on the pavement; the wall face is at z 0.25, the back of the shops at z 0.03.
 import { createKit, SW } from './place-tramstreet-kit.js';
 import { COAT } from './place-coats.js';
+import { lyingDog } from './animals-walk.js';
 import { makeGoods, write, grime, chance } from './place-shops-goods.js';
 
 const Z = 52.0, DARK = 0x1a2020, TEAK = 0x5a3822, GREEN = 0x2b5a4a, RED = 0x7a2418, CREAM = 0xb9ab88, BRASS = 0xb8923c, WARM = 0xffb868;
@@ -144,6 +145,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (const x of [-0.02, 1.0]) { K.picture(P.lobby, x + 0.02, 1.1, 0.085, 1.0, 2.05, { glow: 0.62 }); for (const e of [-0.24, 0.24]) { const u = x + 0.02 + e; for (const q of [-0.21, 0.21]) K.box(RED, u + q, 1.1, 0.2, 0.06, 2.06, 0.05, { m: 'gloss' }); for (const [y, h] of [[0.24, 0.34], [1.0, 0.07], [2.08, 0.1]]) K.box(RED, u, y, 0.2, 0.46, h, 0.045, { m: 'gloss' }); K.box(BRASS, u, 0.18, 0.226, 0.38, 0.17, 0.006, { m: 'gloss' }); K.rod(BRASS, [u - Math.sign(e) * 0.13, 0.9, 0.27], [u - Math.sign(e) * 0.13, 1.28, 0.27], 0.012, { m: 'gloss' }); K.box(0xa8c4b8, u, 1.12, 0.2, 0.36, 1.8, 0.006, { m: 'glass', fine: 0 }); } K.picture(P.push, x + 0.27, 1.42, 0.232, 0.16, 0.07, { glow: 0.2 }); }
     for (const x of [-0.53, 0.5, 1.5]) K.box(0x3c1610, x, 1.14, 0.22, 0.09, 2.28, 0.14, { m: 'gloss' }); K.box(0x3c1610, 0.48, 2.2, 0.22, 2.1, 0.12, 0.14, { m: 'gloss' }); K.light(0.5, 1.7, 0.75, { i: 0.85, r: 3.6 });
   });
+  // the street's dog asleep in the dry, under the ticket window
+  K.at(-16.25, SW + 0.05, Z + 1.0, 0.1, () => { K.mesh(lyingDog(THREE, { coat: 'black', asleep: true }), null, { coat: 0 }); K.collide(0.05, 0.15, 0, 0.45, 0.15, 0.2); });
   // posters in lit cases on the two piers, stills under them; an easel by the door
   for (const [x, i] of [[-16.95, 1], [-13.45, 0]]) bay(x, () => { K.box(0x2a1610, 0, 1.52, 0.69, 0.52, 0.8, 0.06); for (const [u, y, w, h] of [[0, 1.915, 0.54, 0.035], [0, 1.125, 0.54, 0.035], [-0.255, 1.52, 0.035, 0.8], [0.255, 1.52, 0.035, 0.8]]) K.box(BRASS, u, y, 0.725, w, h, 0.03, { m: 'gloss' }); K.picture(P[`film${i}`], 0, 1.52, 0.722, 0.48, 0.755, { glow: 0.18 }); K.box(0x2a1610, 0, 0.84, 0.675, 0.5, 0.44, 0.03); for (let k = 0; k < 4; k++) K.picture(P[`still${(k + i) % 4}`], (k % 2 - 0.5) * 0.235, 0.94 - (k >> 1) * 0.19, 0.693, 0.215, 0.16, { glow: 0.08, rz: K.jit(0.03) }); K.box(0x2a2a26, 0, 2.04, 0.8, 0.34, 0.05, 0.1, { m: 'gloss' }); K.box(0xffe2b0, 0, 2.01, 0.8, 0.28, 0.02, 0.05, { m: 'glow', glow: 2 }); K.light(0, 1.96, 0.98, { i: 0.62, r: 2.2 }); });
   bay(-13.95, () => K.at(0, 0.05, 1.0, -0.5, () => { for (const e of [-0.24, 0.24]) K.rod(TEAK, [e, 0, 0.1], [e * 0.9, 1.25, -0.06], 0.018); K.rod(TEAK, [0, 0, -0.3], [0, 1.2, -0.07], 0.016); K.box(0x3c1610, 0, 0.72, 0.0, 0.58, 0.84, 0.03, { rx: -0.125 }); K.picture(P.film3, 0, 0.722, 0.0185, 0.52, 0.76, { rx: -0.125, glow: 0.12 }); }));
@@ -151,7 +154,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     K.box(0xc4b48c, 0, 2.22, 0.88, 4.0, 0.03, 1.3, { coat: COAT.boards }); K.box(0x4a1810, 0, 2.48, 0.86, 4.04, 0.5, 1.3, { m: 'gloss' }); for (const y of [2.235, 2.725]) { K.box(BRASS, 0, y, 1.525, 4.1, 0.035, 0.05, { m: 'gloss' }); for (const e of [-1, 1]) K.box(BRASS, e * 2.035, y, 0.87, 0.04, 0.035, 1.34, { m: 'gloss' }); }
     for (let j = 0; j < 3; j++) for (let i = 0; i < 11; i++) { const x = -1.8 + i * 0.36, z = 0.5 + j * 0.42; if ((i * 7 + j * 5) % 17 === 3) { K.ball(0x5a5448, x, 2.185, z, 0.026, 0.032, 0.026); continue; } K.cyl(BRASS, x, 2.203, z, 0.034, 0.03, 0.014, { seg: 8, base: true }); K.ball(0xffe0a0, x, 2.178, z, 0.024, 0.03, 0.024, { m: 'glow', glow: 2.4, seg: 6, vary: 0 }); }
     for (const y of [2.21, 2.75]) for (let i = 0; i < 27; i++) if ((i * 5 + (y > 2.5 ? 3 : 0)) % 23) K.ball(0xffd68c, -1.97 + i * 0.1515, y, 1.56, 0.019, 0.023, 0.019, { m: 'glow', glow: 2.6, seg: 6, vary: 0 });
-    boardSign(P.now, -0.98, 2.48, 1.55, 1.9, 0.29, { glow: 0.95 }); for (const x of [-1.3, 0, 1.3]) { K.light(x, 2.1, 0.85, { color: 0xffc070, i: 1.0, r: 4.6 }); K.halo(x, 2.16, 0.9, 0.8, WARM, 0.15); } for (const e of [-1.6, 1.6]) K.rod(0x2a2e2c, [e, 2.75, 1.4], [e, 3.9, 0.27], 0.014);
+    boardSign(P.now, -0.98, 2.48, 1.55, 1.9, 0.29, { glow: 0.5 }); for (const x of [-1.3, 0, 1.3]) { K.light(x, 2.1, 0.85, { color: 0xffc070, i: 1.0, r: 4.6 }); K.halo(x, 2.16, 0.9, 0.8, WARM, 0.15); } for (const e of [-1.6, 1.6]) K.rod(0x2a2e2c, [e, 2.75, 1.4], [e, 3.9, 0.27], 0.014);
   });
 
   // ---------- ironmonger, behind the fruit ----------

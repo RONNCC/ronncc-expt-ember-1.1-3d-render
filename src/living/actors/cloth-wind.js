@@ -23,8 +23,9 @@ uniform float uBt; uniform vec2 uBw, uBd;
 vec2 bAir(vec2 p) { vec2 q = p - uBd; float g = 0.5 + 0.5 * sin(0.37 * q.x + 1.7 * sin(0.23 * q.y + 0.31 * uBt)) * sin(0.29 * q.y - 0.17 * uBt + 1.3 * sin(0.19 * q.x)); return uBw * (0.10 + 0.34 * g * g); }
 vec3 bSway(vec3 p, float hang, float bulge) { // p: metres in the world; hang: metres below the line it hangs from; bulge 0..1 for a sheet held at its edges
   vec2 a = bAir(p.xz); float m = length(a), ph = dot(p.xz, vec2(1.9, 1.3));
-  float slow = 0.6 + 0.4 * sin(uBt * 1.7 - ph * 0.6 + p.y * 0.8), quick = sin(uBt * 6.5 - ph * 3.0 - p.y * 5.0);
-  vec2 o = (a * slow * 0.15 + vec2(-a.y, a.x) * quick * 0.035 + 0.012 * vec2(sin(uBt * 1.1 + ph), cos(uBt * 0.9 + ph * 1.3))) * hang;
+  float w = 3.3 / sqrt(max(hang, 0.35)), beat = sin(uBt * w - ph * 0.45) * (0.62 + 0.38 * sin(uBt * 0.53 + ph * 0.7)); // short things swing faster, and never all alike
+  float slow = 0.6 + 0.4 * sin(uBt * 1.7 - ph * 0.6 + p.y * 0.8), run = sin(uBt * 5.2 - ph * 3.0 - p.y * 5.0); // run: a wave that goes down the cloth
+  vec2 s = a / (m + 0.001), o = (a * (0.16 + 0.10 * slow) + s * (0.018 + 0.10 * m) * beat + vec2(-s.y, s.x) * ((0.010 + 0.075 * m) * run + (0.012 + 0.05 * m) * sin(uBt * w * 0.83 + ph * 1.7))) * hang;
   return vec3(o.x, -0.5 * dot(o, o) / max(hang, 0.05) + bulge * (0.045 * m * slow + (0.2 + m) * 0.014 * sin(uBt * 5.3 - ph * 2.0)), o.y);
 }
 `;
@@ -65,7 +66,7 @@ export function canopyShader(s, { r = 0.55, top = 0.8, lag = false, cloth = true
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vBo;${cloth ? ' uniform float uBt; varying vec3 vBt, vBu; varying float vBn; float bWet = 0.0;' : ''}\n${FADE_GLSL}
     float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bHash(i), bHash(i + vec2(1, 0)), f.x), mix(bHash(i + vec2(0, 1)), bHash(i + vec2(1, 1)), f.x), f.y); }`)
-    .replace('#include <color_fragment>', `#include <color_fragment>\n if (bGone(smoothstep(0.62, 0.95, length(vViewPosition)))) discard;${cloth ? `
+    .replace('#include <color_fragment>', `#include <color_fragment>\n if (bGone(smoothstep(0.30, 0.42, length(vViewPosition)))) discard;${cloth ? `
     { float d = length(vBo.xz), a = atan(vBo.x, vBo.z) * 1.2732395, f = fract(a), q = sin(3.14159265 * f), px = max(length(dFdx(vBo)), length(dFdy(vBo)));
       float rim = d / (${R} * (1.0 - 0.055 * pow(q, 0.8) * pow(min(d / ${R}, 1.0), 4.0))), near = 1.0 - smoothstep(3.0, 8.0, length(vViewPosition));
       vec3 c = diffuseColor.rgb * (0.93 + 0.14 * bHash(vec2(floor(a), 3.0))); // each panel is cut on its own bias
@@ -89,8 +90,8 @@ export class Swing {
     if (!(dt > 0 && dt < 0.4)) { if (dt !== 0) { this.x = gx; this.z = gz; this.vx = this.vz = 0; this.wx = this.wz = 0; } this.t = t; this.px = x; this.pz = z; return this; }
     const ux = (x - this.px) / dt, uz = (z - this.pz) / dt, ax = clamp((ux - this.wx) / dt, 6), az = clamp((uz - this.wz) / dt, 6); this.px = x; this.pz = z; this.wx += (ux - this.wx) * Math.min(1, dt * 12); this.wz += (uz - this.wz) * Math.min(1, dt * 12);
     const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n, jolt = 0.55 * pace * Math.sin(2 * phase);
-    for (let i = 0; i < n; i++) { // 1.1 swings a second, dying away in two
-      this.vx += (-48 * (this.x - gx) - 3.4 * this.vx - 0.45 * ax + jolt * 0.6) * h; this.vz += (-48 * (this.z - gz) - 3.4 * this.vz - 0.45 * az + jolt * 0.35) * h; this.x += this.vx * h; this.z += this.vz * h;
+    for (let i = 0; i < n; i++) { // 1.25 swings a second, dying away in one and a half
+      this.vx += (-62 * (this.x - gx) - 3.4 * this.vx - 0.45 * ax + jolt * 0.6) * h; this.vz += (-62 * (this.z - gz) - 3.4 * this.vz - 0.45 * az + jolt * 0.35) * h; this.x += this.vx * h; this.z += this.vz * h;
     }
     this.x = clamp(this.x, 0.13); this.z = clamp(this.z, 0.13); this.nod = pace * Math.sin(2 * phase - 0.9) - 6 * (this.vx + this.vz) * 0.3; this.t = t; return this;
   }

@@ -76,7 +76,7 @@ const SURFACES = {
   paving: (T) => surface(T, texSize(1024), TILE.paving, (u, v) => { // 40 x 20 cm concrete pavers, half bond
     const row = Math.floor(v * 12), x = u * 6 + (row % 2) * 0.5, c = mod(Math.floor(x), 6);
     const fx = x - Math.floor(x), fy = v * 12 - row, n = fbm(u, v, 32, 5);
-    const e = Math.min(Math.min(fx, 1 - fx) * 0.4, Math.min(fy, 1 - fy) * 0.2) - 0.0035 - 0.004 * Math.max(0, n - 0.62) * 6;
+    const e = Math.min(Math.min(fx, 1 - fx) * 0.4, Math.min(fy, 1 - fy) * 0.2) - (WALKING ? 0.0022 : 0.0035) - 0.004 * Math.max(0, n - 0.62) * 6;
     const top = sstep(0, 0.005, e), k = hash(c, row, 7), sand = hash(Math.floor(u * 1024), Math.floor(v * 1024), 3);
     const h = top * 0.005 + (k - 0.5) * 0.003 + top * ((fx - 0.5) * (hash(c, row, 8) - 0.5) + (fy - 0.5) * (hash(c, row, 9) - 0.5)) * 0.004 + sand * 0.0003;
     return [h, (0.5 + 0.2 * k + 0.1 * (sand - 0.5) + (fbm(u, v, 4, 6) - 0.5) * 0.4) * (0.3 + 0.7 * top), 0.62 - 0.2 * k + 0.2 * (n - 0.5), 0.04 * (hash(c, row, 12) - 0.3)];
@@ -128,7 +128,8 @@ function nightEnv(THREE) { // what a wet street mirrors: dark sky, a warm band o
 }
 // Water, stains and broken-up tiling on top of the tile, by world position. wet = [level, softness, deepest share]
 // walkTone: the same for someone walking on it: soaked, so darker (rain fills the grain of asphalt more than of paving)
-function wetPatch(mat, wet, walkTone = 1.6) {
+// stone: paving for a walker, not moonlit: warm grey, in blotches of wet and half dry, the odd replaced slab darker
+function wetPatch(mat, wet, walkTone = 1.6, stone = false) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uGroundMacro = { value: macroTex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGroundXZ;')
@@ -138,11 +139,11 @@ function wetPatch(mat, wet, walkTone = 1.6) {
   vec3 gA = texture2D(uGroundMacro, vGroundXZ / 21.0).rgb;
   vec3 gB = texture2D(uGroundMacro, vGroundXZ.yx / 6.7 + 0.37).rgb;
   float gWater = smoothstep(${(wet[0] - wet[1]).toFixed(3)}, ${(wet[0] + wet[1]).toFixed(3)}, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * ${wet[2].toFixed(2)};
-  diffuseColor.rgb *= (0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater) * ${(WALKING ? walkTone : 1.6).toFixed(2)};`) // 1.6: the tiles average about 0.6
+  diffuseColor.rgb *= (0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater) * ${(WALKING ? walkTone : 1.6).toFixed(2)};${WALKING && stone ? ' diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(1.12, 0.5, smoothstep(0.4, 0.6, gA.b * 0.45 + gB.r * 0.55));' : ''}`) // 1.6: the tiles average about 0.6
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), ' + (WALKING ? '0.12' : '0.05') + ', gWater);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * gWater));');
   };
-  mat.customProgramCacheKey = () => `ground:${wet}`;
+  mat.customProgramCacheKey = () => `ground:${wet}${WALKING ? `:${walkTone}:${stone}` : ''}`;
 }
 
 // ---------------------------------------------------------------- geometry
@@ -183,7 +184,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const M = {
     asphalt: std('asphalt', 0x4a545e, { roughness: 0.6 }),
     patch: std('asphalt.patch', 0x3a4249, { roughness: 0.6, ...flat }),
-    tar: std('asphalt.tar', 0x14171a, { roughness: 0.22, ...flat, polygonOffsetFactor: -5 }),
+    tar: std('asphalt.tar', WALKING ? 0x23282c : 0x14171a, { roughness: WALKING ? 0.4 : 0.22, ...flat, polygonOffsetFactor: -5 }),
     gutter: std('gutter', 0x6a6e6c, { roughness: 0.6, ...flat }),
     sidewalk: std('sidewalk', 0x8d908b), plaza: std('plaza', 0x978d7e),
     tactile: std('tactile', 0xb08a34, { roughness: 0.6 }),
@@ -203,7 +204,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const W = (film, walk) => (WALKING ? walk : film); // at one's feet a puddle thins out to nothing over a hand or two; from above it has an outline
   for (const k of ['asphalt', 'patch', 'gutter', 'trackBed']) wetPatch(M[k], W([0.56, 0.035, 1], [0.575, 0.1, 0.9]), 0.95);
   for (const k of ['zebra', 'paint', 'paintYellow']) wetPatch(M[k], W([0.57, 0.04, 0.8], [0.6, 0.1, 0.6]), 1.35);
-  for (const k of ['sidewalk', 'plaza', 'kerb', 'tactile']) wetPatch(M[k], W([0.6, 0.05, 0.75], [0.62, 0.1, 0.7]), 1.2);
+  for (const k of ['sidewalk', 'plaza', 'kerb', 'tactile']) wetPatch(M[k], W([0.6, 0.05, 0.75], k === 'sidewalk' || k === 'plaza' ? [0.585, 0.09, 0.85] : [0.62, 0.1, 0.7]), k === 'sidewalk' || k === 'plaza' ? 1.0 : 1.2, k === 'sidewalk' || k === 'plaza');
 
   const r = rngFor(seed, 'ground');
   const J = (v) => (r() - 0.5) * 2 * v;
@@ -265,7 +266,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const inDrop = (x, z, pad = 0.6) => drops.some(([x0, x1, z0, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - 1 && z < z1 + 1);
   // a hand-poured ribbon of tar through points: width wobbles, ends taper
   function ribbon(m, pts, w, taper = true) {
-    let prev = null;
+    let prev = null; if (WALKING) w *= 0.5; // at one's feet a finger wide
     pts.forEach(([x, z], i) => {
       const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, end = i === 0 || i === pts.length - 1;
       const h = w * (end ? (taper ? 0.15 : 0.5) : 0.35 + r() * 0.35), nx = -(bz - az) / l, nz = (bx - ax) / l;
