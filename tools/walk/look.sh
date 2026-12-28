@@ -26,6 +26,6 @@ for line in open(p, errors='replace'):
     else: keep.append(line)
 open(p, 'w').write('\n'.join(keep))
 P
-  grep -E 'draws|PAGE|Error|ready in' "$out/$n.log" | head -30 || true
+  grep -E '^(ok|FAIL)|draws|PAGE|Error|PROBLEMS|ready in|processor|MB$' "$out/$n.log" | head -30 || true
 done
 ls "$out"

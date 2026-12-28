@@ -1,4 +1,4 @@
-// Pictures from a walker's eye in the real page. Usage: node qa/walk-look.mjs --spots qa/spots/tour.json --out out/look [--res 1280x720]
+// Pictures from a walker's eye in the real page. Usage: node qa/walk-look.mjs --spots qa/spots/tour.json --out out/look [--res 1280x720] [--file walk.html]
 // Each spot: { name, pos: [x, z], look: [x, y, z] } plus the file's t (world seconds) and optional "query" for the URL.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { openWalk } from './walk-browser.mjs';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const file = JSON.parse(fs.readFileSync(arg('spots', 'qa/spots/tour.json'), 'utf8')), out = arg('out', 'out/look');
 fs.mkdirSync(out, { recursive: true });
-const { page, close, errors } = await openWalk({ res: arg('res', '1280x720'), query: file.query });
+const { page, close, errors } = await openWalk({ res: arg('res', '1280x720'), query: file.query, file: arg('file', null) });
 await page.evaluate((t) => { for (let u = 0; u < t; u += 0.5) window.__reader.at(u); }, file.t ?? 10);
 for (const [i, s] of file.spots.entries()) {
   const t0 = Date.now();

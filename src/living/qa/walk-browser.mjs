@@ -9,7 +9,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2' };
 const CHROMES = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 
-export async function openWalk({ res = '1280x720', query = '', auto = false } = {}) {
+export async function openWalk({ res = '1280x720', query = '', auto = false, file = null } = {}) {
   const server = http.createServer((req, r) => {
     const p = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
     if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); return r.end(); }
@@ -25,7 +25,8 @@ export async function openWalk({ res = '1280x720', query = '', auto = false } = 
   page.on('pageerror', (e) => errors.push(e.stack || e.message));
   page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || (m.type() === 'warn' && !/GPU stall|swiftshader/i.test(t))) { console.log('PAGE', m.type(), t.slice(0, 1500)); if (/Shader Error|skip|view /.test(t)) errors.push(t.slice(0, 1500)); } });
   const t0 = Date.now(), q = new URLSearchParams({ res, ...(auto ? {} : { auto: '0' }) });
-  await page.goto(`http://127.0.0.1:${server.address().port}/walk.html?${q}${query ? '&' + query : ''}`, { waitUntil: 'load', timeout: 120000 });
+  const url = file ? `file://${path.resolve(file)}` : `http://127.0.0.1:${server.address().port}/walk.html`; // file: the one-file build of tools/walk/bundle.mjs
+  await page.goto(`${url}?${q}${query ? '&' + query : ''}`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.__ready', { timeout: 240000 }).catch((e) => { console.log(errors.join('\n')); throw e; });
   console.log(`page ready in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   return { page, errors, close: async () => { await browser.close(); server.close(); } };
