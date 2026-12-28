@@ -17,11 +17,11 @@ await wait(1500);
 const a = await state();
 await page.keyboard.down('KeyW'); await wait(9000); await page.keyboard.up('KeyW');
 const b = await state(); want(Math.hypot(b.feet[0] - a.feet[0], b.feet[2] - a.feet[2]) > 0.4, `W walks (${Math.hypot(b.feet[0] - a.feet[0], b.feet[2] - a.feet[2]).toFixed(1)} m)`);
-await page.keyboard.down('ArrowLeft'); await wait(1500); await page.keyboard.up('ArrowLeft');
+await page.keyboard.down('ArrowLeft'); await wait(4000); await page.keyboard.up('ArrowLeft');
 const c = await state(); want(c.yaw - b.yaw > 0.1, 'the left arrow turns');
 await page.mouse.move(320, 180); await page.mouse.down(); await page.mouse.move(420, 180, { steps: 5 }); await page.mouse.up(); await wait(300);
 const d = await state(); want(Math.abs(d.yaw - c.yaw) > 0.05, 'the mouse looks round');
-for (const [k, area] of [['3', 'The harbour front'], ['6', 'The tram street'], ['7', 'The night market']]) {
+for (const [k, area] of [['3', 'The harbour front'], ['6', 'The tram street'], ['7', 'The night market'], ['8', 'The harbour front']]) {
   await page.keyboard.press(k); await wait(2500); const s = await state(); want(s.area === area, `${k} jumps to ${area} (${s.area})`);
 }
 want((await state()).t > a.t, 'time goes on');

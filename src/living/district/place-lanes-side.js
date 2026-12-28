@@ -12,13 +12,13 @@ export function buildSide(K, P) {
   const booth = (w, d, wood, light = 0xffc890, i = 1.2) => {
     for (const e of [-1, 1]) { // cheeks: panel to the waist, posts and a glazed half above, a bill stuck on the outside
       K.box(M.matte, wood, e * w / 2, 0.55, d / 2, 0.07, 1.1, d); for (const q of [0.04, d - 0.04]) K.box(M.matte, wood, e * w / 2, 1.9, q, 0.07, 1.6, 0.08); K.box(M.matte, wood, e * w / 2, 2.6, d / 2, 0.07, 0.2, d); K.box(M.matte, wood, e * w / 2, 1.86, d / 2, 0.04, 0.05, d);
-      K.pic('poster' + (e > 0 ? 0 : 2), PICS.poster(e > 0 ? 0 : 2), 150, 210, e * (w / 2 + 0.045), 0.62, d * 0.5, 0.5, 0.7, e * PI / 2, { lit: false, flat: 0xb09468 });
+      K.pic('poster' + (e > 0 ? 0 : 2), PICS.poster(e > 0 ? 0 : 2), 180, 252, e * (w / 2 + 0.045), 0.62, d * 0.5, 0.5, 0.7, e * PI / 2, { lit: false, flat: 0xb09468 });
     }
     K.box(M.matte, C(wood).multiplyScalar(0.6), 0, 2.72, d / 2, w, 0.06, d);
     K.box(M.glow, C(light).multiplyScalar(1.6), 0, 2.62, d * 0.62, w * 0.55, 0.04, 0.05);
     for (const u of [-w * 0.3, 0, w * 0.3]) K.lamp(u, 2.45, d * 0.75, light, i, 4.6);
-    K.streak(0, 2.3, d, light, w * 0.35, 0.5); K.halo(0, 2.5, d * 0.7, 2.4, light, 0.22);
-    K.pool(0, 0.02, d + 0.3, w * 1.5, 3.2, light, 0.32);
+    K.streak(0, 2.3, d, light, 0.6, 0.42); K.halo(0, 2.5, d * 0.7, 2.4, light, 0.22);
+    K.pool(0, 0.02, d + 0.5, w * 1.5, 3.4, light, 0.2);
   };
   const blade = (text, z, side, y, h, fg, reach = 0.95) => K.frame(side ? 73.95 : 54.05, z, side ? -PI / 2 : PI / 2, () => { // hanging sign, square to the wall
     K.sign(text, { x: 0, y: y + h / 2, z: reach, w: 0.78, h, ry: PI / 2, kind: 'neon', fg, both: true, light: 0.8 });
@@ -90,7 +90,7 @@ export function buildSide(K, P) {
     K.box(M.matte, 0x4a3826, 0.5, 0.42, 0.92, 2.4, 0.84, 0.36); K.box(M.matte, 0x7a6240, 0.5, 0.86, 0.9, 2.5, 0.04, 0.46);
     for (let i = 0; i < 11; i++) for (let j = 0; j < 2; j++) { const n = 1 + (rnd() * 4 | 0); K.box(M.matte, [0xd8d0b8, 0x8c3a30, 0x3a5a7a, 0x3c6a58, 0xc8a860][(i * 3 + j) % 5], -0.6 + i * 0.22, 0.88 + n * 0.018, 0.8 + j * 0.2, 0.17, n * 0.036, 0.15, rnd() * 0.2 - 0.1); }
     for (let i = 0; i < 6; i++) P.lantern(-1.7 + i * 0.66, 2.36 - (i % 2) * 0.12, 1.1, [0xe8a048, 0xd86a40, 0xc8c070, 0xe89050, 0x7ab8a0, 0xe0a860][i], 0.14, i % 2 ? 0.7 : 1);
-    K.frame(-1.35, 0.95, 0, () => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) K.pic(`poster${(i + j) % 4}`, PICS.poster((i + j) % 4), 150, 210, -0.42 + i * 0.28, 0.4 + j * 0.36, 0.06 - j * 0.05, 0.25, 0.32, 0, { lit: false, flat: 0xb8a888 }); K.box(M.matte, 0x5a4630, 0, 0.95, -0.12, 1.2, 1.6, 0.04, 0, -0.1); }, 0);
+    K.frame(-1.35, 0.95, 0, () => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) K.pic(`poster${(i + j) % 4}`, PICS.poster((i + j) % 4), 180, 252, -0.42 + i * 0.28, 0.4 + j * 0.36, 0.06 - j * 0.05, 0.25, 0.32, 0, { lit: false, flat: 0xb8a888 }); K.box(M.matte, 0x5a4630, 0, 0.95, -0.12, 1.2, 1.6, 0.04, 0, -0.1); }, 0);
     K.person(0.7, 0.5, 0, 'serve', { coat: 0x6a7a88, pants: 0x34343a, hair: 0x1c181a, h: 0.94 });
     K.person(0.35, 1.5, PI + 0.2, 'stand', { coat: 0x8a4a3a, pants: 0x3a4a5a, hair: 0x18141a, h: 0.7 }); K.person(0.95, 1.55, PI - 0.2, 'stand', { coat: 0x4a5a58, pants: 0x2a2c30, hair: 0x201c1a, h: 0.95 });
     K.person(-1.5, 1.5, PI, 'phone', { coat: 0x5a5a52, pants: 0x2a2a2c, hair: 0x7a7876 });

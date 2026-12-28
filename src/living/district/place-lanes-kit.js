@@ -28,29 +28,15 @@ const blot = (c, x, y, r, rgb, a) => {
   const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
   c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
 };
-// old limewash over brick: stains running down, patches where the plaster has fallen off. Tile = 3.2 m.
+// old limewash: trowel marks, faint hairlines. Tile = 6.4 m; the damp at the foot and
+// the stains are in the material (weathered), from world position, so they do not repeat along a wall.
 const drawPlaster = (c, w, h) => {
-  const r = rng32(91);
-  c.fillStyle = '#d9d4c8'; c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 90; i++) blot(c, r() * w, r() * h, 20 + r() * 70, r() < 0.5 ? '90,88,76' : '236,230,214', 0.16);
-  for (let k = 0; k < 7; k++) { // fallen plaster: brick underneath
-    const x = r() * w, y = h * (0.35 + r() * 0.6), rw = 30 + r() * 60, rh = 18 + r() * 40;
-    c.save(); c.beginPath();
-    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, q = 0.7 + r() * 0.4; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rw * q, y + Math.sin(a) * rh * q); }
-    c.closePath(); c.clip();
-    c.fillStyle = '#6b6258'; c.fillRect(x - rw * 1.2, y - rh * 1.2, rw * 2.4, rh * 2.4);
-    for (let by = 0, n = 0; by < h; by += 13, n++) for (let bx = -(n % 2) * 15; bx < w; bx += 30) { const v = 105 + r() * 45 | 0; c.fillStyle = `rgb(${v + 28},${v - 12},${v - 30})`; c.fillRect(bx + 1, by + 1, 27, 11); }
-    c.restore();
-  }
-  for (let i = 0; i < 60; i++) { // rain and rust runs
-    const x = r() * w, y = r() * h * 0.6, l = 40 + r() * h * 0.5, g = c.createLinearGradient(0, y, 0, y + l), rust = r() < 0.25;
-    g.addColorStop(0, rust ? 'rgba(120,70,35,0.35)' : 'rgba(52,54,48,0.32)'); g.addColorStop(1, 'rgba(52,54,48,0)');
-    c.fillStyle = g; c.fillRect(x, y, 1 + r() * 6, l);
-  }
-  const g = c.createLinearGradient(0, h * 0.72, 0, h); g.addColorStop(0, 'rgba(38,44,38,0)'); g.addColorStop(1, 'rgba(34,40,34,0.75)');
-  c.fillStyle = g; c.fillRect(0, h * 0.72, w, h * 0.28); // damp rising from the ground
-  c.strokeStyle = 'rgba(40,36,30,0.55)'; c.lineWidth = 1.2;
-  for (let i = 0; i < 9; i++) { let x = r() * w, y = r() * h; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 8; k++) c.lineTo(x += (r() - 0.5) * 26, y += r() * 20); c.stroke(); }
+  const r = rng32(91), px = w / 6.4;
+  c.fillStyle = '#d6d2c6'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) blot(c, r() * w, r() * h, 14 + r() * 80, r() < 0.55 ? '112,108,96' : '238,234,222', 0.1);
+  for (let i = 0; i < 700; i++) { const x = r() * w, y = r() * h, l = 6 + r() * 34, a = r() * 3.14; c.strokeStyle = r() < 0.5 ? 'rgba(255,252,240,0.03)' : 'rgba(60,56,48,0.03)'; c.lineWidth = 1 + r() * 2.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
+  c.strokeStyle = 'rgba(70,64,54,0.28)'; c.lineWidth = 0.8;
+  for (let i = 0; i < 7; i++) { let x = r() * w, y = r() * h, a = 1.2 + r() * 0.7; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 22; k++) { a += (r() - 0.5) * 0.7; c.lineTo(x += Math.cos(a) * 6, y += Math.sin(a) * 6); } c.stroke(); }
 };
 // squared granite blocks with dark joints. Tile = 3.2 m.
 const drawStone = (c, w, h) => {
@@ -60,9 +46,9 @@ const drawStone = (c, w, h) => {
   for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
     const bw = w / 4, x = i * bw + (j % 2) * bw / 2, v = 140 + r() * 62 | 0;
     c.fillStyle = `rgb(${v},${v - 4},${v - 14})`; c.fillRect(x + 2, j * bh + 2, bw - 4, bh - 4);
-    for (let k = 0; k < 16; k++) { const q = r() < 0.5 ? 40 : 230; c.fillStyle = `rgba(${q},${q},${q - 8},0.12)`; c.fillRect(x + r() * bw, j * bh + r() * bh, 2 + r() * 7, 2 + r() * 4); }
+    for (let k = 0; k < 16; k++) { const q = r() < 0.5 ? 40 : 230; c.fillStyle = `rgba(${q},${q},${q - 8},0.07)`; c.fillRect(x + r() * bw, j * bh + r() * bh, 1 + r() * 3, 1 + r() * 3); }
   }
-  for (let i = 0; i < 34; i++) { const x = r() * w, y = r() * h, l = 40 + r() * 160, g = c.createLinearGradient(0, y, 0, y + l); g.addColorStop(0, 'rgba(26,34,28,0.4)'); g.addColorStop(1, 'rgba(26,34,28,0)'); c.fillStyle = g; c.fillRect(x, y, 3 + r() * 9, l); }
+  for (let i = 0; i < 34; i++) { const x = r() * w, y = r() * h, l = 40 + r() * 160, g = c.createLinearGradient(0, y, 0, y + l); g.addColorStop(0, 'rgba(26,34,28,0)'); g.addColorStop(0.25, 'rgba(26,34,28,0.07)'); g.addColorStop(1, 'rgba(26,34,28,0)'); c.fillStyle = g; const sw = 14 + r() * 40; for (let k = 0; k < 4; k++) c.fillRect(x + k * sw * 0.12, y, sw * (1 - k * 0.24), l); }
 };
 // worn setts, wet: dark joints, pale crowns. Tile = 2 m.
 const drawSetts = (c, w, h) => {
@@ -81,6 +67,34 @@ const drawRadial = (c, w) => {
   c.fillStyle = g; c.fillRect(0, 0, w, w);
 };
 
+// outline of a sheet of paper with ragged edges and sometimes a missing corner
+function torn(c, x, y, w, h, r, k = 0.05) {
+  const p = [], n = 9, m = Math.min(w, h) * k * 0.35, cut = r() < 0.7 ? Math.floor(r() * 4) : -1, q = Math.min(w, h) * k * 2.4;
+  const cs = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+  for (let e = 0; e < 4; e++) { const [a, b] = [cs[e], cs[(e + 1) % 4]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let i = 0; i < n; i++) { let u = i / n; if (e === cut) u = Math.max(u, q / L); if ((e + 1) % 4 === cut) u = Math.min(u, 1 - q / L); p.push([a[0] + (b[0] - a[0]) * u + (r() - 0.5) * m, a[1] + (b[1] - a[1]) * u + (r() - 0.5) * m]); } }
+  c.beginPath(); p.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](a, b)); c.closePath();
+}
+// one printed bill in two or three inks on cheap paper
+function sheet(c, x, y, w, h, kind, r) {
+  const F = '"WingKeeSign",sans-serif', T = (s, u, v, px, col) => { c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${px}px ${F}`; c.fillText(s, x + w * u, y + h * v); };
+  const box = (u, v, a, b, col) => { c.fillStyle = col; c.fillRect(x + w * u, y + h * v, w * a, h * b); };
+  c.save(); torn(c, x, y, w, h, r, 0.05); c.clip();
+  if (kind % 4 === 0) { // tea: a caddy on a sunburst
+    box(0, 0, 1, 1, '#c9b48a'); c.fillStyle = '#b06a3c'; for (let i = 0; i < 16; i += 2) { const a = i * Math.PI / 8; c.beginPath(); c.moveTo(x + w / 2, y + h * 0.45); c.lineTo(x + w / 2 + Math.cos(a) * h, y + h * 0.45 + Math.sin(a) * h); c.lineTo(x + w / 2 + Math.cos(a + 0.39) * h, y + h * 0.45 + Math.sin(a + 0.39) * h); c.fill(); }
+    box(0.3, 0.27, 0.4, 0.38, '#2c4f47'); box(0.34, 0.21, 0.32, 0.06, '#234039'); box(0.36, 0.34, 0.28, 0.24, '#e6d6a8'); T('茶', 0.5, 0.465, h * 0.17, '#7e2a1c'); box(0, 0.76, 1, 0.24, '#7e2a1c'); T('香茶', 0.5, 0.885, h * 0.15, '#ecdcae');
+  } else if (kind % 4 === 1) { // steamer line
+    box(0, 0, 1, 1, '#d2c6a6'); box(0.07, 0.05, 0.86, 0.63, '#49767a'); c.fillStyle = '#e3cf96'; c.beginPath(); c.arc(x + w * 0.7, y + h * 0.22, w * 0.11, 0, 7); c.fill(); box(0.07, 0.52, 0.86, 0.16, '#24474f');
+    c.fillStyle = '#2a2622'; c.beginPath(); c.moveTo(x + w * 0.14, y + h * 0.44); c.lineTo(x + w * 0.88, y + h * 0.42); c.lineTo(x + w * 0.78, y + h * 0.55); c.lineTo(x + w * 0.2, y + h * 0.55); c.fill(); box(0.3, 0.36, 0.42, 0.075, '#e6dcc0'); box(0.42, 0.24, 0.07, 0.13, '#9a3826'); box(0.56, 0.24, 0.07, 0.13, '#9a3826'); T('海晶輪', 0.5, 0.8, h * 0.13, '#7e2a1c'); box(0.2, 0.91, 0.6, 0.02, '#5a5444');
+  } else if (kind % 4 === 2) { // notice in columns
+    box(0, 0, 1, 1, '#cdbf9c'); c.strokeStyle = '#7e2a1c'; c.lineWidth = Math.max(1.5, w * 0.025); c.strokeRect(x + w * 0.07, y + h * 0.05, w * 0.86, h * 0.9); [...'大平賣'].forEach((q, i) => T(q, 0.74, 0.2 + i * 0.25, h * 0.19, '#7e2a1c'));
+    const NOTE = [...'新記菜油香茶米酒大場各國貨票五地日日平安']; for (let k = 0; k < 3; k++) for (let i = 0; i < 8 - k; i++) T(NOTE[(k * 8 + i) % NOTE.length], 0.5 - k * 0.15, 0.17 + i * 0.094, h * 0.07, 'rgba(46,38,30,0.85)');
+  } else { // rice wine
+    box(0, 0, 1, 1, '#a8482e'); box(0.06, 0.04, 0.88, 0.92, '#d9c48e'); box(0.1, 0.07, 0.8, 0.6, '#8f3a26'); c.fillStyle = '#e9dcae'; c.beginPath(); c.ellipse(x + w * 0.5, y + h * 0.47, w * 0.17, h * 0.17, 0, 0, 7); c.fill(); box(0.44, 0.17, 0.12, 0.16, '#e9dcae'); box(0.42, 0.14, 0.16, 0.05, '#2c4f47'); T('酒', 0.5, 0.48, h * 0.14, '#2a2622'); T('珠記米酒', 0.5, 0.82, w * 0.19, '#7e2a1c');
+  }
+  for (let k = 0; k < 10; k++) blot(c, x + r() * w, y + r() * h, w * (0.1 + r() * 0.3), '70,62,46', 0.28); c.strokeStyle = 'rgba(255,250,230,0.18)'; c.lineWidth = 1; for (let k = 1; k < 3; k++) { c.beginPath(); c.moveTo(x, y + h * k / 3 + r() * 6); c.lineTo(x + w, y + h * k / 3 + r() * 6); c.stroke(); }
+  c.restore();
+}
+
 // ---------- pictures for the atlas ----------
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 export const PICS = {
@@ -97,15 +111,35 @@ export const PICS = {
     c.strokeStyle = '#1c120a'; c.lineWidth = 2; c.beginPath(); c.moveTo(w * 0.56, 0); c.lineTo(w * 0.56, h * 0.1); c.stroke();
     blot(c, w * 0.56, h * 0.13, w * 0.42, '255,240,200', 0.95); blot(c, w * 0.56, h * 0.13, 12, '255,255,245', 1);
   },
+  // a place where the plaster has come off: a ragged break, grey undercoat, a few dim bricks in the middle, chips round it
+  patch: (i) => (c, w, h) => {
+    const r = rng32(500 + i), wob = Array.from({ length: 4 }, () => [r() * 6.3, 0.03 + r() * 0.08]), jag = Array.from({ length: 90 }, () => (r() - 0.5) * 0.13);
+    const ring = (X, Y, A, B, k, o = 0) => { c.beginPath(); for (let n = 0; n < 90; n++) { const a = n / 90 * Math.PI * 2, m = k * (0.76 + jag[(n + o) % 90] + wob.reduce((q, [f, v], j) => q + v * Math.sin(a * (j + 2) + f), 0)); c[n ? 'lineTo' : 'moveTo'](X + Math.cos(a) * A * m, Y + Math.sin(a) * B * m); } c.closePath(); };
+    const X = w * 0.47, Y = h * 0.52, A = w * 0.42, B = h * 0.42;
+    ring(X, Y, A, B, 1); c.fillStyle = '#47423a'; c.fill(); ring(X + 1.5, Y + 2.5, A, B, 0.98); c.fillStyle = '#6f695e'; c.fill(); // the lip throws a thin shadow
+    for (let k = 0; k < 7; k++) { const a = r() * 6.3, q = 0.86 + r() * 0.2; ring(X + Math.cos(a) * A * q, Y + Math.sin(a) * B * q, 5 + r() * 9, 4 + r() * 7, 1, k * 13); c.fillStyle = k % 2 ? '#645e54' : '#575148'; c.fill(); }
+    c.save(); ring(X, Y, A, B, 0.94); c.clip(); for (let k = 0; k < 50; k++) blot(c, r() * w, r() * h, 6 + r() * 26, r() < 0.6 ? '44,40,34' : '136,128,112', 0.3);
+    c.save(); ring(X + 6, Y - 4, A, B, 0.68, 31); c.clip(); c.fillStyle = '#4c463d'; c.fillRect(0, 0, w, h); const bw = 58, bh = 19; for (let y = 0, n = i; y < h; y += bh, n++) for (let x = -(n % 2) * bw / 2; x < w; x += bw) { const v = 76 + r() * 24 | 0; c.fillStyle = `rgb(${v + 18},${v - 2},${v - 14})`; c.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3); } for (let k = 0; k < 30; k++) blot(c, r() * w, r() * h, 6 + r() * 22, '40,36,30', 0.35); c.restore(); c.restore();
+  },
+  // goods on lit shelves: jars, tins, bottles and wrapped boxes, each round or square with its own light side, shadow and label
   shelves: (tone) => (c, w, h) => {
-    const r = rng32(tone), g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#e8b878'); g.addColorStop(1, '#7a5430'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    const rows = 5, sh = h / rows, cols = ['#7a3b28', '#2f5a48', '#d8c8a0', '#3a4a6a', '#b58a3a', '#efe4c8', '#5a4030'];
+    const r = rng32(tone), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a87a44'); g.addColorStop(1, '#4a3019'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const rows = 4, sh = h / rows, INK = ['#6e3022', '#2a4c40', '#b9a271', '#37455c', '#8e6a2e', '#5a3f2c', '#7b7d6a'];
+    const solid = (x, y, bw, bh, col, round) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, bw, bh, round); c.fill(); const s = c.createLinearGradient(x, 0, x + bw, 0); s.addColorStop(0, 'rgba(255,220,160,0.12)'); s.addColorStop(0.35, 'rgba(255,220,160,0.03)'); s.addColorStop(1, 'rgba(12,8,4,0.5)'); c.fillStyle = s; c.beginPath(); c.roundRect(x, y, bw, bh, round); c.fill(); };
     for (let k = 0; k < rows; k++) {
-      const y = (k + 1) * sh - 6;
-      for (let x = 4; x < w - 8;) { const bw = 8 + r() * 20, bh = sh * (0.4 + r() * 0.45); c.fillStyle = cols[r() * 7 | 0]; c.fillRect(x, y - bh, bw, bh); c.fillStyle = 'rgba(255,244,214,0.45)'; c.fillRect(x + 2, y - bh * 0.7, bw - 4, bh * 0.25); x += bw + 2 + r() * 4; }
-      c.fillStyle = '#3a2616'; c.fillRect(0, y, w, 6); c.fillStyle = 'rgba(20,10,4,0.35)'; c.fillRect(0, y + 6, w, 10);
+      const y = (k + 1) * sh - 5, s = c.createLinearGradient(0, y - sh, 0, y); s.addColorStop(0, 'rgba(16,9,4,0.6)'); s.addColorStop(0.35, 'rgba(16,9,4,0.08)'); s.addColorStop(1, 'rgba(16,9,4,0.3)'); c.fillStyle = s; c.fillRect(0, y - sh, w, sh);
+      for (let x = 3; x < w - 9;) {
+        const kind = r(), n = 1 + (r() * 3 | 0), col = INK[r() * 7 | 0], bh = sh * (0.42 + r() * 0.34), bw = kind < 0.3 ? 9 + r() * 4 : kind < 0.65 ? 13 + r() * 8 : 16 + r() * 14;
+        for (let q = 0; q < n && x < w - bw; q++, x += bw + 1.5) {
+          if (kind < 0.3) { solid(x, y - bh * 0.68, bw, bh * 0.68, ['#26402e', '#5a3416', '#3c4a48'][n - 1], 2); solid(x + bw * 0.33, y - bh, bw * 0.34, bh * 0.36, '#2a2a20', 1); c.fillStyle = 'rgba(190,170,120,0.65)'; c.fillRect(x + 1, y - bh * 0.45, bw - 2, bh * 0.24); }
+          else if (kind < 0.65) { solid(x, y - bh * 0.8, bw, bh * 0.8, n > 1 ? col : '#6e5c3c', 3); solid(x + 1, y - bh * 0.9, bw - 2, bh * 0.13, '#6b2a1c', 1.5); c.fillStyle = 'rgba(196,176,128,0.5)'; c.beginPath(); c.ellipse(x + bw / 2, y - bh * 0.4, bw * 0.27, bh * 0.15, 0, 0, 7); c.fill(); }
+          else { solid(x, y - bh, bw, bh, col, 0.5); c.strokeStyle = 'rgba(226,206,150,0.45)'; c.lineWidth = 1; c.strokeRect(x + 3, y - bh + 4, bw - 6, bh - 8); }
+        }
+        x += 2 + r() * 7;
+      }
+      c.fillStyle = '#2b1b0e'; c.fillRect(0, y, w, 5); c.fillStyle = 'rgba(255,214,150,0.25)'; c.fillRect(0, y, w, 1);
     }
+    const v = c.createRadialGradient(w / 2, h * 0.3, w * 0.2, w / 2, h * 0.45, w * 0.85); v.addColorStop(0, 'rgba(255,190,110,0.08)'); v.addColorStop(1, 'rgba(10,6,3,0.55)'); c.fillStyle = v; c.fillRect(0, 0, w, h);
   },
   drawers: (c, w, h) => {
     c.fillStyle = '#5a3a20'; c.fillRect(0, 0, w, h);
@@ -117,14 +151,17 @@ export const PICS = {
     c.fillStyle = '#2a1c12'; c.fillRect(0, 0, w, h);
     for (let j = 0; j < 4; j++) { for (let x = 4; x < w - 10;) { const bw = 12 + r() * 12; c.fillStyle = cols[r() * 8 | 0]; c.fillRect(x, j * h / 4 + 12, bw, h / 4 - 18); c.fillStyle = 'rgba(255,240,210,0.25)'; c.fillRect(x + 2, j * h / 4 + 12, 3, h / 4 - 18); x += bw + 2; } c.fillStyle = '#6a4a2a'; c.fillRect(0, (j + 1) * h / 4 - 6, w, 6); }
   },
-  poster: (i) => (c, w, h) => {
-    const [bg, fg, ink] = [['#c8a878', '#7e1d18', '#2a2018'], ['#4e6a68', '#e8dcc0', '#1a2426'], ['#d8ccb0', '#2c5a4a', '#5a2018'], ['#a85838', '#f0dcb0', '#2a1408']][i % 4];
-    c.fillStyle = bg; c.fillRect(0, 0, w, h);
-    c.fillStyle = ink; c.beginPath(); c.arc(w * 0.5, h * 0.36, w * 0.17, 0, 7); c.fill(); c.beginPath(); c.moveTo(w * 0.18, h * 0.78); c.quadraticCurveTo(w * 0.5, h * 0.34, w * 0.82, h * 0.78); c.fill();
-    c.fillStyle = fg; c.fillRect(0, h * 0.78, w, h * 0.22); c.fillStyle = bg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${h * 0.12}px "WingKeeSign",sans-serif`; c.fillText(['大平賣', '香油', '茶樓', '米酒'][i % 4], w / 2, h * 0.9);
-    c.fillStyle = fg; c.fillRect(w * 0.1, h * 0.06, w * 0.8, h * 0.05);
-    const r = rng32(60 + i); for (let k = 0; k < 12; k++) blot(c, r() * w, r() * h, 10 + r() * 30, '40,36,28', 0.35);
-    c.fillStyle = '#6b6558'; c.beginPath(); c.moveTo(w, 0); c.lineTo(w * 0.72, 0); c.lineTo(w, h * 0.16); c.fill(); // torn corner
+  poster: (i) => (c, w, h) => { sheet(c, 3, 3, w - 6, h - 6, i % 4, rng32(60 + i)); },
+  // years of bills, one over the other, corners gone
+  scraps: (i) => (c, w, h) => {
+    const r = rng32(300 + i * 7);
+    for (let k = 0; k < 9; k++) {
+      const pw = w * (0.24 + r() * 0.12), ph = pw * (1.2 + r() * 0.35), x = 6 + r() * (w - pw - 12), y = 6 + r() * (h - ph - 12);
+      c.save(); c.translate(x + pw / 2, y + ph / 2); c.rotate((r() - 0.5) * 0.12); c.translate(-pw / 2, -ph / 2);
+      if (k < 5) { torn(c, 0, 0, pw, ph, r, 0.16); c.fillStyle = ['#a89f88', '#8f8874', '#b5ab90', '#9a8468'][k % 4]; c.fill(); c.save(); c.clip(); c.fillStyle = 'rgba(50,44,36,0.4)'; for (let q = 0; q < 9; q++) c.fillRect(pw * 0.12, ph * (0.1 + q * 0.09), pw * (0.3 + r() * 0.45), 2.4); c.restore(); }
+      else { torn(c, 0, 0, pw, ph, r, 0.07); c.save(); c.clip(); sheet(c, 0, 0, pw, ph, k + i, r); c.restore(); }
+      c.restore();
+    }
   },
   price: (c, w, h) => {
     c.fillStyle = '#efe6cc'; c.fillRect(0, 0, w, h); c.fillStyle = '#8c2018'; c.font = `700 ${h * 0.12}px "WingKeeSign",sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
@@ -132,36 +169,36 @@ export const PICS = {
   },
   // looking down a long lit tunnel: ribs closing on a point, two rows of lamps, the wet road between them
   tunnel: (c, w, h) => {
-    c.fillStyle = '#0a0d0e'; c.fillRect(0, 0, w, h);
-    const vx = w * 0.46, vy = h * 0.66;
-    for (let i = 0; i < 26; i++) {
-      const s = 1 / (1 + i * 0.34), v = 16 + 34 * (1 - s) | 0;
-      const x0 = vx - vx * s, x1 = vx + (w - vx) * s, y0 = vy - vy * s, y1 = vy + (h - vy) * s;
-      c.fillStyle = `rgb(${v + 10},${v + 7},${v})`; c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, y0 + (y1 - y0) * 0.35); c.quadraticCurveTo(x0, y0, (x0 + x1) / 2, y0); c.quadraticCurveTo(x1, y0, x1, y0 + (y1 - y0) * 0.35); c.lineTo(x1, y1); c.fill();
-      c.strokeStyle = `rgba(6,8,8,${0.8 * s + 0.1})`; c.lineWidth = Math.max(1, 14 * s); c.stroke();
+    const vx = w * 0.46, vy = h * 0.66, S = (d) => 1 / (1 + d), arch = (s) => { const x0 = vx - vx * s, x1 = vx + (w - vx) * s, y0 = vy - vy * s, y1 = vy + (h - vy) * s, m = y0 + (y1 - y0) * 0.42; c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, m); c.bezierCurveTo(x0, y0, x0 + (x1 - x0) * 0.2, y0, (x0 + x1) / 2, y0); c.bezierCurveTo(x1 - (x1 - x0) * 0.2, y0, x1, y0, x1, m); c.lineTo(x1, y1); c.closePath(); };
+    c.fillStyle = '#0a0c0c'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { // the lining, ring by ring: brighter under each pair of lamps, darker between, warmer into the distance
+      const d = i * 0.13, s = S(d), near = 0.5 + 0.5 * Math.cos((d / 0.9) * 2 * Math.PI), far = Math.min(1, d / 7), v = 16 + 20 * near + 58 * far; arch(s); c.fillStyle = `rgb(${v * 1.12 | 0},${v * 0.92 | 0},${v * 0.66 | 0})`; c.fill();
+      if (i % 7 === 0 && i < 50) { c.strokeStyle = `rgba(4,5,5,${0.6 * s + 0.12})`; c.lineWidth = Math.max(0.8, 7 * s); c.stroke(); }
     }
-    blot(c, vx, vy, w * 0.1, '220,170,100', 0.55);
-    c.fillStyle = '#14181a'; c.beginPath(); c.moveTo(0, h); c.lineTo(vx - 6, vy + 4); c.lineTo(vx + 6, vy + 4); c.lineTo(w, h); c.fill();
-    c.fillStyle = 'rgba(190,190,176,0.5)'; for (let i = 1; i < 12; i++) { const s = 1 / (1 + i * 0.5), s2 = 1 / (1.25 + i * 0.5); c.beginPath(); c.moveTo(vx - 5 * s, vy + (h - vy) * s); c.lineTo(vx + 5 * s, vy + (h - vy) * s); c.lineTo(vx + 5 * s2, vy + (h - vy) * s2); c.lineTo(vx - 5 * s2, vy + (h - vy) * s2); c.fill(); }
-    for (let i = 1; i < 16; i++) { const s = 1 / (1 + i * 0.6); for (const e of [-1, 1]) { const x = vx + e * w * 0.2 * s, y = vy - vy * 0.92 * s; blot(c, x, y, 46 * s + 4, '255,196,110', 0.9); c.fillStyle = '#fff0cc'; c.fillRect(x - 9 * s, y - 2 * s, 18 * s, 4 * s + 1); blot(c, x, vy + (h - vy) * s * 0.9, 34 * s + 3, '255,180,90', 0.35); } }
-    for (const [x, col] of [[-0.05, '255,60,40'], [-0.035, '255,60,40'], [0.07, '255,250,220'], [0.09, '255,250,220']]) blot(c, vx + w * x, vy + 10, 9, col, 1);
+    const road = c.createLinearGradient(0, vy, 0, h); road.addColorStop(0, '#6a5a40'); road.addColorStop(0.18, '#2c2a24'); road.addColorStop(1, '#12171a'); c.fillStyle = road; c.beginPath(); c.moveTo(w * 0.02, h); c.lineTo(vx - 3, vy + 1); c.lineTo(vx + 3, vy + 1); c.lineTo(w * 0.98, h); c.fill();
+    c.fillStyle = 'rgba(190,186,166,0.55)'; for (let i = 1; i < 12; i++) { const a = S(i * 0.5), b = S(i * 0.5 + 0.22); c.beginPath(); c.moveTo(vx - 5 * a, vy + (h - vy) * a); c.lineTo(vx + 5 * a, vy + (h - vy) * a); c.lineTo(vx + 5 * b, vy + (h - vy) * b); c.lineTo(vx - 5 * b, vy + (h - vy) * b); c.fill(); }
+    for (let i = 1; i < 9; i++) { const s = S(i * 0.9), s2 = S(i * 0.9 + 0.16); for (const e of [-1, 1]) { // long lamps on the vault and their shine on the road
+      const p = (q) => [vx + e * w * 0.17 * q, vy - vy * 0.86 * q], [ax, ay] = p(s), [bx, by] = p(s2); blot(c, (ax + bx) / 2, (ay + by) / 2, 30 * s + 2, '255,196,112', 0.4); c.strokeStyle = '#ffe2ae'; c.lineWidth = Math.max(1, 7 * s); c.lineCap = 'round'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+      const y0 = vy + (h - vy) * s * 0.55, y1 = vy + (h - vy) * s, g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(255,184,96,0)'); g.addColorStop(0.5, 'rgba(255,184,96,0.24)'); g.addColorStop(1, 'rgba(255,184,96,0)'); c.fillStyle = g; c.fillRect(vx + e * w * 0.15 * s - 9 * s, y0, 18 * s, y1 - y0); } }
+    blot(c, vx, vy, w * 0.09, '226,176,104', 0.5); for (const [x, col] of [[-0.03, '255,70,46'], [-0.017, '255,70,46'], [0.035, '255,246,214'], [0.05, '255,246,214']]) { blot(c, vx + w * x, vy + 7, 5, col, 1); }
   },
-  // the street carrying on past the arch: two house fronts closing on a point, signs and lamps in the wet haze
+  // the street carrying on past the arch: house fronts closing on a point and sinking into wet haze, small lamps, wet road
   street: (c, w, h) => {
     const vx = w * 0.55, vy = h * 0.66, r = rng32(77), g = c.createLinearGradient(0, 0, 0, vy);
-    g.addColorStop(0, '#131d23'); g.addColorStop(1, '#46544f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    for (const e of [-1, 1]) for (let i = 9; i >= 0; i--) {
-      const s0 = 1 / (1 + i * 0.42), s1 = 1 / (1.42 + i * 0.42), W2 = e < 0 ? vx : w - vx, x0 = vx + e * W2 * s0, x1 = vx + e * W2 * s1, hh = 0.8 + r() * 0.5, d = Math.min(1, i / 9);
-      const v = (a, b) => a + (b - a) * d | 0;
-      c.fillStyle = `rgb(${v(26, 62)},${v(27, 74)},${v(26, 74)})`; c.beginPath(); c.moveTo(x0, vy + (h - vy) * s0 * 0.86); c.lineTo(x0, vy - vy * hh * s0); c.lineTo(x1, vy - vy * hh * s1); c.lineTo(x1, vy + (h - vy) * s1 * 0.86); c.fill();
-      const q = (u, k) => [x0 + (x1 - x0) * u, vy - vy * k * (s0 + (s1 - s0) * u)];
-      for (let f = 0; f < 5; f++) for (let k = 0; k < 3; k++) if (r() < 0.5) { const [ax, ay] = q(0.12 + k * 0.3, 0.22 + f * 0.13), [bx, by] = q(0.3 + k * 0.3, 0.29 + f * 0.13); c.fillStyle = r() < 0.7 ? 'rgba(232,196,130,0.75)' : 'rgba(150,190,196,0.5)'; c.fillRect(Math.min(ax, bx), by, Math.abs(bx - ax), Math.max(1, ay - by)); }
-      const [gx, gy] = q(0.5, 0.02); blot(c, gx, gy, 70 * s0, '255,180,100', 0.7);
-      if (i % 2) { const [nx, ny] = q(0.4, 0.42); const col = ['255,90,70', '90,240,190', '250,205,110'][i % 3]; c.fillStyle = `rgb(${col})`; c.fillRect(nx - 8 * s0, ny - 40 * s0, 16 * s0, 80 * s0); blot(c, nx, ny, 80 * s0, col, 0.4); }
+    g.addColorStop(0, '#0f181e'); g.addColorStop(1, '#3a4542'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (const e of [-1, 1]) for (let i = 11; i >= 0; i--) {
+      const s0 = 1 / (1 + i * 0.36), s1 = 1 / (1.36 + i * 0.36), W2 = e < 0 ? vx : w - vx, x0 = vx + e * W2 * s0, x1 = vx + e * W2 * s1, hh = 1.0 + r() * 0.55, d = Math.min(1, i / 10), v = (a, b) => a + (b - a) * d | 0;
+      const f = c.createLinearGradient(0, vy - vy * s0, 0, vy + 10); f.addColorStop(0, `rgb(${v(12, 44)},${v(16, 54)},${v(18, 56)})`); f.addColorStop(0.75, `rgb(${v(20, 58)},${v(22, 64)},${v(22, 62)})`); f.addColorStop(1, `rgb(${v(58, 84)},${v(44, 76)},${v(28, 60)})`);
+      c.fillStyle = f; c.beginPath(); c.moveTo(x0, vy + (h - vy) * s0 * 0.8); c.lineTo(x0, vy - vy * hh * s0); c.lineTo(x1, vy - vy * hh * s1); c.lineTo(x1, vy + (h - vy) * s1 * 0.8); c.fill();
+      const q = (u, k) => { const s = 1 / (1 + (i + u) * 0.36); return [vx + e * W2 * s, vy - vy * k * s]; }, quad = (u0, u1, k0, k1, col) => { const a = q(u0, k0), b = q(u1, k0), m = q(u1, k1), n = q(u0, k1); c.fillStyle = col; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.lineTo(...m); c.lineTo(...n); c.fill(); };
+      for (let y = 0; y < 5; y++) for (let k = 0; k < 4; k++) { const lit = r(); quad(0.1 + k * 0.22, 0.24 + k * 0.22, 0.24 + y * 0.17, 0.34 + y * 0.17, lit < 0.3 ? `rgba(222,178,106,${0.7 - 0.4 * d})` : lit < 0.38 ? `rgba(130,168,170,${0.45 - 0.2 * d})` : 'rgba(6,10,12,0.4)'); }
+      for (let k = 0; k < 4; k++) { const u = r(); quad(0.05 + k * 0.23, 0.24 + k * 0.23, -0.13, 0.1, u < 0.55 ? `rgba(${200 + u * 60 | 0},150,84,${0.5 - 0.25 * d})` : u < 0.7 ? 'rgba(110,150,140,0.3)' : 'rgba(10,12,12,0.5)'); if (u < 0.55) quad(0.07 + k * 0.23, 0.22 + k * 0.23, -0.13, -0.04, 'rgba(30,20,12,0.5)'); } quad(0.04, 0.96, 0.11, 0.15, 'rgba(14,14,12,0.8)');
+      if (i % 3 === 1) { const [nx, ny] = q(0.4, 0.4), col = ['255,96,70', '92,214,176', '240,190,96'][(i / 3 | 0) % 3]; c.fillStyle = `rgba(${col},0.85)`; c.fillRect(nx - e * 9 * s0 - 3 * s0, ny - 26 * s0, 7 * s0, 56 * s0); blot(c, nx - e * 6 * s0, ny, 46 * s0, col, 0.22); }
     }
-    c.fillStyle = '#161c1f'; c.beginPath(); c.moveTo(-w, h); c.lineTo(vx - 5, vy + 3); c.lineTo(vx + 5, vy + 3); c.lineTo(w * 2, h); c.fill();
-    for (let i = 1; i < 12; i++) { const s = 1 / (1 + i * 0.55); for (const e of [-1, 1]) { blot(c, vx + e * w * 0.3 * s, vy - vy * 0.62 * s, 30 * s + 3, '255,206,130', 0.95); blot(c, vx + e * w * 0.3 * s, vy + (h - vy) * 0.7 * s, 44 * s + 3, '255,180,100', 0.3); } }
-    blot(c, vx, vy, w * 0.14, '190,170,130', 0.5);
+    const road = c.createLinearGradient(0, vy, 0, h); road.addColorStop(0, '#59594e'); road.addColorStop(0.25, '#23292a'); road.addColorStop(1, '#11171a'); c.fillStyle = road; c.beginPath(); c.moveTo(-w * 0.5, h); c.lineTo(vx - 4, vy + 2); c.lineTo(vx + 4, vy + 2); c.lineTo(w * 1.5, h); c.fill();
+    for (let i = 1; i < 7; i++) { const s = 1 / (1 + i * 0.75); for (const e of [-1, 1]) { const x = vx + e * w * 0.27 * s, y = vy - vy * 0.6 * s; c.strokeStyle = 'rgba(10,12,12,0.8)'; c.lineWidth = Math.max(1, 4 * s); c.beginPath(); c.moveTo(x, y); c.lineTo(x, vy + (h - vy) * s * 0.5); c.stroke(); blot(c, x, y, 26 * s + 2, '255,214,146', 0.5); c.fillStyle = '#ffe9be'; c.beginPath(); c.arc(x, y, 4.5 * s + 0.8, 0, 7); c.fill();
+      const l = c.createLinearGradient(0, vy + (h - vy) * s * 0.5, 0, vy + (h - vy) * s * 0.95); l.addColorStop(0, 'rgba(255,190,110,0)'); l.addColorStop(0.5, 'rgba(255,190,110,0.3)'); l.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = l; c.fillRect(x - 5 * s, vy + (h - vy) * s * 0.5, 10 * s, (h - vy) * s * 0.45); } }
+    blot(c, vx, vy - 6, w * 0.2, '150,142,116', 0.5);
   },
   stripes: (c, w, h) => { c.fillStyle = '#e8e4d8'; c.fillRect(0, 0, w, h); for (let i = -2; i < 8; i++) { c.fillStyle = i % 2 ? '#9a2f28' : '#2f5a78'; c.beginPath(); c.moveTo(0, i * h / 6); c.lineTo(w, i * h / 6 - h / 6); c.lineTo(w, i * h / 6 - h / 6 + h / 13); c.lineTo(0, i * h / 6 + h / 13); c.fill(); } },
   chevron: (c, w, h) => { c.fillStyle = '#d8d0b8'; c.fillRect(0, 0, w, h); c.fillStyle = '#8c2a20'; for (let i = -1; i < 9; i += 2) { c.beginPath(); c.moveTo(i * w / 8, h); c.lineTo((i + 1) * w / 8, h); c.lineTo((i + 2) * w / 8, 0); c.lineTo((i + 1) * w / 8, 0); c.fill(); } },
@@ -183,6 +220,18 @@ const latinText = (text, fg, bg) => (c, w, h) => {
   c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${Math.min(h * 0.62, w * 0.86 / (text.length * 0.66))}px "WingKeeSign",Arial,sans-serif`; c.fillText(text, w / 2, h * 0.53);
 };
 
+// value noise on the ground plane or a wall
+export const NOISE = `float vh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vh(i), vh(i + vec2(1.0, 0.0)), f.x), mix(vh(i + vec2(0.0, 1.0)), vh(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+
+// what years of rain do to a wall: slow changes of tone, runs under the eaves, damp and green at the foot. Needs vWp and NOISE.
+export const WEATHER_WALL = `{ vec2 q = vec2(vWp.x + vWp.z, vWp.y); float big = vn(q * vec2(0.55, 0.4) + 3.0), mid = vn(q * vec2(2.1, 1.3)), fine = vn(q * 9.0);
+  float foot = 1.0 - smoothstep(0.0, 0.55 + 1.3 * big, vWp.y - 0.12 + 0.3 * (mid - 0.5) + 0.14 * (fine - 0.5));
+  float lo = vn(vec2(q.x * 2.9, q.y * 0.16)), hi = vn(vec2(q.x * 13.0 + 5.0, q.y * 0.35)), run = smoothstep(0.45, 0.85, lo * 0.65 + hi * 0.35) * (0.5 + 0.5 * mid);
+  float up = abs(normalize(cross(dFdx(vWp), dFdy(vWp))).y); run *= 1.0 - smoothstep(0.3, 0.7, up); // nothing runs along a ceiling
+  diffuseColor.rgb *= 0.72 + 0.46 * big + 0.12 * (mid - 0.5) + 0.06 * (fine - 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.41, 0.36), run * 0.85);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.25, 0.3, 0.23), foot * (0.75 + 0.25 * fine)); }`;
+
 // ---------- the kit ----------
 export function makeKit(THREE, seed) {
   const rnd = rng32(seed);
@@ -199,6 +248,21 @@ export function makeKit(THREE, seed) {
     m.customProgramCacheKey = () => 'lanes.lit';
     return m;
   };
+  // weather from the world position: walls get damp and green at the foot, runs under the eaves and slow changes of tone;
+  // ground gets standing water, dark and smooth, with soft edges
+  const weathered = (m, kind) => {
+    const inner = m.onBeforeCompile;
+    m.onBeforeCompile = (s) => {
+      inner(s);
+      s.vertexShader = s.vertexShader.replace('varying vec3 vLit;', 'varying vec3 vLit;\nvarying vec3 vWp;').replace('vLit = lit;', 'vLit = lit;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('varying vec3 vLit;', `varying vec3 vLit;\nvarying vec3 vWp;\n${NOISE}`).replace('#include <map_fragment>', '#include <map_fragment>\n' + (kind === 'wall' ? `
+${WEATHER_WALL}` : ''));
+      if (kind === 'ground') s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        { float w = smoothstep(0.56, 0.7, vn(vWp.xz * vec2(1.1, 0.8)) * 0.75 + vn(vWp.xz * 3.1) * 0.25); roughnessFactor = mix(roughnessFactor, 0.4, w); diffuseColor.rgb *= mix(1.0, 0.5, w); }`);
+    };
+    m.customProgramCacheKey = () => `lanes.lit.${kind}`;
+    return m;
+  };
   const std = (name, o) => withLit(new THREE.MeshStandardMaterial({ name, vertexColors: true, roughness: 0.85, metalness: 0, ...o }));
   const atlas = makeAtlas(THREE);
   const radial = canvasTex(THREE, 64, 64, drawRadial);
@@ -207,16 +271,15 @@ export function makeKit(THREE, seed) {
     metal: std('metal', { roughness: 0.38, metalness: 0.35 }),
     cloth: std('cloth', { side: THREE.DoubleSide, roughness: 0.95 }),
     net: std('net', { side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false }),
-    plaster: std('plaster', { map: canvasTex(THREE, 512, 512, drawPlaster, true) }),
+    plaster: weathered(std('plaster', { map: canvasTex(THREE, 1024, 1024, drawPlaster, true) }), 'wall'),
     stone: std('stone', { map: canvasTex(THREE, 512, 512, drawStone, true), roughness: 0.75 }),
-    setts: std('setts', { map: canvasTex(THREE, 512, 512, drawSetts, true), roughness: 0.42, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    wet: std('wet', { roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    paint: std('paint', { map: atlas.tex, roughness: 0.7 }),
+    setts: weathered(std('setts', { map: canvasTex(THREE, 512, 512, drawSetts, true), roughness: 0.55, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'ground'),
+    paint: std('paint', { map: atlas.tex, roughness: 0.7, alphaTest: HEADLESS ? 0 : 0.5 }),
     screen: new THREE.MeshBasicMaterial({ name: 'screen', map: atlas.tex, vertexColors: true }),
     glow: new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true }),
     pool: new THREE.MeshBasicMaterial({ name: 'pool', map: radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, visible: !HEADLESS }),
   };
-  M.plaster.userData.tile = M.stone.userData.tile = 3.2; M.setts.userData.tile = 2;
+  M.plaster.userData.tile = 6.4; M.stone.userData.tile = 3.2; M.setts.userData.tile = 2;
 
   const T = {};
   for (const [k, g] of Object.entries({
@@ -247,11 +310,12 @@ export function makeKit(THREE, seed) {
   const yawNow = () => Math.atan2(base.elements[8], base.elements[10]);
 
   const K = {
+    poolGain: 0.42, // how much of a pool() shows: low where the ground is ours and carries the baked light itself
     THREE, M, rnd, C, uT, lights, colliders, locals, walkRects, lamps, atlas,
     // run fn in a frame whose origin is (x, y, z) and whose +z points along yaw ry
     frame(x, z, ry, fn, y = SW) { stack.push(base.clone()); base.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); fn(); base.copy(stack.pop()); },
     box(mat, c, x, y, z, sx, sy, sz, ry, rx, rz) { pose(x, y, z, sx, sy, sz, ry, rx, rz); emit(T.box, mat, c); },
-    plane(mat, c, x, y, z, w, h, ry, rx, uv) { pose(x, y, z, w, h, 1, ry, rx); emit(T.plane, mat, c, uv); },
+    plane(mat, c, x, y, z, w, h, ry, rx, uv, rz) { pose(x, y, z, w, h, 1, ry, rx, rz); emit(T.plane, mat, c, uv); },
     cyl(mat, c, x, y, z, r, h, rx, rz, kind = 'cyl') { pose(x, y, z, r * 2, h, r * 2, 0, rx, rz); emit(T[kind === 'cyl' && r < 0.08 ? 'pin' : kind], mat, c); },
     ball(mat, c, x, y, z, rx, ry = rx, rz = rx, yaw) { pose(x, y, z, rx * 2, ry * 2, rz * 2, yaw); const r = Math.max(rx, ry, rz); emit(T[r < 0.06 ? 'pea' : r < 0.2 ? 'bead' : 'ball'], mat, c); },
     ring(mat, c, x, y, z, r, ry, rx) { pose(x, y, z, r * 2, r * 2, r * 2, ry, rx); emit(T.ring, mat, c); },
@@ -282,10 +346,10 @@ export function makeKit(THREE, seed) {
       pose(x, y, z, w, h, 1, ry, rx); emit(g, mat, c);
     },
     // a picture from the atlas on a plane: lit = glows by itself
-    pic(id, draw, px, py, x, y, z, w, h, ry, { lit = true, tint = 0xffffff, dim = 1, flat = 0x8a7a5c } = {}) {
+    pic(id, draw, px, py, x, y, z, w, h, ry, { lit = true, tint = 0xffffff, dim = 1, flat = 0x8a7a5c, rz = 0 } = {}) {
       const uv = atlas.cell(id, px, py, draw);
       const c = C(HEADLESS ? flat : tint).multiplyScalar(dim);
-      K.plane(lit ? M.screen : M.paint, c, x, y, z, w, h, ry, 0, uv);
+      K.plane(lit ? M.screen : M.paint, c, x, y, z, w, h, ry, 0, uv, rz);
     },
     // board with lettering on one or both faces. kind: neon | box (light box) | paint
     sign(text, { x, y, z, w, h, ry = 0, kind = 'paint', fg = '#efe3c8', bg = '#233026', both = false, d = 0.08, vertical = h > w, case: cs = 0x15191a, light = 0.55 }) {
@@ -301,7 +365,7 @@ export function makeKit(THREE, seed) {
         const col = kind === 'neon' ? fg : bg;
         const lc = C(parseInt(col.slice(1), 16));
         for (const s2 of both ? [1, -1] : [1]) K.lamp(x + nx * 0.5 * s2, y, z + nz * 0.5 * s2, lc, light, 4.2);
-        K.streak(x + nx * 0.1, y, z + nz * 0.1, lc, Math.max(w, 0.35) * 0.8, kind === 'neon' ? 0.75 : 0.4);
+        K.streak(x + nx * 0.1, y, z + nz * 0.1, lc, Math.min(0.9, Math.max(w, 0.35) * 0.8), kind === 'neon' ? 0.6 : 0.3);
         K.halo(x + nx * 0.12, y, z + nz * 0.12, Math.max(w, h) * 1.5, lc, 0.12);
       }
     },
@@ -310,7 +374,7 @@ export function makeKit(THREE, seed) {
     // a light mirrored in the wet ground, drawn as a streak toward the viewer
     streak(x, y, z, c, w = 0.4, a = 0.6) { const p = world(x, y, z), k = (c?.isColor ? c : C(c)); streaks.push([p.x, p.y, p.z, w, k.r * a, k.g * a, k.b * a]); },
     // additive light pool lying on a surface: rx -PI/2 = on the ground
-    pool(x, y, z, w, h, c, a = 0.25, ry = 0, rx = -Math.PI / 2) { const k = (c?.isColor ? c.clone() : C(c)).multiplyScalar(a); K.plane(M.pool, k, x, y, z, w, h, ry, rx); },
+    pool(x, y, z, w, h, c, a = 0.25, ry = 0, rx = -Math.PI / 2) { const k = (c?.isColor ? c.clone() : C(c)).multiplyScalar(a * K.poolGain); K.plane(M.pool, k, x, y, z, w, h, ry, rx); },
     steam(x, y, z, n = 6, size = 0.5, rise = 1.6, c = 0xb8b0a0, a = 0.2) { const p = world(x, y, z), k = C(c); for (let i = 0; i < n; i++) puffs.push([p.x, p.y, p.z, i / n + rnd() * 0.08, size * (0.8 + rnd() * 0.5), rise * (0.8 + rnd() * 0.4), k.r, k.g, k.b, a]); },
     drip(x, y, z) { const p = world(x, y, z), g = world(x, 0, z).y; drips.push([p.x, p.y, p.z, p.y - g, rnd(), 1.1 + rnd() * 1.7]); },
     // a bare bulb with everything that belongs to it
@@ -327,6 +391,7 @@ export function makeKit(THREE, seed) {
     person(x, z, yaw, act, look = {}, extra = {}) { const p = world(x, 0, z); locals.push({ pos: [p.x, p.y, p.z], yaw: yawNow() + yaw, act, look, ...extra }); },
     walk(x0, x1, z0, z1, y = SW) { walkRects.push([x0, x1, z0, z1, y]); },
     flush(group, prefix) {
+      warmPeople(locals, lamps);
       for (const [mat, b] of buckets) {
         const g = new THREE.BufferGeometry(), n = b.p.length / 3, tile = mat.userData.tile;
         if (tile) for (let i = 0; i < n; i++) { // textured walls: uv from the world, so blocks run through
@@ -353,9 +418,24 @@ export function makeKit(THREE, seed) {
   return K;
 }
 
+// lamplight on each person at chest height, for locals.js (`warm`); cool: what comes from the sky and the far city
+export function warmPeople(people, lamps, k = 1, cool = [0.02, 0.027, 0.034]) {
+  for (const l of people) {
+    const pts = l.path?.length ? l.path.map(([x, z]) => [x, z]) : [[l.pos[0], l.pos[2]]], sum = [...cool], y = l.pos[1] + 1.25;
+    if (l.path?.length) for (let i = 0; i + 1 < l.path.length; i++) pts.push([(l.path[i][0] + l.path[i + 1][0]) / 2, (l.path[i][1] + l.path[i + 1][1]) / 2]);
+    for (const [px, pz] of pts) for (const [lx, ly, lz, r, g, b, R] of lamps) {
+      const d2 = (lx - px) ** 2 + (ly - y) ** 2 + (lz - pz) ** 2; if (d2 >= R * R) continue;
+      const f = 0.6 * k / pts.length * (1 - d2 / (R * R)) ** 2 * Math.min(1.5, 1 / (0.35 + 0.55 * d2));
+      sum[0] += r * f; sum[1] += g * f; sum[2] += b * f;
+    }
+    const top = Math.max(...sum), cap = top > 0.75 ? 0.75 / top : 1; // nobody burns out under a bulb
+    l.warm = sum.map((v) => +(v * cap).toFixed(3));
+  }
+}
+
 // Sum of the lamps at every vertex: soft falloff to zero at `range`, a wrap term so the far side is not black.
-function bake(b, lamps, twoSided) {
-  const n = b.p.length / 3, out = new Float32Array(n * 3), cells = new Map(), S = 6, key = (x, z) => (Math.floor(x / S) + 100) * 1000 + Math.floor(z / S) + 100;
+export function bake(b, lamps, twoSided, S = 6) { // S: cell size, at least the longest range
+  const n = b.p.length / 3, out = new Float32Array(n * 3), cells = new Map(), key = (x, z) => (Math.floor(x / S) + 100) * 1000 + Math.floor(z / S) + 100;
   for (const l of lamps) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const k = key(l[0] + dx * S, l[2] + dz * S); (cells.get(k) ?? cells.set(k, []).get(k)).push(l); }
   for (let i = 0; i < n; i++) {
     const x = b.p[i * 3], y = b.p[i * 3 + 1], z = b.p[i * 3 + 2];
@@ -414,7 +494,7 @@ function quads(THREE, rows, attrs) {
 }
 const fx = (THREE, name, uniforms, vertexShader, fragmentShader, blending = THREE.AdditiveBlending) =>
   new THREE.ShaderMaterial({ name, uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide });
-function streakMesh(THREE, rows) {
+export function streakMesh(THREE, rows) {
   const g = quads(THREE, rows, [['position', 3], ['wide', 1], ['tint', 3]]); if (!g) return null;
   const m = new THREE.Mesh(g, fx(THREE, 'streaks', {}, `
     attribute vec2 corner; attribute float wide; attribute vec3 tint; varying vec2 vC; varying vec3 vT; varying vec3 vP;
@@ -422,15 +502,16 @@ function streakMesh(THREE, rows) {
       const float G = 0.172; vec3 e = cameraPosition; vec2 d = position.xz - e.xz; float D = max(length(d), 0.3); vec2 u = d / D;
       float h = max(position.y - G, 0.2), k = max(e.y - G, 0.3);
       float a = D * k / (k + h * 1.9), b = D * k / (k + h * 0.45); // the mirror point, smeared along the line of sight
-      float s = mix(a, b, corner.y * 0.5 + 0.5);
+      float s = mix(a, b, corner.y * 0.5 + 0.5), graze = k / length(vec2(k, s));
       vec3 p = vec3(e.x + u.x * s, G, e.z + u.y * s) + vec3(-u.y, 0.0, u.x) * corner.x * wide * (0.35 + 0.65 * s / D);
-      vC = corner; vP = p; vT = tint * low * (1.0 - smoothstep(16.0, 34.0, D));
+      vC = corner; vP = p; vT = tint * low * smoothstep(1.8, 5.0, s) * (0.12 + 0.88 * pow(1.0 - graze, 1.3)) * (1.0 - smoothstep(24.0, 48.0, D));
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, `
     varying vec2 vC; varying vec3 vT; varying vec3 vP;
-    float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
-    void main() { float wet = 0.3 + 1.1 * smoothstep(0.35, 0.75, n(vP.xz * 1.7)); wet *= 0.6 + 0.6 * n(vP.xz * 11.0);
-      float a = pow(1.0 - vC.x * vC.x, 1.6) * smoothstep(-1.0, -0.2, vC.y) * (1.0 - smoothstep(0.3, 1.0, vC.y));
-      gl_FragColor = vec4(vT * a * wet, 1.0); ${OUT} }`));
+    ${NOISE}
+    void main() { float r = vn(vP.xz * 9.0) * 0.5 + vn(vP.xz * 23.0) * 0.5, x = vC.x + (r - 0.5) * 0.8;
+      float wet = smoothstep(0.08, 0.8, r) * (0.3 + 0.7 * smoothstep(0.25, 0.7, vn(vP.xz * 0.9 + 7.0)));
+      float a = exp(-5.0 * x * x) * (1.0 - smoothstep(0.75, 1.0, abs(vC.x))) * smoothstep(-1.0, -0.2, vC.y) * (1.0 - smoothstep(0.2, 1.0, vC.y));
+      vec3 c = vT * a * wet * 1.5; gl_FragColor = vec4(c / (1.0 + 0.45 * max(c.r, max(c.g, c.b))), 1.0); ${OUT} }`));
   m.name = 'streaks'; m.renderOrder = 3; return m;
 }
 function haloMesh(THREE, rows) {
