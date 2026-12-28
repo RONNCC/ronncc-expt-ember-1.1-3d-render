@@ -15,19 +15,19 @@
 //          headwear 'cap' | 'straw'. All optional.
 // Where the work is, so places can put the furniture under it (metres in front of pos, height above it; a child scales by h):
 //   choose: goods 0.5 in front, their height in `table`. lean: rail 0.42 in front, 1.05 high. cook: wok rim 0.93 high, 0.50 in front (stove top at 0.82). serve: hands reach 0.55 in front at 1.1 (counter <= 1.0).
-//   eat: the bowl is held up, table edge from 0.40 in front. play_board: the piece lands 0.50 in front. push_cart: the cart reaches 1.75 in front.
+//   draw: the paper lies on a table (`table` high), its near edge from 0.40, the pencil about 0.65 in front. eat: the bowl is held up, table edge from 0.40 in front. play_board: the piece lands 0.50 in front. push_cart: the cart reaches 1.75 in front.
 import { WALKING } from './walking.js';
 import { coarse } from '../walk-merge.js';
 import { PARTS, SIZE as Z, SINGLET, SINGLET_SKIN } from './locals-parts.js';
 
 export const ACTS = ['stand', 'talk', 'phone', 'smoke', 'sit', 'sit_talk', 'sit_read', 'eat', 'cook', 'serve', 'choose', 'sweep', 'fish', 'lean', 'crouch',
-  'mend', 'play_board', 'carry', 'push_cart', 'stroll', 'umbrella', 'taichi', 'wave'];
+  'mend', 'play_board', 'carry', 'push_cart', 'stroll', 'umbrella', 'taichi', 'wave', 'draw'];
 export const RAIL = [1.05, 0.42]; // height, distance in front, for 'lean'
 export const WOK = [0.93, 0.5];
 
 const EMBER = -2; // a colour far above white: the night floor below makes it glow
 const FAR = 70; // people further from the camera than this are not drawn
-const SEATED = new Set(['sit', 'sit_talk', 'sit_read', 'eat', 'mend', 'play_board']);
+const SEATED = new Set(['sit', 'sit_talk', 'sit_read', 'eat', 'mend', 'play_board', 'draw']);
 const WALKS = new Set(['carry', 'push_cart', 'stroll']);
 const COATS_M = [0x2c3d50, 0x3d4c55, 0x5b4838, 0x50523c, 0x6b6e6c, 0xa9a89c, 0x7690a0, 0x27484b, 0x8d8468];
 const COATS_F = [0x4d6f78, 0x7a5a63, 0x8f8a7a, 0x3f5d6e, 0x6d7f6a, 0xa59b8b, 0x5a4d68];
@@ -498,6 +498,16 @@ export function createLocals(THREE, list) {
       hand(1, false, mix(x0, x, a), mix(y0, y + 0.022 + lift, a) + 0.09 * sin(PI * a), mix(z0, z, a), mix(0.3, 0.25, a), mix(-0.1, -0.75, a), 1, mix(1, 0.75, a), mix(0.1, 0.1, a), mix(-0.3, -0.1, a), 0.03, mix(-0.09, -0.155, a), mix(0.02, 0.03, a));
       // chin in the other hand, elbow on the knee side
       if (p.r6 > 0.4) { pole(0, 0.5, -1, 0.1); hand(0, false, mx + 0.012, my - 0.052, mz - 0.012, -0.3, 0.9, -0.35, 0.55, 0.45, 0.2, 0.01, -0.11, 0.02); } else onThigh(0, 0.7);
+    },
+    draw() { // bent over a sheet on a table: short pencil strokes that wander, now and then the head comes up to look at it whole
+      if (p.stool) stool(); const u = fract(t / 13 + p.r2), up = pulse(u, 0.66, 0.74, 0.88, 0.97), a = t * 1.7 + p.r1 * 9, on = 1 - up;
+      seatedPose(0.2, 0.3); cpitch = mix(0.44, 0.28, up) + 0.01 * slow(0.5, 1); cyaw = 0.08; croll = 0.04; hp = mix(0.8, 0.5, up); hy = 0.02 + 0.04 * slow(0.3, 1); hr = 0.09 * on; visitor = 0.55 * up; body();
+      const y = p.table + 0.004, lift = 0.012 * smooth(0.55, 0.85, sin(a * 0.9)) + 0.05 * up; // the point leaves the paper between strokes
+      const x = -0.045 + 0.05 * sin(a * 0.23) + 0.011 * sin(a * 2.9) * on, z = 0.655 + 0.03 * sin(a * 0.17 + 1) + 0.009 * sin(a * 3.7 + 0.6) * on;
+      const dx = -0.28, dy = 0.86, dz = -0.42; // pencil, point to end
+      pole(1, -0.8, -0.6, -0.2); hand(1, false, x + dx * 0.042, y + lift + dy * 0.042, z + dz * 0.042, 0.42, -0.52, 0.72, 0.62, 0.7, 0.12, 0.018, -0.122, 0.036);
+      rod(0xb8862c, x + dx * 0.165, y + lift + dy * 0.165, z + dz * 0.165, x + dx * 0.02, y + lift + dy * 0.02, z + dz * 0.02, 0.0044); rod(0x1a1a1c, x + dx * 0.021, y + lift + dy * 0.021, z + dz * 0.021, x, y + lift, z, 0.002);
+      pole(0, 0.95, -0.3, -0.3); palm(0, 0.2, y + 0.018, 0.6, -0.42, -0.06, 0.9, -0.9, 0.0, -0.42); // the other hand keeps the sheet still
     },
     umbrella() { stance(); body(); umbrellaIn(1, SX[1] + 0.03, 1.16, SZ[1] + 0.24, 0.6); if (p.r6 > 0.5) { hang(0); } else { pole(0, 0.9, -0.7, -0.4); palm(0, px + 0.05, py + 0.2, pz + 0.15, -0.95, 0.1, 0.25, 0.1, 0.95, 0.1); } },
     taichi() {
