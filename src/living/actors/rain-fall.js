@@ -231,7 +231,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps: all, near }) {
   const inst = (g, count, ...names) => names.map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3); g.setAttribute(k, a); return a; });
   const hg = quad(), [iA, iB, iE] = inst(hg, FALL.haloCount, 'iA', 'iB', 'iE');
   const cg = quad(), [cP, cE] = inst(cg, FALL.coneCount, 'iPos', 'iE');
-  const sg = quad(); sg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds.slice(0, FALL.sheets * 4), 4)); sg.instanceCount = Math.round(FALL.sheets * (WALKING ? Math.sqrt(Q.rain) : 1));
+  const sg = quad(); sg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds.slice(0, FALL.sheets * 4), 4)); sg.instanceCount = Math.round(FALL.sheets * (WALKING ? (Q.name === 'low' ? 0.25 : Math.sqrt(Q.rain)) : 1));
   const cones = add('rain.cone', cg, CONE_VS, CONE_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
   const sheets = add('rain.sheet', sg, SHEET_VS, SHEET_FS, U, THREE.AdditiveBlending);
   const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain }, THREE.AdditiveBlending);

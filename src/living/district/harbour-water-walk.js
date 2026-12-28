@@ -3,6 +3,7 @@
 // broken columns (from the very lamps and signs that stand there: shore, see city-night-walk.js), the lamps this side, the ferry's
 // lit decks, foam at the wall, the piles and the ferry's stern, and rain rings near the eye. The film keeps the material in harbour.js.
 // Slopes too small for a pixel become roughness: far water smears what near water breaks into pieces.
+import { LIVE_U } from '../quality.js';
 import { SEA_GLSL, SEA_SLOPE, SHIP } from './sea.js';
 
 // Lamps this side of the harbour that the water shows: [x, y, z, r, g, b]. Promenade posts, sampan lanterns, pier shed, mast, junk.
@@ -21,11 +22,11 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uT: time, uRip: { value: ripple }, uLp: { value: LAMPS.map((l) => new THREE.Vector3(l[0], l[1], l[2])) }, uLc: { value: LAMPS.map((l) => new THREE.Vector3(l[3], l[4], l[5])) },
       uLow: { value: shore.low }, uHigh: { value: shore.high }, uShore: { value: new THREE.Vector2(shore.x0, 1 / shore.width) }, uShip: { value: SHIP.at }, uRun: { value: SHIP.run },
-      uHull: { value: MOORED.map(([x, z, a]) => new THREE.Vector4(x, z, Math.cos(a), -Math.sin(a))) } });
+      uRings: LIVE_U.rings, uGlints: LIVE_U.glints, uHull: { value: MOORED.map(([x, z, a]) => new THREE.Vector4(x, z, Math.cos(a), -Math.sin(a))) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec2 vR; uniform float uT;${SEA_GLSL}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = position.xz; transformed += seaMove(position.x, position.z, uT); vW = transformed;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; varying vec2 vR; uniform float uT; uniform sampler2D uRip, uLow, uHigh; uniform vec3 uLp[${n}]; uniform vec3 uLc[${n}]; uniform vec2 uShore; uniform vec4 uShip, uHull[${MOORED.length}]; uniform float uRun[1];
+      varying vec3 vW; varying vec2 vR; uniform float uT; uniform sampler2D uRip, uLow, uHigh; uniform vec3 uLp[${n}]; uniform vec3 uLc[${n}]; uniform vec2 uShore; uniform float uRings, uGlints; uniform vec4 uShip, uHull[${MOORED.length}]; uniform float uRun[1];
       ${SEA_GLSL.slice(0, SEA_GLSL.indexOf('float seaCell'))}${SEA_SLOPE}
       float wh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + 1.0), f.x), f.y); }
@@ -47,7 +48,7 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         vec2 s = big.xy + (slopeAt(p, -0.8, 6.7, vec2(-0.017, 0.02)) * 0.10 + slopeAt(p, 1.25, 2.3, vec2(0.03, -0.035)) * 0.09 * (1.0 - smoothstep(18.0, 60.0, D))) * gust;
         float rough = big.z + 0.0028 * gust * gust * smoothstep(0.03, 0.9, foot) + 0.0002;
         float nearEye = 1.0 - smoothstep(7.0, 20.0, D); vec3 ring = vec3(0.0);
-        if (nearEye > 0.0) ring = (rings(p, 0.62, 1.0) + rings(p + 0.31, 0.41, 40.0)) * nearEye;
+        if (nearEye > 0.0 && uRings > 0.5) ring = (rings(p, 0.62, 1.0) + rings(p + 0.31, 0.41, 40.0)) * nearEye;
         s += ring.xy * 0.13;
         // the ferry: churned water behind the screw, two arms of the bow wave, white water along her sides
         vec2 q = p - uShip.xy; float along = q.x * uShip.z + q.y * uShip.w, across = abs(q.y * uShip.z - q.x * uShip.w), aft = -20.0 - along, run = uRun[0];
@@ -70,7 +71,7 @@ export function walkWater(THREE, { ripple, time, shoreZ, shore }) {
         vec3 mir = sky + city * north;
         // lamps this side: how near this facet is to the one that would mirror the lamp
         vec3 glit = vec3(0.0); float sg = 0.0030 + 2.0 * rough;
-        for (int i = 0; i < ${n}; i++) { vec3 L = uLp[i] - vW; float d2 = dot(L, L); vec3 H = normalize(L / sqrt(d2) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; float q = dot(e, e); glit += uLc[i] * (exp(-q / sg) + 0.16 * exp(-q / (sg * 9.0))) / (6.0 + d2 * 0.06); }
+        for (int i = 0; i < ${n}; i++) { if (float(i) >= uGlints) break; vec3 L = uLp[i] - vW; float d2 = dot(L, L); vec3 H = normalize(L / sqrt(d2) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; float q = dot(e, e); glit += uLc[i] * (exp(-q / sg) + 0.16 * exp(-q / (sg * 9.0))) / (6.0 + d2 * 0.06); }
         for (int i = -1; i <= 1; i++) { vec3 L = vec3(uShip.x + uShip.z * 9.0 * float(i), 4.6, uShip.y + uShip.w * 9.0 * float(i)) - vW; vec3 H = normalize(normalize(L) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; glit += vec3(0.85, 0.62, 0.36) * exp(-dot(e, e) / (sg * 1.6)) * 14.0 / (14.0 + length(L)); } // her decks
         glit = glit / (1.0 + 0.9 * max(glit.r, max(glit.g, glit.b))); // a soft ceiling: never a white bar
         vec3 deep = vec3(0.0046, 0.0088, 0.0112) * (0.8 + 0.4 * wn(p * 0.12 + 3.0)) * (1.0 + 0.7 * clamp(vW.y * 4.0, -0.5, 1.0));

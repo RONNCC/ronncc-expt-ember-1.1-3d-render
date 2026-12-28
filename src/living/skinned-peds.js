@@ -152,6 +152,12 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
   }
   const canopy = inst(cloth, 'ped_umbrella', clothMat);
   const sticks = inst(frame, 'ped_umbrella_frame', stickMat);
+  let far = null; // on foot: umbrellas some way off have the same outline in few facets
+  if (WALKING) {
+    const g = umbrellaGeometry({ simple: true }), none = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); g.cloth.setAttribute('aLag', none); g.frame.setAttribute('aLag', none);
+    far = { cloth: inst(g.cloth, 'ped_umbrella_far', clothMat), sticks: inst(g.frame, 'ped_umbrella_frame_far', stickMat), n: 0, col: UMBRELLA.map((c) => new THREE.Color(c)) };
+    far.sticks.userData.noShadow = true; for (let i = 0; i < n; i++) far.cloth.setColorAt(i, far.col[0]); far.cloth.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  }
 
   if (WALKING) sticks.userData.noShadow = true; // ribs and shaft are finer than a point of the shadow map
 
@@ -229,6 +235,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
     spread(live, props);
     if (camera) { camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     const behind = camera?.userData.hidden, lamp = camera?.userData.lamp; // walking only: hidden behind houses; the lamp that casts shadows
+    if (far) far.n = 0;
     blobs.visible = !bake; // the film has real shadows
     for (const d of peds) {
       const { p, i } = d, st = state.get(d.id);
@@ -262,13 +269,15 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
           lag.setX(slot, dist < 14 ? sw.nod : 0);
         }
         local.compose(um.pos, um.quat, sv.set(um.scale * d.size, um.scale, um.scale * d.size)); out.multiplyMatrices(g.matrix, local);
-        sticks.setMatrixAt(slot, out); canopy.setMatrixAt(slot, out);
+        if (far && dist > LIVE.brolly) { far.cloth.setMatrixAt(far.n, out); far.sticks.setMatrixAt(far.n, out); far.cloth.setColorAt(far.n++, far.col[v]); sticks.setMatrixAt(slot, zero); canopy.setMatrixAt(slot, zero); }
+        else { sticks.setMatrixAt(slot, out); canopy.setMatrixAt(slot, out); }
       } else { canopy.setMatrixAt(slot, zero); sticks.setMatrixAt(slot, zero); }
       const size = 0.42 + 0.12 * Math.min(1, speed), len = size * (1 + 0.5 * Math.min(1, speed));
       const yaw = Math.atan2(2 * (st.quat[3] * st.quat[1] + st.quat[0] * st.quat[2]), 1 - 2 * (st.quat[1] ** 2 + st.quat[0] ** 2));
       blobs.setMatrixAt(slot, local.compose(off.set(d.drawn.x, d.drawn.y + 0.012, d.drawn.z), rq.setFromEuler(e.set(0, yaw, 0)), sv.set(size, 1, len)));
     }
     if (slots) { while (taken.length && !taken[taken.length - 1]) taken.pop(); blobs.count = canopy.count = sticks.count = taken.length; }
+    if (far) { far.cloth.count = far.sticks.count = far.n; if (far.n) far.cloth.instanceMatrix.needsUpdate = far.sticks.instanceMatrix.needsUpdate = far.cloth.instanceColor.needsUpdate = true; }
     for (const m of [blobs, canopy, sticks]) m.instanceMatrix.needsUpdate = true;
     if (lag) lag.needsUpdate = true;
   }

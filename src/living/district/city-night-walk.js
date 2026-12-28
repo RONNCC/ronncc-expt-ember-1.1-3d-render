@@ -4,6 +4,7 @@
 // (harbour-water-walk.js), so every column on the harbour hangs under a light that is there.
 import { rng32 } from './city.js';
 import { fbm } from './sky.js';
+import { Q } from '../quality.js';
 
 const NEON = [[1.0, 0.30, 0.12], [0.16, 0.85, 0.72], [1.0, 0.62, 0.18], [0.30, 0.62, 1.0], [1.0, 0.24, 0.40], [0.45, 1.0, 0.50], [1.0, 0.85, 0.60]];
 const MIST = [[-457, 0, 22, 0.28], [-475, 0, 34, 0.36], [-503, 0, 46, 0.44], [-540, 0, 58, 0.46], [-594, 6, 70, 0.44], [-645, 18, 84, 0.34], [-695, 34, 104, 0.34], [-755, 52, 124, 0.36]]; // z, foot, top, how thick
@@ -65,8 +66,9 @@ export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ
 
   // ---------- mist: from the back forward, each sheet stands in the lane behind a row ----------
   const mp = [], mc = [], mi = [], STEPS = [0, 0.28, 0.62, 1], A = [1, 0.86, 0.36, 0];
-  for (const [z, y0, y1, thick] of [...MIST].reverse()) for (let i = 0; i < 24; i++) { const k = mp.length / 3, xa = -680 + 1440 * i / 24, xb = xa + 60;
-    STEPS.forEach((u, j) => { for (const x of [xa, xb]) { const near = Math.min(1, Math.max(0, (z + 640) / 180)); mp.push(x, y0 + (y1 - y0) * u - (j ? 0 : 6), z); mc.push(0.056 + 0.085 * near * (1 - u) ** 2, 0.080 + 0.040 * near * (1 - u) ** 2, 0.098, thick * A[j]); } });
+  const few = Q.name === 'low'; // every second sheet, and those thicker: each is a wide see-through layer
+  for (const [z, y0, y1, thin] of [...MIST].reverse().filter((_, i) => !few || i % 2)) for (let i = 0; i < 24; i++) { const k = mp.length / 3, xa = -680 + 1440 * i / 24, xb = xa + 60;
+    STEPS.forEach((u, j) => { for (const x of [xa, xb]) { const near = Math.min(1, Math.max(0, (z + 640) / 180)); mp.push(x, y0 + (y1 - y0) * u - (j ? 0 : 6), z); const thick = few ? 1 - (1 - thin) ** 2 : thin; mc.push(0.056 + 0.085 * near * (1 - u) ** 2, 0.080 + 0.040 * near * (1 - u) ** 2, 0.098, thick * A[j]); } });
     for (let j = 0; j < 3; j++) { const q = k + j * 2; mi.push(q, q + 1, q + 3, q, q + 3, q + 2); } }
   const mist = new THREE.BufferGeometry(); mist.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3)); mist.setAttribute('color', new THREE.Float32BufferAttribute(mc, 4)); mist.setIndex(mi); mist.computeBoundingSphere();
   const air = new THREE.MeshBasicMaterial({ name: 'city.mist.walk', vertexColors: true, transparent: true, depthWrite: false, fog: false });

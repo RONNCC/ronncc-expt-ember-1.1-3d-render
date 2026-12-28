@@ -2,7 +2,8 @@
 // and the light of the stall bulbs is baked into the vertices, so a market with ~60 lamps needs no Light objects.
 // Local frames nest: kit.at(x, y, z, ry, fn) runs fn with everything it adds placed in that frame.
 
-import { WALKING, SHADED, GLARE, SHRINK, glowBlend } from './walking.js';
+import { WALKING, SHADED, GLARE, SHRINK, glowBlend, signFont } from './walking.js';
+import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { COAT, coatMaps, coatOf, shadeGrid, wearCoat } from './place-coats.js';
 
@@ -227,15 +228,15 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
     const grid = WALKING ? shadeGrid([...[...buckets].filter(([k]) => k.endsWith('solid')).map(([, b]) => [b.pos, b.idx]), ...solids], cell, ...(within ?? [])) : null, maps = WALKING ? coatMaps(THREE) : null;
     let atlas = null;
     if (hasDoc() && cells.size) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = ATLAS;
-      const ctx = cv.getContext('2d');
+      const cv = document.createElement('canvas'); cv.width = cv.height = ATLAS * signScale;
+      const ctx = cv.getContext('2d'); if (signScale !== 1) ctx.scale(signScale, signScale);
       atlas = new THREE.CanvasTexture(cv); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 16;
       const paint = () => {
         for (const t of cells.values()) { ctx.save(); ctx.translate(t.x, t.y); ctx.beginPath(); ctx.rect(0, 0, t.w, t.h); ctx.clip(); t.draw(ctx, t.w, t.h); ctx.restore(); }
         atlas.needsUpdate = true;
       };
       paint();
-      if (typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); paint(); }, () => {});
+      if (!signFont.in && typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); paint(); }, () => {});
     }
     // standard material plus the baked lamp light: emission = albedo * bake
     const baked = (id, opt, rough) => {

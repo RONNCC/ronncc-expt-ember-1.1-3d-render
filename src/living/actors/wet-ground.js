@@ -74,20 +74,20 @@ export function mirrorDiscs(emitters, root) {
 }
 // The WET.discs that are brightest in the ground the eye p sees along f, each judged at the spot that mirrors it. The last
 // ones fade to nothing, so a source never pops in. rain -> [{...disc, k}]
+const vals = new Float64Array(64), best = []; // the best n + 1, kept in order; written over every frame: this runs over hundreds of lamps and signs
 export function pickDiscs(list, p, f, n = WET.discs) {
-  const w = ({ p: q, n: d, e }) => {
-    const s = p[1] / (p[1] + q[1]), g = [(q[0] - p[0]) * s, -p[1], (q[2] - p[2]) * s], a = Math.hypot(...g), u = g.map((v) => v / a), b = a / s; // m from eye to spot, and on to the source
-    const face = -(d[0] * u[0] - d[1] * u[1] + d[2] * u[2]), ahead = Math.min(1, Math.max(0, 2 * (u[0] * f[0] + u[1] * f[1] + u[2] * f[2])));
-    return ahead * Math.max(0, face) * (e[0] + e[1] + e[2]) / (b * b + 1) * (0.02 + 0.98 * (1 + u[1]) ** 5);
-  };
-  const s = []; // the best n + 1, kept in order: cheaper every frame than sorting them all
-  for (const d of p[1] > 0.1 ? list : []) {
-    const v = w(d); let i = s.length; if (i > n && v <= s[n][0]) continue;
-    const e = i > n ? s.pop() : [0, null]; e[0] = v; e[1] = d; i = s.length; s.push(e);
-    for (; i > 0 && s[i - 1][0] < v; i--) s[i] = s[i - 1]; s[i] = e;
+  let m = 0; const px = p[0], py = p[1], pz = p[2];
+  if (py > 0.1) for (let k = 0; k < list.length; k++) {
+    const D = list[k], q = D.p, d = D.n, e = D.e, s = py / (py + q[1]), gx = (q[0] - px) * s, gz = (q[2] - pz) * s, a = Math.sqrt(gx * gx + py * py + gz * gz), ux = gx / a, uy = -py / a, uz = gz / a, b = a / s; // m from eye to spot, and on to the source
+    const face = -(d[0] * ux - d[1] * uy + d[2] * uz), ahead = Math.min(1, Math.max(0, 2 * (ux * f[0] + uy * f[1] + uz * f[2])));
+    const v = ahead * Math.max(0, face) * (e[0] + e[1] + e[2]) / (b * b + 1) * (0.02 + 0.98 * (1 + uy) ** 5);
+    if (m > n && v <= vals[n]) continue;
+    let i = m > n ? n : m++;
+    for (; i > 0 && vals[i - 1] < v; i--) { vals[i] = vals[i - 1]; best[i] = best[i - 1]; } vals[i] = v; best[i] = D;
   }
-  const last = s[n]?.[0] ?? 0;
-  return s.slice(0, n).filter(([v]) => v > 0).map(([v, d]) => ({ ...d, k: Math.min(1, 3 * (1 - last / v)) }));
+  const last = m > n ? vals[n] : 0, out = [];
+  for (let i = 0; i < Math.min(n, m); i++) if (vals[i] > 0) out.push({ ...best[i], k: Math.min(1, 3 * (1 - last / vals[i])) });
+  return out;
 }
 
 // Shared by the road and by the rings of rain-splash.js.
@@ -98,7 +98,7 @@ float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.
 float gloss(vec2 p) { return smoothstep(${WET.gloss[0]}, ${WET.gloss[1]}, texture2D(uLow, p.yx / ${WET.gloss[2]} + 0.31).r); }
 float blurred(vec3 toEye) { float f = dot(toEye, toEye) * uPix / max(toEye.y, 0.05 * length(toEye)) / 0.022; return f * f; } // a pixel on the road against the short waves
 vec2 rippleAt(vec2 p) {${WALKING ? ' if (uRipples < 0.5) return vec2(0.0);' : ''}
-  float f = blurred(cameraPosition - vec3(p.x, 0.0, p.y));
+  float f = blurred(cameraPosition - vec3(p.x, 0.0, p.y));${WALKING ? ' if (f > 80.0) return vec2(0.0); // far off the waves are finer than a point: nothing left to read' : ''}
   vec2 a = texture2D(uRipple, (p - uTime * vec2(${WET.drift})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
   vec2 q = vec2(${LAYER2[0]} * p.x + ${LAYER2[1]} * p.y, ${LAYER2[0]} * p.y - ${LAYER2[1]} * p.x);
   vec2 b = texture2D(uRipple, (q * ${LAYER2[2]} - uTime * vec2(${WET.drift[1]}, ${WET.drift[0]})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
@@ -111,9 +111,9 @@ vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
   s += extra;
   for (int i = 0; i < ${WET.discs}; i++) {${WALKING ? ' if (float(i) >= uDiscs) break;' : ''}
     vec3 l = uDisc[i].xyz - w; float d2 = dot(l, l), d = sqrt(d2); l /= d;
-    vec3 h = l + v; float r = uDisc[i].w / (d * h.y), k = s2 + 0.5 * r * r, ch = h.y / length(h); vec2 q = h.xz / h.y - s, t = (uBar[i] - l.xz * dot(l.xz, uBar[i])) / (d * h.y); float t2 = dot(t, t) + 1e-9;
+${WALKING ? '    if (dot(uFace[i], l) >= 0.0) continue; // it shines the other way\n' : ''}    vec3 h = l + v; float r = uDisc[i].w / (d * h.y), k = s2 + 0.5 * r * r, ch = h.y / length(h); vec2 q = h.xz / h.y - s, t = (uBar[i] - l.xz * dot(l.xz, uBar[i])) / (d * h.y); float t2 = dot(t, t) + 1e-9;
     q -= t * clamp(dot(q, t) / t2, -1.0, 1.0); // nearest point of the bar
-    float F = 0.02 + 0.98 * pow(1.0 - dot(v, h) / length(h), 5.0);
+${WALKING ? '    if (dot(q, q) > 14.0 * k) continue; // nothing of it here\n' : ''}    float F = 0.02 + 0.98 * pow(1.0 - dot(v, h) / length(h), 5.0);
     c += uGlow[i] * (max(0.0, -dot(uFace[i], l)) / d2 * F * exp(-dot(q, q) / k) / ((${(4 * Math.PI).toFixed(4)} * k + ${(8 * Math.sqrt(Math.PI)).toFixed(4)} * sqrt(k * t2)) * ch * ch * ch * ch * max(v.y, 0.05)));
   }
   return (0.25 + 0.75 * g) * min(c, vec3(4.0));

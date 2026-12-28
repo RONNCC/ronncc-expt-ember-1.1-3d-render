@@ -374,12 +374,20 @@ function thighPitch(p, sd) { v4.copy(p.rest[`shin${sd}`]).sub(p.rest[`thigh${sd}
 // ---- umbrella -------------------------------------------------------------------------------------------
 // Origin at the fist, shaft up +y. Cloth and frame are separate geometries (two materials, two instanced meshes for a whole crowd).
 export const UMBRELLA_R = 0.55;
-export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome = 0.215 } = {}) {
+export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome = 0.215, simple = false } = {}) { // simple: the same outline in few facets, for far away
   const rib = (u) => apex - dome * (0.72 * u * u + 0.28 * u ** 4); // the steel bends more towards the tip
   // cloth: hung on the ribs and simulated (sandbox/living/sim_umbrellas.py --browser), so it sags between them and at the rim
   const cloth = new THREE.BufferGeometry(), k = r / SHAPE.r;
-  cloth.setAttribute('position', new THREE.Float32BufferAttribute(SHAPE.position.map((v, i) => (i % 3 === 1 ? v : v * k)), 3));
-  cloth.setIndex(SHAPE.index); cloth.computeVertexNormals();
+  if (simple) {
+    const RINGS = 3, m = ribs * 2, P = [], T = [];
+    for (let i = 0; i <= RINGS; i++) for (let j = 0; j < m; j++) { const u = i / RINGS, s = j % 2, a = (j / m) * TAU, rr = r * u * (1 - 0.05 * s * u ** 4); P.push(rr * sin(a), rib(u) - 0.04 * s * u * (1.25 - u), rr * cos(a)); }
+    for (let i = 0; i < RINGS; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + ((j + 1) % m), c = a + m, d = b + m; if (i) T.push(a, c, b); T.push(b, c, d); }
+    cloth.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); cloth.setIndex(T);
+  } else {
+    cloth.setAttribute('position', new THREE.Float32BufferAttribute(SHAPE.position.map((v, i) => (i % 3 === 1 ? v : v * k)), 3));
+    cloth.setIndex(SHAPE.index);
+  }
+  cloth.computeVertexNormals();
   const V = [], Q = [], C = [], tube = (pts, rad, col, n = 6) => {
     const rad_ = (i) => (Array.isArray(rad) ? rad[i] : rad), b0 = V.length / 3;
     pts.forEach((q, i) => {
@@ -389,13 +397,13 @@ export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome =
     for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < n; k++) { const a = b0 + i * n + k, b = b0 + i * n + ((k + 1) % n); Q.push(a, a + n, b, b, a + n, b + n); }
   };
   const pt = (x, y, z) => new THREE.Vector3(x, y, z), steel = [0.42, 0.44, 0.46], black = [0.02, 0.02, 0.022], wood = [0.10, 0.045, 0.02];
-  tube([pt(0, -0.07, 0), pt(0, apex + 0.012, 0)], 0.0048, steel, 7);
-  tube([pt(0, apex - 0.004, 0), pt(0, apex + 0.012, 0), pt(0, apex + 0.05, 0), pt(0, apex + 0.058, 0)], [0.016, 0.009, 0.0045, 0.001], black, 7); // ferrule
+  tube([pt(0, -0.07, 0), pt(0, apex + 0.012, 0)], 0.0048, steel, simple ? 3 : 7);
+  if (!simple) tube([pt(0, apex - 0.004, 0), pt(0, apex + 0.012, 0), pt(0, apex + 0.05, 0), pt(0, apex + 0.058, 0)], [0.016, 0.009, 0.0045, 0.001], black, 7); // ferrule
   const run = apex - 0.27; // runner
-  tube([pt(0, run - 0.03, 0), pt(0, run - 0.028, 0), pt(0, run + 0.012, 0), pt(0, run + 0.014, 0)], [0.005, 0.0105, 0.0105, 0.005], black, 7);
-  const hk = []; for (let i = 0; i <= 8; i++) { const a = PI * (i / 8); hk.push(pt(0, -0.155 - 0.032 * sin(a), 0.032 - 0.032 * cos(a))); } // curved handle
-  tube([pt(0, 0.05, 0), pt(0, 0.045, 0), pt(0, -0.10, 0), ...hk, pt(0, -0.135, 0.064)], [0.006, 0.0115, 0.0115, ...hk.map(() => 0.0115), 0.009], wood, 8);
-  for (let k = 0; k < ribs; k++) {
+  if (!simple) tube([pt(0, run - 0.03, 0), pt(0, run - 0.028, 0), pt(0, run + 0.012, 0), pt(0, run + 0.014, 0)], [0.005, 0.0105, 0.0105, 0.005], black, 7);
+  const hk = []; for (let i = 0, n = simple ? 2 : 8; i <= n; i++) { const a = PI * (i / n); hk.push(pt(0, -0.155 - 0.032 * sin(a), 0.032 - 0.032 * cos(a))); } // curved handle
+  tube([pt(0, 0.05, 0), pt(0, 0.045, 0), pt(0, -0.10, 0), ...hk, pt(0, -0.135, 0.064)], [0.006, 0.0115, 0.0115, ...hk.map(() => 0.0115), 0.009], wood, simple ? 3 : 8);
+  for (let k = 0; k < ribs && !simple; k++) {
     const a = (k / ribs) * TAU, s = sin(a), c = cos(a), on = (u, dy) => pt(s * r * u, rib(u) + dy, c * r * u);
     tube([on(0.02, -0.007), on(0.35, -0.006), on(0.7, -0.005), on(1.0, -0.003), on(1.022, -0.006)], [0.002, 0.002, 0.0017, 0.0016, 0.0022], steel, 4);
     tube([pt(s * 0.009, run, c * 0.009), on(0.47, -0.008)], 0.0017, steel, 4); // stretcher
