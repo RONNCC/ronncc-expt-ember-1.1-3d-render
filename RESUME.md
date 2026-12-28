@@ -57,7 +57,7 @@ branch; open a PR and merge it when `living-tests` (`test`, `determinism`) is gr
 
 `.github/workflows/render-views.yml` makes two kinds of picture:
 
-- **To look at:** the four shots at their check frame and one more frame each, plus four free cameras
+- **To look at:** the four shots at their check frame, plus four free cameras
   (`tools/ci/views/`: street, overhead, harbour front, beside the tram), at 1280x640 and denoised. The free
   cameras catch changes that look right from one side only. Judge these, and show Ronnie only these.
 - **Scoring only:** the check frames at 480x240, noisy, exactly as `climb.sh` renders them.
@@ -79,8 +79,7 @@ tools/ci/fetch.sh climb/<topic>             # exit 3 = still going, ask again la
 
 - Branches do not wait for each other. On one branch, a run in progress finishes and only the newest push
   behind it runs next.
-- A run is 9 jobs and a free GitHub account runs 20 at once, so about two runs go at the same time and the
-  rest queue. Push changes worth judging, not every edit.
+- A run is 7 jobs and all branches share the account's limit, so with many helpers runs queue. Push changes worth judging, not every edit.
 - The scores can be compared with `docs/climb-log.tsv`: `main` at the baseline gives the same four numbers.
   Add your own log line with the CI scores; `climb.sh` adds one by itself.
 - If the view of a free camera is blocked by something new, move the camera in `tools/ci/views/`. They are

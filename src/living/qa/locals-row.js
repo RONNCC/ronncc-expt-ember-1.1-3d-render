@@ -14,6 +14,7 @@ export function buildDistrict(THREE) {
   p = put(9, 0, 'play_board', { stool: true }); box(pale, p[0], 0.73, ahead(p, 0.62), 0.6, 0.04, 0.5); box(dark, p[0], 0.36, ahead(p, 0.62), 0.08, 0.7, 0.08);
   p = put(0, 1, 'cook'); box(dark, p[0], 0.41, ahead(p, 0.56), 0.8, 0.82, 0.55);
   p = put(1, 1, 'serve'); box(wood, p[0], 0.49, ahead(p, 0.62), 1.3, 0.98, 0.45);
+  p = put(6, 1, 'choose', { table: 0.85, look: { sex: 'f' } }); box(wood, p[0], 0.42, ahead(p, 0.62), 1.2, 0.84, 0.5);
   put(2, 1, 'sweep', { look: { sex: 'f' } }); put(3, 1, 'fish');
   p = put(4, 1, 'lean', { look: { sex: 'm' } }); box(dark, p[0], 1.03, ahead(p, 0.42), 1.8, 0.04, 0.06); for (const s of [-1, 1]) box(dark, p[0] + s * 0.85, 0.5, ahead(p, 0.42), 0.05, 1.0, 0.05);
   put(5, 1, 'crouch'); locals.push({ pos: [at(5, 1)[0] + 1.3, Y, 73], yaw: N + 0.3, act: 'crouch', look: { h: 0.7 } });

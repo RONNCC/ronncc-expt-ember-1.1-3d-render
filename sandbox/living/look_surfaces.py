@@ -246,7 +246,7 @@ def road(t, paint=None, patch=False, gutter=False):
     c = t.tint(c, t.mul(t.lerp(damp, 1.18, 0.84), t.lerp(water, 1.0, 0.62)))
     rough = t.lerp(water, t.mul(rough, t.lerp(damp, 1.0, 0.72)), 0.035)
     h = t.lerp(water, h, ripples(t, p))
-    return {"color": c, "rough": rough, "height": h, "strength": t.lerp(mid, 0.18, 1.0)}
+    return {"color": c, "rough": rough, "height": h, "strength": t.lerp(mid, 0.18, 1.0), "water": water}
 
 
 def _warp(self, p, amount, scale):  # push the coordinates about, so that a cell edge reads as a crack
@@ -292,7 +292,7 @@ def paving(t, size=(0.4, 0.2), tones=((0.150, 0.155, 0.150), (0.215, 0.215, 0.20
     film = t.mul(top, t.ramp(t.add(t.noise(p, 3.2, 5.0, 0.68), t.mul(t.sub(k, 0.5), 0.12)), 0.40, 0.56))
     c = t.tint(c, t.mul(t.lerp(damp, 1.1, 0.80), t.lerp(water, 1.0, 0.62), t.lerp(film, 1.0, 0.72)))
     rough = t.lerp(water, t.lerp(film, t.lerp(k, 0.40, 0.28), 0.13), 0.035)
-    return {"color": c, "rough": rough, "height": t.lerp(water, h, t.add(-0.0002, ripples(t, p, 0.5))), "strength": t.lerp(near, 0.55, 1.0)}
+    return {"color": c, "rough": rough, "height": t.lerp(water, h, t.add(-0.0002, ripples(t, p, 0.5))), "strength": t.lerp(near, 0.55, 1.0), "water": water}
 
 
 def tactile(t):
@@ -373,6 +373,8 @@ def dress(mat, s):
         look.feed(mat, "Alpha", s["alpha"])
     look.feed(mat, "Specular IOR Level", 0.25)  # a film of water: 2 % straight on, most of the light at a grazing angle
     look.feed(mat, "Normal", t.bump(s["height"], s.get("strength", 1.0)))
+    if "water" in s:  # wet_ground.py lays the mirror image of the lamps and signs there
+        t.put(t.new("NodeReroute", name="wet.water").inputs[0], s["water"])
 
 
 ZEBRA, WHITE, YELLOW = (0.44, 0.245, 0.062), (0.44, 0.45, 0.42), (0.40, 0.23, 0.045)

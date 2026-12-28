@@ -4,6 +4,9 @@
 import { createFall } from './rain-fall.js';
 import { buildCover, coverForExport } from './rain-cover.js';
 import { createSplashes } from './rain-splash.js';
+import { glassClock, glassLamps } from './rain-glass.js';
+import { lampSites } from '../district/streetlights.js';
+import { createWetGround } from './wet-ground.js';
 
 const ID = 'weather';
 const RAIN_SECONDS = 60;
@@ -57,7 +60,7 @@ function alphaTex(THREE, size, fn) {
 const puddleAlpha = (x, y) => {
   const dx = x - 0.5, dy = y - 0.5, a = Math.atan2(dy, dx);
   const edge = 0.78 + 0.12 * Math.sin(3 * a + 1.7) + 0.07 * Math.sin(5 * a + 0.4) + 0.04 * Math.sin(9 * a + 2.2);
-  const e = 1 - Math.hypot(dx, dy) / edge;
+  const e = 1 - (2 * Math.hypot(dx, dy)) / edge; // 2: dx, dy reach 0.5 at the rim; without it the square of the plane shows
   return e <= 0 ? 0 : e * e * (3 - 2 * e); // smoothstep-ish feather, wide soft rim
 };
 
@@ -118,9 +121,12 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
   const cover = buildCover(THREE, district);
   const splash = createSplashes(THREE, district, cover); // rings and spray where drops land
   group.add(splash.group);
+  const wetGround = createWetGround(THREE, splash.lamps); // standing water on the road and what it mirrors
+  splash.mirror(wetGround.uniforms);
   const fall = createFall(THREE, { seed, gusts: gustTable(seed), cover, lamps: splash.lamps, near: splash.near });
   group.add(fall.group);
-  group.userData.film = { ...group.userData.film, cover: coverForExport(cover), splash: splash.exported(), fall: fall.exported() }; // what sandbox/living/rain.py gets
+  glassClock.lamps = glassLamps(THREE, district?.group, district ? lampSites().map(([x, z]) => [x, 5.05, z]) : []); glassClock.sky.value = splash.ambient; // what the water on the windows lights up with
+  group.userData.film = { ...group.userData.film, cover: coverForExport(cover), splash: splash.exported(), fall: fall.exported(), wet: wetGround.exported(), glass: { lamps: glassClock.lamps.map(({ p, e }) => [...p, ...e]) } }; // what sandbox/living/rain.py gets
 
   // Puddles: feathered irregular wet patches (alpha-mapped, not hard discs); ripples via an
   // animated normal-ish vertex wobble in the shader time uniform.
@@ -146,7 +152,7 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
   }
 
   const view = {
-    group, fall, splash, puddles,
+    group, fall, splash, puddles, wetGround,
     wetness: 0, rain: 0, wind: [0, 0],
     // Other views read these to drive road/sidewalk materials.
     wetRoad: { roughnessMul: 1, colorMul: 1 },
@@ -159,6 +165,7 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
       view.wetRoad.colorMul = 1 - 0.35 * wet;
 
       splash.apply(stateMap, t, cam, rain, wet);
+      wetGround.apply(group, t, wet, splash.view);
       fall.apply(stateMap, t, cam, st, splash.eye); // after splash: they share the lights near the camera
 
       rippleUniform.value = t;

@@ -18,9 +18,8 @@ export function rngFor(seed, name) {
 
 const CJK = '"WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",sans-serif';
 const hasDoc = () => typeof document !== 'undefined';
-const ATLAS = 2048;
 
-export function createKit(THREE, { seed = 1723, name = 'place' } = {}) {
+export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS = 2048 } = {}) {
   const rnd = rngFor(seed, name);
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const buckets = new Map();   // `${region}|${mat}` -> { pos, nor, uv, col, bake, idx }
@@ -96,6 +95,10 @@ export function createKit(THREE, { seed = 1723, name = 'place' } = {}) {
       const s = q.seg ?? 5, g = tpl(`r${s}`, () => new THREE.CylinderGeometry(1, 1, 1, s, 1, true));
       const quat = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
       push(g, color, new THREE.Matrix4().compose(p.addScaledVector(d, 0.5), quat, V(r, len, r)), q);
+    },
+    // Any geometry; color: hex, null for the colours it carries itself, or a function as in push()
+    mesh(geo, color, q = {}, matrix = new THREE.Matrix4()) {
+      const C = geo.attributes.color; push(geo, color ?? ((i) => c.setRGB(C.getX(i), C.getY(i), C.getZ(i))), matrix, { vary: 0, ...q });
     },
     // Cloth: a surface fn(u, v) -> [x, y, z], both sides, optionally striped along u. Thin and translucent under a bulb.
     cloth(color, fn, nu, nv, q = {}) {

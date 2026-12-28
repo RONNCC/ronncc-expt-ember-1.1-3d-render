@@ -410,6 +410,8 @@ window.__exportLiving = async ({ name = shot?.name || 'living', t0 = shot?.t0 ??
     living: { shot: shot?.name ?? null, t0, t1, tapeSeed: reader?.tape?.meta?.seed ?? null, tapeFrames: reader?.tape?.meta?.frames ?? null },
   };
   scene.name = tag;
+  const unit = (v) => Math.min(1, Math.max(-1, v)); // rounding can leave 1.0000000000000002, which the validator refuses
+  scene.traverse((o) => { const q = o.quaternion; q.set(unit(q.x), unit(q.y), unit(q.z), unit(q.w)); });
   const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations: [clip], onlyVisible: true, trs: true });
 
   // ---- re-load check: camera replay at first/middle/last frame -----------------------------------------------
