@@ -16,7 +16,7 @@ export const WET = {
   drain: [0.38, 0.66, 2.3], bare: 0.15,                          // high places have shed their film: map from, to, m; share of the image that is left there
   steep: 1, grain: 0.9,                                        // the unevenness that is seen, exaggerated; share of the finest stones' spread that the film leaves: light breaks into dabs and does not wash out
   // Where feet and wheels have worn the crossing hollow a smooth film stands, broken by the finest stones: x, z, half sizes (m), how much it shows. rest: what the road round them shows
-  pools: [[14.4, 33.7, 2.4, 1.1, 1.1], [16.6, 28.7, 2.9, 0.6, 1.9], [14.81, 32.13, 0.55, 0.7, 2.6], [15.12, 33.12, 0.5, 0.55, 2.8], [15.75, 31.2, 0.6, 0.35, 3.4], [12.7, 32.12, 0.55, 0.55, 3], [16.5, 33.9, 1, 0.32, 2.6], [14.1, 34.48, 0.62, 0.4, 2], [17.5, 28.8, 1.3, 0.5, 3.4], [15.8, 33.8, 0.75, 0.42, 4.2], [15.3, 28.6, 0.8, 0.35, 3.6]],
+  pools: [[14.4, 33.7, 2.4, 1.1, 1.1], [16.6, 28.7, 2.9, 0.6, 1.9], [14.81, 32.13, 0.55, 0.7, 2.6], [14.75, 33.45, 1.2, 0.62, 3.8], [15.5, 27.3, 1.4, 0.55, 3.2], [14.2, 30.4, 1.7, 1.3, 1.2], [16.5, 33.9, 1, 0.32, 2.6], [14.1, 34.48, 0.62, 0.4, 2], [17.5, 28.8, 1.3, 0.5, 3.4], [15.8, 33.8, 0.75, 0.42, 4.2], [15.3, 28.6, 0.8, 0.35, 3.6]],
   ragged: 2.4, soft: 0.8, rest: 0.4, crisp: [0.4, 0.25], // steep and grain in the pools: light breaks into fine grain there, and washes out on the road round them
   wind: [[0.058, 0.9, 0.3], [0.034, 0.9, 0.75]], gust: 0.17, warp: 8, // ripples that the wind draws on the pools: m, direction; steepest slope; how crooked they run
   still: 0.5,  fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
