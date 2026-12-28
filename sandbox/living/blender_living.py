@@ -296,14 +296,38 @@ def mist_group(a):
     N.feed(sock2["Factor_Float"], m("DIVIDE", bank, m("MAXIMUM", m("ADD", air, bank), 1e-5)))
     sock2["A_Color"].default_value = (*a["air"], 1)
     N.feed(sock2["B_Color"], sock["Result_Color"])
+    color = sock2["Result_Color"]
+    # cloud that lies in the valleys between the ridges: thin sheets standing at fixed distances north, so each
+    # ridge behind one is veiled at that height and the one in front of it is not
+    for yc, hc, half, amount in a["layers"]:
+        t = m("DIVIDE", m("SUBTRACT", yc, o.outputs["Y"]), m("MAXIMUM", m("SUBTRACT", p.outputs["Y"], o.outputs["Y"]), 0.1))
+        behind = m("MULTIPLY", m("GREATER_THAN", t, 0.0), m("LESS_THAN", t, 1.0))
+        c2 = N.new("ShaderNodeCombineXYZ")
+        N.feed(c2.inputs[0], m("MULTIPLY", m("ADD", o.outputs["X"], m("MULTIPLY", m("SUBTRACT", p.outputs["X"], o.outputs["X"]), t)), 0.0055))
+        h = m("ADD", ho, m("MULTIPLY", m("SUBTRACT", hp, ho), t))
+        N.feed(c2.inputs[1], m("MULTIPLY", h, 0.03))
+        N.feed(c2.inputs[2], yc * 0.01)
+        wisp = N.noise(c2.outputs[0], 1.0, 5.0)
+        d = m("DIVIDE", m("ADD", m("SUBTRACT", h, hc), m("MULTIPLY", m("SUBTRACT", wisp, 0.5), half * 2.5)), half)
+        sheet = m("MULTIPLY", m("MULTIPLY", behind, m("EXPONENT", m("MULTIPLY", m("MULTIPLY", d, d), -1.0))), N.ramp(wisp, 0.35, 0.7, 0.25, 1.0))
+        k = m("MULTIPLY", sheet, amount, clamp=True)
+        veil = N.new("ShaderNodeMix", data_type="RGBA")
+        sv = {x.identifier: x for x in (*veil.inputs, *veil.outputs)}
+        # the colour stays premultiplied against the factor: new = old*fac*(1-k) + veil*k, over fac' = fac + k - fac*k
+        nf = m("SUBTRACT", m("ADD", fac, k), m("MULTIPLY", fac, k))
+        N.feed(sv["Factor_Float"], m("DIVIDE", k, m("MAXIMUM", nf, 1e-4), clamp=True))
+        N.feed(sv["A_Color"], color)
+        sv["B_Color"].default_value = (*a["veil"], 1)
+        color, fac = sv["Result_Color"], nf
     out = N.new("NodeGroupOutput")
     N.feed(out.inputs["Fac"], fac)
-    N.feed(out.inputs["Color"], sock2["Result_Color"])
+    N.feed(out.inputs["Color"], color)
     return g
 
 
 MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shafts": 0.35, "bank": 0.0075, "bankFrom": 500.0, "bankHeight": 85.0,
-        "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0]}
+        "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0],
+        "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147]}
 
 
 def point_lamps(scene):
