@@ -9,7 +9,7 @@ import bpy
 import look
 import setup_scene
 
-ROOM, LAMP, SIGN = 0.48, 1.9, 0.42  # brightness of rooms, bare lamps and lit boards beside the live view
+ROOM, LAMP, SIGN = 0.80, 1.9, 0.62  # brightness of rooms, bare lamps and lit boards beside the live view
 
 
 class N:
@@ -92,6 +92,17 @@ class N:
         return c.outputs[0]
 
 
+def edge(n, radius, wide=0.12):
+    """1 along the arrises of a part, broken up like worn paint: where a rounded normal leaves the flat one."""
+    b = n.new("ShaderNodeBevel", samples=2)
+    b.inputs["Radius"].default_value = radius
+    d = n.new("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+    n.put(d.inputs[0], b.outputs[0])
+    n.put(d.inputs[1], n.geo.outputs["True Normal"])
+    e = n.ramp(d.outputs["Value"], 1.0 - wide, 0.999, 1.0, 0.0)
+    return n.m("MULTIPLY", e, n.ramp(n.noise(23.0, 4.0, 0.7), 0.36, 0.56)), b.outputs[0]
+
+
 def paint(n):
     return n.new("ShaderNodeVertexColor").outputs["Color"]  # no layer name: the mesh's own colour
 
@@ -134,49 +145,114 @@ def wall(mat, kind):
         crack = n.m("MULTIPLY", n.ramp(v.outputs["Distance"], 0.0, 0.007, 1.0, 0.0), n.ramp(blotch, 0.48, 0.56))
         col = n.mix(n.m("MULTIPLY", crack, 0.85), col, (0.012, 0.011, 0.01))
         height = n.m("SUBTRACT", height, n.m("MULTIPLY", crack, 1.5))
+        # render fallen off down to the brick, most of it low down, with a grey patched-up square here and there
+        bare = n.ramp(n.m("ADD", n.noise(0.8, 6.0, 0.66, n.at(1.0, 1.0, 0.8, )), n.ramp(z, 0.5, 3.2, 0.07, -0.015)), 0.635, 0.648)
+        b = n.new("ShaderNodeTexBrick")
+        n.put(b.inputs["Vector"], n.facade())
+        for k, v in (("Scale", 1.0), ("Brick Width", 0.23), ("Row Height", 0.075), ("Mortar Size", 0.007), ("Mortar Smooth", 0.4)):
+            b.inputs[k].default_value = v
+        b.inputs["Color1"].default_value, b.inputs["Color2"].default_value, b.inputs["Mortar"].default_value = (0.15, 0.05, 0.028, 1), (0.23, 0.095, 0.05, 1), (0.12, 0.11, 0.095, 1)
+        col = n.mix(bare, col, n.gain(b.outputs["Color"], n.ramp(mid, 0.25, 0.75, 0.55, 1.15)))
+        height = n.m("SUBTRACT", height, n.m("MULTIPLY", bare, n.m("ADD", 1.6, b.outputs["Fac"])))
     col = n.gain(col, n.m("MULTIPLY", n.ramp(mid, 0.25, 0.75, 0.72, 1.22), n.ramp(blotch, 0.3, 0.7, 0.68, 1.2)))
-    col = n.mix(n.ramp(runs, 0.5, 0.74, 0.0, 0.72), col, n.gain(col, 0.22))
-    damp = n.ramp(n.m("ADD", z, n.m("MULTIPLY", mid, -1.6)), -0.5, 1.1, 1.0, 0.0)
+    col = n.mix(n.ramp(runs, 0.47, 0.68, 0.0, 0.8), col, n.gain(col, 0.2))
+    thin = n.noise(1.0, 3.0, 0.7, n.at(24.0, 24.0, 0.55))              # fine black lines the rain draws in the soot
+    col = n.mix(n.m("MULTIPLY", n.ramp(thin, 0.56, 0.7), n.ramp(blotch, 0.35, 0.6, 0.2, 0.7)), col, (0.016, 0.014, 0.011))
+    lime = n.noise(1.0, 3.0, 0.7, n.at(13.0, 13.0, 0.4, ))             # and pale ones of lime and rust
+    col = n.mix(n.ramp(lime, 0.66, 0.78, 0.0, 0.35), col, (0.30, 0.25, 0.18))
+    damp = n.ramp(n.m("ADD", z, n.m("MULTIPLY", mid, -1.6)), -0.5, 1.5, 1.0, 0.0)
     moss = n.m("MULTIPLY", n.ramp(n.noise(5.0, 5.0, 0.7), 0.5, 0.62), n.ramp(z, 0.2, 1.3, 0.8, 0.0))
     col = n.mix(moss, n.mix(n.m("MULTIPLY", damp, 0.6), col, n.gain(col, 0.3)), (0.018, 0.028, 0.01))
     wet = n.m("MAXIMUM", damp, n.ramp(runs, 0.52, 0.7, 0.0, 0.8))
     look.feed(mat, "Base Color", col)
-    look.feed(mat, "Roughness", n.m("ADD", n.m("MULTIPLY", wet, -0.42 if kind != "tile" else -0.1), rough, clamp=True))
+    look.feed(mat, "Roughness", n.m("ADD", n.m("MULTIPLY", wet, -0.58 if kind != "tile" else -0.14), rough, clamp=True))
     look.feed(mat, "Normal", n.bump(height, 0.55, 0.006, n.bump(mid, 0.35, 0.03)))
 
 
 def stone(mat):
     n = N(mat)
     mid, runs = n.noise(4.0, 6.0, 0.7), n.noise(1.0, 4.0, 0.6, n.at(6.0, 6.0, 0.5))
-    col = n.gain(paint(n), n.m("MULTIPLY", n.ramp(mid, 0.25, 0.75, 0.55, 1.3), n.ramp(runs, 0.45, 0.75, 1.0, 0.35)))
+    thin = n.noise(1.0, 3.0, 0.7, n.at(26.0, 26.0, 0.7))
+    worn, soft = edge(n, 0.014)
+    col = n.gain(paint(n), n.m("MULTIPLY", n.ramp(mid, 0.25, 0.75, 0.5, 1.35), n.ramp(runs, 0.42, 0.72, 1.0, 0.28)))
+    col = n.mix(n.ramp(thin, 0.55, 0.7, 0.0, 0.7), col, (0.018, 0.015, 0.012))
+    col = n.mix(n.m("MULTIPLY", worn, 0.55), col, (0.34, 0.32, 0.27))
+    z = n.z()["Z"]
+    foot = n.m("MULTIPLY", n.ramp(n.noise(6.0, 5.0, 0.7), 0.42, 0.6), n.ramp(z, 0.17, 0.75, 0.85, 0.0))
+    col = n.mix(foot, col, (0.015, 0.019, 0.009))
     look.feed(mat, "Base Color", col)
-    look.feed(mat, "Roughness", n.ramp(runs, 0.45, 0.7, 0.72, 0.34))
-    look.feed(mat, "Normal", n.bump(n.noise(26.0, 4.0, 0.7), 0.5, 0.006))
+    look.feed(mat, "Roughness", n.m("MULTIPLY", n.ramp(runs, 0.45, 0.7, 0.68, 0.26), n.ramp(z, 0.2, 1.4, 0.5, 1.0)))
+    look.feed(mat, "Normal", n.bump(n.noise(26.0, 4.0, 0.7), 0.5, 0.006, soft))
 
 
 def metal(mat, rust=0.6):
     n = N(mat)
-    r = n.m("MULTIPLY", n.ramp(n.noise(7.0, 7.0, 0.72), 0.52, 0.66), rust)
-    col = n.mix(r, n.gain(paint(n), n.ramp(n.noise(3.0, 4.0), 0.3, 0.7, 0.7, 1.15)), n.mix(n.noise(30.0), (0.05, 0.018, 0.008), (0.19, 0.07, 0.025)))
+    worn, soft = edge(n, 0.005 if rust > 0.3 else 0.004)
+    runs = n.noise(1.0, 3.0, 0.7, n.at(17.0, 17.0, 1.1))
+    r = n.m("MULTIPLY", n.m("MAXIMUM", n.ramp(n.noise(7.0, 7.0, 0.72), 0.52, 0.66), n.ramp(runs, 0.62, 0.76, 0.0, 0.7)), rust)
+    r = n.m("MAXIMUM", r, n.m("MULTIPLY", worn, 0.25 + rust * 0.5))
+    col = n.mix(r, n.gain(paint(n), n.ramp(n.noise(3.0, 4.0), 0.3, 0.7, 0.62, 1.15)), n.mix(n.noise(30.0), (0.05, 0.018, 0.008), (0.21, 0.085, 0.03)))
+    col = n.mix(n.ramp(n.noise(1.0, 4.0, 0.7, n.at(9.0, 9.0, 1.6)), 0.5, 0.75, 0.0, 0.55), col, n.gain(col, 0.25))
     look.feed(mat, "Base Color", col)
     look.feed(mat, "Metallic", 0.0)
-    look.feed(mat, "Roughness", n.m("ADD", 0.3, n.m("MULTIPLY", r, 0.55)))
-    look.feed(mat, "Normal", n.bump(n.noise(45.0, 3.0), 0.25, 0.002))
+    look.feed(mat, "Roughness", n.m("ADD", 0.24, n.m("MULTIPLY", r, 0.55)))
+    look.feed(mat, "Normal", n.bump(n.noise(45.0, 3.0), 0.25, 0.002, soft))
 
 
 def cloth(mat):
+    """Canvas and washing: mildew, rain streaks down the slope, and light that comes through the weave."""
     n = N(mat)
-    look.feed(mat, "Base Color", n.gain(paint(n), n.ramp(n.noise(5.0, 6.0, 0.7), 0.25, 0.75, 0.6, 1.2)))
-    look.feed(mat, "Roughness", 0.75)
-    look.feed(mat, "Normal", n.bump(n.noise(9.0, 4.0), 0.4, 0.012))
+    mildew = n.ramp(n.noise(11.0, 6.0, 0.75), 0.52, 0.68, 0.0, 0.7)
+    runs = n.ramp(n.noise(1.0, 4.0, 0.7, n.at(15.0, 1.1, 1.1)), 0.45, 0.7, 0.0, 0.72)
+    col = n.gain(paint(n), n.ramp(n.noise(3.0, 6.0, 0.7), 0.25, 0.75, 0.5, 1.15))
+    col = n.mix(runs, col, n.gain(col, 0.24))
+    col = n.mix(mildew, col, (0.022, 0.021, 0.014))
+    look.feed(mat, "Base Color", col)
+    look.feed(mat, "Roughness", n.ramp(runs, 0.0, 0.7, 0.7, 0.38))
+    h = n.m("ADD", n.noise(9.0, 4.0), n.m("MULTIPLY", n.noise(2.2, 2.0), 1.5))
+    look.feed(mat, "Normal", n.bump(h, 0.6, 0.016))
+    out, lk = setup_scene.surface_link(mat)
+    if lk is None:
+        return
+    front = lk.from_socket
+    thin = n.new("ShaderNodeBsdfTranslucent")
+    n.put(thin.inputs["Color"], n.gain(col, 1.5))
+    mix = n.new("ShaderNodeMixShader")
+    mix.inputs[0].default_value = 0.35
+    n.put(mix.inputs[1], front)
+    n.put(mix.inputs[2], thin.outputs[0])
+    n.put(out.inputs["Surface"], mix.outputs[0])
 
 
-def glow(mat, gain, dirt):
-    """Unlit surfaces that carry their own light."""
+def printed(mat):
+    """Paper, card and enamel outside in the rain, straight from the shared picture."""
+    n = N(mat)
+    p = look.principled(mat)
+    src = p.inputs["Base Color"]
+    col = src.links[0].from_socket if src.links else tuple(src.default_value)[:3]
+    col = n.gain(col, n.m("MULTIPLY", n.ramp(n.noise(5.0, 6.0, 0.7), 0.25, 0.75, 0.42, 1.05), n.ramp(n.noise(1.0, 3.0, 0.7, n.at(18.0, 18.0, 1.0)), 0.5, 0.72, 1.0, 0.4)))
+    look.feed(mat, "Base Color", col)
+    look.feed(mat, "Roughness", 0.42)
+    look.feed(mat, "Normal", n.bump(n.noise(14.0, 4.0), 0.4, 0.006))
+
+
+def wet(mat):
+    n = N(mat)
+    look.feed(mat, "Base Color", paint(n))
+    look.feed(mat, "Roughness", 0.2)
+    look.feed(mat, "Normal", n.bump(n.noise(24.0, 3.0, 0.6), 0.55, 0.02))
+
+
+def glow(mat, gain, dirt, shade=False):
+    """Unlit surfaces that carry their own light. shade: rooms also darken in every gap, corner and under-shelf, as soft light does."""
     n = N(mat)
     for e in [x for x in mat.node_tree.nodes if x.type == "EMISSION"]:
         src = e.inputs["Color"].links[0].from_socket if e.inputs["Color"].links else tuple(e.inputs["Color"].default_value)[:3]
         k = n.m("MULTIPLY", n.ramp(n.noise(4.0, 6.0, 0.7), 0.25, 0.75, 1 - dirt, 1 + dirt), n.ramp(n.noise(40.0, 3.0, 0.7), 0.2, 0.8, 1 - dirt * 0.6, 1 + dirt * 0.6)) if dirt else 1.0
+        if shade:
+            ao = n.new("ShaderNodeAmbientOcclusion", samples=3)
+            ao.inputs["Distance"].default_value = 0.42
+            k = n.m("MULTIPLY", k, n.m("ADD", 0.12, n.m("MULTIPLY", n.m("POWER", ao.outputs["AO"], 1.5), 1.05)))
         n.put(e.inputs["Color"], n.gain(src, k))
         e.inputs["Strength"].default_value *= gain
     mat.cycles.emission_sampling = "NONE"
@@ -228,10 +304,14 @@ def apply(cfg, scene):
             metal(mat, 0.6 if name.startswith("metal") else 0.15)
         elif name.startswith(("cloth", "leaf")):
             cloth(mat)
+        elif name.startswith("print"):
+            printed(mat)
+        elif name.startswith("wet"):
+            wet(mat)
         elif name.startswith("glass"):
             glass(mat)
         elif name.startswith("room"):
-            glow(mat, ROOM, 0.22)
+            glow(mat, ROOM, 0.22, True)
         elif name.startswith("lamp"):
             glow(mat, LAMP, 0.0)
         elif name.startswith(("sign", "paintsign")):
