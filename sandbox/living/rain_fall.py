@@ -163,10 +163,10 @@ def setup(scene, cfg):
             p, D, fall, e, d, h = p[ok], D[ok], fall[ok], to[ok] / d[ok][:, None], d[ok], h[ok]
             if not len(p):
                 continue
-            run = (np.stack([np.full(len(p), wx), -fall, np.full(len(p), wz)], 1) - ride) * F["shutter"] * (0.5 + 0.7 * h[:, 1:2])
+            run = (np.stack([np.full(len(p), wx), -fall, np.full(len(p), wz)], 1) - ride) * F["shutter"] * (0.6 + 0.7 * h[:, 1:2])
             side = np.cross(run, e)
             side /= np.maximum(np.linalg.norm(side, axis=1), 1e-5)[:, None]
-            w = np.maximum(D + F["aperture"] * np.abs(1 - d / F["focus"]), F["minPx"] * px * H / 640 * d) * (1 + h[:, 2])
+            w = np.maximum(D + F["aperture"] * np.abs(1 - d / F["focus"]), F["minPx"] * px * H / 640 * d) * (1 + 0.7 * h[:, 2])
             edge = smooth(*F["fade"], d)
             k = F["gain"] * D / w * D / np.linalg.norm(run, axis=1) * (edge if post else 1 - edge) * smooth(F["near"], F["near"] * 3, d) * (F["faint"] + F["bright"] * h[:, 0] ** 4)
             col = light_at(p, e, near, 0.3)

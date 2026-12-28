@@ -5,10 +5,10 @@ import { glowRods, gustAt, windDrift } from '../actors/rain-fall.js';
 const red = [9, 1, 1], teal = [2, 8, 6], warm = [10, 7, 3];
 const box = (lo, hi, e) => ({ p: lo.map((v, i) => (v + hi[i]) / 2), n: [0, 0, -1], e, lo, hi });
 test('the clumps of one upright sign become one rod with all their light', () => {
-  const rods = glowRods([3, 5, 7].map((y) => box([4, y, 20], [5, y + 2, 20], red)).concat([box([4, 5, 26], [5, 7, 26], red), box([4.2, 5, 20], [5, 7, 20], teal)]));
+  const rods = glowRods([4, 6, 8].map((y) => box([4, y, 20], [5, y + 2, 20], red)).concat([box([4, 5, 26], [5, 7, 26], red), box([4.2, 5, 20], [5, 7, 20], teal)]));
   assert.equal(rods.length, 3);
   const long = rods.find((r) => r[4] - r[1] > 3);
-  assert.deepEqual(long.slice(0, 6), [4.5, 3.5, 20, 4.5, 8.5, 20]);
+  assert.deepEqual(long.slice(0, 6), [4.5, 4.5, 20, 4.5, 9.5, 20]);
   assert.ok(long[6] > 3 * red[0] && Math.abs(long[6] / long[7] - 9) < 0.05, 'neon shines more than its mean colour says, in the same colour');
 });
 test('lit windows do not run together and glow less than a street lamp', () => {

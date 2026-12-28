@@ -12,10 +12,10 @@ export const FALL = {
   box: [24, 14, 24], drops: 18000,           // m; drops in the box in full rain (the finer ones are the mist)
   lampBox: [6, 5.4, 6], lampDrops: 420, lampCount: 6, // rain lit up under the nearest lamps, seen from further off
   shutter: 1 / 30, aperture: 0.010, focus: 11, // s; m: lens opening, distance in focus
-  minPx: 1.1, near: 0.5, fade: [6.5, 11.8],  // px; m: closer drops are off the lens; m: drops merge into the mist
-  gain: 50, sky: 0.36, back: 0.2, forward: 2.5, // light a drop sends on: from the sky; from a lamp behind the eye .. behind the drop
-  thin: 0.45, faint: 0.4, bright: 2.8,       // share of the drops left in the thin places; most drops are faint, a few flash
-  halo: 0.022, haloNeon: 3, haloRoom: 0.25, haloLamp: 0.17, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
+  minPx: 0.9, near: 0.5, fade: [6.5, 11.8],  // px; m: closer drops are off the lens; m: drops merge into the mist
+  gain: 50, sky: 0.75, back: 0.15, forward: 1.8, // light a drop sends on: from the sky; from a lamp behind the eye .. behind the drop
+  thin: 0.7, faint: 0.6, bright: 2.8,       // share of the drops left in the thin places; most drops are faint, a few flash
+  halo: 0.022, haloNeon: [0.6, 4], haloRoom: 0.25, haloLamp: 0.17, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
   cone: 0.0014, coneW: 2.4, coneCount: 10,   // lit rain under a street lamp; m: half its width on the ground
   sheets: 320, sheetBox: 120, sheetFade: [13, 24, 48, 60], sheetW: [0.25, 1.5], sheetH: [2.5, 4.5], sheet: 0.16, // curtains; m: half sizes
 };
@@ -52,8 +52,8 @@ export function glowRods(lamps) {
   for (const { p, n, e, lo = p, hi = p } of lamps) {
     if (p[2] < -130) continue; // the hills
     const m = Math.max(...e), h = e.map((v) => v / m), sat = 1 - Math.min(...h);
-    const post = n && n[1] < -0.9, warm = h[0] === 1 && h[1] > 0.36 && h[1] < 0.86 && h[2] < 0.7;
-    const k = post ? FALL.haloLamp : warm ? FALL.haloRoom : 1 + FALL.haloNeon * sat * sat, l = { lo: [...lo], hi: [...hi], e: e.map((v) => v * k), h, neon: !post && !warm };
+    const post = n && n[1] < -0.9, room = p[1] < 3 || (h[0] === 1 && h[1] > 0.36 && h[1] < 0.86 && h[2] < 0.7);
+    const k = post ? FALL.haloLamp : room ? FALL.haloRoom : FALL.haloNeon[0] + FALL.haloNeon[1] * sat * sat, l = { lo: [...lo], hi: [...hi], e: e.map((v) => v * k), h, neon: !post && !room };
     // same colour, touching, and together still a sign and not a wall
     const q = l.neon && boxes.find((q) => q.neon && q.h.every((v, i) => Math.abs(v - h[i]) < 0.25) && [0, 1, 2].every((i) => gap(q, l, i) < 0.5)
       && [0, 1, 2].map((i) => Math.max(q.hi[i], l.hi[i]) - Math.min(q.lo[i], l.lo[i])).sort((a, b) => a - b)[1] < 2);
@@ -103,9 +103,9 @@ void main() {
 		vec2 q = p.xz - uCar[ i ].xy;
 		if ( p.y < uCarSize[ i ].z && abs( dot( q, uCar[ i ].zw ) ) < uCarSize[ i ].x && abs( q.x * uCar[ i ].w - q.y * uCar[ i ].z ) < uCarSize[ i ].y ) return;
 	}
-	vec3 e = eye / d, run = vec3( uWind.x, - v, uWind.y ) * uShutter * ( 0.5 + 0.7 * h.y );
+	vec3 e = eye / d, run = vec3( uWind.x, - v, uWind.y ) * uShutter * ( 0.6 + 0.7 * h.y );
 	vec3 side = cross( run, e ); side /= max( length( side ), 1e-5 );
-	float w = D + ${FALL.aperture.toFixed(4)} * abs( 1.0 - d / ${FALL.focus.toFixed(1)} ); w = max( w, ${FALL.minPx.toFixed(2)} * uPx * d ) * ( 1.0 + h.z );
+	float w = D + ${FALL.aperture.toFixed(4)} * abs( 1.0 - d / ${FALL.focus.toFixed(1)} ); w = max( w, ${FALL.minPx.toFixed(2)} * uPx * d ) * ( 1.0 + 0.7 * h.z );
 	float k = ${FALL.gain.toFixed(2)} * D / w * D / length( run ) * ( ${FALL.faint.toFixed(2)} + ${FALL.bright.toFixed(2)} * h.x * h.x * h.x * h.x );
 	k *= aHome.w > 0.5 ? smoothstep( ${FALL.fade[0]}, ${FALL.fade[1]}, d ) : 1.0 - smoothstep( ${FALL.fade[0]}, ${FALL.fade[1]}, d );
 	k *= smoothstep( ${FALL.near.toFixed(2)}, ${(FALL.near * 3).toFixed(2)}, d );
