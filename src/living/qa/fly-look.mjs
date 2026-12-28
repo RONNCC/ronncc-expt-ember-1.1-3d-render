@@ -57,6 +57,9 @@ if (part === 'keys') {
     await page.evaluate(([pos, look]) => { const f = window.__fly; if (f.bright) f.light(false); f.film.t = f.film.shot = null; f.fly.goto(pos, look, { fov: 50 }); for (let k = 0; k < 30; k++) { window.__fly.time(0.1); f.tick(0.1); } window.__setTime(window.__fly.time(0)); }, [pos, look]);
     await wait(900); await shoot(`close-${n}`);
   }
+  // Close beside a tram: its lower windows bend the picture behind the water on them.
+  await page.evaluate(() => { const f = window.__fly, t = window.__fly.time(0), [x, , z] = window.__reader.at(t).get('tram0').pos; f.fly.goto([x - 1.5, 1.7, z - 4.2], [x, 1.9, z], { fov: 60 }); for (let k = 0; k < 30; k++) f.tick(0.1); window.__setTime(t); });
+  await wait(1500); await shoot('close-tram');
   await page.evaluate(() => window.__fly.light(true));
   await page.evaluate(() => { [...document.querySelectorAll('#fly button')].find((b) => b.textContent === 'The plaza' || b.textContent === 'Plaza').click(); for (let k = 0; k < 24; k++) window.__fly.tick(0.1); window.__setTime(window.__fly.time(0)); });
   await shoot('99-plaza-bright');
