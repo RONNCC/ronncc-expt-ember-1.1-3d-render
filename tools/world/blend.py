@@ -487,6 +487,26 @@ def film_cameras(scene, cams):
     return ob
 
 
+def place_cameras(scene):
+    """One still camera at each place the page's bar goes to: pick one in the Outliner and press Ctrl + numpad 0."""
+    col = bpy.data.collections.new("Place cameras")
+    scene.collection.children.link(col)
+    page = open(os.path.join(REPO, "src/living/camera/walk-mode.js")).read()
+    better = {"crossing": ((28, 4.6, 32), (13, 1.2, 31.5))}  # as fly-page.js VIEWS
+    n = 0
+    for key, name, pos, look in re.findall(r"id: '(\w+)', name: '([^']+)', pos: \[([^\]]+)\][^}]*look: \[([^\]]+)\]", page):
+        (x, z), at = (float(v) for v in pos.split(",")), tuple(float(v) for v in look.split(","))
+        eye, at = better.get(key, ((x, 1.8, z), at))
+        data = bpy.data.cameras.new(name[0].upper() + name[1:])
+        data.clip_start, data.clip_end, data.lens, data.display_size = 0.05, 6000, 24, 0.6
+        ob = bpy.data.objects.new(data.name, data)
+        ob.location = (eye[0], -eye[2], eye[1])
+        ob.rotation_euler = (Vector((at[0], -at[2], at[1])) - ob.location).to_track_quat("-Z", "Y").to_euler()
+        col.objects.link(ob)
+        n += 1
+    return n
+
+
 def tidy(scene):
     """Top-level things go into named collections, so a kind can be hidden with one click."""
     groups = {"People": ("people.at.work", "people.still", "pedestrians", "skinned_peds", "locals"), "Traffic": ("living.traffic", "traffic.", "living.signals", "signal."), "Harbour and far shore": ("harbour", "ferries", "far", "sky"),
@@ -828,6 +848,7 @@ def main():
     follow_view()
     with open(CAMS) as f:
         eye = film_cameras(scene, json.load(f))
+    rep["places"] = place_cameras(scene)
     rep["collections"] = tidy(scene)
     back = scene.camera, scene.frame_current
     scene.camera = bpy.data.objects["Film: tram"]
@@ -854,6 +875,7 @@ def main():
               "Look around: middle mouse drag turns, wheel zooms, Shift + middle drag slides, numpad . centres on the selection.\n"
               "Fly: View > Navigation > Walk Navigation, then W A S D, Q and E.\n"
               "Film cameras: play the timeline and press numpad 0. The markers switch between the four cameras.\n"
+              "Place cameras: eight spots to start from, such as The plaza or The alley. Click one in the Outliner, then View > Cameras > Set Active Object as Camera.\n"
               "Z chooses how it is drawn. Solid is quickest.\n")
     rep["animated"] = len(bpy.data.actions)
     if "ember3d_config" in scene:
