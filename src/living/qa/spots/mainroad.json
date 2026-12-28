@@ -1,10 +1,10 @@
 { "t": 13, "spots": [
-  { "name": "south east, long view", "pos": [74.6, 39.7], "look": [60, 1.5, 40.6] },
+  { "name": "wine shop and news stand", "pos": [-6.6, 24.6], "look": [-12, 1.5, 22.8] },
+  { "name": "restaurant and bicycle", "pos": [-11.4, 40.6], "look": [-16.4, 1.25, 40] },
+  { "name": "pawnshop from the west", "pos": [-13.2, 39.1], "look": [-6, 2.4, 40.6] },
+  { "name": "fruit barrow", "pos": [48.0, 23.0], "look": [51.4, 1.25, 25.3] },
   { "name": "greengrocer", "pos": [51.4, 39.8], "look": [55.4, 1.2, 41.4] },
-  { "name": "north east corner", "pos": [54.4, 23.8], "look": [46, 1.4, 24] },
-  { "name": "tunnel end, north", "pos": [-31.5, 24.3], "look": [-20, 1.5, 23.7] },
-  { "name": "bicycle", "pos": [-10.6, 40.3], "look": [-14.6, 1.2, 39.2] },
-  { "name": "pawnshop from the kerb", "pos": [-9.2, 38.9], "look": [-5.2, 2.6, 41] },
-  { "name": "paper boy and friends", "pos": [-13, 23.9], "look": [-4.5, 1.45, 24.1] },
-  { "name": "across to the south", "pos": [-18, 26.4], "look": [-15.5, 1.9, 42] }
+  { "name": "sweeper and shoe-shine", "pos": [58, 39.8], "look": [66, 1.2, 40.4] },
+  { "name": "bus stop", "pos": [-19.2, 23.6], "look": [-25.5, 1.5, 24.8] },
+  { "name": "across to the north east", "pos": [47.4, 37.6], "look": [48, 1.9, 22] }
 ] }
