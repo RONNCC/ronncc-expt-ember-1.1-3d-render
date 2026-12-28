@@ -21,20 +21,27 @@ const TW = 32, TH = 58, COLS = 24, ROWS = 32;
 const WARM = [255, 200, 140], ORANGE = [255, 148, 84], WHITE = [240, 240, 232], COOL = [186, 224, 244];
 const pick = (r, set) => { let v = r; for (const [c, w] of set) { if (v < w) return c; v -= w; } return set[set.length - 1][0]; };
 const STYLES = {
-  flats: { wall: [20, 26, 32], lit: 0.33, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.25], [ORANGE, 0.1], [WHITE, 0.45], [COOL, 0.2]] },
+  flats: { wall: [13, 17, 21], lit: 0.42, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.4], [ORANGE, 0.12], [WHITE, 0.36], [COOL, 0.12]] },
   homes: { wall: [15, 19, 24], lit: 0.28, run: 1, w: [0.1, 0.8], h: [0.2, 0.84], mix: [[WARM, 0.2], [ORANGE, 0.05], [WHITE, 0.45], [COOL, 0.3]] },   // hillside flats, read through the mist
-  bands: { wall: [23, 28, 34], lit: 0.46, run: 2, w: [0.08, 0.8], h: [0.34, 0.74], mix: [[WARM, 0.28], [ORANGE, 0.18], [WHITE, 0.36], [COOL, 0.18]] },
-  glass: { wall: [24, 36, 45], lit: 0.42, run: 3, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
+  bands: { wall: [14, 17, 21], lit: 0.5, run: 2, w: [0.08, 0.8], h: [0.34, 0.74], mix: [[WARM, 0.28], [ORANGE, 0.18], [WHITE, 0.36], [COOL, 0.18]] },
+  glass: { wall: [16, 25, 32], lit: 0.42, run: 3, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
   crown: { wall: [34, 54, 66], lit: 0.72, run: 2, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
-  shops: { wall: [27, 28, 31], lit: 0.55, run: 3, w: [0.06, 0.86], h: [0.22, 0.8], mix: [[WARM, 0.3], [ORANGE, 0.16], [WHITE, 0.34], [COOL, 0.2]] },
+  shops: { wall: [15, 16, 18], lit: 0.58, run: 3, w: [0.06, 0.86], h: [0.22, 0.8], mix: [[WARM, 0.3], [ORANGE, 0.16], [WHITE, 0.34], [COOL, 0.2]] },
 };
 function facadeTex(THREE, rng, st) {
   const cw = 16, ch = 16, W = COLS * cw, H = ROWS * ch, px = new Uint8Array(W * H * 4);
+  // Offices light by the floor and homes by the cluster: some rows are lit from end to end, some are dark, and the
+  // rest follow a slow patchiness, so a far tower reads as bright storeys and clumps and not as even dots.
+  const seed = Math.floor(rng() * 997);
   for (let r = 0; r < ROWS; r++) {
-    const floor = 0.35 + 1.1 * rng();   // whole floors are busy or dark
+    const kind = rng(), full = kind < 0.13, dark = kind > 0.74, tone = pick(rng(), st.mix);
     let left = 0, on = false, col = WARM, gain = 1;
     for (let c = 0; c < COLS; c++) {
-      if (left-- <= 0) { on = rng() < st.lit * floor; left = Math.floor(rng() * st.run); col = pick(rng(), st.mix); gain = 0.35 + 0.65 * rng() ** 1.5; }
+      if (left-- <= 0) {
+        const clump = Math.min(2.4, Math.max(0.08, 1 + (fbm(c * 0.19, r * 0.14, seed, 3) - 0.5) * 7));
+        on = rng() < (full ? 0.95 : dark ? 0.04 : st.lit * clump); left = Math.floor(rng() * st.run);
+        col = full ? tone : pick(rng(), st.mix); gain = full ? 0.55 + 0.2 * rng() : 0.3 + 0.7 * rng() ** 1.5;
+      }
       const g = gain * (0.75 + 0.25 * rng());
       for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
         const u = (x + 0.5) / cw, v = (y + 0.5) / ch, p = ((r * ch + y) * W + c * cw + x) * 4;
@@ -93,11 +100,11 @@ function batcher(THREE) {
 export function buildCity(THREE, group, { seed, shoreZ }) {
   const rng = rng32(seed + 7), B = batcher(THREE);
   const F = Object.fromEntries(Object.entries(STYLES).map(([k, st]) => [k, new THREE.MeshStandardMaterial({
-    name: 'city.' + k, color: 0x161c22, roughness: 0.75, metalness: 0, emissive: 0xffffff, emissiveMap: facadeTex(THREE, rng, st), emissiveIntensity: 0.5 })]));
-  F.crown.emissiveIntensity = 0.46; F.shops.emissiveIntensity = 0.7; F.homes.emissiveIntensity = 0.45;
+    name: 'city.' + k, color: 0x161c22, roughness: 0.75, metalness: 0, emissive: 0xffffff, emissiveMap: facadeTex(THREE, rng, st), emissiveIntensity: 0.8 })]));
+  F.crown.emissiveIntensity = 0.68; F.shops.emissiveIntensity = 0.95; F.glass.emissiveIntensity = 0.6; F.homes.emissiveIntensity = 0.45;
   const roof = new THREE.MeshStandardMaterial({ name: 'city.roof', color: 0x14181c, roughness: 0.9 });
   const glow = (name, hex, k) => new THREE.MeshStandardMaterial({ name: 'city.light.' + name, color: 0x101418, emissive: hex, emissiveIntensity: k });
-  const L = { cool: glow('cool', 0xd6ecf6, 0.45), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff1c14, 0.8), trim: glow('trim', 0xa9cbdc, 0.1) };
+  const L = { cool: glow('cool', 0xd6ecf6, 0.45), white: glow('white', 0xf4ecdc, 2.6), amber: glow('amber', 0xffa64a, 2.4), red: glow('red', 0xff1c14, 0.5), trim: glow('trim', 0xa9cbdc, 0.1) };
   const lights = [];   // [x, z, width, sRGB, power] of the lamps strong enough to lay a streak on the water
   const uv0 = () => [Math.floor(rng() * COLS) / COLS, Math.floor(rng() * ROWS) / ROWS];
   const tower = (style, x, z, w, d, y0, h) => {
@@ -114,7 +121,10 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   const red = place('bands', 38, 97, 252, -478);
   B.prism(L.red, roof, B.rect(red.x - 2, -477.6, 12, 0.6), red.h - 6, red.h - 3);
   place('bands', 345, 384, 290, -500); place('bands', 395, 440, 264, -482); place('bands', 447, 488, 276, -474);
-  const sign = place('flats', 522, 574, 274, -470); B.prism(L.amber, roof, B.rect(sign.x - 2, -469.6, 14, 0.5), sign.h - 5, sign.h - 3);
+  const sign = place('flats', 522, 574, 274, -470); for (let i = 0; i < 4; i++) { // a sign of four characters, three strokes each
+    const cx = sign.x - 6 + 3.6 * i;
+    for (const [dx, dy, w, h] of [[0, 2, 2.4, 0.4], [i % 2 ? 0.7 : -0.7, 0, 0.45, 2.4], [0, i % 3 - 0.2, 2, 0.35]]) B.prism(L.white, roof, B.rect(cx + dx, -469.6, w, 0.4), sign.h - 5 + dy, sign.h - 5 + dy + h);
+  }
   const strip = place('glass', 752, 803, 284, -486); for (const k of [-0.5, -0.24, 0.02, 0.26, 0.5]) B.bar(L.trim, [strip.x + k * strip.w, 4, -485.6], [strip.x + k * strip.w, strip.h, -485.6], 0.35);
   const cool = place('glass', 827, 884, 212, -505, 26);
   for (const y of [cool.h, cool.h - 4]) B.bar(L.cool, [cool.x - cool.w / 2, y, -504.6], [cool.x + cool.w / 2, y, -504.6], 0.35);
@@ -154,9 +164,9 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   const clear = (x, w, z) => kept.every(([kx, kw, kz2]) => Math.abs(x - kx) > kw + w / 2 + 0.5 || z < kz2 - 30 || z - 20 > kz2);
   for (const [z, w0, w1, h0, h1, base, gap, styles] of [
     [-446, 10, 26, 6, 17, 1, 1.2, ['shops', 'shops', 'bands', 'flats']],
-    [-459, 9, 20, 13, 31, 1, 1.2, ['bands', 'shops', 'flats', 'glass', 'flats']],
-    [-478, 9, 19, 20, 42, 1, 1.5, ['flats', 'flats', 'bands', 'shops', 'glass']],
-    [-508, 9, 17, 26, 48, 2, 1.5, ['flats', 'flats', 'glass', 'bands']],
+    [-459, 9, 19, 15, 34, 1, 0.8, ['bands', 'shops', 'flats', 'glass', 'flats']],
+    [-478, 9, 18, 24, 50, 1, 1, ['flats', 'flats', 'bands', 'shops', 'glass']],
+    [-508, 9, 17, 32, 56, 2, 1.2, ['flats', 'flats', 'glass', 'bands']],
     [-545, 9, 16, 36, 62, 4, 2.5, ['homes', 'flats', 'homes', 'bands']],
     [-600, 8, 14, 38, 66, 12, 4, ['homes']],
     [-650, 8, 13, 38, 68, 26, 6, ['homes']],
@@ -175,22 +185,36 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   // Lamps, shop fronts and small signs on the near faces: the warm specks that make the far shore glitter. Their own
   // random stream, so the rest of the city does not move.
   const speck = rng32(seed + 191);
-  for (const [x, w, z, base, h] of faces) for (let k = 0; k < 4; k++) {
+  for (const [x, w, z, base, h] of faces) for (let k = 0; k < 9; k++) {
     const c = speck(), m = c < 0.55 ? L.amber : c < 0.78 ? L.white : c < 0.86 ? L.red : null;
     if (!m) continue;
-    const s = 0.35 + 0.45 * speck(), y = base + 1 + speck() ** 2.2 * (h - 3);
+    const s = 0.26 + 0.26 * speck(), y = base + 1 + speck() ** 2.2 * (h - 3);
     B.prism(m, roof, B.rect(x + speck() * w, z + 0.25, s * (speck() < 0.2 ? 3.5 : 1), 0.2), y, y + s * 0.8);
+  }
+
+  // The low town glows without a break: lit shop floors and canopy strips along the first two rows.
+  const low = rng32(seed + 523);
+  const shop = [[0xffbe78, 0.6], [0xffe6c4, 0.45], [0xbfe4ff, 0.35], [0xff7a50, 0.4]].map(([hex, k], i) => new THREE.MeshStandardMaterial({ name: 'city.shopfront' + i, color: 0x101418, emissive: hex, emissiveIntensity: k }));
+  for (const [x, w, z, base, h] of faces) {
+    if (z < -470) continue;
+    for (let y = base + 1.2; y < Math.min(base + h - 2, 13); y += 2.6 + 2 * low()) {
+      for (let at = x + low() * 2; at < x + w - 1;) {
+        const run = 0.8 + 3.2 * low() ** 2;
+        if (low() < 0.35) B.prism(shop[Math.floor(low() ** 1.4 * 4)], roof, B.rect(at + run / 2, z + 0.3, Math.min(run, x + w - at), 0.2), y, y + 0.35 + 0.4 * low());
+        at += run + 0.4 + 2 * low();
+      }
+    }
   }
 
   // ---------- waterfront: sea wall, promenade lamps, floodlights ----------
   B.prism(roof, roof, B.rect(40, shoreZ - 60, 1500, 120), -3, 1.6);
-  for (let x = -600; x < 680; x += 5 + rng() * 7) {
-    const c = rng(), y = 3.4 + rng() * 1.6, z = shoreZ - 1.5, s = 0.32 + 0.3 * rng();
+  for (let x = -600; x < 680; x += 2.6 + rng() * 3.8) {
+    const c = rng(), y = 3.4 + rng() * 1.6, z = shoreZ - 1.5, s = 0.24 + 0.2 * rng();
     B.prism(c < 0.62 ? L.amber : L.white, roof, B.rect(x, z, s * 1.6, s), y, y + s * 1.3);
-    if (rng() < 0.45) B.prism(c < 0.5 ? L.red : L.amber, roof, B.rect(x + 3, z - 3, 2 + 5 * rng(), 0.4), 2.2, 2.9);
+    if (rng() < 0.16) B.prism(c < 0.4 ? L.red : L.amber, roof, B.rect(x + 3, z - 3, 1 + 2.5 * rng(), 0.4), 2.3, 2.65);
   }
   for (const [px, warm] of [[752, 0], [1020, 0], [1131, 0], [1184, 0], [1274, 1], [497, 1], [505, 1], [68, 1], [688, 1], [943, 1], [870, 1], [90, 0], [340, 1]]) {
-    const [x] = survey(px, 413, shoreZ), s = warm ? 0.9 : px > 1000 ? 2.0 : 1.2;   // the big floodlights on the right
+    const [x] = survey(px, 413, shoreZ), s = warm ? 0.7 : px > 1000 ? 1.15 : 0.7;   // the floodlights on the right
     B.prism(warm ? L.amber : L.white, roof, B.rect(x, shoreZ - 1, s * 1.3, s), 5, 5 + s);
     lights.push([x, shoreZ - 1, 9, warm ? [255, 150, 70] : [214, 234, 248], warm ? 0.16 : 0.34]);
   }
@@ -198,7 +222,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   for (const [px, rgb, p] of [[312, [206, 232, 250], 0.2], [952, [190, 226, 250], 0.16], [1015, [235, 242, 255], 0.3], [1108, [235, 242, 255], 0.26], [1140, [220, 236, 255], 0.2], [1268, [255, 168, 80], 0.2], [430, [255, 176, 96], 0.12], [830, [255, 190, 120], 0.1], [250, [255, 160, 70], 0.12]]) {
     const [x] = survey(px, 413, shoreZ); lights.push([x, shoreZ - 2, 6, rgb, p]);
   }
-  const [wx] = survey(567, 390, shoreZ); lights.push([wx - 9, shoreZ - 1, 9, [255, 60, 50], 0.1], [wx + 9, shoreZ - 1, 9, [255, 60, 50], 0.1]);   // the wheel
+  const [wx] = survey(567, 390, shoreZ); for (const dx of [-11, 0, 11]) lights.push([wx + dx, shoreZ - 1, 9, [255, 60, 50], 0.09]);   // the wheel
   const [rx] = survey(501, 410, shoreZ); B.prism(L.red, roof, B.rect(rx, shoreZ - 6, 7, 0.5), 4.5, 10);
   B.flush(group);
   return { lights, supertall: [S.x, S.h, sz], braced: [K.x, K.h, kz], material: F, glow: L, faces };

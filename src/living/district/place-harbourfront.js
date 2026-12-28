@@ -689,7 +689,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     stool(56.6, -32.3); person(56.6, -32.3, 0.5, 'mend', { y: SW, look: { coat: 0x4a4f4a, pants: 0x23262a, hat: 0xb09a62 } }); for (let i = 0; i < 5; i++) B.add('ball', M.matte, i % 2 ? 0x3e4a3c : 0x54523c, 57.6 + i * 0.3, SW + 0.2 + (i === 2 ? 0.2 : 0), -32.1 + (i % 2) * 0.35, 0.9, 0.62, 0.7, i); for (let i = 0; i < 9; i++) B.add('ball', M.matte, 0xb07a3a, 57.2 + rnd() * 1.7, SW + 0.44, -32.3 + rnd() * 0.7, 0.1, 0.09, 0.1); block(58.2, -32.0, 0.95, 0.5, 0.75);
   }
   crates(67.4, -31.9, 0.05, SW, [3, 2, 1]); crates(69.9, -32.3, -0.06, SW, [2, 2]); sacks(67.6, -29.6, 0.1); crates(77.6, -26.6, Math.PI / 2, SW, [3, 2, 1]); for (const [x, z] of [[76.4, -23.4], [77.1, -23.7], [76.8, -23.0]]) drum(x, z, SW, x === 77.1 ? 0x2f5a5e : C.rust); block(76.8, -23.4, 0.7, 0.65, 0.95);
-  handcart(71.0, -22.6, 0.3, SW, 1); tricycle(66.6, -23.4, 2.9, SW, 0); for (let i = 0; i < 4; i++) basket(65.4 + (i % 2) * 0.6, SW, -31.2 - ((i / 2) | 0) * 0.6, 0.26, 0.32, [0x9fb0b4, 0, 0xb07a3a, 0x9fb0b4][i]);
+  handcart(71.0, -22.6, 0.3, SW, 1); tricycle(68.1, -23.4, 2.9, SW, 0); for (let i = 0; i < 4; i++) basket(65.4 + (i % 2) * 0.6, SW, -31.2 - ((i / 2) | 0) * 0.6, 0.26, 0.32, [0x9fb0b4, 0, 0xb07a3a, 0x9fb0b4][i]);
   person(72.6, -31.8, Math.PI, 'carry', { y: SW, path: [[72.6, -31.8], [72.9, -24.0]], look: { coat: 0x6a5a44, pants: 0x23262a, hat: 0xb09a62 } });
   for (const [x, z] of [[72.6, -28.4]]) pool(x, z, 4.6, 3.6, 0.18);
   for (let x = 58.9; x < 70; x += 1.7) { post(M.matte, C.white, x, SW, SW + 0.75, -20.5, 0.08); B.add('cyl', M.matte, 0x1c1f20, x, SW + 0.55, -20.5, 0.175, 0.14, 0.175); block(x, -20.5, 0.1, 0.1, 0.8); } // stops for the side street

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildDistrict, PIERS, FERRY } from '../district/harbour.js';
-import { createSystem, createView, ferryAt, ferryState, PERIOD } from '../actors/ferry.js';
+import { createSystem, createView, ferryAt, ferryState, sisterX, SISTER_Z, PERIOD } from '../actors/ferry.js';
 
 test('buildDistrict shape matches the district contract', () => {
   const d = buildDistrict(THREE, { seed: 1723 });
@@ -49,6 +49,7 @@ test('ferry never intersects piers, stays in water, and dwells at both berths', 
     const s = ferryAt(f / 30);
     for (const [name, r] of Object.entries(PIERS)) assert.ok(!overlaps(s, r), `t=${f / 30} hits ${name} pier`);
     assert.ok(s.pos[1] < -34 - FERRY.beam / 2 && s.pos[1] > -438 + FERRY.beam / 2, `t=${f / 30} out of water`);
+    assert.ok(Math.hypot(s.pos[0] - sisterX(f / 30), s.pos[1] - SISTER_Z) > 45, `t=${f / 30} too near the sister boat`);
     if (s.docked) { docked++; berths.add(s.pos.join()); assert.equal(s.speed, 0); } else moving++;
   }
   assert.ok(docked > 30 * 10 && moving > docked);

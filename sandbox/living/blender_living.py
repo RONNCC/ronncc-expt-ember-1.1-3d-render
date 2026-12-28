@@ -36,6 +36,7 @@ import mathutils  # noqa: E402
 
 sys.path.insert(0, HERE)
 import rain  # noqa: E402
+import sea  # noqa: E402
 import setup_scene  # noqa: E402
 import look  # noqa: E402
 import sim_rider  # noqa: E402
@@ -385,7 +386,10 @@ def point_lamps(scene):
     few-sample render must not also hit them at random, which gives confetti instead of streaks."""
     obs = [o for o in scene.objects if o.type == "MESH" and any(
         s.material and s.material.name in (
-            "city.light.white", "city.light.amber", "city.light.red", "ferry.lamp", "ferry.lamp.lighter", "harbour.pole.lamp") for s in o.material_slots)]
+            "city.light.white", "city.light.amber", "city.light.red", "ferry.lamp", "ferry.lamp.lighter", "harbour.pole.lamp",
+            "harbour.wheel") for s in o.material_slots)]
+    obs += [o for o in scene.objects if o.type == "MESH" and any(
+        s.material and s.material.name.startswith("city.shopfront") for s in o.material_slots)]
     for o in obs:
         o.visible_glossy = False
     # Lamps and saloons light their surroundings through real lights, so a bounce that finds one by chance is noise.
@@ -444,7 +448,10 @@ def glitter_paths(cfg, scene):
         sc.inputs[0].default_value = (r * k, g * k, b * k)
         N.feed(sc.inputs["Scale"], amp)
         total = sc.outputs[0] if total is None else N.v("ADD", total, sc.outputs[0])
-    total = N.v("ADD", total, ferry_shine(cfg, scene, N, p, c, facets))
+    shine, at, ahead = ferry_shine(cfg, scene, N, p, c, facets)
+    total = N.v("ADD", total, shine)
+    if at is not None:
+        total = N.v("ADD", total, sea.foam(cfg, scene, N, p, at, ahead, time_.outputs[0]))
     em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
     N.feed(em.inputs["Color"], total)
     src = lk.from_socket
@@ -461,7 +468,7 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     m = N.m
     at, ahead = N.new("ShaderNodeCombineXYZ", name="FerryAt"), N.new("ShaderNodeCombineXYZ", name="FerryAhead")
     if ob is None:
-        return at.outputs[0]
+        return at.outputs[0], None, None
     for f in cfg.get("renderFrames") or range(cfg["frame0"], cfg["frame1"] + 1):
         scene.frame_set(f)
         mw = ob.matrix_world
@@ -485,11 +492,11 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     sc = N.new("ShaderNodeVectorMath", operation="SCALE")
     sc.inputs[0].default_value = (0.11, 0.095, 0.07)
     N.feed(sc.inputs["Scale"], amp)
-    return sc.outputs[0]
+    return sc.outputs[0], a, h
 
 
 def atmosphere(cfg, scene):
-    rep = {"sky": storm_sky(cfg), "pointLamps": point_lamps(scene), "glitter": glitter_paths(cfg, scene)}
+    rep = {"sky": storm_sky(cfg), "pointLamps": point_lamps(scene), "sea": sea.apply(cfg, scene), "glitter": glitter_paths(cfg, scene)}
     a = cfg.get("atmosphere")
     if not a:
         return rep
