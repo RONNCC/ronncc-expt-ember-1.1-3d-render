@@ -38,6 +38,7 @@ sys.path.insert(0, HERE)
 import rain  # noqa: E402
 import setup_scene  # noqa: E402
 import look  # noqa: E402
+import sim_rider  # noqa: E402
 
 ROAD_GLOBS = ("*road*", "*asphalt*", "*street*", "*sidewalk*", "*pavement*", "*kerb*", "*curb*", "*zebra*", "*crossing*", "*ground*")
 
@@ -773,6 +774,7 @@ def main():
     road_grain()
     rep["glints"] = road_glints(cfg)
     umbrella_glow()
+    rep["rider"] = sim_rider.apply(cfg, scene)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
     if bad:
