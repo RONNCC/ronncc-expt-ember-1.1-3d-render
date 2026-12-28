@@ -27,14 +27,14 @@ still shows the world as it was on December 16, without the walk.
 | [`sandbox/living/`](sandbox/living) | **How Blender films it**: light, materials, wet ground, rain |
 | [`sandbox/blender/`](sandbox/blender) | The Blender scene setup underneath, and the settings of each shot in `shots/` |
 | [`tools/`](tools) | Scripts that build models, render, score, and pack the world into files |
-| [`reference/`](reference) | The original film. It is only measured and compared, never used as material |
+| [`reference/`](reference) | The original film and its shot-by-shot measurements. Only for comparing, never used as material |
 | [`.github/workflows/`](.github/workflows) | What GitHub runs: tests, pictures, films, world files |
 | [`site/`](site) | The website |
 | [`docs/`](docs) | The log of scores, and design notes |
-| [`archive/`](archive) | How this project got here |
+| [`archive/`](archive) | Every earlier version, with a page that says what each one was |
 
-These are from earlier versions and are being moved into `archive/`: `rebuild/`, `src/world3d/`, `src-3d-first10s-sandbox/`,
-`restored/`, `cycles/`, `render_first10s.py`, most other folders in `sandbox/`, `PLAN.md`, `MANIFEST.md` and the `SHOTLIST` files.
+Two old things are still at the top because current work uses them: [`rebuild/`](rebuild), an earlier flat version whose sound
+goes into the film, and `render_first10s.py`, which a build step still copies.
 
 ## Change something
 
