@@ -141,6 +141,12 @@ if (!PROCEDURAL && reader) {
   }
 }
 
+// On foot the nearest of the people with a job or pastime are real figures too; the film keeps them as they were.
+if (WALK && locals && skinnedPeds?.pack) {
+  const m = await tryImport('./district/locals-people.js');
+  if (m) locals.useFigures(m.createLocalPeople(skinnedPeds.pack));
+}
+
 // Real lamps, one shadow map and a night to reflect, for walking only (time of day drives its own lights).
 let walkLights = null;
 const QUALITY_ASKED = params.get('quality');
