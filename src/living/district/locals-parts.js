@@ -5,7 +5,7 @@
 
 export const SIZE = {
   thigh: 0.42, shin: 0.39, ankle: 0.075, hipX: 0.088, hip: 0.88, waist: 0.12, // hip joint height; waist pivot above the hips
-  shoulderX: 0.168, shoulderY: 0.335, neck: 0.42, // on the chest, above the waist pivot
+  shoulderX: 0.165, shoulderY: 0.325, neck: 0.42, // on the chest, above the waist pivot
   uarm: 0.275, farm: 0.25, palm: 0.082, grip: 0.028, // wrist to the centre of the palm, and palm to the axis of a held stick
   mouth: [0, 0.083, 0.108], eyes: [0, 0.143, 0.1], // on the head, from the neck pivot
 };
@@ -130,12 +130,17 @@ function head(THREE) {
       if (p[2] < 0.05) return WHITE;
       const lip = Math.min(1, (G(y + 0.0555, 0.0034) + G(y + 0.0655, 0.0036)) * sstep(0.026, 0.017, ax) * 1.2);
       const seam = G(y + 0.0605, 0.0018) * sstep(0.027, 0.02, ax);
-      const socket = 0.22 * G(ax - 0.031, 0.013) * G(y - 0.004, 0.009), under = 0.25 * G(ax, 0.014) * G(y + 0.0415, 0.0035);
-      const s = 1 - socket - under - 0.45 * seam, cheek = 0.06 * G(ax - 0.044, 0.014) * G(y + 0.03, 0.014);
-      return [s * (1 - 0.02 * lip + cheek), s * (1 - 0.36 * lip - cheek * 0.6), s * (1 - 0.3 * lip - cheek * 0.6)];
+      const socket = 0.22 * G(ax - 0.031, 0.013) * G(y - 0.004, 0.009), under = 0.1 * G(ax, 0.014) * G(y + 0.0415, 0.0035);
+      const s = 1 - socket - under - 0.3 * seam, cheek = 0.06 * G(ax - 0.044, 0.014) * G(y + 0.03, 0.014);
+      return [s * (1 - 0.02 * lip + cheek), s * (1 - 0.22 * lip - cheek * 0.6), s * (1 - 0.18 * lip - cheek * 0.6)];
     },
   });
   const skin = (dx, dy, cx, cy, out) => at([cx + dx, cy + dy, faceZ(cx + dx, cy + dy) + out]);
+  // lips and the line between them
+  const mouth = (lo, hi, w, out, c) => m.grid(2, 7, (r, k) => { const u = k / 3 - 1; return skin(u * w, (r ? hi : lo)(u), 0, -0.0605, out); }, { wrap: false, color: () => c });
+  mouth(() => 0, (u) => 0.0058 * (1 - u * u) ** 0.7 - 0.0012 * G(u, 0.16), 0.0225, 0.0008, [0.86, 0.6, 0.62]);
+  mouth((u) => -0.0072 * (1 - u * u) ** 0.7, () => 0, 0.0205, 0.0008, [0.95, 0.68, 0.68]);
+  mouth((u) => -0.0009 - 0.0006 * u * u, (u) => 0.0007 - 0.0006 * u * u, 0.0235, 0.0014, [0.34, 0.22, 0.23]);
   for (const s of [-1, 1]) {
     // almond eye: white, iris, lash line; then the brow. Laid on the face surface, 1-2 mm proud
     const cx = 0.0312 * s, cy = 0.0005, N = 7, W = 0.0145;
@@ -148,30 +153,28 @@ function head(THREE) {
       const u = s > 0 ? k / 4 : 1 - k / 4, x = s * (0.013 + 0.034 * u), y = 0.0165 + 0.005 * Math.sin(u * 2.3) + (r ? 0.0034 : -0.0024) * (1 - 0.65 * u);
       return at([x, y, faceZ(x, y) + 0.0014]);
     }, { wrap: false, color: () => [0.16, 0.13, 0.13] });
-    m.blob(at([0.0755 * s, -0.012, -0.012]), [0.0075, 0.029, 0.0165], 6, 5, [0.96, 0.88, 0.86]); // ear
+    m.blob(at([0.0755 * s, -0.012, -0.012]), [0.007, 0.026, 0.0155], 6, 5, [0.96, 0.88, 0.86]); // ear
   }
   // neck into the skull, leaning forward a little
-  m.loft([[-0.05, 0.062, 0.058, 0.06, 0], [0, 0.053, 0.05, 0.053, 0.002], [0.045, 0.0495, 0.049, 0.05, 0.008], [0.1, 0.05, 0.05, 0.052, 0.012]], 10, { capA: false, capB: false, color: (r) => (r === 3 ? [0.75, 0.72, 0.72] : [0.93, 0.92, 0.92]) });
+  m.loft([[-0.04, 0.05, 0.042, 0.05, -0.006], [0, 0.052, 0.049, 0.052, 0.002], [0.045, 0.0495, 0.049, 0.05, 0.008], [0.1, 0.05, 0.05, 0.052, 0.012]], 10, { capA: false, capB: false, color: (r) => (r === 3 ? [0.75, 0.72, 0.72] : [0.93, 0.92, 0.92]) });
   return m.build(THREE);
 }
 
 // hair is a shell over the skull whose thickness runs to nothing at the hairline, so its edge follows the head
 const strand = (a, y) => { const n = 0.5 + 0.5 * Math.sin(a * 23 + Math.sin(a * 9 + y * 31) * 1.7); return 0.72 + 0.5 * n * n; };
 const lerpKeys = (keys, a) => { let i = 0; while (i < keys.length - 2 && a > keys[i + 1][0]) i++; const [a0, v0] = keys[i], [a1, v1] = keys[i + 1]; return v0 + (v1 - v0) * sstep(0, 1, (a - a0) / (a1 - a0)); };
-function hairShell(m, line, thick, { soft = 0.02, hang = false, y0 = -0.1, cols = 22, rows = 11 } = {}) {
-  const wrapA = (a) => (a > Math.PI ? 2 * Math.PI - a : a);
-  const pt = (y, a) => {
-    const s = wrapA(a), lift = sstep(0, soft, y - lerpKeys(line, s)), t = thick(y, a, s) * lift - 0.006 * (1 - lift);
-    const p = headAt(y, a), w = p[2] > 0 ? relief(p[0], y) : 0; p[2] -= w;
-    const q = hang && y < 0 ? headAt(0, a) : p, k = hang && y < 0 ? 0.985 : 1; // long hair hangs straight past the jaw
-    const cs = Math.cos(a), sn = Math.sin(a), up = Math.max(0, y) / 0.115;
-    const n = Math.sqrt(Math.max(0, 1 - up * up * 0.8));
-    return at([q[0] * k * (hang ? lift * 0.15 + 0.85 : 1) + sn * t * n, y + t * up * 0.95, q[2] * k + cs * t * n]);
+function hairShell(m, line, thick, { soft = 0.02, hang = false, cols = 24, rows = 8 } = {}) {
+  const TOP = 0.1125, pt = (r, a) => {
+    const s = a > Math.PI ? 2 * Math.PI - a : a, y0 = lerpKeys(line, s), u = r < 2 ? 0 : (r - 1) / (rows - 2), y = r === 0 ? y0 + (hang ? 0.002 : -0.004) : y0 + (TOP - y0) * (0.12 * u + 0.88 * (1 - (1 - u) ** 1.4));
+    const lift = hang ? 0.75 + 0.25 * sstep(0, soft, y - y0) : 0.12 + 0.88 * sstep(0, soft, y - y0), t = r === 0 ? (hang ? 0.001 : -0.006) : thick(y, a, s) * lift;
+    const p = headAt(y, a); if (p[2] > 0) p[2] -= relief(p[0], y);
+    if (hang && y < 0) { const q = headAt(0, a), k = r === 0 ? 0.9 : 0.985; p[0] = q[0] * k; p[2] = q[2] > 0 ? Math.min(q[2], p[2] + 0.012) * k : q[2] * k; } // long hair hangs straight past the jaw
+    const up = Math.max(0, y) / 0.115, n = Math.sqrt(Math.max(0, 1 - up * up * 0.8));
+    return at([p[0] + Math.sin(a) * t * n, y + t * up * 0.95, p[2] + Math.cos(a) * t * n]);
   };
-  const Y = (r) => { const u = r / (rows - 1); return y0 + (0.1135 - y0) * (1 - (1 - u) ** 1.25); };
-  m.grid(rows, cols, (r, k) => pt(Y(r), (k / cols) * Math.PI * 2), {
+  m.grid(rows, cols, (r, k) => pt(r, (k / cols) * Math.PI * 2), {
     capB: at([0, 0.1145 + thick(0.114, 0, 0) * 0.95, -0.002]),
-    color: (r, k) => { const v = strand((k / cols) * Math.PI * 2, Y(r)) * (0.8 + 0.2 * (r / rows)); return [v, v, v]; },
+    color: (r, k) => { const v = strand((k / cols) * Math.PI * 2, r * 0.03) * (r === 0 ? 0.4 : 0.78 + 0.22 * (r / rows)); return [v, v, v]; },
   });
   return m;
 }
@@ -183,13 +186,13 @@ const hairBun = (THREE) => {
   return m.build(THREE);
 };
 const hairBob = (THREE) => hairShell(new Mesher(), [[0, 0.03], [0.5, 0.03], [0.78, 0.022], [0.95, -0.03], [1.12, -0.082], [1.6, -0.088], [2.2, -0.092], [Math.PI, -0.096]],
-  (y, a, s) => 0.013 + 0.004 * sstep(0.03, 0.09, y) + 0.005 * sstep(0.02, -0.06, y) * sstep(0.7, 1.3, s), { soft: 0.013, hang: true, y0: -0.108, rows: 12, cols: 24 }).build(THREE);
+  (y, a, s) => 0.013 + 0.004 * sstep(0.03, 0.09, y) + 0.005 * sstep(0.02, -0.06, y) * sstep(0.7, 1.3, s), { soft: 0.013, hang: true, rows: 9, cols: 26 }).build(THREE);
 function cap(THREE) { // soft flat cap with a short peak
   const m = new Mesher(), Y = [0.028, 0.034, 0.046, 0.062, 0.078, 0.092, 0.103, 0.111];
   m.grid(Y.length, 20, (r, k) => {
-    const a = (k / 20) * Math.PI * 2, p = headAt(Y[r], a), t = [0.006, 0.014, 0.018, 0.023, 0.024, 0.02, 0.013, 0.008][r], up = r / 7;
-    return at([p[0] * 1.01 + Math.sin(a) * t, Y[r] + 0.008 * up + 0.012 * Math.cos(a) * -1 * (1 - up), (p[2] > 0 ? p[2] - relief(p[0], Y[r]) : p[2]) + Math.cos(a) * t]);
-  }, { capB: at([0, 0.122, 0]), color: (r) => (r < 2 ? [0.6, 0.6, 0.6] : WHITE) });
+    const a = (k / 20) * Math.PI * 2, p = headAt(Y[r], a), t = [0.008, 0.017, 0.022, 0.029, 0.032, 0.031, 0.027, 0.02][r], up = r / 7;
+    return at([p[0] * 1.01 + Math.sin(a) * t, Y[r] + 0.018 * up + 0.012 * Math.cos(a) * -1 * (1 - up), (p[2] > 0 ? p[2] - relief(p[0], Y[r]) : p[2]) + Math.cos(a) * t]);
+  }, { capB: at([0, 0.137, 0]), color: (r) => (r < 2 ? [0.6, 0.6, 0.6] : WHITE) });
   const peak = (dy) => (r, k) => { const u = (k / 10) * 2 - 1, a = u * 1.05, R = r / 2; return at([Math.sin(a) * (0.084 + 0.012 * R), 0.024 - 0.013 * R - 0.006 * u * u + dy, Math.cos(a) * (0.09 + 0.05 * R * Math.sqrt(1 - u * u * 0.85)) + 0.004]); };
   m.grid(3, 11, peak(0.004), { wrap: false, flip: true, color: () => [0.8, 0.8, 0.8] }); m.grid(3, 11, peak(0), { wrap: false, color: () => [0.35, 0.35, 0.35] });
   return m.build(THREE);
@@ -206,11 +209,13 @@ function straw(THREE) { // wide cone hat, woven rings
 
 // ---------------------------------------------------------------- trunk
 // chest-local rings from inside the waistband up to the neck: [y, rx, zFront, zBack]
-const TRUNK = [[-0.07, 0.132, 0.096, 0.094], [-0.02, 0.138, 0.1, 0.095], [0.05, 0.143, 0.104, 0.095], [0.12, 0.151, 0.112, 0.1], [0.19, 0.161, 0.12, 0.108], [0.25, 0.17, 0.12, 0.114],
-  [0.3, 0.176, 0.11, 0.114], [0.335, 0.177, 0.098, 0.108], [0.362, 0.165, 0.086, 0.099], [0.383, 0.138, 0.076, 0.089], [0.4, 0.102, 0.068, 0.078], [0.414, 0.074, 0.062, 0.068]];
+const TRUNK = [[-0.07, 0.128, 0.092, 0.09], [-0.01, 0.132, 0.096, 0.09], [0.05, 0.143, 0.104, 0.095], [0.12, 0.151, 0.112, 0.1], [0.19, 0.161, 0.12, 0.108], [0.25, 0.17, 0.12, 0.114],
+  [0.3, 0.18, 0.11, 0.114], [0.335, 0.186, 0.098, 0.106], [0.36, 0.177, 0.083, 0.095], [0.383, 0.146, 0.074, 0.087], [0.402, 0.104, 0.067, 0.077], [0.416, 0.074, 0.062, 0.068]];
+const trunk = (y, j) => { let i = 0; while (i < TRUNK.length - 2 && y > TRUNK[i + 1][0]) i++; const a = TRUNK[i], b = TRUNK[i + 1]; return a[j] + (b[j] - a[j]) * Math.min(1, (y - a[0]) / (b[0] - a[0])); };
+const zf = (x, y, back = false) => { const q = 1 - Math.min(1, Math.abs(x) / trunk(y, 1)) ** (2 / 0.86); return (back ? -trunk(y, 3) : trunk(y, 2)) * q ** 0.43; };
 function torso(THREE) { // buttoned shirt or jacket with a small stand collar
   const m = new Mesher();
-  m.loft([...TRUNK, [0.424, 0.066, 0.06, 0.064], [0.45, 0.061, 0.058, 0.06, 0.003], [0.452, 0.056, 0.053, 0.055, 0.003], [0.42, 0.05, 0.048, 0.05]], 20, {
+  m.loft([...TRUNK, [0.424, 0.066, 0.06, 0.064], [0.45, 0.061, 0.058, 0.06, 0.003], [0.452, 0.056, 0.053, 0.055, 0.003], [0.42, 0.05, 0.048, 0.05]], 18, {
     e: 0.86, capB: false,
     color: (r, k, p) => {
       if (r === 15) return [0.3, 0.3, 0.3];
@@ -219,44 +224,45 @@ function torso(THREE) { // buttoned shirt or jacket with a small stand collar
       return [fold, fold, fold];
     },
   });
-  const zf = (x, y) => { let i = 0; while (i < TRUNK.length - 2 && y > TRUNK[i + 1][0]) i++; const a = TRUNK[i], b = TRUNK[i + 1], u = (y - a[0]) / (b[0] - a[0]); const rx = a[1] + (b[1] - a[1]) * u, z = a[2] + (b[2] - a[2]) * u; return z * (1 - Math.min(1, Math.abs(x) / rx) ** (2 / 0.86)) ** 0.43; };
   // placket, buttons and pockets lie on the cloth
-  m.grid(9, 3, (r, k) => { const y = -0.05 + 0.455 * (r / 8), x = (k - 1) * 0.011; return [x, y, zf(x, y) + (k === 1 ? 0.0035 : 0.001)]; }, { wrap: false, color: (r, k) => (k === 2 ? [0.55, 0.55, 0.55] : [1.05, 1.05, 1.05]) });
-  for (let b = 0; b < 5; b++) { const y = 0.0 + b * 0.085; m.blob([0, y, zf(0, y) + 0.004], [0.0055, 0.0055, 0.003], 6, 3, [0.45, 0.42, 0.4]); }
+  m.grid(9, 3, (r, k) => { const y = -0.05 + 0.455 * (r / 8), x = (k - 1) * 0.011; return [x, y, zf(x, y) + (k === 1 ? 0.0055 : 0.003)]; }, { wrap: false, color: (r, k) => (k === 2 ? [0.55, 0.55, 0.55] : [1.05, 1.05, 1.05]) });
+  for (let b = 0; b < 5; b++) { const y = 0.0 + b * 0.085; m.blob([0, y, zf(0, y) + 0.006], [0.0055, 0.0055, 0.003], 5, 3, [0.45, 0.42, 0.4]); }
   for (const s of [-1, 1]) for (const [y0, y1, w, c] of [[0.17, 0.245, 0.034, 0.93], [0.232, 0.252, 0.036, 0.8]])
-    m.grid(2, 4, (r, k) => { const x = s * 0.078 + (k / 1.5 - 1) * w, y = r ? y1 : y0; return [x, y, zf(x, y) + 0.003]; }, { wrap: false, color: () => [c, c, c] });
+    m.grid(2, 4, (r, k) => { const x = s * 0.078 + (k / 1.5 - 1) * w, y = r ? y1 : y0; return [x, y, zf(x, y) + 0.0045]; }, { wrap: false, color: () => [c, c, c] });
   return m.build(THREE);
 }
 // singlet: shoulders and arms bare. Its instance colour is always SINGLET, so the bare part can be baked as skin/cloth.
 export const SINGLET = 0xb9b7ab, SINGLET_SKIN = 0xb07c56;
 function singlet(THREE) {
   const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, a = lin(SINGLET), b = lin(SINGLET_SKIN), skin = [b[0] / a[0], b[1] / a[1], b[2] / a[2]];
-  const rings = []; // finer rings so the neckline and the straps are drawn by the colour edge
-  for (let i = 0; i < TRUNK.length - 1; i++) for (let j = 0; j < (i > 4 ? 2 : 1); j++) rings.push(TRUNK[i].map((v, k) => v + (TRUNK[i + 1][k] - v) * (j / (i > 4 ? 2 : 1))));
-  rings.push(TRUNK[TRUNK.length - 1], [0.43, 0.056, 0.053, 0.056]);
-  const m = new Mesher();
-  m.loft(rings, 32, {
-    e: 0.86,
-    color: (r, k, p) => {
-      const ax = Math.abs(p[0]), y = p[1], neck = p[2] > 0 ? 0.255 : 0.315;
-      const strap = ax > 0.066 && ax < 0.118, bare = y > 0.395 || (ax < 0.092 && y > neck + 0.09 * (ax / 0.092) ** 3) || (ax > 0.105 && y > 0.225 + 0.1 * sstep(0.175, 0.105, ax)) || (y > 0.31 && !strap);
-      return bare ? skin : false ? [0.93, 0.93, 0.93] : WHITE;
-    },
-  });
+  const m = new Mesher(), N = 26, e = 0.86;
+  m.loft([...TRUNK, [0.44, 0.056, 0.053, 0.056]], 22, { e, color: () => skin });
+  const edge = (x, back) => { const ax = Math.abs(x), n = back ? 0.31 : 0.25; return ax < 0.085 ? n + (0.335 - n) * (ax / 0.085) ** 2.2 : 0.335 - 0.115 * sstep(0.1, 0.165, ax); }; // scooped neck, cut-away arms
+  m.grid(8, N, (r, k) => {
+    const a = (k / N) * Math.PI * 2, c = spow(Math.cos(a), e), sn = spow(Math.sin(a), e), top = edge(0.165 * sn, c < 0), y = r === 7 ? top : -0.07 + (top + 0.07) * (r / 6), o = r === 7 ? -0.002 : 0.0035;
+    return [(trunk(y, 1) + o) * sn, y, c * ((c > 0 ? trunk(y, 2) : trunk(y, 3)) + o)];
+  }, { color: (r, k) => (r === 6 ? [0.86, 0.86, 0.86] : k % 2 ? [0.95, 0.95, 0.95] : WHITE) });
+  const over = (ax) => { let y = 0.36; while (y < 0.415 && trunk(y, 1) > ax) y += 0.001; return y; }; // height of the shoulder line at ax
+  for (const s of [-1, 1]) m.grid(11, 3, (r, k) => { // straps over the shoulders
+    const x = s * (0.078 + 0.034 * (s > 0 ? k / 2 : 1 - k / 2)), yt = over(Math.abs(x)), u = Math.abs(r - 5) / 5, y = yt - (yt - 0.3) * u ** 1.7, back = r > 5;
+    return [x, y + 0.008 * (1 - u), r === 5 ? -0.004 : zf(x, y, back) + (back ? -1 : 1) * (0.0035 + 0.006 * Math.sin(Math.PI * u))];
+  }, { wrap: false, color: (r, k) => (k === 1 ? WHITE : [0.88, 0.88, 0.88]) });
   return m.build(THREE);
 }
-const pelvis = (THREE) => new Mesher().loft([[-0.095, 0.085, 0.07, 0.075], [-0.085, 0.135, 0.095, 0.11], [-0.06, 0.158, 0.108, 0.13], [-0.01, 0.17, 0.113, 0.136], [0.05, 0.164, 0.112, 0.122], [0.1, 0.15, 0.109, 0.106], [0.135, 0.144, 0.106, 0.1], [0.14, 0.13, 0.095, 0.09]], 16,
-  { e: 0.9, color: (r) => (r >= 6 ? [0.7, 0.7, 0.7] : WHITE) }).build(THREE);
+const pelvis = (THREE) => new Mesher().loft([[-0.095, 0.085, 0.07, 0.075], [-0.085, 0.135, 0.095, 0.11], [-0.06, 0.158, 0.108, 0.13], [-0.01, 0.17, 0.113, 0.136], [0.05, 0.165, 0.114, 0.124], [0.105, 0.155, 0.113, 0.111], [0.107, 0.158, 0.116, 0.114], [0.142, 0.151, 0.112, 0.107], [0.14, 0.12, 0.085, 0.08]], 16,
+  { e: 0.86, color: (r) => (r >= 6 ? [0.5, 0.48, 0.46] : WHITE) }).build(THREE);
 
+const hem = (THREE) => new Mesher().loft([[-0.105, 0.15, 0.1, 0.11], [-0.115, 0.185, 0.13, 0.139], [-0.06, 0.183, 0.128, 0.141], [0.0, 0.179, 0.124, 0.138], [0.06, 0.169, 0.119, 0.128], [0.12, 0.154, 0.113, 0.11], [0.17, 0.146, 0.107, 0.099], [0.21, 0.138, 0.098, 0.09]], 20,
+  { e: 0.88, capB: false, color: (r) => (r === 0 ? [0.12, 0.12, 0.12] : r === 1 ? [0.85, 0.85, 0.85] : WHITE) }).build(THREE); // untucked shirt or jacket below the waist
 function skirt(THREE) { // straight dress or coat skirt, waist to mid-calf, from the hip joint
   const Y = [-0.52, -0.52, -0.4, -0.26, -0.13, -0.04, 0.04, 0.1, 0.135];
-  const RX = [0.12, 0.172, 0.17, 0.17, 0.174, 0.177, 0.17, 0.156, 0.146], ZF = [0.1, 0.142, 0.138, 0.13, 0.126, 0.122, 0.117, 0.113, 0.108], ZB = [0.1, 0.146, 0.142, 0.14, 0.142, 0.142, 0.13, 0.112, 0.102];
+  const RX = [0.12, 0.172, 0.17, 0.17, 0.174, 0.177, 0.17, 0.156, 0.146], ZF = [0.1, 0.158, 0.15, 0.13, 0.126, 0.122, 0.117, 0.113, 0.108], ZB = [0.1, 0.146, 0.142, 0.14, 0.142, 0.142, 0.13, 0.112, 0.102];
   return new Mesher().loft(Y.map((y, i) => [y, RX[i], ZF[i], ZB[i]]), 32, {
     e: 0.92, color: (r, k) => { if (r === 0) return [0.15, 0.15, 0.15]; const v = 0.88 + 0.12 * Math.cos((k / 32) * Math.PI * 16) * (1 - r / 9) + 0.06; return k === 8 || k === 24 ? [0.6, 0.6, 0.6] : [v, v, v]; },
   }).build(THREE);
 }
 function skirtSit(THREE) { // the same skirt over a lap: back of the hips, along the thighs, down over the knees
-  const P = [[-0.135, 0.0, 0.1, 0.04], [-0.12, 0.0, 0.15, 0.1], [-0.02, 0.012, 0.176, 0.112], [0.1, 0.014, 0.176, 0.098], [0.22, 0.008, 0.168, 0.086], [0.33, 0.002, 0.16, 0.078], [0.405, -0.014, 0.156, 0.074], [0.447, -0.06, 0.155, 0.072], [0.45, -0.14, 0.157, 0.07], [0.44, -0.25, 0.162, 0.07], [0.436, -0.255, 0.12, 0.04]];
+  const P = [[-0.135, 0.0, 0.1, 0.04], [-0.12, 0.0, 0.15, 0.1], [-0.02, 0.012, 0.176, 0.112], [0.1, 0.014, 0.176, 0.098], [0.22, 0.008, 0.168, 0.086], [0.33, 0.002, 0.16, 0.078], [0.415, -0.01, 0.158, 0.08], [0.462, -0.06, 0.158, 0.078], [0.46, -0.14, 0.158, 0.074], [0.44, -0.25, 0.162, 0.07], [0.436, -0.255, 0.12, 0.04]];
   const N = 22;
   return new Mesher().grid(P.length, N, (r, k) => {
     const [z, y, w, h] = P[r], a = P[Math.max(0, r - 1)], b = P[Math.min(P.length - 1, r + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dz = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l;
@@ -279,34 +285,33 @@ function limb(THREE, rings, cols, color) { // rings top to bottom without ends: 
   return new Mesher().loft(all, cols, { color }).build(THREE);
 }
 const thigh = (THREE) => limb(THREE, [[0, 0.088, 0.088, 0.092], [-0.08, 0.087, 0.09, 0.09], [-0.2, 0.079, 0.083, 0.08], [-0.32, 0.07, 0.074, 0.07], [-0.42, 0.063, 0.066, 0.063]], 10);
-const shin = (THREE) => new Mesher().loft([[-0.352, 0.03, 0.03], [-0.372, 0.0635, 0.07, 0.068], [-0.374, 0.068, 0.0745, 0.0725], [-0.3, 0.066, 0.07, 0.07], [-0.18, 0.0645, 0.066, 0.071], [-0.07, 0.063, 0.065, 0.067], [0, 0.063, 0.066, 0.063], [0.022, 0.059, 0.061, 0.058], [0.045, 0.044, 0.046, 0.043], [0.059, 0.022, 0.023, 0.021]], 10,
+const shin = (THREE) => new Mesher().loft([[-0.352, 0.03, 0.03], [-0.372, 0.0635, 0.07, 0.068], [-0.374, 0.068, 0.0745, 0.0725], [-0.3, 0.066, 0.07, 0.07], [-0.18, 0.0645, 0.066, 0.071], [-0.07, 0.063, 0.065, 0.067], [0, 0.063, 0.066, 0.063], [0.022, 0.059, 0.061, 0.058], [0.045, 0.044, 0.046, 0.043], [0.059, 0.022, 0.023, 0.021]], 9,
   { color: (r) => (r < 2 ? [0.1, 0.1, 0.1] : r === 2 ? [0.8, 0.8, 0.8] : WHITE) }).build(THREE); // open trouser leg, dark inside the hem
 const calf = (THREE) => limb(THREE, [[0, 0.054, 0.058, 0.053], [-0.05, 0.05, 0.052, 0.056], [-0.12, 0.051, 0.045, 0.062], [-0.2, 0.045, 0.041, 0.054], [-0.3, 0.034, 0.036, 0.038], [-0.36, 0.033, 0.036, 0.038], [-0.385, 0.035, 0.04, 0.042]], 10);
 function shoe(THREE) { // from the ankle joint: low leather shoe, flat sole at -0.075
   const S = [[-0.062, 0.016, 0.004], [-0.058, 0.03, 0.02], [-0.04, 0.0365, 0.034], [-0.01, 0.0385, 0.03], [0.03, 0.04, 0.012], [0.07, 0.0445, -0.012], [0.11, 0.0475, -0.026], [0.145, 0.043, -0.034], [0.17, 0.031, -0.042], [0.183, 0.014, -0.05]];
-  const m = new Mesher(), N = 10, mid = -0.05, sole = -SIZE.ankle;
+  const m = new Mesher(), N = 8, mid = -0.05, sole = -SIZE.ankle;
   m.grid(S.length, N, (r, k) => {
     const [z, w, h] = S[r], a = (k / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
     return [w * spow(s, 0.8), c > 0 ? mid + (h - mid) * spow(c, 0.85) : mid + (sole - mid) * Math.min(1, -c * 1.9), z];
   }, { flip: true, capA: [0, -0.05, -0.064], capB: [0, -0.062, 0.185], color: (r, k, p) => (p[1] < -0.062 ? [0.45, 0.45, 0.45] : WHITE) });
-  m.loft([[-0.03, 0.036, 0.042, 0.04], [0.015, 0.034, 0.037, 0.038], [0.05, 0.033, 0.034, 0.036]], 8, { color: () => [0.7, 0.7, 0.72] }); // sock
+  m.loft([[-0.03, 0.036, 0.042, 0.04], [0.015, 0.034, 0.037, 0.038], [0.05, 0.033, 0.034, 0.036]], 7, { color: () => [0.7, 0.7, 0.72] }); // sock
   return m.build(THREE);
 }
-const uarm = (THREE) => limb(THREE, [[0, 0.056, 0.058, 0.06], [-0.06, 0.0535, 0.056, 0.055], [-0.15, 0.047, 0.05, 0.048], [-0.275, 0.041, 0.042, 0.042]], 10);
-const farm = (THREE) => limb(THREE, [[0, 0.041, 0.042, 0.042], [-0.05, 0.0415, 0.041, 0.041], [-0.13, 0.037, 0.034, 0.034], [-0.21, 0.031, 0.026, 0.026], [-0.245, 0.0285, 0.0225, 0.0225]], 10);
-const sleeve = (THREE) => new Mesher().loft([[-0.215, 0.02, 0.02], [-0.232, 0.0365, 0.032], [-0.234, 0.04, 0.0355], [-0.2, 0.0395, 0.0365], [-0.1, 0.043, 0.0425], [-0.03, 0.0435, 0.044], [0, 0.042, 0.043], [0.02, 0.037, 0.038], [0.036, 0.022, 0.023]], 10,
+const farm = (THREE) => limb(THREE, [[0, 0.041, 0.042, 0.042], [-0.05, 0.0415, 0.041, 0.041], [-0.13, 0.037, 0.034, 0.034], [-0.21, 0.031, 0.026, 0.026], [-0.245, 0.0285, 0.0225, 0.0225]], 8);
+const sleeve = (THREE) => new Mesher().loft([[-0.215, 0.02, 0.02], [-0.232, 0.0365, 0.032], [-0.234, 0.04, 0.0355], [-0.2, 0.0395, 0.0365], [-0.1, 0.043, 0.0425], [-0.03, 0.0435, 0.044], [0, 0.042, 0.043], [0.02, 0.037, 0.038], [0.036, 0.022, 0.023]], 8,
   { color: (r) => (r < 2 ? [0.12, 0.12, 0.12] : r === 2 ? [0.8, 0.8, 0.8] : WHITE) }).build(THREE);
 
 // left hand from the wrist: fingers -y, thumb +x, palm +z. The right hand is its mirror in z.
 function hand(THREE, grip, right) {
   const m = new Mesher();
-  m.loft([[-0.098, 0.034, 0.0095, 0.0105], [-0.088, 0.041, 0.0125, 0.0135], [-0.062, 0.043, 0.015, 0.0145], [-0.032, 0.036, 0.0165, 0.0155], [-0.01, 0.028, 0.0185, 0.0175], [0.012, 0.0265, 0.02, 0.02]], 10, { e: 0.85 });
+  m.loft([[-0.098, 0.034, 0.0095, 0.0105], [-0.088, 0.041, 0.0125, 0.0135], [-0.062, 0.043, 0.015, 0.0145], [-0.032, 0.036, 0.0165, 0.0155], [-0.01, 0.028, 0.0185, 0.0175], [0.012, 0.0265, 0.02, 0.02]], 8, { e: 0.85 });
   const F = [[0.031, 0.072, 0.0087], [0.0105, 0.08, 0.009], [-0.0105, 0.075, 0.0087], [-0.0305, 0.058, 0.0077]];
   F.forEach(([x, len, r], i) => {
     const bend = grip ? [1.0, 1.35, 1.0] : [0.16 + i * 0.05, 0.26 + i * 0.05, 0.22], seg = [0.45, 0.31, 0.24];
     let y = -0.086, z = -0.001, a = 0; const pts = [[x, y, z]];
     seg.forEach((q, j) => { a += bend[j]; const l = len * q * (grip ? 1.06 : 1); y -= Math.cos(a) * l; z += Math.sin(a) * l; pts.push([x * (grip ? 0.97 : 1 + 0.03 * (j + 1)), y, z]); });
-    m.tube(pts, [r * 1.08, r * 1.04, r * 0.95, r * 0.72], 5, [1.02, 0.97, 0.96]);
+    m.tube(pts, [r * 1.08, r * 1.04, r * 0.95, r * 0.72], 4, [1.02, 0.97, 0.96]);
   });
   const T = grip ? [[0.024, -0.022, 0.004], [0.043, -0.05, 0.018], [0.037, -0.077, 0.036], [0.018, -0.094, 0.047]] : [[0.022, -0.02, 0.004], [0.044, -0.045, 0.013], [0.055, -0.071, 0.019], [0.059, -0.095, 0.021]];
   m.tube(T, [0.015, 0.0125, 0.0105, 0.0078], 5, [1.02, 0.97, 0.96]);
@@ -355,11 +360,10 @@ function paper(THREE) { // open newspaper, 0.6 x 0.4, fold on the y axis, print 
   }
   return m.build(THREE);
 }
-const ember = (THREE) => new Mesher().blob([0, 0, 0], [1, 1, 1], 8, 6).build(THREE);
 
 // name -> geometry maker. One draw call each, and only when somebody uses it.
 export const PARTS = {
-  head, hairShort, hairBun, hairBob, cap, straw, torso, singlet, pelvis, skirt, skirtSit, panel, thigh, shin, calf, shoe, uarm, farm, sleeve,
+  head, hairShort, hairBun, hairBob, cap, straw, torso, singlet, pelvis, hem, skirt, skirtSit, panel, thigh, shin, calf, shoe, farm, sleeve,
   handL: (T) => hand(T, false, false), handR: (T) => hand(T, false, true), gripL: (T) => hand(T, true, false), gripR: (T) => hand(T, true, true),
-  box, cyl, bowl, canopy, paper, ember,
+  box, cyl, bowl, canopy, paper,
 };

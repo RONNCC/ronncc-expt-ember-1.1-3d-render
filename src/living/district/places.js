@@ -6,3 +6,5 @@ import * as lanes from './place-lanes.js';
 import * as tramstreet from './place-tramstreet.js';
 
 export const PLACES = [harbourfront, lanes, tramstreet];
+// ?locals=row: a test row with one person per act (qa/locals-row.js), for looking at the people close up
+if (new URLSearchParams(globalThis.location?.search ?? '').get('locals') === 'row') PLACES.push(await import('../qa/locals-row.js'));
