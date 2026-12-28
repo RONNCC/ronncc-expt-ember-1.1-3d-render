@@ -166,7 +166,8 @@ def setup(scene, cfg):
             p, D, fall, e, d, h = p[ok], D[ok], fall[ok], to[ok] / d[ok][:, None], d[ok], h[ok]
             if not len(p):
                 continue
-            run = (np.stack([np.full(len(p), wx * F["lee"]), -fall, np.full(len(p), wz * F["lee"])], 1) - ride) * F["shutter"] * (0.6 + 0.7 * h[:, 1:2])
+            wind = F["lee"] + (1 - F["lee"]) * smooth(*F["aloft"], p[:, 1])
+            run = (np.stack([wx * wind, -fall, wz * wind], 1) - ride) * F["shutter"] * (0.6 + 0.7 * h[:, 1:2])
             side = np.cross(run, e)
             ln = np.maximum(np.linalg.norm(side, axis=1), 1e-5)
             side /= ln[:, None]

@@ -33,7 +33,7 @@ permissions:
 
 concurrency:
   # The run in progress finishes; of the pushes that wait behind it only the newest runs.
-  group: render-views-${{ github.head_ref || github.ref_name }}
+  group: render-views-${{ github.event_name }}-${{ github.head_ref || github.ref_name }} # a skipped pull request run must not push a waiting one out
   cancel-in-progress: false
 
 jobs:

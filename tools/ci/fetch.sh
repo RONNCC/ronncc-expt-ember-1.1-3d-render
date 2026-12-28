@@ -13,7 +13,7 @@ row='[.id, .status, .conclusion // "-", .head_sha[:7], .html_url] | @tsv'
 if [ -n "${film:-}" ]; then
   run=$(gh api "$repo/actions/runs/$film" --jq "$row")
 else
-  run=$(gh api -X GET "$repo/actions/workflows/render-views.yml/runs" -f branch="$branch" -f per_page=1 --jq ".workflow_runs[0] | select(.) | $row")
+  run=$(gh api -X GET "$repo/actions/workflows/render-views.yml/runs" -f branch="$branch" -f per_page=10 --jq "[.workflow_runs[] | select(.conclusion != \"skipped\" and .conclusion != \"cancelled\")][0] | select(.) | $row")
 fi
 [ -n "$run" ] || { echo "no render-views run for $branch yet"; exit 3; }
 echo "$run"
