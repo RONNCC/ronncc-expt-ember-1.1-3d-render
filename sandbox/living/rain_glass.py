@@ -212,7 +212,7 @@ def small_image(img):
 
 def emission(mat):
     """(linear colour x strength, image or None) of a material that shines on its own, else None"""
-    if not mat or not mat.use_nodes:
+    if not mat or not mat.use_nodes or mat.surface_render_method == "BLENDED":  # tints and glow cards are not lamps
         return None
     for n in mat.node_tree.nodes:
         if n.bl_idname == "ShaderNodeBsdfPrincipled":

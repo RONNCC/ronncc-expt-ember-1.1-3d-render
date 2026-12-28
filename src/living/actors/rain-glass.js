@@ -122,11 +122,11 @@ void main() {
   bool run = vQ.y > 0.0 && vTail > 1.0 && vQ.y < vTail && abs(vQ.x) < w;
   if (rho > 1.0 && !run) discard;
   vec2 lens = rho < 1.0 ? vQ * (1.0 + 0.6 * rho * rho) : vec2(vQ.x / w * 0.9, 0.0);
-  float k = 0.42;
+  float k = 0.26; // less than the 0.42 of the Blender side: the frame holds only what is near the view
   vec2 uv = toUv(vClip - (lens.x * vCx + lens.y * vCy) * k * vD);
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
-  vec3 c = dec(textureLod(tScene, uv, lod).rgb) * 1.25 * (1.0 - 0.7 * smoothstep(0.75, 1.0, rho < 1.0 ? rho : 0.0));
+  vec3 c = dec(textureLod(tScene, uv, lod).rgb) * 1.5 * (1.0 - 0.7 * smoothstep(0.75, 1.0, rho < 1.0 ? rho : 0.0));
   gl_FragColor = vec4(enc(c), vFade * (rho < 1.0 ? 1.0 : 0.8 * (1.0 - up)));
 }`;
 
