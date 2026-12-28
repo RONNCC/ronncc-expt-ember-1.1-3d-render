@@ -2,12 +2,20 @@
 // boxes with windows): closed-in balconies in all ages of paint, open ones with washing, air conditioners, awnings and signs over the
 // shops, and on the roofs parapets of uneven height, tanks on legs, huts, aerials. All of it goes into the meshes of far-walk.js, so it
 // costs no draw call, and it stands in the same haze.
+import { signFont } from './walking.js';
 import { rng32 } from './city.js';
 
 export const PART = 5, GLOW = 6, REACH = 92; // kinds beside FAR of far-walk.js; metres beyond the walkable streets that are dressed, on the east side, where one looks far down the road
 const BAY = 2.9, FLOOR = 3.05;               // the cell of a window in far-walk.js
 
 // W: metres along, metres up (or cells across and up on a pane or a sign), number of its own, kind. Goes before the other kinds in farColor.
+// Four names, one under the other on the far signs; a board with two characters has the last two of a name.
+export function farSigns(THREE) {
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 64; const t = new THREE.CanvasTexture(cv);
+  const paint = () => { const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 64); c.fillStyle = '#fff'; c.font = '700 52px "WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; [...'海景酒家永安藥房南華茶樓大明旅館'].forEach((ch, i) => c.fillText(ch, i * 64 + 32, 34)); t.needsUpdate = true; };
+  paint(); if (!signFont.in) signFont.ready?.then(() => signFont.in && paint()); t.anisotropy = 8; return t;
+}
 export const STREET_GLSL = `
     if (W.w > 4.5) {
       if (W.w < 5.5) { c *= 0.62 + 0.6 * fn(W.xy * vec2(1.7, 0.45) + W.z); c += c * vec3(1.9, 1.25, 0.7) * exp(-max(W.y, 0.0) / 7.0); }
@@ -17,9 +25,8 @@ export const STREET_GLSL = `
           float v = (0.45 + 0.55 * f.y) * (h < 0.45 ? 0.45 * fold : h < 0.6 ? 0.6 + 0.4 * step(0.5, fract(W.y * 9.0)) : 0.95);
           v *= smoothstep(0.02, 0.07, f.x) * (1.0 - smoothstep(0.93, 0.98, f.x)); c *= mix(0.5, v, close);
         } else { // a sign: strokes to a cell, a tube round the edge comes with the board
-          vec3 a = step(0.36, vec3(fh(id + no), fh(id + no + 3.3), fh(id + no + 7.1))), b = step(0.42, vec3(fh(id + no + 11.0), fh(id + no + 13.7), fh(id + no + 17.9)));
-          vec3 y = abs(f.y - vec3(0.2, 0.5, 0.8)), x = abs(f.x - vec3(0.24, 0.5, 0.76)); vec2 in_ = step(vec2(0.13), f) * step(f, vec2(0.87));
-          vec3 p = a * (1.0 - smoothstep(0.035, 0.075, y)), q = b * (1.0 - smoothstep(0.035, 0.08, x)); float s = max(max(p.x, max(p.y, p.z)), max(q.x, max(q.y, q.z))) * in_.x * in_.y;
+          float word = floor(fh(vec2(no, 2.0)) * 4.0) * 4.0, at = word + mod(3.0 - id.y, 4.0); // read from the top down
+          float s = textureGrad(uFarSigns, vec2((at + mix(0.06, 0.94, f.x)) / 16.0, f.y), vec2(dFdx(W.x) / 16.0, dFdx(W.y)), vec2(dFdy(W.x) / 16.0, dFdy(W.y))).r;
           c *= mix(0.34, 0.07 + 0.95 * s, close); } }
       c = mix(c, vec3(0.045, 0.050, 0.050), 0.65 * smoothstep(48.0, 100.0, D)); // far down the road the walls melt into the haze: what hangs on them goes with them, or it would float there by itself
     } else `;
@@ -51,7 +58,7 @@ export function dressFar({ walls, roofs, quad, seed = 1723 }) {
     if (faces.includes('t')) quad(w.o, P(u0, y1, d1), P(u1, y1, d1), P(u1, y1, d0), P(u0, y1, d0), [0, 1, 0], mul(col, 1.15), [g(u0, y1), g(u1, y1), g(u1, y1), g(u0, y1)]);
   };
   const board = (w, u, y0, y1, out, col) => { // a sign standing out over the pavement, read from both sides, on two arms
-    const [ax, az] = w.a, dx = (w.b[0] - ax) / w.len, dz = (w.b[1] - az) / w.len, [nx, nz] = w.n, P = (e, y, d) => [ax + dx * (u + e) + nx * d, w.y0 + y, az + dz * (u + e) + nz * d], n = Math.max(2, Math.round((y1 - y0) / out)), z = 1 + Math.floor(r() * 1600) / 32, W = [[0, 0, z, GLOW], [1, 0, z, GLOW], [1, n, z, GLOW], [0, n, z, GLOW]], a = 0.35, b = a + out, dk = [0.012, 0.014, 0.014];
+    const [ax, az] = w.a, dx = (w.b[0] - ax) / w.len, dz = (w.b[1] - az) / w.len, [nx, nz] = w.n, P = (e, y, d) => [ax + dx * (u + e) + nx * d, w.y0 + y, az + dz * (u + e) + nz * d], n = Math.max(2, Math.round((y1 - y0) / out)), z = 1 + Math.floor(r() * 1600) / 32, W = [[0, 0, z, GLOW], [1, 0, z, GLOW], [1, n, z, GLOW], [0, n, z, GLOW]].map((v) => (dx * nz - dz * nx < 0 ? [1 - v[0], ...v.slice(1)] : v)), a = 0.35, b = a + out, dk = [0.012, 0.014, 0.014];
     quad(w.o, P(0.09, y0, b), P(0.09, y0, a), P(0.09, y1, a), P(0.09, y1, b), [dx, 0, dz], col, W); quad(w.o, P(-0.09, y0, a), P(-0.09, y0, b), P(-0.09, y1, b), P(-0.09, y1, a), [-dx, 0, -dz], col, W);
     quad(w.o, P(-0.09, y0, b), P(0.09, y0, b), P(0.09, y1, b), P(-0.09, y1, b), [nx, 0, nz], mul(col, 0.12), [0, 1, 2, 3].map(() => [0, 9, 0, PART])); for (const y of [y0 + 0.3, y1 - 0.3]) boxOn(w, u - 0.03, u + 0.03, y - 0.03, y + 0.03, 0, a, dk, 's');
   };

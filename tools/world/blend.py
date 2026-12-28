@@ -24,6 +24,7 @@ os.environ["LEGACY_DIR"] = os.path.join(REPO, "sandbox", "blender")
 sys.path.insert(0, os.path.join(REPO, "sandbox", "living"))
 import blender_living as living  # noqa: E402
 import look  # noqa: E402
+import look_buildings as buildings  # noqa: E402
 import setup_scene  # noqa: E402
 
 EXPOSURE = {"harbour": 2.8, "crossing": 3.2, "map": 1.6, "tram": 2.2}  # per film camera, as stops on the scene's exposure
@@ -194,7 +195,7 @@ def lamps(scene, most=110):
     for _, watts, tint, s in todo[:most]:
         at, w = Vector(s["at"]), watts * rig["gain"]
         if s["kind"] == "globe":  # the wide roads are nearly black and swallow most of it
-            ob = L.add_light(scene, "lamp.street", "SPOT", w * (12 if at.y < -60 else 7 if at.y < -30 else 5), tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
+            ob = L.add_light(scene, "lamp.street", "SPOT", w * (20 if at.y < -60 else 11 if at.y < -30 else 7), tint, L.facing(at - Vector((0, 0, 0.2)), (0, 0, -1)), spot_size=math.radians(150), spot_blend=0.9, shadow_soft_size=0.18)
         elif s["kind"] == "panel":
             ob = L.add_light(scene, "lamp.shop", "AREA", w * 2, tint, L.facing(at + Vector(s["normal"]) * 0.4, tuple(s["normal"])), shape="RECTANGLE", size=float(max(s["size"][0], s["size"][1], 0.5)), size_y=float(max(s["size"][2], 0.4)))
         else:
@@ -425,6 +426,50 @@ def wet_places():
     return done
 
 
+# How worn the things of a place are whose age is drawn by a shader in the page, and so stays behind there: object -> 0..1.
+WORN = {"lanes.stone": 0.9, "harbourfront.brick": 0.8, "above.roofs": 1.0, "district.roof": 0.9, "shop.wingkee.roof": 0.9, "lanes.matte": 0.7, "harbourfront.matte": 0.6, "mainroad.matte": 0.7,
+        "lanes.metal": 0.8, "harbourfront.metal": 0.7, "mainroad.metal": 0.8, "tramstreet.*.solid": 0.6, "shops.*.solid": 0.7, "street.marketStall.stallWood": 0.8, "interiors.*solid": 0.35, "harbourfront.junk.matte": 1.0, "harbourfront.sampans.*": 1.0}
+PLASTER = ["lanes.plaster", "harbourfront.plaster", "shop.wingkee.wkWall"]  # old render: paint lost, cracks, bare brick
+
+
+def worn(scene):
+    """Rain runs, soot, damp feet and chipped paint on walls and things that came out in one clean colour."""
+    paint, done = buildings.paint, {}
+    for ob in scene.objects:
+        if ob.type != "MESH" or not ob.material_slots:
+            continue
+        mat, k = ob.material_slots[0].material, next((v for q, v in WORN.items() if fnmatch.fnmatch(ob.name, q)), None)
+        old = any(fnmatch.fnmatch(ob.name, q) for q in PLASTER)
+        if (k is None and not old) or mat is None or mat.name in done or look.principled(mat) is None:
+            continue
+        base = look.principled(mat).inputs["Base Color"]
+        n = buildings.N(mat)
+        if base.is_linked:
+            own = base.links[0].from_socket
+        else:
+            rgb = n.new("ShaderNodeRGB")
+            rgb.outputs[0].default_value = base.default_value
+            own = rgb.outputs[0]
+        done[mat.name] = k or 1.0
+        if old:
+            buildings.paint = lambda _, own=own: own
+            buildings.wall(mat, "plaster")
+            continue
+        mid, blotch, runs = n.noise(3.4, 5.0, 0.65), n.noise(0.6, 4.0, 0.6), n.noise(1.0, 4.0, 0.6, n.at(6.0, 6.0, 0.4))
+        way = n.new("ShaderNodeSeparateXYZ")
+        n.put(way.inputs[0], n.geo.outputs["Normal"])
+        side = n.ramp(n.m("ABSOLUTE", way.outputs["Z"]), 0.35, 0.8, 1.0, 0.0)
+        col = n.gain(own, n.m("MULTIPLY", n.ramp(mid, 0.25, 0.75, 1 - 0.32 * k, 1 + 0.2 * k), n.ramp(blotch, 0.3, 0.7, 1 - 0.32 * k, 1 + 0.16 * k)))
+        chip = n.ramp(n.noise(7.0, 6.0, 0.7), 0.64, 0.655)
+        col = n.mix(n.m("MULTIPLY", chip, 0.5 * k), col, (0.075, 0.062, 0.05))
+        col = n.mix(n.m("MULTIPLY", side, n.ramp(runs, 0.48, 0.68, 0.0, 0.75 * k)), col, n.gain(col, 0.25))
+        foot = n.ramp(n.m("ADD", n.z()["Z"], n.m("MULTIPLY", mid, -0.5)), -0.2, 0.55, 0.65 * k, 0.0)
+        look.feed(mat, "Base Color", n.mix(foot, col, n.gain(col, 0.3)))
+        look.feed(mat, "Normal", n.bump(n.m("SUBTRACT", mid, chip), 0.3 * k, 0.008))
+    buildings.paint = paint
+    return done
+
+
 def bark(scene):
     """The banyan: ribs that run up its trunk and down its hanging roots, brown in the hollows, wet on the ribs. Its planter stays."""
     ob = scene.objects.get("tramstreet.banyan.solid")
@@ -572,6 +617,7 @@ def main():
     os.environ["EMBER_LOOK_SKIP"] = "look_lights"  # that part ranks the lamps by what one camera sees
     rep["look"] = look.apply(cfg, scene)
     living.umbrella_glow()
+    rep["worn"] = worn(scene)
     rep["wetPlaces"], rep["bark"] = wet_places(), bark(scene)
     rep["lamps"] = lamps(scene)
     rep["warmLamps"] = living.warm_lamps(cfg, scene)

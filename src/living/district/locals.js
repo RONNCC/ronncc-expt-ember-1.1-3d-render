@@ -365,7 +365,8 @@ export function createLocals(THREE, list) {
       const v = floor(p.r6 * 3); body();
       if (v === 0) { hang(0); hang(1); } else if (v === 1) { // hands held behind the back
         pole(0, 0.9, -0.4, -0.3); pole(1, -0.9, -0.4, -0.3);
-        palm(0, px + 0.02, py + 0.04, pz - 0.2, -0.9, -0.55, -0.1, -0.5, 0.8, 0); palm(1, px - 0.025, py + 0.015, pz - 0.225, 0.9, -0.55, -0.1, 0.5, 0.8, 0);
+        palm(1, px + 0.045, py + 0.005, pz - 0.205, 0.83, -0.55, -0.05, 0.55, 0.83, 0); // the right hand half closed, its wrist held by the left
+        hand(0, false, px - 0.03, py + 0.055, pz - 0.205, -0.55, -0.83, 0, -0.83, 0.55, 0, 0, -0.085, 0.034);
       } else { // one hand on the hip
         const s = p.r1 > 0.5 ? 0 : 1, g = s ? -1 : 1; pole(s, g, -0.2, -0.55); palm(s, px + 0.172 * g, py + 0.105, pz + 0.03, -0.35 * g, -0.5, 0.8, 0.1 * g, 0.8, 0.5); hang(1 - s);
       }
