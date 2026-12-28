@@ -39,6 +39,7 @@ def turn(a):
 NTH, N_COAT, N_COLLAR = 112, 20, 17
 STEPS = 30
 OPEN = math.radians(26)  # half of the gap at the throat
+SLANT = math.radians(68)
 
 
 def smooth(a, b, x):
@@ -55,8 +56,8 @@ def torso(th, t):
     rim = np.stack([r * s, r * c - 0.012], -1)
     u = np.clip(t, 0, 1)[..., None]
     side = np.abs(s) ** 1.5
-    top = 0.464 - 0.012 * np.cos(th)                                      # the nape sits higher than the throat
-    ramp = (0.062 * side + 0.050 * (1 - side)) * np.clip(t, 0, 1) ** 0.85  # the slope of the shoulder
+    top = 0.456 - 0.012 * np.cos(th)                                      # the nape sits higher than the throat
+    ramp = (0.080 * side + 0.050 * (1 - side)) * np.clip(t, 0, 1) ** 0.85  # the slope of the shoulder
     edge = 0.036 * smooth(0.62, 1.0, t) ** 1.6
     z = top - ramp - edge - np.maximum(t - 1, 0) * 0.22
     xy = neck + (rim - neck) * (np.sin(u * math.pi / 2) * 0.35 + u * 0.65)
@@ -84,21 +85,25 @@ def jacket_pattern():
     A = torso(th[:, None].repeat(N_COAT, 1), T[None].repeat(NTH, 0))
     n = np.stack([np.sin(th), np.cos(th), np.zeros(NTH)], -1)[:, None]
     A = A + n * 0.010 * np.minimum(1, 0.3 + T)[None, :, None] + np.array([0, 0, 0.012])
-    seam = A[:, -1]
     front = np.minimum(np.abs(th), np.abs(2 * math.pi - th))
-    leaf_len = 0.100 + 0.030 * np.exp(-((front - 0.5) / 0.45) ** 2)       # longer toward the points
-    stand = 0.030
+    back = 1 - (front - th[0]) / (math.pi - th[0])                        # 1 at the front edge, 0 at the nape
+    sign = np.where(th < math.pi, 1.0, -1.0)
+    leaf_len = 0.064 + 0.078 * smooth(0.45, 0.95, back)
+    stand = 0.036
     B = np.zeros((NTH, N_COLLAR, 3))
     for j in range(N_COLLAR):
         u = (j + 1) / N_COLLAR
         L = stand + leaf_len + 0.012
         s = u * L
         up = np.minimum(s, stand)
-        base = seam + n[:, 0] * (0.10 * up)[:, None] + np.array([0, 0, 1.0]) * up[:, None]
+        t = th + sign * back * SLANT * np.clip((s - stand - 0.012) / leaf_len, 0, 1)   # the front edge slants back to a point over the shoulder
+        m = np.stack([np.sin(t), np.cos(t), np.zeros(NTH)], -1)
+        base = torso(t, np.zeros(NTH)) + m * 0.003 + np.array([0, 0, 0.012])
+        base = base + m * (0.10 * up)[:, None] + np.array([0, 0, 1.0]) * up[:, None]
         bend = np.clip((s - stand) / 0.012, 0, 1) * math.pi
-        base = base + n[:, 0] * (0.0045 * (1 - np.cos(bend)))[:, None] + np.array([0, 0, 1.0]) * (0.0045 * np.sin(bend))[:, None]
+        base = base + m * (0.0045 * (1 - np.cos(bend)))[:, None] + np.array([0, 0, 1.0]) * (0.0045 * np.sin(bend))[:, None]
         down = np.maximum(s - stand - 0.012, 0)
-        out = n[:, 0] * 0.76 + np.array([0, 0, -0.65])
+        out = m * 0.76 + np.array([0, 0, -0.65])
         B[:, j] = base + out * down[:, None]
     return np.concatenate([A, B], 1), th
 
@@ -136,7 +141,7 @@ def solve_jacket():
     s, c = m.settings, m.collision_settings
     s.quality, s.mass, s.air_damping = 4, 0.35, 1.5
     s.tension_stiffness = s.compression_stiffness = 7
-    s.shear_stiffness, s.bending_stiffness = 2.5, 0.16
+    s.shear_stiffness, s.bending_stiffness = 2.5, 0.8
     s.tension_damping = s.compression_damping = s.shear_damping = 8
     s.vertex_group_mass, s.pin_stiffness = "pin", 1.0
     s.shrink_min = -0.008               # cut 1 % too large: worn cloth finds its own folds
@@ -214,7 +219,8 @@ def spread(rng, n):
 def cut_line(p):
     """Height at which the scissors went round: up at the nape, longest over and before the ear, short again beside the face."""
     ahead = (p @ H)[..., 1] / SKULL[1]
-    return -0.080 - 0.030 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead)
+    ear = np.exp(-((ahead + 0.18) / 0.17) ** 2) * smooth(0.0, 0.03, (p @ H)[..., 0])           # tucked up over the lobe of the near ear
+    return -0.084 - 0.026 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead) + 0.022 * ear
 
 
 def comb(rng):
@@ -280,6 +286,60 @@ def between(d, gd, G):
     return root[:, None] + ((G[ids] - G[ids][:, :, :1]) * w[..., None, None]).sum(1), ids[np.arange(len(d)), w.argmax(1)]
 
 
+# The haircut itself, laid over the combed hair lock by lock: path from the head's centre in metres (x right of the shot, y out of
+# the window, z up), half width and half thickness along it, strands, small locks, share of their length the ends may lack, loose hairs
+LAID = {
+    # combed over from the crown; its blunt end hangs out over the forehead
+    "sweep": ([(-0.030, -0.055, 0.050), (-0.004, -0.045, 0.078), (0.024, -0.020, 0.092), (0.051, 0.000, 0.0865), (0.074, 0.008, 0.0745), (0.0905, 0.010, 0.0690)],
+              (0.016, 0.018, 0.017, 0.015, 0.013, 0.0085), (0.003, 0.004, 0.005, 0.006, 0.007, 0.006), 6000, 46, 0.09, 0.05),
+    "under": ([(-0.012, -0.080, 0.030), (0.018, -0.070, 0.062), (0.046, -0.046, 0.070), (0.067, -0.026, 0.066), (0.084, -0.014, 0.0610), (0.0915, -0.008, 0.0600)],
+              (0.018, 0.018, 0.016, 0.014, 0.009, 0.0050), (0.003, 0.003, 0.004, 0.005, 0.005, 0.004), 5200, 44, 0.14, 0.04),
+    # beside the face: short, ragged, the window's light goes right through it
+    "face": ([(0.062, 0.020, 0.074), (0.077, 0.022, 0.060), (0.0865, 0.026, 0.040), (0.0905, 0.024, 0.010), (0.087, 0.018, -0.017), (0.080, 0.014, -0.043)],
+             (0.006, 0.008, 0.0095, 0.0100, 0.0095, 0.0100), (0.004, 0.007, 0.010, 0.010, 0.008, 0.006), 2400, 40, 0.38, 0.16),
+    # from the parting down the side, turning in under the cheek
+    "side": ([(-0.006, -0.080, 0.050), (0.036, -0.062, 0.056), (0.062, -0.045, 0.036), (0.0765, -0.036, 0.006), (0.0775, -0.037, -0.022), (0.071, -0.043, -0.048), (0.063, -0.047, -0.070)],
+             (0.022, 0.020, 0.017, 0.014, 0.013, 0.011, 0.006), (0.003, 0.004, 0.005, 0.005, 0.005, 0.005, 0.003), 6500, 80, 0.25, 0.03),
+    # the point of hair in front of the ear
+    "point": ([(0.006, -0.085, 0.040), (0.040, -0.078, 0.020), (0.060, -0.070, -0.014), (0.070, -0.062, -0.050), (0.0715, -0.056, -0.080), (0.066, -0.050, -0.110)],
+              (0.024, 0.022, 0.020, 0.017, 0.014, 0.008), (0.003, 0.003, 0.004, 0.004, 0.004, 0.003), 5500, 70, 0.34, 0.03),
+}
+
+
+def laid(rng, path, wide, thick, n, locks, short, loose):
+    """One lock of LAID as strands: they run in small locks that cross a little, and rest on the head where the path would enter it."""
+    u = np.linspace(0, 1, NP)
+    path, at = np.array(path), np.linspace(0, 1, len(path))
+    fine = np.linspace(0, 1, 97)
+    C = np.stack([np.interp(fine, at, path[:, k]) for k in range(3)], -1)
+    for _ in range(40):                                                 # rounds the corners of the path off
+        C[1:-1] = 0.5 * C[1:-1] + 0.25 * (C[:-2] + C[2:])
+    T = unit(np.gradient(C, axis=0))
+    D = np.array([0.0, -1.0, 0.0]) - T * (T @ np.array([0.0, -1.0, 0.0]))[:, None]
+    D = unit(D)
+    S = np.cross(T, D)
+    li = rng.integers(0, locks, n)
+    c = np.clip(rng.normal(0, 0.55, (locks, 2)), -1.4, 1.4)               # densest in the middle: no hard edge
+    a = c[li] + rng.normal(0, 0.30, (n, 2))                             # where in the lock's cross-section a strand starts
+    b = c[li] + rng.normal(0, 0.30, (locks, 2))[li] + rng.normal(0, 0.10, (n, 2))   # and where it ends: ends gather
+    t0 = 0.55 * rng.uniform(0, 1, (n, 1)) ** 1.3                            # strands join it along the way, from inside the hair
+    t = np.clip(t0 + (1 - t0) * u[None] * (1 - short * rng.uniform(0, 1, locks)[li] ** 1.5 - 0.3 * short * rng.uniform(0, 1, n))[:, None], 0, 1)
+    out = smooth(0.0, 0.35, u)[None]
+    ab = a[:, None] * (1 - t[..., None]) + b[:, None] * t[..., None]
+    wave = 0.24 * np.sin(rng.uniform(4, 10, locks)[li][:, None] * t + rng.uniform(0, 6.28, locks)[li][:, None]) * t
+    pick = lambda F: np.stack([np.interp(t, fine, F[:, k]) for k in range(3)], -1)  # noqa: E731
+    w, k = np.interp(t, at, wide), np.interp(t, at, thick)
+    fly = (rng.uniform(size=n) < loose)[:, None]
+    P = pick(C) + pick(S) * ((ab[..., 0] + wave + fly * rng.normal(0, 0.8, (n, 1)) * t ** 2) * w)[..., None]
+    P = P + pick(D) * ((ab[..., 1] + fly * rng.normal(0, 0.6, (n, 1)) * t ** 2) * k)[..., None]
+    for _ in range(3):                                                  # out of the head, toward the shot's camera
+        r = np.array([SKULL[0], SKULL[1], 0]) + np.where((P @ H)[..., 2:] > 0, SKULL[2], LOW) * np.array([0, 0, 1.0])
+        deep = np.clip(1.05 + 0.05 * out - np.linalg.norm((P @ H) / r, axis=-1), 0, 0.3)
+        P[..., 1] -= deep * 0.085 * out
+    R = RADIUS * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.7 * u[None] ** 3) * np.where(fly, 0.8, 1)
+    return P, R, np.clip(0.55 + rng.normal(0, 0.18, locks)[li] + rng.normal(0, 0.30, n), 0, 1)
+
+
 def groom():
     """All strands: list of (points (n, NP, 3), radius (n, NP), tone (n,)), and evenly spread locks for the browser's copy."""
     rng = np.random.default_rng(592)
@@ -293,7 +353,7 @@ def groom():
     lead = rng.choice(n, N_LOCKS, replace=False)
     li, _ = nearest(d, d[lead], 1)
     li = li[:, 0]
-    pull = (rng.uniform(0.2, 0.75, N_LOCKS)[li] * rng.uniform(0.5, 1, n))[:, None] * smooth(0.25, 1.0, u)
+    pull = (rng.uniform(0.35, 0.95, N_LOCKS)[li] * rng.uniform(0.6, 1, n))[:, None] * smooth(0.25, 1.0, u)
     same = np.clip((unit(P[:, 5] - P[:, 0]) * unit(P[lead][:, 5] - P[lead][:, 0])[li]).sum(-1), 0, 1)[:, None] ** 6
     P = P + (P[lead][li] - P) * (pull * same)[..., None]
     # every strand has its own depth in the hair, a slight wave and its own end
@@ -305,7 +365,7 @@ def groom():
     lift = lift + 0.011 * np.exp(-((1 - d @ WHORL) / 0.14))[:, None] * (1 - smooth(0.02, 0.12, s))  # and has no hollow where hair parts
     ahead = (P @ H)[..., 1] / SKULL[1]
     lift = lift * (1 - 0.55 * smooth(0.35, 0.85, ahead) * smooth(0.065, 0.02, P[..., 2]))   # beside the face it lies close, under the fringe
-    lift = lift + 0.017 * fringe(d)[:, None] * smooth(0.45, 1.0, u)
+    lift = lift * (1 - 0.5 * fringe(d)[:, None] * smooth(0.2, 0.7, u))      # the fringe lies close: the combed-over lock covers it
     lift = lift * (1 - 0.56 * smooth(0.0, -0.095, P[..., 2]))             # its own weight lays it close from the ear down, ends in
     Q, N = shell(P, np.maximum(lift, 0.001))
     T = unit(np.gradient(Q, axis=1))
@@ -314,11 +374,11 @@ def groom():
     fr = 0.0007 * am * smooth(0, 0.06, s)
     ax = fr * np.sin(75 * s + ph[0])
     az = 0.5 * fr * np.sin(60 * s + ph[1])
-    wild = (rng.uniform(0, 1, n) < 0.016)[:, None]                        # single hairs that stand off the rest
+    wild = (rng.uniform(0, 1, n) < 0.022)[:, None]                        # single hairs that stand off the rest
     az = az + wild * rng.uniform(0.002, 0.013, (n, 1)) * u ** 1.6
     ax = ax + wild * rng.normal(0, 0.012, (n, 1)) * u ** 1.4
     Q = Q + S * ax[..., None] + N * az[..., None]
-    cut = rng.uniform(0.84, 1.0, (n, 1)) * u * (NP - 1)
+    cut = (rng.uniform(0.86, 1.0, (n, 1)) - 0.13 * rng.uniform(0, 1, N_LOCKS)[li][:, None] ** 2) * u * (NP - 1)   # and every lock: the edge is broken
     i0 = np.minimum(cut.astype(int), NP - 2)
     k = (cut - i0)[..., None]
     Q = np.take_along_axis(Q, i0[..., None], 1) * (1 - k) + np.take_along_axis(Q, i0[..., None] + 1, 1) * k
@@ -337,10 +397,12 @@ def groom():
     a = (u * rng.uniform(0.010, 0.030, (m, 1)))[..., None]
     q, _ = shell(p[:, None] + v[:, None] * a, 0.0005 + 0.14 * a[..., 0] * rng.uniform(0.2, 1, (m, 1)))
     sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.6, m)))
+    sets += [("cut." + k, *laid(rng, *v)) for k, v in LAID.items()]
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
-    return sets, (locks, np.where(even[:, 2] > 0.35, 3, 1))
+    cut = np.concatenate([P[:44] for name, P, _, _ in sets if name.startswith("cut.")])
+    return sets, (np.concatenate([locks, cut]), np.concatenate([np.where(even[:, 2] > 0.35, 3, 1), np.full(len(cut), 3)]))
 
 
 # ------------------------------------------------------------------------------------------------ materials
@@ -394,9 +456,9 @@ def cloth_material():
     edge = node("ShaderNodeAttribute", attribute_name="edge").outputs["Fac"]   # metres from the free edge of the collar
     hem = math_("MULTIPLY", ramp(edge, 0.0045, 0.0058, 0.0, 1.0), ramp(edge, 0.0066, 0.0080, 1.0, 0.0))
     shade = math_("MULTIPLY", ramp(wear, 0.30, 0.72, 0.62, 1.28), ramp(blot, 0.3, 0.7, 0.78, 1.15))
-    shade = math_("MULTIPLY", shade, math_("SUBTRACT", 1.0, math_("MULTIPLY", hem, 0.45)))
+    shade = math_("MULTIPLY", shade, math_("SUBTRACT", 1.0, math_("MULTIPLY", hem, 0.6)))
     shade = math_("MULTIPLY", shade, ramp(edge, 0.0, 0.0022, 1.5, 1.0))        # rubbed pale at the edge
-    col = node("ShaderNodeVectorMath", {0: (0.060, 0.150, 0.126)}, operation="SCALE")
+    col = node("ShaderNodeVectorMath", {0: (0.020, 0.080, 0.080)}, operation="SCALE")
     mat.node_tree.links.new(shade, col.inputs["Scale"])
     h = math_("ADD", math_("MULTIPLY", twill, 0.00006), math_("ADD", math_("MULTIPLY", fibre, 0.00022), math_("MULTIPLY", wear, 0.0022)))
     h = math_("SUBTRACT", h, math_("MULTIPLY", hem, 0.0007))
@@ -436,7 +498,7 @@ def lathe(name, rings, n, mat, col, parent):
 
 
 def head(col, parent):
-    skin = plain("rider.skin.sim", (0.40, 0.215, 0.145), 0.5, 0.0, 0.25)
+    skin = plain("rider.skin.sim", (0.25, 0.14, 0.10), 0.5, 0.0, 0.25)
     wire = plain("rider.wire", (0.05, 0.04, 0.035), 0.3, 0.9)
     dark = plain("rider.scalp", (0.035, 0.040, 0.050), 0.9)
     f = H @ np.array([0, 1.0, 0])
@@ -469,14 +531,14 @@ def head(col, parent):
                 rad = 0.35 + 0.65 * v
                 h = 0.0055 * math.sin(v * math.pi * 0.95) + 0.004 * v
                 y, z = math.cos(b), math.sin(b)
-                ring.append(H @ np.array([s * (SKULL[0] * 0.965 + h + 0.009 * v * max(0, -y)), -0.004 + 0.0165 * rad * y - 0.004 * z, -0.026 + rad * (0.031 if z > 0 else 0.029) * z]) + HEAD)
+                ring.append(H @ np.array([s * (SKULL[0] * 0.88 + h + 0.009 * v * max(0, -y)), -0.004 + 0.0165 * rad * y - 0.004 * z, -0.050 + rad * (0.031 if z > 0 else 0.029) * z]) + HEAD)
             rows.append(ring)
         mesh_object("rider.ear", grid_mesh("rider.ear", np.array(rows).transpose(1, 0, 2), True), skin, col, parent)
     cu = bpy.data.curves.new("rider.glasses", "CURVE")
-    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", 0.0009, 2
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", 0.0005, 2
     for s in (1, -1):
-        rim = [H @ np.array([s * (0.034 + 0.026 * math.cos(b)) , 0.098 - 0.006 * abs(math.cos(b) + 1), -0.022 + 0.023 * math.sin(b)]) for b in np.linspace(0, 2 * math.pi, 33)]
-        arm = [H @ np.array([s * x, y, z]) for x, y, z in ((0.058, 0.086, -0.016), (0.066, 0.050, -0.014), (0.068, 0.005, -0.010), (0.067, -0.010, -0.022))]
+        rim = [H @ np.array([s * (0.034 + 0.024 * math.cos(b)), 0.088 - 0.006 * abs(math.cos(b) + 1), -0.042 + 0.022 * math.sin(b)]) for b in np.linspace(-math.pi, 0.5, 25)]   # reading glasses: wire only round the lower half
+        arm = [H @ np.array([s * x, y, z]) for x, y, z in ((0.050, 0.070, -0.038), (0.057, 0.050, -0.034), (0.064, 0.005, -0.026), (0.064, -0.010, -0.036))]
         for line in (rim, arm):
             sp = cu.splines.new("POLY")
             sp.points.add(len(line) - 1)
@@ -516,6 +578,8 @@ def hair(col, parent):
     total = 0
     for name, P, R, tone in sets:
         n = len(P)
+        silver = np.random.default_rng(n).uniform(size=n) < 0.07           # a few thicker white hairs: the strands one can tell apart
+        R, tone = np.where(silver[:, None], 1.6, 1.0) * R, np.where(silver, 1.0, tone)
         hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
         hc.points.foreach_set("position", (P + HEAD).astype(np.float32).ravel())
@@ -528,10 +592,12 @@ def hair(col, parent):
 
 
 LAMPS = [  # place, aim, size, watts, colour
-    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 3.2, (1.0, 0.92, 0.84)),
-    ("rider.sky", (-0.02, -0.12, 1.12), (-0.02, 0.0, 0.62), (0.7, 0.4), 2.0, (0.66, 0.74, 1.0)),  # what little of it the ceiling gives back
-    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 2.0, (0.66, 0.77, 1.0)),  # the dim car behind her
-    ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.12, (1.0, 0.55, 0.26)),
+    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 3.0, (1.0, 0.90, 0.79)),
+    ("rider.rim", (0.40, 0.62, 0.80), (0.08, 0.02, 0.62), (0.12, 0.4), 6.5, (1.0, 0.85, 0.66)),  # the bright signs: they only graze her outline
+    ("rider.sky", (-0.02, -0.12, 1.12), (-0.02, 0.0, 0.62), (0.7, 0.4), 4.6, (0.68, 0.79, 0.93)),  # what little of it the ceiling gives back
+    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 3.8, (0.50, 0.70, 0.92)),  # the dim car behind her
+    ("rider.seats", (0.05, -1.20, 0.25), (0.0, 0.0, 0.52), (1.6, 0.6), 3.0, (0.42, 0.60, 0.88)),  # and what its floor and seats give back from below
+    ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.18, (1.0, 0.55, 0.26)),
 ]
 
 

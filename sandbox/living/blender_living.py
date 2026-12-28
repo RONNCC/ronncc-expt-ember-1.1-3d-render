@@ -568,7 +568,7 @@ def road_grain():
         N = Nodes(mat.node_tree)
         pos = N.new("ShaderNodeNewGeometry").outputs["Position"]
         paint = mat.name.startswith("zebra")
-        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.45, 1.6), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.6, 1.45))
+        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.65, 1.35), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.8, 1.2))
         k = N.ramp(N.noise(pos, 1.7, 3.0), 0.35, 0.65, 0.35, 0.8 if paint else 1.0)  # how bare the stones lie
         gain = N.m("ADD", N.m("MULTIPLY", grain, k), N.m("SUBTRACT", 1.0, k))
         if paint:  # trodden and driven over: grey dirt lies in it, thicker in some places
@@ -578,50 +578,6 @@ def road_grain():
 
 
 PAINT_DIRT = (0.74, 0.78, 1.05)
-
-
-def road_glints(cfg):
-    """Street lamps and signs mirrored in the wet stones: each stone and drop is a small tilted mirror, and those that tilt
-    the right way for lamp and eye flash. Per shot: "glints": [{"pos": [x, y, z], "color": [r, g, b], "power": k}], Blender
-    metres. The tilt of a facet comes from noise fixed to the road, so the flashes run along with a moving eye."""
-    lamps = cfg.get("glints") or []
-    for mat in bpy.data.materials if lamps else ():
-        if mat.name.split(".")[0] not in ("asphalt", "zebra") or principled(mat) is None:
-            continue
-        N = Nodes(mat.node_tree)
-        m = N.m
-        geo = N.new("ShaderNodeNewGeometry")
-        pos, eye = geo.outputs["Position"], geo.outputs["Incoming"]
-
-        def slope(scale, detail, amount):
-            n = N.new("ShaderNodeTexNoise")
-            N.feed(n.inputs["Vector"], N.v("MULTIPLY", pos, (1.0, 0.55, 1.0)))
-            n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
-            return N.v("SCALE", N.v("SUBTRACT", n.outputs["Color"], (0.5, 0.5, 0.5)), amount)
-
-        facet = N.v("MULTIPLY", N.v("ADD", slope(5.0, 2.0, 0.34), slope(34.0, 3.0, 0.72)), (1.0, 1.0, 0.0))
-        wet = N.ramp(N.noise(pos, 1.9, 4.0), 0.46, 0.62, 0.04, 1.0)
-        total = None
-        for spec in lamps:
-            to = N.v("SUBTRACT", tuple(spec["pos"]), pos)
-            half = N.v("ADD", N.unit(to), eye)
-            h = N.new("ShaderNodeSeparateXYZ")
-            N.feed(h.inputs[0], half)
-            need = N.v("MULTIPLY", N.v("SCALE", half, m("DIVIDE", 1.0, m("MAXIMUM", h.outputs[2], 0.05))), (1.0, 1.0, 0.0))
-            off = N.new("ShaderNodeVectorMath", operation="LENGTH")
-            N.feed(off.inputs[0], N.v("SUBTRACT", need, facet))
-            e = m("DIVIDE", off.outputs["Value"], spec.get("size", 0.036))
-            one = N.v("SCALE", tuple(spec["color"]), m("MULTIPLY", m("EXPONENT", m("MULTIPLY", m("MULTIPLY", e, e), -0.5)), spec["power"]))
-            total = one if total is None else N.v("ADD", total, one)
-        out, lk = setup_scene.surface_link(mat)
-        em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
-        N.feed(em.inputs["Color"], total)
-        N.feed(em.inputs["Strength"], wet)
-        src = lk.from_socket
-        N.feed(add.inputs[0], src)
-        N.feed(add.inputs[1], em.outputs[0])
-        N.feed(out.inputs["Surface"], add.outputs[0])
-    return len(lamps)
 
 
 def tint(mat, N, p, gain):
@@ -791,9 +747,8 @@ def main():
     rep["warmLamps"] = warm_lamps(cfg, scene)
     rep["rainParts"] = rain.setup(scene, cfg)
     rep["look"] = look.apply(cfg, scene)
-    if cfg.get("glints"):  # look_surfaces.py has stones and worn paint of its own
+    if cfg.get("roadGrain"):  # look_surfaces.py has stones and worn paint of its own
         road_grain()
-    rep["glints"] = road_glints(cfg)
     umbrella_glow()
     rep["rider"] = sim_rider.apply(cfg, scene)
     frames = frames_arg(spec, cfg, mode)
