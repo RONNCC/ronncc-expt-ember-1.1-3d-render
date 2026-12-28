@@ -116,6 +116,16 @@ def add_map_lamp(cfg, scene):
                 shade.inputs[k].default_value = v
             nt.links.new(nz.outputs["Fac"], shade.inputs["Value"])
             power = m("MULTIPLY", power, shade.outputs["Result"])
+        band = opts.get("band")
+        if band:  # one broad soft shadow lying diagonally across the sheet, and a darker left side
+            right = scene.camera.matrix_world.col[0].xyz.normalized()
+            up = Vector((-right.y, right.x, 0.0)).normalized()
+            rel = vm("SUBTRACT", geo.outputs["Position"], tuple(aim))
+            u, v = vm("DOT_PRODUCT", rel, tuple(right)), vm("DOT_PRODUCT", rel, tuple(up))
+            s = m("DIVIDE", m("SUBTRACT", m("ADD", u, m("MULTIPLY", v, band.get("slant", 0.55))), band["at"]), band["width"])
+            dark = m("MULTIPLY", m("POWER", math.e, m("MULTIPLY", m("MULTIPLY", s, s), -1.0)), band["depth"])
+            side = m("MINIMUM", m("MAXIMUM", m("MULTIPLY", m("SUBTRACT", band["left"], u), 4.0), 0.0), 1.0)
+            power = m("MULTIPLY", power, m("MULTIPLY", m("SUBTRACT", 1.0, dark), m("SUBTRACT", 1.0, m("MULTIPLY", side, band["depth"]))))
         em = nt.nodes.new("ShaderNodeEmission")
         base = p.inputs["Base Color"]
         src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
@@ -247,6 +257,11 @@ class Nodes:
         n = self.new("ShaderNodeVectorMath", operation=op)
         self.feed(n.inputs[0], a)
         self.feed(n.inputs["Scale"] if op == "SCALE" else n.inputs[1], b)
+        return n.outputs[0]
+
+    def unit(self, a):
+        n = self.new("ShaderNodeVectorMath", operation="NORMALIZE")
+        self.feed(n.inputs[0], a)
         return n.outputs[0]
 
     def ramp(self, v, a, b, lo=0.0, hi=1.0):
@@ -395,7 +410,7 @@ def glitter_paths(cfg, scene):
     time_ = N.new("ShaderNodeValue", name="GlitterTime")
     N.feed(c.inputs[0], eye.outputs[0])
     f0, f1 = cfg["frame0"], cfg["frame1"]
-    for f in range(f0, f1 + 1):
+    for f in cfg.get("renderFrames") or range(f0, f1 + 1):   # only the frames asked for: each frame_set costs
         scene.frame_set(f)
         for i, v in enumerate(scene.camera.matrix_world.translation):
             eye.inputs[i].default_value = v
@@ -443,7 +458,7 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     at, ahead = N.new("ShaderNodeCombineXYZ", name="FerryAt"), N.new("ShaderNodeCombineXYZ", name="FerryAhead")
     if ob is None:
         return at.outputs[0]
-    for f in range(cfg["frame0"], cfg["frame1"] + 1):
+    for f in cfg.get("renderFrames") or range(cfg["frame0"], cfg["frame1"] + 1):
         scene.frame_set(f)
         mw = ob.matrix_world
         fwd = mw.col[0].xyz.normalized()
@@ -494,25 +509,191 @@ def light_halos(scene, g):
     glare.threshold, glare.size, glare.mix = g.get("threshold", 0.25), g.get("size", 6), g.get("mix", -0.6)
     dst = [lk.to_socket for lk in rl.outputs["Image"].links]
     tree.links.new(rl.outputs["Image"], glare.inputs[0])
+    out = glare.outputs[0]
+    k = g.get("streaks")
+    if k:  # the long smears a wet window and lens draw through the brightest lamps and tubes
+        st = tree.nodes.new("CompositorNodeGlare")
+        st.glare_type, st.quality = "STREAKS", "HIGH"
+        st.streaks, st.angle_offset = k.get("count", 2), k.get("angle", 0.3)
+        st.iterations, st.fade = 4, k.get("fade", 0.93)
+        st.threshold, st.mix = k.get("threshold", 1.0), k.get("mix", -0.7)
+        tree.links.new(out, st.inputs[0])
+        out = st.outputs[0]
     for d in dst:
-        tree.links.new(glare.outputs[0], d)
+        tree.links.new(out, d)
     return g
 
 
 def warm_lamps(cfg, scene):
     """Sodium light from real places beside the road (shop fronts, lamp posts): area lights listed per shot as
-    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b]}]
+    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b], "spread": degrees}]
     in Blender coordinates (x east, y north, z up)."""
     for i, spec in enumerate(cfg.get("warmLamps") or []):
         light = bpy.data.lights.new("warm.%d" % i, "AREA")
         light.shape = "RECTANGLE"
         light.size, light.size_y = spec["size"]
         light.energy, light.color = spec["power"], spec["color"]
+        if spec.get("spread"):  # degrees: a shaded lamp throws a pool, not light all round
+            light.spread = math.radians(spec["spread"])
         ob = bpy.data.objects.new(light.name, light)
+        if spec.get("rel") == "camera":   # pos and aim in the camera's own axes (x right, y up, -z ahead): rides with it
+            ob.parent = scene.camera
+            ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False   # a fill just out of the lens's reach, never a thing in shot
         ob.location = spec["pos"]
         ob.rotation_euler = (mathutils.Vector(spec["aim"]) - ob.location).to_track_quat("-Z", "Y").to_euler()
         scene.collection.objects.link(ob)
     return len(cfg.get("warmLamps") or [])
+
+
+def road_grain():
+    """The stones in the asphalt and the chipped paint over them: grain of a few centimetres, coarser in some places than
+    others. Colour only; look_surfaces.py has the water. Low light breaks up on it instead of lying on the road as a flat patch."""
+    for mat in bpy.data.materials:
+        p = principled(mat)
+        if mat.name.split(".")[0] not in ("asphalt", "zebra") or p is None:
+            continue
+        N = Nodes(mat.node_tree)
+        pos = N.new("ShaderNodeNewGeometry").outputs["Position"]
+        paint = mat.name.startswith("zebra")
+        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.45, 1.6), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.6, 1.45))
+        k = N.ramp(N.noise(pos, 1.7, 3.0), 0.35, 0.65, 0.35, 0.8 if paint else 1.0)  # how bare the stones lie
+        gain = N.m("ADD", N.m("MULTIPLY", grain, k), N.m("SUBTRACT", 1.0, k))
+        if paint:  # trodden and driven over: grey dirt lies in it, thicker in some places
+            dirt = N.m("MULTIPLY", N.ramp(N.noise(pos, 2.6, 5.0), 0.36, 0.64, 0.58, 1.12), N.ramp(N.noise(pos, 9.0, 4.0), 0.34, 0.6, 0.62, 1.1))
+            gain = N.v("SCALE", PAINT_DIRT, N.m("MULTIPLY", gain, dirt))
+        tint(mat, N, p, gain)
+
+
+PAINT_DIRT = (0.74, 0.78, 1.05)
+
+
+def road_glints(cfg):
+    """Street lamps and signs mirrored in the wet stones: each stone and drop is a small tilted mirror, and those that tilt
+    the right way for lamp and eye flash. Per shot: "glints": [{"pos": [x, y, z], "color": [r, g, b], "power": k}], Blender
+    metres. The tilt of a facet comes from noise fixed to the road, so the flashes run along with a moving eye."""
+    lamps = cfg.get("glints") or []
+    for mat in bpy.data.materials if lamps else ():
+        if mat.name.split(".")[0] not in ("asphalt", "zebra") or principled(mat) is None:
+            continue
+        N = Nodes(mat.node_tree)
+        m = N.m
+        geo = N.new("ShaderNodeNewGeometry")
+        pos, eye = geo.outputs["Position"], geo.outputs["Incoming"]
+
+        def slope(scale, detail, amount):
+            n = N.new("ShaderNodeTexNoise")
+            N.feed(n.inputs["Vector"], N.v("MULTIPLY", pos, (1.0, 0.55, 1.0)))
+            n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
+            return N.v("SCALE", N.v("SUBTRACT", n.outputs["Color"], (0.5, 0.5, 0.5)), amount)
+
+        facet = N.v("MULTIPLY", N.v("ADD", slope(5.0, 2.0, 0.34), slope(34.0, 3.0, 0.72)), (1.0, 1.0, 0.0))
+        wet = N.ramp(N.noise(pos, 1.9, 4.0), 0.46, 0.62, 0.04, 1.0)
+        total = None
+        for spec in lamps:
+            to = N.v("SUBTRACT", tuple(spec["pos"]), pos)
+            half = N.v("ADD", N.unit(to), eye)
+            h = N.new("ShaderNodeSeparateXYZ")
+            N.feed(h.inputs[0], half)
+            need = N.v("MULTIPLY", N.v("SCALE", half, m("DIVIDE", 1.0, m("MAXIMUM", h.outputs[2], 0.05))), (1.0, 1.0, 0.0))
+            off = N.new("ShaderNodeVectorMath", operation="LENGTH")
+            N.feed(off.inputs[0], N.v("SUBTRACT", need, facet))
+            e = m("DIVIDE", off.outputs["Value"], spec.get("size", 0.036))
+            one = N.v("SCALE", tuple(spec["color"]), m("MULTIPLY", m("EXPONENT", m("MULTIPLY", m("MULTIPLY", e, e), -0.5)), spec["power"]))
+            total = one if total is None else N.v("ADD", total, one)
+        out, lk = setup_scene.surface_link(mat)
+        em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
+        N.feed(em.inputs["Color"], total)
+        N.feed(em.inputs["Strength"], wet)
+        src = lk.from_socket
+        N.feed(add.inputs[0], src)
+        N.feed(add.inputs[1], em.outputs[0])
+        N.feed(out.inputs["Surface"], add.outputs[0])
+    return len(lamps)
+
+
+def tint(mat, N, p, gain):
+    """Multiply the base colour by a value or a vector."""
+    bc = p.inputs["Base Color"]
+    col = bc.links[0].from_socket if bc.is_linked else tuple(bc.default_value)[:3]
+    v = N.v("SCALE", col, gain) if gain.type == "VALUE" else N.v("MULTIPLY", col, gain)
+    look.feed(mat, "Base Color", v)
+    return v
+
+
+CLEAR_VINYL = (0.238, 0.270, 0.254)  # linear 0x868e8a, the look 3 in actors/pedestrians.js
+
+
+def umbrella_cloth():
+    """Umbrella cloth in the rain: folds that run from the cap to the rim, damp and dirt, a sheen that breaks up where the
+    water runs, a little light through from the other side. No two are alike (Object Info > Random). One look is clear vinyl."""
+    done = 0
+    for mat in bpy.data.materials:
+        p = principled(mat)
+        if not mat.name.startswith("ped_umbrella") or "frame" in mat.name or p is None:
+            continue
+        base = p.inputs["Base Color"].default_value
+        done += 1
+        red = base[0] > 6 * base[1]
+        clear = max(abs(a - b) for a, b in zip(base, CLEAR_VINYL)) < 0.02
+        N = Nodes(mat.node_tree)
+        m = N.m
+        info = N.new("ShaderNodeObjectInfo")
+        rnd = info.outputs["Random"]
+        q = N.new("ShaderNodeSeparateXYZ")
+        N.feed(q.inputs[0], N.new("ShaderNodeTexCoord").outputs["Object"])
+        x, y = q.outputs["X"], q.outputs["Y"]
+        r = m("DIVIDE", m("SQRT", m("ADD", m("MULTIPLY", x, x), m("MULTIPLY", y, y))), 0.55)
+        turn = m("DIVIDE", m("ARCTAN2", y, x), 2 * math.pi)
+
+        def at(kx, ky, kr, lift):  # the direction as a point on a circle (no seam), the radius and the umbrella's own number
+            c = N.new("ShaderNodeCombineXYZ")
+            a = m("MULTIPLY", turn, 2 * math.pi)
+            N.feed(c.inputs[0], m("MULTIPLY", m("COSINE", a), kx))
+            N.feed(c.inputs[1], m("MULTIPLY", m("SINE", a), ky))
+            N.feed(c.inputs[2], m("ADD", m("MULTIPLY", r, kr), m("ADD", m("MULTIPLY", rnd, 60.0), lift)))
+            return c.outputs[0]
+
+        folds = N.noise(at(4.0, 4.0, 0.7, 0.0), 1.0, 2.0)       # broad folds
+        runs = N.noise(at(17.0, 17.0, 1.2, 9.0), 1.0, 3.0)      # narrow runs of water
+        c = N.new("ShaderNodeCombineXYZ")
+        N.feed(c.inputs[0], x), N.feed(c.inputs[1], y), N.feed(c.inputs[2], m("MULTIPLY", rnd, 40.0))
+        dirt = N.noise(c.outputs[0], 7.0, 5.0)
+        panel = m("PINGPONG", m("MULTIPLY", turn, 8.0), 0.5)     # 0 on a seam, 0.5 in the middle of a panel
+        shade = m("MULTIPLY", N.ramp(folds, 0.32, 0.68, 0.72, 1.1), N.ramp(dirt, 0.3, 0.7, 0.66, 1.12))
+        shade = m("MULTIPLY", shade, N.ramp(runs, 0.35, 0.7, 0.92, 1.06))
+        shade = m("MULTIPLY", shade, N.ramp(panel, 0.0, 0.12, 0.74, 1.0))
+        shade = m("MULTIPLY", shade, N.ramp(r, 0.55, 1.05, 1.0, 0.78))
+        if not red:
+            shade = m("MULTIPLY", shade, m("ADD", 0.6, m("MULTIPLY", rnd, 0.42)))
+        tint(mat, N, p, shade)
+        N.feed(p.inputs["Roughness"], N.ramp(runs, 0.42, 0.66, 0.66, 0.42))
+        p.inputs["Specular IOR Level"].default_value = 0.22  # wet cloth, not lacquer: dark ones stay dark
+        bump = N.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.32, 0.012
+        N.feed(bump.inputs["Height"], m("ADD", folds, m("MULTIPLY", runs, 0.3)))
+        look.feed(mat, "Normal", bump.outputs["Normal"])
+        mat["look_people"] = 1  # look_people.py leaves this one alone
+        mat["glow"] = 0.05 if red else 0.02
+        if clear:  # see-through where the water is thin, milky where drops and folds gather
+            out, lk = setup_scene.surface_link(mat)
+            nt = mat.node_tree
+            mix, tr = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfTransparent")
+            tr.inputs[0].default_value = (0.8, 0.86, 0.86, 1)
+            nt.links.new(N.ramp(dirt, 0.35, 0.65, 0.3, 0.72), mix.inputs[0])
+            src = lk.from_socket
+            nt.links.new(tr.outputs[0], mix.inputs[1])
+            nt.links.new(src, mix.inputs[2])
+            nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return done
+
+
+def umbrella_glow():
+    """Street light soaked up by the thin cloth. After look.py, which takes the live view's night floor off everything."""
+    for mat in bpy.data.materials:
+        if mat.get("glow"):
+            p = principled(mat)
+            mat.node_tree.links.new(p.inputs["Base Color"].links[0].from_socket, p.inputs["Emission Color"])
+            p.inputs["Emission Strength"].default_value = mat["glow"]
 
 
 def cull_backfaces():
@@ -582,11 +763,16 @@ def main():
     setup_scene.shot_key = lambda path: shot  # legacy derives the shot from the file name ('umbrella_crane' -> 'umbrella')
     t = time.time()
     scene, cfg = setup_scene.setup(glb)
+    cfg["renderFrames"] = [f for f in frames_arg(spec, cfg, mode) if cfg["frame0"] <= f <= cfg["frame1"]]
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
+    rep["umbrellaCloth"] = umbrella_cloth()
     rep["warmLamps"] = warm_lamps(cfg, scene)
     rep["rainParts"] = rain.setup(scene, cfg)
     rep["look"] = look.apply(cfg, scene)
+    road_grain()
+    rep["glints"] = road_glints(cfg)
+    umbrella_glow()
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
     if bad:
@@ -608,6 +794,8 @@ def main():
         scene.eevee.taa_render_samples = int(os.environ.get("EEVEE_SAMPLES", 16))
         r.resolution_x, r.resolution_y = res("CLIP_RES", "1280x640")
     setup_scene.apply_render_profile(scene)  # EMBER_* overrides win over the counts set above; defaults untouched
+    if cfg.get("pixelFilter"):  # px: a real lens is softer than Cycles' 1.5
+        scene.cycles.filter_width = cfg["pixelFilter"]
     rep.update(engine=r.engine, resolution=[r.resolution_x, r.resolution_y], setupSeconds=round(time.time() - t, 1))
     print("LIVING " + json.dumps(rep), flush=True)
 

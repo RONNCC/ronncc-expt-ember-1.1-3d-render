@@ -304,7 +304,7 @@ export function umbrellaGeometry({ ribs = 8, apex = 0.80, r = UMBRELLA_R, dome =
     tube([on(0.02, -0.007), on(0.35, -0.006), on(0.7, -0.005), on(1.0, -0.003), on(1.022, -0.006)], [0.002, 0.002, 0.0017, 0.0016, 0.0022], steel, 4);
     tube([pt(s * 0.009, run, c * 0.009), on(0.47, -0.008)], 0.0017, steel, 4); // stretcher
     const b0 = V.length / 3; // sewn seam on top of the cloth
-    for (let i = 0; i <= 6; i++) for (const w of [-1, 1]) { const u = 0.03 + 0.965 * (i / 6), q = on(u, 0.0025); V.push(q.x + c * w * 0.0042, q.y, q.z - s * w * 0.0042); C.push(...black); }
+    for (let i = 0; i <= 6; i++) for (const w of [-1, 1]) { const u = 0.03 + 0.965 * (i / 6), q = on(u, 0.0025); V.push(q.x + c * w * 0.0022, q.y, q.z - s * w * 0.0022); C.push(...black); }
     for (let i = 0; i < 6; i++) { const b = b0 + 2 * i; Q.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
   }
   const frame = new THREE.BufferGeometry();
