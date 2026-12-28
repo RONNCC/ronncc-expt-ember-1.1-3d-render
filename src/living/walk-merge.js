@@ -221,7 +221,10 @@ function clusters(THREE, mesh, room, rooms, { fine = true, front = Infinity } = 
   const index = new THREE.BufferAttribute(src.slice(), 1); index.setUsage(THREE.DynamicDrawUsage); g.setIndex(index); g.setDrawRange(0, n * 3);
   g.deleteAttribute('room'); mesh.frustumCulled = false;
   const M = L + 1; // ways: where the facets of each way begin and, by fineness, end
-  return { mesh, src, index, list: box.map((b, i) => ({ b, room: start[i] < 0 ? null : rooms[start[i]], d: 0, k: 0, n: 0, ways: Array.from({ length: B / M }, (_, w) => w).filter((w) => upto[i * B + w * M + M] > upto[i * B + w * M]).map((w) => ({ w, from: upto[i * B + w * M] * 3, upto: Array.from({ length: M }, (_, k) => upto[i * B + w * M + k + 1] * 3) })) })) };
+  const list = box.map((b, i) => ({ b, room: start[i] < 0 ? null : rooms[start[i]], d: 0, k: 0, n: 0, ways: Array.from({ length: B / M }, (_, w) => w).filter((w) => upto[i * B + w * M + M] > upto[i * B + w * M]).map((w) => ({ w, from: upto[i * B + w * M] * 3, upto: Array.from({ length: M }, (_, k) => upto[i * B + w * M + k + 1] * 3) })) }));
+  const blocks = new Map(); // neighbours are asked together first
+  for (const c of list) { const { b } = c, x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2, s = x > -84 && x < 132 && z > -96 && z < 120 ? 12 : 200, k = `${s}/${Math.floor(x / s)}/${Math.floor(z / s)}`; let q = blocks.get(k); if (!q) blocks.set(k, q = { b: [...b], list: [], d: 0 }); q.list.push(c); for (let i = 0; i < 3; i++) { q.b[i] = Math.min(q.b[i], b[i]); q.b[i + 3] = Math.max(q.b[i + 3], b[i + 3]); } }
+  return { mesh, src, index, list, blocks: [...blocks.values()], tris: n, at: new THREE.Vector4(1e9, 0, 0, 0), q: new THREE.Quaternion() };
 }
 
 // The rows of houses as thin upright slabs inside them: what lies wholly behind one cannot be seen. Rooms and shops are up to
@@ -284,7 +287,6 @@ export function createHider(slabs, reach = 90, fuse = false) {
   };
   const enter = (s, k) => { const c = Math.cos(k * STEP), q = Math.sin(k * STEP); let t = 0; if (ex < s[0]) t = Math.max(t, (s[0] - ex) / c); else if (ex > s[3]) t = Math.max(t, (s[3] - ex) / c); if (ez < s[2]) t = Math.max(t, (s[2] - ez) / q); else if (ez > s[5]) t = Math.max(t, (s[5] - ez) / q); return t; };
   return { slabs, hidden: (x0, y0, z0, x1, y1, z1) => {
-    if (hidden(x0, y0, z0, x1, y1, z1)) return true;
     const dx = Math.max(x0 - ex, 0, ex - x1), dz = Math.max(z0 - ez, 0, ez - z1), D = Math.sqrt(dx * dx + dz * dz); if (D < 1) return false;
     round(x0, z0, x1, z1); const top = y1 > ey ? (y1 - ey) / D : 0;
     for (let k = Math.floor(span[0]), end = Math.floor(span[1]); k <= end; k++) {
@@ -381,48 +383,59 @@ export function mergeForWalk(THREE, { district, views }) {
   });
 
   const stats = { before: before.meshes, pieces: pieces.length, clusters: big.reduce((a, m) => a + m.list.length, 0), slabs: slabs.length };
-  let lx = 1e9, ly = 0, lz = 0, lod = 0; const lq = new THREE.Quaternion(), q = new THREE.Quaternion(), lp = new THREE.Matrix4(), S = new Float64Array(24), shown = [];
-  // Which clusters to draw, and how finely, from here and a little around here.
-  const open = { strips: strips.map(() => true) }, free = (b) => !ahead.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z);
-  const choose = () => {
-    open.strips = strips.map(free);
-    for (let i = 0; i < 6; i++) { const p = see.planes[i]; S[i * 4] = p.normal.x; S[i * 4 + 1] = p.normal.y; S[i * 4 + 2] = p.normal.z; S[i * 4 + 3] = p.constant + AHEAD; }
-    const inView = (b, far) => { // the edges of the picture may turn by TURN
-      for (let i = 0; i < 20; i += 4) { const x = S[i], y = S[i + 1], z = S[i + 2]; if (x * b[x > 0 ? 3 : 0] + y * b[y > 0 ? 4 : 1] + z * b[z > 0 ? 5 : 2] + S[i + 3] < -TURN * far) return false; }
-      return true;
-    };
-    const away = (w, b) => (w === 0 ? false : w === 1 ? lx < b[0] - BLOWN : w === 2 ? lx > b[3] + BLOWN : w === 3 ? ly < b[1] - BLOWN : w === 4 ? ly > b[4] + BLOWN : w === 5 ? lz < b[2] - BLOWN : w === 6 ? lz > b[5] + BLOWN : ly < 12);
+  // Which clusters to draw, and how finely, from here and a little around here: one mesh at a time, so that no frame has much to do.
+  let lx = 1e9, ly = 0, lz = 0; const q = new THREE.Quaternion(), lp = new THREE.Matrix4(), S = new Float64Array(24), shown = [];
+  let open = strips.map(() => true);
+  const inView = (b) => { // the edges of the picture may turn by TURN
+    const far = -TURN * far3(Math.max(b[3] - lx, lx - b[0]), Math.max(b[4] - ly, ly - b[1]), Math.max(b[5] - lz, lz - b[2]));
+    for (let i = 0; i < 20; i += 4) { const x = S[i], y = S[i + 1], z = S[i + 2]; if (x * b[x > 0 ? 3 : 0] + y * b[y > 0 ? 4 : 1] + z * b[z > 0 ? 5 : 2] + S[i + 3] < far) return false; }
+    return true;
+  };
+  const off = (b) => far3(b[0] > lx ? b[0] - lx : lx > b[3] ? lx - b[3] : 0, b[1] > ly ? b[1] - ly : ly > b[4] ? ly - b[4] : 0, b[2] > lz ? b[2] - lz : lz > b[5] ? lz - b[5] : 0);
+  const away = (w, b) => (w === 0 ? false : w === 1 ? lx < b[0] - BLOWN : w === 2 ? lx > b[3] + BLOWN : w === 3 ? ly < b[1] - BLOWN : w === 4 ? ly > b[4] + BLOWN : w === 5 ? lz < b[2] - BLOWN : w === 6 ? lz > b[5] + BLOWN : ly < 12);
+  const small = { at: new THREE.Vector4(1e9, 0, 0, 0), q: new THREE.Quaternion() }, parts = [small, ...big]; // what is left whole, and the merged meshes
+  const chooseSmall = () => {
+    open = strips.map((b) => !ahead.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z));
     for (const p of pieces) { const b = p.b, on = !ahead.hidden(b[0], b[1], b[2], b[3], b[4], b[5]); if (on !== p.on) p.mesh.visible = p.on = on; }
-    for (const m of big) {
-      shown.length = 0; let n = 0;
-      for (const c of m.list) { c.shown = false;
-        const b = c.b, x0 = b[0], y0 = b[1], z0 = b[2], x1 = b[3], y1 = b[4], z1 = b[5];
-        if (!inView(b, far3(Math.max(x1 - lx, lx - x0), Math.max(y1 - ly, ly - y0), Math.max(z1 - lz, lz - z0)))) continue;
-        if (!globalThis.NOPORTAL && c.room && !throughOpening(c.room, b, lx, ly, lz, AHEAD)) continue;
-        if (!globalThis.NOSLAB && ahead.hidden(x0, y0, z0, x1, y1, z1)) continue;
-        c.d = far3(x0 > lx ? x0 - lx : lx > x1 ? lx - x1 : 0, y0 > ly ? y0 - ly : ly > y1 ? ly - y1 : 0, z0 > lz ? z0 - lz : lz > z1 ? lz - z1 : 0);
-        const d = LIVE.lod * (c.d - AHEAD); let k = 0; while (k < FINE.length && d >= FINE[k][0]) k++;
-        c.k = FINE.length - k; c.n = 0; for (const e of c.ways) if (!away(e.w, b)) c.n += e.upto[c.k] - e.from; if (c.n) { c.shown = true; shown.push(c); n += c.n; }
-      }
-      m.mesh.visible = n > 0; if (!n) continue;
-      shown.sort((a, b) => a.d - b.d); // near ones first: they hide the others
-      const to = m.index.array; let at = 0; for (const c of shown) for (const { w, from, upto } of c.ways) { if (away(w, c.b)) continue; const e = upto[c.k]; if (e - from < 64) for (let i = from; i < e; i++) to[at++] = m.src[i]; else { to.set(m.src.subarray(from, e), at); at += e - from; } }
-      m.mesh.geometry.drawRange.count = n; m.index.clearUpdateRanges(); m.index.addUpdateRange(0, n); m.index.needsUpdate = true;
+  };
+  const nearer = (a, b) => a.d - b.d;
+  const choose = (m) => {
+    shown.length = 0; let at = 0; const to = m.index.array, src = m.src;
+    for (const k of m.blocks) { const b = k.b; if (!inView(b) || ahead.hidden(b[0], b[1], b[2], b[3], b[4], b[5])) continue; k.d = off(b); shown.push(k); }
+    shown.sort(nearer); // near ones first: they hide the others
+    for (const block of shown) for (const c of block.list) {
+      const b = c.b; if (!inView(b) || (c.room && !throughOpening(c.room, b, lx, ly, lz, AHEAD)) || ahead.hidden(b[0], b[1], b[2], b[3], b[4], b[5])) continue;
+      const d = LIVE.lod * (off(b) - AHEAD); let k = 0; while (k < FINE.length && d >= FINE[k][0]) k++;
+      for (const { w, from, upto } of c.ways) { if (away(w, b)) continue; const e = upto[FINE.length - k]; if (e - from < 64) for (let i = from; i < e; i++) to[at++] = src[i]; else { to.set(src.subarray(from, e), at); at += e - from; } }
     }
+    m.mesh.visible = at > 0; if (!at) return;
+    m.mesh.geometry.drawRange.count = at; m.index.clearUpdateRanges(); m.index.addUpdateRange(0, at); m.index.needsUpdate = true;
   };
   return {
     stats, pieces, clusters: big, hider, moving,
     from(camera) { v.setFromMatrixPosition(camera.matrixWorld); hider.from(v.x, v.y, v.z); },
-    // Once a frame, after the camera has moved: which pieces to draw, and how finely. Free until the eye has moved AHEAD metres or turned by TURN.
+    // Once a frame, after the camera has moved: which pieces to draw, and how finely. Free while the eye stands still.
     cull(camera) {
       follow.sync?.();
       see.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       v.setFromMatrixPosition(camera.matrixWorld); hider.from(v.x, v.y, v.z);
       for (const [o, r, h] of follow) { const p = o.children.length && o.children[0].isGroup ? o.children[0].position : null, q = o.position.lengthSq() ? o.position : p ?? o.position; o.visible = !hider.hidden(q.x - r, q.y - 1, q.z - r, q.x + r, q.y + h, q.z + r); }
-      q.setFromRotationMatrix(camera.matrixWorld); // two orientations differ by 2 acos |dot|
-      const stays = Math.abs(v.y - ly) < RISE * 0.9 && far3(v.x - lx, 0, v.z - lz) < AHEAD * 0.95 && 2 * Math.acos(Math.min(1, Math.abs(q.dot(lq)))) < TURN * 0.95 && lod === LIVE.lod && lp.equals(camera.projectionMatrix); if (!stays) { lx = v.x; ly = v.y; lz = v.z; lod = LIVE.lod; lq.copy(q); lp.copy(camera.projectionMatrix); ahead.from(lx, ly, lz); choose(); }
+      q.setFromRotationMatrix(camera.matrixWorld);
+      const anew = !lp.equals(camera.projectionMatrix); let ready = false; if (anew) lp.copy(camera.projectionMatrix);
+      // how much of its allowance each part has used up: all that are nearly through it, and otherwise the one most in need
+      let worst = null, most = 0.5;
+      const use = (p) => (anew || p.at.w !== LIVE.lod ? 9 : Math.max(Math.abs(v.y - p.at.y) / RISE, far3(v.x - p.at.x, 0, v.z - p.at.z) / AHEAD, 2 * Math.acos(Math.min(1, Math.abs(q.dot(p.q)))) / TURN)); // two orientations differ by 2 acos |dot|
+      const renew = (p) => {
+        if (!ready) {
+          ready = true; lx = v.x; ly = v.y; lz = v.z; ahead.from(lx, ly, lz);
+          for (let i = 0; i < 6; i++) { const e = see.planes[i]; S[i * 4] = e.normal.x; S[i * 4 + 1] = e.normal.y; S[i * 4 + 2] = e.normal.z; S[i * 4 + 3] = e.constant + AHEAD; }
+        }
+        p.at.set(v.x, v.y, v.z, LIVE.lod); p.q.copy(q); if (p === small) chooseSmall(); else choose(p);
+      };
+      for (const p of parts) { const u = use(p); if (u > 0.85) renew(p); else if (u > most) { most = u; worst = p; } }
+      if (worst && !ready) renew(worst);
       if (water) {
-        water.visible = strips.some((b, i) => open.strips[i] && see.intersectsBox(b));
+        water.visible = strips.some((b, i) => open[i] && see.intersectsBox(b));
       }
     },
   };
