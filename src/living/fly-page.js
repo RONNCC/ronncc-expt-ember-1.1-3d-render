@@ -4,7 +4,8 @@ import { createFly } from './camera/fly-mode.js';
 import { PLACES } from './camera/walk-mode.js';
 import { groundAt } from './camera/walk.js';
 
-export const OVERVIEW = { pos: [-34, 58, 92], target: [24, 4, 12] };
+export const OVERVIEW = { pos: [-32, 44, 98], target: [26, 4, 14] };
+const VIEWS = { crossing: { pos: [28, 4.6, 32], look: [13, 1.2, 31.5] } }; // places whose spot, seen from higher up, is inside an awning
 const SHOTS = [['opening_harbour', 'Harbour'], ['opening_crossing', 'Crossing'], ['opening_map', 'Map'], ['opening_tram', 'Tram']];
 const CSS = `
 #fly{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:center;padding:26px 16px 14px;font:13px/1 ui-sans-serif,system-ui,sans-serif;color:#cfcabb;background:linear-gradient(to top,rgba(8,12,15,.82),rgba(8,12,15,0));pointer-events:none;transition:opacity .4s}
@@ -28,7 +29,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   const fly = createFly({ THREE, camera, dom, roots: world, actors: () => reader.at(page.t) });
   fly.enabled = false;
   // t: the time the next picture will show, so a camera that rides along is where its tram is.
-  const page = { fly, t: 0, active: false, paused: false, bright: false, tick(dt, t) { page.t = t; if (!page.active) return false; fly.tick(dt); return true; } };
+  const page = { fly, t: 0, started: false, active: false, paused: false, bright: false, tick(dt, t) { page.t = t; if (!page.active) return false; fly.tick(dt); return true; } };
 
   const bar = document.createElement('nav'), buttons = {};
   bar.id = 'fly'; bar.setAttribute('aria-label', 'Camera');
@@ -40,6 +41,8 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   const press = (id, on) => buttons[id]?.setAttribute('aria-pressed', String(on));
   const place = (p) => { // a little above a walker's head and behind their spot, for a view of the place and not of one back
     if (!page.active) { walk.goto(p.id); walk.onJump?.(p); return; }
+    const v = VIEWS[p.id];
+    if (v) { fly.goto(v.pos, v.look, { fov: 58 }); return tell(p.name); }
     const [x, z] = p.pos, l = Math.hypot(p.look[0] - x, p.look[2] - z) || 1, back = 1.5;
     fly.goto([x - (p.look[0] - x) / l * back, 3.1, z - (p.look[2] - z) / l * back], p.look, { fov: 58 }); tell(p.name);
   };
@@ -70,6 +73,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
     for (const [l, i] of lamps) l.intensity = on ? i * 2.6 : i;
     renderer.toneMappingExposure = on ? exposure * 1.9 : exposure; if (weather) weather.visible = !on;
   };
+  page.start = () => { page.started = true; bar.classList.remove('off'); };
   page.pause = (on = !page.paused) => { page.paused = on; press('pause', on); };
   page.set = (on) => {
     press('look', on); press('foot', !on);
@@ -96,6 +100,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
   // The start screen asks which: look around or walk.
   const go = document.querySelector('#start .go');
   if (go) {
+    bar.classList.add('off');
     const ways = document.createElement('div'); ways.className = 'ways';
     const way = (text, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', (e) => { e.stopPropagation(); if (on) overview(0); begin(!on); }); ways.append(b); };
     way('Look around from above', true); way('Walk the street', false);

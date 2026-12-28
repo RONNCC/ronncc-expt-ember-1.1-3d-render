@@ -18,10 +18,10 @@ const MIME = { '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.json': 'ap
 const entry = `
 globalThis.__walkPage = true;
 const files = ${JSON.stringify(Object.fromEntries(files.map((f) => [f, `data:${MIME[path.extname(f)]};base64,${fs.readFileSync(path.join(ROOT, f)).toString('base64')}`])))};
-const find = (u) => files[String(u?.url ?? u).replace(${JSON.stringify(BASE)}, '').replace(/^\\.\\//, '')];
+const names = Object.keys(files), find = (u) => { const s = String(u?.url ?? u); return s.startsWith('data:') || s.startsWith('blob:') ? undefined : files[names.find((n) => s === n || s.endsWith('/' + n))]; }; // a Request has made the address a file:// one
 const bytes = (d) => Uint8Array.from(atob(d.slice(d.indexOf(',') + 1)), (c) => c.charCodeAt(0));
 const realFetch = globalThis.fetch.bind(globalThis);
-globalThis.fetch = async (u, o) => { const d = find(u); return d ? new Response(bytes(d), { headers: { 'Content-Type': d.slice(5, d.indexOf(';')) } }) : /^(data|blob):/.test(String(u?.url ?? u)) ? realFetch(u, o) : new Response('', { status: 404 }); };
+globalThis.fetch = async (u, o) => { const d = find(u); return d ? new Response(bytes(d), { headers: { 'Content-Type': d.slice(5, d.indexOf(';')) } }) : /^(data|blob):/.test(String(u?.url ?? u)) ? realFetch(u, o) : (globalThis.__missing = (globalThis.__missing ?? 0) + 1, new Response('', { status: 404 })); };
 const Face = globalThis.FontFace;
 globalThis.FontFace = class extends Face { constructor(n, src, d) { const m = /^url\\((.*)\\)$/.exec(src), f = m && find(m[1]); super(n, f ? bytes(f).buffer : src, d); } };
 globalThis.__modules = { ${modules.map((m) => `${JSON.stringify(m)}: () => import(${JSON.stringify(m)})`).join(', ')} };

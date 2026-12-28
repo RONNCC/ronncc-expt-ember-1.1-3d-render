@@ -17,14 +17,14 @@ export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, 
 
   const start = $('start'), sign = $('sign'), help = $('help');
   let started = auto, area = '', shown = 0;
-  const begin = () => { if (started) return; started = fly.started = true; start?.classList.add('gone'); help?.classList.add('show'); setTimeout(() => help?.classList.remove('show'), 9000); };
+  const begin = () => { if (started) return; started = true; fly.start(); start?.classList.add('gone'); help?.classList.add('show'); setTimeout(() => help?.classList.remove('show'), 9000); };
   if (auto) start?.classList.add('gone');
   start?.addEventListener('click', () => { begin(); renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); });
   addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key.length === 1 || e.key.startsWith('Arrow')) begin(); if (e.key === 'h' || e.key === 'H') help?.classList.toggle('show'); });
   const tell = (name) => { if (!sign || !name) return; sign.textContent = name; sign.classList.add('show'); shown = performance.now(); };
   walk.onJump = (p) => { area = p.name; tell(p.name); };
   const fly = installFly({ THREE, scene, camera, renderer, walk, reader, params, tell, begin: (lock) => { begin(); if (lock) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } }); // looking round from the air
-  fly.started = started; window.__fly = fly;
+  if (started) fly.start(); window.__fly = fly;
   start?.classList.remove('loading');
 
   let last = performance.now(), slow = 0, fast = 0, avg = 16, hidden = false;

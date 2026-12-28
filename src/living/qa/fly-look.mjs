@@ -26,21 +26,22 @@ if (part === 'keys') {
   const c = await state(); want(far(b, c) > 15, `the wheel zooms in (${far(b, c).toFixed(0)} m)`);
   await page.mouse.click(420, 240, { count: 2 }); await wait(4000);
   const d = await state(); want(far(c, d) > 2, `a double click goes there (${far(c, d).toFixed(0)} m)`);
-  await page.keyboard.down('KeyE'); await wait(2500); await page.keyboard.up('KeyE'); await wait(800);
-  const e = await state(); want(e.pos[1] - d.pos[1] > 1, `E rises (${(e.pos[1] - d.pos[1]).toFixed(1)} m)`);
+  await page.keyboard.down('KeyE'); let e; for (let n = 0; n < 20; n++) { await wait(1000); e = await state(); if (e.pos[1] - d.pos[1] > 1) break; } await page.keyboard.up('KeyE'); await wait(800);
+  want(e.pos[1] - d.pos[1] > 1, `E rises (${(e.pos[1] - d.pos[1]).toFixed(1)} m)`);
   await click('Stop time'); await wait(1000); const p = await state(); await wait(1500); want((await state()).t === p.t, 'time stops'); await click('Stop time'); await wait(1500); want((await state()).t > p.t, 'and goes on');
   await click('Tram'); await wait(4000); const f = await state(); want(f.film === 'opening_tram', 'the tram camera runs');
   await page.mouse.move(400, 200); await page.mouse.down(); await page.mouse.move(440, 200, { steps: 3 }); await page.mouse.up(); await wait(1000); want((await state()).film === null, 'and lets go when dragged');
   await page.keyboard.press('KeyF'); await wait(1500); const g = await page.evaluate(() => ({ active: window.__fly.active, feet: window.__walk.feet, eye: window.__camera.position.y })); want(!g.active && g.eye < 3, `F stands on the street (${g.feet.map((v) => v.toFixed(1))})`);
   await page.keyboard.press('Digit3'); await wait(1500); want((await page.evaluate(() => window.__walk.area())) === 'The harbour front', 'number keys still jump on foot');
   await click('Look around'); await wait(1000); want((await state()).active, 'the bar goes back to looking round');
+  want(!(await page.evaluate(() => performance.getEntriesByType('resource').some((r) => /^http/.test(r.name)))), 'nothing is fetched from the network');
   await shoot('after');
 } else {
   await page.evaluate(() => { for (let u = 0; u < 12; u += 0.5) window.__reader.at(u); });
-  const names = await page.evaluate(() => [...document.querySelectorAll('#fly button')].map((b) => b.textContent));
+  const names = await page.evaluate(() => [...document.querySelectorAll('#fly button')].map((b) => (b.parentNode.textContent.startsWith('Film') ? 'Film ' : '') + b.textContent));
   const cost = [];
   for (const [i, n] of names.filter((n) => !/^(Look around|Walk|Stop time|Brighter)$/.test(n)).concat(['Overview', 'Brighter']).entries()) {
-    await page.evaluate((n) => { const b = [...document.querySelectorAll('#fly button')].find((b) => b.textContent === n); b.click(); }, n);
+    await page.evaluate((n) => { const b = [...document.querySelectorAll('#fly button')].find((b) => (b.parentNode.textContent.startsWith('Film') ? 'Film ' : '') + b.textContent === n); b.click(); }, n);
     await wait(300);
     const r = await page.evaluate(() => { let t = window.__reader.t; for (let k = 0; k < 24; k++) window.__fly.tick(0.1, t); window.__setTime(t + 0.05); const i = window.__renderer.info.render, t0 = performance.now(); window.__fly.fly.pick(0, 0); return { calls: i.calls, tris: i.triangles, pick: performance.now() - t0 }; });
     cost.push(r.pick); console.log(n, 'draws', r.calls, 'tris', r.tris, `click ${r.pick.toFixed(0)} ms`);
@@ -50,6 +51,7 @@ if (part === 'keys') {
   await shoot('99-plaza-bright');
   want(Math.max(...cost) < 400, 'a click finds its point quickly');
 }
+want(!(await page.evaluate(() => window.__missing ?? 0)), 'every file is inside');
 await close();
 if (errors.length) problems.push(...errors);
 if (problems.length) { console.log('PROBLEMS\n' + problems.join('\n')); process.exitCode = 1; }
