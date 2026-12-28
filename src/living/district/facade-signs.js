@@ -72,7 +72,7 @@ function drawLit(BOARDS, rngOf) {
       });
     });
     HANG.forEach(([text, col, mid, rim], i) => cell(LIT.blade(i), 160, 640, (w, h) => {
-      const english = () => (ENGLISH[i] ?? '').split('|').forEach((s, k, a) => { c.save(); c.font = '700 25px Georgia,serif'; c.fillStyle = mid ? '#ffeeda' : col; if (mid) { c.shadowColor = col; c.shadowBlur = 7; } c.fillText(s, w / 2, 582 + (k - (a.length - 1) / 2) * 27, w - (BULBS.has(i) ? 48 : 34)); c.restore(); });
+      const english = () => (ENGLISH[i] ?? '').split('|').forEach((s, k, a) => { c.save(); c.font = '700 25px Georgia,serif'; c.fillStyle = mid ? '#ffeeda' : '#eafff4'; if (mid) { c.shadowColor = col; c.shadowBlur = 7; } c.fillText(s, w / 2, 582 + (k - (a.length - 1) / 2) * 27, w - (BULBS.has(i) ? 48 : 34)); c.restore(); });
       const step = hangStep(i) / text.length, px = Math.min(w * 0.76, step * 0.86);
       if (mid) { // sheet metal under the tubes: strongest round the letters, dark at the rim and between the tins
         c.fillStyle = rim; c.fillRect(0, 0, w, h);
@@ -81,7 +81,7 @@ function drawLit(BOARDS, rngOf) {
         [...text].forEach((ch, k) => { const y = 20 + step * (k + 0.5); c.save(); c.font = `700 ${px}px ${CJK}`; c.fillStyle = c.strokeStyle = c.shadowColor = col; c.globalAlpha = 0.2; c.fillText(ch, w / 2, y); for (const [b, a] of [[px * 0.2, 0.3], [px * 0.07, 0.5]]) { c.shadowBlur = b; c.globalAlpha = a; c.lineWidth = px * 0.03; c.strokeText(ch, w / 2, y); } c.shadowBlur = 0; c.globalAlpha = 0.7; c.lineWidth = px * 0.016; c.strokeStyle = '#ffe2c6'; c.strokeText(ch, w / 2, y); c.restore(); }); english(); // the white gas, for eyes too far off to see the tube
         for (let k = 1; k < 4; k++) { c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(0, (h * k) / 4, w, 2); } drips(w, h, 26, 0.3, '20,6,4');
       } else { // light box
-        c.fillStyle = rim; c.fillRect(0, 0, w, h); c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = col; c.font = `700 ${px}px ${CJK}`; [...text].forEach((ch, k) => c.fillText(ch, w / 2, 20 + step * (k + 0.5))); english();
+        c.fillStyle = rim; c.fillRect(0, 0, w, h); c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = col; if (ENGLISH[i]) c.fillRect(8, 550, w - 16, h - 558); c.font = `700 ${px}px ${CJK}`; [...text].forEach((ch, k) => c.fillText(ch, w / 2, 20 + step * (k + 0.5))); english();
         c.globalCompositeOperation = 'multiply'; c.fillStyle = grad(0, 0, w, 0, [[0, '#9a9a98'], [0.25, '#fff'], [0.75, '#fff'], [1, '#9a9a98']]); c.fillRect(0, 0, w, h); for (let k = 0; k <= 4; k++) { const y = (h * k) / 4; c.fillStyle = grad(0, y - 34, 0, y + 34, [[0, '#fff'], [0.5, '#b4b2aa'], [1, '#fff']]); c.fillRect(0, y - 34, w, 68); }
         c.globalCompositeOperation = 'source-over'; drips(w, h, 22, 0.24);
       }
