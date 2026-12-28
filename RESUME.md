@@ -193,12 +193,12 @@ walkers' one and is switched on for the tram camera (`tram-walk.js`, `userData.f
 ## Full film (after real gains)
 
 `.github/workflows/film.yml` renders the film through the four opening cameras at 1920x960, or only one shot, joins the
-frames and adds the sound of `tools/sound/sound.py`. Push the commit to a `film/**` branch:
+frames and adds the sound of `tools/sound/sound.py`. It needs no branch of its own:
 
 ```sh
-git push origin HEAD:refs/heads/film/film-<note>    # all of it, frames 0-599
-git push origin HEAD:refs/heads/film/tram-<note>    # one shot: harbour, crossing, map or tram; film/tram@590-592 for a few frames
-tools/ci/fetch.sh --film film/tram-<note>           # exit 3 = still going
+id=$(tools/ci/film.sh film)             # all of it, frames 0-599, from main; or one shot: harbour, crossing, map or tram
+tools/ci/film.sh tram@590-592 climb/x   # a few frames, from another branch
+tools/ci/fetch.sh --film $id            # exit 3 = still going
 ```
 
 It writes `opening20_<shot>_generated.mp4` and `opening20_<shot>_original-top_generated-bottom.mp4`, both labelled. Size and
