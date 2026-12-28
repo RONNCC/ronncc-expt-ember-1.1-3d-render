@@ -5,6 +5,7 @@
 // over render over brick, broken where noise says so, runs under everything that drips (K.stain), damp and moss at the foot.
 // The baked lamplight carries its direction (`litDir`), so lamps graze over the relief and shine in the wet without Light objects.
 import { texSize } from '../quality.js';
+import { signFont } from './walking.js';
 const HEADLESS = typeof document === 'undefined', FULL = 1024, N = texSize(FULL), W1 = N - 1, PX = N / FULL; // PX: lengths in texels are given for the full size
 
 function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -216,6 +217,6 @@ export function billsTexture(THREE) {
     for (let i = 0; i < 4; i++) { const r = rng32(800 + i); cell(8 + i, 256, 256, r, 118, () => { x.save(); x.translate(-20 * i, -70 - 30 * i); x.scale(1.25, 1.25); DRAW[(i * 3 + 2) % 8](x, 256, 384, text(256, 384)); x.restore(); x.fillStyle = `rgba(${[150, 128, 160, 140][i]},${[136, 118, 148, 122][i]},104,0.62)`; x.fillRect(0, 0, 256, 256); }); }
     tex.needsUpdate = true;
   };
-  all(); if (typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); all(); }, () => {});
+  all(); if (!signFont.in && typeof FontFace !== 'undefined') new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); all(); }, () => {});
   return tex;
 }

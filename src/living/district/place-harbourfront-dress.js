@@ -11,14 +11,14 @@ export const PEELED = `
     float drop = min(abs(vWp.y - 7.5), abs(vWp.y - 4.35)), led = (1.0 - smoothstep(0.0, 1.5, min(max(7.55 - vWp.y, 0.0) + step(7.6, vWp.y) * 9.0, max(4.35 - vWp.y, 0.0) + step(4.4, vWp.y) * 9.0))) * smoothstep(0.35, 0.75, vn(vec2(q.x * 3.7, 2.0)) * 0.7 + vn(vec2(q.x * 11.0, 5.0)) * 0.3) * side;
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.36, 0.28), led * 0.8); }`;
 
-export function dressQuay({ B, M, rnd, C, SW, box, post, pane, lamp, shine, halo, pool, bulb, block, sag, bollard, coil, basket, crate, crates, sack, bench, wheel, suitcase, bundle, slab, stool }) {
+export function dressQuay({ sacks, lampPost, B, M, rnd, C, SW, box, post, pane, lamp, shine, halo, pool, bulb, block, sag, bollard, coil, basket, crate, crates, sack, bench, wheel, suitcase, bundle, slab, stool }) {
   const bar = B.bar, G = SW + 0.018, flat = (mat, col, x, z, w, d, y = G + 0.01, ry = 0) => B.add('plane', mat, col, x, y, z, w, d, 1, ry, -Math.PI / 2);
 
   // ---------- the ground: bands of setts divide the slab into bays, a slotted drain, ironwork, leaves ----------
   for (const x of [-10, 6, 22, 38, 54, 70]) slab(M.setts, 0x767d7e, x - 0.24, x + 0.24, -33.2, -20.4, G);
   slab(M.setts, 0x767d7e, -40, 80, -22.95, -22.6, G - 0.001);
   const iron = (fn) => (...a) => B.coated(COAT.plaster, () => fn(...a)); // rough: a smooth dark plate mirrored one neon sign and nothing else
-  iron(() => { const z = -31.0, G = SW + 0.028; for (let x = -20; x < 80; x += 4) { flat(M.matte, 0x3a4143, x + 2, z, 3.96, 0.2, G + 0.001); for (let k = 0; k < 16; k++) flat(M.matte, 0x040606, x + 0.25 + k * 0.242, z, 0.07, 0.14, G + 0.004); } })();
+  iron(() => { const z = -31.0, G = SW + 0.028; for (let x = -20; x < 80; x += 4) { flat(M.matte, 0x3a4143, x + 2, z, 3.96, 0.2, G + 0.001); for (let k = 0; k < 16; k++) flat(M.matte, 0x1b2022, x + 0.25 + k * 0.242, z, 0.06, 0.14, G + 0.004); } })();
   const cover = iron((x, z, r = 0.36) => { const G = SW + 0.03; B.add('disc', M.matte, 0x101415, x, G + 0.001, z, r * 2.16, r * 2.16, 1, 0, -Math.PI / 2); B.add('disc', M.matte, 0x353b3c, x, G + 0.004, z, r * 2, r * 2, 1, 0, -Math.PI / 2);
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j < 7) flat(M.matte, 0x2b3132, x + i * r * 0.36, z + j * r * 0.36, r * 0.2, r * 0.2, G + 0.007, (i + j) % 2 ? 0.78 : 0); for (const s of [-1, 1]) flat(M.matte, 0x030404, x + s * r * 0.8, z, 0.05, 0.03, G + 0.008); });
   for (const [x, z] of [[33.4, -27.6], [16.2, -27.1], [-4.8, -27.6], [-19.6, -26.8], [44.4, -25.2], [60.2, -24.6], [73.6, -26.0]]) cover(x, z);
@@ -76,9 +76,17 @@ export function dressQuay({ B, M, rnd, C, SW, box, post, pane, lamp, shine, halo
 
   // ---------- bollards with mooring rope along the edge ----------
   for (const x of [3.9, 16.6, 39.4, 64.4]) bollard(x, -33.1);
-  const hitch = (x) => { for (let k = 0; k < 4; k++) B.add('ringS', M.matte, C.rope, x, SW + 0.3 + k * 0.05, -33.1, 0.27 - (k % 2) * 0.01, 0.27, 0.9, 0, Math.PI / 2 + 0.05 * (k - 1.5)); };
+  const hitch = (x) => B.skin(M.matte, C.rope, 14, 2, (u, w) => { const a = -u * 2 * Math.PI, r = 0.136 - 0.012 * Math.abs(w - 0.5); return [x + Math.cos(a) * r, SW + 0.27 + 0.18 * w + 0.018 * Math.sin(a + x), -33.1 + Math.sin(a) * r]; }, { coat: 16, su: 0.85, sv: 0.18 }); // five turns of the line
   for (const x of [-0.6, 3.9, 9.4, 16.6, 24.8, 39.4, 43, 51, 60, 64.4, 74]) hitch(x);
   for (const [a, b] of [[3.9, 2.9], [16.6, 17.8], [39.4, 38.2], [64.4, 65.6]]) { sag(M.matte, C.rope, [a, SW + 0.36, -33.0], [b, SW + 0.02, -32.9], 0.08, 0.016, 5); coil(b, SW, -32.75, 0.3, 4); }
+
+  // ---------- the long pier where the ferry berths: boards underfoot, painted rails, a lamp every sixteen metres, things waiting ----------
+  { const X0 = -39, X1 = -31, Z0 = -129; for (const [a, b] of [[-46, -34], [-64, -46], [-86, -64], [-108, -86], [Z0, -108]]) slab(M.plank, 0x7d6d58, X0 + 0.16, X1 - 0.16, a, b, SW + 0.014);
+    B.coated(20, () => { for (const x of [X0 + 0.1, X1 - 0.1]) { box(M.matte, 0x5a4a38, x, SW + 0.05, (Z0 - 34) / 2, 0.2, 0.12, -34 - Z0); box(M.metal, 0x7f9086, x, SW + 1.05, (Z0 - 47) / 2, 0.1, 0.1, -47 - Z0); box(M.metal, 0x7f9086, x, SW + 0.58, (Z0 - 47) / 2, 0.05, 0.05, -47 - Z0); for (let z = Z0 + 0.1; z < -47; z += 2.6) bar(M.metal, 0x7f9086, [x, SW, z], [x, SW + 1.02, z], 0.035); } });
+    for (let z = -54; z > -128; z -= 16) { lampPost(z % 32 ? -38.5 : -31.5, z, 3.2); shine(-35, 3.1, z, 3.0, 11, 0xffc78c, 0); pool(-35, z, 3.4, 4, 0.3); }
+    bench(-31.6, -62.5, -Math.PI / 2, SW, 2.2); bench(-31.6, -94.5, -Math.PI / 2, SW, 2.2); bench(-38.4, -78.5, Math.PI / 2, SW, 2.2); for (const z of [-74, -102, -122]) { bollard(-38.4, z); coil(-37.9, SW, z - 0.7, 0.34, 3); }
+    sacks(-38.2, -90, Math.PI / 2); crates(-31.9, -78.4, Math.PI / 2, SW, [2, 1]);
+    lampPost(-22.7, -82.6, 2.9); shine(-26, 3, -86, 1.5, 8, 0xffc78c, 0); } // and one for the open head of the landing stage
 
   // ---------- rickshaw rank in the forecourt ----------
   const rickshaw = (x, z, ry, hood) => B.at(x, SW, z, ry, () => { // shafts toward +x, resting on the ground

@@ -2,8 +2,10 @@
 // focus and the rest a little soft, cool shadows against warm lights, darker corners, a hint of grain. Eleven small full-screen
 // triangles, all but the last at half size or less. Only walk.html uses it; the shots and the film never load it.
 //
-// The world is drawn into a texture exactly as it would be on the screen (same tone curve, same display values, four samples a
-// point), so that switching the lens on or off compiles nothing anew and the picture without it stays a finished one.
+// The world is drawn into a texture exactly as it would be on the screen (same tone curve, same display values; four samples a
+// point, or one and its edges smoothed by a small pass: LIVE.samples), so that switching the lens on or off compiles nothing anew and the picture without it stays a finished one.
+
+import { LIVE } from './quality.js';
 
 // ------------------------------------------------------------------------------------------------ the walk's tone curve
 // three's filmic curve bends each colour channel alone, so every strong amber or red ends up cream white. This one keeps that curve
@@ -101,7 +103,8 @@ export const PASSES = {
       vec3 b = texture2D( tBloom, vUv ).rgb * uBloom;
       c = sqrt( c * c + b * ( 1.0 - c * c ) );
       float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-      c = mix( c * vec3( 0.86, 1.01, 1.07 ) + vec3( 0.0, 0.004, 0.007 ), c * vec3( 1.03, 1.0, 0.955 ), smoothstep( 0.06, 0.55, l ) ); // cool shadows, warm lights
+      float warm = smoothstep( 0.02, 0.4, ( c.r - c.b ) / max( c.r, 0.05 ) ); // the skirt of an amber glow is dim but not in shadow: cooled, it went green
+      c = mix( c * mix( vec3( 0.91, 1.005, 1.04 ), vec3( 1.0, 0.985, 0.95 ), warm ) + vec3( 0.0, 0.003, 0.006 ), c * vec3( 1.03, 1.0, 0.955 ), smoothstep( 0.06, 0.55, l ) ); // cool shadows, warm lights
       vec2 q = ( vUv - 0.5 ) * vec2( min( uSize.x / uSize.y, 1.5 ), 1.0 );
       c *= 1.0 - 0.22 * smoothstep( 0.18, 1.0, dot( q, q ) );
       c += ( grain( gl_FragCoord.xy + fract( uTime * 7.13 ) * 311.0 ) - 0.5 ) * 0.022 * ( 1.0 - 0.6 * l );
@@ -133,13 +136,14 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
   if (typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return null;
   if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) return null;
   const target = (o = {}) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, ...o });
-  const world = target({ type: THREE.UnsignedByteType, depthBuffer: true, samples: Math.min(4, renderer.capabilities.maxSamples) });
+  const world = target({ type: THREE.UnsignedByteType, depthBuffer: true, samples: Math.min(LIVE.samples, renderer.capabilities.maxSamples) });
   // three applies the tone curve and the screen's colour values only when drawing to the screen or to a headset's texture; this flag
   // asks for the same here. The format is given by name, so the values are stored as they are.
   world.isXRRenderTarget = true; world.texture.colorSpace = renderer.outputColorSpace; world.texture.internalFormat = 'RGBA8';
   world.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
   const flat = target({ type: THREE.UnsignedByteType, depthBuffer: true }); // the world for smooth()
   flat.isXRRenderTarget = true; flat.texture.colorSpace = renderer.outputColorSpace; flat.texture.internalFormat = 'RGBA8';
+  const clean = target({ type: THREE.UnsignedByteType }); // the world with its edges smoothed, when it was drawn with fewer than four samples
   const half = target({ type: THREE.UnsignedByteType }), soft = target({ type: THREE.UnsignedByteType });
   const focus = target({ minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const chain = [4, 8, 16, 32].map((k) => ({ k, a: target(), b: k < 32 ? target() : null }));
@@ -164,6 +168,8 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
   const px = (r) => step.set(1 / r.width, 1 / r.height);
   let last = 0, tried = false;
   const fit = () => {
+    const n = Math.min(LIVE.samples, renderer.capabilities.maxSamples); if (world.samples !== n) { world.dispose(); world.samples = n; }
+    if (n >= 4) { if (clean.width > 1) clean.setSize(1, 1); } else if (clean.width !== renderer.getDrawingBufferSize(size).x || clean.height !== size.y) clean.setSize(size.x, size.y);
     renderer.getDrawingBufferSize(size); if (world.width === size.x && world.height === size.y) return;
     const by = (k) => [Math.max(1, Math.round(size.x / k)), Math.max(1, Math.round(size.y / k))];
     world.setSize(size.x, size.y); half.setSize(...by(2)); soft.setSize(...by(2)); for (const c of chain) { c.a.setSize(...by(c.k)); c.b?.setSize(...by(c.k)); }
@@ -192,13 +198,14 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
         camera.getWorldDirection(dir); // a jump to another place, or a cut to another view, is in focus at once
         mats.focus.uniforms.uEase.value = at.distanceTo(camera.position) > 2.5 || dir.dot(was) < 0.6 ? 1 : 1 - Math.exp(-FOCUS.ease * dt);
         at.copy(camera.position); was.copy(dir);
+        let seen = world.texture; if (world.samples < 4) { pass('edges', clean, { tScene: world.texture }, px(world)); seen = clean.texture; }
         pass('focus', focus, { tDepth: world.depthTexture });
-        pass('half', half, { tScene: world.texture, tDepth: world.depthTexture, tFocus: focus.texture }, px(world));
+        pass('half', half, { tScene: seen, tDepth: world.depthTexture, tFocus: focus.texture }, px(world));
         pass('soft', soft, { tHalf: half.texture }, step.set(FOCUS.most * size.y / size.x, FOCUS.most));
         pass('bright', chain[0].a, { tFrom: half.texture }, px(half));
         for (let i = 1; i < chain.length; i++) pass('down', chain[i].a, { tFrom: chain[i - 1].a.texture }, px(chain[i - 1].a));
         for (let i = chain.length - 2; i >= 0; i--) { const from = chain[i + 1].b ?? chain[i + 1].a; pass('up', chain[i].b, { tFrom: from.texture, tOwn: chain[i].a.texture }, px(from)); }
-        pass('last', null, { tScene: world.texture, tSoft: soft.texture, tBloom: chain[0].b.texture });
+        pass('last', null, { tScene: seen, tSoft: soft.texture, tBloom: chain[0].b.texture });
         info.calls = calls + lens.passes; info.triangles = triangles + lens.passes;
         if (!tried) { // the first time: did the card take it all?
           tried = true;
