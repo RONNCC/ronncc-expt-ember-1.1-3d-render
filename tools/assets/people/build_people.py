@@ -793,7 +793,7 @@ class Person:
         T = G.tris(F)
         if G.normals(V, T)[:, 2].mean() < 0:
             T = T[:, ::-1]
-        self.add(V, T, np.array(C) * 0.72 + np.array(self.tone) * 0.28, "hair", 0, "head", far=0, uv1=np.array(U), N=np.array(N))
+        self.add(V, T, np.array(C) * (0.72 if FINE <= 1 else 0.52) + np.array(self.tone) * (0.28 if FINE <= 1 else 0.48), "hair", 0, "head", far=0, uv1=np.array(U), N=np.array(N))
 
     def hairdo(self, style, col, seed=2, near=430, **k):
         """One haircut (several per look are allowed: groups h0, h1, ...); the first one also makes the far figure's hair."""

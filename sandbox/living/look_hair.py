@@ -362,7 +362,7 @@ def material(people, wet, scalp=False):
             crown.inputs[i + 1].default_value = v
         crown = crown.outputs[0]
         k = math_("MULTIPLY", k, crown)
-    body = vec("SCALE", attr("tone").outputs["Vector"], math_("MULTIPLY", k, 2.6))
+    body = vec("SCALE", attr("tone").outputs["Vector"], math_("MULTIPLY", k, 3.2 if scalp else 2.6))
     # the glancing half of the same sky light (Kajiya and Kay): a cool band where the strand lies across the half vector
     geo = N("ShaderNodeNewGeometry")
     sheen = None
@@ -376,7 +376,7 @@ def material(people, wet, scalp=False):
     sheen = math_("MULTIPLY", sheen, math_("MULTIPLY_ADD", lock, 1.3, 0.35))
     if crown:
         sheen = math_("MULTIPLY", sheen, crown)
-    link(vec("ADD", body, vec("SCALE", (0.66, 0.92, 1.12), sheen)), g.inputs["Base Color"])
+    link(vec("ADD", body, vec("SCALE", (1.02, 0.86, 0.74) if scalp else (0.66, 0.92, 1.12), sheen)), g.inputs["Base Color"])
     if "Metallic" in g.inputs:
         g.inputs["Metallic"].default_value = 0
     add = N("ShaderNodeAddShader")
