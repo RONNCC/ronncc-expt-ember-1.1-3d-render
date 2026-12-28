@@ -5,14 +5,15 @@ import { groundAt } from './rain-cover.js';
 import { lampSites } from '../district/streetlights.js';
 
 export const RAIN = {
-  cell: 0.25, slots: 2,         // m; one big drop (slot 0, leaves a ring) and one small one per cell and period
-  period: 0.6,                  // s between impacts of a slot: about 50 a second per m2 in full rain
+  cell: 0.25, slots: 3,         // m; one big drop (slot 0, leaves a ring) and two small ones per cell and period
+  period: 0.6,                  // s between impacts of a slot: about 80 a second per m2 in full rain
   ringLife: 0.42, ringR: 0.075, // s, m: a big drop's ring grows like sqrt(age) to this radius
   crownLife: 0.1, dropV: 0.95,  // s, m/s: a big drop throws droplets about 4 cm up
+  beads: 260, beadLife: 5, beadFar: 14, // per umbrella; s from first drop to run-off; m
   near: 8, far: 20, end: 60,    // m: single droplets, then one soft tuft a drop, then one a 1 m patch
   shutter: 1 / 60,
 };
-const G = 9.81, MAX_QUADS = 12000, MAX_RINGS = 1500, RING_FAR = 14, LAMPS = 12;
+const G = 9.81, MAX_QUADS = 16000, MAX_RINGS = 1500, RING_FAR = 14, LAMPS = 12;
 
 // Two 32-bit words per impact. rain_splash.py has the same functions: keep them equal.
 const mix = (h) => { h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ (h >>> 15)) >>> 0; };
@@ -115,7 +116,7 @@ export function lightAt(g, x, z, out) {
 // c: {p, r, u, f: camera position and axes; tx, ty: tan of the half angles; px: size of a pixel at 1 m}
 // lit(x, z, out): irradiance there; open(x, z): false under an umbrella or a car. Shape 0 = soft blob, 1..2 = crown
 // from the side .. from above.
-export function buildSplashes(B, c, t, rain, cover, lit, open) {
+export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) {
   const { cell, slots, near, far, end, ringLife, ringR, crownLife, dropV, shutter } = RAIN;
   const e = [0, 0, 0], q = [];
   B.n = B.rings = 0;
@@ -149,20 +150,22 @@ export function buildSplashes(B, c, t, rain, cover, lit, open) {
       const [x, z, age, s, seed] = q;
       if (k === 0 && age < ringLife && d < RING_FAR && B.rings < MAX_RINGS
         && s * ringR * Math.sqrt(age / ringLife) * (c.p[1] - g) > 0.7 * d * d * c.px && open(x, z)) { // not once it is flatter than a pixel or so
-        B.ring.set([x, g + 0.008, z, s * ringR * Math.sqrt(age / ringLife), (1 - age / ringLife) ** 1.5 * Math.min(1, s)], B.rings++ * 5);
+        B.ring.set([x, g + 0.008, z, s * ringR * Math.sqrt(age / ringLife), (1 - age / ringLife) ** 1.5 * Math.min(1, s), ...lit(x, z, e)], B.rings++ * 8);
       }
       if (age > 0.25 || !open(x, z)) continue;
       lit(x, z, e);
       const h = 0.03 * s, w = 0.022 * s;
       if (d > near) { // the whole splash as one tuft
         const f = 1 - age / (1.6 * crownLife);
-        if (f > 0) blob(x, g + h * 0.7, z, w * (1.3 - 0.4 * f), h * side + w * down, d, 1.5 * f);
+        if (f > 0) blob(x, g + h * 0.7, z, w * (3.2 - 1.6 * f), 1.4 * h * side + 1.6 * w * down, d, 0.55 * f);
         continue;
       }
+      const m = 1 - age / 0.25; // fine mist thrown up round the crown
+      blob(x, g + h * 0.8, z, 0.05 * s * (1.4 - m), 0.045 * s * (1.4 - m) * side + 0.05 * s * (1.4 - m) * down, d, 0.12 * m);
       const f = 1 - age / crownLife;
       if (f > 0) {
         const H = h * Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * (1 - f))), W = w * (0.45 + 0.75 * Math.sqrt(1 - f));
-        blob(x, g + H * 0.5, z, W, 0.5 * H * side + W * down, d, 1.3 * f, 1 + down);
+        blob(x, g + H * 0.5, z, W, 0.5 * H * side + W * down, d, (1.2 - 0.7 * down) * f, 1 + down);
       }
       for (let n = 0; n < (k === 0 ? 5 : 3); n++) { // droplets on their arcs, streaked by the shutter
         const a = 6.2832 * (seed * 7 + n / (k === 0 ? 5 : 3)), rnd = (seed * (131 + 71 * n)) % 1, vr = s * (0.2 + 0.4 * rnd), vy0 = dropV * Math.sqrt(s) * (0.75 + 0.45 * ((rnd * 7) % 1));
@@ -173,7 +176,7 @@ export function buildSplashes(B, c, t, rain, cover, lit, open) {
         let nx = vy * Z - vz * Y, ny = vz * X - vx * Z, nz = vx * Y - vy * X; // across the streak, facing the camera
         const nl = W / (Math.hypot(nx, ny, nz) + 1e-9); nx *= nl; ny *= nl; nz *= nl;
         const l = L / sp;
-        quad(px, g + y, pz, vx * l, vy * l, vz * l, nx, ny, nz, 5 * wd / W * Math.min(1, 0.004 / L), 0);
+        quad(px, g + y, pz, vx * l, vy * l, vz * l, nx, ny, nz, 11 * wd / W * Math.min(1, 0.004 / L), 0);
       }
     }
   });
@@ -183,11 +186,78 @@ export function buildSplashes(B, c, t, rain, cover, lit, open) {
     if (!open(x, z)) return;
     lit(x, z, e);
     const h = hashCell(i, j, 9, Math.floor(t / 0.1)) / 4294967296, fade = Math.min(1, (end - d) / 15);
-    blob(x + h - 0.5, g + 0.02, z, 0.6, 0.02 * side + 0.5 * down, d, 0.045 * rain * fade * (0.5 + h));
+    const H = 0.02 * side + 0.6 * down; // a thin layer: next to nothing when looked through from above
+    blob(x + h - 0.5, g + 0.02, z + ((h * 61) % 1) - 0.5, 0.7, H, d, 0.0024 / H * rain * fade * (0.5 + h));
   });
+  if (canopies) wetCanopies(canopies, c, t, rain, lit, e, blob, quad);
   return B;
 }
-export const splashBuffers = () => ({ n: 0, rings: 0, pos: new Float32Array(MAX_QUADS * 3), u: new Float32Array(MAX_QUADS * 3), v: new Float32Array(MAX_QUADS * 3), col: new Float32Array(MAX_QUADS * 4), ring: new Float32Array(MAX_RINGS * 5) });
+export const splashBuffers = () => ({ n: 0, rings: 0, pos: new Float32Array(MAX_QUADS * 3), u: new Float32Array(MAX_QUADS * 3), v: new Float32Array(MAX_QUADS * 3), col: new Float32Array(MAX_QUADS * 4), ring: new Float32Array(MAX_RINGS * 8) });
+
+// ---------- umbrellas: beads that sit, then run off; splashes on the cloth; drips from the rib tips ----------
+
+const TURN = 32, RINGS = 8; // polar table of the cloth: height at TURN angles x RINGS + 1 radii, and the rim
+// Read from the geometry (apex up the y axis), so it follows whatever shape pedestrians.js gives the canopy.
+export function canopyShape(geometry) {
+  const p = geometry.attributes.position, ix = geometry.index, n = ix ? ix.count : p.count, y = new Float32Array(TURN * (RINGS + 1)), rim = new Float32Array(TURN);
+  const at = (x, z) => {
+    let top = -Infinity;
+    for (let i = 0; i < n; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => (ix ? ix.getX(i + k) : i + k)), ax = p.getX(a), az = p.getZ(a), bx = p.getX(b) - ax, bz = p.getZ(b) - az, cx = p.getX(c) - ax, cz = p.getZ(c) - az;
+      const D = bx * cz - cx * bz, v = ((x - ax) * cz - cx * (z - az)) / D, w = (bx * (z - az) - (x - ax) * bz) / D;
+      if (Math.abs(D) > 1e-9 && v > -1e-3 && w > -1e-3 && v + w < 1.001) top = Math.max(top, p.getY(a) + v * (p.getY(b) - p.getY(a)) + w * (p.getY(c) - p.getY(a)));
+    }
+    return top;
+  };
+  for (let k = 0; k < TURN; k++) {
+    const s = Math.sin((k / TURN) * 2 * Math.PI), c = Math.cos((k / TURN) * 2 * Math.PI);
+    let R = 0; for (let r = 0.3; r < 0.8; r += 0.01) if (at(r * s, r * c) > -Infinity) R = r;
+    rim[k] = R;
+    for (let q = 0; q <= RINGS; q++) y[k * (RINGS + 1) + q] = at(Math.max(0.002, (R * q) / RINGS) * s, Math.max(0.002, (R * q) / RINGS) * c);
+  }
+  return { y, rim };
+}
+// Point of the cloth at angle a (turns) and radius f (0 apex .. 1 rim), local to the canopy.
+export function onCanopy({ y, rim }, a, f, out) {
+  const u = (((a % 1) + 1) % 1) * TURN, k = Math.floor(u) % TURN, m = (k + 1) % TURN, b = u - Math.floor(u), v = Math.min(f, 0.9999) * RINGS, q = Math.floor(v), w = v - q, W = RINGS + 1;
+  const r = f * (rim[k] * (1 - b) + rim[m] * b), h = (o) => y[o * W + q] * (1 - w) + y[o * W + q + 1] * w;
+  out[0] = r * Math.sin(a * 2 * Math.PI); out[1] = h(k) * (1 - b) + h(m) * b; out[2] = r * Math.cos(a * 2 * Math.PI);
+  return out;
+}
+const unit = (h) => h / 4294967296;
+function wetCanopies({ shape, matrices, count }, c, t, rain, lit, e, blob, quad) {
+  const { beads, beadLife, beadFar, period, shutter } = RAIN, p = [0, 0, 0], q = [];
+  for (let i = 0; i < count; i++) {
+    const m = matrices.subarray(i * 16, i * 16 + 16), x = m[12], y = m[13], z = m[14], dx = x - c.p[0], dy = y - c.p[1], dz = z - c.p[2], d = Math.hypot(dx, dy, dz);
+    if (m[5] < 0.1 || d > beadFar || dx * c.f[0] + dy * c.f[1] + dz * c.f[2] < -0.7) continue;
+    lit(x, z, e);
+    const world = (a, f, lift) => { onCanopy(shape, a, f, q); const Y = q[1] + lift; for (let k = 0; k < 3; k++) p[k] = m[k] * q[0] + m[4 + k] * Y + m[8 + k] * q[2] + m[12 + k]; };
+    const near = Math.min(1, Math.max(0, (beadFar - d) / (beadFar - 4)));
+    if (dy < 0.1) { // the cloth is only seen from above
+      for (let n = 0; n < beads * near * near; n++) {
+        const ph = t / beadLife + unit(hashCell(i, n, 20, 0)), g = Math.floor(ph), h = hashCell(i, n, 21, g), life = ph - g;
+        const run = Math.max(0, life - 0.85) / 0.15, f = Math.sqrt((h & 1023) / 1024), s = 0.0008 + 0.0014 * Math.min(1, life * 2) * ((h >>> 20) / 4096);
+        world(((h >>> 10) & 1023) / 1024, f + (1 - f) * run * run, 0.002);
+        const shine = unit(hashCell(i, n, 22, g)); // how well this bead happens to catch a light
+        blob(p[0], p[1], p[2], s, s * (1 + 5 * run), d, 1.5 + 14 * shine ** 4);
+      }
+      for (let n = 0; n < 45; n++) {
+        const ph = t / period + unit(hashCell(i, n, 23, 0)), g = Math.floor(ph), h = hashCell(i, n, 24, g), age = (ph - g) * period, k = 1 - age / 0.12;
+        if (k <= 0 || (h >>> 22) / 1024 >= rain) continue;
+        world((h & 2047) / 2048, Math.sqrt(((h >>> 11) & 2047) / 2048), 0.012);
+        blob(p[0], p[1], p[2], 0.02 * (1.5 - k), 0.018 * (1.5 - k), d, 0.2 * k);
+        blob(p[0], p[1] + 0.012, p[2], 0.002, 0.004, d, 9 * k);
+      }
+    }
+    for (let n = 0; n < 8; n++) { // the water leaves at the ribs
+      const T = 0.35 + 0.5 * unit(hashCell(i, n, 25, 0)), ph = t / T + unit(hashCell(i, n, 26, 0)), age = (ph - Math.floor(ph)) * T, v = G * age;
+      if (unit(hashCell(i, n, 27, Math.floor(ph))) > 0.4 + 0.6 * rain) continue;
+      world(n / 8, 1, 0);
+      const Y = p[1] - G / 2 * age * age, L = v * shutter / 2 + 0.002, W = Math.max(0.0016, 0.45 * d * c.px);
+      if (Y > 0.1) quad(p[0], Y, p[2], c.r[0] * W, 0, c.r[2] * W, 0, L, 0, 9 * 0.0016 / W * Math.min(1, 0.006 / L), 0);
+    }
+  }
+}
 
 // Low beams on the road ahead of a car; car: {x, z, dx, dz: heading, len, wid}
 export const BEAM = { e: [5, 4.2, 3], len: 0.5 };
@@ -206,8 +276,8 @@ void main() {
   float a = exp(-3.0 * dot(vP, vP)) - 0.05;
   if (vC.a > 0.5) { // crown: a flaring wall of water with bright rims; from above a small ring
     float h = vP.y * 0.5 + 0.5, x = abs(vP.x) / (0.45 + 0.5 * h), r = length(vP);
-    float s = (exp(-pow((x - 0.85) / 0.16, 2.0)) + 0.35 * step(x, 1.0)) * sqrt(max(0.0, 1.0 - h)) * step(h, 0.8 + 0.2 * cos(vP.x * 11.0)) + 0.8 * exp(-pow(h / 0.2, 2.0) - 4.0 * vP.x * vP.x);
-    a = mix(s, exp(-pow((r - 0.7) / 0.16, 2.0)) + 0.4 * exp(-8.0 * r * r), vC.a - 1.0);
+    float s = (exp(-pow((x - 0.8) / 0.2, 2.0)) * (0.35 + 0.65 * h) + 0.12 * exp(-x * x)) * smoothstep(1.0, 0.6, h + 0.18 * cos(vP.x * 9.0)) + 0.5 * exp(-pow(h / 0.25, 2.0) - 3.0 * vP.x * vP.x);
+    a = mix(s, exp(-pow((r - 0.65) / 0.2, 2.0)) + 0.4 * exp(-8.0 * r * r), vC.a - 1.0);
   }
   gl_FragColor = vec4(vC.rgb * max(a, 0.0), 1.0);
   #include <tonemapping_fragment>
@@ -215,20 +285,20 @@ void main() {
 }`;
 // A ring bends the mirror image of the lamps and of the sky; only the difference to calm water is drawn, so where nothing
 // bright is reflected there is nothing to see.
-const RING_VS = `attribute vec3 iPos; attribute vec2 iR; varying vec3 vW; varying vec2 vP; varying vec2 vR;
-void main() { vP = position.xy * (iR.x + 0.012); vR = iR; vW = iPos + vec3(vP.x, 0.0, vP.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
-const RING_FS = `varying vec3 vW; varying vec2 vP; varying vec2 vR; uniform vec4 uP[${LAMPS}]; uniform vec3 uE[${LAMPS}]; uniform vec3 uSky; uniform float uWet;
+const RING_VS = `attribute vec3 iPos; attribute vec2 iR; attribute vec3 iL; varying vec3 vL; varying vec3 vW; varying vec2 vP; varying vec2 vR;
+void main() { vP = position.xy * (iR.x + 0.012); vR = iR; vL = iL; vW = iPos + vec3(vP.x, 0.0, vP.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
+const RING_FS = `varying vec3 vW; varying vec3 vL; varying vec2 vP; varying vec2 vR; uniform vec4 uP[${LAMPS}]; uniform vec3 uE[${LAMPS}]; uniform vec3 uSky; uniform float uWet;
 vec3 water(vec3 n, vec3 v) {
   float f = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 r = reflect(-v, n), c = uSky * (0.5 + 1.5 * exp(-6.0 * max(r.y, 0.0)));
-  for (int i = 0; i < ${LAMPS}; i++) { vec3 l = uP[i].xyz - vW; float d = dot(l, l); c += uE[i] / d * 16.0 * pow(max(dot(r, l) / sqrt(d), 0.0), 100.0); }
+  for (int i = 0; i < ${LAMPS}; i++) { vec3 l = uP[i].xyz - vW; float d = dot(l, l); c += uE[i] / d * 10.0 * pow(max(dot(r, l) / sqrt(d), 0.0), 60.0); }
   return c * f;
 }
-float ridge(float r, float R) { float x = (r - R) / 0.0032; return -x * exp(-x * x); }
+vec2 ridge(float r, float R) { float x = (r - R) / 0.0032; return vec2(-x, 1.0) * exp(-x * x); } // slope, height
 void main() {
   float r = length(vP); vec2 d = vP / max(r, 1e-4);
-  float s = 0.9 * vR.y * (ridge(r, vR.x) + 0.6 * ridge(r, vR.x * 0.62));
+  vec2 h = vR.y * (ridge(r, vR.x) + 0.6 * ridge(r, vR.x * 0.62)); float s = 1.4 * h.x;
   vec3 v = normalize(cameraPosition - vW), k = water(normalize(vec3(-d.x * s, 1.0, -d.y * s)), v) - water(vec3(0.0, 1.0, 0.0), v);
-  gl_FragColor = vec4(max(k, 0.0) * uWet, 1.0);
+  gl_FragColor = vec4((max(k, 0.0) + vL * h.y * 0.2) * uWet, 1.0); // the crest also gathers the even light around it
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -248,11 +318,12 @@ export function createSplashes(THREE, district, cover) {
     return m;
   };
   const dyn = (arr, n) => new THREE.InstancedBufferAttribute(arr, n).setUsage(THREE.DynamicDrawUsage);
-  const ringBuf = new THREE.InstancedInterleavedBuffer(B.ring, 5).setUsage(THREE.DynamicDrawUsage);
+  const ringBuf = new THREE.InstancedInterleavedBuffer(B.ring, 8).setUsage(THREE.DynamicDrawUsage);
   const U = { uP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uE: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uSky: { value: new THREE.Vector3() }, uWet: { value: 0 } };
   const quads = mesh('splashes', QUAD_VS, QUAD_FS, {}, { iPos: dyn(B.pos, 3), iU: dyn(B.u, 3), iV: dyn(B.v, 3), iCol: dyn(B.col, 4) });
-  const rings = mesh('ripples', RING_VS, RING_FS, U, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3) });
-  const amb = [0, 0, 0], v = new THREE.Vector3(), camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
+  const rings = mesh('ripples', RING_VS, RING_FS, U, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3), iL: new THREE.InterleavedBufferAttribute(ringBuf, 3, 5) });
+  let canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
+  const amb = [0, 0, 0], camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
   return {
     group, quads, rings, buffers: B, light, ambient: amb,
     apply(stateMap, t, cam, rain, wet) {
@@ -276,7 +347,7 @@ export function createSplashes(THREE, district, cover) {
       const lit = (x, z, out) => {
         lightAt(light, x, z, out);
         for (const c of cars) beamAt(c, x, z, out);
-        for (let i = 0; i < 3; i++) out[i] = (out[i] + amb[i]) * 0.16; // share of the light a sheet of spray throws back
+        for (let i = 0; i < 3; i++) out[i] = (out[i] + amb[i]) * 0.22; // share of the light a sheet of spray throws back
         return out;
       };
       const open = (x, z) => {
@@ -284,10 +355,15 @@ export function createSplashes(THREE, district, cover) {
         for (const c of cars) { const X = x - c.x, Z = z - c.z; if (Math.abs(X * c.dx + Z * c.dz) < c.len / 2 && Math.abs(X * c.dz - Z * c.dx) < c.wid / 2) return false; }
         return true;
       };
-      buildSplashes(B, camAt, t, rain, cover, lit, open);
+      if (canopy === undefined || (canopy && !canopy.parent)) {
+        canopy = root.getObjectByName('ped_umbrella') ?? null;
+        cloth = canopy && { shape: canopyShape(canopy.geometry) };
+      }
+      if (cloth) { cloth.matrices = canopy.instanceMatrix.array; cloth.count = canopy.count; }
+      buildSplashes(B, camAt, t, rain, cover, lit, open, cloth);
       quads.geometry.instanceCount = B.n; rings.geometry.instanceCount = B.rings;
       for (const k of ['iPos', 'iU', 'iV', 'iCol']) { const a = quads.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, B.n * a.itemSize); a.needsUpdate = true; }
-      ringBuf.clearUpdateRanges(); ringBuf.addUpdateRange(0, B.rings * 5); ringBuf.needsUpdate = true;
+      ringBuf.clearUpdateRanges(); ringBuf.addUpdateRange(0, B.rings * 8); ringBuf.needsUpdate = true;
       // the lamps that matter most to the ground ahead
       const fx = camAt.p[0] + camAt.f[0] * 5, fz = camAt.p[2] + camAt.f[2] * 5;
       const w = ({ p, e }) => (e[0] + e[1] + e[2]) / ((p[0] - fx) ** 2 + p[1] ** 2 + (p[2] - fz) ** 2 + 1);
@@ -300,7 +376,7 @@ export function createSplashes(THREE, district, cover) {
     exported() {
       const max = Math.max(1e-6, ...[0, 1, 2].map((c) => light.rgb.reduce((m, x, i) => (i % 3 === c && x > m ? x : m), 0)));
       let s = ''; for (const x of light.rgb) s += String.fromCharCode(Math.round(Math.sqrt(x / max) * 255));
-      return { ...RAIN, ringFar: RING_FAR, beam: BEAM.e, light: { ...LIGHT, max, b64: btoa(s) }, ambient: amb };
+      return { ...RAIN, ringFar: RING_FAR, beam: BEAM.e, lamps: list.map(({ p, e }) => [...p, ...e].map((v) => +v.toFixed(2))), light: { ...LIGHT, max, b64: btoa(s) }, ambient: amb };
     },
   };
 }

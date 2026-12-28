@@ -100,8 +100,18 @@ def set_quads(ob, verts, colours):
     me.update(calc_edges=True)
 
 
+_dg = None
+
+
+def world(ob):
+    """World matrix of an object at the frame being drawn. ob.matrix_world itself can still be the previous frame's."""
+    return (ob.evaluated_get(_dg) if _dg else ob).matrix_world
+
+
 @persistent
-def _on_frame(scene, _depsgraph=None):
+def _on_frame(scene, depsgraph=None):
+    global _dg
+    _dg = depsgraph
     for u in _updates:
         u(scene.frame_current)
 
