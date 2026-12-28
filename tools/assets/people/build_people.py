@@ -322,6 +322,8 @@ class Person:
                 still = ss(0.055, 0.026, np.abs(V0[:, 1] - waist[0])) * (arm < 0.3)
             if band:
                 still = ss(hem * H + 0.040, hem * H + 0.012, V0[:, 1]) * (arm < 0.3)
+            if not band and not waist:  # a loose jacket caught on the seat of the trousers and piled up there: below the waist it hangs as before
+                still = 0.92 * ss(0.61 * H, 0.54 * H, V0[:, 1]) * (arm < 0.3)
             V = V + (V0 - V) * still[:, None]
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
@@ -422,6 +424,7 @@ class Person:
         V, T = G.compact(V, T)
         pin = ss(top * H - 0.030, top * H - 0.012, V[:, 1])
         V = self.hang(V, T, pin, slack, stiff, bend)
+        under_ = (self.tuck(V, T, under), T)  # what a jacket slides on: the smooth legs, or it catches on their folds and piles up
         if wear:
             V = self.crumple(V, T, B.near.take(V, B.W), pin, wear, stiff * 0.7, bend * 0.6, 0.004, crease=0.0065, seed=seed, parts=(0.3, 0.0, 1.0))
         V[:, 1] = np.maximum(V[:, 1], 0.012 + 0.004 * G.noise(V * 20, seed))
@@ -430,7 +433,7 @@ class Person:
             V = self.folds(V, G.normals(V, T), W, amp, seed, 0.4, 0, 1)
         V = self.tuck(V, T, under)
         V, T, lin = G.hem(V, T, 0.004, 0.02)
-        self.worn = self.worn + [(V, T)]
+        self.worn = self.worn + [under_]
         W = B.near.take(V, B.W)
         self.shell, self.shellW = G.bvh(V, T), (G.Near(V), W.copy())
         for s_ in "LR":  # the cuff hangs from the shin and only nudges with the foot
