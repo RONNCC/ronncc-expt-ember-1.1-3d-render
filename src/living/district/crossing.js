@@ -7,6 +7,7 @@
 import { buildChildMap } from './child-map.js';
 import { createGround } from './ground.js';
 import { facadeKit } from './facades.js';
+import { WALKING, QUAY_SHOPS } from './walking.js';
 
 const SW = 0.15;              // sidewalk / plaza top
 const CW = 0.02;              // crosswalk walk-surface height (the paint itself is flat, at PAINT_Y)
@@ -266,7 +267,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const kit = facadeKit(THREE, { seed });
   const HERO = [14, 34]; // the crossing: detail falls off with distance from it
   // On foot the tram street and the plaza are as close as the crossing: rooms, balconies and shops there too (the shots keep theirs).
-  const WALKED = globalThis.__walkPage === true;
+  const WALKED = WALKING;
   const walked = (tag, fx, fz, len) => { // N fronts on the main road stay as they are; past the gatehouses nobody walks
     if (!WALKED || fz < 41 || (tag === 'N' && fz === 42) || fx - len / 2 > 84 || fx + len / 2 < -44) return 0;
     const out = Math.max(fx - len / 2 - 44, 6 - fx - len / 2, 0);
@@ -288,8 +289,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       // neon-street.js builds its own frontage across this stretch of the tram street
       const neonFront = tag === 'S' && z1 === 52 && fx + len / 2 > -25 && fx - len / 2 < -9;
       const far = Math.max(fx - len / 2 - HERO[0], HERO[0] - fx - len / 2, 0) + Math.max(0, Math.abs(fz - HERO[1]) - 20) * 0.8;
-      const back = tag === 'N' && z0 < 0, detail = blank ? 1 : back ? 0 : neonFront ? 1 : far < (z0 >= 80 ? 8 : 15) ? 2 : far < 40 || (x0 === 74 && z0 < 0 && tag !== 'N') ? 1 : 0;
-      kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail: blank || neonFront || (tag === 'S' && z0 >= 80) ? detail : Math.max(detail, walked(tag, fx, fz, len)), region, calm: neonFront || (tag === 'S' && x0 === 3.6),
+      const back = tag === 'N' && z0 < 0, quay = WALKING && back && fx > -48 && fx < 88; // the harbour side of the north row: seen from close by only when walking
+      const plain = blank || neonFront || (tag === 'S' && z0 >= 80), base = blank ? 1 : quay ? (fx > -31 && fx < 36 ? 2 : 1) : back ? 0 : neonFront ? 1 : far < (z0 >= 80 ? 8 : 15) ? 2 : far < 40 || (x0 === 74 && z0 < 0 && tag !== 'N') ? 1 : 0;
+      kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops || (quay && QUAY_SHOPS.some(([a, b]) => fx > a && fx < b)) ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail: plain ? base : Math.max(base, walked(tag, fx, fz, len)), region: quay ? 'quay' : region, calm: neonFront || (tag === 'S' && x0 === 3.6),
         corner: side && shops ? [fronts.includes(nx > 0 ? 'S' : 'N') ? 3.3 : 0, fronts.includes(nx > 0 ? 'N' : 'S') ? 3.3 : 0] : null });
     }
     kit.roof(x0, x1, z0, z1, h, Math.abs(cx - HERO[0]) < 70 ? 1 : 0);

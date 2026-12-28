@@ -64,7 +64,7 @@ function stones(u, v, cells, s) { // nearest stone of a jittered grid: [dome 0..
   }
   return [Math.max(0, 1 - best * best * 2.2), tone];
 }
-const TILE = { road: 2.56, paving: 2.4, stone: 1.8, tactile: 0.6 }; // metres per texture
+const TILE = { road: 2.56, paving: 2.4, stone: 1.8, tactile: 0.6, setts: 1.6 }; // metres per texture
 const SURFACES = {
   road: (T) => surface(T, 1024, TILE.road, (u, v) => {
     const [d, tone] = stones(u, v, 256, 11), wear = fbm(u, v, 5, 31);
@@ -82,6 +82,11 @@ const SURFACES = {
     const n = fbm(u, v, 24, 41), s = hash(Math.floor(u * 512), Math.floor(v * 512), 43), pit = sstep(0.7, 0.8, fbm(u, v, 48, 44, 2));
     return [n * 0.002 - pit * 0.002, 0.62 + (s - 0.5) * 0.35 + (fbm(u, v, 4, 42) - 0.5) * 0.45 - pit * 0.2, 0.6 + (n - 0.5) * 0.3];
   }),
+  setts: (T) => surface(T, 512, TILE.setts, (u, v) => { // granite setts 20 x 13 cm in half bond, worn round
+    const row = Math.floor(v * 12), x = u * 8 + (row % 2) * 0.5, c = mod(Math.floor(x), 8), fx = x - Math.floor(x), fy = v * 12 - row, n = fbm(u, v, 24, 101);
+    const e = Math.min(Math.min(fx, 1 - fx) * 0.2, Math.min(fy, 1 - fy) * 0.133) - 0.005 - 0.006 * n, dome = sstep(0, 0.03, e), k = hash(c, row, 102);
+    return [dome * 0.016 + n * 0.002 + (k - 0.5) * 0.004, (0.42 + 0.34 * k + 0.3 * (n - 0.5)) * (0.22 + 0.78 * sstep(0, 0.012, e)), 0.66 - 0.2 * dome * k];
+  }),
   tactile: (T) => surface(T, 256, TILE.tactile, (u, v) => { // 30 cm tiles, 5 x 5 warning domes
     const fx = mod(u * 2, 1), fy = mod(v * 2, 1), e = Math.min(fx, 1 - fx, fy, 1 - fy) * 0.3;
     const d = Math.hypot(mod(fx * 5, 1) - 0.5, mod(fy * 5, 1) - 0.5) * 0.06, dome = 1 - sstep(0.009, 0.0145, d), n = fbm(u, v, 12, 51);
@@ -90,6 +95,8 @@ const SURFACES = {
 };
 let macroTex = null, wetEnv = null;
 const made = {}, dressed = new WeakSet();
+// The same wet surfaces for ground that a place lays itself (place-harbourfront.js, walking only).
+export function wetSurface(THREE, kind) { macroTex ??= macro(THREE); wetEnv ??= nightEnv(THREE); made[kind] ??= SURFACES[kind](THREE); return { ...made[kind], macro: macroTex, env: wetEnv, tile: TILE[kind] }; }
 function macro(THREE) { // R lie of the ground (low = water), G stains, B wear
   const N = 256, px = new Uint8Array(N * N * 4);
   for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
