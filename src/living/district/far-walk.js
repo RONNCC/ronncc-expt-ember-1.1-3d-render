@@ -89,11 +89,12 @@ export function buildFarWalk(THREE, { seed = 1723 } = {}) {
     quad(o, [x - w, y + h, z + d], [x + w, y + h, z + d], [x + w, y + h, z - d], [x - w, y + h, z - d], [0, 1, 0], [0.03, 0.036, 0.04], [0, 0, 0, 0].map(() => [0, 0, 0, FAR.roof]));
   };
   const rowsZ = [[-15, 24.5], [40.5, 53.5], [67, 97]]; for (let z = 103; z < 1000; z += 42) rowsZ.push([z + 5.5, z + 36.5]);
+  // behind: the block at the end of the tram street is not drawn, it stood bare over the three houses crossing.js puts there (its chances are still drawn)
   for (const [z0, z1] of rowsZ) for (let k = -20; k < 21; k++) {
     const a = -76 + 48 * k + 5.5, b = a + 37, cx = (a + b) / 2, cz = (z0 + z1) / 2;
     if (b > NEAR[0] && a < NEAR[1] && z0 < NEAR[3] && z1 > NEAR[2]) continue;
     const R = Math.hypot(cx - 20, cz - 20), y = height(cx, cz); if (R > 960 || y > 95 || rng() < smooth(25, 95, y) * 0.8 + 0.03) continue;
-    const o = sides[sideOf(cx, cz)], tall = smooth(0.46, 0.66, fbm(cx * 0.004, cz * 0.004, 83, 3)) * smooth(150, 330, R);
+    const behind = z0 === 67 && b > -90 && b < 0, o = behind ? { p: [], n: [], c: [], w: [], i: [] } : sides[sideOf(cx, cz)], tall = smooth(0.46, 0.66, fbm(cx * 0.004, cz * 0.004, 83, 3)) * smooth(150, 330, R);
     const parts = R > 620 ? 1 + (rng() < 0.6) : 2 + (rng() < 0.65); let x = a;
     for (let i = 0; i < parts; i++) {
       const w = i === parts - 1 ? b - x : 37 / parts * (0.75 + 0.5 * rng()), base = height(x + w / 2, cz), h = (11 + 13 * rng()) * (1 + tall * (0.8 + 2.0 * rng()));
