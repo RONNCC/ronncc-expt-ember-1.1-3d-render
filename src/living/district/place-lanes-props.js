@@ -73,7 +73,7 @@ export function makeProps(K) {
       const w = n * 0.5 + 0.35, k = Math.floor(rnd() * 3); K.pic(`scraps${k}`, PICS.scraps(k), 300, 230, x + (n - 1) * 0.25, y - 0.04, z + 0.008, w, w * 0.767 > 1.1 ? 1.1 : w * 0.767, 0, { lit: false, flat: 0x9a8f78, rz: (rnd() - 0.5) * 0.05 });
       for (let i = 0; i < n; i++) if (rnd() < 0.8) { const q = Math.floor(rnd() * 4); K.pic(`poster${q}`, PICS.poster(q), 180, 252, x + i * 0.5 + (rnd() - 0.5) * 0.14, y + (rnd() - 0.5) * 0.3, z + 0.014 + i * 0.002, 0.42, 0.59, 0, { lit: false, flat: 0xb09468, rz: (rnd() - 0.5) * 0.09 }); }
     },
-    patch(x, y, z, w, h, i, rz = 0) { K.pic(`patch${i}`, PICS.patch(i), 230, 170, x, y, z + 0.008, w, h, 0, { lit: false, flat: 0x8f887a, rz }); },
+    patch(x, y, z, w, h, i, rz = 0) { K.pic(`patch${i}`, PICS.patch(i), 230, 170, x, y, z + 0.008, w, h, 0, { lit: false, flat: 0x8f887a, tint: 0xb4aea4, rz }); },
     // doorway let into a wall skin 0.2 m thick: reveals, a dark lintel, a panelled door at the back, a worn step
     recess(x, w = 0.95, h = 2.15, c = 0x3a4a44, wall = 0x8a867a) {
       const d = 0.2, y0 = 0.12;

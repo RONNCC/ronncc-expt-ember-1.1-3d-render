@@ -111,13 +111,15 @@ export const PICS = {
     c.strokeStyle = '#1c120a'; c.lineWidth = 2; c.beginPath(); c.moveTo(w * 0.56, 0); c.lineTo(w * 0.56, h * 0.1); c.stroke();
     blot(c, w * 0.56, h * 0.13, w * 0.42, '255,240,200', 0.95); blot(c, w * 0.56, h * 0.13, 12, '255,255,245', 1);
   },
-  // a place where the plaster has come off: chipped pale rim, grey undercoat, a few bricks. Clear around it.
+  // a place where the plaster has come off: a ragged break, grey undercoat, a few dim bricks in the middle, chips round it
   patch: (i) => (c, w, h) => {
-    const r = rng32(500 + i), X = w / 2, Y = h / 2, wob = Array.from({ length: 5 }, () => [r() * 6.3, 0.02 + r() * 0.07]);
-    const ring = (k) => { c.beginPath(); for (let n = 0; n <= 64; n++) { const a = n / 64 * Math.PI * 2, m = k * (0.8 + wob.reduce((q, [f, v], j) => q + v * Math.sin(a * (j + 2) + f), 0)); c[n ? 'lineTo' : 'moveTo'](X + Math.cos(a) * X * m, Y + Math.sin(a) * Y * m); } c.closePath(); };
-    ring(1); c.fillStyle = '#b5ae9d'; c.fill(); ring(0.92); c.fillStyle = '#5d574d'; c.fill(); ring(0.89); c.fillStyle = '#7d766a'; c.fill();
-    c.save(); ring(0.66); c.clip(); c.fillStyle = '#575046'; c.fillRect(0, 0, w, h); const bw = 60, bh = 20; for (let y = 0, n = i; y < h; y += bh, n++) for (let x = -(n % 2) * bw / 2; x < w; x += bw) { const v = 84 + r() * 30 | 0; c.fillStyle = `rgb(${v + 22},${v - 4},${v - 18})`; c.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3); } c.restore();
-    c.save(); ring(0.89); c.clip(); for (let k = 0; k < 26; k++) blot(c, r() * w, r() * h, 10 + r() * 34, r() < 0.6 ? '48,44,38' : '170,162,146', 0.3); c.restore();
+    const r = rng32(500 + i), wob = Array.from({ length: 4 }, () => [r() * 6.3, 0.03 + r() * 0.08]), jag = Array.from({ length: 90 }, () => (r() - 0.5) * 0.13);
+    const ring = (X, Y, A, B, k, o = 0) => { c.beginPath(); for (let n = 0; n < 90; n++) { const a = n / 90 * Math.PI * 2, m = k * (0.76 + jag[(n + o) % 90] + wob.reduce((q, [f, v], j) => q + v * Math.sin(a * (j + 2) + f), 0)); c[n ? 'lineTo' : 'moveTo'](X + Math.cos(a) * A * m, Y + Math.sin(a) * B * m); } c.closePath(); };
+    const X = w * 0.47, Y = h * 0.52, A = w * 0.42, B = h * 0.42;
+    ring(X, Y, A, B, 1); c.fillStyle = '#47423a'; c.fill(); ring(X + 1.5, Y + 2.5, A, B, 0.98); c.fillStyle = '#6f695e'; c.fill(); // the lip throws a thin shadow
+    for (let k = 0; k < 7; k++) { const a = r() * 6.3, q = 0.86 + r() * 0.2; ring(X + Math.cos(a) * A * q, Y + Math.sin(a) * B * q, 5 + r() * 9, 4 + r() * 7, 1, k * 13); c.fillStyle = k % 2 ? '#645e54' : '#575148'; c.fill(); }
+    c.save(); ring(X, Y, A, B, 0.94); c.clip(); for (let k = 0; k < 50; k++) blot(c, r() * w, r() * h, 6 + r() * 26, r() < 0.6 ? '44,40,34' : '136,128,112', 0.3);
+    c.save(); ring(X + 6, Y - 4, A, B, 0.68, 31); c.clip(); c.fillStyle = '#4c463d'; c.fillRect(0, 0, w, h); const bw = 58, bh = 19; for (let y = 0, n = i; y < h; y += bh, n++) for (let x = -(n % 2) * bw / 2; x < w; x += bw) { const v = 76 + r() * 24 | 0; c.fillStyle = `rgb(${v + 18},${v - 2},${v - 14})`; c.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3); } for (let k = 0; k < 30; k++) blot(c, r() * w, r() * h, 6 + r() * 22, '40,36,30', 0.35); c.restore(); c.restore();
   },
   // goods on lit shelves: jars, tins, bottles and wrapped boxes, each round or square with its own light side, shadow and label
   shelves: (tone) => (c, w, h) => {
@@ -227,6 +229,7 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 export const WEATHER_WALL = `{ vec2 q = vec2(vWp.x + vWp.z, vWp.y); float big = vn(q * vec2(0.55, 0.4) + 3.0), mid = vn(q * vec2(2.1, 1.3)), fine = vn(q * 9.0);
   float foot = 1.0 - smoothstep(0.0, 0.55 + 1.3 * big, vWp.y - 0.12 + 0.3 * (mid - 0.5) + 0.14 * (fine - 0.5));
   float lo = vn(vec2(q.x * 2.9, q.y * 0.16)), hi = vn(vec2(q.x * 13.0 + 5.0, q.y * 0.35)), run = smoothstep(0.45, 0.85, lo * 0.65 + hi * 0.35) * (0.5 + 0.5 * mid);
+  float up = abs(normalize(cross(dFdx(vWp), dFdy(vWp))).y); run *= 1.0 - smoothstep(0.3, 0.7, up); // nothing runs along a ceiling
   diffuseColor.rgb *= 0.72 + 0.46 * big + 0.12 * (mid - 0.5) + 0.06 * (fine - 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.4, 0.41, 0.36), run * 0.85);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.25, 0.3, 0.23), foot * (0.75 + 0.25 * fine)); }`;
 
@@ -256,7 +259,7 @@ export function makeKit(THREE, seed) {
       s.fragmentShader = s.fragmentShader.replace('varying vec3 vLit;', `varying vec3 vLit;\nvarying vec3 vWp;\n${NOISE}`).replace('#include <map_fragment>', '#include <map_fragment>\n' + (kind === 'wall' ? `
 ${WEATHER_WALL}` : ''));
       if (kind === 'ground') s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        { float w = smoothstep(0.56, 0.7, vn(vWp.xz * vec2(1.1, 0.8)) * 0.75 + vn(vWp.xz * 3.1) * 0.25); roughnessFactor = mix(roughnessFactor, 0.16, w); diffuseColor.rgb *= mix(1.0, 0.5, w); }`);
+        { float w = smoothstep(0.56, 0.7, vn(vWp.xz * vec2(1.1, 0.8)) * 0.75 + vn(vWp.xz * 3.1) * 0.25); roughnessFactor = mix(roughnessFactor, 0.4, w); diffuseColor.rgb *= mix(1.0, 0.5, w); }`);
     };
     m.customProgramCacheKey = () => `lanes.lit.${kind}`;
     return m;

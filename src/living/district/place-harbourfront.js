@@ -174,14 +174,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit; vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLit;\nvarying vec3 vWp;${wet || worn ? `\n${NOISE}\nfloat wetAt;` : ''}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit;' + (wet ? `
-        { vec3 V = normalize(cameraPosition - vWp); vec2 rip = vec2(vn(vWp.xz * vec2(7.0, 3.0)), vn(vWp.xz * vec2(5.0, 9.0) + 4.0)) - 0.5; // the far shore and the sky, mirrored in the wet stone
+        { vec3 V = normalize(cameraPosition - vWp); vec2 rip = vec2(vn(vWp.xz * vec2(7.0, 3.0)), vn(vWp.xz * vec2(5.0, 9.0) + 4.0)) - 0.5; rip /= 1.0 + 0.05 * distance(cameraPosition, vWp); // the far shore and the sky, mirrored in the wet stone
           vec3 R = normalize(vec3(-V.x + rip.x * 0.05, V.y + rip.y * 0.05, -V.z)); float el = max(R.y, 0.0), az = R.x / max(-R.z, 0.08), north = smoothstep(0.02, 0.3, -R.z);
           float col = vn(vec2(az * 26.0, 2.0)) * 0.6 + vn(vec2(az * 71.0, 5.0)) * 0.4, k = 0.04 + 0.96 * pow(1.0 - V.y, 5.0);
           vec3 city = mix(vec3(1.0, 0.66, 0.34), vec3(0.42, 0.66, 0.8), smoothstep(0.35, 0.65, vn(vec2(az * 9.0, 9.0)))) * smoothstep(0.5, 0.85, col) * exp(-5.5 * el) * north * 0.75;
           totalEmissiveRadiance += (city + vec3(0.05, 0.075, 0.1) * (0.45 + 0.9 * exp(-4.0 * el) * north)) * k * (0.22 + 0.78 * wetAt); }` : ''));
       if (worn) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${WEATHER_WALL}`);
       if (wet) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float d1 = vn(vWp.xz * 0.45 + 11.0), d2 = vn(vWp.xz * 2.7), d3 = vn(vWp.xz * 14.0); diffuseColor.rgb *= 0.52 + 0.5 * d1 + 0.2 * d2 + 0.14 * d3; }');
-      if (wet) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nwetAt = smoothstep(0.42, 0.66, vn(vWp.xz * vec2(0.55, 0.8)) * 0.7 + vn(vWp.xz * 2.3) * 0.3); roughnessFactor = mix(0.62, 0.2, wetAt); diffuseColor.rgb *= mix(1.0, 0.68, wetAt);');
+      if (wet) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nwetAt = smoothstep(0.42, 0.66, vn(vWp.xz * vec2(0.55, 0.8)) * 0.7 + vn(vWp.xz * 2.3) * 0.3); roughnessFactor = mix(0.68, 0.42, wetAt); diffuseColor.rgb *= mix(1.0, 0.68, wetAt);');
     };
     m.customProgramCacheKey = () => `harbourfront.lit${wet ? '.wet' : worn ? '.worn' : ''}`;
     return m;
@@ -494,7 +494,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     // hall: portal beams, ceiling, posts, side walls dressed
     box(M.wall, 0x9a957e, -26, 4.2, -40.2, 8.4, 0.24, 11.8); for (const z of [-34.7, -38.5, -42.3, -45.9]) box(M.matte, trim, -26, 3.96, z, 8.2, 0.3, 0.24);
     for (const x of [-29.85, -22.15]) for (const z of [-34.7, -45.9]) box(M.wall, wallC, x, 2.1, z, 0.36, 4.1, 0.36);
-    for (const z of [-36.6, -40.4, -44.2]) for (const x of [-28, -24]) { B.bar(M.matte, 0x0c0e0f, [x, 3.3, z], [x, 4.1, z], 0.012); B.add('cone', M.metal, trim, x, 3.38, z, 0.55, 0.18, 0.55); lamp(x, 3.26, z, 0.12, 0xffd694, 2.6); halo(x, 3.26, z, 1.5); }
+    for (const z of [-36.6, -40.4, -44.2]) for (const x of [-28, -24]) { B.bar(M.matte, 0x0c0e0f, [x, 3.3, z], [x, 4.1, z], 0.012); B.add('cone', M.metal, trim, x, 3.38, z, 0.55, 0.18, 0.55); lamp(x, 3.26, z, 0.12, 0xffd694, 2.6, 1.7, 8); halo(x, 3.26, z, 1.1); }
     pool(-26, -40, 4.2, 6.6, 0.3); pool(-26, -32.2, 5, 2.6, 0.34);
     for (const [s, ry] of [[-30.04, Math.PI / 2], [-21.96, -Math.PI / 2]]) { const d = s < -26 ? 0.05 : -0.05;
       pane('poster0', s + d, 2.1, -39.4, 0.85, 1.2, ry, 0.55); pane('poster1', s + d, 2.1, -40.6, 0.85, 1.2, ry, 0.55); pane('fares', s + d, 2.1, -42.4, 1.1, 1.4, ry, 0.7); box(M.matte, trim, s + d * 0.3, 1.2, -44.7, 0.06, 2.1, 1.0); buoy(s + d * 2, 2.0, -38.2, ry); }
