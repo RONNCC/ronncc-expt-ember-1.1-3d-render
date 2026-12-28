@@ -10,9 +10,11 @@ import { WALKING } from '../district/walking.js';
 export const RAIN = {
   cell: 0.25, slots: 3,         // m; one big drop (slot 0, leaves a ring) and two small ones per cell and period
   period: 0.6,                  // s between impacts of a slot: about 80 a second per m2 in full rain
-  ringLife: 0.42, ringR: 0.075, // s, m: a big drop's ring grows like sqrt(age) to this radius
+  ringLife: 0.42, ringR: 0.075, // s, m: a big drop's ring grows like sqrt(age) to about this radius
+  ringShow: 0.35, ring: 0.3,    // share of the big drops that leave a ring worth drawing, and its height
+  show: 0.1, spray: 0.25,       // share of the drops whose splash catches enough light to be seen, and how much
   crownLife: 0.1, dropV: 0.95,  // s, m/s: a big drop throws droplets about 4 cm up
-  beads: 260, beadLife: 5, beadFar: 14, // per umbrella; s from first drop to run-off; m
+  beads: 90, beadLife: 5, beadFar: 14, // per umbrella; s from first drop to run-off; m
   near: 8, far: 20, end: 60,    // m: single droplets, then one soft tuft a drop, then one a 1 m patch
   shutter: 1 / 60,
 };
@@ -21,7 +23,7 @@ const G = 9.81, MAX_QUADS = 16000, MAX_RINGS = 1500, RING_FAR = 14, LAMPS = 12;
 // Two 32-bit words per impact. rain_splash.py has the same functions: keep them equal.
 const mix = (h) => { h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ (h >>> 15)) >>> 0; };
 export const hashCell = (i, j, k, c) => mix(Math.imul(i, 0x9e3779b1) ^ Math.imul(j, 0x85ebca77) ^ Math.imul(k + 1, 0xc2b2ae3d) ^ Math.imul(c, 0x27d4eb2f));
-// The impact in slot k of cell (i, j) at time t -> [x, z, age, size, seed]; null when the slot rests (lighter rain).
+// The impact in slot k of cell (i, j) at time t -> [x, z, age, size, seed, rank]; null when the slot rests (lighter rain).
 export function impact(i, j, k, t, rain, out = []) {
   const ph = t / RAIN.period + hashCell(i, j, k, 0x7fff) / 4294967296, c = Math.floor(ph);
   const h = hashCell(i, j, k, c), g = mix((h + 0x6d2b79f5) | 0), u = (g & 1023) / 1024;
@@ -31,6 +33,7 @@ export function impact(i, j, k, t, rain, out = []) {
   out[2] = (ph - c) * RAIN.period;
   out[3] = k === 0 ? 0.6 + 0.6 * u * u : 0.3 + 0.35 * u; // many small drops, few big ones
   out[4] = (g >>> 10) / 4194304;
+  out[5] = (h >>> 22) / 1024 / Math.max(rain, 1e-6); // 0..1 among those falling: which of them show
   return out;
 }
 
@@ -126,13 +129,13 @@ export function lightAt(g, x, z, out) {
 // lit(x, z, out): irradiance there; open(x, z): false under an umbrella or a car. Shape 0 = soft blob, 1..2 = crown
 // from the side .. from above.
 // typed: plain arrays start out as whole numbers each frame, and writing fractions into them is slow
-const SCRATCH_E = new Float64Array(3), KEPT = new Float64Array(3), SCRATCH_Q = new Float64Array(5);
+const SCRATCH_E = new Float64Array(3), KEPT = new Float64Array(3), SCRATCH_Q = new Float64Array(6);
 export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) {
   const { cell, slots, near, far, end, ringLife, ringR, crownLife, dropV, shutter } = RAIN;
   const e = SCRATCH_E, q = SCRATCH_Q;
   B.n = B.rings = 0;
   const down = Math.min(1, Math.abs(c.f[1])), side = Math.sqrt(1 - down * down); // how much from above the camera looks
-  const seen = 1 - 0.93 * down * down; // water throws light on, not back up: spray is dimmer looked down on
+  const seen = RAIN.spray * (1 - 0.93 * down * down); // water throws light on, not back up: spray is dimmer looked down on
   const quad = (x, y, z, ux, uy, uz, vx, vy, vz, k, shape) => {
     if (B.n >= MAX_QUADS) return;
     const i = B.n++ * 3, j = (B.n - 1) * 4;
@@ -159,12 +162,12 @@ export function buildSplashes(B, c, t, rain, cover, lit, open, canopies = null) 
   cells(cell, 0, far, (i, j, g, d) => {
     for (let k = 0; k < slots; k++) {
       if (!impact(i, j, k, t, rain, q)) continue;
-      const [x, z, age, s, seed] = q;
-      if (k === 0 && age < ringLife && d < RING_FAR && B.rings < MAX_RINGS
-        && s * ringR * Math.sqrt(age / ringLife) * (c.p[1] - g) > 0.7 * d * d * c.px && open(x, z)) { // not once it is flatter than a pixel or so
-        B.ring.set([x, g + 0.008, z, s * ringR * Math.sqrt(age / ringLife), (1 - age / ringLife) ** 1.5 * Math.min(1, s), ...lit(x, z, e)], B.rings++ * 8);
+      const [x, z, age, s, seed, rank] = q, R = s * ringR * (0.5 + seed) * Math.sqrt(age / ringLife);
+      if (k === 0 && rank < RAIN.ringShow && age < ringLife && d < RING_FAR && B.rings < MAX_RINGS
+        && R * (c.p[1] - g) > 0.7 * d * d * c.px && open(x, z)) { // not once it is flatter than a pixel or so
+        B.ring.set([x, g + 0.008, z, R, RAIN.ring * (1 - age / ringLife) ** 1.5 * Math.min(1, s), ...lit(x, z, e)], B.rings++ * 8);
       }
-      if (age > 0.25 || (d > near && age >= 1.6 * crownLife) || !open(x, z)) continue; // over, or too far to see the last of it
+      if (rank > RAIN.show || age > 0.25 || (d > near && age >= 1.6 * crownLife) || !open(x, z)) continue; // over, or too far to see the last of it
       lit(x, z, e);
       const h = 0.03 * s, w = 0.022 * s;
       if (d > near) { // the whole splash as one tuft
@@ -248,12 +251,13 @@ function wetCanopies({ shape, matrices, count }, c, t, rain, lit, e, blob, quad)
     if (dy < 0.1) { // the cloth is only seen from above
       for (let n = 0; n < beads * near * near; n++) {
         const ph = t / beadLife + unit(hashCell(i, n, 20, 0)), g = Math.floor(ph), h = hashCell(i, n, 21, g), life = ph - g;
-        const run = Math.max(0, life - 0.85) / 0.15, f = Math.sqrt((h & 1023) / 1024), s = 0.0008 + 0.0014 * Math.min(1, life * 2) * ((h >>> 20) / 4096);
+        const run = Math.max(0, life - 0.85) / 0.15, f = ((h & 1023) / 1024) ** 0.25, s = 0.0006 + 0.001 * Math.min(1, life * 2) * ((h >>> 20) / 4096);
+        // they gather towards the edge
         world(((h >>> 10) & 1023) / 1024, f + (1 - f) * run * run, 0.002);
         const shine = unit(hashCell(i, n, 22, g)); // how well this bead happens to catch a light
-        blob(p[0], p[1], p[2], s, s * (1 + 5 * run), d, 1.5 + 16 * shine ** 6);
+        blob(p[0], p[1], p[2], s, s * (1 + 5 * run), d, 3 + 24 * shine ** 6);
       }
-      for (let n = 0; n < 45; n++) {
+      for (let n = 0; n < 12; n++) {
         const ph = t / period + unit(hashCell(i, n, 23, 0)), g = Math.floor(ph), h = hashCell(i, n, 24, g), age = (ph - g) * period, k = 1 - age / 0.12;
         if (k <= 0 || (h >>> 22) / 1024 >= rain) continue;
         world((h & 2047) / 2048, Math.sqrt(((h >>> 11) & 2047) / 2048), 0.012);
