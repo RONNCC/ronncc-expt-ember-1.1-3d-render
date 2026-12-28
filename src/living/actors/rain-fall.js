@@ -8,6 +8,8 @@
 // The drops fill a box that wraps round the camera but stand still in the world: walk and they pass you.
 // All of it is a pure function of (seed, t, camera). sandbox/living/rain_fall.py draws the same drops in Blender.
 
+import { WALKING, glowBlend } from '../district/walking.js';
+
 export const FALL = {
   box: [24, 14, 24], drops: 18000,           // m; drops in the box in full rain (the finer ones are the mist)
   lampBox: [6, 5.4, 6], lampDrops: 420, lampCount: 6, // rain lit up under the nearest lamps, seen from further off
@@ -123,15 +125,17 @@ void main() {
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`;
+// (a halo that grows with distance suits the film's long views; a walker looks along rows of lamps, where it would swallow the street)
+const HALO_R = WALKING ? [1.5, 0.018] : FALL.haloR;
 const HALO_VS = `
 attribute vec3 iA; attribute vec3 iB; attribute vec3 iE; uniform float uRain; varying vec2 vP; varying vec3 vCol; varying float vH;
 void main() {
 	vec3 to = ( iA + iB ) * 0.5 - cameraPosition; float d = length( to );
-	float R = ${FALL.haloR[0].toFixed(2)} + ${FALL.haloR[1].toFixed(3)} * d;
+	float R = ${HALO_R[0].toFixed(2)} + ${HALO_R[1].toFixed(3)} * d;
 	vec3 e = to / d, ax = ( iB - iA ) * 0.5; ax -= e * dot( ax, e ); // the rod as the eye sees it
 	float h = length( ax ); ax = h > 0.05 ? ax / h : normalize( cross( e, vec3( 0.3, 0.1, 0.9 ) ) );
 	vH = max( h / R, 0.02 ); vP = position.xy * vec2( 1.0, 1.0 + vH );
-	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) );
+	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) )${WALKING ? ' * ( 1.0 - 0.55 * smoothstep( 14.0, 70.0, d ) )' : ''};
 	// drawn nearer and smaller by as much: the lit air reaches towards the eye, so the wall beside a sign must not cut it
 	gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + ( to + ( cross( ax, e ) * vP.x + ax * vP.y ) * R ) * ${FALL.haloPull.toFixed(2)}, 1.0 );
 }`;
@@ -217,9 +221,10 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
   const cones = add('rain.cone', cg, CONE_VS, CONE_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
   const sheets = add('rain.sheet', sg, SHEET_VS, SHEET_FS, U, THREE.AdditiveBlending);
   const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
+  Object.assign(halos.material, glowBlend(THREE));
   let seen = '';
   const posts = lamps.filter((l) => l.p[1] > 4 && l.n && l.n[1] < -0.9 && l.e[0] + l.e[1] + l.e[2] > 8);
-  const rods = glowRods(lamps).map((r) => ({ r, p: [0, 1, 2].map((k) => (r[k] + r[k + 3]) / 2), w: r[6] + r[7] + r[8] }));
+  const rods = glowRods(WALKING ? lamps.filter((l) => !l.bare) : lamps).map((r) => ({ r, p: [0, 1, 2].map((k) => (r[k] + r[k + 3]) / 2), w: r[6] + r[7] + r[8] }));
   return {
     group, drops, halos, cones, sheets, rods, uniforms: U,
     apply(stateMap, t, cam, [rain, , wx, wz], c) {

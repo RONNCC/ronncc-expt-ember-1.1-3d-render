@@ -14,13 +14,14 @@
 // Static geometry is merged per material with vertex colours; motion (boats, steam, bulbs) is closed form in t.
 import { waveHeight } from './harbour.js';
 import { signText } from './crossing.js';
-import { WALKING, onQuayShop } from './walking.js';
+import { WALKING, GLARE, glowBlend, onQuayShop } from './walking.js';
 import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
 import { COAT, coatFace, coatMaps, coatOf, lampSide, shadeGrid, wearCoat } from './place-coats.js';
 import { dressPierHall } from './place-harbourfront-hall.js';
 import { BOAT_LAMPS, buildSampan } from './place-harbourfront-boats.js';
 import { buildWaitingRoom } from './place-harbourfront-room.js';
+import { PEELED, dressQuay } from './place-harbourfront-dress.js';
 import { NOISE, WEATHER_WALL, bake, streakMesh, warmPeople } from './place-lanes-kit.js';
 
 const SW = 0.15, ROAD = 0.02;
@@ -197,18 +198,18 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
           float col = vn(vec2(az * 26.0, 2.0)) * 0.6 + vn(vec2(az * 71.0, 5.0)) * 0.4, k = 0.04 + 0.96 * pow(1.0 - V.y, 5.0);
           vec3 city = mix(vec3(1.0, 0.66, 0.34), vec3(0.42, 0.66, 0.8), smoothstep(0.35, 0.65, vn(vec2(az * 9.0, 9.0)))) * smoothstep(0.5, 0.85, col) * exp(-5.5 * el) * north * 0.75;
           totalEmissiveRadiance += (city + vec3(0.05, 0.075, 0.1) * (0.45 + 0.9 * exp(-4.0 * el) * north)) * k * (0.22 + 0.78 * wetAt); }` : ''));
-      if (worn) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${WEATHER_WALL}`);
+      if (worn) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${WEATHER_WALL}${WALKING && name === 'plaster' ? PEELED : ''}`);
       if (wet) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float d1 = vn(vWp.xz * 0.45 + 11.0), d2 = vn(vWp.xz * 2.7), d3 = vn(vWp.xz * 14.0); diffuseColor.rgb *= 0.52 + 0.5 * d1 + 0.2 * d2 + 0.14 * d3; }');
       if (wet) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nwetAt = smoothstep(0.42, 0.66, vn(vWp.xz * vec2(0.55, 0.8)) * 0.7 + vn(vWp.xz * 2.3) * 0.3); roughnessFactor = mix(0.68, 0.42, wetAt); diffuseColor.rgb *= mix(1.0, 0.68, wetAt);');
       if (coats) wearCoat(s, coats, 'vLit');
     };
-    m.customProgramCacheKey = () => `harbourfront.lit${coats ? '.coat' : ''}${wet ? '.wet' : worn ? '.worn' : ''}`;
+    m.customProgramCacheKey = () => `harbourfront.lit${coats ? '.coat' : ''}${wet ? '.wet' : worn ? '.worn' : ''}${WALKING ? name === 'plaster' : ''}`;
     return m;
   };
   // Walking: the crossing's own wet surfaces (ground.js: relief, roughness, standing water, a mirrored night) under this
   // place's baked lamp light, and more of that light, so a walker sees where they walk.
   const wetGround = (name, kind) => {
-    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     Object.assign(m.userData, { metres: kind === 'setts' ? 1.6 : 2.4, lit: true, fine: 1.35 });
     let T = null; // textures are made on the first drawn frame, as in ground.js
     m.userData.dress = () => { if (T) return; T = wetSurface(THREE, kind); Object.assign(m, { map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap, envMap: T.env, needsUpdate: true }); };
@@ -218,19 +219,28 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLit;\nvarying vec3 vWp;\nuniform sampler2D uMacro;\n${NOISE}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 gA = texture2D(uMacro, vWp.xz / 21.0).rgb, gB = texture2D(uMacro, vWp.zx / 6.7 + 0.37).rgb;
-          float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), wetAt = smoothstep(0.55, 0.64, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * 0.85 * (1.0 - indoor);
-          diffuseColor.rgb *= (0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * wetAt) * 0.78;`)
+          float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), lie = 1.0 - (gA.r * 0.7 + gB.r * 0.3), wetAt = smoothstep(0.565, 0.6, lie) * 0.92 * (1.0 - indoor), damp = smoothstep(0.46, 0.565, lie);
+          float eyeD = distance(cameraPosition, vWp), nearG = 1.0 - smoothstep(9.0, 32.0, eyeD);
+          #ifdef USE_MAP
+          { vec2 pv = vMapUv * vec2(${kind === 'setts' ? '8.0' : '6.0'}, 12.0); pv.x += mod(floor(pv.y), 2.0) * 0.5; vec2 id = floor(pv), fp = fract(pv); float h1 = vh(id), h2 = vh(id + 17.0); // every paver its own tone, some replaced
+            float tone = mix(0.7, 1.2, h1) * (h2 > 0.94 ? 0.55 : h2 < 0.04 ? 1.35 : 1.0); diffuseColor.rgb *= mix(1.0, tone, 0.35 + 0.65 * nearG);
+            float edge = min(min(fp.x, 1.0 - fp.x) * ${kind === 'setts' ? '0.2, min(fp.y, 1.0 - fp.y) * 0.133' : '0.4, min(fp.y, 1.0 - fp.y) * 0.2'}); // moss and grit in the joints, where nobody walks
+            float moss = (1.0 - smoothstep(0.006, 0.02 + 0.012 * h2, edge)) * smoothstep(0.46, 0.66, vn(vWp.xz * 0.33 + 30.0)) * nearG * (1.0 - indoor); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.06, 0.022), moss * 0.85); }
+          #endif
+          ${kind === 'setts' ? '' : `{ float w1 = -24.7 + 0.8 * sin(vWp.x * 0.09) + 0.25 * sin(vWp.x * 0.31), w2 = w1 - 1.45, tr = min(abs(vWp.z - w1), abs(vWp.z - w2)); // where the delivery carts and the lorry roll
+            diffuseColor.rgb *= 1.0 - 0.5 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
+          diffuseColor.rgb *= (0.5 + 1.0 * gB.g) * (0.55 + 0.9 * gA.g) * (1.0 - 0.38 * damp) * (1.0 - 0.45 * wetAt) * 0.6;`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.05, wetAt);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * wetAt));')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          { totalEmissiveRadiance += diffuseColor.rgb * vLit * 1.5; vec3 V = normalize(cameraPosition - vWp), Nw = inverseTransformDirection(normal, viewMatrix);
+          { float lk = max(vLit.r, max(vLit.g, vLit.b)); totalEmissiveRadiance += diffuseColor.rgb * vLit * (0.45 + 2.0 * smoothstep(0.12, 0.7, lk)); vec3 V = normalize(cameraPosition - vWp), Nw = inverseTransformDirection(normal, viewMatrix);
             vec2 rip = (vec2(vn(vWp.xz * vec2(7.0, 3.0)), vn(vWp.xz * vec2(5.0, 9.0) + 4.0)) - 0.5) * 0.05 / (1.0 + 0.05 * distance(cameraPosition, vWp)) + Nw.xz * (0.5 - 0.4 * wetAt); // the far shore and the sky, mirrored
             vec3 R = normalize(vec3(-V.x + rip.x, V.y, -V.z + rip.y)); float el = max(R.y, 0.0), az = R.x / max(-R.z, 0.08), north = smoothstep(0.02, 0.3, -R.z) * (1.0 - indoor);
             float col = vn(vec2(az * 26.0, 2.0)) * 0.6 + vn(vec2(az * 71.0, 5.0)) * 0.4, k = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, Nw), 0.0, 1.0), 5.0);
             vec3 city = mix(vec3(1.0, 0.66, 0.34), vec3(0.42, 0.66, 0.8), smoothstep(0.35, 0.65, vn(vec2(az * 9.0, 9.0)))) * smoothstep(0.5, 0.85, col) * exp(-5.5 * el) * north * 0.9;
             totalEmissiveRadiance += (city + vec3(0.05, 0.075, 0.1) * (0.6 + 1.1 * exp(-4.0 * el) * north) + vLit * 0.25) * k * (0.35 + 0.65 * wetAt); }`);
     };
-    m.customProgramCacheKey = () => 'harbourfront.ground.walk'; return m;
+    m.customProgramCacheKey = () => `harbourfront.ground.walk.${kind}`; return m;
   };
   const ground = (name, metres, draw) => WALKING ? wetGround(name, name === 'setts' ? 'setts' : 'paving') : std(name, {
     map: canvasTex(THREE, 1024, (c, S) => { draw(c, S, trnd); speckle(c, S, trnd, 5000, 0.07); blotch(c, S, trnd, 12, '40,46,48', 0.12, 0.16); }),
@@ -257,11 +267,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     sign: new THREE.MeshBasicMaterial({ name: 'sign', vertexColors: true }),
     pool: new THREE.MeshBasicMaterial({ name: 'pool', vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -8 }),
   };
-  const radial = canvasTex(THREE, 64, (c, S) => {
+  const card = (at) => canvasTex(THREE, 64, (c, S) => {
     const g = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-    for (let i = 0; i <= 16; i++) { const r = i / 16, a = Math.exp(-3 * r * r) * (1 - r * r) ** 2; g.addColorStop(r, `rgba(255,255,255,${a})`); }
+    for (let i = 0; i <= 16; i++) { const r = i / 16, a = at(r); g.addColorStop(r, `rgba(255,255,255,${a})`); }
     c.fillStyle = g; c.fillRect(0, 0, S, S);
   }, { repeat: false });
+  const radial = card((r) => Math.exp(-3 * r * r) * (1 - r * r) ** 2);
   M.pool.map = radial; if (!radial) { M.pool.opacity = 0; }
   for (const k of ['glow', 'sign', 'pool']) M[k].userData.flat = true;
 
@@ -529,7 +540,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   person(-3.4, -28.0, 1.5, 'sweep', { y: SW, look: { coat: 0x3c5560, pants: 0x23262a, hat: 0xb09a62 }, });
 
   // ================= ferry pier building =================
-  const wallC = 0xb8b296, trim = 0x34574c;
+  const wallC = WALKING ? 0x968f76 : 0xb8b296, trim = WALKING ? 0x2c4c42 : 0x34574c;
   {
     for (const [a, b] of [[-38, -30], [-22, -14]]) { box(M.wall, 0x6a706c, (a + b) / 2, -0.25, -40, b - a, 0.8, 12); for (let z = -45; z <= -35; z += 5) for (const x of [a + 0.6, b - 0.6]) post(M.matte, 0x3a332a, x, -3, -0.6, z, 0.24); }
     slab(M.flags, 0xa7a58f, -29.95, -22.05, -46, -34, SW + 0.016);                             // hall floor
@@ -738,6 +749,8 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     box(M.brick, 0x7d7a6c, 106, 2.4, -15, 0.5, 4.8, 10.4); lamp(105.4, 3.9, -14, 0.14, 0xffd694, 2.6); halo(105.4, 3.9, -14, 2.2); pool(102, -14.4, 5, 4, 0.36, 0xffb868, 0.03); crates(86, -18.8, 0, 0, [3, 3, 2]); crates(88.8, -18.7, 0, 0, [2, 1]);
   }
 
+  if (WALKING) dressQuay({ THREE, B, M, rnd, C, SW, box, post, pane, lamp, shine, halo, pool, bulb, block, sag, bollard, coil, basket, crate, crates, sack, bench, wheel, suitcase, bundle, slab, stool });
+
   for (const [x, z, i] of [[-20, -33.2, 2.2], [-16, -33.2, 2.2], [-13.2, -39, 1.6], [-35.4, -30.9, 1.6]]) if (!(WALKING && x > -22 && x < -13)) shine(x, 2.2, z, i, 8, 0xffc88a, 0.35, 0.5); // out of the waiting room and the ticket windows
   for (const x of [4, 13, 22]) { shine(x, 1.7, -19.1, 1.8, 7, 0xffa850, 0.45, 0.6); shine(x, 1.5, -17.2, 0.8, 5, 0xffa850, 0); }
   if (WALKING) { // shade of the hall, the waiting room and the cooked-food stalls
@@ -806,21 +819,22 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   // camera-facing glow cards with a size of their own, as one Points object
   const points = (name, n, opacity) => {
     const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['color', 3], ['aSize', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s));
-    const m = new THREE.PointsMaterial({ name, map: radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity, sizeAttenuation: true });
+    const m = new THREE.PointsMaterial({ name, map: WALKING && name === 'halo' ? card(GLARE) : radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity, sizeAttenuation: true, ...(name === 'halo' ? glowBlend(THREE) : {}) });
     m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'attribute float aSize;').replace('gl_PointSize = size;', 'gl_PointSize = aSize * projectionMatrix[1][1]; vColor.rgb *= mix(1.0, 0.3, smoothstep(10.0, 55.0, -mvPosition.z));'); };
     const p = new THREE.Points(g, m); p.name = `harbourfront.${name}`; p.visible = HAS_DOM; group.add(p); return g;
   };
   const haloGeo = points('halo', halos.length, 1);
-  halos.forEach(([x, y, z, s, c], i) => { haloGeo.attributes.position.setXYZ(i, x, y, z); haloGeo.attributes.color.setXYZ(i, c.r, c.g, c.b); haloGeo.attributes.aSize.setX(i, s * 2); });
+  halos.forEach(([x, y, z, s, c], i) => { haloGeo.attributes.position.setXYZ(i, x, y, z); if (WALKING) c.multiplyScalar(1.9); haloGeo.attributes.color.setXYZ(i, c.r, c.g, c.b); haloGeo.attributes.aSize.setX(i, s * 2); });
   haloGeo.computeBoundingSphere();
   const PUFF = 9, steamGeo = points('steam', puffs.length * PUFF, 1);
   steamGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(13, 2, -21), 20);
 
-  const mat4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  const mat4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), sway = new THREE.Quaternion();
   const ride = (x, z, yaw, len, t, damp) => { // height, pitch and roll from the water under bow, stern and sides
     const c = Math.cos(yaw), s = Math.sin(yaw), w = (a, b) => waveHeight(x + c * a + s * b, z - s * a + c * b, t);
     const a = w(len / 2, 0), b = w(-len / 2, 0), l = w(0, 0.8), r = w(0, -0.8);
     e.set(-(l - r) / 1.6 * 0.5 * damp + 0.02 * Math.sin(1.1 * t + x), yaw, (a - b) / len * damp, 'YXZ'); q.setFromEuler(e); pv.set(x, (a + b) / 2, z);
+    if (WALKING && len < 10) { pv.y += 0.035 * Math.sin(1.25 * t + x) + 0.02 * Math.sin(2.1 * t + 2.0 * x); q.multiply(sway.setFromEuler(e.set(0.05 * Math.sin(1.45 * t + 1.7 * x), 0.03 * Math.sin(0.37 * t + x), 0.022 * Math.sin(1.05 * t + x)))); } // by the wall the chop slaps back: a moored boat is never still
     return mat4.compose(pv, q, one);
   };
   function update(t) {
