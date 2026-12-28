@@ -490,8 +490,9 @@ suitcase(-28.6, SW, -43.3, 1.3); bundle(-28.6, SW, -41.4, 0x4a6a72);
     person(-28.4, -72.4, 1.2, 'crouch', { y: SW, h: 0.68, look: { coat: 0x9a4a3c, pants: 0x2a3440 } }); person(-28.9, -71.5, 1.57, 'sit', { y: SW, look: { coat: 0x5a6a72, pants: 0x25282c } }); bundle(-28.7, SW, -70.4, 0x7a6a3a);
     // open head of the pier: low things only (the far end is at the very edge of the opening frame)
     for (const [x, z] of [[-28.9, -88], [-23.1, -88], [-28.9, -98], [-23.1, -98], [-28.9, -108], [-23.1, -108]]) bollard(x, z);
+    bench(-29.05, -93, Math.PI / 2, SW, 2.2); bench(-29.05, -102.4, Math.PI / 2, SW, 2.2); bench(-22.95, -92.4, -Math.PI / 2, SW, 2.2); suitcase(-28.5, SW, -94.6, 0.5, 0x3c4a44);
     coil(-28.7, SW, -90); coil(-23.4, SW, -96.6); coil(-23.3, SW, -106.4, 0.4); crate(-29.1, SW, -84.2, 0.8, 0.5, 0.6, 1.5); crate(-29.1, SW, -85.2, 0.8, 0.5, 0.6, 1.6, C.wood); block(-29.1, -84.7, 0.36, 0.95, 0.6);
-    box(M.plank, C.woodPale, -23.2, SW + 0.16, -102.6, 1.1, 0.08, 5.0); for (const s of [-1, 1]) box(M.matte, C.woodDark, -23.2 + s * 0.52, SW + 0.24, -102.6, 0.06, 0.2, 5.0); block(-23.2, -102.6, 0.58, 2.5, 0.5); // gangplank laid down
+    box(M.plank, C.woodPale, -23.2, SW + 0.5, -102.6, 1.1, 0.08, 5.0); for (const s of [-1, 1]) { box(M.matte, C.woodDark, -23.2 + s * 0.52, SW + 0.56, -102.6, 0.06, 0.2, 5.0); box(M.matte, C.woodDark, -23.2, SW + 0.23, -102.6 + s * 1.7, 1.2, 0.46, 0.12); } block(-23.2, -102.6, 0.58, 2.5, 0.8); // gangplank laid up on trestles
   }
 
   // ================= east promenade: quay steps, fishing, cargo =================
@@ -514,14 +515,14 @@ suitcase(-28.6, SW, -43.3, 1.3); bundle(-28.6, SW, -41.4, 0x4a6a72);
   });
   pool(51.6, -28.4, 3.6, 2.6, 0.36); person(51.9, -29.2, 0.1, 'stand', { y: SW, look: { coat: 0x46606a, pants: 0x25282c } }); person(51.2, -29.0, 0.4, 'stand', { y: SW, h: 0.7, look: { coat: 0xa8884a, pants: 0x2a3440 } });
   person(43.2, -30.3, Math.PI, 'sit_talk', { y: SW, look: { coat: 0x54606a, pants: 0x20242a } }); person(44.0, -30.3, Math.PI, 'sit', { y: SW, look: { coat: 0x8a5a4a, pants: 0x25282c } });
-  for (let k = 0; k < 3; k++) { const x = 42.6 + k * 8.2; box(M.wall, 0x8f8c80, x, SW + 0.2, -22.0, 5.4, 0.4, 0.9); box(M.matte, C.granite, x, SW + 0.42, -22.0, 5.5, 0.06, 1.0); block(x, -22.0, 2.75, 0.5, 0.6); for (let i = 0; i < 9; i++) leafBall(x - 2.3 + i * 0.57, SW + 0.5, -22.0, 0.3, 5, i % 3 ? 0x35583a : 0x4a6a3c); } // low clipped beds
+  for (let k = 0; k < 3; k++) { const x = 42.6 + k * 8.2; box(M.wall, 0x8f8c80, x, SW + 0.2, -22.0, 5.4, 0.4, 0.9); box(M.matte, C.granite, x, SW + 0.42, -22.0, 5.5, 0.06, 1.0); block(x, -22.0, 2.75, 0.5, 0.6); for (let i = 0; i < 9; i++) leafBall(x - 2.3 + i * 0.57, SW + 0.48, -22.0, 0.34, 9, i % 3 ? 0x35583a : 0x4a6a3c); } // low clipped beds
   { // net spread to dry over trestles
     const x = 62.6, z = -27.2; for (const s of [-1, 1]) { B.bar(M.matte, C.woodPale, [x + s * 1.9, SW, z - 0.5], [x + s * 1.9, SW + 1.5, z], 0.035); B.bar(M.matte, C.woodPale, [x + s * 1.9, SW, z + 0.5], [x + s * 1.9, SW + 1.5, z], 0.035); } B.bar(M.matte, C.woodPale, [x - 2.1, SW + 1.48, z], [x + 2.1, SW + 1.48, z], 0.03);
     for (const s of [-1, 1]) { for (let i = 0; i <= 14; i++) B.bar(M.matte, 0x5a5a44, [x - 1.8 + i * 0.257, SW + 1.48, z], [x - 1.8 + i * 0.257 + 0.04, SW + 0.22, z + s * 0.62], 0.008); for (let j = 1; j < 7; j++) B.bar(M.matte, 0x5a5a44, [x - 1.8, SW + 1.48 - j * 0.19, z + s * j * 0.093], [x + 1.8, SW + 1.48 - j * 0.19, z + s * j * 0.093], 0.008); }
     for (let i = 0; i < 8; i++) B.add('ballS', M.matte, 0xb07a3a, x - 1.7 + i * 0.48, SW + 0.2, z + 0.64, 0.12, 0.1, 0.1); block(x, z, 2.1, 0.6, 1.5);
   }
   { // net mender beside heaped nets
-    stool(56.6, -32.3); person(56.6, -32.3, 0.5, 'mend', { y: SW, look: { coat: 0x4a4f4a, pants: 0x23262a, hat: 0xb09a62 } }); for (let i = 0; i < 5; i++) B.add('ball', M.matte, i % 2 ? 0x3e4a3c : 0x54523c, 57.6 + i * 0.3, SW + 0.12, -32.1 + (i % 2) * 0.35, 0.9, 0.36, 0.7, i); for (let i = 0; i < 9; i++) B.add('ball', M.matte, 0xb07a3a, 57.2 + rnd() * 1.7, SW + 0.28, -32.3 + rnd() * 0.7, 0.1, 0.09, 0.1); block(58.2, -32.0, 0.95, 0.5, 0.5);
+    stool(56.6, -32.3); person(56.6, -32.3, 0.5, 'mend', { y: SW, look: { coat: 0x4a4f4a, pants: 0x23262a, hat: 0xb09a62 } }); for (let i = 0; i < 5; i++) B.add('ball', M.matte, i % 2 ? 0x3e4a3c : 0x54523c, 57.6 + i * 0.3, SW + 0.2 + (i === 2 ? 0.2 : 0), -32.1 + (i % 2) * 0.35, 0.9, 0.62, 0.7, i); for (let i = 0; i < 9; i++) B.add('ball', M.matte, 0xb07a3a, 57.2 + rnd() * 1.7, SW + 0.44, -32.3 + rnd() * 0.7, 0.1, 0.09, 0.1); block(58.2, -32.0, 0.95, 0.5, 0.75);
   }
   crates(67.4, -31.9, 0.05, SW, [3, 2, 1]); crates(69.9, -32.3, -0.06, SW, [2, 2]); sacks(67.6, -29.6, 0.1); crates(77.6, -26.6, Math.PI / 2, SW, [3, 2, 1]); for (const [x, z] of [[76.4, -23.4], [77.1, -23.7], [76.8, -23.0]]) drum(x, z, SW, x === 77.1 ? 0x2f5a5e : C.rust); block(76.8, -23.4, 0.7, 0.65, 0.95);
   handcart(71.0, -22.6, 0.3, SW, 1); tricycle(66.6, -23.4, 2.9, SW, 0); for (let i = 0; i < 4; i++) basket(65.4 + (i % 2) * 0.6, SW, -31.2 - ((i / 2) | 0) * 0.6, 0.26, 0.32, [0x9fb0b4, 0, 0xb07a3a, 0x9fb0b4][i]);
@@ -655,7 +656,7 @@ suitcase(-28.6, SW, -43.3, 1.3); bundle(-28.6, SW, -41.4, 0x4a6a72);
   L2.flush(group, 'harbourfront.lines');
 
   // ================= lights, glow and steam =================
-  for (const [x, y, z, col, i, r] of [[13, 3.0, -21.6, 0xffb060, 34, 15], [-26, 3.1, -33.4, 0xffc27a, 26, 15], [-26, 2.9, -62, 0xffc27a, 20, 15]]) { const l = new THREE.PointLight(col, i, r, 2); l.position.set(x, y, z); l.name = 'harbourfront.light'; group.add(l); }
+  for (const [x, y, z, col, i, r] of [[13, 3.0, -21.6, 0xffb060, 34, 15], [-26, 2.3, -33.2, 0xffc27a, 17, 14], [-26, 2.2, -62, 0xffc27a, 13, 14]]) { const l = new THREE.PointLight(col, i, r, 2); l.position.set(x, y, z); l.name = 'harbourfront.light'; group.add(l); }
   // camera-facing glow cards with a size of their own, as one Points object
   const points = (name, n, opacity) => {
     const g = new THREE.BufferGeometry(); for (const [k, s] of [['position', 3], ['color', 3], ['aSize', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * s), s));
