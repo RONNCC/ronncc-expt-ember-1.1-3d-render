@@ -6,6 +6,7 @@
 // browser tapes hash the same.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { carGreen } from './signals.js';
+import { WALKING } from '../district/walking.js';
 import { createWetGlass, glassClock } from './rain-glass.js';
 
 export const CAR_COUNT = 12;
@@ -1308,7 +1309,7 @@ export function createView(THREE, district, meta) {
     if (it) group.remove(it.g);
     it = kind === 'tram' ? buildTram() : buildCar(variant, +id.replace(/\D/g, '') || 0);
     it.withGlb = kind === 'tram' || carModels.size > 0;
-    if (kind === 'tram' && globalThis.__walkPage) dressed = import('./tram-walk.js').then((m) => m.dressTram(THREE, it)).catch((e) => console.warn('tram', e.message)); // on foot: a real saloon (the shots keep the plain one)
+    if (kind === 'tram' && WALKING) dressed = import('./tram-walk.js').then((m) => m.dressTram(THREE, it)).catch((e) => console.warn('tram', e.message)); // on foot: a real saloon (the shots keep the plain one)
     it.g.name = `traffic.${id}`; group.add(it.g); items.set(id, it);
     return it;
   };
