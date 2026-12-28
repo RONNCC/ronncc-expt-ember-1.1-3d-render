@@ -297,7 +297,7 @@ export function createLocals(THREE, list) {
   function umbrellaIn(s, x, y, z, lean) { // held upright by hand s
     const g = s ? -1 : 1; let tx = lean * 0.12 * -g, tz = 0.05; pole(s, 0.6 * g, -1, -0.35);
     if (WALKING) { // it gives to the wind and is brought back, a little late
-      const w = WIND.uBw.value, a = 0.045 * airAt(RX, RZ) / (Math.hypot(w.x, w.y) || 1) * (0.7 + 0.3 * sin(t * 2.3 + p.r1 * 9)), q = 0.012 * sin(t * 3.7 + p.r2 * 9);
+      const w = WIND.uBw.value, a = 0.045 * airAt(RX, RZ) / (Math.hypot(w.x, w.y) || 1) * (0.7 + 0.3 * sin(t * 2.3 + p.r1 * 9)), q = 0.012 * sin(t * 6.4 + p.r2 * 9);
       tx += a * (RC * w.x - RS * w.y) + q * 0.6; tz += a * (RS * w.x + RC * w.y) + q;
     }
     grip(s, x, y, z, -0.45 * g, 0.1, 1, tx, 1, tz);
@@ -620,7 +620,7 @@ export function createLocals(THREE, list) {
   for (const a of people) { const b = a.mate, first = b && (b.mate === a) ? (a.i < b.i ? a : b) : a; a.talkS = first === a ? 1 : -1; a.talkP = first.r1 * TAU; a.talkO = first.time; }
 
   function pose(q, time) {
-    p = q; t = time + q.time; q.talkT = time + (q.talkO ?? 0); RH = q.h; RY = q.y; RX = q.x; RZ = q.z; RC = cos(q.yaw); RS = sin(q.yaw); q.wayR = 1;
+    p = q; t = WALKING && !q.path ? (time + q.time) * (0.86 + 0.28 * q.r6) + 1.1 * sin(time * 0.23 + q.r2 * 9) /* everybody at their own pace, now slower, now quicker: no act comes round like a clock */ : time + q.time; q.talkT = time + (q.talkO ?? 0); RH = q.h; RY = q.y; RX = q.x; RZ = q.z; RC = cos(q.yaw); RS = sin(q.yaw); q.wayR = 1;
     fig = q.figOn ? q.fig : null; reset(); act[q.act]();
     if (fig) { fig.end(RX, RY, RZ, RC, RS, RH); fig = null; }
   }

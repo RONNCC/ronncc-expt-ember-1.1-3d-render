@@ -107,6 +107,7 @@ export function pathCrossings(P, Q) {
   return out;
 }
 
+const tiltOf = (q) => 2 * (q[0] * q[1] + q[2] * q[3]); // how much a car's nose is up (rad), from yaw then pitch
 function idmAccel(v, v0, aMax, gap, dv, s0 = IDM.s0) {
   const free = 1 - (v / v0) ** 4;
   if (gap === Infinity) return aMax * free;
@@ -292,6 +293,8 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
 
       const road = sim.live?.road; // the live walk: people may be anywhere (sim/live-roads.js)
       if (road) { road.look(sim); for (const c of crosswalks) c.occupied = road.on(c.polygon, pointInPoly); } // on the stripes, not waiting at the kerb
+      // live: a foot that eases off as the car comes to its place, instead of standing on the brake for the last metre
+      const soft = road ? (a, v, d) => Math.max(a, -(0.62 * v * v / Math.max(d, 0.06) + 0.5)) : (a) => a;
       for (const c of cars) {
         const lane = lanes[c.lane], front = c.s + c.len / 2;
         let a = idmAccel(c.v, c.v0, c.aMax, Infinity, 0);
@@ -300,11 +303,11 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
           const cap = road.cap(lane, c.s, c.v);
           if (c.v > cap * 0.9) a = Math.min(a, (cap - c.v) * 2);
           if (gap <= 0.35) a = -9; // as short as the tyres can
-          else if (gap < Infinity) a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, gap - 0.3, c.v, 0.9));
+          else if (gap < Infinity) a = Math.min(a, soft(idmAccel(c.v, c.v0, c.aMax, gap - 0.3, c.v, 0.9), c.v, gap - 0.6));
         }
         let lead = null;
         for (const o of cars) if (o.lane === c.lane && o.s > c.s && (!lead || o.s < lead.s)) lead = o;
-        if (lead) a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, lead.s - lead.len / 2 - front, c.v - lead.v));
+        if (lead) a = Math.min(a, soft(idmAccel(c.v, c.v0, c.aMax, lead.s - lead.len / 2 - front, c.v - lead.v), c.v, lead.s - lead.len / 2 - front - 1 + (lead.v * lead.v) / 7));
         c.hold = Infinity; // hard limit for the front bumper this step
         for (const x of lane.crossings) {
           if (x.sEntry < front - 0.1 || x.sEntry - front > LOOK) { if (front > x.sExit) c.stopFor.delete(x.cw.id); continue; }
@@ -314,7 +317,7 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
           else if (c.stopFor.has(x.cw.id) || dist >= (c.v * c.v) / (2 * B_COMMIT)) c.stopFor.add(x.cw.id);
           // live: wait before the stripes when the queue beyond leaves no room
           const full = road && lead && lead.s - lead.len / 2 + (lead.v * lead.v) / 5 < x.sExit + c.len + 1.2 && dist >= (c.v * c.v) / (2 * B_COMMIT);
-          if (full || x.cw.occupied || c.stopFor.has(x.cw.id)) a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, dist, c.v, 1.0));
+          if (full || x.cw.occupied || c.stopFor.has(x.cw.id)) a = Math.min(a, soft(idmAccel(c.v, c.v0, c.aMax, dist, c.v, 1.0), c.v, dist + (dist < 1 ? 0.6 : 0)));
           if (x.cw.occupied) c.hold = Math.min(c.hold, Math.max(front, x.sEntry - 0.3));
         }
         for (let zi = 0; zi < lane.zones.length; zi++) {
@@ -336,12 +339,14 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
             const free = chain.every((g) => (g.zone.owner === null || g.zone.owner === c.id) && !arriving(g, tMe, c) && !bodyIn(g.zone, c));
             if (boxFree && free) { for (const g of chain) g.zone.owner = c.id; continue; }
           }
-          a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, dist - 0.5, c.v, 0.5));
+          a = Math.min(a, soft(idmAccel(c.v, c.v0, c.aMax, dist - 0.5, c.v, 0.5), c.v, dist - 0.3));
           c.hold = Math.min(c.hold, Math.max(front, entry - 0.2));
           break; // zones past a hold don't matter this step
         }
         if (gap < Infinity && c.v < 1.2) c.hold = Math.min(c.hold, front + Math.max(0, gap - 0.2)); // no creeping up to someone's knees
-        c.a = Math.max(-9, a);
+        a = Math.max(-9, a);
+        if (road && a > -4.5) { const was = c.v < 0.02 && a <= 0 ? 0 : c.a; a = Math.max(was - 16 * dt, Math.min(was + 6 * dt, a)); if (a > 0 && c.v < 0.05 && c.hold - front < 0.05) a = 0; } // pedals are pressed, not switched
+        c.a = a;
       }
       // integrate front-to-back per lane so hard gaps use the leader's new position
       const order = cars.slice().sort((p, q) => (p.lane - q.lane) || (q.s - p.s));
@@ -353,6 +358,10 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
         let lim = c.hold - c.len / 2;
         if (lead) lim = Math.min(lim, lead.s - lead.len / 2 - 0.5 - c.len / 2);
         if (sNew > lim) { sNew = Math.max(c.s, lim); v = Math.min(v, (sNew - c.s) / dt); }
+        if (road) { // the body dips on its springs, 1.4 swings a second; the front wheels turn into the bend ahead
+          const push = v > 0.03 || c.v > 0.03 ? (v - c.v) / dt : 0; c.pitch ??= 0; c.vp ??= 0; c.vp += (-77 * (c.pitch - 0.0062 * Math.max(-6, Math.min(3, push))) - 6.2 * c.vp) * dt; c.pitch += c.vp * dt;
+          const p = lanes[c.lane].path, a = p.pose(c.s + 0.4).dir, b = p.pose(c.s + 2.4).dir, w = Math.atan2(b[0] * a[1] - b[1] * a[0], a[0] * b[0] + a[1] * b[1]) * 1.3; c.steer = (c.steer ?? 0) + (Math.max(-0.6, Math.min(0.6, w)) - (c.steer ?? 0)) * Math.min(1, 5 * dt);
+        }
         c.dist += sNew - c.s; c.s = sNew; c.v = v;
         c.waitT = v < 0.5 ? c.waitT + dt : 0;
         if (c.s - c.len / 2 > lanes[c.lane].path.len + 2) respawn(c);
@@ -406,8 +415,9 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
     },
 
     snapshot() {
-      const out = cars.map((c) => ({ id: c.id, kind: 'car', pos: c.pose.pos, quat: c.pose.quat,
-        a: [c.dist / WHEEL_R, c.a < -0.5 || c.v < 0.1 ? 1 : 0, c.variant, 0] }));
+      const tilted = (q, p) => (p ? [q[1] * Math.sin(p / 2), q[1] * Math.cos(p / 2), q[3] * Math.sin(p / 2), q[3] * Math.cos(p / 2)] : q);
+      const out = cars.map((c) => ({ id: c.id, kind: 'car', pos: c.pose.pos, quat: tilted(c.pose.quat, c.pitch),
+        a: [c.dist / WHEEL_R, c.a < -0.5 || c.v < 0.1 ? 1 : 0, c.variant, c.steer ?? 0] })); // pitch and steer: the live walk only
       if (tram) out.push({ id: TRAM_ID, kind: 'tram', pos: tram.pose.pos, quat: tram.pose.quat,
         a: [tram.dist / TRAM.wheelR, tram.a < -0.3 || tram.v < 0.05 ? 1 : 0, 0, tram.doors] });
       return out;
@@ -1352,6 +1362,10 @@ export function createView(THREE, district, meta) {
         it.g.quaternion.set(st.quat[0], st.quat[1], st.quat[2], st.quat[3]);
         for (const w of it.wheels) {
           w.rotation.z = -st.a[0];
+          if (WALKING && kind === 'car') { // the body dips, the wheels stay on the road; the front pair steers
+            w.userData.y0 ??= w.position.y; w.position.y = w.userData.y0 - w.position.x * tiltOf(st.quat);
+            if (w.position.x > 0) { w.rotation.order = 'YXZ'; w.rotation.y = st.a[3]; }
+          }
         }
         // The driver-POV cockpit belongs to an eye inside this car: probe the camera in
         // car-local space and require it inside the cabin volume. From any exterior camera

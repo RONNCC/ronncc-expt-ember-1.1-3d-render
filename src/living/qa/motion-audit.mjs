@@ -15,7 +15,7 @@ const f2 = (v) => +v.toFixed(3);
 // Everything about one body with bones: feet, knees, heading, head.
 export function watchBody(THREE, name, bones, scale, ankle, ball, walkable) {
   const P = new THREE.Vector3(), Q = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), q = new THREE.Quaternion(), F = new THREE.Vector3();
-  const b = { name, slide: [], under: [], over: [], knee: [], kneeAcc: [], yaw: [], head: [], spinNoStep: 0, startNoStep: 0, starts: 0, push: [], n: 0, still: [], worst: null, prev: null };
+  const b = { name, slide: [], under: [], over: [], knee: [], kneeAcc: [], yaw: [], head: [], spinNoStep: 0, startNoStep: 0, starts: 0, push: [], n: 0, run: [0, 1].map(() => ({ b: [], h: [] })), worst: null, prev: null };
   const at = (bone, y, z, out) => out.set(0, y, z).applyMatrix4(bone.matrixWorld);
   b.look = (t, near) => {
     const o = { t, feet: [], knee: [] };
@@ -26,14 +26,16 @@ export function watchBody(THREE, name, bones, scale, ankle, ball, walkable) {
     }
     P.setFromMatrixPosition(bones.hips.matrixWorld); o.x = P.x; o.z = P.z; bones.hips.getWorldQuaternion(q); F.set(0, 0, 1).applyQuaternion(q); o.yaw = atan2(F.x, F.z);
     bones.head.getWorldQuaternion(q); F.set(0, 0, 1).applyQuaternion(q); o.head = wrap(atan2(F.x, F.z) - o.yaw);
-    const p = b.prev; b.prev = o; if (!p || t - p.t > DT * 1.5 || !near) { b.since = 0; return; }
+    const p = b.prev; b.prev = o; if (!p || t - p.t > DT * 1.5 || !near) { b.since = 0; for (const r of b.run) r.b.length = r.h.length = 0; return; }
     b.n++; b.since = (b.since ?? 0) + 1; if (b.since < 3) return;
     const vx = (o.x - p.x) / DT, vz = (o.z - p.z) / DT, v = hypot(vx, vz); let moved = false;
     for (let i = 0; i < 2; i++) {
       const a = p.feet[i], c = o.feet[i]; b.under.push(max(0, -c.low)); b.over.push(max(0, min(o.feet[0].low, o.feet[1].low)));
-      // on the ground: the part of the sole that stays lowest over the two pictures
-      const ballDown = a.by < 0.012 && c.by < 0.012, heelDown = a.hy < 0.012 && c.hy < 0.012; if (!(ballDown || heelDown)) { moved = true; continue; }
-      const sl = min(ballDown ? hypot(c.bx - a.bx, c.bz - a.bz) : 9, heelDown ? hypot(c.hx - a.hx, c.hz - a.hz) : 9) / DT; b.slide.push(sl); if (!b.worst || sl > b.worst[0]) b.worst = [f2(sl), f2(t), f2(v)];
+      // on the ground: heel or ball within 12 mm for five pictures running (less is a foot that lands or leaves)
+      const ballDown = a.by < 0.012 && c.by < 0.012, heelDown = a.hy < 0.012 && c.hy < 0.012, run = b.run[i]; if (!ballDown && !heelDown) moved = true;
+      for (const [k, down, d] of [['b', ballDown, hypot(c.bx - a.bx, c.bz - a.bz)], ['h', heelDown, hypot(c.hx - a.hx, c.hz - a.hz)]]) if (down) run[k].push(d / DT); else run[k].length = 0;
+      const mid = (l) => (l.length >= 5 ? l[l.length - 3] : null), m1 = mid(run.b), m2 = mid(run.h); if (m1 === null && m2 === null) continue;
+      const sl = min(m1 ?? 9, m2 ?? 9); b.slide.push(sl); if (!b.worst || sl > b.worst[0]) b.worst = [f2(sl), f2(t), f2(v)];
     }
     const w = wrap(o.yaw - p.yaw) / DT; b.yaw.push(abs(w)); if (b.lastW !== undefined) b.head.push(abs(o.head - p.head) / DT); b.lastW = w;
     if (moved) b.lastMoved = t; b.turned = v < 0.25 ? (b.turned ?? 0) + w * DT : 0; if (moved) b.turned = 0; if (abs(b.turned) > 0.6) { b.spinNoStep++; b.turned = 0; } // half a radian with both soles down
@@ -72,7 +74,7 @@ export async function motion({ seconds = 8, only = null, world = null } = {}) {
         b.look(t, true); }
       for (const c of traffic.cars) { let k = cars.get(c.id); if (!k) cars.set(c.id, k = { a: [], j: [], v: c.v, yaw: null, w: [] }); const e = reader.at(t).get(c.id); const yaw = atan2(2 * (e.quat[3] * e.quat[1]), 1 - 2 * e.quat[1] ** 2);
         if (k.at && hypot(e.pos[0] - k.at[0], e.pos[2] - k.at[1]) < 1) { k.yaw = wrap(yaw - k.yaw0) / DT; k.w.push(abs(k.yaw)); } k.at = [e.pos[0], e.pos[2]]; k.yaw0 = yaw;
-        const a = (c.v - k.v) / DT; if (abs(a) < 60) { k.a.push(abs(a)); if (k.la !== undefined) k.j.push(abs(a - k.la) / DT); k.la = a; } k.v = c.v; }
+        if (i % 6) continue; const a = (c.v - k.v) / DT / 6, back = c.s < (k.s ?? c.s); k.s = c.s; if (!back && i) { if (a < -4.2 && (R.hard ??= []).length < 12) R.hard.push(`${c.id} t ${t.toFixed(1)} v ${k.v.toFixed(1)} a ${a.toFixed(1)}`); k.a.push(abs(a)); if (k.la !== undefined) k.j.push(abs(a - k.la) / DT / 6); k.la = a; } k.v = c.v; }
     }
   }
   const sw = [...swings.values()], cross = (x, ts) => { let m = 0, n = 0, run = 0; const M = x.reduce((a, b) => a + b, 0) / x.length; for (let i = 1; i < x.length; i++) { if (ts[i] - ts[i - 1] > 0.05) continue; run += ts[i] - ts[i - 1]; if ((x[i] - M) * (x[i - 1] - M) < 0) n++; } return run ? n / 2 / run : m; };
@@ -88,8 +90,8 @@ export async function motion({ seconds = 8, only = null, world = null } = {}) {
 export function floats(w, seconds = 60) {
   const out = {}, seen = [];
   w.scene.traverse((o) => { if (/sampan|junk|walla|boat|ferry\.hull|launch/i.test(o.name) && !o.userData.seen) seen.push(o); });
-  const tr = new Map(seen.map((o) => [o, { y: [], r: [], p: [] }])), e = new w.THREE.Euler(), T0 = 100;
-  for (let t = T0; t < T0 + seconds; t += 0.1) { w.district.update?.(t); for (const [o, k] of tr) { k.y.push(o.position.y); k.r.push(o.rotation.x); k.p.push(o.rotation.z); } }
+  const tr = new Map(seen.map((o) => [o, { y: [], r: [], p: [] }])), up = new w.THREE.Vector3(), fw = new w.THREE.Vector3(), T0 = 100;
+  for (let t = T0; t < T0 + seconds; t += 0.1) { w.district.update?.(t); for (const [o, k] of tr) { k.y.push(o.position.y); up.set(0, 1, 0).applyQuaternion(o.quaternion); fw.set(1, 0, 0).applyQuaternion(o.quaternion); k.p.push(Math.asin(fw.y)); k.r.push(Math.asin(max(-1, min(1, up.x * -fw.z + up.z * fw.x)))); } }
   const per = (l) => { const m = l.reduce((a, b) => a + b, 0) / l.length; let n = 0; for (let i = 1; i < l.length; i++) if ((l[i] - m) * (l[i - 1] - m) < 0) n++; return n > 1 ? f2(2 * l.length * 0.1 / n) : 0; }, size = (l) => max(...l) - min(...l);
   for (const [o, k] of tr) if (size(k.y) + size(k.r) + size(k.p) > 1e-4) out[o.name] = { heaveM: f2(size(k.y)), rollDeg: f2(DEG * size(k.r)), rollS: per(k.r), pitchDeg: f2(DEG * size(k.p)), pitchS: per(k.p) };
   return out;
