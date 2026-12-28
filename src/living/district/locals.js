@@ -14,11 +14,11 @@
 //          sex 'm' | 'f'; prop 'erhu' (with 'mend': plays the instrument a place has set up) or 'none' (with 'cook': the wok is the place's own); wear 'jacket' | 'shirt' | 'singlet' | 'dress' | 'raincoat' | 'shorts'; apron (hex); hair style: style 'short' | 'bun' | 'bob' | 'bald';
 //          headwear 'cap' | 'straw'. All optional.
 // Where the work is, so places can put the furniture under it (metres in front of pos, height above it; a child scales by h):
-//   lean: rail 0.42 in front, 1.05 high. cook: wok rim 0.93 high, 0.50 in front (stove top at 0.82). serve: hands reach 0.55 in front at 1.1 (counter <= 1.0).
+//   choose: goods 0.5 in front, their height in `table`. lean: rail 0.42 in front, 1.05 high. cook: wok rim 0.93 high, 0.50 in front (stove top at 0.82). serve: hands reach 0.55 in front at 1.1 (counter <= 1.0).
 //   eat: the bowl is held up, table edge from 0.40 in front. play_board: the piece lands 0.50 in front. push_cart: the cart reaches 1.75 in front.
 import { PARTS, SIZE as Z, SINGLET, SINGLET_SKIN } from './locals-parts.js';
 
-export const ACTS = ['stand', 'talk', 'phone', 'smoke', 'sit', 'sit_talk', 'sit_read', 'eat', 'cook', 'serve', 'sweep', 'fish', 'lean', 'crouch',
+export const ACTS = ['stand', 'talk', 'phone', 'smoke', 'sit', 'sit_talk', 'sit_read', 'eat', 'cook', 'serve', 'choose', 'sweep', 'fish', 'lean', 'crouch',
   'mend', 'play_board', 'carry', 'push_cart', 'stroll', 'umbrella', 'taichi', 'wave'];
 export const RAIL = [1.05, 0.42]; // height, distance in front, for 'lean'
 export const WOK = [0.93, 0.5];
@@ -419,6 +419,15 @@ export function createLocals(THREE, list) {
       stance(0.6); const u = fract(t / 7.5 + p.r2), a = pulse(u, 0.15, 0.32, 0.5, 0.66); if (p.mate) lookAt(p.mx, p.my + 1.5 * p.mh, p.mz, 0.8 * (0.35 + 0.65 * a)); else hy *= 0.5; hp = mix(0.3, hp, 0.3 + 0.7 * a); cpitch = 0.05 + 0.2 * a; body();
       const x = 0, y = mix(1.03, 1.1, a), z = mix(0.27, 0.53, a); put(K.bowl, CHINA, ID, x, y, z, 0.075, 0.062, 0.075); rod(0xb08a52, x, y - 0.014, z, x, y - 0.02, z, 0.068);
       for (let s = 0; s < 2; s++) { const g = s ? -1 : 1; pole(s, 0.7 * g, -1, -0.3); palm(s, x + 0.055 * g, y - 0.035, z - 0.005, -0.45 * g, 0.12, 1, 0.55 * g, 0.75, 0.15); }
+    },
+    choose() { // over a stall: reaches for a piece of fruit, holds it up, puts it back; shopping basket in the other hand
+      stance(0.5); const n = t / 7 + p.r2, u = fract(n), side = 0.34 * (fract(floor(n) * 0.618 + p.r1) - 0.5), take = pulse(u, 0.05, 0.18, 0.86, 0.97), up = pulse(u, 0.3, 0.44, 0.72, 0.84);
+      cpitch = 0.08 + 0.15 * take * (1 - up); hp = mix(0.5, 0.34, up); hy = mix(side, -0.12, up); visitor = 0.7; body();
+      const top = clamp(p.rim, 0.55, 1.08) + 0.075, low = take * (1 - up), x = mix(mix(-0.2, side - 0.06, take), -0.07, up), y = mix(mix(0.95, top, take), 1.2, up), z = mix(mix(0.2, 0.5, take), 0.31, up);
+      pole(1, -0.85, -0.7, -0.3); palm(1, x, y, z, 0.3, mix(-0.15, 0.25, up), 1, 0.45 * up, mix(-1, 0.8, up), 0.1);
+      if (u > 0.2 && u < 0.86) put(K.bowl, p.r1 < 0.5 ? 0xb8752e : 0x7f9a45, ID, x + 0.01, y + mix(-0.05, 0.045, up) - 0.01 * low, z + 0.01, 0.036, 0.034, 0.036);
+      pole(0, 0.8, -1, -0.5); grip(0, 0.23, 0.93, 0.12, 0.1, -0.6, 0.8, 0, 0.2, 1);
+      put(K.bowl, WICKER, ID, 0.25, 0.7, 0.13, 0.13, 0.12, 0.17); rod(WICKER, 0.25, 0.74, -0.03, 0.25, 0.92, 0.08, 0.007); rod(WICKER, 0.25, 0.74, 0.29, 0.25, 0.92, 0.17, 0.007); rod(WICKER, 0.25, 0.92, 0.08, 0.25, 0.92, 0.17, 0.007);
     },
     sweep() {
       const a = t * 2.05 + p.r1 * 9, s = sin(a), up = max(0, -cos(a)); py = 0.85; px = 0.03 * s; FZ[0] = 0.16; FZ[1] = -0.14; FX[0] = 0.12; FX[1] = -0.12; FA[0] = 0.12; FA[1] = -0.45; pz = 0.02;
