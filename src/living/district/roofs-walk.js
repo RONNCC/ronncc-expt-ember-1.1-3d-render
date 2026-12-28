@@ -33,7 +33,7 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
         box(x, x + L, y, y + H + (s > 0 ? 0.35 : 0), a, b, hex(pick([0x4e4a40, 0x3f4c48, 0x5c4a3a])), tin, y + H + (s > 0 ? 0 : 0.35));
         for (let i = 0; i < n; i++) { const u = x - 0.15 + (L + 0.3) * (i + 0.5) / n, ya = y + H + (s > 0 ? 0.35 : 0) + 0.05, yb = y + H + (s > 0 ? 0 : 0.35) + 0.05; quad([u - 0.13, yb, b + 0.2], [u + 0.13, yb, b + 0.2], [u + 0.13, ya, a - 0.2], [u - 0.13, ya, a - 0.2], tin.map((v) => v * (i % 3 ? 1.25 : 0.8))); }
         const f = s > 0 ? b + 0.02 : a - 0.02, q = (u0, u1, v0, v1, c) => quad(...(s > 0 ? [[u0, v0, f], [u1, v0, f], [u1, v1, f], [u0, v1, f]] : [[u1, v0, f], [u0, v0, f], [u0, v1, f], [u1, v1, f]]), c);
-        q(x + 0.25, x + 1.0, y, y + 1.85, hex(0x2a332f)); if (rng() < 0.6) { const c = pick([[1, 0.62, 0.28], [1, 0.7, 0.4], [0.7, 0.95, 0.9]]); card([[x + 1.25, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.6, f + s * 0.02], [x + 1.25, y + 1.6, f + s * 0.02]], [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]], c.map((v) => v * 0.7)); pool(x + 1.5, y + 0.06, f + s * 0.9, 1.7, 1.3, c.map((v) => v * 0.07)); }
+        q(x + 0.25, x + 1.0, y, y + 1.85, hex(0x2a332f)); if (rng() < 0.6) { const c = pick([[1, 0.62, 0.28], [1, 0.7, 0.4], [0.7, 0.95, 0.9]]); card([[x + 1.25, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.0, f + s * 0.02], [x + 2.0, y + 1.6, f + s * 0.02], [x + 1.25, y + 1.6, f + s * 0.02]], [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]], c.map((v) => v * 0.3)); pool(x + 1.5, y + 0.06, f + s * 0.9, 1.7, 1.3, c.map((v) => v * 0.03)); }
         used.push(x); x += L + 0.5;
       } else if (t < 0.48 && room > 3.4) { // a tarpaulin on poles, bellied with rain
         const L = 2.6 + rng() * Math.min(1.8, room - 3), D = Math.min(2.4, d * 0.22), H = 2.1, col = hex(pick(TARP), 0.8), a = ze + s * 0.5, g = (i, j) => [x + L * i / 4, y + H + 0.25 * (j / 3) - 0.9 * (i / 4) * (1 - i / 4) * (j / 3) * (1 - j / 3) * 2.2, a + s * D * j / 3];
@@ -63,7 +63,7 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
     }
   }
   const lamp = [1, 0.66, 0.32];
-  for (const [x, z] of lampSites()) pool(x, 0.26, z, 12.5, 8.5, lamp.map((v) => v * 0.27));
+  for (const [x, z] of lampSites()) pool(x, 0.26, z, 13, 9, lamp.map((v) => v * 0.19));
   for (let z = -6; z < 22; z += 7) pool(38, 0.26, z, 3, 5, [0.5, 0.3, 0.14]); // the alley
   for (let z = -8; z < 80; z += 12) if (z < 22 || z > 40) pool(64, 0.26, z, 9, 8.5, [0.20, 0.135, 0.07]); // the side street
   for (let x = -34; x < 82; x += 16) pool(x, 0.26, -21.2, 9.5, 7.5, lamp.map((v) => v * 0.24)); // the quay
