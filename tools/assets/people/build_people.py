@@ -475,7 +475,7 @@ class Person:
         V, F = G.loft(rows, cap=False)
         return self.add(V, G.outward(V, G.tris(F)), col, kind, tint, self.onshell(V) if W is None else W, far=0.6)
 
-    def neck_ring(self, profile, gap=0.35, col=WHITE, kind="cloth", tint=1.0, base=0.0, slope=0.55, back=0.0, n=30, taper=None, far=0.6, W=None):
+    def neck_ring(self, profile, gap=0.35, col=WHITE, kind="cloth", tint=1.0, base=0.0, slope=0.55, back=0.0, n=30, taper=None, far=0.6, W=None, leaf=()):
         """Collar: profile = [(out, up), ...] swept round the neck with an opening of +-gap rad at the front."""
         B, nk = self.B, self.B.rest["neck"]
         m = (np.abs(B.V[:, 1] - (nk[1] + 0.045)) < 0.02) & (B.w("neck", "head") > 0.5)
@@ -492,6 +492,14 @@ class Person:
             c = np.array([d[0] * (rx + 0.003), nk[1] + 0.012 + base - slope * (z0 - nk[2]) * 0.9, z0])
             k = taper(u) if taper else (1, 1)
             rings.append(np.array([c + d * o * k[0] + np.array([0, h * (k[2] if len(k) > 2 and h < 0.01 else k[1]), 0]) for o, h in profile]))
+        for R in rings:  # the leaf lies on the coat, not in it
+            for j, lift in leaf:
+                q, nn, _, _ = self.shell.find_nearest(tuple(R[j]))
+                if q is not None:
+                    q, nn = np.array(q), np.array(nn)
+                    nn = -nn if nn @ (q - (0, q[1], zc)) < 0 else nn
+                    if (R[j] - q) @ nn < lift:
+                        R[j] = q + nn * lift
         V, F = G.loft(rings, close=True, cap=not full)
         if full:
             m_ = len(profile)

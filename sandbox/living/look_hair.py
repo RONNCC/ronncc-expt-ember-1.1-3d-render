@@ -164,7 +164,7 @@ class Head:
             shade = np.take_along_axis(np.exp(rng.normal(0, 0.38, (q, nl))), which, 1) * np.exp(rng.normal(0, 0.22, (q, 1)))
             warm = np.take_along_axis(rng.uniform(0, 1, (q, nl)), which, 1)[..., None]
             base = base * shade[..., None] * (1 + warm * np.array([0.35, 0.08, -0.12]))
-            grey = rng.random((q, m)) < 0.018
+            grey = rng.random((q, m)) < 0.010
             base = np.where(grey[..., None], np.array([0.30, 0.30, 0.31]), base)
             out = (c - mid)
             x, d = R - L, np.gradient(c, axis=1)
@@ -322,12 +322,12 @@ def material(people, wet):
                 sock.default_value = v
         return x.outputs[out]
     k = math_("MULTIPLY", math_("MULTIPLY_ADD", odd, 0.8, 0.6), math_("MULTIPLY_ADD", lock, 1.0, 0.5))
-    k = math_("MULTIPLY", k, math_("MULTIPLY_ADD", math_("POWER", along, 0.7), 0.75, 0.25))
+    k = math_("MULTIPLY", k, math_("MULTIPLY_ADD", math_("POWER", along, 0.7), 0.60, 0.45))
     body = vec("SCALE", attr("tone").outputs["Vector"], math_("MULTIPLY", k, 2.6))
     # the glancing half of the same sky light (Kajiya and Kay): a cool band where the strand lies across the half vector
     geo = N("ShaderNodeNewGeometry")
     sheen = None
-    for sky, power, amount in (((0.0, 0.0, 1.0), 26.0 if wet else 14.0, 0.46 if wet else 0.34), ((0.0, 0.0, 1.0), 3.0, 0.045)):
+    for sky, power, amount in (((0.0, 0.0, 1.0), 26.0 if wet else 14.0, 0.32 if wet else 0.24), ((0.0, 0.0, 1.0), 3.0, 0.036)):
         half = vec("NORMALIZE", vec("ADD", geo.outputs["Incoming"], vec("ADD", sky, vec("SCALE", attr("out").outputs["Vector"], 0.9))))
         th = vec("DOT_PRODUCT", half, attr("lie").outputs["Vector"], out=1)
         th = math_("ADD", th, math_("MULTIPLY_ADD", lock, 0.30, -0.15))  # scales tilt a little differently from lock to lock
