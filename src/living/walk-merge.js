@@ -287,6 +287,11 @@ export function mergeForWalk(THREE, { district, views }) {
   // The water is one wide moving sheet: it is drawn when any strip of it can be seen, and only then does harbour.js make waves.
   const water = world.getObjectByName('harbour.water'), strips = [], see = new THREE.Frustum(), pv = new THREE.Matrix4();
   if (water) { water.geometry.computeBoundingBox(); box.copy(water.geometry.boundingBox).applyMatrix4(water.matrixWorld); const w = (box.max.x - box.min.x) / 48; for (let i = 0; i < 48; i++) strips.push(new THREE.Box3(new THREE.Vector3(box.min.x + i * w, box.min.y - 1.5, box.min.z), new THREE.Vector3(box.min.x + (i + 1) * w, box.max.y + 1.5, box.max.z))); }
+  // The towers across the harbour are one mesh as well: from the streets behind the houses they are left out when every slice of them is behind a house.
+  const towers = world.getObjectByName('harbour.city.towers'), slices = [];
+  if (towers) { const p = towers.geometry.attributes.position, q = new THREE.Vector3(), N = 64; towers.geometry.computeBoundingBox(); box.copy(towers.geometry.boundingBox).applyMatrix4(towers.matrixWorld); const x0 = box.min.x, w = (box.max.x - x0) / N, ix = towers.geometry.index, all = Array.from({ length: N }, () => new THREE.Box3());
+    for (let i = 0; i < ix.count; i += 3) { const t = new THREE.Box3(); for (let k = 0; k < 3; k++) t.expandByPoint(q.fromBufferAttribute(p, ix.getX(i + k)).applyMatrix4(towers.matrixWorld)); all[Math.min(N - 1, Math.max(0, Math.floor(((t.min.x + t.max.x) / 2 - x0) / w)))].union(t); }
+    slices.push(...all.filter((b) => !b.isEmpty())); }
   if (shade) world.add(shade);
   // nothing in here moves: three.js need not walk through it every frame
   const calm = (o) => { if (moving.has(o)) return false; let all = true; for (const c of o.children) if (!calm(c)) all = false; if (all) o.updateMatrixWorld = still; else if (o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; } return all; };
@@ -309,8 +314,9 @@ export function mergeForWalk(THREE, { district, views }) {
     // Once a frame, after the camera has moved: which pieces to draw, and how finely. Free while the eye stands still.
     cull(camera) {
       follow.sync?.();
+      see.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      if (towers) towers.visible = slices.some((b) => see.intersectsBox(b) && !hider.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z));
       if (water) {
-        see.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         water.visible = strips.some((b) => see.intersectsBox(b) && !hider.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z));
       }
       v.setFromMatrixPosition(camera.matrixWorld); if (v.x === lx && v.y === ly && v.z === lz) return; lx = v.x; ly = v.y; lz = v.z;
