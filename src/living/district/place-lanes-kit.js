@@ -503,7 +503,7 @@ function haloMesh(THREE, rows) {
   const m = new THREE.Mesh(g, fx(THREE, 'halos', {}, `
     attribute vec2 corner; attribute float size; attribute vec3 tint; varying vec2 vC; varying vec3 vT;
     void main() { ${LOW} vec4 p = viewMatrix * vec4(position, 1.0); p.z += min(0.25, -p.z * 0.3); p.xy += corner * size * 0.5; vC = corner; vT = tint * low * smoothstep(0.4, 1.6, -p.z); gl_Position = projectionMatrix * p; }`, `
-    varying vec2 vC; varying vec3 vT; void main() { float r = dot(vC, vC); if (r > 1.0) discard; float a = ${WALKING ? '1.9 / (1.0 + pow(r / 0.022, 0.85))' : 'exp(-3.5 * r)'} * (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vT * a, 1.0); ${OUT} }`));
+    varying vec2 vC; varying vec3 vT; void main() { float r = dot(vC, vC); if (r > 1.0) discard; float a = ${WALKING ? '1.9 / (1.0 + pow(r / 0.034, 0.85))' : 'exp(-3.5 * r)'} * (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vT * a, 1.0); ${OUT} }`));
   Object.assign(m.material, glowBlend(THREE)); m.name = 'halos'; m.renderOrder = 4; return m;
 }
 function steamMesh(THREE, rows, uT) {

@@ -11,4 +11,4 @@ export const onQuayShop = (x, pad = 0) => QUAY_SHOPS.some(([a, b]) => x > a - pa
 export const glowBlend = (THREE) => WALKING
   ? { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, premultipliedAlpha: true }
   : { blending: THREE.AdditiveBlending };
-export const GLARE = (r) => (1 - r * r) ** 2 / (1 + (r / 0.13) ** 1.7); // alpha at r 0..1 of the card, in display values
+export const GLARE = (r) => (1 - r * r) ** 2 / (1 + (r / 0.17) ** 1.7); // alpha at r 0..1 of the card, in display values

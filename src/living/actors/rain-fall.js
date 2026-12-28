@@ -107,7 +107,7 @@ const HALO_FS = `
 varying vec2 vUv; varying vec3 vCol; varying float vR;
 void main() {
 	float q = dot( vUv, vUv ); if ( q > 1.0 ) discard;
-${WALKING ? `	float r = sqrt( q ) * vR, skirt = 1.0 / ( 1.0 + pow( r / 0.17, 1.7 ) ); // a hot core and a skirt that loses its colour in the wet air
+${WALKING ? `	float r = sqrt( q ) * vR, skirt = 1.0 / ( 1.0 + pow( r / 0.23, 1.7 ) ); // a hot core and a skirt that loses its colour in the wet air
 	vec3 c = vCol * 7.5 * skirt * ( 1.0 - q ) * ( 1.0 - q ); gl_FragColor = vec4( mix( vec3( dot( c, vec3( 0.3, 0.5, 0.2 ) ) ) * vec3( 1.0, 1.0, 1.04 ), c, 0.35 + 0.65 * smoothstep( 0.05, 0.5, skirt ) ), 1.0 );` :
 `	gl_FragColor = vec4( vCol * ( 1.0 - q ) * ( 1.0 - q ) / ( sqrt( q ) * vR + ${FALL.haloCore.toFixed(3)} ), 1.0 ); // light scattered once by the air on the way past: 1 / distance`}
 	#include <tonemapping_fragment>
