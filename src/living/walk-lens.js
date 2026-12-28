@@ -109,7 +109,25 @@ export const PASSES = {
     }`,
 };
 
-// -> { on, render(t), size and cost }, or null when this browser cannot do it: then the page draws as it would without.
+// Without the lens: the world drawn with one sample a point, and its stair-stepped edges smoothed afterwards by one small pass (after FXAA).
+// Four samples a point cost about as much as everything else together where many people are in view (qa/walk-frame.mjs).
+export const EDGES = `uniform sampler2D tScene; uniform vec2 uStep;
+    float lum( vec3 c ) { return dot( c, vec3( 0.299, 0.587, 0.114 ) ); }
+    void main() {
+      vec3 m = texture2D( tScene, vUv ).rgb;
+      float a = lum( texture2D( tScene, vUv + uStep * vec2( -1.0, -1.0 ) ).rgb ), b = lum( texture2D( tScene, vUv + uStep * vec2( 1.0, -1.0 ) ).rgb );
+      float c = lum( texture2D( tScene, vUv + uStep * vec2( -1.0, 1.0 ) ).rgb ), d = lum( texture2D( tScene, vUv + uStep ).rgb ), l = lum( m );
+      float lo = min( l, min( min( a, b ), min( c, d ) ) ), hi = max( l, max( max( a, b ), max( c, d ) ) );
+      if ( hi - lo < max( 0.03, hi * 0.11 ) ) { gl_FragColor = vec4( m, 1.0 ); return; }
+      vec2 dir = vec2( ( c + d ) - ( a + b ), ( a + c ) - ( b + d ) );
+      float k = 1.0 / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( a + b + c + d ) * 0.03125, 0.0078125 ) );
+      dir = clamp( dir * k, -8.0, 8.0 ) * uStep;
+      vec3 p = 0.5 * ( texture2D( tScene, vUv - dir / 6.0 ).rgb + texture2D( tScene, vUv + dir / 6.0 ).rgb );
+      vec3 q = 0.5 * p + 0.25 * ( texture2D( tScene, vUv - dir * 0.5 ).rgb + texture2D( tScene, vUv + dir * 0.5 ).rgb );
+      float t = lum( q ); gl_FragColor = vec4( t < lo || t > hi ? p : q, 1.0 );
+    }`;
+
+// -> { on, render(t), smooth(), size and cost }, or null when this browser cannot do it: then the page draws as it would without.
 export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
   const gl = renderer.getContext();
   if (typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return null;
@@ -120,6 +138,8 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
   // asks for the same here. The format is given by name, so the values are stored as they are.
   world.isXRRenderTarget = true; world.texture.colorSpace = renderer.outputColorSpace; world.texture.internalFormat = 'RGBA8';
   world.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+  const flat = target({ type: THREE.UnsignedByteType, depthBuffer: true }); // the world for smooth()
+  flat.isXRRenderTarget = true; flat.texture.colorSpace = renderer.outputColorSpace; flat.texture.internalFormat = 'RGBA8';
   const half = target({ type: THREE.UnsignedByteType }), soft = target({ type: THREE.UnsignedByteType });
   const focus = target({ minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const chain = [4, 8, 16, 32].map((k) => ({ k, a: target(), b: k < 32 ? target() : null }));
@@ -128,7 +148,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
   quad.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   quad.frustumCulled = false; room.add(quad); room.matrixWorldAutoUpdate = false;
   const U = { uClip: { value: new THREE.Vector2() }, uFocusOn: { value: 1 }, uTime: { value: 0 }, uBloom: { value: bloom }, uSize: { value: new THREE.Vector2() } };
-  const mats = Object.fromEntries(Object.entries(PASSES).map(([k, f]) => {
+  const mats = Object.fromEntries(Object.entries({ ...PASSES, edges: EDGES }).map(([k, f]) => {
     const own = {}; for (const [, n] of f.matchAll(/\b(t[A-Z]\w+)\b/g)) own[n] ??= { value: null };
     for (const n of ['uStep', 'uDisc']) if (f.includes(n)) own[n] = { value: new THREE.Vector2() };
     if (k === 'focus') own.uEase = { value: 1 };
@@ -150,6 +170,16 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
     U.uSize.value.copy(size);
   };
   const lens = {
+    smooth() { // the plain picture, edges smoothed: false when it could not be drawn, then the page draws straight to the screen
+      const clear = renderer.autoClear, info = renderer.info.render;
+      try {
+        renderer.getDrawingBufferSize(size); if (flat.width !== size.x || flat.height !== size.y) flat.setSize(size.x, size.y);
+        renderer.setRenderTarget(flat); renderer.render(scene, camera); const { calls, triangles } = info; renderer.autoClear = false;
+        pass('edges', null, { tScene: flat.texture }, px(flat)); info.calls = calls + 1; info.triangles = triangles + 1;
+        if (renderer.properties.get(mats.edges).currentProgram?.diagnostics?.runnable === false) throw new Error('edges');
+        return true;
+      } catch (e) { console.warn('edges not smoothed:', e.message); lens.broken = true; return false; } finally { renderer.autoClear = clear; renderer.setRenderTarget(null); }
+    },
     on: true, passes: 11, uniforms: U, target: world,
     render(t = 0) {
       const clear = renderer.autoClear, info = renderer.info.render;

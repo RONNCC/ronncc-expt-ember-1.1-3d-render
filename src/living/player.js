@@ -50,7 +50,7 @@ const shot = shotName ? await fetchOk(`./shots/${shotName}.json`, 'json').catch(
 const resParam = params.get('res')?.split('x').map(Number);
 const [W, H] = resParam?.length === 2 ? resParam : WALK ? [innerWidth, innerHeight] : shot?.res || [1280, 640];
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !WALK, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !WALK || params.get('lens') === '0', /* on foot walk-lens.js sees to the edges */ preserveDrawingBuffer: !WALK, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
 renderer.setSize(W, H);
 renderer.toneMapping = WALK && installTone(THREE) ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping; // on foot: lamps and signs keep their colour (walk-lens.js)
@@ -237,7 +237,7 @@ function setTime(t) {
 }
 // Walking skips DoF: the shot's focus distance means nothing from a walker's eye.
 let lens = null; // walk-lens.js: bloom, focus, grade; when it is off or fails, the plain picture
-const render = () => (cheap?.cull(camera), walkLights?.update(camera.position), composer && !walking ? composer.render() : lens?.on && lens.render(curT) ? undefined : renderer.render(scene, camera));
+const render = () => (cheap?.cull(camera), walkLights?.update(camera.position), composer && !walking ? composer.render() : lens?.on && lens.render(curT) ? undefined : lens && !lens.broken && lens.smooth() ? undefined : renderer.render(scene, camera));
 
 // Free-cam scouting: user orbit wins once they drag; scrubber/play drive world time only.
 let controls = null, userCam = false, walking = false, scrub = null, tlabel = null, walk = null;
@@ -362,8 +362,9 @@ async function warmUp() {
     const ground = []; scene.traverse((o) => { if (o.isMesh && o.name.startsWith('district.') && Object.hasOwn(o, 'onAfterRender')) ground.push(o); for (const m of [].concat(o.material ?? [])) m.userData.dress?.(); });
     for (const o of ground) o.onBeforeRender(); // these hang their textures on only while they are drawn
     const all = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); for (const o of ground) o.onAfterRender();
-    await Promise.race([all, new Promise((r) => setTimeout(r, 20000))]);
+    await Promise.race([all, new Promise((r) => setTimeout(r, 10000))]);
     renderer.setPixelRatio(1); renderer.setSize(240, 135, false);
+    if (lens) { const on = lens.on; lens.on = !on; setTime(curT); lens.on = on; } // the passes of the way not taken now, for when the lens is switched
     for (let i = 0; i < 4; i++) { walk.yaw = yaw + i * Math.PI / 2; walk.aim(); setTime(curT); if (goLine) await new Promise((r) => setTimeout(r)); }
   } catch (e) { console.warn('warm-up:', e.message); } finally {
     renderer.setRenderTarget(null); walk.yaw = yaw; walk.pitch = pitch; walk.aim(); renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y);

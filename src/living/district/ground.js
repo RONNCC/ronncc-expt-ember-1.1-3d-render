@@ -81,16 +81,16 @@ const SURFACES = {
     const h = top * 0.005 + (k - 0.5) * 0.003 + top * ((fx - 0.5) * (hash(c, row, 8) - 0.5) + (fy - 0.5) * (hash(c, row, 9) - 0.5)) * 0.004 + sand * 0.0003;
     return [h, (0.5 + 0.2 * k + 0.1 * (sand - 0.5) + (fbm(u, v, 4, 6) - 0.5) * 0.4) * (0.3 + 0.7 * top), 0.62 - 0.2 * k + 0.2 * (n - 0.5), 0.04 * (hash(c, row, 12) - 0.3)];
   }),
-  stone: (T) => surface(T, texSize(512), TILE.stone, (u, v) => { // granite and cast concrete
+  stone: (T) => surface(T, texSize(512, 256), TILE.stone, (u, v) => { // granite and cast concrete
     const n = fbm(u, v, 24, 41), s = hash(Math.floor(u * 512), Math.floor(v * 512), 43), pit = sstep(0.7, 0.8, fbm(u, v, 48, 44, 2));
     return [n * 0.002 - pit * 0.002, 0.62 + (s - 0.5) * 0.35 + (fbm(u, v, 4, 42) - 0.5) * 0.45 - pit * 0.2, 0.6 + (n - 0.5) * 0.3];
   }),
-  setts: (T) => surface(T, texSize(512), TILE.setts, (u, v) => { // granite setts 20 x 13 cm in half bond, worn round
+  setts: (T) => surface(T, texSize(512, 256), TILE.setts, (u, v) => { // granite setts 20 x 13 cm in half bond, worn round
     const row = Math.floor(v * 12), x = u * 8 + (row % 2) * 0.5, c = mod(Math.floor(x), 8), fx = x - Math.floor(x), fy = v * 12 - row, n = fbm(u, v, 24, 101);
     const e = Math.min(Math.min(fx, 1 - fx) * 0.2, Math.min(fy, 1 - fy) * 0.133) - 0.005 - 0.006 * n, dome = sstep(0, 0.03, e), k = hash(c, row, 102);
     return [dome * 0.016 + n * 0.002 + (k - 0.5) * 0.004, (0.42 + 0.34 * k + 0.3 * (n - 0.5)) * (0.22 + 0.78 * sstep(0, 0.012, e)), 0.66 - 0.2 * dome * k];
   }),
-  tactile: (T) => surface(T, texSize(256), TILE.tactile, (u, v) => { // 30 cm tiles, 5 x 5 warning domes
+  tactile: (T) => surface(T, texSize(256, 256), TILE.tactile, (u, v) => { // 30 cm tiles, 5 x 5 warning domes
     const fx = mod(u * 2, 1), fy = mod(v * 2, 1), e = Math.min(fx, 1 - fx, fy, 1 - fy) * 0.3;
     const d = Math.hypot(mod(fx * 5, 1) - 0.5, mod(fy * 5, 1) - 0.5) * 0.06, dome = 1 - sstep(0.009, 0.0145, d), n = fbm(u, v, 12, 51);
     return [dome * 0.005 + sstep(0, 0.004, e) * 0.003, (0.6 + dome * 0.2 + (n - 0.5) * 0.5) * (0.4 + 0.6 * sstep(0.001, 0.004, e)), 0.55];

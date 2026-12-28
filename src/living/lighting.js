@@ -145,7 +145,7 @@ export function createWalkLights(THREE, { scene, renderer, sites, casters = [], 
       }
       return l;
     });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; // without a lamp that casts one it costs nothing
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // without a lamp that casts one it costs nothing
   const setQuality = (q) => {
     coming = null; level = QUALITY[q] ? q : 'medium';
     for (const l of lamps) { group.remove(l, l.target); l.shadow.dispose?.(); l.dispose(); }
