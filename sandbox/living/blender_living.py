@@ -72,6 +72,7 @@ def add_map_lamp(cfg, scene):
     axis = (aim - at).normalized()
     tint = tuple(opts.get("color", (1.0, 0.78, 0.52)))
     n_mats = 0
+    frames = cfg.get("renderFrames") or range(cfg["frame0"], cfg["frame1"] + 1)
     for mat in bpy.data.materials:
         if not mat.use_nodes or not mat.name.startswith("childMap.") or mat.name.startswith("childMap.glow"):
             continue
@@ -106,6 +107,7 @@ def add_map_lamp(cfg, scene):
         facing = m("MAXIMUM", vm("DOT_PRODUCT", normal, unit), 0.0)
         off_axis = m("SUBTRACT", 1.0, m("MULTIPLY", vm("DOT_PRODUCT", unit, tuple(axis)), -1.0))
         cone = m("POWER", math.e, m("MULTIPLY", off_axis, -1.0 / opts.get("spread", 0.12)))
+        tinted = tint
         power = m("MULTIPLY", m("DIVIDE", m("MULTIPLY", facing, cone), m("MULTIPLY", dist, dist)), opts.get("power", 0.4))
         dapple = opts.get("dapple", 0.0)
         if dapple:  # the light reaches the table through the leaves of the plaza tree: broad soft patches
@@ -119,20 +121,42 @@ def add_map_lamp(cfg, scene):
                 shade.inputs[k].default_value = v
             nt.links.new(nz.outputs["Fac"], shade.inputs["Value"])
             power = m("MULTIPLY", power, shade.outputs["Result"])
-        band = opts.get("band")
-        if band:  # one broad soft shadow lying diagonally across the sheet, and a darker left side
-            right = scene.camera.matrix_world.col[0].xyz.normalized()
-            up = Vector((-right.y, right.x, 0.0)).normalized()
-            rel = vm("SUBTRACT", geo.outputs["Position"], tuple(aim))
-            u, v = vm("DOT_PRODUCT", rel, tuple(right)), vm("DOT_PRODUCT", rel, tuple(up))
-            s = m("DIVIDE", m("SUBTRACT", m("ADD", u, m("MULTIPLY", v, band.get("slant", 0.55))), band["at"]), band["width"])
-            dark = m("MULTIPLY", m("POWER", math.e, m("MULTIPLY", m("MULTIPLY", s, s), -1.0)), band["depth"])
-            side = m("MINIMUM", m("MAXIMUM", m("MULTIPLY", m("SUBTRACT", band["left"], u), 4.0), 0.0), 1.0)
-            power = m("MULTIPLY", power, m("MULTIPLY", m("SUBTRACT", 1.0, dark), m("SUBTRACT", 1.0, m("MULTIPLY", side, band.get("leftDepth", band["depth"])))))
+        move = opts.get("move")
+        if move:  # a broad soft shadow travels across the table; the light is cool and low before it and warm after it
+            def track(points, name):  # value by film frame, straight between the points
+                val = nt.nodes.new("ShaderNodeValue")
+                val.name = name
+                for f in frames:
+                    i = max(1, next((k for k, q in enumerate(points) if q[0] >= f), len(points) - 1))
+                    (fa, va), (fb, vb) = points[i - 1], points[i]
+                    val.outputs[0].default_value = va + (vb - va) * min(1.0, max(0.0, (f - fa) / (fb - fa)))
+                    val.outputs[0].keyframe_insert("default_value", frame=f)
+                return val.outputs[0]
+
+            def gauss(x, width):
+                q = m("DIVIDE", x, width)
+                return m("POWER", math.e, m("MULTIPLY", m("MULTIPLY", q, q), -1.0))
+
+            rel = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(vm("SUBTRACT", geo.outputs["Position"], tuple(paper.matrix_world.translation)), rel.inputs[0])
+            # metres ahead of the middle of the shadow, measured along the table; the shadow lies at a slant
+            d = m("SUBTRACT", m("ADD", rel.outputs[0], m("MULTIPLY", rel.outputs[1], move["slant"])), track(move["at"], "ShadowAt"))
+            power = m("MULTIPLY", power, m("SUBTRACT", 1.0, m("MULTIPLY", gauss(d, move["width"]), move["depth"])))
+            ahead = nt.nodes.new("ShaderNodeMapRange")
+            ahead.interpolation_type = "SMOOTHSTEP"
+            ahead.inputs["From Min"].default_value, ahead.inputs["From Max"].default_value = -move["width"], move["width"]
+            nt.links.new(d, ahead.inputs["Value"])
+            trail = m("MULTIPLY", gauss(m("ADD", d, move["trailBehind"]), move["trailWidth"]), track(move["trail"], "TrailAmount"))
+            rgb = nt.nodes.new("ShaderNodeCombineXYZ")
+            for c in range(3):
+                before = track([[f, v[c]] for f, v in move["ahead"]], "AheadColor%d" % c)
+                g = m("ADD", 1.0, m("MULTIPLY", ahead.outputs["Result"], m("SUBTRACT", before, 1.0)))
+                nt.links.new(m("MULTIPLY", g, m("ADD", 1.0, m("MULTIPLY", trail, move["trailColor"][c]))), rgb.inputs[c])
+            tinted = vm("MULTIPLY", rgb.outputs[0], tint)
         em = nt.nodes.new("ShaderNodeEmission")
         base = p.inputs["Base Color"]
         src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
-        nt.links.new(vm("MULTIPLY", src, tint), em.inputs["Color"])
+        nt.links.new(vm("MULTIPLY", src, tinted), em.inputs["Color"])
         nt.links.new(power, em.inputs["Strength"])
         add = nt.nodes.new("ShaderNodeAddShader")
         nt.links.new(out.inputs["Surface"].links[0].from_socket, add.inputs[0])
