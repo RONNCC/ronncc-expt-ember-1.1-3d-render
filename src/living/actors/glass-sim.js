@@ -99,7 +99,7 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, least = SIM
     const a = Math.sqrt(Math.max(0, (vol / CAP) ** (2 / 3) - S.dry * age));
     if (a < least || r() * 1.6 > hit) return;
     book.landed += CAP * a ** 3;
-    if (wet < (fine ? 0.63 : 0.51) + 0.14 * (r() - 0.5)) { book.film += CAP * a ** 3; return; }
+    if (wet < (fine ? 0.59 : 0.51) + 0.14 * (r() - 0.5)) { book.film += CAP * a ** 3; return; }
     let rest = CAP * a ** 3;
     if (D > 1.3e-3) for (let k = Math.floor(1 + 4 * r() ** 2); k > 0; k--) { // splash
       const b = a * (0.24 + 0.2 * r()), q = 6.283 * r(), far = a * (2.5 + 12 * r() ** 2), yy = y + far * Math.sin(q);

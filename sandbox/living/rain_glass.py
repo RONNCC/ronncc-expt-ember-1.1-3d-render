@@ -35,11 +35,11 @@ SMOOTH, THREAD = 0.42, 0.5  # of that, by the patches as a whole and by their th
 VEIL = (0.18, 0.31, 0.38)  # share of the light on the pane that the condensation passes on; old window glass is green
 GAIN = 0.6  # of the light through a drop
 HIDE = 0.45  # share of the view that the thickest condensation hides
-PALE = 0.1  # the bright spot in a drop is burnt towards white, as every small strong light is on film
+PALE = 0.04  # the bright spot in a drop is burnt towards white, as every small strong light is on film
 SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
-SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
+SOFT = 0.0006  # radians: how far the wet film and the mist on it spread the view
 HALO = (0.022, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.5  # the brightest that a smear can get: more light makes it wider, not white
 SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
@@ -69,7 +69,7 @@ def drops_at(d, t):
     x, y, run = (g[:, 3] + g[:, 5] * u) * 1e-4, (g[:, 4] + g[:, 6] * u) * 1e-4, np.maximum(0, g[:, 9] + g[:, 10] * s) * 1e-4
     x = np.mod(d["mirror"] * x + d["off"], d["tile"])
     odd = np.modf(g[:, 0] * 0.6180339887)[0]  # no two lie quite alike: most are dull, a few flash. By the drop's number, so it keeps it
-    return np.concatenate([np.stack([x + (c - d["copies"] / 2) * d["tile"], y, r, run, 0.45 + 2.2 * odd ** 3], 1) for c in range(int(d["copies"]))])
+    return np.concatenate([np.stack([x + (c - d["copies"] / 2) * d["tile"], y, r, run, 0.4 + 1.3 * odd ** 3], 1) for c in range(int(d["copies"]))])
 
 
 def psi_at(lean, x, y):
@@ -302,7 +302,7 @@ def film_material(strands):
         n.inputs["Scale"].default_value = 1.0
         n.inputs["Detail"].default_value = 1.0
         N.nt.links.new(mp, n.inputs["Vector"])
-        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.0007))
+        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.0004))
     dust = N.nt.nodes.new("ShaderNodeTexWhiteNoise")  # another number for every ray
     dust.noise_dimensions = "2D"
     N.nt.links.new(uv, dust.inputs["Vector"])
