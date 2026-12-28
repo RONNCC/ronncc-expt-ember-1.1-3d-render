@@ -7,12 +7,12 @@ const TURN = 32, RINGS = 8; // canopyShape() in rain-splash.js
 const mix = (h) => { h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ (h >>> 15)) >>> 0; };
 const hash = (i, j, k, c) => mix(Math.imul(i, 0x9e3779b1) ^ Math.imul(j, 0x85ebca77) ^ Math.imul(k + 1, 0xc2b2ae3d) ^ Math.imul(c, 0x27d4eb2f));
 
-// share: of the impacts that are drawn; gain: light a splash throws back; dark: light (brightest channel) at which half of that is
+// gain: light a splash throws back; dark: light (brightest channel) at which half of that is
 // left, so that splashes show by the lamps and not as white specks all over the road; drop: brightness of the flying drops.
-export const LOOK = { share: 0.55, gain: 0.1, dark: 1.6, sky: 0.3, drop: 0.4, size: 0.8 }, SAME = { share: 1, gain: 0.13, dark: 0, sky: 1, drop: 1, size: 1 };
+export const LOOK = { gain: 0.1, dark: 1.6, sky: 0.3, drop: 0.4, size: 0.8 }, SAME = { gain: 0.13, dark: 0, sky: 1, drop: 1, size: 1 };
 
 export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR, look = SAME }) {
-  const { cell, near, far, end, period, ringLife, ringR, crownLife, dropV, shutter } = RAIN, TUFT = 1.6 * crownLife;
+  const { cell, near, far, end, period, ringLife, ringR, crownLife, dropV, shutter, show, ringShow, spray } = RAIN, TUFT = 1.6 * crownLife;
   const X0 = light.x0, Z0 = light.z0, NX = light.nx / cell, NZ = light.nz / cell, IX = Math.round(X0 / cell), JZ = Math.round(Z0 / cell); // the lattice within the map
   const rec = new Float32Array(NX * NZ * 8);        // per cell: ground, phase of three slots, light rgb
   const made = new Uint8Array(Math.ceil(NX / TILE) * Math.ceil(NZ / TILE)), TX = Math.ceil(NX / TILE);
@@ -102,20 +102,20 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
         const o = (base + i) * 8, g = rec[o]; if (g < 0) continue;
         const dx = (i + 0.5) * cell - p0, D = dx * dx + yz, many = D > half2, life = D > near2 ? TUFT : 0.25;
         for (let k = 0; k < 3; k++) {
-          const ph = tp + rec[o + 1 + k], c = Math.floor(ph), age = (ph - c) * period, rings = k === 0 && age < ringLife && D < ring2;
-          if ((age >= life && !rings) || (many && ((i + j + k) & 1))) continue;
-          const h = hash(i, j, k, c); if ((h >>> 22) / 1024 >= rain * look.share) continue;
+          const ph = tp + rec[o + 1 + k], c = Math.floor(ph), age = (ph - c) * period, ring1 = k === 0 && age < ringLife && D < ring2;
+          if ((age >= life && !ring1) || (many && ((i + j + k) & 1))) continue;
+          const h = hash(i, j, k, c), rank = (h >>> 22) / 1024 / rain, rings = ring1 && rank < ringShow, spat = age < life && rank <= show; if (rank >= 1 || !(rings || spat)) continue; // few of them catch enough light to be seen
           const q = mix((h + 0x6d2b79f5) | 0), w = (q & 1023) / 1024, s = (k === 0 ? 0.6 + 0.6 * w * w : 0.3 + 0.35 * w) * look.size;
           const x = (i + (h & 2047) / 2048) * cell, z = (j + ((h >>> 11) & 2047) / 2048) * cell; // as impact()
-          const grown = rings ? s * ringR * Math.sqrt(age / ringLife) : 0, drawn = rings && B.rings < MAX_RINGS && grown * (p1 - g) > 0.7 * D * px;
-          if (age >= life && !drawn) continue;
+          const grown = rings ? s * ringR * (0.5 + (q >>> 10) / 4194304) * Math.sqrt(age / ringLife) : 0, drawn = rings && B.rings < MAX_RINGS && grown * (p1 - g) > 0.7 * D * px;
+          if (!spat && !drawn) continue;
           S[0] = x; S[1] = z; if (!open()) continue;
           shine(rec, o + 4);
           if (drawn) {
             const n = B.rings++ * 8, a = 1 - age / ringLife;
-            ring[n] = x; ring[n + 1] = g + 0.008; ring[n + 2] = z; ring[n + 3] = grown; ring[n + 4] = a * Math.sqrt(a) * (s < 1 ? s : 1); ring[n + 5] = e[0]; ring[n + 6] = e[1]; ring[n + 7] = e[2];
+            ring[n] = x; ring[n + 1] = g + 0.008; ring[n + 2] = z; ring[n + 3] = grown; ring[n + 4] = RAIN.ring * a * Math.sqrt(a) * (s < 1 ? s : 1); ring[n + 5] = e[0]; ring[n + 6] = e[1]; ring[n + 7] = e[2];
           }
-          if (age < life) { S[2] = g; S[3] = age; S[4] = s; S[5] = (q >>> 10) / 4194304; S[6] = D; S[7] = down; splash(k === 0 ? 5 : 3, many); }
+          if (spat) { S[2] = g; S[3] = age; S[4] = s; S[5] = (q >>> 10) / 4194304; S[6] = D; S[7] = down; splash(k === 0 ? 5 : 3, many); }
         }
       }
     }
@@ -180,12 +180,12 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
       if (dy < 0.1) { // seen from above only
         for (let n = 0, N = beads * close * close; n < N; n++) {
           const ph = t / beadLife + hash(i, n, 20, 0) / 4294967296, g = Math.floor(ph), h = hash(i, n, 21, g), life = ph - g, run = life > 0.85 ? (life - 0.85) / 0.15 : 0;
-          const f = Math.sqrt((h & 1023) / 1024), s = 0.0008 + 0.0014 * Math.min(1, life * 2) * ((h >>> 20) / 4096);
+          const f = Math.sqrt(Math.sqrt((h & 1023) / 1024)), s = 0.0006 + 0.001 * Math.min(1, life * 2) * ((h >>> 20) / 4096);
           onCloth(((h >>> 10) & 1023) / 1024, f + (1 - f) * run * run, 0.002);
           const c = hash(i, n, 22, g) / 4294967296, c3 = c * c * c;
-          blob(P[0], P[1], P[2], s, s * (1 + 5 * run), d, 1.5 + 16 * c3 * c3, 0);
+          blob(P[0], P[1], P[2], s, s * (1 + 5 * run), d, 3 + 24 * c3 * c3, 0);
         }
-        for (let n = 0; n < 45; n++) {
+        for (let n = 0; n < 12; n++) {
           const ph = t / period + hash(i, n, 23, 0) / 4294967296, g = Math.floor(ph), k = 1 - (ph - g) * period / 0.12; if (k <= 0) continue;
           const h = hash(i, n, 24, g); if ((h >>> 22) / 1024 >= rain) continue;
           onCloth((h & 2047) / 2048, Math.sqrt(((h >>> 11) & 2047) / 2048), 0.012);
@@ -217,7 +217,7 @@ export function createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt
       amb[0] = ambient[0]; amb[1] = ambient[1]; amb[2] = ambient[2];
       A[0] = f0; A[1] = f0 * tx - r0; A[2] = f0 * tx + r0; A[3] = f0 * ty - u0; A[4] = f0 * ty + u0;
       hidden = hider ?? null; if ((p0 - hx) ** 2 + (p1 - hy) ** 2 + (p2 - hz) ** 2 > 0.04) { shut.fill(0); hx = p0; hy = p1; hz = p2; }
-      const down = Math.min(1, Math.abs(f1)), side = Math.sqrt(1 - down * down); seen = 1 - 0.93 * down * down;
+      const down = Math.min(1, Math.abs(f1)), side = Math.sqrt(1 - down * down); seen = spray * (1 - 0.93 * down * down);
       B.n = B.rings = 0;
       impacts(t, rain, down, side); haze(t, rain, down, side);
       if (cloth) cloths(cloth, t, rain);

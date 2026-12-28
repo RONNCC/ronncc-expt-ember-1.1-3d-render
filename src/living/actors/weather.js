@@ -121,7 +121,7 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
   const cover = buildCover(THREE, district);
   const splash = createSplashes(THREE, district, cover); // rings and spray where drops land
   group.add(splash.group);
-  const wetGround = createWetGround(THREE, splash.lamps); // standing water on the road and what it mirrors
+  const wetGround = createWetGround(THREE, splash.lamps, district?.group); // standing water on the road and what it mirrors
   splash.mirror(wetGround.uniforms);
   const fall = createFall(THREE, { seed, gusts: gustTable(seed), cover, lamps: splash.lamps, near: splash.near });
   group.add(fall.group);

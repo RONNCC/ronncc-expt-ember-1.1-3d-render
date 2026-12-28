@@ -429,6 +429,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   function poster(u, y, d, w, rz = 0, i = Math.floor(r() * 12)) { const h = w * 1.375, c = Math.cos(rz), s = Math.sin(rz), P = (a, b) => [u + a * c - b * s, y + a * s + b * c, d]; quad(M.paint, P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), C('#fff'), { uv: uvOf(RECT.poster(i)) }); }
 
+  // panels: what an open front throws on the wet road (actors/wet-ground.js), {p, n, r, t, e: rgb radiance x m2}
+  const panels = []; let face = null;
   function shop(u0, u1, top, board, st, near) {
     const u = (u0 + u1) / 2, w = u1 - u0, F = 0.16, trade = board < 0 ? 'shut' : BOARDS[board][4], dep = Math.min(near, D > 1 ? 3.2 : 2), d1 = -dep, H = top - 0.02, detail = D; trading = trade;
     const cool = trade === 'pharmacy' || trade === 'hardware' || (trade === 'paper' && r() < 0.5), lampC = cool ? TUBE : trade === 'food' ? DAYL : WARM;
@@ -438,6 +440,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     if (!cool) L.push([u, H - 0.55, 0.25, WARM, 0.2]);
     const sh = lightOf(L, lampC.map((v) => v * 0.05)), pal = PALS[trade], wood = C(cool ? (WALKING ? '#6c7468' : '#b8bcb4') : '#5a3a22');
     const wallC = C(cool ? pick(['#a8b8ac', '#b4b4a0', '#94aca8']) : pick(['#a89468', '#8a9678', '#a07c5c', '#7c8a7a']));
+    { const { x, z, nx, nz } = face, half = Math.max(0, w / 2 - 0.8); panels.push({ p: [x + u * nz, 1.5, z - u * nx], n: [nx, 0, nz], r: 0.9, t: [half * nz, -half * nx], e: lampC.map((v, i) => v * wallC[i] * 1.5 * w * H) }); }
     roomShell(u0, u1, F, H, 0, d1, wallC, C('#8a7a68'), C('#d6d0c0'), sh, D > 1 ? 5 : 2);
     if (D > 1) { // tiled floor and dado, laid tile by tile
       const nu = Math.round(w / 0.3), nd = Math.round(dep / 0.3); for (let i = 0; i < nu; i++) for (let j = 0; j < nd; j++) if ((i + j) % 2) { const a = u0 + (w * i) / nu, b = a + w / nu, e = (-dep * j) / nd, f = e - dep / nd; quad(M.room, [a, F + 0.003, e], [b, F + 0.003, e], [b, F + 0.003, f], [a, F + 0.003, f], C(cool ? '#2e5a50' : '#5a2a1e'), { sh }); }
@@ -510,7 +513,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       shells.push([Math.min(o.x - hx, o.x - hx + o.nx * deep), Math.max(o.x + hx, o.x + hx + o.nx * deep), Math.min(o.z - hz, o.z - hz + o.nz * deep), Math.max(o.z + hz, o.z + hz + o.nz * deep)]); }
     const { x, z, nx, nz, len, h, ground = 'plain', blank = false, blade = null } = o;
     const pos = Math.round(x * 8) * 73856093 ^ Math.round(z * 8) * 19349663 ^ Math.round(nx * 2 + nz) * 83492791;
-    r = rngOf(seed ^ pos ^ 0x51ab); D = o.detail ?? 2; W.frame({ x, z, nx, nz }); W.region(o.region || 'a');
+    r = rngOf(seed ^ pos ^ 0x51ab); D = o.detail ?? 2; W.frame(face = { x, z, nx, nz }); W.region(o.region || 'a');
     const full = D, kind = o.wall || pick(['render', 'render', 'paint', 'tile', 'tile', 'brick']), tint = jit(o.tint || pick(WALLS[kind]), 0.12).map((v) => v * 0.6), wall = M.wall[kind];
     const trim = kind === 'brick' ? jit('#a8a294', 0.1) : tint.map((v) => v * 0.82 + 0.02);
     const st = { tint, trim, hood: r() < 0.6, solidRail: r() < 0.4, sash: jit(pick(['#5a6a5e', '#8c8f88', '#2f5a4a', '#6a3a2a', '#3c4a5a']), 0.15) };
@@ -671,6 +674,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const before = new Set(p.children), r = W.flush(p, n);
     for (const c of p.children) if (!before.has(c)) c.userData.passThrough = true;
     p.userData.shells = [...(p.userData.shells ?? []), ...shells.splice(0)];
+    p.userData.panels = [...(p.userData.panels ?? []), ...panels.splice(0)];
     return r;
   } };
 }
