@@ -25,7 +25,7 @@ from mathutils import Matrix, Vector
 HEAD = np.array([0.010, 0.0, 0.580])
 FACE, BODY = math.radians(50), math.radians(17)  # how far head and shoulders turn to the right of straight out
 SKULL = np.array([0.067, 0.084, 0.099])          # half width, half depth, height over the centre
-LOW = 0.150                                      # the hair hangs: its shell closes slower below the centre
+LOW = 0.140                                      # the hair hangs: its shell closes slower below the centre
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "ember-local", "sim")
 
 
@@ -178,108 +178,159 @@ def shell(p, lift):
     return (d * r + n * lift[..., None]) @ H.T, n @ H.T
 
 
-PART = unit(np.array([-0.62, 0.10, 0.80]))  # the side parting, left of the crown as the camera sees it
-
-# name, guides, strands, roots (box of directions in shot axes), pull away from the parting, sweep to the right, where along the
-# strand gravity takes over, length, lowest tip, lift at the root / the belly / the tip
-LAYERS = [
-    dict(name="under", guides=150, kids=57, lo=(-1, -1, -0.25), hi=(1, 0.5, 0.40), away=0.1, sweep=0.10, fall=(0.0, 0.3), length=0.13, tip=-0.086, lift=(0.002, 0.006, 0.004)),
-    dict(name="nape", guides=130, kids=63, lo=(-1, -1, 0.0), hi=(0.55, 0.3, 0.55), away=0.35, sweep=0.22, fall=(0.0, 0.5), length=0.16, tip=-0.088, lift=(0.004, 0.009, 0.004)),
-    dict(name="side", guides=150, kids=66, lo=(0.15, -1, 0.0), hi=(1, 0.85, 0.65), away=0.15, sweep=0.10, fall=(0.0, 0.35), length=0.23, tip=-0.132, lift=(0.004, 0.017, 0.004)),
-    dict(name="back", guides=170, kids=72, lo=(-1, -1, 0.25), hi=(0.6, 0.35, 0.95), away=0.75, sweep=0.55, fall=(0.2, 0.75), length=0.19, tip=-0.084, lift=(0.005, 0.011, 0.005)),
-    dict(name="crown", guides=150, kids=78, lo=(-0.75, -0.75, 0.62), hi=(0.55, 0.65, 1.0), away=0.85, sweep=1.05, fall=(0.45, 1.3), length=0.170, tip=0.040, lift=(0.007, 0.018, 0.026)),
-]
+WHORL = unit(np.array([-0.26, -0.02, 0.95]))  # crown the hair falls away from, a little left as the shot's camera sees it
 NP = 14
+N_GUIDES, N_STRANDS, N_LOCKS, N_NAPE = 420, 54000, 900, 5000
+RADIUS = 0.00008
 
 
-def guides(rng, L):
-    n = L["guides"]
+def scalp_roots(rng, n, low=-0.60):
+    """Directions spread evenly over the part of the head that grows hair: not the face, not below the nape's hairline."""
     out = np.zeros((0, 3))
-    lo, hi = np.array(L["lo"]), np.array(L["hi"])
     while len(out) < n:
-        d = rng.uniform(-1, 1, (4000, 3))
-        d = d[(np.linalg.norm(d, axis=1) < 1)]
-        d = unit(d)
+        d = unit(rng.normal(size=(4 * n, 3)))
         f = d @ H
-        ok = ((d >= lo) & (d <= hi)).all(1) & ~((f[:, 1] > 0.72) & (f[:, 2] < 0.45)) & ~((f[:, 1] > 0.30) & (f[:, 2] < -0.25)) & (f[:, 2] > -0.62)
-        out = np.concatenate([out, d[ok]])
-    d = out[:n]
-    lift = np.array(L["lift"]) * rng.uniform(0.7, 1.3, (n, 1))
-    p, nn = shell(d * SKULL.mean(), lift[:, 0])
-    length = L["length"] * rng.uniform(0.75, 1.12, n)
-    tip = L["tip"] + rng.uniform(-0.012, 0.022, n)
-    swirl = rng.normal(0, 0.16, n)
-    wave, amp = rng.uniform(0, 6.28, n), rng.uniform(0.0, 0.15, n)
-    pts = [p]
-    alive = np.ones(n)
-    for i in range(1, NP):
-        u = i / (NP - 1)
-        away = unit(unit(p) - PART)
-        g = smooth(L["fall"][0], L["fall"][1], u + np.maximum(0, -p[:, 2] / 0.10) * 0.8 + np.maximum(0, -p[:, 0] / 0.08 - 0.45) * 0.7)[:, None]
-        v = (1 - g) * (L["away"] * away + L["sweep"] * np.array([0.92, -0.30, -0.10])) + g * np.array([0.10, 0.0, -1.0])
-        side = np.cross(nn, unit(v))
-        v = unit(v) + side * (swirl * (1 - u) + amp * np.sin(5 * u + wave))[:, None]
-        v = unit(v - nn * (v * nn).sum(1, keepdims=True))
-        alive = alive * np.clip((p[:, 2] - tip + (L["name"] == "crown") * 0.10 * (1 - smooth(0.045, 0.070, p[:, 0]) * smooth(-0.055, -0.025, p[:, 1]))) / 0.012, 0.02, 1)
-        q = p + v * (length / (NP - 1) * alive)[:, None]
-        p, nn = shell(q, lift[:, 1])
+        face = ((f[:, 1] > 0.70) & (f[:, 2] < 0.50)) | ((f[:, 1] > 0.22) & (f[:, 2] < -0.05))
+        out = np.concatenate([out, d[~face & (f[:, 2] > low)]])
+    return out[:n]
+
+
+def fringe(d):
+    """How much a root belongs to the fringe: short, swept to the side, and standing off the head at its ends."""
+    f = d @ H
+    return smooth(0.10, 0.50, f[:, 1]) * smooth(0.30, 0.65, f[:, 2])
+
+
+def spread(rng, n):
+    """scalp_roots, thinned until no two are close: guide strands, not a random draw with holes in it."""
+    d = scalp_roots(rng, n * 8)
+    keep, far = [0], np.full(len(d), 9.0)
+    for _ in range(n - 1):
+        far = np.minimum(far, np.linalg.norm(d - d[keep[-1]], axis=1))
+        keep.append(int(np.argmax(far)))
+    return d[keep]
+
+
+def comb(rng):
+    """Guide strands: each leaves the scalp away from the crown and to the side it is combed, keeps some of its own direction, and
+    bends over under its weight as it gets longer. Traced on the scalp itself; groom() lifts it off."""
+    d = spread(rng, N_GUIDES)
+    flat = np.zeros(N_GUIDES)
+    p, n = shell(d * SKULL.mean(), flat)
+    f = d @ H
+    front = fringe(d)
+    right = smooth(-0.50, 0.0, d[:, 0]) * smooth(-0.05, 0.5, d[:, 2])
+    whole = 0.225 * rng.uniform(0.85, 1.1, N_GUIDES)
+    layer = rng.uniform(0.080, 0.165, N_GUIDES)                         # the cut is layered: some of the top is shorter
+    length = np.where(rng.uniform(size=N_GUIDES) < 0.55 * smooth(0.1, 0.5, d[:, 2]), layer, whole)
+    length = length * (1 - front) + 0.105 * rng.uniform(0.85, 1.15, N_GUIDES) * front
+    # one cut line round the head: nape high, longest beside the chin
+    tip = -0.056 - 0.040 * smooth(-0.45, 0.30, f[:, 1]) + rng.normal(0, 0.009, N_GUIDES)
+    away = unit(unit(p) - WHORL)
+    v = unit(away * 0.9 + np.array([2.2, -0.15, 0.0]) * right[:, None] + np.array([0, 0, -0.25]))
+    own = rng.normal(0, 0.14, N_GUIDES)
+    phase = 5 * d[:, 0] + 3 * np.sin(4 * d[:, 1] + 2 * d[:, 2]) + rng.normal(0, 0.5, N_GUIDES)   # neighbours bend together
+    step = 0.225 * 1.1 / (3 * NP)
+    pts, go, s = [p], np.ones(N_GUIDES, bool), np.zeros(N_GUIDES)
+    for _ in range(3 * NP):
+        steep = np.clip(1 - p[:, 2] / SKULL[2], 0, 1)
+        g = smooth(0.03, 0.150, s + 0.060 * steep)[:, None]
+        want = (1 - g) * v + g * np.array([0.0, 0.0, -1.0]) + np.cross(n, v) * (own * (1 - g[:, 0]) + 0.34 * np.sin(s * 52 + phase))[:, None]
+        v = unit(0.62 * v + 0.38 * unit(want))
+        v = unit(v - n * (v * n).sum(1, keepdims=True))
+        go = go & (s < length) & (p[:, 2] > tip)
+        s = s + step * go
+        q, n = shell(p + v * (step * go)[:, None], flat)
+        p = np.where(go[:, None], q, p)
         pts.append(p)
-    G, N = np.stack(pts, 1), None
-    for i in range(n):  # even spacing: a strand that stopped at its tip has its last points on one spot
-        s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(G[i], axis=0), axis=1))])
-        at = np.linspace(0, s[-1], NP)
-        G[i] = np.stack([np.interp(at, s, G[i, :, k]) for k in range(3)], -1)
-    u = np.linspace(0, 1, NP)[None]
-    a, b, c = lift[:, :1], lift[:, 1:2], lift[:, 2:]
-    G, N = shell(G, np.where(u < 0.5, a + (b - a) * smooth(0, 0.5, u), b + (c - b) * smooth(0.5, 1, u)))
-    full = np.linalg.norm(np.diff(G, axis=1), axis=2).sum(1)
-    long = np.flatnonzero(full > 0.055)             # stubble would only show as fuzz: give its place to a longer neighbour
-    near = long[np.argmin(np.linalg.norm(G[:, None, 0] - G[None, long, 0], axis=2), 1)]
-    return G[near], unit(N)[near]
+    G = np.stack(pts, 1)
+    out = np.zeros((N_GUIDES, NP, 3))
+    for i in range(N_GUIDES):                                          # even spacing along what grew
+        a = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(G[i], axis=0), axis=1))])
+        at = np.linspace(0, max(a[-1], 1e-4), NP)
+        out[i] = np.stack([np.interp(at, a, G[i, :, k]) for k in range(3)], -1)
+    return d, out
+
+
+def nearest(a, b, k):
+    """The k nearest of b to every a, and how far."""
+    ids, far = [], []
+    for part in np.array_split(a, max(1, len(a) // 4000)):
+        m = ((part[:, None] - b[None]) ** 2).sum(-1)
+        i = np.argpartition(m, k, 1)[:, :k]
+        ids.append(i)
+        far.append(np.take_along_axis(m, i, 1))
+    return np.concatenate(ids), np.sqrt(np.concatenate(far))
+
+
+def between(d, gd, G):
+    """Strands from roots d, each blended from the guides round it. Guides combed another way (across the parting) don't count."""
+    ids, far = nearest(d, gd, 5)
+    t = unit(G[:, 4] - G[:, 0])
+    first = np.take_along_axis(ids, far.argmin(1)[:, None], 1)
+    w = np.exp(-(far / 0.11) ** 2) * np.clip((t[ids] * t[first]).sum(-1), 0.02, 1) ** 4
+    w = w / w.sum(1, keepdims=True)
+    root, _ = shell(d * SKULL.mean(), np.full(len(d), 0.0))
+    return root[:, None] + ((G[ids] - G[ids][:, :, :1]) * w[..., None, None]).sum(1), ids[np.arange(len(d)), w.argmax(1)]
 
 
 def groom():
-    """All strands: list of (points (n, NP, 3), radius (n, NP), tone (n,)) per layer, and the guides of each layer."""
+    """All strands: list of (points (n, NP, 3), radius (n, NP), tone (n,)), and evenly spread locks for the browser's copy."""
     rng = np.random.default_rng(592)
-    sets, combs = [], []
-    u = np.linspace(0, 1, NP)
-    for k, L in enumerate(LAYERS):
-        G, N = guides(rng, L)
-        combs.append((G, N, L))
-        n, m = L["guides"], L["kids"]
-        T = unit(np.gradient(G, axis=1))
-        S = np.cross(N, T)                                   # across the lock, along the head
-        gi = np.repeat(np.arange(n), m)
-        c = n * m
-        a, r = rng.uniform(0, 6.28, c), np.sqrt(rng.uniform(0, 1, c))
-        wide = 0.0125 * rng.uniform(0.7, 1.35, n)[gi]
-        x, z = r * np.cos(a) * wide, r * np.sin(a) * 0.0028
-        tight = rng.uniform(0.35, 0.8, n)[gi]
-        sub = rng.integers(0, 6, c)                          # each lock splits into a few points
-        sx = rng.normal(0, 0.0042, (n, 6))[gi, sub]
-        cl = tight[:, None] * smooth(0.15, 1.0, u)[None]
-        ax = x[:, None] * (1 - cl) + sx[:, None] * cl
-        az = z[:, None] * (1 - 0.6 * cl)
-        ph, am = rng.uniform(0, 6.28, (2, c)), np.abs(rng.normal(0, 1, c))
-        fr = 0.0009 * am[:, None] * u[None]
-        ax = ax + fr * np.sin(9 * u[None] + ph[0][:, None])
-        az = az + 0.6 * fr * np.sin(7 * u[None] + ph[1][:, None])
-        wild = rng.uniform(0, 1, c) < (0.022 if k >= 2 else 0.010)   # flyaways lift off the lock
-        az = az + (wild * rng.uniform(0.003, 0.016, c))[:, None] * u[None] ** 1.7
-        ax = ax + (wild * rng.normal(0, 0.012, c))[:, None] * u[None] ** 1.5
-        short = np.clip(np.linalg.norm(np.diff(G, axis=1), axis=2).sum(1) / 0.10, 0.15, 1)[gi, None]
-        ax, az = ax * short, az * short                      # small strands, small waves
-        P = G[gi] + S[gi] * ax[..., None] + N[gi] * az[..., None]
-        cut = rng.uniform(0.80, 1.0, c)                      # tips do not end on one line
-        s = cut[:, None] * u[None] * (NP - 1)
-        i0 = np.minimum(s.astype(int), NP - 2)
-        f = (s - i0)[..., None]
-        P = np.take_along_axis(P, i0[..., None], 1) * (1 - f) + np.take_along_axis(P, i0[..., None] + 1, 1) * f
-        R = (0.00014 * rng.uniform(0.75, 1.2, c))[:, None] * (1 - 0.75 * u[None] ** 3)
-        R = np.where(wild[:, None], R * 0.6, R)
-        tone = np.clip(0.5 + rng.normal(0, 0.18, n)[gi] + rng.normal(0, 0.24, c), 0, 1)
-        sets.append((P, R, tone))
-    return sets, combs
+    u = np.linspace(0, 1, NP)[None]
+    gd, G = comb(rng)
+    d = scalp_roots(rng, N_STRANDS)
+    P, _ = between(d, gd, G)
+    n = len(P)
+    # hair gathers a little toward its neighbours: many small locks, loose at the root
+    lead = rng.choice(n, N_LOCKS, replace=False)
+    li, _ = nearest(d, d[lead], 1)
+    li = li[:, 0]
+    pull = (rng.uniform(0.2, 0.75, N_LOCKS)[li] * rng.uniform(0.5, 1, n))[:, None] * smooth(0.25, 1.0, u)
+    same = np.clip((unit(P[:, 5] - P[:, 0]) * unit(P[lead][:, 5] - P[lead][:, 0])[li]).sum(-1), 0, 1)[:, None] ** 6
+    P = P + (P[lead][li] - P) * (pull * same)[..., None]
+    # every strand has its own depth in the hair, a slight wave and its own end
+    deep = rng.uniform(0, 1, n)
+    s = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
+    lift = 0.0015 + (0.006 + 0.009 * deep[:, None] + 0.0025 * rng.normal(size=N_LOCKS)[li][:, None]) * smooth(0, 0.11, s)  # further out, the more hair is under it
+    top = smooth(0.35, 0.80, d[:, 2])[:, None]
+    lift = lift + 0.011 * top * smooth(0, 0.020, s) * (1 - 0.6 * smooth(0.06, 0.16, s))    # the crown stands up from the root
+    lift = lift + 0.005 * fringe(d)[:, None] * smooth(0.4, 1.0, u)
+    lift = lift - 0.006 * smooth(0.75, 1.0, u) * smooth(0.10, 0.19, s)    # ends turn in
+    Q, N = shell(P, np.maximum(lift, 0.001))
+    T = unit(np.gradient(Q, axis=1))
+    S = np.cross(N, T)
+    ph, am = rng.uniform(0, 6.28, (2, n, 1)), np.abs(rng.normal(0, 1, (n, 1)))
+    fr = 0.0007 * am * smooth(0, 0.06, s)
+    ax = fr * np.sin(75 * s + ph[0])
+    az = 0.5 * fr * np.sin(60 * s + ph[1])
+    wild = (rng.uniform(0, 1, n) < 0.013)[:, None]                        # single hairs that stand off the rest
+    az = az + wild * rng.uniform(0.002, 0.013, (n, 1)) * u ** 1.6
+    ax = ax + wild * rng.normal(0, 0.012, (n, 1)) * u ** 1.4
+    Q = Q + S * ax[..., None] + N * az[..., None]
+    cut = rng.uniform(0.84, 1.0, (n, 1)) * u * (NP - 1)
+    i0 = np.minimum(cut.astype(int), NP - 2)
+    k = (cut - i0)[..., None]
+    Q = np.take_along_axis(Q, i0[..., None], 1) * (1 - k) + np.take_along_axis(Q, i0[..., None] + 1, 1) * k
+    R = RADIUS * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.7 * u ** 3) * np.where(wild, 0.8, 1)
+    tone = np.clip(0.5 + rng.normal(0, 0.06, N_LOCKS)[li] + rng.normal(0, 0.26, n), 0, 1)
+    sets = [("length", Q, R, tone)]
+    # the nape: short, fine and thinning out downward, so the hairline has no edge
+    d = scalp_roots(rng, 60000, -0.86)
+    f = d @ H
+    low = smooth(-0.50, -0.60, f[:, 2]) * (1 - 0.92 * smooth(-0.58, -0.84, f[:, 2]))
+    d = d[(rng.uniform(size=len(d)) < low) & (f[:, 1] < 0.1)][:N_NAPE]
+    m = len(d)
+    p, nn = shell(d * SKULL.mean(), np.full(m, 0.0))
+    v = unit(np.array([0, 0, -1.0]) + rng.normal(0, 0.28, (m, 3)))
+    v = unit(v - nn * (v * nn).sum(1, keepdims=True))
+    a = (u * rng.uniform(0.010, 0.030, (m, 1)))[..., None]
+    q, _ = shell(p[:, None] + v[:, None] * a, 0.0005 + 0.14 * a[..., 0] * rng.uniform(0.2, 1, (m, 1)))
+    sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.6, m)))
+    even = spread(rng, 760)
+    locks, _ = between(even, gd, G)
+    locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
+    return sets, (locks, np.where(even[:, 2] > 0.35, 3, 1))
 
 
 # ------------------------------------------------------------------------------------------------ materials
@@ -396,7 +447,7 @@ def head(col, parent):
         rings.append((c[0], c[1], c[2], 0.050 * k, 0.052 * k, FACE * u))
     lathe("rider.neck", rings, 48, skin, col, parent)
     a = np.linspace(0, 2 * math.pi, 64, endpoint=False)
-    cap = np.stack([np.stack([SKULL[0] * 1.012 * math.cos(e) * np.sin(a), SKULL[1] * 1.012 * math.cos(e) * np.cos(a) - 0.014, np.full(64, SKULL[2] * 1.012 * math.sin(e) if e > 0 else 0.118 * math.sin(e))], -1) for e in np.linspace(-0.50, 1.57, 26)], 1)
+    cap = np.stack([np.stack([SKULL[0] * 1.004 * math.cos(e) * np.sin(a), (SKULL[1] - 0.0135) * math.cos(e) * np.cos(a) - 0.014, np.full(64, SKULL[2] * 1.004 * math.sin(e) if e > 0 else 0.118 * math.sin(e))], -1) for e in np.linspace(-0.50, 1.57, 26)], 1)
     keep = cap @ H.T + HEAD
     me = grid_mesh("rider.scalp", keep, True)
     mesh_object("rider.scalp", me, dark, col, parent)
@@ -453,9 +504,9 @@ def hair(col, parent):
     sets, _ = groom()
     mat = hair_material()
     total = 0
-    for (P, R, tone), L in zip(sets, LAYERS):
+    for name, P, R, tone in sets:
         n = len(P)
-        hc = bpy.data.hair_curves.new("rider.hair." + L["name"])
+        hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
         hc.points.foreach_set("position", (P + HEAD).astype(np.float32).ravel())
         rad = hc.attributes.get("radius") or hc.attributes.new("radius", "FLOAT", "POINT")
@@ -467,8 +518,9 @@ def hair(col, parent):
 
 
 LAMPS = [  # place, aim, size, watts, colour
-    ("rider.window", (0.92, 0.30, 0.90), (0.02, 0.0, 0.62), (0.4, 0.4), 9.0, (0.60, 0.77, 1.0)),
-    ("rider.sky", (-0.10, -0.25, 1.08), (-0.02, 0.0, 0.62), (0.9, 0.5), 1.1, (0.55, 0.74, 1.0)),  # what little of it the ceiling gives back
+    ("rider.window", (0.58, 0.86, 0.72), (0.06, 0.02, 0.60), (0.3, 0.5), 3.0, (1.0, 0.92, 0.84)),
+    ("rider.sky", (-0.02, -0.12, 1.12), (-0.02, 0.0, 0.62), (0.7, 0.4), 2.0, (0.66, 0.74, 1.0)),  # what little of it the ceiling gives back
+    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 1.1, (0.74, 0.80, 1.0)),  # the dim car behind her
     ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.12, (1.0, 0.55, 0.26)),
 ]
 
@@ -536,9 +588,8 @@ def export(path):
     iu = np.unique(np.round(np.linspace(0, NTH - 1, 56)).astype(int))
     iv = np.unique(np.concatenate([np.arange(0, N_COAT, 2), np.arange(N_COAT - 1, Q.shape[1], 2), [Q.shape[1] - 1]]))
     J = Q[iu][:, iv]
-    _, combs = groom()
-    locks = np.concatenate([G[:, [0, 2, 4, 6, 8, 10, 12, 13]] for G, _, _ in combs]) + HEAD
-    layer = np.concatenate([np.full(len(G), k) for k, (G, _, _) in enumerate(combs)])
+    _, (locks, layer) = groom()
+    locks = locks[:, [0, 2, 4, 6, 8, 10, 12, 13]] + HEAD
     three = lambda P: np.round(np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1) * 20000).astype("<i2")  # noqa: E731
     b64 = lambda a: base64.b64encode(a.tobytes()).decode()  # noqa: E731
     with open(path, "w") as f:
