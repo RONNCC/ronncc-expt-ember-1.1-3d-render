@@ -48,12 +48,7 @@ jobs:
     name: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/ember-local
-            src/living/node_modules
-          key: good-v1-${{ hashFiles('tools/local/setup.sh', 'src/living/package.json') }}
+      - uses: ./.github/actions/good-setup
       # held to 2 of the runner's 4 CPUs, as everywhere in this project
       - run: taskset -c 0,1 tools/ci/render-good.sh out/frames ${{ matrix.part }}
       - id: name

@@ -1,0 +1,21 @@
+name: good-setup
+description: What tools/ci/render-good.sh needs on a GitHub runner, cached.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 22 }
+    - uses: actions/setup-python@v5
+      with: { python-version: '3.11' }
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/ember-local
+          src/living/node_modules
+        key: good-v1-${{ hashFiles('tools/local/setup.sh', 'src/living/package.json') }}
+    - shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q --no-install-recommends ffmpeg libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxxf86vm1 libxfixes3 libxrender1
+        python3 -m pip install -q uv
+        tools/local/setup.sh
