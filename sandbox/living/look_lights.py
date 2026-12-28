@@ -51,7 +51,8 @@ VEHICLES = ("traffic.car*", "traffic.taxi*", "traffic.van*", "traffic.bus*", "tr
 TRAMS = ("traffic.tram*",)
 HEADLAMPS, TAILLAMPS = ("*headlamp*", "*headlight*", "*headlens*"), ("*taillamp*", "*taillight*", "*brake*")
 # Stand-ins for light that the live view paints on the ground; real light and shadow replace them.
-FAKES = ("lamp.pool*", "lamp.halo*", "ped_shadow*", "*headlight.pool*", "*headlamp.pool*", "*blobshadow*")
+FAKES = ("lamp.pool*", "lamp.halo*", "ped_shadow*", "*headlight.pool*", "*headlamp.pool*", "*blobshadow*",
+         "puddle_*")  # hard-edged sheets: look_surfaces.py lets water stand in the ground itself
 # Cloth, paint and skin that glow a little so that they are not black under the page's lights.
 FLOORS = ("ped_*", "colormap*", "veh*paint*", "veh*body*")
 
@@ -206,7 +207,7 @@ def fronts(scene, rig):
 class Eye:
     """What the camera sees over the shot: hit points of a coarse grid of rays."""
 
-    def __init__(self, scene, frames, nx=20, ny=11):
+    def __init__(self, scene, frames, nx=16, ny=9):
         self.scene, self.points, self.normals, self.at = scene, [], [], []
         self.see = {}  # material name -> can be seen through
         self.own = 0  # hits on things that carry their own light set-up (the map on its table)
@@ -272,7 +273,7 @@ class Eye:
         """Light that a source gives to what is seen (mean over the points), 0 when it is walled off from all of it."""
         P, N = self.P, self.N
         at, e = self.arriving(s)
-        best = np.argsort(-e)[:8]
+        best = np.argsort(-e)[:5]
         if e[best[0]] <= 0:
             return 0.0
         seen = 0
@@ -430,7 +431,7 @@ def light_grid(eye, lights, share, cell=0.55, floor=0.75, top=14.0, most=170):
             nn = s["normal"]
             k = k * 4 * np.maximum(-(L[0] * nn[0] + L[1] * nn[1] + L[2] * nn[2]) / d, 0)
         if s["kind"] in ("front", "board"):  # the lintel and the awning keep it off the floors above
-            k = k * np.clip(1.3 + 2.2 * L[2] / d, 0, 1)
+            k = k * np.clip(1.0 + 3.0 * L[2] / d + 3.5 * np.exp(-d2 / 1.7), 0, 1)
         elif s["kind"] == "globe":  # the shade does the same for a lamp
             k = k * np.clip(0.1 + 2.0 * L[2] / d, 0, 1)
         for i in range(3):
@@ -583,6 +584,70 @@ def floors():
             p.inputs["Emission Strength"].default_value = 0.0
 
 
+GLINT = {"asphalt": 1.0, "asphalt.patch": 1.0, "asphalt.tar": 1.0, "gutter": 1.0, "zebra": 0.3, "paint": 0.25, "sidewalk": 0.5}
+
+
+def glints(cfg):
+    """Sparkle of a lamp in rain-beaten water seen from above ("glint": strength on a "warmLamps" entry). Each patch of water
+    has its own slope; it flashes where that is the slope that throws the lamp into the eye. Worked out per point, so a
+    few-sample render draws it crisp and still (as glitter_paths does on the harbour)."""
+    lamps = [w for w in cfg.get("warmLamps") or [] if w.get("glint")]
+    n = 0
+    for name, much in GLINT.items() if lamps else ():
+        mat = bpy.data.materials.get(name)
+        if principled(mat) is None:
+            continue
+        nt = mat.node_tree
+        out = next(x for x in nt.nodes if x.type == "OUTPUT_MATERIAL" and x.is_active_output)
+
+        def put(sock, v):
+            nt.links.new(v, sock) if hasattr(v, "is_output") else setattr(sock, "default_value", v)
+
+        def node(kind, op, *args):
+            x = nt.nodes.new(kind)
+            x.operation = op
+            for i, v in enumerate(args):
+                put(x.inputs["Scale"] if op == "SCALE" and i else x.inputs[i], v)
+            return x.outputs["Value" if op in ("DOT_PRODUCT", "LENGTH") else 0]
+
+        vm = lambda op, *a: node("ShaderNodeVectorMath", op, *a)  # noqa: E731
+        m = lambda op, *a: node("ShaderNodeMath", op, *a)  # noqa: E731
+
+        def noise(scale, detail, warp=0.0):
+            x = nt.nodes.new("ShaderNodeTexNoise")
+            nt.links.new(geo.outputs["Position"], x.inputs["Vector"])
+            for k, v in (("Scale", scale), ("Detail", detail), ("Distortion", warp)):
+                x.inputs[k].default_value = v
+            return x.outputs
+
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        slope = vm("MULTIPLY", vm("SUBTRACT", noise(9.0, 4.0, 1.2)["Color"], (0.5, 0.5, 0.5)), (2.0, 2.0, 0.0))
+        pools = nt.nodes.new("ShaderNodeMapRange")
+        pools.interpolation_type = "SMOOTHSTEP"
+        nt.links.new(noise(1.1, 4.0, 0.4)[0], pools.inputs[0])
+        pools.inputs[1].default_value, pools.inputs[2].default_value, pools.inputs[3].default_value = 0.40, 0.60, 0.06
+        total = None
+        for w in lamps:
+            to = vm("SUBTRACT", tuple(w["pos"]), geo.outputs["Position"])
+            half = vm("ADD", vm("NORMALIZE", to), geo.outputs["Incoming"])
+            z = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(half, z.inputs[0])
+            want = vm("MULTIPLY", vm("SCALE", half, m("DIVIDE", 1.0, z.outputs[2])), (1.0, 1.0, 0.0))
+            off = vm("LENGTH", vm("SUBTRACT", want, slope))
+            core = m("EXPONENT", m("MULTIPLY", m("MULTIPLY", off, off), -90.0))
+            wide = m("MULTIPLY", m("EXPONENT", m("MULTIPLY", m("MULTIPLY", off, off), -14.0)), 0.10)
+            k = m("MULTIPLY", m("ADD", core, wide), m("DIVIDE", 20.0 * w["glint"] * much, m("ADD", vm("DOT_PRODUCT", to, to), 8.0)))
+            one = vm("SCALE", tuple(w["color"]), k)
+            total = one if total is None else vm("ADD", total, one)
+        em, add = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeAddShader")
+        nt.links.new(vm("SCALE", total, pools.outputs[0]), em.inputs["Color"])
+        nt.links.new(out.inputs["Surface"].links[0].from_socket, add.inputs[0])
+        nt.links.new(em.outputs[0], add.inputs[1])
+        nt.links.new(add.outputs[0], out.inputs["Surface"])
+        n += 1
+    return n
+
+
 def lens(cfg, scene):
     """What any real camera does, per shot: "lens": {"filter": px, "shutter": part of a frame}. Its depth of field comes with the camera
     (shot file, "dof"), its bloom with "atmosphere": {"glow": ...}."""
@@ -598,7 +663,8 @@ def lens(cfg, scene):
 def apply(cfg, scene):
     seen = lens(cfg, scene)
     rep = rig_up(cfg, scene)
-    return {**(rep or {}), "lens": seen} if rep or seen else None
+    spark = glints(cfg)
+    return {**(rep or {}), "lens": seen, "glints": spark} if rep or seen or spark else None
 
 
 def rig_up(cfg, scene):
