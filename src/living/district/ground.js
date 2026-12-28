@@ -139,7 +139,7 @@ function wetPatch(mat, wet, walkTone = 1.6, stone = false) {
   vec3 gA = texture2D(uGroundMacro, vGroundXZ / 21.0).rgb;
   vec3 gB = texture2D(uGroundMacro, vGroundXZ.yx / 6.7 + 0.37).rgb;
   float gWater = smoothstep(${(wet[0] - wet[1]).toFixed(3)}, ${(wet[0] + wet[1]).toFixed(3)}, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * ${wet[2].toFixed(2)};
-  diffuseColor.rgb *= (0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater) * ${(WALKING ? walkTone : 1.6).toFixed(2)};${WALKING && stone ? ' diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(1.12, 0.5, smoothstep(0.4, 0.6, gA.b * 0.45 + gB.r * 0.55));' : ''}`) // 1.6: the tiles average about 0.6
+  diffuseColor.rgb *= ${WALKING ? '(0.88 + 0.2 * gB.g) * (0.92 + 0.12 * gA.g) * (1.0 - 0.08 * gWater) * 0.92' : '(0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater)'} * ${(WALKING ? walkTone : 1.6).toFixed(2)};${WALKING && stone ? ' diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.88, 0.74, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55));' : ''}`) // 1.6: the tiles average about 0.6
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), ' + (WALKING ? '0.12' : '0.05') + ', gWater);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * gWater));');
   };

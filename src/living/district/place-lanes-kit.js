@@ -7,6 +7,7 @@
 // the scene; these cost nothing.
 import { signText } from './crossing.js';
 import { WALKING, SHADED, glowBlend, signFont } from './walking.js';
+import { streakShaders, streakBlend, WET_NOW } from './wet-streaks.js';
 import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { wallMaps, wallMaterial, bakeWalls, billsTexture, BILL } from './place-lanes-walls.js';
@@ -164,10 +165,15 @@ export const PICS = {
       const f = c.createLinearGradient(0, vy - vy * s0, 0, vy + 10); f.addColorStop(0, `rgb(${v(12, 44)},${v(16, 54)},${v(18, 56)})`); f.addColorStop(0.75, `rgb(${v(20, 58)},${v(22, 64)},${v(22, 62)})`); f.addColorStop(1, `rgb(${v(58, 84)},${v(44, 76)},${v(28, 60)})`);
       c.fillStyle = f; c.beginPath(); c.moveTo(x0, vy + (h - vy) * s0 * 0.8); c.lineTo(x0, vy - vy * hh * s0); c.lineTo(x1, vy - vy * hh * s1); c.lineTo(x1, vy + (h - vy) * s1 * 0.8); c.fill();
       const q = (u, k) => { const s = 1 / (1 + (i + u) * 0.36); return [vx + e * W2 * s, vy - vy * k * s]; }, quad = (u0, u1, k0, k1, col) => { const a = q(u0, k0), b = q(u1, k0), m = q(u1, k1), n = q(u0, k1); c.fillStyle = col; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.lineTo(...m); c.lineTo(...n); c.fill(); };
+      if (WALKING) { // on foot one stands right before it: small panes with their bars, storeys marked off, most of them dark, all of it sinking into the wet air
+        for (let y = 0; y < 7; y++) { quad(0, 1, 0.205 + y * 0.125, 0.213 + y * 0.125, `rgba(8,12,14,${0.5 - 0.35 * d})`); for (let k = 0; k < 7; k++) { const lit = r(), u = 0.05 + k * 0.133, b = 0.235 + y * 0.125, m = r(); quad(u, u + 0.075, b, b + 0.062, `rgba(8,13,15,${0.55 - 0.35 * d})`);
+          if (lit < 0.26) { const col = m < 0.6 ? `${196 + 40 * m | 0},${150 + 30 * m | 0},92` : m < 0.85 ? '150,176,168' : '176,96,70'; quad(u + 0.006, u + 0.07, b + 0.004, b + 0.03 + 0.028 * m, `rgba(${col},${(0.34 + 0.3 * r()) * (1 - 0.6 * d)})`); quad(u + 0.034, u + 0.041, b, b + 0.062, `rgba(8,12,14,${0.6 - 0.3 * d})`); } } }
+      } else
       for (let y = 0; y < 5; y++) for (let k = 0; k < 4; k++) { const lit = r(); quad(0.1 + k * 0.22, 0.24 + k * 0.22, 0.24 + y * 0.17, 0.34 + y * 0.17, lit < 0.3 ? `rgba(222,178,106,${0.7 - 0.4 * d})` : lit < 0.38 ? `rgba(130,168,170,${0.45 - 0.2 * d})` : 'rgba(6,10,12,0.4)'); }
       for (let k = 0; k < 4; k++) { const u = r(); quad(0.05 + k * 0.23, 0.24 + k * 0.23, -0.13, 0.1, u < 0.55 ? `rgba(${200 + u * 60 | 0},150,84,${0.5 - 0.25 * d})` : u < 0.7 ? 'rgba(110,150,140,0.3)' : 'rgba(10,12,12,0.5)'); if (u < 0.55) quad(0.07 + k * 0.23, 0.22 + k * 0.23, -0.13, -0.04, 'rgba(30,20,12,0.5)'); } quad(0.04, 0.96, 0.11, 0.15, 'rgba(14,14,12,0.8)');
       if (i % 3 === 1) { const [nx, ny] = q(0.4, 0.4), col = ['255,96,70', '92,214,176', '240,190,96'][(i / 3 | 0) % 3]; c.fillStyle = `rgba(${col},0.85)`; c.fillRect(nx - e * 9 * s0 - 3 * s0, ny - 26 * s0, 7 * s0, 56 * s0); blot(c, nx - e * 6 * s0, ny, 46 * s0, col, 0.22); }
     }
+    if (WALKING) { const m = c.createLinearGradient(0, 0, 0, vy); m.addColorStop(0, 'rgba(58,76,82,0.10)'); m.addColorStop(1, 'rgba(96,106,98,0.34)'); c.fillStyle = m; c.fillRect(0, 0, w, vy + 2); }
     const road = c.createLinearGradient(0, vy, 0, h); road.addColorStop(0, '#59594e'); road.addColorStop(0.25, '#23292a'); road.addColorStop(1, '#11171a'); c.fillStyle = road; c.beginPath(); c.moveTo(-w * 0.5, h); c.lineTo(vx - 4, vy + 2); c.lineTo(vx + 4, vy + 2); c.lineTo(w * 1.5, h); c.fill();
     for (let i = 1; i < 7; i++) { const s = 1 / (1 + i * 0.75); for (const e of [-1, 1]) { const x = vx + e * w * 0.27 * s, y = vy - vy * 0.6 * s; c.strokeStyle = 'rgba(10,12,12,0.8)'; c.lineWidth = Math.max(1, 4 * s); c.beginPath(); c.moveTo(x, y); c.lineTo(x, vy + (h - vy) * s * 0.5); c.stroke(); blot(c, x, y, 26 * s + 2, '255,214,146', 0.5); c.fillStyle = '#ffe9be'; c.beginPath(); c.arc(x, y, 4.5 * s + 0.8, 0, 7); c.fill();
       const l = c.createLinearGradient(0, vy + (h - vy) * s * 0.5, 0, vy + (h - vy) * s * 0.95); l.addColorStop(0, 'rgba(255,190,110,0)'); l.addColorStop(0.5, 'rgba(255,190,110,0.3)'); l.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = l; c.fillRect(x - 5 * s, vy + (h - vy) * s * 0.5, 10 * s, (h - vy) * s * 0.45); } }
@@ -230,7 +236,7 @@ export function makeKit(THREE, seed) {
       s.vertexShader = s.vertexShader.replace('varying vec3 vLit;', 'varying vec3 vLit;\nvarying vec3 vWp;').replace('vLit = lit;', 'vLit = lit;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('varying vec3 vLit;', `varying vec3 vLit;\nvarying vec3 vWp;\n${NOISE}`);
       if (kind === 'ground') s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        { float w = smoothstep(0.56, 0.7, vn(vWp.xz * vec2(1.1, 0.8)) * 0.75 + vn(vWp.xz * 3.1) * 0.25); roughnessFactor = mix(roughnessFactor, 0.4, w); diffuseColor.rgb *= mix(1.0, 0.5, w); }`);
+        { float w = smoothstep(0.56, 0.7, vn(vWp.xz * vec2(1.1, 0.8)) * 0.75 + vn(vWp.xz * 3.1) * 0.25); roughnessFactor = mix(roughnessFactor, 0.4, w); diffuseColor.rgb *= mix(${WALKING ? '0.9, 0.82' : '1.0, 0.5'}, w); }`);
     };
     m.customProgramCacheKey = () => `lanes.lit.${kind}`;
     return m;
@@ -287,9 +293,10 @@ export function makeKit(THREE, seed) {
     THREE, M, rnd, C, uT, lights, colliders, locals, walkRects, lamps, atlas,
     // run fn in a frame whose origin is (x, y, z) and whose +z points along yaw ry
     frame(x, z, ry, fn, y = SW) { stack.push(base.clone()); base.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); fn(); base.copy(stack.pop()); },
-    hung(y, fn) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js)
+    dangle(y, fn) { return this.hung(y, fn, 2); }, // the same for a thing that keeps its shape, like a paper lantern
+    hung(y, fn, stiff = 0) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js)
       if (!SHADED) return fn(); const had = new Map(); for (const [m, b] of buckets) had.set(m, b.p.length / 3); const top = world(0, y, 0).y, r = fn();
-      for (const [m, b] of buckets) { b.s ??= []; for (let i = had.get(m) ?? 0; i < b.p.length / 3; i++) b.s[i] = Math.min(1, Math.max(0, top - b.p[i * 3 + 1])); }
+      for (const [m, b] of buckets) { b.s ??= []; for (let i = had.get(m) ?? 0; i < b.p.length / 3; i++) { const v = Math.min(1, Math.max(0, top - b.p[i * 3 + 1])); b.s[i] = v && stiff + v; } }
       return r;
     },
     box(mat, c, x, y, z, sx, sy, sz, ry, rx, rz) { pose(x, y, z, sx, sy, sz, ry, rx, rz); emit(T.box, mat, c); },
@@ -510,6 +517,7 @@ const fx = (THREE, name, uniforms, vertexShader, fragmentShader, blending = THRE
   new THREE.ShaderMaterial({ name, uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide });
 export function streakMesh(THREE, rows) {
   const g = quads(THREE, rows, [['position', 3], ['wide', 1], ['tint', 3]]); if (!g) return null;
+  if (SHADED) { const sh = streakShaders('attribute vec2 corner; attribute float wide; attribute vec3 tint;', `${LOW} float G = 0.172, gain = 1.0; vec3 L = position;`), m = new THREE.Mesh(g, fx(THREE, 'streaks', { ...WET_NOW }, sh.vertexShader, sh.fragmentShader)); Object.assign(m.material, streakBlend(THREE)); m.name = 'streaks'; m.renderOrder = 3; return m; }
   const m = new THREE.Mesh(g, fx(THREE, 'streaks', {}, `
     attribute vec2 corner; attribute float wide; attribute vec3 tint; varying vec2 vC; varying vec3 vT; varying vec3 vP;
     void main() { ${LOW}

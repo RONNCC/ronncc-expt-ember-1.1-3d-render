@@ -3,6 +3,7 @@ import { hashCell } from './rain-splash.js';
 import { lampSites } from '../district/streetlights.js';
 import { OVERHEAD } from '../district/overhead.js';
 import { WALKING } from '../district/walking.js';
+import { colourful } from '../district/wet-streaks.js';
 import { lampSites as quayLamps } from '../district/harbour.js';
 
 export const LOW = {
@@ -42,7 +43,36 @@ export function mirrorDiscs(emitters, root) {
   if (WALKING) lamps.push(...quayLamps().map(([x, z]) => ({ p: [x, 4.75, z], n: [0, -1, 0], r: 0.22, e: [10, 7, 3.8] })));
   const shops = [];
   root?.traverse((o) => { if (o.userData.panels) shops.push(...o.userData.panels); });
-  return [...OVERHEAD, ...lamps, ...signs, ...shops].map((d) => ({ t: [0, 0], ...d }));
+  if (WALKING) signs.push(...neonOf(root));
+  const all = [...OVERHEAD, ...lamps, ...signs, ...shops].map((d) => ({ t: [0, 0], ...d }));
+  if (!WALKING) return all;
+  // on foot: nothing from across the harbour (its thousands of windows took every place), and red and green signs before one more amber lamp
+  return all.filter((d) => d.p[2] > -60 && Math.abs(d.p[0] - 20) < 150).map((d) => {
+    const over = OVERHEAD.some((o) => o.p === d.p), own = over ? 0 : colourful(...d.e), grey = (d.e[0] + d.e[1] + d.e[2]) / 3;
+    return { ...d, w: over ? 0.3 : 0.6 + 2.4 * own, e: d.e.map((v) => Math.max(0, grey + (v - grey) * (0.96 + 0.06 * own)) * (over ? 0.3 : 0.55 + 0.25 * own)) };
+  });
+}
+// The neon tubes of the house fronts (facades.js), which carry their colour in the vertices: one source per sign, 2.5 m at most.
+function neonOf(root) {
+  const bins = new Map();
+  root?.traverse((o) => {
+    if (!o.isMesh || !/fk\.neon$/.test(o.name)) return;
+    const { position: P, color: C } = o.geometry.attributes, I = o.geometry.index; if (!C) return;
+    const n = I ? I.count : P.count, at = (i) => (I ? I.getX(i) : i);
+    for (let i = 0; i < n; i += 3) {
+      const a = at(i), b = at(i + 1), c = at(i + 2), y = P.getY(a); if (y > 9) continue;
+      const ux = P.getX(b) - P.getX(a), uy = P.getY(b) - y, uz = P.getZ(b) - P.getZ(a), vx = P.getX(c) - P.getX(a), vy = P.getY(c) - y, vz = P.getZ(c) - P.getZ(a);
+      const w = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2, r = C.getX(a), g = C.getY(a), q = C.getZ(a), key = [P.getX(a), y, P.getZ(a)].map((v) => Math.round(v / 2.5)).join() + (r > g ? 'r' : 'g');
+      let k = bins.get(key); if (!k) bins.set(key, k = { w: 0, p: [0, 0, 0], e: [0, 0, 0], lo: [1e9, 1e9], hi: [-1e9, -1e9] });
+      k.w += w; k.p[0] += w * P.getX(a); k.p[1] += w * y; k.p[2] += w * P.getZ(a); k.e[0] += w * r; k.e[1] += w * g; k.e[2] += w * q;
+      k.lo = [Math.min(k.lo[0], P.getX(a)), Math.min(k.lo[1], P.getZ(a))]; k.hi = [Math.max(k.hi[0], P.getX(a)), Math.max(k.hi[1], P.getZ(a))];
+    }
+  });
+  // seen from the side it faces most: a round tube shines both ways, so each sign counts once for either side of its street
+  return [...bins.values()].filter((k) => k.w > 0.02).flatMap((k) => {
+    const p = k.p.map((v) => v / k.w), flat = k.hi[0] - k.lo[0] > k.hi[1] - k.lo[1], e = k.e.map((v) => 3 * v);
+    return [1, -1].map((s) => ({ p, n: flat ? [0, 0, s] : [s, 0, 0], r: 0.35, e, neon: true }));
+  });
 }
 // The LOW.discs that are brightest in the ground the eye p sees along f, each judged at the spot that mirrors it. The last
 // ones fade to nothing, so a source never pops in. rain -> [{...disc, k}]
@@ -52,7 +82,7 @@ export function pickDiscs(list, p, f, n = LOW.discs) {
   if (py > 0.1) for (let k = 0; k < list.length; k++) {
     const D = list[k], q = D.p, d = D.n, e = D.e, s = py / (py + q[1]), gx = (q[0] - px) * s, gz = (q[2] - pz) * s, a = Math.sqrt(gx * gx + py * py + gz * gz), ux = gx / a, uy = -py / a, uz = gz / a, b = a / s; // m from eye to spot, and on to the source
     const face = -(d[0] * ux - d[1] * uy + d[2] * uz), ahead = Math.min(1, Math.max(0, 2 * (ux * f[0] + uy * f[1] + uz * f[2])));
-    const v = ahead * Math.max(0, face) * (e[0] + e[1] + e[2]) / (b * b + 1) * (0.02 + 0.98 * (1 + uy) ** 5);
+    const v = ahead * Math.max(0, face) * (e[0] + e[1] + e[2]) / (b * b + 1) * (0.02 + 0.98 * (1 + uy) ** 5) * (D.w ?? 1) * (D.vis ?? 1) * (WALKING ? Math.min(1, Math.max(0, (95 - b) / 35)) : 1);
     if (m > n && v <= vals[n]) continue;
     let i = m > n ? n : m++;
     for (; i > 0 && vals[i - 1] < v; i--) { vals[i] = vals[i - 1]; best[i] = best[i - 1]; } vals[i] = v; best[i] = D;

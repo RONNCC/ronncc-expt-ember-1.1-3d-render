@@ -252,8 +252,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
             float moss = (1.0 - smoothstep(0.006, 0.02 + 0.012 * h2, edge)) * smoothstep(0.46, 0.66, vn(vWp.xz * 0.33 + 30.0)) * nearG * (1.0 - indoor); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.06, 0.022), moss * 0.85); }
           #endif
           ${kind === 'setts' ? '' : `{ float w1 = -24.7 + 0.8 * sin(vWp.x * 0.09) + 0.25 * sin(vWp.x * 0.31), w2 = w1 - 1.45, tr = min(abs(vWp.z - w1), abs(vWp.z - w2)); // where the delivery carts and the lorry roll
-            diffuseColor.rgb *= 1.0 - 0.5 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
-          diffuseColor.rgb *= (0.5 + 1.0 * gB.g) * (0.55 + 0.9 * gA.g) * (1.0 - 0.45 * damp) * (1.0 - 0.45 * wetAt) * 0.5; diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(1.12, 0.55, smoothstep(0.4, 0.6, gA.b * 0.45 + gB.r * 0.55));`)
+            diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
+          diffuseColor.rgb *= (0.88 + 0.24 * gB.g) * (0.9 + 0.2 * gA.g) * (1.0 - 0.10 * damp) * (1.0 - 0.06 * wetAt) * 0.36; diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.92, 0.78, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55)); // damp shows by what it mirrors, hardly by its tone`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.16, wetAt);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * wetAt));')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
