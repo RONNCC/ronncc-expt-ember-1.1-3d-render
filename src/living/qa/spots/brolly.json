@@ -1,8 +1,10 @@
 { "t": 16, "spots": [
-  {"name": "passing side on", "pos": [21, 25.7], "look": [20.6, 1.0, 23.2], "t": 20.6, "strip": 12},
-  {"name": "umbrellas in a gust", "pos": [-22.6, 23.5], "look": [-22.9, 1.6, 26.5], "t": 26, "strip": 12},
-  {"name": "car brakes at the crossing", "pos": [3.2, 25.0], "look": [6.4, 0.6, 30.5], "t": 32.6, "strip": {"n": 12, "step": 0.15}},
-  {"name": "sampans and the sea", "pos": [44.5, -33.0], "look": [41.5, 0.1, -37], "t": 40, "strip": {"n": 12, "step": 0.35}},
-  {"name": "errand ends", "pos": [64.0, 56.6], "look": [64.2, 1.0, 53.8], "t": 52.2, "strip": {"n": 12, "step": 0.3}},
-  {"name": "passing still", "pos": [21, 25.7], "look": [20.6, 1.2, 23.2], "t": 60}
+  {"name": "shops across the road", "pos": [64, 33], "look": [62, 1.8, 42]},
+  {"name": "above the shops", "pos": [64, 33], "look": [62, 6, 42]},
+  {"name": "main road east", "pos": [28, 33], "look": [70, 1.4, 34]},
+  {"name": "main road east closer", "pos": [60, 33], "look": [110, 14, 34]},
+  {"name": "tram stop", "pos": [26, 69.5], "look": [15, 1.7, 64]},
+  {"name": "tram street far", "pos": [6, 57], "look": [-24, 2, 55]},
+  {"name": "crossing kerb", "pos": [20.5, 24.2], "look": [12, 1.6, 36]},
+  {"name": "main road west", "pos": [2, 32], "look": [-40, 6, 32]}
 ] }

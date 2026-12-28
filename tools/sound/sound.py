@@ -8,19 +8,22 @@ import numpy as np
 SR, SECONDS = 32000, 20.0
 N, HOP = 2048, 512
 EDGES = [25, 45, 80, 130, 210, 340, 550, 900, 1500, 2400, 3900, 6200, 9500, 15900]
+# the noise comes out this much quieter than the measured curve, per band, in dB
+TRIM = [1, 1, 1, 0, 0, 2, 2, 3, 3, 3, 3, 3.5, 3]
 # start time, then (frequency Hz, strength, decay per second)
 NOTES = [(7.36, [(234, .11, 1.4), (348, .15, 1.5), (465, .07, 2.4), (699, .10, 3.0), (1047, .045, 2.9)]),
          (7.50, [(348, .09, 1.7), (699, .075, 3.1), (1047, .022, 3.4)]),
-         (9.66, [(312, .07, 1.2), (621, .045, 2.6), (934, .02, 3.0), (1246, .013, 2.5), (1559, .007, 3.9)]),
-         (11.40, [(277, .045, 1.1), (555, .036, 3.0), (832, .026, 2.3), (1109, .019, 3.0), (1387, .006, 2.0)]),
-         (15.55, [(414, .12, 1.6), (828, .055, 2.0), (1246, .022, 1.9), (1660, .009, 1.4)]),
-         (16.86, [(555, .09, 2.2), (1109, .08, 2.5), (1664, .02, 2.2), (828, .012, 1.8)]),
-         (19.76, [(58, .30, 5.0), (87, .26, 5.5), (172, .09, 6.0), (234, .06, 6.0), (523, .03, 6.0)])]
+         (9.66, [(312, .075, 1.2), (621, .06, 2.6), (934, .03, 3.4), (1246, .02, 3.0), (1559, .012, 3.9)]),
+         (11.40, [(277, .06, 1.2), (555, .055, 3.0), (832, .035, 2.6), (1109, .027, 3.0), (1387, .010, 3.5)]),
+         (15.55, [(414, .14, 1.8), (828, .09, 3.0), (1246, .04, 2.6), (1660, .016, 3.0)]),
+         (16.86, [(555, .11, 2.3), (1109, .10, 2.8), (1664, .028, 3.0), (828, .012, 1.8)]),
+         (19.79, [(116, .16, .5), (234, .08, .5), (348, .05, .5), (465, .045, .5), (699, .022, 1.0)])]
+ECHO = [(.35, .05), (1.85, .05)]                           # seconds later, how loud: the faint ring that stays after a note
 
 
 def bed(seed):
     """Noise whose level in each band follows the measured curve."""
-    levels = np.loadtxt(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sound_levels.txt'))
+    levels = np.loadtxt(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sound_levels.txt')) + TRIM
     total = int(SECONDS * SR)
     white = np.random.default_rng(seed).standard_normal(total + 2 * N)
     window = np.hanning(N)
@@ -50,6 +53,10 @@ def notes():
         attack = np.clip(u[on] / 0.012, 0, 1)
         for k, (freq, strength, decay) in enumerate(partials):
             out[on] += strength * attack * np.exp(-decay * u[on]) * np.sin(2 * np.pi * freq * u[on] + k)
+    dry = out.copy()
+    for later, loud in ECHO:
+        shift = int(later * SR)
+        out[shift:] += loud * dry[:-shift]
     return out
 
 

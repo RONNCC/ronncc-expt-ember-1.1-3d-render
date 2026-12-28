@@ -170,7 +170,7 @@ function pinwheel(K, x, y, z, col, r) {
 function kite(K, x, y, z, a, b) {
   K.cloth(a, (u, v) => [x + (u - 0.5) * 0.8 * Math.sin(Math.PI * Math.min(1, v + 0.12)), y + 0.35 - v * 0.75, z - 0.03 * Math.sin(u * 6)], 6, 3, { stripe: b });
 }
-function lantern(K, x, y, z, s, col, cord = 0.3) { K.hung(y + cord, () => {
+function lantern(K, x, y, z, s, col, cord = 0.3) { K.dangle(y + cord, () => {
   K.rod(0x1c1814, [x, y + s, z], [x, y + cord, z], 0.006, { seg: 3 });
   K.ball(col, x, y, z, s, s * 1.12, s, { seg: 10, glow: 0.85, vary: 0.15 });
   for (const e of [-1, 1]) K.cyl(0x2a1a12, x, y + e * s * 1.1, z, s * 0.4, s * 0.4, s * 0.22, { seg: 8 });

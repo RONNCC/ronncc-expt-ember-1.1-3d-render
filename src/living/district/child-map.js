@@ -14,20 +14,37 @@ function seededRand(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 
 // Torn outline of the sheet, each side listed from left to right or from top to bottom.
 const TOP = [[108, 14], [200, 9], [300, 7], [400, 9], [480, 10], [560, 15], [640, 17], [700, 24], [760, 27], [830, 24], [890, 27], [950, 30], [1000, 35], [1080, 44]];
 const RIGHT = [[1080, 44], [1094, 70], [1128, 98], [1172, 142], [1177, 250], [1183, 380], [1188, 500], [1186, 640]];
-const BOTTOM = [[30, 575], [150, 592], [250, 599], [450, 613], [620, 619], [800, 628], [900, 626], [1050, 634], [1186, 640]];
-const LEFT = [[108, 14], [101, 100], [86, 160], [76, 220], [62, 290], [56, 340], [49, 420], [41, 500], [30, 575]];
+const BOTTOM = [[38, 572], [52, 588], [80, 596], [150, 598], [250, 599], [450, 613], [620, 619], [800, 628], [900, 626], [1050, 634], [1186, 640]];
+const LEFT = [[108, 14], [101, 100], [86, 160], [76, 220], [62, 290], [56, 340], [49, 420], [37, 510], [33, 550], [38, 572]];
 // Fold lines: [points, height (m), width (page units)]
 const FOLDS = [[[1188, 120], [1300, 330], [1420, 420]], [[20, 200], [-90, 380], [-60, 640]], [[1190, 470], [1330, 520]], [[300, -40], [520, -90], [760, -60]],
   [[1150, -30], [1290, 80]], [[-80, 60], [40, -20]], [[200, 690], [600, 720], [900, 700]]];
-const CREASES = [
-  [[[378, 0], [362, 150], [345, 300], [333, 450], [322, 640]], 0.0036, 16],
-  [[[630, 10], [627, 180], [625, 330], [623, 470], [622, 640]], -0.0030, 13],
-  [[[888, 20], [893, 180], [896, 330], [902, 480], [906, 640]], 0.0034, 17],
-  [[[40, 288], [200, 300], [350, 313], [630, 328], [895, 345], [1190, 366]], 0.0028, 15],
-  [[[170, 30], [150, 200], [130, 440]], 0.0013, 22],
-  [[[990, 500], [1060, 560], [1130, 630]], 0.0017, 14],
-  [[[1000, 36], [1080, 150], [1180, 230]], -0.0018, 24],
+// Creases, traced by eye: the line, the height of its raised ridge (m, negative for a fold the other way).
+const FOLDED = [
+  [[[373, 10], [369, 47], [358, 189], [346, 309], [340, 410], [330, 492], [322, 585], [319, 624]], 0.0019],
+  [[[628, 12], [628, 37], [631, 169], [629, 327], [627, 448], [626, 577], [626, 624]], 0.0022],
+  [[[884, 22], [886, 35], [896, 185], [903, 321], [910, 429], [914, 534], [919, 634]], 0.0022],
+  [[[58, 291], [199, 306], [346, 313], [510, 321], [629, 327], [744, 334], [903, 346], [1009, 354], [1071, 363], [1192, 374]], 0.0018],
+  [[[150, 60], [145, 232], [133, 418]], 0.00040],
+  [[[983, 462], [1048, 545], [1098, 604]], 0.00055],
+  [[[86, 217], [150, 140], [210, 53]], -0.00030],
+  [[[640, 30], [672, 82], [715, 148]], -0.00028],
 ];
+const HOLE = [629, 327]; // worn through where two folds cross
+// a fold is never ruled: each line wanders a couple of units either side
+const CREASES = FOLDED.map(([path, amp], n) => {
+  const rnd = seededRand(300 + n), pts = [path[0]];
+  let drift = 0;
+  for (let i = 1; i < path.length; i++) {
+    const [ax, ay] = path[i - 1], [bx, by] = path[i], len = Math.hypot(bx - ax, by - ay), m = Math.max(1, Math.round(len / 17));
+    for (let j = 1; j <= m; j++) {
+      drift = drift * 0.45 + (rnd() - 0.5) * 3.4;
+      const u = j / m, k = Math.hypot(ax + (bx - ax) * u - HOLE[0], ay + (by - ay) * u - HOLE[1]) < 30 ? 0 : drift;
+      pts.push([ax + (bx - ax) * u - (by - ay) / len * k, ay + (by - ay) * u + (bx - ax) / len * k]);
+    }
+  }
+  return { path: pts, amp };
+});
 
 function along(path, t) { // point at fraction t of a polyline's length
   const seg = [];
@@ -61,12 +78,9 @@ function lumps(x, y) {
   return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
 }
 
-// Height of the paper's folds and wrinkles at a page point (metres).
-function foldHeight(px, py) {
-  let h = 0;
-  for (const [path, a, w] of CREASES) h += 1.4 * a * Math.exp(-Math.hypot(distTo(path, px, py), 7) / w);    // rounded, not a seam
-  // crumpling: uneven patches, never stripes
-  return h + 0.0022 * (lumps(px / 120, py / 95) - 0.5) + 0.0009 * (lumps(px / 41 + 7, py / 36 + 3) - 0.5);
+// Wrinkles and tooth of the paper at a page point (metres). The folds themselves are in the mesh.
+function paperHeight(px, py) {
+  return 0.0013 * (lumps(px / 120, py / 95) - 0.5) + 0.00055 * (lumps(px / 41 + 7, py / 36 + 3) - 0.5) + 0.00012 * (lumps(px / 3.1, py / 3.1) - 0.5);
 }
 
 function clothHeight(px, py) {
@@ -93,37 +107,85 @@ function normalTexture(THREE, height, x0, y0, w, h, cell) {
   return tex;
 }
 
+// Value of a polyline at u along axis k (0: x from py, 1: y from px), held flat beyond its ends.
+function crossing(path, v, k) {
+  const o = 1 - k;
+  if (v <= path[0][o]) return path[0][k];
+  for (let i = 1; i < path.length; i++) if (v <= path[i][o]) {
+    const u = (v - path[i - 1][o]) / (path[i][o] - path[i - 1][o] || 1);
+    return path[i - 1][k] + (path[i][k] - path[i - 1][k]) * u;
+  }
+  return path[path.length - 1][k];
+}
+
+// The sheet as a mesh whose columns and rows run along the four main folds, packed close beside them:
+// each fold is a real ridge a few millimetres wide, and each panel between them leans its own way.
 function sheetGeometry(THREE) {
-  const nu = 56, nv = 32, rnd = seededRand(41);
-  const jag = (path, n, amp) => Array.from({ length: n + 1 }, (_, i) => {
-    const [x, y] = along(path, i / n);
-    const j = i === 0 || i === n ? 0 : 1;
-    return [x + (rnd() - 0.5) * amp * j, y + (rnd() - 0.5) * amp * j];
-  });
-  const top = jag(TOP, nu, 4.5), bot = jag(BOTTOM, nu, 4.5), left = jag(LEFT, nv, 4.5), right = jag(RIGHT, nv, 4.5);
-  const c00 = top[0], c10 = top[nu], c01 = bot[0], c11 = bot[nu];
-  const pos = [], uv = [], idx = [];
+  const rnd = seededRand(41);
+  const top = (px) => (px <= 1080 ? crossing(TOP, px, 1) : Math.min(150, 44 + (px - 1080) * 1.07));
+  const rightEdge = [[1080, 44], ...RIGHT.slice(1)];
+  const across = [(py) => crossing(LEFT, py, 0), (py) => crossing(CREASES[0].path, py, 0), (py) => crossing(CREASES[1].path, py, 0),
+    (py) => crossing(CREASES[2].path, py, 0), (py) => crossing(rightEdge, py, 0)];
+  const down = [top, (px) => crossing(CREASES[3].path, px, 1), (px) => crossing(BOTTOM, px, 1)];
+  const near = WALKING ? [0, 3, 8] : [0, 1.5, 3.5, 6, 11]; // page units either side of a fold: fewer for the browser's walk view
+  const lines = (n, step) => { // [segment, offset from its start or end, or a fraction between]
+    const out = [];
+    for (let s = 0; s < n; s++) {
+      const pre = s ? near : [0, 4, 10], post = s < n - 1 ? near : [0, 4, 10], inner = WALKING ? 8 : step;
+      for (const d of pre.slice(s ? 1 : 0)) out.push([s, d, 0]);
+      for (let i = 1; i < inner; i++) out.push([s, null, i / inner]);
+      for (const d of [...post].reverse()) out.push([s, -d, 1]);
+    }
+    return out;
+  };
+  const place = (fs, [s, d, f], v) => {
+    const a = fs[s](v), b = fs[s + 1](v), m = 17, len = Math.max(1, b - a - 2 * m);
+    if (d === null) return a + m + len * f;
+    return d >= 0 && f === 0 ? a + d : b + d;
+  };
+  const cols = lines(4, 11), rows = lines(2, 12), nu = cols.length - 1, nv = rows.length - 1;
+  const knots = (v, at, h) => { // piecewise straight: a panel is flat and leans
+    for (let i = 1; i < at.length; i++) if (v <= at[i] || i === at.length - 1) return h[i - 1] + (h[i] - h[i - 1]) * (v - at[i - 1]) / (at[i] - at[i - 1]);
+    return 0;
+  };
+  const ridge = (px, py) => {
+    let h = 0;
+    for (const c of CREASES) {
+      let best = 18, side = 1;
+      for (let i = 1; i < c.path.length; i++) {
+        const [ax, ay] = c.path[i - 1], dx = c.path[i][0] - ax, dy = c.path[i][1] - ay;
+        const u = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+        const d = Math.hypot(px - ax - dx * u, py - ay - dy * u);
+        if (d < best) { best = d; side = Math.abs(dy) > Math.abs(dx) ? Math.sign(px - ax - dx * u) : Math.sign(py - ay - dy * u); }
+      }
+      // steep on one flank, long on the other, and stronger here than there
+      const w = side > 0 ? 9 : 4.5;
+      if (best < w) h += c.amp * (1 - best / w) ** 1.4 * (0.65 + 0.7 * lumps(px / 63 + 3, py / 63));
+    }
+    return h;
+  };
+  const pos = [], uv = [], idx = [], at = [];
   for (let j = 0; j <= nv; j++) {
-    const t = j / nv;
     for (let i = 0; i <= nu; i++) {
-      const s = i / nu;
-      const [px, py] = [0, 1].map((k) => (1 - t) * top[i][k] + t * bot[i][k] + (1 - s) * left[j][k] + s * right[j][k]
-        - ((1 - s) * (1 - t) * c00[k] + s * (1 - t) * c10[k] + (1 - s) * t * c01[k] + s * t * c11[k]));
-      // the paper has been carried in a pocket: the panels bow (folds and fine wrinkles are in the normal map)
-      let h = 0.0020 * Math.sin(px * 0.0115 + 0.6) * Math.sin(py * 0.0103 + 1.9);
-      for (const [path, a, w] of CREASES) h += 0.6 * a * Math.exp(-distTo(path, px, py) / (w * 2.5));
-      const edge = Math.min(s * 1.6, (1 - s) * 1.6, t, 1 - t);
-      h += 0.010 * Math.max(0, 1 - edge / 0.09) ** 2;                                           // edges lift
-      h += 0.028 * Math.max(0, 1 - Math.hypot(px - 1150, py - 90) / 150) ** 2;                  // curled top-right corner
+      let px = 640, py = place(down, rows[j], 640);
+      for (let n = 0; n < 4; n++) { px = place(across, cols[i], py); py = place(down, rows[j], px); }
+      if (i === 0 || i === nu || j === 0 || j === nv) { px += (rnd() - 0.5) * 4.2; py += (rnd() - 0.5) * 4.2; } // torn
+      let h = knots(px, [across[0](py), across[1](py), across[2](py), across[3](py), across[4](py)], [0.0004, 0.0046, 0.0008, 0.0042, 0.001])
+        + knots(py, [down[0](px), down[1](px), down[2](px)], [0.0004, 0.0030, 0]);
+      h += ridge(px, py) + 0.0012 * Math.sin(px * 0.0115 + 0.6) * Math.sin(py * 0.0103 + 1.9);
+      const edge = Math.min(px - across[0](py), across[4](py) - px, py - down[0](px), down[2](px) - py) / 60;
+      h += 0.006 * Math.max(0, 1 - edge) ** 2;                                                  // edges lift
+      h += 0.026 * Math.max(0, 1 - Math.hypot(px - 1150, py - 90) / 150) ** 2;                  // curled top-right corner
       h += 0.014 * Math.max(0, 1 - Math.hypot(px - 40, py - 570) / 170) ** 2;
       const [x, z] = local(px, py);
-      pos.push(x, 0.006 + h, z);
+      pos.push(x, 0.006 + h, z); at.push([px, py]);
       uv.push((px - PAGE.x0) / PAGE.w, 1 - (py - PAGE.y0) / PAGE.h);
     }
   }
+  const holed = (p, q, r) => Math.hypot(((p[0] + q[0] + r[0]) / 3 - HOLE[0] - 0.6) * 1.35, ((p[1] + q[1] + r[1]) / 3 - HOLE[1]) * 0.8) < 1.7 + 1.7 * rnd(); // a frayed nick, longer down the page
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
     const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
-    idx.push(a, c, b, b, c, d);
+    for (const t of [[a, c, b], [b, c, d]]) if (!holed(at[t[0]], at[t[1]], at[t[2]])) idx.push(...t);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -175,13 +237,13 @@ export function buildChildMap(THREE) {
   // the map
   const paper = std('paper', 0xcfc7b4, { roughness: 0.82, side: THREE.DoubleSide });
   if (typeof document !== 'undefined') {
-    const cv = document.createElement('canvas'); cv.width = PAGE.w * 2; cv.height = PAGE.h * 2;
-    drawMap(cv.getContext('2d'), 2, { TOP, RIGHT, BOTTOM, LEFT, CREASES });
+    const cv = document.createElement('canvas'), k = WALKING ? 1.5 : 2; cv.width = PAGE.w * k; cv.height = PAGE.h * k;
+    drawMap(cv.getContext('2d', { willReadFrequently: true }), k, { TOP, RIGHT, BOTTOM, LEFT, CREASES });
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
     // shortcut: a faint warm self-glow keeps it readable in the walk view, which has no lamp light
     Object.assign(paper, { map: tex, emissiveMap: tex });
     paper.color.set(0xffffff); paper.emissive.set(0xffd9a0); paper.emissiveIntensity = 0.12;
-    paper.normalMap = normalTexture(THREE, foldHeight, PAGE.x0, PAGE.y0, PAGE.w, PAGE.h, 2);
+    paper.normalMap = normalTexture(THREE, paperHeight, PAGE.x0, PAGE.y0, PAGE.w, PAGE.h, 1.5);
   }
   add(sheetGeometry(THREE), paper);
 

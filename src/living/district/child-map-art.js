@@ -1,4 +1,6 @@
-// The child's drawing, stroke by stroke: paper, sea and junk, the shop, the big tree, and uneven handwriting.
+// The child's drawing, stroke by stroke: old paper, sea and junk, the shop, the big tree, and uneven handwriting.
+// Everything drawn is wax or pencil: a stroke is laid down as pressure, and only takes where the pressure reaches the
+// height of the paper (tooth). So light strokes break up, hard ones close, and no line has a clean edge.
 // Coordinates are the 1280x640 page space of child-map.js; the canvas covers PAGE at `k` pixels per unit.
 
 export const PAGE = { x0: 0, y0: -20, w: 1280, h: 680 };
@@ -39,278 +41,390 @@ const GLYPHS = {
   ',': [0.14, [[0.09, 0.07], [0.02, -0.17]]],
 };
 
+// Smooth noise on a square tile that repeats: n cells across, stretched by the caller. Values 0..1.
+function noiseTile(rnd, size, layers) {
+  const out = new Float32Array(size * size);
+  let sum = 0;
+  for (const [nx, ny, weight] of layers) {
+    const v = Float32Array.from({ length: nx * ny }, () => rnd());
+    sum += weight;
+    for (let y = 0; y < size; y++) {
+      const fy = y * ny / size, j = Math.floor(fy), b = fy - j, w = b * b * (3 - 2 * b), j0 = j * nx, j1 = ((j + 1) % ny) * nx;
+      for (let x = 0; x < size; x++) {
+        const fx = x * nx / size, i = Math.floor(fx), a = fx - i, u = a * a * (3 - 2 * a), i1 = (i + 1) % nx;
+        out[y * size + x] += weight * ((v[j0 + i] * (1 - u) + v[j0 + i1] * u) * (1 - w) + (v[j1 + i] * (1 - u) + v[j1 + i1] * u) * w);
+      }
+    }
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= sum;
+  return out;
+}
+
+const mix = (a, b, t) => a + (b - a) * t;
+
+// k: pixels per page unit. Under 2 (the browser's walk) the crayon is laid down in fewer, plainer dabs.
 export function drawMap(ctx, k, shape) {
-  const rnd = seededRand(1723);
-  ctx.setTransform(k, 0, 0, k, -PAGE.x0 * k, -PAGE.y0 * k);
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const blot = (x, y, r, rgb, a, sq = 1) => {
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.save(); ctx.translate(x, y); ctx.scale(1, sq); ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.restore();
+  const quick = k < 2, rnd = seededRand(1723), W = ctx.canvas.width, H = ctx.canvas.height;
+  const page = (c) => { c.setTransform(k, 0, 0, k, -PAGE.x0 * k, -PAGE.y0 * k); c.lineCap = 'round'; c.lineJoin = 'round'; };
+  const newLayer = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); page(x); return x; };
+  page(ctx);
+  const near = (a) => (rnd() - 0.5) * 2 * a; // -a..a
+  const blot = (c, x, y, r, rgb, a, sq = 1, turn = 0) => {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.5, `rgba(${rgb},${a * 0.45})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    c.save(); c.translate(x, y); c.rotate(turn); c.scale(1, sq); c.fillStyle = g;
+    c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.restore();
   };
-  // a polyline drawn by an unsteady hand: resampled, nudged, and pressed unevenly
-  const stroke = (pts, width, color, jit = 1.2, vary = 0.44) => {
-    ctx.strokeStyle = color;
-    let prev = null;
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-      const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 7));
-      for (let j = prev ? 1 : 0; j <= n; j++) {
-        const q = [ax + (bx - ax) * j / n + (rnd() - 0.5) * jit, ay + (by - ay) * j / n + (rnd() - 0.5) * jit];
-        if (prev) {
-          ctx.lineWidth = width * (1 - vary / 2 + rnd() * vary);
-          ctx.beginPath(); ctx.moveTo(...prev); ctx.lineTo(...q); ctx.stroke();
-        }
-        prev = q;
+  // slow noise along a line, -0.5..0.5
+  const drift = (scale) => {
+    const v = Array.from({ length: 64 }, () => rnd() - 0.5);
+    return (s) => { const t = s / scale, i = Math.floor(t), u = (t - i) * (t - i) * (3 - 2 * (t - i)); return v[i & 63] * (1 - u) + v[(i + 1) & 63] * u; };
+  };
+  // points every `step` along a smooth curve (or a bent line, when sharp)
+  const curve = (pts, step, sharp) => {
+    const line = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const b = pts[i], c = pts[i + 1], a = sharp ? b : pts[i - 1] || b, d = sharp ? c : pts[i + 2] || c;
+      const n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
+      for (let j = 1; j <= n; j++) {
+        const t = j / n;
+        line.push(sharp ? [mix(b[0], c[0], t), mix(b[1], c[1], t)]
+          : [0, 1].map((m) => 0.5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t * t * t)));
       }
     }
+    return line;
   };
-  // pencil: two light passes that do not quite agree, pressed unevenly and lifted now and then
-  const pencil = (pts, width, rgb, alpha = 0.7, jit = 1.6) => {
-    for (let pass = 0; pass < 2; pass++) {
-      const ox = (rnd() - 0.5) * jit * pass * 2, oy = (rnd() - 0.5) * jit * pass * 2;
-      let prev = null, press = 0.8;
-      for (let i = 1; i < pts.length; i++) {
-        const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-        const len = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(len / 6));
-        const bow = (rnd() - 0.5) * Math.min(5, len * 0.07), nx = -(by - ay) / (len || 1), ny = (bx - ax) / (len || 1);
-        for (let j = prev ? 1 : 0; j <= n; j++) {
-          const u = j / n, b = Math.sin(u * Math.PI) * bow;
-          const q = [ax + (bx - ax) * u + nx * b + ox + (rnd() - 0.5) * jit * 0.6, ay + (by - ay) * u + ny * b + oy + (rnd() - 0.5) * jit * 0.6];
-          if (prev && rnd() > (pass ? 0.3 : 0.04)) {
-            press = Math.max(0.35, Math.min(1, press + (rnd() - 0.5) * 0.4));
-            ctx.strokeStyle = `rgba(${rgb},${alpha * press * (pass ? 0.6 : 1)})`;
-            ctx.lineWidth = width * (0.6 + press * 0.55);
-            ctx.beginPath(); ctx.moveTo(...prev); ctx.lineTo(...q); ctx.stroke();
-          }
-          prev = q;
-        }
-      }
+
+  // One movement of the hand. It wavers slowly, trembles a little, presses harder here than there, and `skip` of the way
+  // hardly touches the paper. p is the pressure, 0..1.
+  const wax = (c, pts, width, rgb, p, { jit = 1, vary = 0.5, skip = 0.08, sharp = false } = {}) => {
+    const step = Math.max(0.45, Math.min(1.1, width * 0.22)) * (quick ? 1.8 : 1), line = curve(pts, step, sharp), dabs = Math.max(1, width * 0.8 / step);
+    const wx = drift(15), wy = drift(15), tx = drift(3.4), ty = drift(3.4), press = drift(9), swell = drift(13), lift = drift(21);
+    const total = line.length * step;
+    c.fillStyle = `rgb(${rgb})`;
+    line.forEach(([x, y], i) => {
+      const s = i * step, ends = Math.min(1, 0.5 + s / Math.min(5, total * 0.2), 0.35 + (total - s) / Math.min(7, total * 0.3));
+      let q = p * ends * (1 + press(s) * vary * 1.6);
+      if (lift(s) + 0.5 < skip * 2) q *= 0.25;
+      if (q <= 0.02) return;
+      const f = 1 - (1 - Math.min(0.97, q)) ** (1 / dabs), r = width / 2 * (1 + swell(s) * 0.55) * (0.8 + 0.2 * ends);
+      const cx = x + wx(s) * jit * 2 + tx(s) * jit * 0.9, cy = y + wy(s) * jit * 2 + ty(s) * jit * 0.9;
+      const dab = (alpha, size) => { c.globalAlpha = alpha; c.beginPath(); c.arc(cx, cy, r * size, 0, 7); c.fill(); };
+      if (quick) dab(f, 0.95); else { dab(f * 0.45, 1.25); dab(f * 0.8, 0.75); }              // hardest in the middle of the line
+    });
+    c.globalAlpha = 1;
+  };
+  // a line gone over more than once: the passes do not agree, and each starts and stops somewhere else
+  const again = (c, pts, width, rgb, p, passes = 2, o = {}) => {
+    const off = o.off ?? 1.1;
+    for (let n = 0; n < passes; n++) {
+      const q = pts.map(([x, y]) => [x + near(off), y + near(off)]), e = q.length - 1;
+      const run = (a, b, l) => { const d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + (a[0] - b[0]) / d * l, a[1] + (a[1] - b[1]) / d * l]; };
+      const over = o.over ?? 2.5;
+      q[0] = run(q[0], q[1], near(over) * 0.7); q[e] = run(q[e], q[e - 1], over * (rnd() * 1.3 - 0.3));
+      wax(c, q, width * (n ? 0.75 : 1) * mix(0.85, 1.15, rnd()), rgb, p * (n ? 0.75 : 1), o);
     }
   };
-  const poly = (pts, color) => { ctx.fillStyle = color; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill(); };
-  // crayon: short hatching strokes clipped to a shape
-  const crayon = (pts, rgb, angle, gap, width) => {
-    ctx.save(); ctx.beginPath();
-    pts.forEach((p, i) => { const q = [p[0] + (rnd() - 0.5) * 9, p[1] + (rnd() - 0.5) * 7]; if (i) ctx.lineTo(...q); else ctx.moveTo(...q); });
-    ctx.closePath(); ctx.clip();
-    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  // colouring in: the crayon goes back and forth across the shape without leaving the paper
+  const rub = (c, pts, rgbs, angle, gap, width, p, spill = 1) => {
+    c.save(); c.beginPath();
+    curve([...pts, pts[0]], 9, true).forEach((q, i) => { const e = [q[0] + near(spill), q[1] + near(spill)]; if (i) c.lineTo(...e); else c.moveTo(...e); });
+    c.closePath(); c.clip();
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const R = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 4;
-    const c = Math.cos(angle), s = Math.sin(angle);
-    for (let d = -R; d < R; d += gap) {
-      const t = (rnd() - 0.5) * 0.22, ct = Math.cos(angle + t), st = Math.sin(angle + t), e = d + (rnd() - 0.5) * gap;
-      stroke([[cx - ct * R - s * e, cy - st * R + c * e], [cx + ct * R - s * e, cy + st * R + c * e]], width * (0.6 + rnd() * 0.9), `rgba(${rgb},${0.25 + rnd() * 0.55})`, 3.2);
+    const R = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 3;
+    for (let d = -R, side = 1; d < R; d += gap * mix(0.6, 1.4, rnd()), side = -side) {
+      const a = angle + near(0.05), cs = Math.cos(a), sn = Math.sin(a), bow = near(3);
+      const at = (u) => [cx + cs * u * side - sn * (d + bow * (1 - (u / R) ** 2)), cy + sn * u * side + cs * (d + bow * (1 - (u / R) ** 2))];
+      wax(c, [at(-R), at(0), at(R)], width * mix(0.7, 1.3, rnd()), rgbs[Math.floor(rnd() * rgbs.length)], p * mix(0.7, 1.15, rnd()), { jit: 1.2, vary: 0.7, skip: 0.12 });
     }
-    ctx.restore();
+    c.restore();
   };
 
-  // paper: warm cream, mottled and grubby, browner towards the edges
-  ctx.fillStyle = '#d8d3c4'; ctx.fillRect(PAGE.x0, PAGE.y0, PAGE.w, PAGE.h);
-  for (let i = 0; i < 260; i++) blot(rnd() * 1280, rnd() * 660 - 20, 30 + rnd() * 90, rnd() < 0.6 ? '128,112,76' : '236,230,210', 0.05 + rnd() * 0.1, 0.4 + rnd() * 0.6);
-  for (let i = 0; i < 9000; i++) {
-    ctx.fillStyle = rnd() < 0.6 ? `rgba(96,84,58,${0.08 + rnd() * 0.22})` : `rgba(248,244,228,${0.1 + rnd() * 0.25})`;
-    ctx.fillRect(rnd() * 1280, rnd() * 660 - 20, 0.6 + rnd() * 1.8, 0.6 + rnd() * 1.4);
-  }
-  for (const path of [shape.TOP, shape.RIGHT, shape.BOTTOM, shape.LEFT]) {
-    for (let i = 1; i < path.length; i++) {
-      const [ax, ay] = path[i - 1], [bx, by] = path[i];
-      const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 14));
-      for (let j = 0; j < n; j++) {
-        const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n;
-        blot(x, y, 34 + rnd() * 40, '104,86,54', 0.09 + rnd() * 0.1);
-        if (rnd() < 0.3) blot(x + (rnd() - 0.5) * 24, y + (rnd() - 0.5) * 24, 6 + rnd() * 12, '86,66,40', 0.16 + rnd() * 0.2);
-      }
-    }
-  }
-  // folds: a soft shade on one side of each crease, a thin worn line on the fold itself
-  const line = (path, dx, dy, width, color) => {
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
-    path.forEach(([x, y], i) => (i ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy))); ctx.stroke();
+  // ---- the paper: warm where the lamp and hands were, blue-grey where the damp got in
+  ctx.fillStyle = '#d3ccba'; ctx.fillRect(PAGE.x0, PAGE.y0, PAGE.w, PAGE.h);
+  const patch = (x, y, rx, ry, rgb, a, n = 9) => {
+    for (let i = 0; i < n; i++) blot(ctx, x + near(rx * 0.5), y + near(ry * 0.5), rx * mix(0.5, 1, rnd()), rgb, a * mix(0.4, 1.1, rnd()), ry / rx, near(0.3));
   };
-  for (const [path, h] of shape.CREASES) {
-    const side = h > 0 ? 1 : -1;
-    for (const [w, off, a] of [[34, 12, 0.036], [20, 7, 0.052], [9, 3.5, 0.078]]) line(path, off * side, off * 0.8, w, `rgba(104,96,76,${a})`);
-    line(path, -5 * side, -4, 10, 'rgba(246,242,228,0.10)');
-    for (let i = 1; i < path.length; i++) {
-      const [ax, ay] = path[i - 1], [bx, by] = path[i];
-      for (let u = 0; u < 1; u += 0.14) {
-        line([[ax + (bx - ax) * u, ay + (by - ay) * u], [ax + (bx - ax) * (u + 0.14), ay + (by - ay) * (u + 0.14)]],
-          0, 0, 1 + rnd() * 1.4, `rgba(250,247,234,${0.08 + rnd() * 0.3})`);
-        if (rnd() < 0.3) blot(ax + (bx - ax) * u, ay + (by - ay) * u, 4 + rnd() * 9, '110,92,60', 0.08 + rnd() * 0.14);
-      }
-    }
+  const COOL = '142,160,164', WARM = '222,190,140', DIRT = '98,84,62', SOOT = '70,64,54';
+  patch(210, 330, 190, 170, COOL, 0.13); patch(170, 500, 190, 110, COOL, 0.13); patch(430, 520, 160, 110, COOL, 0.1); patch(560, 420, 190, 80, COOL, 0.06);
+  patch(760, 540, 170, 90, COOL, 0.07); patch(120, 110, 90, 90, COOL, 0.08); patch(700, 120, 90, 110, COOL, 0.05);
+  patch(1000, 130, 220, 150, WARM, 0.11); patch(780, 240, 220, 130, WARM, 0.11); patch(420, 150, 110, 100, WARM, 0.06); patch(1040, 440, 190, 170, WARM, 0.09);
+  // rubbed-in dirt: a few places that were touched and leant on, not an even sprinkling
+  for (const [x, y, r, a] of [[345, 196, 22, 0.24], [362, 192, 14, 0.2], [385, 178, 34, 0.08], [1110, 70, 60, 0.12], [395, 400, 26, 0.12], [520, 330, 46, 0.05], [838, 396, 24, 0.1], [440, 535, 34, 0.05], [690, 470, 60, 0.04], [1010, 470, 40, 0.06], [205, 150, 40, 0.05], [768, 198, 20, 0.08]]) {
+    for (let i = 0; i < 12; i++) blot(ctx, x + near(r), y + near(r * 0.7), r * mix(0.15, 0.7, rnd()), rnd() < 0.5 ? DIRT : SOOT, a * mix(0.3, 1, rnd()), mix(0.4, 1, rnd()), near(1.5));
+    for (let i = 0; i < 16; i++) blot(ctx, x + near(r) * rnd(), y + near(r) * rnd(), mix(0.5, 2.2, rnd() ** 2), SOOT, a * 2.2 * rnd());
   }
 
-  // the sea: pale blue scribbles, the coast, and a little river mouth
-  for (let i = 0; i < 26; i++) blot(100 + rnd() * 220, 250 + rnd() * 200, 40 + rnd() * 60, '122,142,150', 0.1, 0.45);
-  for (let i = 0; i < 230; i++) {
-    const x = 66 + rnd() * 240, y = 224 + rnd() * 240;
-    stroke([[x, y], [x + 22 + rnd() * 48, y + (rnd() - 0.5) * 6]], 3 + rnd() * 4, `rgba(112,142,158,${0.07 + rnd() * 0.14})`, 2);
-  }
-  for (let row = 0; row < 17; row++) {
-    const y = 226 + row * 14.5;
-    let x = 62 + rnd() * 26;
-    const end = 340 - Math.max(0, 60 - Math.abs(row - 5) * 14) + rnd() * 24 - (row > 12 ? (row - 12) * 34 : 0);
-    while (x < end) {
-      const len = 24 + rnd() * 60;
-      const pts = [];
-      for (let u = 0; u <= len; u += 9) pts.push([x + u, y + Math.sin(u * 0.19 + row) * 3.2 + (rnd() - 0.5) * 2]);
-      if (pts.length > 1) stroke(pts, 1.7 + rnd() * 1.2, `rgba(104,116,116,${0.28 + rnd() * 0.3})`, 1);
-      x += len + 5 + rnd() * 26;
+  // the edges: handled, damp and dark, much more in some places than in others
+  const rims = [shape.TOP, shape.RIGHT, shape.BOTTOM, shape.LEFT];
+  rims.forEach((path) => {
+    const much = drift(70), fine = drift(16);
+    let s = 0;
+    for (const [x, y] of curve(path, 3, true)) {
+      s += 3;
+      const g = Math.max(0, much(s) + 0.28), f = fine(s) + 0.5;
+      blot(ctx, x + near(5), y + near(5), mix(14, 46, rnd()), rnd() < 0.7 ? '112,92,62' : COOL, 0.07 * g);
+      blot(ctx, x + near(3), y + near(3), mix(4, 15, f), '84,66,42', 0.34 * g * f);
+      if (rnd() < 0.25) blot(ctx, x + near(7), y + near(7), mix(1, 5, rnd()), '62,50,36', 0.4 * g);
     }
-  }
-  const coast = [[350, 196], [345, 218], [326, 240], [300, 262], [283, 292], [286, 318], [312, 336], [345, 350], [372, 366], [382, 384], [372, 402], [345, 420], [325, 446], [318, 470], [304, 497]];
-  stroke(coast.map(([x, y]) => [x - 9, y + 1]), 6, 'rgba(128,146,150,0.4)', 2);
-  stroke(coast, 3, '#66726f', 2.4);
-  stroke([[56, 436], [96, 428], [128, 434], [156, 452], [188, 470], [204, 492], [236, 506], [256, 526], [262, 558], [252, 598]], 2.4, 'rgba(96,112,110,0.7)', 5);
-
-  // the junk: two ribbed red sails and a dark hull
-  const sailA = [[138, 274], [160, 268], [189, 270], [197, 298], [206, 336], [176, 334], [150, 337], [142, 306]];
-  const sailB = [[197, 237], [224, 240], [246, 248], [263, 262], [272, 296], [270, 337], [240, 334], [206, 338], [203, 290]];
-  for (const sail of [sailA, sailB]) {
-    poly(sail, 'rgba(190,108,78,0.26)');
-    crayon(sail, '192,96,68', 1.42, 3.8, 3.4);
-    crayon(sail, '174,82,58', 0.22, 10, 3);
-    for (let i = 0; i < 2; i++) poly(sail.map(([x, y]) => [x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 9]), 'rgba(188,110,84,0.09)');   // smudged by a small hand
-    for (let i = 0; i < 34; i++) {
-      const k = rnd() * (sail.length - 1) | 0, t = rnd(), x = sail[k][0] + (sail[k + 1][0] - sail[k][0]) * t, y = sail[k][1] + (sail[k + 1][1] - sail[k][1]) * t;
-      stroke([[x - 5, y + (rnd() - 0.5) * 7], [x + 3 + rnd() * 7, y + (rnd() - 0.5) * 7]], 1 + rnd() * 2, `rgba(172,78,52,${0.18 + rnd() * 0.3})`, 2);
-    }
-    pencil([...sail, sail[0]], 1.8, '110,50,38', 0.6, 2.4);
-  }
-  for (const y of [286, 302, 318]) stroke([[141, y - 3], [202, y + 2]], 1.8, 'rgba(222,196,160,0.62)', 2.4);
-  for (const y of [256, 274, 294, 314]) stroke([[200, y - 3], [270, y + 4]], 1.8, 'rgba(222,196,160,0.62)', 2.4);
-  stroke([[186, 232], [192, 344]], 2.4, '#3c3026'); stroke([[152, 262], [156, 344]], 2, '#3c3026'); stroke([[180, 236], [204, 238]], 2, '#3c3026');
-  const hull = [[126, 335], [170, 342], [238, 346], [281, 341], [258, 366], [220, 370], [168, 364], [142, 355]];
-  poly(hull, '#463a2c'); crayon(hull, '52,40,28', 0.05, 4, 3); stroke([...hull, hull[0]], 2.4, '#2c241c');
-  stroke([[134, 346], [200, 353], [272, 350]], 2.2, '#b59a54');
-  for (let i = 0; i < 6; i++) blot(155 + i * 19, 358, 3.4, '20,16,12', 0.9);
-  stroke([[122, 374], [180, 380], [268, 376]], 2.4, 'rgba(70,96,108,0.8)', 3);
-
-  // far hills, hatched
-  const ridge = (pts) => {
-    pencil(pts, 1.5, '82,88,82', 0.62, 2.2);
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-      for (let x = 0; x < bx - ax; x += 6.5) {
-        const y = ay + (by - ay) * x / (bx - ax);
-        pencil([[ax + x + rnd() * 4, y + rnd() * 3], [ax + x + 9 + rnd() * 9, y + 7 + rnd() * 16]], 1, '90,100,88', 0.34 + rnd() * 0.25, 1);
-      }
-    }
-  };
-  ridge([[366, 238], [386, 229], [402, 227], [420, 238], [441, 252]]);
-  ridge([[548, 246], [574, 236], [604, 250], [634, 264], [672, 259], [702, 262], [728, 254], [750, 256], [762, 270]]);
-
-  // Daddy's shop: three little houses, red roofs, a clock
-  const red = '#8a4a3a', inkRgb = '70,64,56';
-  const house = (x0, x1, top, bot, apex) => {
-    poly([[x0, top], [x1, top], [x1, bot], [x0, bot]], 'rgba(226,218,196,0.95)');
-    pencil([[x0, top - 3], [x0 + 1, bot + 2]], 1.8, inkRgb, 0.72); pencil([[x0 - 3, bot], [x1 + 3, bot + 1]], 1.8, inkRgb, 0.72);
-    pencil([[x1, bot + 3], [x1 - 1, top - 2]], 1.8, inkRgb, 0.72);
-    const roof = [[x0 - 7, top + 1], [(x0 + x1) / 2, apex], [x1 + 7, top + 2]];
-    crayon(roof, '146,66,48', 1.0, 4.4, 2); pencil([...roof, roof[0]], 1.9, '128,58,44', 0.75);
-  };
-  house(429, 476, 271, 310, 254); house(558, 604, 279, 315, 263); house(479, 558, 259, 315, 238);
-  for (const [x, y] of [[439, 281], [452, 281], [465, 282], [568, 289], [580, 289], [592, 290]]) stroke([[x, y], [x, y + 8]], 3.4, '#55626a');
-  for (const [x, y] of [[489, 272], [489, 293], [545, 273], [545, 294]]) stroke([[x, y], [x, y + 9]], 5, '#55626a');
-  pencil([[444, 310], [444, 297], [460, 297], [460, 310]], 1.6, inkRgb, 0.7); pencil([[573, 315], [573, 302], [588, 302], [588, 315]], 1.6, inkRgb, 0.7);
-  pencil([[506, 315], [506, 297], [529, 297], [529, 315]], 1.8, inkRgb, 0.75);
-  pencil(O(516, 277, 16, 15, -20, 372, 22), 2.6, '36,32,28', 0.85); pencil([[516, 266], [516, 277], [526, 282]], 2.4, '36,32,28', 0.85, 1);
-  pencil([[655, 214], [642, 210]], 1.7, inkRgb, 0.75); pencil([[655, 214], [644, 222]], 1.7, inkRgb, 0.75);
-  pencil([[655, 214], [636, 229], [600, 233], [558, 243]], 1.7, inkRgb, 0.75);
-  pencil([[568, 234], [558, 243], [572, 245]], 1.7, inkRgb, 0.75);
-
-  // twelve footprints from the river to the tree
-  const feet = [[377, 355], [392, 360], [417, 382], [431, 386], [458, 371], [471, 373], [499, 387], [513, 388], [540, 368], [553, 363], [582, 377], [594, 374],
-    [628, 352], [640, 347], [662, 367], [676, 364], [704, 350], [716, 348], [745, 369], [759, 372], [786, 358], [798, 362], [826, 382], [839, 387]];
-  feet.forEach(([x, y], i) => {
-    const a = (i % 2 ? 0.25 : 0.05) + (rnd() - 0.5) * 0.3;
-    ctx.fillStyle = `rgba(70,68,60,${0.62 + rnd() * 0.2})`;
-    ctx.beginPath(); ctx.ellipse(x, y, 7.2, 4.4, a, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(x - 9 * Math.cos(a), y - 9 * Math.sin(a), 3.4, 3.2, a, 0, 7); ctx.fill();
   });
-  stroke([[855, 369], [885, 405]], 6.5, '#7e3027', 2); stroke([[882, 370], [856, 406]], 6.5, '#7e3027', 2);
+  patch(48, 560, 60, 70, '104,82,54', 0.17, 10); patch(115, 530, 110, 80, '104,98,84', 0.13, 10); patch(46, 582, 34, 26, '84,62,38', 0.26, 8); patch(170, 575, 90, 40, '104,92,74', 0.13, 8);
+  patch(375, 45, 45, 40, '96,84,64', 0.12, 6); patch(840, 30, 60, 22, '96,78,52', 0.2, 6); patch(1060, 60, 50, 30, '86,68,46', 0.22, 6); patch(650, 40, 24, 40, '80,72,60', 0.2, 6);
 
-  // the banyan: bundled trunk, spreading roots, hanging roots and a scribbled crown
-  stroke([[640, 340], [830, 344], [1000, 352], [1180, 362]], 1.4, 'rgba(90,100,82,0.45)', 2);
-  poly([[905, 290], [938, 288], [944, 372], [968, 410], [880, 412], [900, 370]], 'rgba(112,78,56,0.62)');
-  for (const [x0, x1, x2] of [[906, 902, 866], [912, 911, 892], [919, 917, 912], [925, 926, 934], [931, 934, 956], [937, 941, 978], [909, 906, 852]]) {
-    stroke([[x0, 288], [x1, 372], [(x1 + x2) / 2, 396], [x2, 411]], 3.8, '#5d4030', 2.2);
+  // spilt water, long dry: the paper inside is duller, and the dirt it carried settled where it stopped, twice
+  const tide = [[50, 421], [62, 425], [73, 437], [92, 438], [112, 431], [135, 429], [160, 433], [178, 441], [192, 459], [208, 474], [227, 478], [244, 488], [257, 501], [267, 518], [270, 540], [274, 566], [272, 600]];
+  ctx.save(); ctx.beginPath(); tide.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.lineTo(20, 610); ctx.lineTo(20, 421); ctx.closePath();
+  ctx.fillStyle = 'rgba(126,120,102,0.13)'; ctx.fill(); ctx.restore();
+  for (const [dx, dy, a, r] of [[0, 0, 0.17, 2.2], [-11, 13, 0.08, 2.6], [-3, 5, 0.07, 7]]) {
+    const sway = drift(9), tremble = drift(3), deep = drift(30);
+    curve(tide, 0.9).forEach(([x, y], i) => blot(ctx, x + dx + sway(i) * 5 + tremble(i) * 3, y + dy + sway(i + 40) * 5 + tremble(i + 17) * 3, r * mix(0.7, 1.4, rnd()), '92,86,78', a * Math.max(0.12, 0.7 + deep(i) * 1.3)));
   }
-  stroke([[914, 300], [884, 262]], 5, '#5d4030'); stroke([[928, 296], [962, 258]], 5, '#5d4030'); stroke([[920, 292], [918, 236]], 5, '#5d4030');
-  stroke([[846, 412], [890, 409], [940, 414], [996, 410]], 2, 'rgba(80,66,48,0.8)', 3);
-  const crown = (a, r) => {
-    const lump = 1 + 0.13 * Math.sin(a * 6 + 1) + 0.08 * Math.sin(a * 11);
-    return [921 + Math.cos(a) * r * 106 * lump, 259 + Math.sin(a) * r * 46 * lump];
-  };
-  for (let i = 0; i < 70; i++) { const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()) * 0.9); blot(x, y, 14 + rnd() * 20, '112,126,88', 0.1 + rnd() * 0.1, 0.7); }
-  // loose loops of the crayon going round and round, thickest inside
-  for (let i = 0; i < 520; i++) {
-    const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()) * (i < 80 ? 1.08 : 0.98));
-    const r = 3.5 + rnd() * 8, a0 = rnd() * 6.283, sweep = 3 + rnd() * 3.6;
-    const shade = y > 268 ? 0 : 16;
-    const pts = Array.from({ length: 8 }, (_, k) => { const t = a0 + sweep * k / 7; return [x + Math.cos(t) * r * 1.2, y + Math.sin(t) * r * 0.8]; });
-    stroke(pts, 1.2 + rnd() * 1.3, `rgba(${90 + shade + rnd() * 34 | 0},${108 + shade + rnd() * 34 | 0},${72 + rnd() * 22 | 0},${0.26 + rnd() * 0.42})`, 2);
+
+  // fibres in the pulp: short, bent, in drifts
+  for (let i = 0; i < 1500; i++) {
+    const cx = rnd() * 1240 + 20, cy = rnd() * 640, pale = rnd() < 0.55;
+    if (rnd() > 0.25 + 0.75 * Math.abs(Math.sin(cx * 0.011 + 2) * Math.sin(cy * 0.017 + cx * 0.004))) continue;
+    const a = rnd() * 6.283, l = mix(3, 11, rnd() ** 2), b = near(0.9);
+    ctx.strokeStyle = pale ? `rgba(244,238,220,${mix(0.1, 0.34, rnd())})` : `rgba(104,88,62,${mix(0.06, 0.24, rnd())})`;
+    ctx.lineWidth = mix(0.4, 0.9, rnd());
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l, cx + Math.cos(a) * l + Math.cos(a + b) * l, cy + Math.sin(a) * l + Math.sin(a + b) * l); ctx.stroke();
   }
-  for (let i = 0; i < 520; i++) {
-    const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()));
-    const t = -1 + (rnd() - 0.5) * 1.6, l = 6 + rnd() * 12;
-    stroke([[x, y], [x + Math.cos(t) * l, y + Math.sin(t) * l]], 1.8, `rgba(${76 + rnd() * 50 | 0},${94 + rnd() * 50 | 0},${64 + rnd() * 24 | 0},${0.3 + rnd() * 0.36})`, 2.6);
+
+  // ---- washes and smudges: colour rubbed flat with a finger, too soft for the tooth
+  const wash = newLayer(), dry = newLayer();
+  const seaEnd = (y) => crossingX(coast, y) - 4;
+  const coast = [[349, 200], [347, 220], [337, 243], [313, 260], [293, 277], [285, 293], [293, 313], [313, 330], [347, 343], [370, 357], [382, 373], [377, 393], [353, 410], [327, 427], [313, 443], [312, 467], [307, 492]];
+  // long level strokes of a flat blue-grey crayon, thin where it ran out
+  for (let i = 0; i < 190; i++) {
+    const y = mix(234, 428, rnd()), end = seaEnd(y), x = mix(66, end - 60, rnd() ** 1.3), x1 = Math.min(end, x + mix(50, 210, rnd()));
+    const l = near(2.4), dark = rnd() < 0.3;
+    wax(wash, [[x, y], [(x + x1) / 2, y + near(2)], [x1, y + l]], mix(0.9, 5.5, rnd() ** 1.8), dark ? '92,116,128' : '126,152,160', dark ? mix(0.1, 0.28, rnd()) : mix(0.1, 0.32, rnd()), { jit: 1.1, vary: 0.9, skip: 0.16 });
   }
-  for (const [x, y0, y1] of [[836, 280, 340], [853, 286, 312], [871, 296, 372], [953, 298, 352], [966, 294, 330], [990, 284, 346]]) stroke([[x, y0], [x + 2, y1]], 1.5, 'rgba(84,62,44,0.8)', 1.6);
+  for (let i = 0; i < 70; i++) { const y = mix(236, 432, rnd()); blot(wash, mix(66, seaEnd(y) - 14, rnd()), y, mix(24, 70, rnd()), '122,152,162', mix(0.09, 0.24, rnd()), mix(0.1, 0.3, rnd())); }
+  // the shore: blue leaking away on the water side
+  wax(wash, coast.map(([x, y]) => [x - 3, y + 1]), 9, '104,140,156', 0.36, { jit: 1.6, vary: 0.9 });
+  wax(wash, coast.map(([x, y]) => [x + 2, y + 1]), 6, '96,132,148', 0.3, { jit: 1.6, vary: 1 });
 
-  // a father and a child holding hands
-  pencil(O(1015, 359, 9, 9.5, -30, 380, 12), 2.1, inkRgb, 0.8);
-  pencil([[1015, 368], [1017, 394], [1003, 417]], 2.1, inkRgb, 0.8); pencil([[1017, 394], [1029, 416]], 2.1, inkRgb, 0.8);
-  pencil([[994, 390], [1015, 376], [1038, 390]], 2, inkRgb, 0.8);
-  pencil(O(1051, 378, 6.5, 7, 20, 420, 10), 1.9, '132,58,46', 0.85);
-  poly([[1051, 388], [1041, 408], [1062, 408]], 'rgba(138,63,48,0.2)'); pencil([[1051, 386], [1040, 408], [1062, 409], [1051, 386]], 1.8, '132,58,46', 0.8);
-  pencil([[1037, 390], [1051, 394], [1066, 383]], 1.7, '132,58,46', 0.8); pencil([[1046, 408], [1045, 419]], 1.7, inkRgb, 0.75); pencil([[1057, 408], [1058, 419]], 1.7, inkRgb, 0.75);
-
-  // a hand rounds its corners: put a smooth curve through a letter's points (Catmull-Rom)
-  const round = (p) => (p.length < 3 ? p : p.flatMap((b, i) => {
-    const c = p[i + 1];
-    if (!c) return [b];
-    const a = p[i - 1] || b, d = p[i + 2] || c;
-    return [0, 0.34, 0.67].map((t) => [0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)));
-  }));
-
-  // handwriting: each word is fitted to its own box; every letter has its own size, lean, height, shape and pressure
-  const word = (text, x0, y0, x1, y1, cap, width) => {
-    const gap = 0.14;
-    const total = [...text].reduce((s, ch) => s + GLYPHS[ch][0] + gap, -gap);
-    const sx = (x1 - x0) / total;
-    let u = 0;
-    for (const ch of text) {
-      const [adv, ...strokes] = GLYPHS[ch];
-      const bx = x0 + u * sx + (rnd() - 0.5) * sx * 0.09, by = y0 + (y1 - y0) * (u / total) + (rnd() - 0.5) * cap * 0.26;
-      const size = cap * (0.82 + rnd() * 0.34), wide = sx * (0.86 + rnd() * 0.26);
-      const lean = (rnd() - 0.42) * 0.36, turn = (rnd() - 0.5) * 0.2 + (y1 - y0) / (x1 - x0);
-      const heavy = 0.72 + rnd() * 0.42;
-      for (const raw of strokes) {
-        const s = 'MvwyT7fr'.includes(ch) ? raw : round(raw);
-        const pts = s.map(([gx, gy]) => {
-          const X = (gx + gy * lean * 0.5) * wide + (rnd() - 0.5) * cap * 0.03;
-          return [bx + X, by - gy * size + X * turn + (rnd() - 0.5) * cap * 0.03];
-        });
-        stroke(pts, width * 0.68 * heavy, `rgba(52,45,37,${0.6 + rnd() * 0.3})`, width * 0.1, 0.14);
-        pencil(pts, width * 0.24, '52,45,37', 0.45, 2.2);
-      }
-      u += adv + gap;
+  // ---- the drawing
+  const INK = '54,50,44', PENCIL = '74,70,62', BLUE = '92,116,126';
+  const rough = (w, rgb, p, from, to, off) => { for (let i = from; i < to; i += 2) again(dry, coast.slice(i, i + 4).map(([x, y]) => [x + near(off), y + near(off)]), w * mix(0.7, 1.2, rnd()), rgb, p * mix(0.7, 1.1, rnd()), 1, { off: 0.8, over: 5, vary: 0.9, jit: 2, skip: 0.14 }); };
+  rough(3.4, '104,132,144', 0.5, 0, 16, 1); rough(1.8, '84,104,112', 0.66, 0, 16, 1.4); rough(1.4, '78,96,104', 0.6, 1, 16, 1.8); rough(1.2, '84,114,128', 0.55, 0, 16, 3);
+  // waves: quick zigzags, twice over
+  const waves = (x, y, x1, hop, high, p, n = 2) => {
+    for (let m = 0; m < n; m++) {
+      const pts = [];
+      for (let u = x + near(5), up = 0; u < x1; u += hop * mix(0.7, 1.35, rnd()), up = 1 - up) pts.push([u, y + (up ? -high : high) * mix(0.6, 1.3, rnd()) + (u - x) * 0.035]);
+      if (pts.length > 2) wax(dry, pts, mix(1.2, 1.7, rnd()), BLUE, p * mix(1.05, 1.4, rnd()), { jit: 0.7, vary: 0.7, skip: 0.08, sharp: true });
     }
   };
-  word('Twelve', 222, 130, 424, 146, 41, 6.2); word('steps', 452, 153, 620, 148, 39, 6.2); word('from', 658, 166, 786, 167, 40, 6.2);
-  word('the', 818, 166, 884, 170, 38, 5.8); word('sea', 932, 179, 1030, 175, 34, 5.8);
-  word("Daddy's", 409, 210, 530, 218, 24, 4.2); word('shop', 548, 217, 619, 215, 23, 4.2);
-  word('Under', 399, 485, 583, 497, 46, 6.4); word('the', 624, 481, 700, 484, 41, 6.2); word('big', 732, 490, 810, 491, 41, 6.2);
-  word('tree', 854, 490, 963, 498, 40, 6);
-  word('Mei,', 887, 560, 989, 570, 31, 4.4); word('age', 1006, 569, 1072, 572, 30, 4.2); word('7', 1092, 563, 1111, 563, 34, 4.2);
+  waves(104, 256, 196, 14, 3.4, 0.5); waves(168, 262, 206, 15, 4, 0.46); waves(256, 258, 286, 14, 4, 0.5); waves(106, 384, 190, 15, 3, 0.5); waves(135, 396, 272, 16, 4, 0.55); waves(103, 417, 190, 17, 4.6, 0.55, 3); waves(94, 355, 128, 13, 3.4, 0.55);
+  for (let i = 0; i < 26; i++) { const y = mix(238, 412, rnd()), x = mix(70, seaEnd(y) - 40, rnd()); wax(dry, [[x, y], [x + mix(14, 60, rnd()), y + near(2)]], mix(0.7, 1.3, rnd()), BLUE, mix(0.2, 0.46, rnd()), { vary: 1, skip: 0.22 }); }
+  for (const [x, y, l] of [[122, 367, 44], [160, 367, 40], [212, 371, 40], [262, 371, 20], [128, 372, 38], [170, 374, 44], [216, 378, 52], [176, 379, 78], [254, 367, 25], [148, 384, 62], [232, 386, 34]]) wax(dry, [[x, y], [x + l, y + l * 0.05]], 1.5, '88,108,118', 0.8, { jit: 0.6, skip: 0.1 });
 
-  // the grain of the paper shows through the wax and graphite
-  for (let i = 0; i < 16000; i++) {
-    ctx.fillStyle = `rgba(214,208,192,${0.2 + rnd() * 0.45})`;
-    ctx.fillRect(70 + rnd() * 1040, 120 + rnd() * 450, 0.7 + rnd() * 1.6, 0.6 + rnd() * 1.2);
+  // the junk: two sails coloured in hard, battens showing through as scratches of bare paper, and a dark hull
+  const REDS = ['178,64,50', '188,72,54', '166,56,44'];
+  const small = [[143, 274], [171, 277], [184, 285], [195, 296], [203, 309], [205, 325], [180, 332], [153, 339], [150, 318]];
+  const big = [[197, 242], [220, 246], [243, 254], [258, 265], [265, 281], [275, 296], [275, 318], [270, 328], [244, 334], [213, 342], [205, 316], [200, 280]];
+  const flat = (pts, rgb, a) => { wash.globalAlpha = a; wash.fillStyle = `rgb(${rgb})`; wash.beginPath(); pts.forEach((q) => wash.lineTo(...q)); wash.closePath(); wash.fill(); wash.globalAlpha = 1; }; // wax dust rubbed into the paper
+  for (const [sail, ribs] of [[small, [[290, 192], [303, 200], [316, 205], [329, 196]]], [big, [[256, 246], [272, 262], [289, 270], [306, 276], [324, 274]]]]) {
+    flat(sail, REDS[0], 0.5); rub(dry, sail, REDS, 0.07, 2, 4.2, 0.8); rub(dry, sail, REDS, 0.16, 4, 4, 0.6); rub(dry, sail, ['136,46,38'], 0.02, 9, 2, 0.35);
+    dry.globalCompositeOperation = 'destination-out';
+    const x0 = sail[0][0];
+    for (const [y, x1] of ribs) for (let n = 0; n < 5; n++) { const a = mix(x0 + 4, x1 - 24, rnd()), h = y + near(7); wax(dry, [[a, h], [a + mix(10, 40, rnd()), h + near(2)]], mix(0.5, 1.1, rnd()), '0,0,0', mix(0.3, 0.75, rnd()), { jit: 0.4, vary: 0.9 }); }
+    dry.globalCompositeOperation = 'source-over';
+    for (const [y, x1] of ribs) wax(dry, [[x0 + 5, y + 2], [(x0 + x1) / 2, y + 4], [x1 + 1, y + 1]], 0.9, '96,30,26', 0.3, { vary: 1, skip: 0.3 });
+    again(dry, [...sail, sail[0]], 1.7, '146,48,38', 0.6, 2, { off: 0.6, over: 1, jit: 0.4 });
   }
+  again(dry, [[139, 272], [156, 273], [173, 275]], 1.4, '132,46,38', 0.75); again(dry, [[195, 238], [212, 239], [229, 241]], 1.5, '132,46,38', 0.75);
+  const DARK = '58,48,38';
+  again(dry, [[172, 273], [172, 281]], 1.5, DARK, 0.7); again(dry, [[228, 239], [225, 250], [222, 344]], 1.6, '88,38,30', 0.6, 2, { sharp: true });
+  again(dry, [[146, 310], [130, 328], [126, 340]], 0.9, DARK, 0.5, 2); again(dry, [[143, 316], [150, 338]], 0.9, DARK, 0.45, 1); again(dry, [[258, 318], [262, 350]], 1, DARK, 0.5, 1);
+  rub(dry, [[172, 334], [205, 338], [204, 344], [170, 341]], ['164,142,96'], 0.1, 2, 2.4, 0.6);
+  const hull = [[131, 341], [146, 342], [204, 346], [247, 349], [262, 348], [284, 337], [264, 366], [204, 364], [147, 358]];
+  flat(hull, '96,84,68', 0.7); rub(dry, hull, ['76,66,53', '86,74,58', '66,58,48'], 0.06, 1.7, 3.8, 0.88); rub(dry, hull, ['50,43,34'], 1.3, 5, 2.4, 0.5);
+  again(dry, [...hull, hull[0]], 1.4, '40,35,29', 0.7, 2, { off: 0.7, over: 1.5, sharp: true });
+  again(dry, [[121, 329], [132, 344], [146, 360]], 1.4, '44,40,34', 0.7, 2, { off: 0.8 });
+
+  // far hills: one unsure line, then fast slanting hatching that overshoots it
+  const ridge = (pts, slope, every) => {
+    again(dry, pts, 1.4, '84,90,78', 0.62, 2, { off: 1.4, vary: 0.9, skip: 0.12 });
+    const at = curve(pts, 1, true);
+    for (let i = 3; i < at.length; i += every * mix(0.5, 1.6, rnd())) {
+      const [x, y] = at[Math.floor(i)], l = mix(9, 27, rnd()) * slope;
+      if (rnd() < 0.12) continue;
+      wax(dry, [[x + near(1), y - rnd() * 3], [x + l * 0.42, y + l * 0.55], [x + l * 0.7, y + l]], mix(0.9, 1.5, rnd()), rnd() < 0.5 ? '96,102,88' : '78,84,74', mix(0.5, 0.85, rnd()), { jit: 0.7, vary: 1, skip: 0.12 });
+    }
+  };
+  ridge([[368, 236], [390, 233], [406, 235], [428, 247], [454, 257], [482, 253]], 1.15, 3.4);
+  ridge([[552, 254], [572, 244], [588, 243], [604, 250], [627, 263]], 1.2, 2.9);
+  ridge([[627, 263], [667, 270], [700, 264], [733, 269], [753, 254]], 0.6, 3.6);
+  again(dry, [[748, 253], [752, 262], [764, 274]], 1, '84,90,78', 0.5, 2);
+
+  // Daddy's shop: three little houses in pencil, the walls just paper; red roofs, a clock
+  const ROOF = '134,52,44';
+  const house = (x0, x1, top, bot, e0, e1, apex) => {
+    const wall = { off: 0.8, over: 2.6, sharp: true, vary: 0.7, jit: 0.8 };
+    again(dry, [[x0, top], [x0 + near(1), bot]], 1.5, PENCIL, 0.74, 2, wall); again(dry, [[x1, top], [x1 + near(1), bot]], 1.5, PENCIL, 0.74, 2, wall);
+    again(dry, [[x0, bot], [x1, bot + 1]], 1.5, PENCIL, 0.74, 2, wall);
+    const mid = (x0 + x1) / 2 + near(1.5), n = Math.round((e1 - e0) / 5);
+    for (let i = 1; i < n; i++) { const u = i / n, x = mix(e0, e1, u) + near(1); wax(dry, [[mix(mid, x, 0.3 + 0.2 * rnd()), mix(apex, top, 0.35 + 0.2 * rnd())], [x, top + near(1)]], 1.4, ROOF, mix(0.4, 0.75, rnd()), { jit: 0.6, vary: 1 }); }
+    for (let i = 0; i < 9; i++) { const u = rnd() * 0.85, y = mix(top, apex, u); wax(dry, [[mix(e0, mid, u) + 3, y], [mix(e1, mid, u) - 3, y + near(1)]], 2.4, '150,82,70', 0.24, { jit: 0.8, vary: 1 }); }
+    again(dry, [[e0, top], [e1, top + 1]], 1.7, ROOF, 0.72, 2, { off: 0.7, over: 3 }); again(dry, [[e0, top], [mid, apex], [e1, top]], 1.3, ROOF, 0.62, 2, { off: 0.9, over: 2.6, sharp: true });
+  };
+  house(429, 477, 271, 311, 424, 482, 259); house(561, 608, 279, 314, 555, 614, 267); house(480, 555, 262, 315, 473, 561, 245);
+  for (const [x, y, h] of [[440, 279, 9], [452, 280, 9], [465, 281, 9], [570, 287, 9], [582, 288, 8], [595, 288, 9]]) wax(dry, [[x, y], [x + near(0.6), y + h]], 3, '88,96,96', 0.7, { jit: 0.4 });
+  for (const [x, y] of [[490, 273], [489, 295], [545, 274], [543, 298]]) for (let n = 0; n < 2; n++) wax(dry, [[x + near(0.8), y], [x + near(0.8), y + 12]], 4, '88,96,96', 0.62, { jit: 0.5 });
+  const door = (x0, x1, y0, y1, w) => { again(dry, [[x0, y1], [x0, y0], [x1, y0], [x1, y1]], w, PENCIL, 0.66, 2, { off: 0.7, over: 1.5, sharp: true, jit: 0.6 }); };
+  door(447, 461, 298, 311, 1.1); door(577, 590, 301, 313, 1.1); door(505, 526, 298, 315, 1.7);
+  again(dry, O(515.5, 279.5, 16.5, 16.5, -70, 330, 20), 2.3, INK, 0.9, 2, { off: 0.7 }); again(dry, [[516, 266], [516, 280], [525, 284]], 1.9, INK, 0.9, 2, { off: 0.6, sharp: true });
+  again(dry, [[418, 314], [470, 317], [540, 319], [612, 316]], 0.9, PENCIL, 0.36, 2, { off: 1.4, vary: 1, skip: 0.2 });
+  again(dry, [[641, 215], [658, 225], [650, 232], [610, 238], [560, 249]], 1.3, PENCIL, 0.68, 2, { off: 0.7, sharp: true }); again(dry, [[577, 241], [560, 249], [580, 252]], 1.2, PENCIL, 0.66, 2, { off: 0.7, sharp: true });
+
+  // twelve footprints from the river to the tree: a heel and a sole, dabbed on and smudged with the thumb
+  for (const [x, y, a] of [[386, 359, 0.18], [427, 383, 0.3], [467, 371, 0.04], [508, 385, 0.06], [549, 363, -0.2], [591, 372, -0.08], [633, 347, -0.22], [672, 362, 0.02], [713, 347, -0.12], [755, 366, 0.16], [795, 358, 0.1], [835, 383, 0.36]]) {
+    const c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + u * c - v * s, y + u * s + v * c], grey = '116,113,102';
+    for (const [u, r, p] of [[-8, 4.6, 0.8], [5.2, 5.4, 0.9]]) {
+      const l = u < 0 ? 2.2 : 5.4;
+      wash.fillStyle = dry.fillStyle = `rgb(${grey})`; wash.globalAlpha = p * mix(0.5, 0.75, rnd());
+      wash.beginPath();
+      for (let t = 0; t < 6.28; t += 0.45) wash.lineTo(...at(u + Math.cos(t) * (l + r * 0.55) * mix(0.88, 1.1, rnd()), Math.sin(t) * r * mix(0.82, 1.1, rnd())));
+      wash.fill();
+      for (let n = 0; n < 14; n++) { // gone over with a blunt crayon
+        const t = rnd() * 6.283, q = Math.sqrt(rnd());
+        dry.globalAlpha = p * mix(0.12, 0.3, rnd());
+        dry.beginPath(); dry.arc(...at(u + Math.cos(t) * q * l, Math.sin(t) * q * r * 0.55), r * mix(0.35, 0.6, rnd()), 0, 7); dry.fill();
+      }
+      wash.globalAlpha = dry.globalAlpha = 1;
+      blot(wash, ...at(u + 1, 1), r * 2.6, grey, 0.22, 0.7, a);
+    }
+  }
+  for (const pts of [[[857, 364], [871, 383], [887, 404]], [[886, 362], [871, 383], [854, 405]]]) {
+    blot(wash, 871, 384, 22, '150,70,58', 0.09);
+    again(dry, pts, 5.4, '142,44,38', 0.8, 3, { off: 0.9, over: 1.5, jit: 0.9 });
+  }
+
+  // the banyan: straight trunk strokes pressed hard with bare paper left between them, roots kinked outwards
+  again(dry, [[858, 403], [900, 407], [940, 412], [984, 412]], 2, '98,108,84', 0.55, 2, { off: 0.8 });
+  const BARK = ['92,48,36', '80,42,32', '104,58,42'], bark = () => BARK[Math.floor(rnd() * 3)];
+  const bough = (pts, w, p, n = 1) => { for (let i = 0; i < n; i++) wax(dry, pts.map(([x, y]) => [x + near(0.9), y + near(1.5)]), w * mix(0.85, 1.15, rnd()), bark(), p, { jit: 0.9, vary: 0.6, sharp: true, skip: 0.05 }); };
+  for (const [x, w, b, e, ye] of [[905, 4, 905, 893, 402], [909, 4.4, 910, 899, 403], [913, 3.4, 915, 906, 404]]) bough([[x, 296 + near(8)], [b, 340], [b, 370 + near(5)], [e, ye]], w, 0.8, 2);
+  for (const [x, w, b, e, ye] of [[922, 4, 922, 930, 404], [926, 4.6, 927, 937, 408], [930, 3.6, 933, 946, 410]]) bough([[x, 298 + near(8)], [b, 340], [b, 372 + near(5)], [e, ye]], w, 0.8, 2);
+  bough([[935, 322], [938, 350], [943, 382], [962, 410]], 1.8, 0.72, 2); bough([[947, 318], [941, 349], [945, 383], [976, 412]], 2.3, 0.74, 2); bough([[948, 318], [933, 330]], 1.6, 0.6);
+  bough([[903, 362], [896, 380], [866, 402]], 1.6, 0.62, 2); bough([[905, 368], [898, 384], [874, 401]], 1.9, 0.7, 2); bough([[908, 374], [884, 402]], 1.8, 0.66, 2);
+  for (const [x, e, ye] of [[915, 903, 404], [916, 911, 405], [917, 917, 406], [918, 923, 406], [919, 928, 408], [938, 954, 411], [940, 968, 411]]) bough([[x, 376 + near(6)], [e, ye]], 1.1, 0.5);
+  for (const [x, y] of [[890, 262], [902, 268], [934, 262], [948, 272], [917, 256]]) bough([[916, 304], [(x + 916) / 2 + near(3), (y + 304) / 2], [x, y]], 1.7, 0.42, 2);
+  for (const [x, y0, y1] of [[838, 282, 341], [868, 298, 361], [964, 312, 344], [995, 298, 350]]) again(dry, [[x, y0], [x - 1, mix(y0, y1, 0.45)], [x + 3, y1]], 1.2, '86,74,58', 0.6, 2, { off: 0.6 });
+
+  // its crown, scribbled round and round: a rubbed base, loose loops, then the dark clumps gone over again and again
+  const inCrown = (a, r) => { // wider than high, bulging over the trunk, thin at the two ends
+    const c = Math.cos(a), s = Math.sin(a), deep = s > 0 ? 38 + 16 * Math.exp(-(((c - 0.12) / 0.42) ** 2)) : 46;
+    return [924 + c * r * 112 * (1 + 0.05 * Math.sin(a * 7)), 263 + s * r * deep * (1 + 0.1 * Math.sin(a * 9 + 1))];
+  };
+  const GREENS = ['98,114,70', '110,122,78', '86,104,64', '106,112,66'], DEEP = ['68,86,56', '62,78,52', '76,92,58'];
+  const scribble = (x, y, reach, r, turns, width, rgb, p, squash = 0.62) => {
+    const pts = [], dir = rnd() < 0.5 ? 1 : -1, a0 = rnd() * 6.283, lean = near(0.35);
+    for (let i = 0; i <= turns * 7; i++) {
+      const u = i / (turns * 7), a = a0 + dir * i / 7 * 6.283, q = r * mix(0.6, 1.3, rnd());
+      pts.push([x + (u - 0.5) * reach + Math.cos(a) * q, y + (u - 0.5) * reach * lean + Math.sin(a) * q * squash]);
+    }
+    wax(dry, pts, width, rgb, p, { jit: 0.8, vary: 0.8, skip: 0.1 });
+  };
+  const pickOf = (list) => list[Math.floor(rnd() * list.length)];
+  for (let i = 0; i < 90; i++) { const [x, y] = inCrown(rnd() * 6.283, Math.sqrt(rnd()) * 0.86); blot(wash, x, y, mix(12, 26, rnd()), '104,122,84', mix(0.08, 0.2, rnd()), 0.6); }
+  for (let i = 0; i < 270; i++) { const [x, y] = inCrown(rnd() * 6.283, Math.sqrt(rnd()) * 0.93), a = -0.5 + near(0.5), l = mix(6, 15, rnd()); wax(dry, [[x - Math.cos(a) * l, y - Math.sin(a) * l], [x + Math.cos(a) * l, y + Math.sin(a) * l]], mix(2.4, 5.5, rnd()), pickOf(rnd() < 0.2 ? DEEP : GREENS), mix(0.25, 0.62, rnd()), { jit: 1.4, vary: 0.8 }); }
+  for (let i = 0; i < 105; i++) { const [x, y] = inCrown(rnd() * 6.283, Math.sqrt(rnd()) * 0.9); scribble(x, y, mix(10, 34, rnd()), mix(3, 7, rnd()), mix(2, 4.5, rnd()), mix(1, 1.9, rnd()), pickOf(GREENS), mix(0.45, 0.8, rnd())); }
+  for (const [u, v, n] of [[-0.62, 0.12, 5], [-0.32, -0.35, 6], [-0.2, 0.3, 6], [0.02, -0.42, 4], [0.14, 0.62, 6], [0.36, -0.12, 6], [0.5, 0.42, 5], [0.7, -0.05, 5], [-0.45, 0.62, 4], [0.3, 0.2, 4], [-0.02, 0.05, 3]]) {
+    for (let i = 0; i < n; i++) scribble(924 + u * 104 + near(17), 263 + v * 42 + near(9), mix(10, 34, rnd()), mix(2.4, 6, rnd()), mix(1.2, 3, rnd()), mix(1.2, 2.4, rnd()), pickOf(DEEP), mix(0.5, 0.85, rnd()));
+  }
+  for (let i = 0; i < 34; i++) { const a = rnd() * 6.283, [x, y] = inCrown(a, mix(0.9, 1.04, rnd())); scribble(x, y, mix(8, 22, rnd()), mix(3, 6.5, rnd()), mix(1, 2.4, rnd()), mix(0.8, 1.3, rnd()), rnd() < 0.5 ? '84,90,72' : pickOf(GREENS), mix(0.4, 0.7, rnd())); }
+  // big arcs over the top, one after the other
+  for (let i = 0; i < 9; i++) { const a = mix(3.6, 6.1, i / 8), [x, y] = inCrown(a, 0.96), w = mix(12, 20, rnd()); wax(dry, [[x - w, y + 7], [x - w * 0.5, y - 1], [x + 2, y - 3], [x + w * 0.7, y + 1], [x + w, y + 9]], 1.1, '82,88,72', 0.6, { jit: 1, vary: 0.8 }); }
+
+  // a father and a child
+  const FIG = '52,49,44', GIRL = '138,52,46', fig = { off: 0.5, over: 1.4, sharp: true, jit: 0.6 };
+  again(dry, O(1015, 361, 9, 9, -80, 300, 14), 1.7, FIG, 0.86, 2, { off: 0.5 });
+  for (const l of [[[1015, 371], [1015, 391]], [[1016, 390], [1004, 412]], [[1015, 391], [1029, 414]], [[1015, 375], [995, 385]], [[1016, 375], [1037, 392]]]) again(dry, l, 1.7, FIG, 0.86, 2, fig);
+  again(dry, O(1051, 378, 7, 6.6, 20, 395, 12), 1.6, GIRL, 0.84, 2, { off: 0.5 });
+  for (const l of [[[1051, 385], [1041, 404], [1061, 405], [1051, 385]], [[1048, 392], [1035, 397]], [[1053, 391], [1067, 384]], [[1048, 405], [1042, 418]], [[1053, 405], [1059, 419]]]) again(dry, l, 1.6, GIRL, 0.84, 2, fig);
+
+  // handwriting: every letter set down on its own, with its own height, lean and pressure: [letter, x from, x to, top, baseline, width]
+  const TOPS = { T: 1, U: 1, D: 1, M: 1, 7: 1, "'": 1.02, ',': 0.12, t: 0.92, i: 0.92, b: 1.04, d: 1.04, h: 1.04, l: 1.05, f: 1.03 };
+  const letter = ([ch, x0, x1, top, base, width]) => {
+    const [adv, ...strokes] = GLYPHS[ch], sx = (x1 - x0) / adv, sy = (base - top) / (TOPS[ch] || 0.66), lean = near(0.07), heavy = mix(0.76, 1, rnd());
+    for (const raw of strokes) {
+      const pts = raw.map(([gx, gy]) => [x0 + gx * sx + gy * sy * lean + near(0.7), base - gy * sy + near(0.7)]), e = pts.length - 1;
+      const sharp = 'MvwT7'.includes(ch) || (ch === 'y' && raw.length === 2);
+      if (raw.length < 5) { const d = Math.hypot(pts[e][0] - pts[e - 1][0], pts[e][1] - pts[e - 1][1]) || 1, l = near(1.6) + 0.6; pts[e] = [pts[e][0] + (pts[e][0] - pts[e - 1][0]) / d * l, pts[e][1] + (pts[e][1] - pts[e - 1][1]) / d * l]; }
+      wax(dry, pts, width * mix(0.92, 1.14, rnd()), INK, 0.92 * heavy, { jit: 0.85, vary: 0.6, skip: 0.02, sharp });
+      wax(dry, pts.map(([x, y]) => [x + near(0.8), y + near(0.8)]), width * 0.55, INK, 0.62 * heavy, { jit: 1.1, vary: 0.9, skip: 0.14, sharp });
+    }
+  };
+  [['T', 216, 260, 100, 141, 4.4], ['w', 265, 301, 130, 149, 3.6], ['e', 306, 331, 138, 167, 3.6], ['l', 338, 347, 117, 158, 3.9], ['v', 355, 392, 129, 154, 3.4], ['e', 398, 425, 136, 165, 4.8],
+    ['s', 450, 477, 137, 168, 3.8], ['t', 487, 513, 121, 163, 5], ['e', 519, 550, 137, 165, 4.4], ['p', 562, 588, 137, 167, 4.4], ['s', 594, 621, 129, 158, 4.2],
+    ['f', 657, 686, 122, 172, 4.6], ['r', 688, 711, 139, 166, 4.8], ['o', 716, 742, 149, 178, 4.4], ['m', 749, 787, 142, 175, 4.2],
+    ['t', 820, 842, 132, 168, 4], ['h', 846, 868, 131, 175, 4], ['e', 884, 912, 148, 177, 3.4], ['s', 930, 956, 157, 191, 4], ['e', 965, 997, 162, 193, 4.3], ['a', 1006, 1031, 160, 187, 4.3],
+    ['D', 408, 427, 196, 219, 3], ['a', 435, 452, 204, 220, 2.8], ['d', 457, 471, 195, 220, 2.8], ['d', 475, 490, 196, 223, 2.8], ['y', 493, 508, 206, 219, 2.7], ["'", 510, 514, 199, 204, 2.6], ['s', 517, 531, 206, 222, 2.8],
+    ['s', 548, 564, 208, 225, 2.8], ['h', 567, 580, 198, 223, 2.8], ['o', 584, 599, 206, 223, 2.7], ['p', 605, 621, 206, 222, 2.7],
+    ['U', 400, 440, 434, 485, 4.8], ['n', 453, 485, 451, 483, 4.4], ['d', 498, 531, 432, 483, 4.2], ['e', 536, 567, 460, 491, 4.5], ['r', 565, 590, 454, 480, 4.2],
+    ['t', 626, 646, 438, 475, 5], ['h', 648, 674, 434, 480, 4.6], ['e', 680, 706, 450, 480, 4.4], ['b', 736, 761, 437, 481, 4.4], ['i', 769, 776, 440, 481, 4.4], ['g', 788, 817, 452, 482, 4.4],
+    ['t', 843, 869, 438, 475, 4.8], ['r', 871, 897, 456, 485, 4.4], ['e', 900, 929, 457, 487, 4.6], ['e', 938, 967, 460, 491, 4.6],
+    ['M', 890, 930, 520, 554, 3.2], ['e', 937, 960, 537, 559, 3], ['i', 966, 971, 530, 557, 2.9], [',', 981, 986, 555, 558, 2.8], ['a', 1007, 1031, 541, 561, 3], ['g', 1036, 1058, 543, 562, 3], ['e', 1062, 1084, 544, 565, 3], ['7', 1096, 1117, 536, 565, 3],
+  ].forEach(letter);
+
+  // ---- what of it the paper took. Tooth: the height of the paper, 0..1, coarse pulp with a faint weave in it.
+  const N = 512, unit = N / k, tooth = noiseTile(rnd, N, [[unit / 2.6 | 0, unit / 2.6 | 0, 0.9], [unit / 1.3 | 0, unit / 1.3 | 0, 1], [unit / 9 | 0, unit / 1.4 | 0, 0.45], [unit / 1.4 | 0, unit / 9 | 0, 0.35]]);
+  const img = dry.getImageData(0, 0, W, H), px = img.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4 + 3;
+    if (!px[i]) continue;
+    const a = px[i] / 255, h = Math.max(0, Math.min(1, (tooth[(y & 511) * N + (x & 511)] - 0.28) / 0.44));
+    px[i] = 255 * Math.max(0, Math.min(1, (a * 1.3 - h * 0.6) / 0.72)) * (0.5 + 0.4 * a);
+  }
+  dry.putImageData(img, 0, 0);
+  const lay = (from, alpha) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(from.canvas, 0, 0); ctx.restore(); };
+  lay(wash, 0.9); lay(dry, 0.84);
+  wax(ctx, [[137, 345], [200, 350], [258, 355]], 1.5, '186,158,86', 0.7, { jit: 0.5, skip: 0.1 });                 // a gold line along the hull, and ports
+  for (const x of [157, 178, 199, 219, 240]) wax(ctx, [[x, 353 + (x - 157) * 0.08], [x + 4, 353.4 + (x - 157) * 0.08]], 1.7, '186,162,98', 0.7, { jit: 0.3 });
+
+  // ---- folds: the colour is rubbed off the ridge, dirt has settled beside it, warm on one side and grey on the other
+  for (const { path, amp } of shape.CREASES) {
+    const strong = Math.min(1, Math.abs(amp) / 0.0014), wear = drift(24), grime = drift(38), fine = drift(5);
+    const line = curve(path, 1.2, true);
+    line.forEach(([x, y], i) => {
+      const s = i * 1.2, a = line[Math.max(0, i - 3)], b = line[Math.min(line.length - 1, i + 3)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const turn = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]) ? 1 : -1, nx = -(b[1] - a[1]) / l * turn, ny = (b[0] - a[0]) / l * turn, g = Math.max(0, grime(s) + 0.25) * strong, w = 0.55 + wear(s);
+      if (i % 4 === 0) {
+        blot(ctx, x + nx * 8, y + ny * 8, mix(6, 14, rnd()), '178,140,94', 0.09 * strong * (0.4 + g)); blot(ctx, x - nx * 10, y - ny * 10, mix(9, 20, rnd()), '96,108,112', 0.1 * strong * (0.4 + g));
+      }
+      if (rnd() < 0.5) blot(ctx, x + nx * (2.4 + near(1.6)), y + ny * (2.4 + near(1.6)), mix(1, 3.4, rnd()), '88,68,44', 0.42 * g * rnd());
+      if (rnd() < 0.05) blot(ctx, x + near(9), y + near(9), mix(1.5, 6, rnd()), '80,66,46', 0.3 * g);
+      const pale = strong * Math.max(0, w) * mix(0.35, 0.75, fine(s) + 0.5);
+      blot(ctx, x + near(0.7), y + near(0.7), mix(1.2, 2.5, rnd()), '236,224,198', pale);
+      if (strong > 0.5) blot(ctx, x, y, 1.6, '246,234,210', 0.85 * mix(0.3, 1, fine(s) + 0.5) * Math.max(0.25, w));
+      if (strong < 0.5) blot(ctx, x + nx, y + ny, 1.3, '112,104,88', 0.2 * Math.max(0, 0.6 + wear(s + 90)));
+    });
+  }
+  // where two folds cross the sheet is worn thin and dirty
+  for (const [x, y, r] of [[346, 313, 13], [629, 327, 9], [903, 346, 11]]) for (let i = 0; i < 14; i++) blot(ctx, x + near(r), y + near(r * 0.7), mix(1, r * 0.6, rnd()), '86,68,46', mix(0.05, 0.22, rnd()), mix(0.4, 1, rnd()), near(1.5));
+
+  // the torn edge: feathered pulp, pale where it broke last
+  for (const path of rims) for (const [x, y] of curve(path, 1.1, true)) {
+    ctx.fillStyle = rnd() < 0.5 ? `rgba(232,222,198,${mix(0.15, 0.6, rnd())})` : `rgba(92,74,50,${mix(0.1, 0.45, rnd())})`;
+    ctx.fillRect(x + near(2.4), y + near(2.4), mix(0.4, 1.2, rnd()), mix(0.4, 1.2, rnd()));
+  }
+
+  // the pulp itself: soft clouds, and the weave, over everything
+  const cloud = noiseTile(rnd, N, [[5, 6, 1], [13, 11, 0.5], [47, 50, 0.4]]), out = ctx.getImageData(0, 0, W, H), d = out.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, t = tooth[(y & 511) * N + (x & 511)] - 0.5, c = cloud[((y * 0.53) & 511) * N + ((x * 0.47 + y * 0.09) & 511)] - 0.5, m = 1 + t * 0.17 + c * 0.13;
+    d[i] *= m * (1 + c * 0.04); d[i + 1] *= m; d[i + 2] *= m * (1 - c * 0.07);
+  }
+  ctx.putImageData(out, 0, 0);
+}
+
+// x of a line going down the page, at height y
+function crossingX(path, y) {
+  for (let i = 1; i < path.length; i++) if (y <= path[i][1]) { const [ax, ay] = path[i - 1], [bx, by] = path[i]; return mix(ax, bx, Math.max(0, (y - ay) / (by - ay || 1))); }
+  return path[path.length - 1][0];
 }
