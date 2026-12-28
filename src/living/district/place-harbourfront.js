@@ -44,6 +44,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
     cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 6), cylF: new THREE.CylinderGeometry(0.5, 0.5, 1, 11), top: new THREE.CylinderGeometry(0.5, 0.5, 1, 26),
     tub: new THREE.CylinderGeometry(0.5, 0.38, 1, 8, 1, true), rod: new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true),
     cone: new THREE.ConeGeometry(0.5, 1, 7), roof4: new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
+    ...(WALKING ? { ballR: new THREE.SphereGeometry(0.5, 14, 9) } : {}), // a lit bulb at the rail is looked at from close by
     ball: new THREE.SphereGeometry(0.5, 7, 5), ring: new THREE.TorusGeometry(0.5, 0.11, 4, 10),
     wheel: new THREE.TorusGeometry(0.5, 0.04, 3, 16), pole: new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true),
     ballS: new THREE.SphereGeometry(0.5, 5, 3), ringS: new THREE.TorusGeometry(0.5, 0.11, 3, 8), cylS: new THREE.CylinderGeometry(0.5, 0.5, 1, 5), // hand-sized things
@@ -93,7 +94,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
     buckets.get(mat).push(g);
   }
   const add = (kind, mat, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, gain = 1, uvRect = null) => {
-    if (tpl[`${kind}S`] && Math.max(sx, sy, sz) < (kind === 'ring' ? 0.55 : 0.36)) kind += 'S';
+    if (WALKING && /^ballS?$/.test(kind) && /glow/.test(mat.name)) kind = 'ballR'; else if (tpl[`${kind}S`] && Math.max(sx, sy, sz) < (kind === 'ring' ? 0.55 : 0.36)) kind += 'S';
     o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.set(sx, sy, sz);
     put(kind, mat, hex, gain, mat.userData.metres, uvRect);
   };

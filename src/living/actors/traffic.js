@@ -491,6 +491,7 @@ export function createView(THREE, district, meta) {
   const POOL_LEN = 9, POOL_HW = 2.4;
   const poolMat = new THREE.MeshBasicMaterial({ color: WALKING ? 0xffc27a : 0xffdfae, transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending, opacity: WALKING ? 0.085 : 0.13, fog: true,
+    ...(WALKING ? { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 } : {}), // over tar patches and paint as well
     map: maskTex(128, (u, v) => { // u: nose -> far end
       const d = u * POOL_LEN, w = 0.4 + 0.17 * d, side = (v - 0.5) * 2 * POOL_HW, rim = (1 - Math.abs(v - 0.5) * 2);
       return Math.min(1, d / 1.7) ** 1.3 / (1 + (d / 3.6) ** 2) * (1 - u) ** 0.7 * Math.exp(-0.5 * (side / w) ** 2) * Math.min(1, rim * 3);
