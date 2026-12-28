@@ -7,6 +7,7 @@ import { textMat, signText } from '../district/crossing.js';
 import { SHADED } from '../district/walking.js';
 import { paintUnder } from '../walk-merge.js';
 import { blobShade } from '../district/contact-walk.js';
+import { groundAt } from '../camera/walk.js';
 
 export const TYPES = ['cone', 'bin', 'box', 'crate', 'sign', 'sheet'];
 const T = Object.fromEntries(TYPES.map((n, i) => [n, i]));
@@ -118,7 +119,7 @@ const COLORS = {
   crate: [0x2a7fd4, 0xd43a2a, 0x3aa655], sign: [0xc8102e, 0x1d4e89, 0xe0b000, 0x1e2b24, 0x22384f], sheet: [0x4c483e, 0x5c3614],
 };
 
-if (SHADED) Object.assign(COLORS, { cone: [0xa8481e, 0x983820], crate: [0x2b5474, 0x82332a, 0x37634a], box: [0x8a6440, 0x73532f, 0x9a7a52] }); // on foot: years out in the rain and the sun
+if (SHADED) Object.assign(COLORS, { cone: [0x9c5c36, 0x8c4e30], crate: [0x2b5474, 0x82332a, 0x37634a], box: [0x8a6440, 0x73532f, 0x9a7a52] }); // on foot: years out in the rain and the sun
 
 // glyphs must be in assets/fonts/wk-sign.woff2
 const SIGN_TEXT = [['修錶', '#f5e6b8', '#a3101f'], ['涼茶', '#eef2f4', '#1d4e89'], ['金行', '#3a1206', '#e0b000'], ['鐘錶', '#f2d492', '#1e2b24'], ['錶行', '#f5e6b8', '#22384f']];
@@ -178,13 +179,14 @@ function makeMesh(THREE, type, variant, faceZ = false) {
 }
 
 // Walking: all props of one kind and colour are instances of one or two merged meshes (246 draws for the crates alone otherwise).
-function createStock(THREE, group) {
+function createStock(THREE, group, walkable) {
   const kinds = new Map(), foot = blobShade(THREE, 64), fm = new THREE.Matrix4(), rot = new THREE.Matrix4(); foot.name = 'prop-shade'; group.add(foot);
   // the dark under a thing that can be pushed over: as wide as it is now, on the ground it lies on
+  // (the physics has one flat floor at the height of the road: on the pavement things are lifted onto the stones)
   const tread = (slot, [hx, hy, hz], p, q) => {
     const e = rot.makeRotationFromQuaternion(q).elements, up = Math.abs(e[5]) > 0.9, ext = (i) => Math.abs(e[i]) * hx + Math.abs(e[4 + i]) * hy + Math.abs(e[8 + i]) * hz;
-    const a = up ? Math.atan2(e[8], e[10]) : 0, sx = (up ? hx : ext(0)) * 1.12 + 0.13, sz = (up ? hz : ext(2)) * 1.12 + 0.13, c = Math.cos(a), s = Math.sin(a);
-    fm.set(c * sx, 0, s * sz, p.x, 0, 1, 0, p.y - ext(1) + 0.008, -s * sx, 0, c * sz, p.z, 0, 0, 0, 1); foot.setMatrixAt(slot, fm); foot.instanceMatrix.needsUpdate = true;
+    const a = up ? Math.atan2(e[8], e[10]) : 0, sx = (up ? hx : ext(0)) * 1.15 + 0.2, sz = (up ? hz : ext(2)) * 1.15 + 0.2, c = Math.cos(a), s = Math.sin(a), low = p.y - ext(1), g = (walkable && groundAt(walkable, p.x, p.z)) ?? low, lift = g > low && g - low < 0.16 ? g - low : 0;
+    fm.set(c * sx, 0, s * sz, p.x, 0, 1, 0, low + lift + 0.008, -s * sx, 0, c * sz, p.z, 0, 0, 0, 1); foot.setMatrixAt(slot, fm); foot.instanceMatrix.needsUpdate = true; return lift;
   };
   return {
     look(cam) { // a whole kind is left out when none of it is in sight; shadows only for what stands by the lamp that casts them
@@ -206,17 +208,16 @@ function createStock(THREE, group) {
       return () => {
         const p = m.position, q = m.quaternion;
         if (was[0] === Math.fround(p.x) && was[1] === Math.fround(p.y) && was[2] === Math.fround(p.z) && was[3] === Math.fround(q.x) && was[4] === Math.fround(q.y) && was[5] === Math.fround(q.z) && was[6] === Math.fround(q.w)) return;
-        was.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w]); mat.compose(p, q, one);
+        was.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w]); mat.compose(p, q, one); if (under >= 0) mat.elements[13] += tread(under, SPEC[type].h, p, q);
         for (const i of k.parts) { i.setMatrixAt(slot, mat); i.instanceMatrix.needsUpdate = true; }
-        if (under >= 0) tread(under, SPEC[type].h, p, q);
       };
     },
   };
 }
 
-export function createView(THREE) {
+export function createView(THREE, district = null) {
   const group = new THREE.Group(); group.name = 'props';
-  const meshes = new Map(), stock = SHADED ? createStock(THREE, group) : null, put = new Map();
+  const meshes = new Map(), stock = SHADED ? createStock(THREE, group, district?.walkable) : null, put = new Map();
   return {
     group, meshes,
     apply(stateMap, t = 0, cam = null) {

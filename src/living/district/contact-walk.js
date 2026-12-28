@@ -4,13 +4,11 @@
 // blurred twice, narrow and wide, that is the shade. It lies on the walkable ground as thin tiles, only where there is any, so it
 // needs no list of things: a crate, a pillar, a wall and a table leg all get theirs. blobShade: the same for things that can move.
 const TEXEL = 0.08, TILE = 12, HIGH = 0.85; // m a texel, texels a tile, m above ground beyond which a thing leaves no shade
-const DEEP = 0.78; // how much of the ground's light goes at the darkest
+const DEEP = 0.84; // how much of the ground's light goes at the darkest
 
-const shadeMaterial = (THREE, name, o) => {
-  const m = new THREE.MeshBasicMaterial({ name, color: 0x04060a, transparent: true, opacity: DEEP, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, ...o });
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <alphamap_fragment>', 'diffuseColor.a *= texture2D( alphaMap, vAlphaMapUv ).r;'); };
-  m.customProgramCacheKey = () => 'contact.shade'; return m;
-};
+// Two bytes a texel and instances even for the one big sheet: so it is drawn with the program people's shadows have already.
+const picture = (THREE, D, w, h) => { const G = new Uint8Array(D.length * 2); for (let i = 0; i < D.length; i++) G[i * 2 + 1] = D[i]; const t = new THREE.DataTexture(G, w, h, THREE.RGFormat); t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+const shadeMaterial = (THREE, name, o) => new THREE.MeshBasicMaterial({ name, color: 0x04060a, transparent: true, opacity: DEEP, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, ...o });
 
 function blur(A, w, h, r, tmp) { // box blur along both axes, twice: near enough to a bell
   const n = 2 * r + 1;
@@ -58,6 +56,9 @@ export function contactShade(THREE, { root, walkable, skip = () => false, bounds
           if (lo > 0.15 + HIGH || hi < 0.21 || lo < -1) continue;
           if (hi - lo > 1.6 && lo > 0.3) continue; // something long and slanting, a rope or a stay
           used++;
+          const qx = V[a] | 0, qz = V[a + 2] | 0; if (qx === (V[b] | 0) && qx === (V[c] | 0) && qz === (V[b + 2] | 0) && qz === (V[c + 2] | 0)) { // most facets are smaller than a texel
+            if (qx < 0 || qz < 0 || qx >= w || qz >= h) continue; const q = qz * w + qx, f = lo - (ground[q] < -1 ? 0.15 : ground[q]), t = f < 0.06 ? 1 : f < HIGH ? 0.62 * (1 - f / HIGH) : 0; if (t > seen[q]) seen[q] = t; continue;
+          }
           spread(V[a], V[a + 2], V[b], V[b + 2], V[c], V[c + 2], w, h, (q) => { const f = lo - (ground[q] < -1 ? 0.15 : ground[q]), s = f < 0.06 ? 1 : f < HIGH ? 0.62 * (1 - f / HIGH) : 0; if (s > seen[q]) seen[q] = s; });
         }
       } }
@@ -66,7 +67,7 @@ export function contactShade(THREE, { root, walkable, skip = () => false, bounds
   };
   things(root);
   const near = seen, wide = Float32Array.from(seen), tmp = new Float32Array(w * h); blur(near, w, h, 1, tmp); blur(wide, w, h, 4, tmp);
-  const D = new Uint8Array(w * h); for (let q = 0; q < D.length; q++) { const v = 0.55 * near[q] + 1.15 * wide[q]; D[q] = v < 0.02 ? 0 : 255 * (1 - Math.exp(-1.7 * v)) / 0.95; }
+  const D = new Uint8Array(w * h); for (let q = 0; q < D.length; q++) { const v = near[q] + 3.2 * wide[q]; D[q] = v < 0.01 ? 0 : 255 * (1 - Math.exp(-2.2 * v)); }
   // tiles: one for each height in it, no larger than the ground of that height (kerbs run along the grid)
   const pos = [], uv = [], idx = [];
   for (let tz = 0; tz < h; tz += TILE) for (let tx = 0; tx < w; tx += TILE) {
@@ -75,9 +76,9 @@ export function contactShade(THREE, { root, walkable, skip = () => false, bounds
     for (const [y, l] of lv) { if (l[4] < 10) continue; const b = pos.length / 3, x1 = l[2] + 1, z1 = l[3] + 1; for (const [x, z] of [[l[0], l[1]], [l[0], z1], [x1, z1], [x1, l[1]]]) { pos.push(X0 + x * TEXEL, y + 0.007, Z0 + z * TEXEL); uv.push(x / w, z / h); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   }
   if (!idx.length) return null;
-  const tex = new THREE.DataTexture(D, w, h, THREE.RedFormat); tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const mesh = new THREE.Mesh(g, shadeMaterial(THREE, 'walk.contact', { alphaMap: tex })); mesh.name = 'walk.contact'; mesh.renderOrder = 3.5; mesh.matrixAutoUpdate = false;
+  const tex = picture(THREE, D, w, h); tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
+  const mesh = new THREE.InstancedMesh(g, shadeMaterial(THREE, 'contact.town', { alphaMap: tex }), 1); mesh.setMatrixAt(0, one.identity()); mesh.name = 'walk.contact'; mesh.renderOrder = 3.5; mesh.matrixAutoUpdate = false;
   mesh.userData.contact = { texels: [w, h], tiles: idx.length / 6, used };
   return mesh;
 }
@@ -85,6 +86,6 @@ export function contactShade(THREE, { root, walkable, skip = () => false, bounds
 // One soft square for each of `count` things that may be pushed about: an instance is its foot, half sizes in the scale.
 export function blobShade(THREE, count) {
   const N = 32, D = new Uint8Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const f = (v) => Math.max(0, Math.abs((v + 0.5) / N * 2 - 1) - 0.42) / 0.58, d = Math.min(1, Math.hypot(f(x), f(y))); D[y * N + x] = 255 * (1 - d) ** 1.8; }
-  const tex = new THREE.DataTexture(D, N, N, THREE.RedFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
-  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), shadeMaterial(THREE, 'walk.contact.loose', { alphaMap: tex }), count); m.name = 'walk.contact.loose'; m.renderOrder = 3.5; m.frustumCulled = false; m.count = 0; return m;
+  const tex = picture(THREE, D, N, N); tex.minFilter = THREE.LinearFilter;
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), shadeMaterial(THREE, 'contact.loose', { alphaMap: tex }), count); m.name = 'walk.contact.loose'; m.renderOrder = 3.5; m.frustumCulled = false; m.count = 0; return m;
 }

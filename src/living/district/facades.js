@@ -161,11 +161,12 @@ const CLOTHS = ['#7e3a34', '#465f74', '#b0aa9a', '#56684f', '#9a7c48', '#665062'
 export function facadeKit(THREE, { seed = 1723 } = {}) {
   const W = meshWriter(THREE), { C, quad, box, tube, lathe, sheet } = W;
   const std = (name, o) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, ...o }); m.name = name; return m; };
+  const age = (m) => { if (SHADED && m.map) { m.onBeforeCompile = (s) => grimeOn(THREE, s, { wall: true }); m.customProgramCacheKey = () => 'fk.wall.grime'; } }; // walls, and what is pasted on them
   const wallMat = (kind) => {
     const m = textMat(THREE, `fk.wall.${kind}`, WALKING ? 1024 : 512, WALKING ? 1024 : 512, 0xffffff, false, drawWall(kind));
     m.vertexColors = true; m.roughness = kind === 'tile' ? 0.45 : 0.9;
     if (m.map) { m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.repeat.set(0.25, 0.25); }
-    if (SHADED && m.map) { m.onBeforeCompile = (s) => grimeOn(THREE, s, { wall: true }); m.customProgramCacheKey = () => 'fk.wall.grime'; }
+    age(m);
     return m;
   };
   const signLit = textMat(THREE, 'fk.sign', S, S, 0x888888, true, drawAtlas);
@@ -182,7 +183,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     stain,
   };
   signLit.emissiveIntensity = 0.7;
-  { const print = textMat(THREE, 'fk.print', GOODS.size, GOODS.size, 0xffffff, false, drawGoods(rngOf)); print.vertexColors = true; print.roughness = 0.6; M.print = print; M.room.map = print.map ?? null; }
+  { const print = textMat(THREE, 'fk.print', GOODS.size, GOODS.size, 0xffffff, false, drawGoods(rngOf)); print.vertexColors = true; print.roughness = 0.6; age(print); M.print = print; M.room.map = print.map ?? null; }
   M.wet = std('fk.wet', { roughness: 0.22 });
   if (WALKING) { for (const m of Object.values(M.wall)) m.roughness *= 0.68; stain.roughness = 0.34; } // on foot: it has rained for hours, the runs under every ledge shine
   W.plain.set('fk.room', GOODS.white); W.plain.set('fk.print', GOODS.white);

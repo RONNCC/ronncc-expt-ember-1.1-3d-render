@@ -42,7 +42,8 @@ export function grimeOn(THREE, s, { wall = false } = {}) {
     float near = smoothstep(9.0, 4.5, h) * smoothstep(-0.6, 0.0, h); // the street, not the roofs
     float run = smoothstep(0.52, 0.92, b.g * 0.75 + a.a * 0.35) * (1.0 - top), blot = smoothstep(0.42, 0.85, a.r);
     float wet = smoothstep(0.20 + 0.34 * a.a, 0.02, h) * (1.0 - top), foot = smoothstep(0.75, 0.0, h) * (1.0 - 0.6 * top); // soaked, and within reach of boots
-    float k = (1.0 - ${wall ? '0.34' : '0.30'} * blot) * (1.0 - ${wall ? '0.42' : '0.34'} * run) * mix(1.0, 0.80 + 0.40 * c.b, 0.75) * (1.0 - 0.52 * wet) * (1.0 - 0.22 * foot);
+    float k = (1.0 - ${wall ? '0.36' : '0.38'} * blot) * (1.0 - ${wall ? '0.42' : '0.42'} * run) * mix(1.0, 0.80 + 0.40 * c.b, 0.75) * (1.0 - 0.52 * wet) * (1.0 - 0.30 * foot);
+    k *= 1.0 - top * smoothstep(0.34, 0.10, h) * (0.42 + 0.34 * a.r); // steps and sills: trodden
     vec3 mud = vec3(0.030, 0.027, 0.021); float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
     vec3 old = mix(diffuseColor.rgb, vec3(lum) * vec3(1.02, 1.0, 0.92), 0.16 + 0.22 * blot); // the colour has gone out of it, more in places
     old = mix(old * k, mud, 0.42 * wet * (0.5 + 0.5 * a.r) + 0.10 * run);
