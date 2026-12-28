@@ -7,7 +7,7 @@ export function lampTone(e, open = 1, { full = 0.34, low = 0.45, lid = 0.62, gai
   let k = Math.max(low, Math.min(1, (l / full) ** fall)) * gain; if (l * k > lid) k = (lid + (l * k - lid) * 0.45) / l;
   const s = step(0.04, 0.4, l * k), r = e[0] * k, g = e[1] * k, b = e[2] * k;
   const h = g / (r + 1e-6), w = step(0.22, 0.36, h) * (1 - step(0.68, 0.88, h)); // only lamplight: a red shrine lamp stays red, a tube cool
-  e[0] = r * (0.80 + 0.18 * s); e[1] = g + (r * 0.57 - g) * 0.65 * w; e[2] = b + (Math.max(b, r * (0.33 - 0.06 * s)) - b) * 0.65 * w;
+  e[0] = r * (0.80 + 0.18 * s); e[1] = g + (r * 0.57 - g) * 0.65 * w; e[2] = b + (Math.max(b, r * (0.38 - 0.05 * s)) - b) * 0.65 * w;
   const q = 0.012 * open * (1 - s); e[1] += q * 0.8; e[2] += q; return e;
 }
 export const cornerShade = (open) => 0.16 + 0.84 * Math.min(1, open * 1.12) ** 1.7;

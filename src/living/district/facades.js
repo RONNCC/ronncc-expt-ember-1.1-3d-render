@@ -210,7 +210,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       const f = pw * Math.max(0.12, (x * a + v * m + w * e) / l) / (q + 0.35);
       o[0] += c[0] * f; o[1] += c[1] * f; o[2] += c[2] * f;
     }
-    if (signs) return lampTone(o, 1, { full: 0.3, low: 0.55, lid: 0.7 }).map((v) => v * 1.35); // on foot: amber in the light, brown-teal out of it
+    if (signs) return lampTone(o, 1, { full: 0.26, low: 0.72, lid: 0.7 }).map((v) => v * 1.35); // on foot: amber in the light, brown-teal out of it
     return [o[0] * 1.35, o[1] * 1.35, o[2] * 1.35];
   };
   const WARM = [1, 0.62, 0.28], TUBE = [0.78, 1, 0.92], DAYL = [1, 0.95, 0.82], TV = [0.3, 0.5, 1], RED = [1, 0.12, 0.05];
