@@ -4,6 +4,8 @@
 //   person(pack, look, seed)     32 numbers of one person, kept in the unused end of the bone texture: one material, no extra draw calls
 //   wear(shader)                 puts it all into the shader of the 'people' material
 // Everything is drawn in the rest pose's space, so folds, seams and strands stay sewn to the figure while it moves.
+import { LIVE_U } from '../quality.js';
+
 const { sin, floor, sqrt, max, min, abs, exp } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const h1 = (s, k) => { const x = sin(s * 91.7 + k * 47.31) * 24634.6345; return x - floor(x); };
@@ -161,7 +163,7 @@ const FLUTTER = `
     transformed += vec3(l.x, 0.0, l.z) * ((drop * 0.035 + hair * 0.030) * (1.0 + 0.5 * wave)) + hair * vec3(0.007, 0.0, 0.004) * (0.4 + m) * quick;
     float d = length(o.xz - cameraPosition.xz); cKeep = abs(cameraPosition.y - o.y - k) < 1.6 * k ? smoothstep(0.55, 0.95, d) : 1.0; } // whoever comes too near steps out of the picture
 `;
-export const FRAGMENT_HEAD = `${VARY}\nfloat cRough = -1.0, cBump = 0.0, cShine = 1.0;\n${NOISE}
+export const FRAGMENT_HEAD = `${VARY}\nuniform float uCloth;\nfloat cRough = -1.0, cBump = 0.0, cShine = 1.0;\n${NOISE}
 vec3 cTilt(vec3 N, vec3 P, float h) { // the surface leans with the slope of h (metres)
   vec3 dx = dFdx(P), dy = dFdy(P), r1 = cross(dy, N), r2 = cross(N, dx); float d = dot(dx, r1);
   vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); float a = abs(d), l = length(g); if (l > 1.1 * a) g *= 1.1 * a / l;
@@ -169,7 +171,7 @@ vec3 cTilt(vec3 N, vec3 P, float h) { // the surface leans with the slope of h (
 `;
 // col: linear colour (rgb), k: surface kind, dist: metres from the eye
 export const FRAGMENT_BODY = (col, kind, dist) => `
-  { float k = floor(${kind} + 0.5), near = 1.0 - smoothstep(6.5, 9.0, ${dist}), seed = cA[0].w; vec3 c = ${col}, p = cP, n = normalize(cNr);
+  { float k = floor(${kind} + 0.5), near = 1.0 - smoothstep(uCloth * 0.72, uCloth, ${dist}), seed = cA[0].w; vec3 c = ${col}, p = cP, n = normalize(cNr);
     float px = max(length(dFdx(p)), length(dFdy(p))), H = 1.7 * cA[2].w, ao = cClo.x, side = p.x < 0.0 ? -1.0 : 1.0;
     vec3 f = (p - vec3(0.0, cA[2].y, cA[2].z)) / cA[2].w; float L = dot(c, vec3(0.3, 0.6, 0.1));
     if (k < 0.5) { // skin
@@ -249,6 +251,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
 const DEFAULTS = 'cA = mat4(1.0, 1.0, 1.0, 3.0, 0.2, 0.0, 0.5, 0.0, 0.031, 1.55, 0.09, 1.0, 0.0, 0.9, 0.0, 0.0); cB = mat4(0.0);';
 
 export function wear(s) {
+  s.uniforms.uCloth = LIVE_U.cloth;
   blow(s);
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_HEAD}${WIND_GLSL} flat varying float cKeep;`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_SKINNING\n cA = getBoneMatrix(${SLOT}.0); cB = getBoneMatrix(${SLOT + 1}.0);\n#else\n ${DEFAULTS}\n#endif\n${VERTEX_BODY}${FLUTTER}`);

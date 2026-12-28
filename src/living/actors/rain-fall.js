@@ -10,6 +10,7 @@
 
 import { WALKING, SHRINK, glowBlend } from '../district/walking.js';
 import { windNow, windLamps } from './cloth-wind.js';
+import { Q } from '../quality.js';
 
 export const FALL = {
   box: [24, 14, 24], drops: 18000,           // m; drops in the box in full rain (the finer ones are the mist)
@@ -202,7 +203,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
     m.name = name; m.frustumCulled = false; m.userData.liveOnly = true; m.renderOrder = 5; group.add(m);
     return m;
   };
-  const n = FALL.drops, total = n + FALL.lampDrops * FALL.lampCount;
+  const n = Math.round(FALL.drops * (WALKING ? Q.rain : 1)), total = n + FALL.lampDrops * FALL.lampCount;
   const seeds = new Float32Array(total * 4), home = new Float32Array(total * 4);
   for (let i = 0; i < total; i++) seeds.set(dropSeed(seed, i), i * 4);
   const h8 = new Uint8Array(cover.nx * cover.nz), step = 0.25;
@@ -219,7 +220,7 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
   const inst = (g, count, ...names) => names.map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3); g.setAttribute(k, a); return a; });
   const hg = quad(), [iA, iB, iE] = inst(hg, FALL.haloCount, 'iA', 'iB', 'iE');
   const cg = quad(), [cP, cE] = inst(cg, FALL.coneCount, 'iPos', 'iE');
-  const sg = quad(); sg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds.slice(0, FALL.sheets * 4), 4)); sg.instanceCount = FALL.sheets;
+  const sg = quad(); sg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds.slice(0, FALL.sheets * 4), 4)); sg.instanceCount = Math.round(FALL.sheets * (WALKING ? Math.sqrt(Q.rain) : 1));
   const cones = add('rain.cone', cg, CONE_VS, CONE_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
   const sheets = add('rain.sheet', sg, SHEET_VS, SHEET_FS, U, THREE.AdditiveBlending);
   const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain }, THREE.AdditiveBlending);

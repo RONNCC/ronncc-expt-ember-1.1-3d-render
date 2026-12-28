@@ -5,6 +5,7 @@
 // Heights: asphalt 0, paint 0.006, sidewalk 0.15. Nothing here is a collider, and nothing stands in a walking area.
 
 import { WALKING } from './walking.js';
+import { texSize, Q } from '../quality.js';
 
 const SW = 0.15, PAINT_Y = 0.006;
 
@@ -49,7 +50,7 @@ function surface(THREE, N, tile, f) {
   }
   const tex = (data) => {
     const t = new THREE.DataTexture(data, N, N);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.generateMipmaps = true;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, Q.aniso); t.generateMipmaps = true;
     t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
     t.needsUpdate = true; return t;
   };
@@ -68,11 +69,11 @@ function stones(u, v, cells, s) { // nearest stone of a jittered grid: [dome 0..
 }
 const TILE = { road: 2.56, paving: 2.4, stone: 1.8, tactile: 0.6, setts: 1.6 }; // metres per texture
 const SURFACES = {
-  road: (T) => surface(T, 1024, TILE.road, (u, v) => {
+  road: (T) => surface(T, texSize(1024), TILE.road, (u, v) => {
     const [d, tone] = stones(u, v, 256, 11), wear = fbm(u, v, 5, 31);
     return [d * 0.0022, 0.5 + d * (0.16 + 0.42 * tone * tone) + (wear - 0.5) * 0.3, 0.72 - 0.25 * d + (wear - 0.5) * 0.3];
   }),
-  paving: (T) => surface(T, 1024, TILE.paving, (u, v) => { // 40 x 20 cm concrete pavers, half bond
+  paving: (T) => surface(T, texSize(1024), TILE.paving, (u, v) => { // 40 x 20 cm concrete pavers, half bond
     const row = Math.floor(v * 12), x = u * 6 + (row % 2) * 0.5, c = mod(Math.floor(x), 6);
     const fx = x - Math.floor(x), fy = v * 12 - row, n = fbm(u, v, 32, 5);
     const e = Math.min(Math.min(fx, 1 - fx) * 0.4, Math.min(fy, 1 - fy) * 0.2) - 0.0035 - 0.004 * Math.max(0, n - 0.62) * 6;
@@ -80,16 +81,16 @@ const SURFACES = {
     const h = top * 0.005 + (k - 0.5) * 0.003 + top * ((fx - 0.5) * (hash(c, row, 8) - 0.5) + (fy - 0.5) * (hash(c, row, 9) - 0.5)) * 0.004 + sand * 0.0003;
     return [h, (0.5 + 0.2 * k + 0.1 * (sand - 0.5) + (fbm(u, v, 4, 6) - 0.5) * 0.4) * (0.3 + 0.7 * top), 0.62 - 0.2 * k + 0.2 * (n - 0.5), 0.04 * (hash(c, row, 12) - 0.3)];
   }),
-  stone: (T) => surface(T, 512, TILE.stone, (u, v) => { // granite and cast concrete
+  stone: (T) => surface(T, texSize(512, 256), TILE.stone, (u, v) => { // granite and cast concrete
     const n = fbm(u, v, 24, 41), s = hash(Math.floor(u * 512), Math.floor(v * 512), 43), pit = sstep(0.7, 0.8, fbm(u, v, 48, 44, 2));
     return [n * 0.002 - pit * 0.002, 0.62 + (s - 0.5) * 0.35 + (fbm(u, v, 4, 42) - 0.5) * 0.45 - pit * 0.2, 0.6 + (n - 0.5) * 0.3];
   }),
-  setts: (T) => surface(T, 512, TILE.setts, (u, v) => { // granite setts 20 x 13 cm in half bond, worn round
+  setts: (T) => surface(T, texSize(512, 256), TILE.setts, (u, v) => { // granite setts 20 x 13 cm in half bond, worn round
     const row = Math.floor(v * 12), x = u * 8 + (row % 2) * 0.5, c = mod(Math.floor(x), 8), fx = x - Math.floor(x), fy = v * 12 - row, n = fbm(u, v, 24, 101);
     const e = Math.min(Math.min(fx, 1 - fx) * 0.2, Math.min(fy, 1 - fy) * 0.133) - 0.005 - 0.006 * n, dome = sstep(0, 0.03, e), k = hash(c, row, 102);
     return [dome * 0.016 + n * 0.002 + (k - 0.5) * 0.004, (0.42 + 0.34 * k + 0.3 * (n - 0.5)) * (0.22 + 0.78 * sstep(0, 0.012, e)), 0.66 - 0.2 * dome * k];
   }),
-  tactile: (T) => surface(T, 256, TILE.tactile, (u, v) => { // 30 cm tiles, 5 x 5 warning domes
+  tactile: (T) => surface(T, texSize(256, 256), TILE.tactile, (u, v) => { // 30 cm tiles, 5 x 5 warning domes
     const fx = mod(u * 2, 1), fy = mod(v * 2, 1), e = Math.min(fx, 1 - fx, fy, 1 - fy) * 0.3;
     const d = Math.hypot(mod(fx * 5, 1) - 0.5, mod(fy * 5, 1) - 0.5) * 0.06, dome = 1 - sstep(0.009, 0.0145, d), n = fbm(u, v, 12, 51);
     return [dome * 0.005 + sstep(0, 0.004, e) * 0.003, (0.6 + dome * 0.2 + (n - 0.5) * 0.5) * (0.4 + 0.6 * sstep(0.001, 0.004, e)), 0.55];

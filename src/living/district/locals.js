@@ -18,6 +18,7 @@
 //   draw: the paper lies on a table (`table` high), its near edge from 0.40, the pencil about 0.65 in front. eat: the bowl is held up, table edge from 0.40 in front. play_board: the piece lands 0.50 in front. push_cart: the cart reaches 1.75 in front.
 import { WALKING } from './walking.js';
 import { WIND, airAt, canopyShader, FADE_GLSL } from '../actors/cloth-wind.js';
+import { LIVE } from '../quality.js';
 import { coarse } from '../walk-merge.js';
 import { PARTS, SIZE as Z, SINGLET, SINGLET_SKIN } from './locals-parts.js';
 
@@ -700,7 +701,7 @@ export function createLocals(THREE, list) {
   function cast() {
     let n = 0; queue.length = 0;
     for (const q of people) {
-      if (q.figOn && (!q.on || q.dist > OUT)) { q.figOn = false; q.fig.hide(); }
+      if (q.figOn && (!q.on || q.dist > OUT || n >= figures.size)) { q.figOn = false; q.fig.hide(); }
       if (q.figOn) n++; else if (q.on && q.dist < IN) queue.push(q);
     }
     if (!queue.length) return;
@@ -727,7 +728,7 @@ export function createLocals(THREE, list) {
       }
       if (on && behind && behind(q.x - 1.5, q.y - 0.5, q.z - 1.5, q.x + 1.5, q.y + 2.6, q.z + 1.5) && !q.path) on = false;
       if (on !== q.on) { q.on = on; changed = true; }
-      if (WALKING && e) { const far = q.dist > FAR_BODY[q.far ? 0 : 1]; if (far !== q.far) { q.far = far; if (on) changed = true; } }
+      if (WALKING && e) { const far = q.dist > FAR_BODY[q.far ? 0 : 1] * LIVE.near; if (far !== q.far) { q.far = far; if (on) changed = true; } }
       if (lamp) { const near = (q.x - lamp.x) ** 2 + (q.z - lamp.z) ** 2 < (q.path ? 900 : 170); if (near !== q.lit) { q.lit = near; if (on) changed = true; } }
     }
     if (changed) pack();

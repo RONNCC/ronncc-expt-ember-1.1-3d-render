@@ -7,6 +7,7 @@ import { hashCell } from './rain-splash.js';
 import { lampSites } from '../district/streetlights.js';
 import { OVERHEAD } from '../district/overhead.js';
 import { WALKING } from '../district/walking.js';
+import { LIVE, LIVE_U, texSize } from '../quality.js';
 
 export const WET = {
   tile: 16, px: 1024,                                            // m, texels: the map of low places
@@ -84,11 +85,11 @@ export function pickDiscs(list, p, f, n = WET.discs) {
 
 // Shared by the road and by the rings of rain-splash.js.
 export const WET_GLSL = `
-uniform sampler2D uLow, uRipple; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform float uTime, uWetness, uPix;
+uniform sampler2D uLow, uRipple; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform float uTime, uWetness, uPix;${WALKING ? ' uniform float uDiscs, uFilm, uRipples;' : ''}
 float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.0 - uWetness); return smoothstep(l - ${WET.edge}, l + ${WET.edge}, texture2D(uLow, p / ${WET.tile.toFixed(1)}).r); }
 // the film is thinnest over the stones and shows them: the mirror image is mottled at the size of a hand and less
 float stones(vec2 p) { return 0.2 + smoothstep(${WET.stones[0]}, ${WET.stones[1]}, texture2D(uLow, p.yx / ${WET.stones[2]} + 0.31).r); }
-vec2 rippleAt(vec2 p) {
+vec2 rippleAt(vec2 p) {${WALKING ? ' if (uRipples < 0.5) return vec2(0.0);' : ''}
   vec2 a = texture2D(uRipple, (p - uTime * vec2(${WET.drift})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
   vec2 q = vec2(${LAYER2[0]} * p.x + ${LAYER2[1]} * p.y, ${LAYER2[0]} * p.y - ${LAYER2[1]} * p.x);
   vec2 b = texture2D(uRipple, (q * ${LAYER2[2]} - uTime * vec2(${WET.drift[1]}, ${WET.drift[0]})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
@@ -100,7 +101,7 @@ vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
   float foot = length(cameraPosition - w) * uPix / max(v.y, 0.05) / 0.07, a = 1.0 / (1.0 + foot * foot);
   float s2 = wetSpread + ${WET.fine} + ${(WET.slope ** 2).toFixed(6)} * (1.0 - a * a); vec3 c = vec3(0.0);
   s = s * a + extra;
-  for (int i = 0; i < ${WET.discs}; i++) {
+  for (int i = 0; i < ${WET.discs}; i++) {${WALKING ? ' if (float(i) >= uDiscs) break;' : ''}
     vec3 l = uDisc[i].xyz - w; float d2 = dot(l, l), d = sqrt(d2); l /= d;
     vec3 h = l + v; float r = uDisc[i].w / (d * h.y), k = s2 + 0.5 * r * r, ch = h.y / length(h); vec2 q = h.xz / h.y - s;
     float F = 0.02 + 0.98 * pow(1.0 - dot(v, h) / length(h), 5.0);
@@ -115,10 +116,11 @@ export function createWetGround(THREE, emitters) {
   const tex = (data, size, format) => { const t = new THREE.DataTexture(data, size, size, format); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
   const live = typeof document !== 'undefined'; // tests need no picture
   const uniforms = {
-    uLow: { value: live ? tex(bytes(lowPlaces(), 255, 0.5), WET.px, THREE.RedFormat) : null },
+    uLow: { value: live ? tex(bytes(lowPlaces(texSize(WET.px, 512)), 255, 0.5), texSize(WET.px, 512), THREE.RedFormat) : null },
     uRipple: { value: live ? tex(new Uint8Array(WET.ripplePx ** 2 * 4).fill(255), WET.ripplePx, THREE.RGBAFormat) : null },
     uDisc: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uFace: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uGlow: { value: Array.from({ length: N }, () => new THREE.Vector3()) },
     uTime: { value: 0 }, uWetness: { value: 0 }, uPix: { value: 0.001 },
+    ...(WALKING ? { uDiscs: LIVE_U.discs, uFilm: LIVE_U.film, uRipples: LIVE_U.ripples } : {}),
   };
   if (live) { const s = rippleSlopes(), d = uniforms.uRipple.value.image.data; for (let i = 0; i < s.length / 2; i++) for (let c = 0; c < 2; c++) d[i * 4 + c] = Math.max(0, Math.min(255, (s[i * 2 + c] / 8 + 0.5) * 255 + 0.5)); }
   const done = new WeakSet();
@@ -142,7 +144,7 @@ export function createWetGround(THREE, emitters) {
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 ${WALKING ? `
           wetSpread = ${WET.film} * (1.0 - water) * (1.0 - water);
-          if (cameraPosition.y > vWetPos.y) totalEmissiveRadiance += mix(${WET.filmGain} * uWetness, 1.7, water) * stones(vWetPos.xz) * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));` : `
+          if (cameraPosition.y > vWetPos.y && (uFilm > 0.5 || water > 0.02)) totalEmissiveRadiance += mix(${WET.filmGain} * uWetness * uFilm, 1.7, water) * stones(vWetPos.xz) * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0));` : `
           if (water > 0.01 && cameraPosition.y > vWetPos.y) totalEmissiveRadiance += 1.7 * water * stones(vWetPos.xz) * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0)); // 1.7 as in rain-splash.js`}`);
     };
     m.customProgramCacheKey = () => `${key}|wet${raise}`;
@@ -155,7 +157,7 @@ ${WALKING ? `
       let top = group; while (top.parent) top = top.parent;
       if (top !== root) { root = top; root.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach(patch); }); }
       uniforms.uTime.value = t; uniforms.uWetness.value = wet; uniforms.uPix.value = eye.px;
-      const s = pickDiscs(list, eye.p, eye.f);
+      const s = pickDiscs(list, eye.p, eye.f, WALKING ? LIVE.discs : N);
       for (let i = 0; i < N; i++) {
         const d = s[i];
         uniforms.uDisc.value[i].set(...(d ? d.p : [0, 1e3, 0]), d ? d.r : 1); uniforms.uFace.value[i].set(...(d ? d.n : [0, -1, 0]));
