@@ -1,0 +1,307 @@
+// Making the walk cheap to draw (walk.html only: the film, the tapes and the export never load this file).
+//   mergeForWalk(THREE, { district, views, scene }) -> { cull(camera), hidden(...), stats }
+// 1. Everything in the district that never moves is merged by finish. Plain untextured materials go into one mesh whatever their
+//    colour, roughness, metalness or glow: those travel with the vertices, so the picture is the same.
+// 2. The merged meshes are cut into pieces of CELL metres, so what is behind the walker, or behind a row of houses, is not drawn.
+// 3. Far pieces leave out facets thinner than about half a pixel. Nothing is left out nearer than FINE[0] metres.
+import { batchStatic } from './district/batch.js';
+
+const CELL = 24, WIDE = 180, SPLIT = 1000, HEAVY = 8000; // m on foot's ground, m over the water and the far city; triangles from which a mesh is worth cutting, and from which a cell is cut in four
+const cellOf = (x, z) => (x > -84 && x < 132 && z > -96 && z < 120 ? Math.floor(x / CELL) * 4096 + Math.floor(z / CELL) : 1e7 + Math.floor(x / WIDE) * 4096 + Math.floor(z / WIDE));
+const FINE = [[27, 0.014], [36, 0.02], [50, 0.028], [66, 0.038], [90, 0.052], [130, 0.075], [200, 0.115]]; // beyond [m], facets thinner than [m] are left out: about 0.55 mrad
+const PLAIN = ['side', 'fog', 'toneMapped', 'depthTest', 'depthWrite', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'envMapIntensity', 'colorWrite'];
+const MAPS = ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'envMap', 'lightMap', 'aoMap', 'displacementMap'];
+const free = (m, names = ['onBeforeCompile', 'customProgramCacheKey']) => !names.some((k) => Object.hasOwn(m, k));
+
+// A material that differs from others of its type only in things a vertex can carry.
+export const paintable = (m) => (m.type === 'MeshStandardMaterial' || m.type === 'MeshBasicMaterial') && !m.transparent && m.blending === 1 && m.opacity === 1 && !m.alphaTest && !m.flatShading && !m.wireframe
+  && !m.clippingPlanes && m.visible && free(m) && MAPS.every((k) => !m[k]);
+
+const paints = new Map();
+function paintMaterial(THREE, key, like, glow) { // one shared material per kind
+  if (paints.has(key)) return paints.get(key);
+  const basic = like.type === 'MeshBasicMaterial', o = { name: `walk.${basic ? 'flat' : glow ? 'glow' : 'paint'}`, vertexColors: true };
+  for (const k of PLAIN) if (like[k] !== undefined) o[k] = like[k];
+  const m = basic ? new THREE.MeshBasicMaterial(o) : new THREE.MeshStandardMaterial({ ...o, roughness: 1, metalness: 1 });
+  if (!basic) {
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aSurf; varying vec2 vSurf;${glow ? ' attribute vec3 aGlow; varying vec3 vGlow;' : ''}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n vSurf = aSurf;${glow ? ' vGlow = aGlow;' : ''}`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSurf;${glow ? ' varying vec3 vGlow;' : ''}`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${glow ? 'totalEmissiveRadiance += vGlow;' : ''}`);
+    };
+    m.customProgramCacheKey = () => `walk.paint${glow ? '.glow' : ''}`;
+  }
+  paints.set(key, m); return m;
+}
+const shines = (m) => !!m.emissive && m.emissiveIntensity * (m.emissive.r + m.emissive.g + m.emissive.b) > 0;
+
+// Merge meshes with paintable materials: list of [mesh, matrix into the target's frame] -> new meshes.
+export function paintMerge(THREE, list) {
+  const sets = new Map(), out = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const e of list) {
+    const [o] = e, m = o.material, basic = m.type === 'MeshBasicMaterial', glow = shines(m);
+    const kind = [m.type, glow, ...PLAIN.map((k) => m[k])].join(), key = [kind, o.castShadow, !basic && o.receiveShadow, o.renderOrder, o.layers.mask].join('|');
+    if (!sets.has(key)) sets.set(key, { kind, basic, glow, like: m, list: [] });
+    sets.get(key).list.push(e);
+  }
+  for (const { kind, basic, glow, like, list: L } of sets.values()) {
+    let nv = 0, ni = 0;
+    for (const [o] of L) { const g = o.geometry, n = g.attributes.position.count; nv += n; ni += g.index ? g.index.count : n; }
+    const P = new Float32Array(nv * 3), N = basic ? null : new Float32Array(nv * 3), C = new Float32Array(nv * 3), S = basic ? null : new Uint8Array(nv * 2), G = glow ? new Float32Array(nv * 3) : null, I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let av = 0, ai = 0;
+    for (const [o, m] of L) {
+      const g = o.geometry, A = g.attributes, n = A.position.count, M = o.material, col = M.vertexColors && A.color, flip = m.determinant() < 0; nm.getNormalMatrix(m);
+      for (let i = 0; i < n; i++) {
+        const q = (av + i) * 3;
+        v.fromBufferAttribute(A.position, i).applyMatrix4(m); P[q] = v.x; P[q + 1] = v.y; P[q + 2] = v.z;
+        if (N) { v.fromBufferAttribute(A.normal, i).applyMatrix3(nm).normalize(); N[q] = v.x; N[q + 1] = v.y; N[q + 2] = v.z; }
+        C[q] = M.color.r * (col ? col.getX(i) : 1); C[q + 1] = M.color.g * (col ? col.getY(i) : 1); C[q + 2] = M.color.b * (col ? col.getZ(i) : 1);
+        if (S) { S[(av + i) * 2] = Math.round(M.roughness * 255); S[(av + i) * 2 + 1] = Math.round(M.metalness * 255); }
+        if (G) { G[q] = M.emissive.r * M.emissiveIntensity; G[q + 1] = M.emissive.g * M.emissiveIntensity; G[q + 2] = M.emissive.b * M.emissiveIntensity; }
+      }
+      const k = g.index ? g.index.count : n;
+      for (let i = 0; i < k; i += 3) for (let j = 0; j < 3; j++) { const q = i + (flip ? 2 - j : j); I[ai + i + j] = av + (g.index ? g.index.getX(q) : q); }
+      av += n; ai += k;
+    }
+    const geo = new THREE.BufferGeometry(), put = (k, a, s, norm = false) => geo.setAttribute(k, new THREE.BufferAttribute(a, s, norm));
+    put('position', P, 3); if (N) put('normal', N, 3); put('color', C, 3); if (S) put('aSurf', S, 2, true); if (G) put('aGlow', G, 3);
+    geo.setIndex(new THREE.BufferAttribute(I, 1));
+    const f = L[0][0], mesh = new THREE.Mesh(geo, paintMaterial(THREE, kind, like, glow));
+    mesh.name = mesh.material.name; mesh.castShadow = f.castShadow; mesh.receiveShadow = f.receiveShadow; mesh.renderOrder = f.renderOrder; mesh.layers.mask = f.layers.mask;
+    out.push(mesh);
+  }
+  return out;
+}
+
+const mergeable = (o) => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && !o.children.length && !Object.hasOwn(o, 'onBeforeRender') && !o.geometry.morphAttributes.position
+  && o.geometry.drawRange.start === 0 && o.geometry.drawRange.count === Infinity && !Object.values(o.geometry.attributes).some((a) => a.isInterleavedBufferAttribute);
+
+// Merge every paintable, still part under `root` into root itself. moving: Set of objects (and so their children) to leave alone.
+export function paintUnder(THREE, root, { moving = new Set(), into = root } = {}) {
+  into.updateWorldMatrix(true, false); root.updateMatrixWorld(true);
+  const inv = into.matrixWorld.clone().invert(), list = [];
+  const visit = (o, top) => {
+    if (!top && (!o.visible || moving.has(o) || o.userData.moving)) return;
+    if (!top && mergeable(o) && paintable(o.material) && (o.geometry.attributes.normal || o.material.type === 'MeshBasicMaterial') && (o.geometry.attributes.color?.itemSize ?? 3) === 3) list.push([o, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)]);
+    for (const c of o.children) visit(c);
+  };
+  visit(root, true);
+  const made = paintMerge(THREE, list);
+  for (const [o] of list) o.removeFromParent();
+  for (const m of made) { m.matrixAutoUpdate = false; into.add(m); }
+  return made;
+}
+
+// A box with a material for each side is a draw call for each side: one mesh for each different material instead.
+function unstack(THREE, root, moving) {
+  const list = []; root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && Array.isArray(o.material) && o.geometry.index && !o.children.length && !moving.has(o) && !Object.hasOwn(o, 'onBeforeRender')) list.push(o); });
+  for (const o of list) {
+    for (const mat of new Set(o.material)) {
+      const I = o.geometry.groups.filter((g) => o.material[g.materialIndex] === mat).flatMap((g) => Array.from(o.geometry.index.array.subarray(g.start, g.start + g.count))); if (!I.length) continue;
+      const used = [...new Set(I)], at = new Map(used.map((v, k) => [v, k])), g = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(o.geometry.attributes)) { const n = a.itemSize, A = new Float32Array(used.length * n); used.forEach((v, q) => { for (let c = 0; c < n; c++) A[q * n + c] = a.array[v * n + c]; }); g.setAttribute(k, new THREE.BufferAttribute(A, n)); }
+      g.setIndex(I.map((v) => at.get(v)));
+      const m = new THREE.Mesh(g, mat); for (const k of ['name', 'castShadow', 'receiveShadow', 'renderOrder', 'visible', 'userData']) m[k] = o[k];
+      m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.updateMatrix(); o.parent.add(m);
+    }
+    o.removeFromParent();
+  }
+}
+
+// The same shape in fewer triangles, for far away: corners that share a cube of `size` metres (and face the same way) become one.
+export function coarse(THREE, g, size) {
+  const P = g.attributes.position, N = g.attributes.normal, ids = new Map(), to = new Uint32Array(P.count), I = [], n = g.index ? g.index.count : P.count;
+  for (let i = 0; i < P.count; i++) {
+    const key = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => Math.round(v / size)).join() + (N ? [N.getX(i), N.getY(i), N.getZ(i)].map((v) => Math.sign(Math.round(v * 0.8))).join() : '');
+    if (!ids.has(key)) ids.set(key, i); to[i] = ids.get(key);
+  }
+  for (let i = 0; i < n; i += 3) {
+    const t = [0, 1, 2].map((k) => to[g.index ? g.index.getX(i + k) : i + k]), c = t.map((v) => [P.getX(v), P.getY(v), P.getZ(v)].join());
+    if (c[0] !== c[1] && c[1] !== c[2] && c[0] !== c[2]) I.push(...t);
+  }
+  const out = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a);
+  out.setIndex(I); return out;
+}
+
+// What the district's own clock moves or recolours: seen by letting it run.
+function movers(THREE, district) {
+  const objs = [], mats = new Map(), moving = new Set();
+  const look = (m) => [m.color?.r, m.color?.g, m.color?.b, m.emissive?.r, m.emissive?.g, m.emissive?.b, m.emissiveIntensity, m.opacity, m.visible, m.map?.offset.x, m.map?.offset.y].join();
+  const pose = (o) => { if (o.matrixAutoUpdate) o.updateMatrix(); return o.matrix.elements.join() + o.visible + (o.instanceMatrix?.version ?? '') + Object.values(o.geometry?.attributes ?? {}).map((a) => a.version).join(); };
+  district.group.traverse((o) => { objs.push([o, pose(o)]); for (const m of [].concat(o.material ?? [])) if (!mats.has(m)) mats.set(m, look(m)); });
+  const live = new Set();
+  for (const t of [0.7, 2.9, 11.3, 31.1]) {
+    district.update?.(t);
+    for (const [m, was] of mats) if (look(m) !== was) live.add(m);
+    for (const [o, was] of objs) if (!moving.has(o) && (pose(o) !== was || [].concat(o.material ?? []).some((m) => live.has(m)))) moving.add(o);
+  }
+  district.update?.(0);
+  return moving;
+}
+
+// Cut a mesh into pieces by the cell its triangles lie in; the pieces share its vertices. Thin facets go to the end of each.
+function cut(THREE, mesh) {
+  const g = mesh.geometry, P = g.attributes.position.array, ix = g.index?.array ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i), n = ix.length / 3, cells = new Map(), thin = new Float32Array(n), E = mesh.matrixWorld.elements;
+  for (let f = 0; f < n; f++) {
+    const a = ix[f * 3] * 3, b = ix[f * 3 + 1] * 3, c = ix[f * 3 + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
+    thin[f] = long ? area / long : 0;
+    const mx = (P[a] + P[b] + P[c]) / 3, my = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, mz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
+    const key = n < SPLIT ? 0 : cellOf(E[0] * mx + E[4] * my + E[8] * mz + E[12], E[2] * mx + E[6] * my + E[10] * mz + E[14]);
+    let l = cells.get(key); if (!l) cells.set(key, l = []); l.push(f);
+  }
+  const mid = (f, k) => (P[ix[f * 3] * 3 + k] + P[ix[f * 3 + 1] * 3 + k] + P[ix[f * 3 + 2] * 3 + k]) / 3;
+  for (const [key, l] of [...cells]) if (key && l.length > HEAVY && key < 1e7) { // much in one place (shops, the banyan): quarters
+    cells.delete(key);
+    for (const f of l) { const x = mid(f, 0), y = mid(f, 1), z = mid(f, 2), q = `${key}/${Math.floor((E[0] * x + E[4] * y + E[8] * z + E[12]) / CELL * 2)}/${Math.floor((E[2] * x + E[6] * y + E[10] * z + E[14]) / CELL * 2)}`; let m = cells.get(q); if (!m) cells.set(q, m = []); m.push(f); }
+  }
+  for (const [key, l] of [...cells]) if (key && l.length < 400 && key < 1e7) { // little in it (a scrap of wall, a few tiles): shared with the cells around
+    cells.delete(key); const q = `s${Math.round(Math.floor(key / 4096) / 3)}/${Math.round((key - Math.floor(key / 4096) * 4096) / 3)}`, m = cells.get(q); if (m) for (const f of l) m.push(f); else cells.set(q, l);
+  }
+  const out = [];
+  for (const l of cells.values()) {
+    const bins = [[], ...FINE.map(() => [])];
+    for (const f of l) { let k = 0; while (k < FINE.length && thin[f] >= FINE[k][1]) k++; bins[FINE.length - k].push(f); } // bins[0]: thick enough for any distance
+    const I = new ix.constructor(l.length * 3), geo = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(), upto = []; let q = 0;
+    for (const b of bins) { for (const f of b) for (let j = 0; j < 3; j++) { const i = ix[f * 3 + j]; I[q++] = i; box.expandByPoint(v.fromArray(P, i * 3)); } upto.push(q); }
+    for (const [k, a] of Object.entries(g.attributes)) geo.setAttribute(k, a);
+    geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.boundingBox = box; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(geo, mesh.material);
+    for (const k of ['name', 'castShadow', 'receiveShadow', 'renderOrder', 'matrixAutoUpdate']) m[k] = mesh[k];
+    m.layers.mask = mesh.layers.mask; m.matrix.copy(mesh.matrix); m.matrix.decompose(m.position, m.quaternion, m.scale); m.userData = mesh.userData;
+    out.push({ mesh: m, upto });
+  }
+  return out;
+}
+
+// The rows of houses as thin upright slabs inside them: what lies wholly behind one cannot be seen. Rooms and shops are up to
+// `room` deep behind the walls, so the slab keeps that far from the fronts. Next houses are joined, up to the lower one's roof.
+export function slabsFrom(district, { room = 4 } = {}) {
+  const lines = [...(district.lanes ?? []), ...(district.tramTrack ? [district.tramTrack] : [])].flatMap((l) => l.points);
+  const rows = new Map();
+  for (const { type, center: [x, y, z], half: [hx, hy, hz], rotY } of district.colliders) {
+    if (type !== 'box' || rotY || hy < 2.5 || hx < 3.6 || hz < 4.8 || Math.abs(y - hy) > 0.05) continue;
+    if (lines.some((p) => Math.abs(p[0] - x) < hx && Math.abs(p[2] - z) < hz)) continue; // a tram drives through it
+    const key = z.toFixed(2); if (!rows.has(key)) rows.set(key, []); rows.get(key).push({ x0: x - hx, x1: x + hx, h: 2 * hy, z, hz: Math.max(0.5, hz - room) });
+  }
+  const out = [];
+  for (const row of rows.values()) {
+    row.sort((a, b) => a.x0 - b.x0); const seen = new Set();
+    for (let i = 0; i < row.length; i++) { // the widest run of houses at least as tall as this one
+      let a = i, b = i; const { h, z, hz } = row[i];
+      while (a > 0 && row[a - 1].h >= h && row[a].x0 - row[a - 1].x1 < 0.1) a--;
+      while (b < row.length - 1 && row[b + 1].h >= h && row[b + 1].x0 - row[b].x1 < 0.1) b++;
+      if (seen.has(`${a},${b}`)) continue; seen.add(`${a},${b}`);
+      out.push([row[a].x0 + 1, 0, z - hz, row[b].x1 - 1, h, z + hz]);
+    }
+  }
+  return out;
+}
+// eye behind slabs? hidden(x0, y0, z0, x1, y1, z1): true when the whole box is behind one slab (the shadow of a convex thing is convex,
+// so eight corners are enough).
+export function createHider(slabs, reach = 90) {
+  let ex = 1e9, ey = 0, ez = 0, near = [];
+  const blocked = (s, x, y, z) => { // does the way from the eye to the point pass through the slab
+    let a = 0, b = 1; const dx = x - ex, dy = y - ey, dz = z - ez;
+    if (Math.abs(dz) < 1e-9) { if (ez < s[2] || ez > s[5]) return false; } else { let p = (s[2] - ez) / dz, q = (s[5] - ez) / dz; if (p > q) { const t = p; p = q; q = t; } if (p > a) a = p; if (q < b) b = q; if (a > b) return false; }
+    if (Math.abs(dx) < 1e-9) { if (ex < s[0] || ex > s[3]) return false; } else { let p = (s[0] - ex) / dx, q = (s[3] - ex) / dx; if (p > q) { const t = p; p = q; q = t; } if (p > a) a = p; if (q < b) b = q; if (a > b) return false; }
+    if (Math.abs(dy) < 1e-9) { if (ey > s[4]) return false; } else { let p = (s[1] - 1 - ey) / dy, q = (s[4] - ey) / dy; if (p > q) { const t = p; p = q; q = t; } if (p > a) a = p; if (q < b) b = q; if (a > b) return false; }
+    return true;
+  };
+  const from = (x, y, z) => {
+    if (x === ex && y === ey && z === ez) return; ex = x; ey = y; ez = z;
+    near = slabs.map((s) => [Math.hypot(Math.max(s[0] - x, 0, x - s[3]), Math.max(s[2] - z, 0, z - s[5])), s]).filter(([d]) => d > 0.05 && d < reach).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+  };
+  const hidden = (x0, y0, z0, x1, y1, z1) => {
+    for (let i = 0; i < near.length; i++) {
+      const s = near[i];
+      if (blocked(s, x0, y1, z0) && blocked(s, x1, y1, z1) && blocked(s, x0, y1, z1) && blocked(s, x1, y1, z0) && blocked(s, x0, y0, z0) && blocked(s, x1, y0, z1) && blocked(s, x0, y0, z1) && blocked(s, x1, y0, z0)) return true;
+    }
+    return false;
+  };
+  return { from, hidden, slabs };
+}
+
+const still = () => {};
+// Moving things merged within themselves; follow: [object, radius, height] hidden as a whole when behind houses.
+function mergeActors(THREE, views) {
+  const by = (n) => views.find((v) => v.name === n)?.view, follow = [];
+  const boats = by('ferry')?.group;
+  for (const o of boats?.children ?? []) { paintUnder(THREE, o.children[0]?.children[0]?.children.length ? o.children[0].children[0] : o); follow.push([o, 30, 16]); }
+  const signals = by('signals')?.group, lamps = [];
+  for (const g of signals?.children ?? []) for (const c of g.children) if (c.material?.emissive?.getHex()) lamps.push(c.material);
+  if (lamps.length) { // every lamp of every signal in one mesh whose glow is rewritten when a light changes
+    signals.updateMatrixWorld(true);
+    const list = [], span = []; let n = 0;
+    signals.traverse((c) => { if (c.isMesh && lamps.includes(c.material)) { c.material.emissiveIntensity ||= 1e-6; list.push([c, c.matrixWorld.clone()]); span.push([n, n += c.geometry.attributes.position.count, c.material, -1]); } });
+    const [mesh, ...more] = paintMerge(THREE, list);
+    if (!more.length && mesh.geometry.attributes.aGlow) {
+      for (const [c] of list) c.removeFromParent();
+      const a = mesh.geometry.attributes.aGlow; signals.add(mesh);
+      follow.sync = () => { for (const s of span) { const m = s[2], k = m.emissiveIntensity; if (k === s[3]) continue; s[3] = k; for (let i = s[0]; i < s[1]; i++) a.setXYZ(i, m.emissive.r * k, m.emissive.g * k, m.emissive.b * k); a.needsUpdate = true; } };
+    }
+  }
+  for (const g of signals?.children ?? []) { if (!g.isGroup) continue; paintUnder(THREE, g, { moving: new Set(g.children.filter((c) => c.material?.emissive?.getHex())) }); follow.push([g, 0.6, 4]); }
+  return follow;
+}
+export function mergeForWalk(THREE, { district, views }) {
+  const follow = mergeActors(THREE, views), wheel = district.group.getObjectByName('harbour.ferris')?.children[0];
+  if (wheel) paintUnder(THREE, wheel);
+  const world = district.group; world.updateMatrixWorld(true);
+  const moving = movers(THREE, district), before = { meshes: 0 }; world.traverse((o) => { if (o.isMesh) before.meshes++; });
+  unstack(THREE, world, moving);
+  // see-through and special materials stay within their own part of town, so that they are sorted as before
+  const own = (o) => moving.has(o) || /ferris|water/.test(o.name) || (o.isMesh && !Array.isArray(o.material) && paintable(o.material));
+  for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { cell: 1e6, keep: (o) => own(o) || (o.isMesh && [].concat(o.material)[0].transparent) }); // walls with a texture
+  for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: own });
+  paintUnder(THREE, world, { moving });
+  const hider = createHider(slabsFrom(district)), pieces = [], v = new THREE.Vector3(), box = new THREE.Box3();
+  const add = (mesh, upto) => { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); pieces.push({ mesh, upto, b: [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z], on: true }); };
+  const visit = (o) => {
+    if (!o.visible || moving.has(o) || o.userData.moving) return;
+    if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.attributes.position && !Object.hasOwn(o, 'onBeforeRender')) {
+      const g = o.geometry; g.computeBoundingBox();
+      const big = !o.children.length && (g.index ?? g.attributes.position).count / 3 >= SPLIT && g.drawRange.count === Infinity && !g.groups.length && !o.material.transparent && g.attributes.position.array instanceof Float32Array && !g.attributes.position.isInterleavedBufferAttribute;
+      if (big) { const up = o.parent; for (const p of cut(THREE, o)) { up.add(p.mesh); p.mesh.updateMatrixWorld(true); add(p.mesh, p.upto); } o.removeFromParent(); } else add(o, null);
+      return;
+    }
+    if (o.isInstancedMesh) { o.frustumCulled = true; o.computeBoundingBox(); o.computeBoundingSphere(); const b = box.copy(o.boundingBox).applyMatrix4(o.matrixWorld); pieces.push({ mesh: o, upto: null, b: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], on: true }); return; }
+    for (const c of [...o.children]) visit(c);
+  };
+  for (const c of [...world.children]) visit(c);
+  // The water is one wide moving sheet: it is drawn when any strip of it can be seen, and only then does harbour.js make waves.
+  const water = world.getObjectByName('harbour.water'), strips = [], see = new THREE.Frustum(), pv = new THREE.Matrix4();
+  if (water) { water.geometry.computeBoundingBox(); box.copy(water.geometry.boundingBox).applyMatrix4(water.matrixWorld); const w = (box.max.x - box.min.x) / 48; for (let i = 0; i < 48; i++) strips.push(new THREE.Box3(new THREE.Vector3(box.min.x + i * w, box.min.y - 1.5, box.min.z), new THREE.Vector3(box.min.x + (i + 1) * w, box.max.y + 1.5, box.max.z))); }
+  // nothing in here moves: three.js need not walk through it every frame
+  const calm = (o) => { if (moving.has(o)) return false; let all = true; for (const c of o.children) if (!calm(c)) all = false; if (all) o.updateMatrixWorld = still; else if (o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; } return all; };
+  world.updateMatrixWorld(true); calm(world);
+
+  const stats = { before: before.meshes, pieces: pieces.length, slabs: hider.slabs.length };
+  let lx = 1e9, ly = 0, lz = 0;
+  return {
+    stats, pieces, hider, moving,
+    from(camera) { v.setFromMatrixPosition(camera.matrixWorld); hider.from(v.x, v.y, v.z); },
+    // Once a frame, after the camera has moved: which pieces to draw, and how finely. Free while the eye stands still.
+    cull(camera) {
+      follow.sync?.();
+      if (water) {
+        see.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        water.visible = strips.some((b) => see.intersectsBox(b) && !hider.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z));
+      }
+      v.setFromMatrixPosition(camera.matrixWorld); if (v.x === lx && v.y === ly && v.z === lz) return; lx = v.x; ly = v.y; lz = v.z;
+      hider.from(lx, ly, lz);
+      for (const [o, r, h] of follow) { const p = o.children.length && o.children[0].isGroup ? o.children[0].position : null, q = o.position.lengthSq() ? o.position : p ?? o.position; o.visible = !hider.hidden(q.x - r, q.y - 1, q.z - r, q.x + r, q.y + h, q.z + r); }
+      for (const p of pieces) {
+        const [x0, y0, z0, x1, y1, z1] = p.b, on = !hider.hidden(x0, y0, z0, x1, y1, z1);
+        if (on !== p.on) { p.on = on; p.mesh.visible = on; }
+        if (!on || !p.upto) continue;
+        const d = Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1), Math.max(z0 - lz, 0, lz - z1));
+        let k = 0; while (k < FINE.length && d >= FINE[k][0]) k++;
+        p.mesh.geometry.drawRange.count = p.upto[FINE.length - k];
+      }
+    },
+  };
+}

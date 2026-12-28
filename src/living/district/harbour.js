@@ -5,6 +5,7 @@
 
 import { buildCity, buildHills, survey } from './city.js';
 import { WALKING } from './walking.js';
+import { walkWater } from './harbour-water-walk.js';
 
 const SW = 0.15;                       // walk surface top (matches crossing sidewalks)
 const BX0 = -40, BX1 = 80;             // promenade x span = crossing bounds
@@ -236,7 +237,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   }));
   water.name = 'harbour.water'; group.add(water);
   const wpos = waterGeo.attributes.position;
+  let beat = 0;
   function update(t) {
+    if (WALKING && (!water.visible || beat++ % 2)) { wheel.rotation.z = t * 0.05; glitterT.value = t; return; } // walking: no waves behind houses (walk-merge.js), else every other frame
     for (let i = 0; i < wpos.count; i++) wpos.setY(i, waveHeight(wpos.getX(i), wpos.getZ(i), t));
     wpos.needsUpdate = true; waterGeo.computeVertexNormals();
     wheel.rotation.z = t * 0.05; glitterT.value = t;
@@ -250,6 +253,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const lamps = city.lights.map(([x, z, , rgb, p]) => { const c = new THREE.Color().setRGB(...rgb.map((v) => v / 255), THREE.SRGBColorSpace); return [x, z, c.r, c.g, c.b, p]; });
   const glitterT = addGlitter(THREE, water.material, lamps);
   water.userData.lamps = lamps.flat();
+  if (WALKING) water.material = walkWater(THREE, { ripple, time: glitterT, shoreZ: SHORE_Z }); // seen from the rail: its own surface
 
   // ---------- ferris wheel on far shore ----------
   const FER = [ferX, 16, SHORE_Z - 2];

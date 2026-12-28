@@ -4,6 +4,8 @@
 // own kinematic colliders in sim.physics (L4); no proxies needed.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { textMat, signText } from '../district/crossing.js';
+import { WALKING } from '../district/walking.js';
+import { paintUnder } from '../walk-merge.js';
 
 export const TYPES = ['cone', 'bin', 'box', 'crate', 'sign', 'sheet'];
 const T = Object.fromEntries(TYPES.map((n, i) => [n, i]));
@@ -172,12 +174,43 @@ function makeMesh(THREE, type, variant, faceZ = false) {
   return mesh;
 }
 
+// Walking: all props of one kind and colour are instances of one or two merged meshes (246 draws for the crates alone otherwise).
+function createStock(THREE, group) {
+  const kinds = new Map();
+  return {
+    look(cam) { // a whole kind is left out when none of it is in sight; shadows only for what stands by the lamp that casts them
+      const hidden = cam?.userData.hidden, lamp = cam?.userData.lamp; if (!hidden) return;
+      for (const k of kinds.values()) {
+        const on = k.at.some((p) => !hidden(p.x - 0.8, p.y - 1.2, p.z - 1.3, p.x + 0.8, p.y + 1.2, p.z + 0.8)), cast = !lamp || k.at.some((p) => (p.x - lamp.x) ** 2 + (p.z - lamp.z) ** 2 < 150);
+        for (const i of k.parts) { i.visible = on; i.castShadow = cast; }
+      }
+    },
+    add(key, m, count) { // m: a finished prop; from now on only its position, quaternion and visible matter
+      if (!kinds.has(key)) {
+        const g = new THREE.Group(); g.add(m); paintUnder(THREE, g); paintUnder(THREE, g); g.updateMatrixWorld(true); // twice: a body is free to join once its trim is gone
+        const parts = []; g.traverse((o) => { if (o.isMesh && o.geometry.attributes.position) parts.push(o); });
+        kinds.set(key, { n: 0, at: [], parts: parts.map((o) => { const i = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material, count); i.name = `prop-${key}`; i.count = 0; i.castShadow = true; i.frustumCulled = false; group.add(i); return i; }) });
+      }
+      const k = kinds.get(key), slot = k.n++, was = new Float32Array(7).fill(NaN), mat = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+      k.at.push(m.position);
+      for (const i of k.parts) i.count = k.n;
+      return () => {
+        const p = m.position, q = m.quaternion;
+        if (was[0] === Math.fround(p.x) && was[1] === Math.fround(p.y) && was[2] === Math.fround(p.z) && was[3] === Math.fround(q.x) && was[4] === Math.fround(q.y) && was[5] === Math.fround(q.z) && was[6] === Math.fround(q.w)) return;
+        was.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w]); mat.compose(p, q, one);
+        for (const i of k.parts) { i.setMatrixAt(slot, mat); i.instanceMatrix.needsUpdate = true; }
+      };
+    },
+  };
+}
+
 export function createView(THREE) {
   const group = new THREE.Group(); group.name = 'props';
-  const meshes = new Map();
+  const meshes = new Map(), stock = WALKING ? createStock(THREE, group) : null, put = new Map();
   return {
     group, meshes,
-    apply(stateMap) {
+    apply(stateMap, t = 0, cam = null) {
+      stock?.look(cam);
       for (const [id, e] of stateMap) {
         if (e.kind !== 'prop' && !String(id).startsWith('prop:')) continue;
         let m = meshes.get(id);
@@ -191,7 +224,8 @@ export function createView(THREE) {
           m = makeMesh(THREE, type, v, type === 'sign' && isWK && (slot === 0 || slot === 1));
           m.userData.wkSignSlot = type === 'sign' && isWK ? slot : -1;
           if (m.userData.wkSignSlot === 2) m.visible = false;
-          meshes.set(id, m); group.add(m);
+          meshes.set(id, m);
+          if (!stock) group.add(m); else if (m.visible) put.set(id, stock.add(`${type}.${m.userData.wkSignSlot === 0 || m.userData.wkSignSlot === 1 ? 'z' : ''}${v}`, m, 64));
         }
         // Keep the baked doorway cone slightly east of Wing Kee's porch throat so doorway walkers clear it.
         const isDoorCone = e.a[0] === 0 && e.pos[0] > 18.0 && e.pos[0] < 20.0 && e.pos[2] > 54.0 && e.pos[2] < 56.0;
@@ -199,6 +233,7 @@ export function createView(THREE) {
         // Hang +Z-facing Wing Kee signs upright instead of tilting them with the baked wind roll.
         if (m.userData.wkSignSlot === 0 || m.userData.wkSignSlot === 1) m.quaternion.set(0, 0, 0, 1);
         else m.quaternion.set(e.quat[0], e.quat[1], e.quat[2], e.quat[3]);
+        put.get(id)?.();
       }
     },
   };

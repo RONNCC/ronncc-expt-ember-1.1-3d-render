@@ -15,11 +15,17 @@ for (const [i, s] of file.spots.entries()) {
     window.__walk.place(...s.pos, s.look);
     window.__setTime(t); window.__setTime(t);
     const url = document.querySelector('canvas').toDataURL('image/jpeg', 0.9), n = window.__renderer.info.render;
-    return { url, calls: n.calls, tris: n.triangles, feet: window.__walk.feet };
+    let by = null;
+    if (n.calls > 600) try { // what costs so much: the six groups with most draw calls in view
+      const [THREE, { count, shadowCam }] = await Promise.all([import('three'), import('./qa/draw-count.js')]), S = window.__scene, sc = shadowCam(THREE, S), v = count(THREE, S, window.__camera), sh = sc ? count(THREE, S, sc, { shadow: true }) : { n: 0 };
+      by = [...v.by].sort((a, b) => b[1].n - a[1].n).slice(0, 6).map(([k, e]) => `${k} ${e.n}`).join(', ') + `; shadow map ${sh.n}`;
+    } catch (e) { by = String(e.message); }
+    return { url, by, calls: n.calls, tris: n.triangles, feet: window.__walk.feet };
   }, s, file.t ?? 10);
   const name = `${String(i + 1).padStart(2, '0')}-${s.name.replace(/[^\w]+/g, '-')}.jpg`;
   fs.writeFileSync(path.join(out, name), Buffer.from(r.url.split(',')[1], 'base64'));
   console.log(name, 'draws', r.calls, 'tris', r.tris, 'feet', r.feet.map((v) => v.toFixed(2)).join(' '), ((Date.now() - t0) / 1000).toFixed(1) + 's');
+  if (r.by) console.log('   most draws: ' + r.by);
 }
 await close();
 if (errors.length) { console.log('PAGE ERRORS\n' + errors.join('\n')); process.exitCode = 1; }

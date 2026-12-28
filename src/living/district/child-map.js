@@ -4,6 +4,7 @@
 // py growing towards +z. Local frame: origin = centre of the page on the table top, +z = reader/camera side, ground at y = -0.95.
 
 import { drawMap, PAGE } from './child-map-art.js';
+import { WALKING } from './walking.js';
 
 const M = 0.7 / 1180;
 const local = (px, py) => [(px - 640) * M, (py - 320) * M];
@@ -146,6 +147,9 @@ function clothGeometry(THREE, w, d) {
   return g;
 }
 
+// On foot the child is a real figure (district/locals.js): on a higher stool, so that the arms lie on the table. Ground 0.15, table top 0.95.
+export const CHILD = WALKING ? [{ pos: [38.95, 0.15, 43.22], yaw: 0, act: 'draw', seat: 0.5, table: 0.806, warm: [1.25, 0.8, 0.38], phase: 3, look: { h: 0.76, sex: 'f', style: 'bob', wear: 'shorts', coat: 0x3f5a52 } }] : [];
+
 export function buildChildMap(THREE) {
   const group = new THREE.Group(); group.name = 'childMap';
   group.position.set(38.95, 0.95, 43.8);
@@ -193,23 +197,29 @@ export function buildChildMap(THREE) {
   }
 
   // the child, on a stool across the table, leaning over the map
-  add(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20), wood, 0, -0.455, -0.55);
-  for (const x of [-0.1, 0.1]) for (const z of [-0.65, -0.45]) box(0.035, 0.45, 0.035, wood, x, -0.71, z);
-  for (const s of [-1, 1]) {
-    limb([0.08 * s, -0.36, -0.54], [0.11 * s, -0.36, -0.29], 0.065, teal);
-    limb([0.11 * s, -0.38, -0.27], [0.12 * s, -0.88, -0.25], 0.048, teal);
-    box(0.1, 0.07, 0.17, hair, 0.12 * s, -0.915, -0.21);
-  }
-  limb([0, -0.31, -0.55], [0, 0.04, -0.5], 0.115, teal);
-  limb([0, 0.13, -0.49], [0, 0.2, -0.47], 0.042, skin);
-  ball(0.125, skin, 0, 0.3, -0.44);
-  ball(0.137, hair, 0, 0.34, -0.47);
-  for (const s of [-1, 1]) {
-    ball(0.055, hair, 0.11 * s, 0.27, -0.455); // bob
-    ball(0.013, hair, 0.042 * s, 0.275, -0.323); // eyes, looking down
-    limb([0.14 * s, 0.07, -0.5], [0.34 * s, 0.04, -0.37], 0.047, teal);
-    limb([0.34 * s, 0.04, -0.37], [0.3 * s, 0.018, -0.26], 0.036, teal);
-    ball(0.03, skin, 0.29 * s, 0.014, -0.235).scale.set(1, 0.55, 1.2); // hand at the top corner of the sheet
+  if (WALKING) {
+    add(new THREE.CylinderGeometry(0.165, 0.155, 0.035, 24), wood, 0, -0.3175, -0.58);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) limb([0.1 * x, -0.33, -0.58 + 0.1 * z], [0.14 * x, -0.79, -0.58 + 0.14 * z], 0.014, wood);
+    for (const s of [-1, 1]) { limb([-0.125, -0.64, -0.58 + 0.125 * s], [0.125, -0.64, -0.58 + 0.125 * s], 0.009, wood); limb([0.12 * s, -0.56, -0.7], [0.12 * s, -0.56, -0.46], 0.009, wood); }
+  } else {
+    add(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20), wood, 0, -0.455, -0.55);
+    for (const x of [-0.1, 0.1]) for (const z of [-0.65, -0.45]) box(0.035, 0.45, 0.035, wood, x, -0.71, z);
+    for (const s of [-1, 1]) {
+      limb([0.08 * s, -0.36, -0.54], [0.11 * s, -0.36, -0.29], 0.065, teal);
+      limb([0.11 * s, -0.38, -0.27], [0.12 * s, -0.88, -0.25], 0.048, teal);
+      box(0.1, 0.07, 0.17, hair, 0.12 * s, -0.915, -0.21);
+    }
+    limb([0, -0.31, -0.55], [0, 0.04, -0.5], 0.115, teal);
+    limb([0, 0.13, -0.49], [0, 0.2, -0.47], 0.042, skin);
+    ball(0.125, skin, 0, 0.3, -0.44);
+    ball(0.137, hair, 0, 0.34, -0.47);
+    for (const s of [-1, 1]) {
+      ball(0.055, hair, 0.11 * s, 0.27, -0.455); // bob
+      ball(0.013, hair, 0.042 * s, 0.275, -0.323); // eyes, looking down
+      limb([0.14 * s, 0.07, -0.5], [0.34 * s, 0.04, -0.37], 0.047, teal);
+      limb([0.34 * s, 0.04, -0.37], [0.3 * s, 0.018, -0.26], 0.036, teal);
+      ball(0.03, skin, 0.29 * s, 0.014, -0.235).scale.set(1, 0.55, 1.2); // hand at the top corner of the sheet
+    }
   }
 
   // desk lamp clamped to the back edge; its bulb is where the render puts the light
