@@ -520,7 +520,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     W.soft(null);
     const fr = C('#5d625a'), bar = y - drop - 0.012; tube(M.metal, [[L, bar, out + 0.03], [L + w, bar, out + 0.03]], 0.017, 6, fr);
     for (let k = 0; k <= ribs; k++) { const x = Math.min(L + w - 0.03, Math.max(L + 0.03, L + (w * k) / ribs)); tube(M.metal, [[x, y - 0.03, 0.03], [x, bar, out + 0.03]], 0.011, 5, fr); }
-    for (const x of [L + 0.03, L + w - 0.03]) stay(x, bar - 0.4, bar, out + 0.03, fr);
+    for (const x of [L + 0.03, L + w - 0.03]) stay(x, bar - 0.27, bar, out + 0.03, fr);
     for (let k = 0; k < w * 4; k++) { const q = (Math.floor(r() * n) + 0.5) / n, x = L + w * q, v = hem(q) - 0.052, f = r() < 0.55 ? 0 : 0.05 + r() * 0.5; lathe(M.wet, x, v - 0.02 - f, e, f ? [[0.001, -0.012], [0.0032, 0], [0.001, 0.02]] : [[0.001, -0.004], [0.0052, 0.004], [0.0015, 0.022]], 5, [0.5, 0.55, 0.55]); } // drops gathering at the points, some on their way
   }
   function clothAwning(u, y, w, out, drop, a, b) {
@@ -754,8 +754,9 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const o = r() * 6.28, o2 = r() * 6.28, P = Array.from({ length: n + 1 }, (_, i) => { const t = (i % n) / n * 6.2832; return [t, 0.74 + 0.13 * Math.sin(2 * t + o) + 0.08 * Math.sin(5 * t + o2) + 0.1 * (r() - 0.5)]; }); P[n] = P[0];
     const at = ([t, k]) => [u + Math.cos(t) * a * k, y + Math.sin(t) * b * k, d]; for (let i = 0; i < n; i += 2) quad(mat, [u, y, d], at(P[i]), at(P[i + 1]), at(P[i + 2]), col, { metres: true });
   }
+  let bills = 0;
   function tilePillar(u, w, st) {
-    aside(u, 1, () => {
+    aside(u, 1.2, () => {
       const col = pick([[0.03, 0.15, 0.1], [0.2, 0.04, 0.026], [0.04, 0.1, 0.17], [0.3, 0.25, 0.15], [0.2, 0.24, 0.19], [0.1, 0.05, 0.03]]), y0 = 0.42, y1 = 1.5, f = 0.176, hw = w / 2 + 0.006, rows = D > 1 ? 16 : 14, th = (y1 - y0) / rows, n = Math.max(2, Math.round(w / 0.125)), g = 0.0034; // small glazed tiles, each with the light on its upper edge
       const bed = [0.115, 0.105, 0.086], grime = (k) => (0.42 + 0.58 * Math.min(1, k * 2.6)) * (1 - 0.4 * Math.max(0, (k - 0.78) / 0.22)); // splashed at the foot, soot under the cap
       quad(M.prop, [u - hw, y0, 0.1695], [u + hw, y0, 0.1695], [u + hw, y1, 0.1695], [u - hw, y1, 0.1695], bed, { cols: [bed.map((v) => v * 0.4), bed.map((v) => v * 0.4), bed, bed] }); for (const s of [-1, 1]) { const x = u + s * (hw - 0.004), P = [[x, y0, s > 0 ? 0.1695 : 0], [x, y0, s > 0 ? 0 : 0.1695], [x, y1, s > 0 ? 0 : 0.1695], [x, y1, s > 0 ? 0.1695 : 0]]; quad(M.prop, ...P, bed.map((v) => v * 0.7)); } // the bed of mortar, seen in the joints and where tiles have gone
@@ -765,7 +766,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
         for (let i = 0; i < n + (o ? 1 : 0); i++) { const x0 = Math.max(-hw, -hw + (i - o) * 2 * hw / n) + g, x1 = Math.min(hw, -hw + (i + 1 - o) * 2 * hw / n) - g; tile([[u + x0, a, f], [u + x1, a, f], [u + x1, b, f], [u + x0, b, f]], k); }
         for (const s of [-1, 1]) { const x = u + s * (hw + 0.001), d0 = 0.005, d1 = f - 0.004; tile(s > 0 ? [[x, a, d1], [x, a, d0], [x, b, d0], [x, b, d1]] : [[x, a, d0], [x, a, d1], [x, b, d1], [x, b, d0]], k); } }
       const run = (x, wd, top, l, z, c, up) => { const q = Math.floor(r() * 4) / 4, U = [[q, 0], [q + 0.25, 0], [q + 0.25, 1], [q, 1]]; quad(M.stain, [x - wd / 2, top - l, z], [x + wd / 2, top - l, z], [x + wd / 2, top, z], [x - wd / 2, top, z], c, { uv: up ? [U[3], U[2], U[1], U[0]] : U }); }; // dirt: down from the cap, up from the pavement
-      run(u, w * 0.98, y1, between(0.4, 0.95), f + 0.0022, C('#17140e')); run(u, w * 0.98, y0 + 0.42, 0.42, f + 0.0024, C(pick(['#141710', '#1c1710'])), true);
+      run(u, w * 0.98, y1, between(0.3, 0.7), f + 0.0022, C('#3a3427')); run(u, w * 0.98, y0 + 0.42, 0.42, f + 0.0024, C(pick(['#141710', '#1c1710'])), true);
       const stone = st.trim.map((v) => v * 0.8); box(M.stone, u, 0.28, 0.09, w + 0.05, 0.3, 0.22, stone, { ch: 0.02 }); box(M.stone, u, 1.525, 0.085, w + 0.04, 0.06, 0.22, stone, { ch: 0.015 });
       // plaster above: a grubby face, brick where it has fallen off
       const t = st.tint, F1 = 0.132, X = w / 2 - 0.012, dn = t.map((v) => v * 0.62), up = t.map((v) => v * 0.95), ph = t.map((v) => v * 0.7);
@@ -774,7 +775,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       run(u, w * 0.96, 2.76, between(0.5, 1.1), F1 + 0.0062, C('#1b1710')); run(u, w * 0.96, 1.86, 0.3, F1 + 0.0064, C('#1b1710'), true);
       const kind = r(), one = (v) => [v, v * 0.95, v * 0.84], tilt = () => (r() - 0.5) * 0.12, bill = (x, y, z, a, i, q) => { if (i < 12) { poster(x, y, z, a, q, i); return; } const h = a * 1.25, c = Math.cos(q), s = Math.sin(q), P = (e, v) => [x + e * c - v * s, y + e * s + v * c, z], t = between(0.75, 1), lo = one(t * 0.7); quad(M.print, P(-a / 2, -h / 2), P(a / 2, -h / 2), P(a / 2, h / 2), P(-a / 2, h / 2), one(t), { uv: Q.g('bill', i - 12), cols: [lo, lo, one(t), one(t)] }); };
       if (kind > 0.5) { // half of them bare; on the others one to three bills, sixteen kinds
-        const m = 1 + Math.floor(r() * 2.6), first = Math.floor(r() * 16), a = Math.min(w * 0.74, between(0.2, 0.29)); bill(u + (r() - 0.5) * (w - a) * 0.7, between(1.84, 2.1), F1 + 0.008, a, first, tilt());
+        const m = 1 + Math.floor(r() * 2.6), first = (bills += 7) % 16, a = Math.min(w * 0.74, between(0.2, 0.29)); bill(u + (r() - 0.5) * (w - a) * 0.7, between(1.84, 2.1), F1 + 0.008, a, first, tilt());
         if (m > 1) bill(u + (r() - 0.5) * 0.08, between(2.36, 2.5), F1 + 0.0072, Math.min(w * 0.6, between(0.16, 0.22)), (first + 5) % 16, tilt()); if (m > 2) bill(u + (r() - 0.5) * 0.06, between(1.05, 1.22), f + 0.004, Math.min(w * 0.66, between(0.17, 0.22)), (first + 10) % 16, tilt());
       } else if (kind > 0.42) { const v = between(1.8, 1.95), a = w * 0.42; quad(M.print, [u - a, v - a, F1 + 0.008], [u + a, v - a, F1 + 0.008], [u + a, v + a, F1 + 0.008], [u - a, v + a, F1 + 0.008], one(0.8), { uv: Q.g('torn') }); } // years of them, torn down
       const x = u + (r() < 0.5 ? -1 : 1) * w * 0.4, box2 = r();
@@ -840,7 +841,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       if (lit) shine(1, c, 3.2, 0.3, b - a, 0.62, C(BOARDS[q][2]).map((v, k) => v * 0.8 + C(BOARDS[q][3])[k] * 0.2));
       if (!lit && D > 1 && !signs) for (const s of [-0.28, 0.28]) { const x = c + (b - a) * s; tube(M.metal, [[x, 3.5, 0.12], [x, 3.72, 0.35], [x, 3.68, 0.62]], 0.012, 4, C('#2a2a28')); lathe(M.metal, x, 3.58, 0.64, [[0.085, 0], [0.05, 0.08], [0.02, 0.11]], 8, C('#23382e')); lathe(M.lamp, x, 3.585, 0.64, [[0.001, -0.015], [0.05, 0]], 8, [1, 0.75, 0.42]); }
       const cover = r(); if (cover < 0.62) { const pal = pick([['#2c5a44', '#a8a288'], ['#6e261c', '#a89c80'], ['#34485e', '#a09c8c'], ['#7a5a28', '#b0a482']]); clothAwning(c, 2.92, b - a + 0.1, between(0.95, 1.3), between(0.3, 0.48), C(pal[0]), C(pal[1])); }
-      else if (cover < 0.8) { const col = jit(pick(['#5c6e66', '#7a5240']), 0.2), aw = b - a, m = Math.round(aw / (D > 1 ? 0.045 : 0.12)); sheet(M.cloth, m, 1, (s, t) => [a + aw * s, 2.9 - 0.3 * (1 - t) + Math.sin(s * m * Math.PI * 0.5) * 0.02, 0.05 + 1.15 * (1 - t)], (s, t) => { const f = 0.7 + 0.2 * t + 0.15 * Math.sin(s * 31); return [col[0] * f, col[1] * f, col[2] * f]; }); if (WALKING) { tube(M.metal, [[a, 2.575, 1.17], [b, 2.575, 1.17]], 0.015, 6, C('#565a52')); for (const x of [a + 0.03, b - 0.03]) { tube(M.metal, [[x, 2.88, 0.03], [x, 2.575, 1.17]], 0.012, 5, C('#565a52')); stay(x, 2.18, 2.575, 1.17, C('#565a52')); } } else for (const s of [0.1, 0.5, 0.9]) tube(M.metal, [[a + aw * s, 2.9, 0.03], [a + aw * s, 2.57, 1.18], [a + aw * s, 2.2, 0.03]], 0.014, 4, C('#3a3a36')); }
+      else if (cover < 0.8) { const col = jit(pick(['#5c6e66', '#7a5240']), 0.2), aw = b - a, m = Math.round(aw / (D > 1 ? 0.045 : 0.12)); sheet(M.cloth, m, 1, (s, t) => [a + aw * s, 2.9 - 0.3 * (1 - t) + Math.sin(s * m * Math.PI * 0.5) * 0.02, 0.05 + 1.15 * (1 - t)], (s, t) => { const f = 0.7 + 0.2 * t + 0.15 * Math.sin(s * 31); return [col[0] * f, col[1] * f, col[2] * f]; }); if (WALKING) { tube(M.metal, [[a, 2.575, 1.17], [b, 2.575, 1.17]], 0.015, 6, C('#565a52')); for (const x of [a + 0.03, b - 0.03]) { tube(M.metal, [[x, 2.88, 0.03], [x, 2.575, 1.17]], 0.012, 5, C('#565a52')); stay(x, 2.3, 2.575, 1.17, C('#565a52')); } } else for (const s of [0.1, 0.5, 0.9]) tube(M.metal, [[a + aw * s, 2.9, 0.03], [a + aw * s, 2.57, 1.18], [a + aw * s, 2.2, 0.03]], 0.014, 4, C('#3a3a36')); }
       u += w;
     }
   }

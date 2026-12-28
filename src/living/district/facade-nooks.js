@@ -27,7 +27,6 @@ export function nookKit({ W, M, S, Q, life, crew, lightOf, roomShell, r, pick, b
     const u = (u0 + u1) / 2, w = u1 - u0, age = (a, y, d, p, m) => { const q = (0.5 + 0.5 * Math.min(1, (y - F) / 1.1)) * (0.88 + 0.16 * Math.sin(a * 23 + y * 5) + 0.1 * Math.sin(y * 31 + a * 7)) * (m > 0.5 ? 1.5 : 1); return [q, q, q * 0.95]; }, o = { ch: 0.012, back: true, sh: age };
     for (const x of [u0 + 0.035, u1 - 0.035]) { box(M.metal, x, (F + TOP) / 2, 0.03, 0.09, TOP - F, 0.14, col, o); box(M.stone, x, F + 0.09, 0.035, 0.12, 0.2, 0.18, st.trim, { ch: 0.012, back: true }); }
     box(M.metal, u, TOP + 0.04, 0.03, w + 0.02, 0.1, 0.16, col, o); box(M.wall.render, u, TOP + 0.19, 0.0, w, 0.22, 0.1, mul(st.tint, 0.8), { metres: true }); box(M.stone, u, F - 0.01, 0.12, w + 0.04, 0.09, 0.34, st.trim, { ch: 0.02 });
-    box(R, u, F + 0.037, 0.13, w * 0.5, 0.004, 0.2, [0.2, 0.18, 0.14], {}); // where everybody steps
   }
   const lampOver = (u, y, d, shade, top) => { tube(R, [[u, top, d], [u, y + 0.12, d]], 0.006, 3, [0.01, 0.01, 0.01]); lathe(M.lamp, u, y - 0.02, d, [[0.001, -0.05], [0.026, -0.042], [0.04, -0.016], [0.034, 0.016], [0.02, 0.05]], 9, [1.5, 1.15, 0.66]); lathe(R, u, y, d, [[0.17, -0.012], [0.175, 0.0], [0.15, 0.045], [0.1, 0.085], [0.05, 0.11], [0.03, 0.14], [0.02, 0.18]], 16, shade); S.card([u, y - 0.04, d + 0.03], [0.4, 0, 0], [0, 0.4, 0], [0.3, 0.19, 0.08]); };
   const paper = (u, y, d, w, h, uv, sh, k = 0.95, rz = 0) => { const c = Math.cos(rz), s = Math.sin(rz), P = (a, b) => [u + a * c - b * s, y + a * s + b * c, d]; quad(R, P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), [k, k, k * 0.95], { sh, uv, div: [2, 2] }); };
@@ -46,6 +45,7 @@ export function nookKit({ W, M, S, Q, life, crew, lightOf, roomShell, r, pick, b
       lathe(R, u1 - 0.24, 0.645, -0.6, [[0.04, 0], [0.043, 0.1], [0.038, 0.1], [0.001, 0.02]], 10, [0.3, 0.33, 0.3], sh); for (let k = 0; k < 5; k++) tube(R, [[u1 - 0.24, 0.66, -0.6], [u1 - 0.24 + (k - 2) * 0.02, 0.8 + (k % 3) * 0.02, -0.6 + (k % 2) * 0.02]], 0.005, 4, k % 2 ? [0.42, 0.25, 0.12] : [0.4, 0.4, 0.38], sh);
       for (let k = 0; k < 7; k++) { const x = u0 + 0.22 + k * 0.12, c = k % 3 ? [0.3, 0.17, 0.08] : [0.05, 0.045, 0.04], y = 2.12 - (k % 2) * 0.05; tube(R, [[x, 2.32, -0.5], [x, y, -0.5]], 0.002, 3, [0.5, 0.45, 0.35], sh); loft(R, [[x, y - 0.26, -0.5, 0.025, 0.006], [x, y - 0.2, -0.5, 0.037, 0.007], [x, y - 0.11, -0.5, 0.026, 0.007], [x, y - 0.03, -0.5, 0.036, 0.007], [x, y, -0.5, 0.018, 0.005]], 9, c, sh); } tube(R, [[u0, 2.33, -0.5], [u1, 2.33, -0.5]], 0.009, 5, WOOD, sh); // soles on a rail
       for (let k = 0; k < 14; k++) { const x = between(u0 + 0.2, u1 - 0.1), d = between(-0.95, -0.12); box(R, x, F + 0.007, d, between(0.02, 0.06), 0.006, between(0.015, 0.04), k % 2 ? [0.24, 0.13, 0.06] : [0.05, 0.04, 0.035], { sh, ry: r() * 3, back: true }); } // parings
+      life.framed(1, u1 - 0.004, -0.5, 1.7, 0.27, 0.36, [1012 + 3 * 170, 1612, 160, 213], sh); life.framed(1, u1 - 0.004, -1.1, 1.78, 0.3, 0.24, [1012 + 3 * 256, 1834, 250, 204], sh, [0.04, 0.03, 0.02]);
       crew.one(f, 'sit', u + 0.02, -0.98, 0.12, 'elder', { hip: 0.5, lean: 0.24, F, sh, coat: 0x7c8a86 }); lampOver(u + 0.08, 1.92, -0.62, [0.03, 0.12, 0.07], TOP);
     },
     writer(u0, u1, d1, sh, f) {
@@ -59,6 +59,7 @@ export function nookKit({ W, M, S, Q, life, crew, lightOf, roomShell, r, pick, b
       paper(u0 + 0.36, 0.6, -0.326, 0.2, 0.27, Q.g('bill', 3), sh, 1.1); paper(u + 0.24, 0.62, -0.326, 0.36, 0.18, Q.g('bill', 4), sh, 1.1); // what he can do for you
       for (const [x, k] of [[u0 + 0.2, 0], [u1 - 0.2, 1]]) { tube(R, [[x - 0.09, 2.36, -0.24], [x + 0.09, 2.36, -0.24]], 0.009, 6, WOOD, sh); paper(x, 2.05, -0.24, 0.15, 0.6, Q.g('scroll', k), sh, 1.15); tube(R, [[x - 0.09, 1.74, -0.235], [x + 0.09, 1.74, -0.235]], 0.011, 6, WOOD, sh); }
       lathe(R, u - 0.02, F, 0.0, [[0.14, 0], [0.13, 0.02], [0.03, 0.05], [0.03, 0.38], [0.15, 0.4], [0.155, 0.43], [0.001, 0.44]], 12, [0.3, 0.06, 0.03], sh);
+      life.framed(1, u1 - 0.004, -0.55, 1.62, 0.27, 0.36, [1012 + 4 * 170, 1612, 160, 213], sh, [0.16, 0.1, 0.03]);
       crew.one(f, 'hands', u + 0.03, -1.12, 0.1, 'elder', { top: 0.99, F, sh, coat: 0x3f4a5c }); lampOver(u + 0.12, 1.72, -0.6, [0.03, 0.14, 0.08], TOP);
     },
     herbs(u0, u1, d1, sh, f) {
@@ -105,7 +106,7 @@ export function nookKit({ W, M, S, Q, life, crew, lightOf, roomShell, r, pick, b
     const sh = (a, y, d, p, m, e) => { const l = sh0(a, y, d, p, m, e), q = (0.7 + 0.3 * Math.min(1, (y - F) / 0.6)) * (0.93 + 0.07 * Math.sin(a * 6.1 + y * 3.7 + d * 5.3)), top = Math.max(l[0], 1e-6), k = q * (top > 0.9 ? (0.9 + (top - 0.9) * 0.35) / top : 1); return [l[0] * k, l[1] * k, l[2] * k]; };
     roomShell(u0, u1, F, TOP, 0, d1, C(wall), C('#5a4c3e'), C('#a49c88'), sh, 7); life.grime(u0, u1, F, TOP, d1);
     for (let i = 0; i < 2; i++) { const a = -i, b = -i - 1; quad(R, [u0, F + 0.003, a], [u1, F + 0.003, a], [u1, F + 0.003, b], [u0, F + 0.003, b], [0.7, 0.7, 0.7], { sh, uv: Q.g('floorTile', kind === 'herbs' ? 1 : 0), div: [3, 3] }); }
-    if (kind !== 'stairs') leaf(u0 + 0.03, -1, sh, mul(door, 1.5));
+    if (kind !== 'stairs') leaf(u0 + 0.03, -1, sh, mul(door, 1.05));
     frame(u0, u1, C(fr), st); KIND[kind](u0 + 0.075, u1 - 0.075, d1, sh, f);
   };
 }

@@ -66,7 +66,7 @@ function drawLit(BOARDS, rngOf) {
       });
     });
     HANG.forEach(([text, col, mid, rim], i) => cell(LIT.blade(i), 160, 640, (w, h) => {
-      const english = () => (ENGLISH[i] ?? '').split('|').forEach((s, k, a) => { c.save(); c.font = '700 25px Georgia,serif'; c.fillStyle = mid ? '#ffeeda' : col; if (mid) { c.shadowColor = col; c.shadowBlur = 7; } c.fillText(s, w / 2, 582 + (k - (a.length - 1) / 2) * 27, w - 34); c.restore(); });
+      const english = () => (ENGLISH[i] ?? '').split('|').forEach((s, k, a) => { c.save(); c.font = '700 25px Georgia,serif'; c.fillStyle = mid ? '#ffeeda' : col; if (mid) { c.shadowColor = col; c.shadowBlur = 7; } c.fillText(s, w / 2, 582 + (k - (a.length - 1) / 2) * 27, w - (BULBS.has(i) ? 48 : 34)); c.restore(); });
       const step = hangStep(i) / text.length, px = Math.min(w * 0.76, step * 0.86);
       if (mid) { // sheet metal under the tubes: strongest round the letters, dark at the rim and between the tins
         c.fillStyle = rim; c.fillRect(0, 0, w, h);
@@ -151,7 +151,7 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     const f = d + t / 2 + 0.004, a = w / 2 - 0.035, b = h / 2 - 0.035, P = [[u - a, y - b, f], [u + a, y - b, f], [u + a, y + b, f], [u - a, y + b, f]];
     box(M.metal, u, y, d, w, h, t, lit ? C('#454a48') : C('#2a2a28'), { ch: 0.02, back: true });
     if (lit) {
-      const [kind] = STYLE[q], c = throws(q), k = 0.9 + 0.25 * hash(u, 1), v = kind === 'box' ? 1.7 * (0.92 + 0.12 * (k - 0.9) * 4) : kind === 'red' ? 1.75 * k : 1.7 * k; quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
+      const [kind] = STYLE[q], c = throws(q), k = 0.9 + 0.25 * hash(u, 1), v = kind === 'box' ? 2.15 * (0.95 + 0.4 * (k - 0.9)) : kind === 'red' ? 1.75 * k : 1.7 * k; quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
       halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.17, scale(c, kind === 'box' ? 0.12 : 0.24)); halo([u, y, f - 0.03], [1, 0, 0], [0, 1, 0], w, h, 0.62, scale(c, kind === 'box' ? 0.022 : 0.035)); card([u, y + 0.35, 0.035], [w * 0.62, 0, 0], [0, 1.2, 0], scale(c, kind === 'box' ? 0.03 : 0.036)); // close about the sign, faint further out, a little on the wall over it
       lamp(u, y, f + 0.05, [0, 1], [w * 0.36, 0], scale(c, w * h * (kind === 'box' ? 1.5 : 3)), 0.32);
     } else {
