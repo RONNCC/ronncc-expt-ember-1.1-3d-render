@@ -24,6 +24,7 @@ import { balconyLife } from './facade-lived.js';
 import { litSigns, HANG, hangStep, BULBS } from './facade-signs.js';
 import { roomLife } from './facade-rooms.js';
 import { NOOKS, nookKit } from './facade-nooks.js';
+import { lampTone, boxShade } from './room-light.js';
 
 import { garment as sewn } from './washing-walk.js';
 function rngOf(seed) {
@@ -209,12 +210,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       const f = pw * Math.max(0.12, (x * a + v * m + w * e) / l) / (q + 0.35);
       o[0] += c[0] * f; o[1] += c[1] * f; o[2] += c[2] * f;
     }
+    if (signs) return lampTone(o, 1, { full: 0.3, low: 0.55, lid: 0.7 }).map((v) => v * 1.35); // on foot: amber in the light, brown-teal out of it
     return [o[0] * 1.35, o[1] * 1.35, o[2] * 1.35];
   };
   const WARM = [1, 0.62, 0.28], TUBE = [0.78, 1, 0.92], DAYL = [1, 0.95, 0.82], TV = [0.3, 0.5, 1], RED = [1, 0.12, 0.05];
 
   // The inside of a box, seen from the street: floor, ceiling, back and two side walls with the light on them.
-  function roomShell(u0, u1, y0, y1, d0, d1, wall, floor, ceil, sh, n = 3) {
+  function roomShell(u0, u1, y0, y1, d0, d1, wall, floor, ceil, sh0, n = 3) {
+    const dim = signs && boxShade(u0, u1, y0, y1, d1), sh = signs ? (u, y, d, a, m, e) => { const k = dim(u, y, d, a, m, e); return sh0(u, y, d, a, m, e).map((v) => v * k); } : sh0;
     const o = { sh, ao: true, div: [n, n] };
     quad(M.room, [u0, y0, d1], [u1, y0, d1], [u1, y1, d1], [u0, y1, d1], wall, o);
     quad(M.room, [u0, y0, d0], [u0, y0, d1], [u0, y1, d1], [u0, y1, d0], wall, o);

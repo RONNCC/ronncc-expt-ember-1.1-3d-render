@@ -41,7 +41,8 @@ export function liveIn(K, S, R) {
   for (let k = 0; k < 14; k++) { const x = 0.45 + k * 0.17; if (Math.abs(x - 1.6) < 0.08) continue; K.rod(BRASS, [x, 1.33, B - 0.28], [x, 1.3, B - 0.28], 0.004, { seg: 4 }); K.cyl([CHINA, 0x9ab0a4][k % 3 ? 0 : 1], x, 1.262, B - 0.28, 0.034, 0.026, 0.055, { ...G, seg: 10, open: true, rz: 0.35 }); }
   K.box(0x2c2018, 2.2, 1.66, B - 0.09, 3.84, 0.7, 0.012, { coat: 11 }); // boarded back of the shelves
   // globes: brass collars and a dark ring where the glass meets them; smoke stains above
-  for (const [x, zz] of GLOBES) K.ring(0x8a6a30, x, GLOBE_Y + 0.115, zz, 0.056, 0.008, { rx: Math.PI / 2, seg: 14 });
+  for (const [x, zz] of GLOBES) { K.ring(0x8a6a30, x, GLOBE_Y + 0.115, zz, 0.056, 0.008, { rx: Math.PI / 2, seg: 14 }); K.steam(x, GLOBE_Y - 0.16, zz, 3, 0.62, 0.22, 0.05); } // smoke hanging in the light
+  for (const [x, zz] of [[1.8, 5.5], [2.7, 5.5], [6.0, 5.9]]) K.steam(x, 1.75, zz, 3, 0.7, 0.8, 0.035); // and steam under the tubes
   // straw broom and pail in the corner behind the cold cabinet's side, a crate of empties by the counter end
   K.at(4.52, F, 6.12, 0, () => { K.cyl(0x7f8a8c, 0, 0.14, 0, 0.14, 0.1, 0.28, { ...G, seg: 14, open: true }); K.ring(STEEL, 0, 0.28, 0, 0.14, 0.006, { rx: Math.PI / 2, seg: 14 }); K.rod(0x8a6a40, [0.02, 0.05, 0.06], [0.06, 1.35, 0.15], 0.013); K.cloth(0xa8a08a, (u, v) => [-0.1 + u * 0.18, 0.29 - v * 0.16 + 0.02 * Math.sin(u * 8), -0.142], 4, 3); });
 }
