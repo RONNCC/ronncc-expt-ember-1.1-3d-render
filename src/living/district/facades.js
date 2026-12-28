@@ -324,12 +324,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function tubeRoom(L, R, B, T, z, dep, glow, k, { rows = 1, bare = false } = {}) {
     const top = T + 0.2, d1 = z - dep, w = R - L, wall = C(pick(ROOM_PALE)), g = (...f) => f.map((e) => wall.map((v, i) => v * glow[i] * k * e)), Q4 = (a, b, c, d, cols) => quad(M.room, a, b, c, d, null, { cols });
     const n = Math.max(1, Math.round(w / 2.1)), half = Math.min(0.62, w * 0.36), m = (B + top) / 2 + 0.1;
-    Q4([L, top, d1], [R, top, d1], [R, top, z], [L, top, z], g(0.72, 0.72, 0.95, 0.95));
-    Q4([L, B, d1], [R, B, d1], [R, m, d1], [L, m, d1], g(0.4, 0.4, 0.95, 0.95)); Q4([L, m, d1], [R, m, d1], [R, top, d1], [L, top, d1], g(0.95, 0.95, 0.8, 0.8));
-    Q4([L, B, z], [L, B, d1], [L, top, d1], [L, top, z], g(0.26, 0.36, 0.72, 0.6)); Q4([R, B, d1], [R, B, z], [R, top, z], [R, top, d1], g(0.36, 0.26, 0.6, 0.72));
-    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const x = L + w * (i + 0.5) / n, d = z - dep * (rows > 1 ? 0.22 + 0.5 * j : 0.42); box(M.room, x, top - 0.02, d, half * 2 + 0.08, 0.04, 0.13, g(0.5)[0]); box(M.lamp, x, top - 0.065, d, half * 2, 0.05, 0.05, [0.95, 1.2, 1.18]); }
+    Q4([L, top, d1], [R, top, d1], [R, top, z], [L, top, z], g(0.34, 0.34, 0.6, 0.6));
+    Q4([L, B, d1], [R, B, d1], [R, m, d1], [L, m, d1], g(0.2, 0.26, 0.82, 0.7)); Q4([L, m, d1], [R, m, d1], [R, top, d1], [L, top, d1], g(0.7, 0.82, 0.62, 0.54));
+    Q4([L, B, z], [L, B, d1], [L, top, d1], [L, top, z], g(0.12, 0.18, 0.5, 0.42)); Q4([R, B, d1], [R, B, z], [R, top, z], [R, top, d1], g(0.24, 0.16, 0.5, 0.6));
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const x = L + w * (i + 0.5) / n, d = z - dep * (rows > 1 ? 0.2 + 0.52 * j : 0.4), y = T - (rows > 1 ? 0.2 : 0.14), l = half * 2; // hung low enough to be seen from the pavement, each with its glow on what is behind it
+      box(M.room, x, y + 0.055, d, l + 0.1, 0.035, 0.16, g(0.9)[0], { back: true }); box(M.lamp, x, y, d, l, 0.055, 0.055, [2.1, 2.5, 2.45]); if (D > 1) for (const e of [-0.8, 0.8]) box(M.room, x + e * half, (y + top) / 2, d, 0.012, top - y, 0.012, [0.03, 0.035, 0.035], { only: 'f' });
+      const v = T - 0.2, s = l * 0.62, hot = g(1.5)[0], off = g(0.72)[0]; if (!j) { Q4([x - s, v - 0.34, d1 + 0.004], [x, v - 0.34, d1 + 0.004], [x, v, d1 + 0.004], [x - s, v, d1 + 0.004], [off, off, hot, off]); Q4([x, v - 0.34, d1 + 0.004], [x + s, v - 0.34, d1 + 0.004], [x + s, v, d1 + 0.004], [x, v, d1 + 0.004], [off, off, off, hot]); } }
     if (bare) return;
-    { const x = L + w * between(0.2, 0.8), hh = Math.min(top - B - 0.35, between(0.7, 1.3)), a = between(0.5, 0.9), c = jit(pick(['#7c8a86', '#8a7a62', '#5f7072', '#9aa09a']), 0.15).map((v, i) => v * glow[i] * k * 0.6); box(M.room, x, B + hh / 2, d1 + 0.2, Math.min(a, w * 0.6), hh, 0.36, c); // cupboard, and what is stacked on it
+    for (let q = 0, N = Math.max(1, Math.round(w / 1.5)); q < N; q++) { if (N > 1 && r() < 0.2) continue; const x = L + w * (q + between(0.25, 0.75)) / N, hh = Math.min(top - B - 0.35, between(0.7, 1.3)), a = between(0.5, 0.9), c = jit(pick(['#7c8a86', '#8a7a62', '#5f7072', '#9aa09a']), 0.15).map((v, i) => v * glow[i] * k * 0.6); box(M.room, x, B + hh / 2, d1 + 0.2, Math.min(a, w * 0.6), hh, 0.36, c); if (D > 1) for (const e of [0.34, 0.67]) box(M.room, x, B + hh * e, d1 + 0.385, Math.min(a, w * 0.6), 0.02, 0.01, c.map((v) => v * 0.4), { only: 'f' }); // cupboard, and what is stacked on it
       for (let i = 0; i < (D > 1 ? 3 : 1); i++) box(M.room, x - 0.2 + i * 0.2, B + hh + 0.09, d1 + 0.2, 0.17, 0.18, 0.25, jit(pick(CLOTHS), 0.2).map((v, q) => v * glow[q] * k)); }
     if (r() < 0.55) { const x = L + w * between(0.15, 0.85), y = Math.min(T - 0.2, B + between(0.7, 1.1)), c = pick([[0.5, 0.1, 0.06], [0.6, 0.55, 0.4], [0.1, 0.22, 0.24]]).map((v) => v * k); quad(M.room, [x - 0.17, y - 0.24, d1 + 0.012], [x + 0.17, y - 0.24, d1 + 0.012], [x + 0.17, y + 0.24, d1 + 0.012], [x - 0.17, y + 0.24, d1 + 0.012], c); }
   }
@@ -345,7 +347,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       const a = L + rw * i + 0.05, b = a + rw - 0.1, on = i === 0 || r() < 0.82, k = between(0.55, 0.85), n = Math.max(2, Math.round(rw / 1.05)), pw = (b - a) / n; box(M.stone, a - 0.05, (B + T) / 2, z + 0.03, 0.16, T - B, 0.1, dk);
       if (!on) { const s = [0.034, 0.054, 0.066], q = [0.016, 0.023, 0.028]; for (let j = 0; j < n; j++) { const v = between(0.7, 1.35); quad(M.room, [a + pw * j, B, z - 0.03], [a + pw * (j + 1), B, z - 0.03], [a + pw * (j + 1), T, z - 0.03], [a + pw * j, T, z - 0.03], null, { cols: [q, q, s, s].map((c) => c.map((x) => x * v)) }); } }
       else {
-        tubeRoom(a, b, B, T, z - 0.03, 2.7, glow, k, { rows: 2, bare: use === 'dance' }); const pale = jit(pick(PALE), 0.1).map((v, q) => v * glow[q] * k);
+        tubeRoom(a, b, B, T, z - 0.03, 2.7, glow, k, { rows: 2, bare: use === 'dance' }); if (use === 'dance') box(M.room, (a + b) / 2, B + 0.75, z - 2.62, (b - a) * 0.96, 0.05, 0.08, [0.1, 0.07, 0.04]); const pale = jit(pick(PALE), 0.1).map((v, q) => v * glow[q] * k);
         if (use === 'office') for (let j = 0; j < n; j++) { const v = r(); if (v < 0.34) blind(a + pw * j + 0.03, a + pw * (j + 1) - 0.03, T - (T - B) * (v < 0.08 ? 1 : between(0.2, 0.6)), T, z - 0.05, pale); }
         if (use === 'clinic') curtain(a, b, B, B + (T - B) * 0.42, z - 0.06, pale, null, 0.75);
         if (use === 'dance') for (let j = 0; j <= n; j += 2) curtain(Math.max(a, a + pw * j - 0.3), Math.min(b, a + pw * j + 0.3), B, T, z - 0.06, pale, null, 0.8);
@@ -498,7 +500,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   function services(u, h, st, sh, foot) { // the run of pipes in the slot between two flats
     const main = jit(pick(['#5c5046', '#7c7a70', '#46504c']), 0.2); pipe(u, foot, h - 0.3, 0.062, 0.12, main, sh); if (foot > 1) tube(M.metal, [[u, foot + 0.06, 0.12], [u + 0.08, foot - 0.03, 0.12], [u + 0.5, foot - 0.08, 0.12]], 0.062, D > 1 ? 7 : 5, main);
-    pipe(u + 0.19, 3.9, h - 1, 0.035, 0.08, jit('#8a867a', 0.2), sh);
+    pipe(u + 0.19, WALKING ? Math.max(3.9, foot) : 3.9, h - 1, 0.035, 0.08, jit('#8a867a', 0.2), sh);
     if (D > 1) { pipe(u - 0.16, foot, h - 2, 0.026, 0.07, jit('#a29a84', 0.2), sh); pipe(u - 0.24, foot, h * 0.7, 0.018, 0.06, C('#7a4a30'), sh); }
     for (let y = 3.9 + 0.55; y < h - 1.5; y += sh) if (r() < 0.75) { const s = r() < 0.5 ? -1 : 1; tube(M.metal, [[u + s * between(0.5, 1), y + 0.32, 0.06], [u + s * 0.22, y + 0.2, 0.09], [u, y, 0.12]], 0.034, 6, main); streak(u, y, 0.6, 1.6); }
     if (D > 1) for (let k = 0; k < 3; k++) { const y = foot + 1 + k * 0.42; box(M.metal, u + 0.42, y, 0.08, 0.26, 0.34, 0.14, jit('#8c8f88', 0.2), { ch: 0.012 }); box(M.metal, u + 0.42, y + 0.05, 0.155, 0.12, 0.09, 0.01, C('#1c2424')); }

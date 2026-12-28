@@ -27,9 +27,10 @@ export const FAR_HEAD = `
     if (W.w < 1.5) {
       float seed = floor(W.z), lit = fract(W.z); vec2 uv = W.xy / vec2(2.9, 3.05), fw = max(fwidth(uv), vec2(1e-4));
       float l = max(0.0, log2(max(fw.x, fw.y) * 1.7)), k = floor(l), s = exp2(k), soft = clamp(max(fw.x, fw.y) / s * 0.7, 0.02, 0.3);
-      vec3 rooms = mix(farPanes(uv / s, seed, lit, vec2(0.2, 0.26), soft), farPanes(uv / (s * 2.0), seed, lit, vec2(0.2, 0.26), soft), l - k);
+      vec3 rooms = (1.0 - (1.0 - smoothstep(0.0, 1.0, l)) * step(abs(fract(uv.x) - 0.5), 0.03)) * mix(farPanes(uv / s, seed, lit, vec2(0.2, 0.26), soft), farPanes(uv / (s * 2.0), seed, lit, vec2(0.2, 0.26), soft), l - k);
       float shop = exp(-max(W.y, 0.0) / 3.2), lamp = exp(-max(W.y, 0.0) / 7.0);
       c *= 0.55 + 0.45 * fn(W.xy * vec2(0.5, 0.12) + seed); c *= 0.75 + 0.25 * step(0.1, fract(W.y / 3.05));
+      { vec2 f = fract(uv), e = smoothstep(vec2(0.17, 0.23), vec2(0.2, 0.26), f) * (1.0 - smoothstep(vec2(0.8, 0.74), vec2(0.83, 0.77), f)); c = mix(c, vec3(0.006, 0.009, 0.011), 0.85 * e.x * e.y * (1.0 - smoothstep(0.3, 1.8, l)) * step(3.0, W.y)); } // the dark panes, near enough to tell
       c += C * vec3(1.9, 1.25, 0.7) * lamp + rooms * 0.55 * step(3.0, W.y);
       c += farRoom(floor(vec2(W.x / 5.0, 1.0)), seed) * step(0.35, fh(vec2(floor(W.x / 5.0), seed))) * shop * 0.15;
     } else if (W.w < 2.5) { float w = fn(P.xz * 0.22); c *= 0.6 + 0.6 * fn(P.xz * 0.9); c = mix(c, vec3(0.03, 0.043, 0.055), 0.5 * smoothstep(0.55, 0.75, w)); // wet decks
@@ -38,8 +39,8 @@ export const FAR_HEAD = `
     // haze: thin over the roofs, thick low down, and a faint warmth where the street lamps are
     float low = exp(-max(P.y, 0.0) / 45.0), tau = pow(D / 560.0, 1.25) * (0.55 + 0.75 * low);
     vec3 air = mix(vec3(0.044, 0.060, 0.072), vec3(0.054, 0.068, 0.078), low) + vec3(0.012, 0.006, 0.001) * low;
-    float wet = pow(D / 70.0, 1.5) * exp(-max(P.y, 0.0) / 9.0) * (1.0 - smoothstep(4.0, 10.0, E.y)) * smoothstep(0.0, 20.0, P.z); // the rain in the streets, for eyes down there (mist.js)
-    return mix(mix(c, air, 1.0 - exp(-tau)), vec3(0.063, 0.083, 0.102), 1.0 - exp(-wet)); }`;
+    float wet = pow(D / 95.0, 1.5) * exp(-max(P.y, 0.0) / 9.0) * (1.0 - smoothstep(4.0, 10.0, E.y)) * smoothstep(0.0, 20.0, P.z); // the rain in the streets, for eyes down there (mist.js)
+    return mix(mix(c, air, 1.0 - exp(-tau)), vec3(0.040, 0.054, 0.063), 1.0 - exp(-wet)); }`;
 
 export function buildFarWalk(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'district.far'; const rng = rng32(seed + 31);
