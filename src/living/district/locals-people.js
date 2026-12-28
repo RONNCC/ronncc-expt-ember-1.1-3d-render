@@ -7,7 +7,7 @@
 // Figures differ in build: the group is scaled so heights match, hips, ankles and hands go to the same points, the back leans until
 // the mouth is where locals.js thinks it is (bowls and cigarettes meet it), shoulders give and short arms grow a little to reach.
 import * as THREE from 'three';
-import { createPerson } from '../actors/people.js';
+import { createPerson, thumbIn } from '../actors/people.js';
 import { WALKING } from './walking.js';
 import { periodClothes } from './clothes-walk.js';
 
@@ -45,7 +45,7 @@ export function dress(q) { // look and colours from what locals.js already decid
 }
 
 // how far the fingers close (first joint, second joint, thumb) per act for open hands: [left, right]
-const REST = [0.36, 0.5, 0.24], PINCH = [0.72, 0.85, 0.5], CUP = [0.42, 0.5, 0.3], FIST = [1.25, 1.5, 0.75];
+const REST = WALKING ? [0.12, 0.28, 0.06] : [0.36, 0.5, 0.24], PINCH = [0.72, 0.85, 0.5], CUP = [0.42, 0.5, 0.3], FIST = [1.25, 1.5, 0.75];
 const CURL = { eat: [CUP, PINCH], draw: [[0.2, 0.3, 0.14], [0.95, 1.15, 0.6]], mend: [CUP, PINCH], play_board: [REST, [0.5, 0.6, 0.45]], smoke: [REST, [0.25, 0.5, 0.35]], serve: [CUP, CUP], choose: [CUP, CUP], phone: [PINCH, CUP], sit_read: [PINCH, PINCH],
   wave: [REST, [0.06, 0.1, 0.05]], taichi: [[0.12, 0.2, 0.1], [0.12, 0.2, 0.1]], lean: [CUP, CUP], sit: [CUP, CUP], cook: [FIST, FIST] };
 
@@ -98,6 +98,7 @@ export function createLocalPeople(pack, { max: size = 16 } = {}) {
   }
   function make(q) {
     const w = planned[q.i] ?? dress(q), p = createPerson(pack, { look: w.look, seed: q.r1, coat: w.coat, legs: w.legs, name: `local_${q.i}` });
+    p.wet(q.umbrella >= 0 ? 0.25 : w.look === 'raincoat' ? 0.7 : q.act === 'stroll' || q.act === 'carry' || q.act === 'push_cart' ? 0.5 : 0);
     const mk = q.warm ? q.warm.join() : ''; if (!materials.has(mk)) materials.set(mk, localMaterial(pack, q.warm));
     p.mesh.material = materials.get(mk); p.mesh.castShadow = p.mesh.receiveShadow = true;
     p.group.visible = false; group.add(p.group);
@@ -175,6 +176,7 @@ export function createLocalPeople(pack, { max: size = 16 } = {}) {
         S.rF.multiply(q2.setFromAxisAngle(b, a * 0.6));
         const c = grip ? FIST : curls[s];
         S.rA.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[0])); S.rB.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[0] + c[1])); S.rT.copy(S.rH).multiply(q2.setFromAxisAngle(S.ax, c[2]));
+        if (WALKING && c === REST) thumbIn(S.rT, S.h, 0.62);
       },
       end(x, y, z, yawC, yawS, h) {
         p.hips.copy(hips).sub(rest.hips); p.flush();

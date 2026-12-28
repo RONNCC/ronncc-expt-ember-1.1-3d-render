@@ -53,10 +53,10 @@ export function buildCover(THREE, district) {
       }
     }
   });
-  const h = new Float32Array(NX * NZ), g = new Float32Array(NX * NZ), four = [0, 0, 0, 0];
+  const h = new Float32Array(NX * NZ), g = new Float32Array(NX * NZ);
   const third = (a, k) => {
-    four[0] = a[k]; four[1] = a[k + 1]; four[2] = a[k + nx]; four[3] = a[k + nx + 1];
-    return four.sort((p, q) => q - p)[2];
+    const p = a[k], q = a[k + 1], r = a[k + nx], s = a[k + nx + 1]; // the least but one of four
+    return Math.min(Math.max(Math.min(p, q), Math.min(r, s)), Math.max(p, q), Math.max(r, s));
   };
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const k = j * 2 * nx + i * 2, y = third(top, k);

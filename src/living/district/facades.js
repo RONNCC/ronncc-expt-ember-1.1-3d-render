@@ -14,6 +14,8 @@
 // (fk.*), in sandbox/living/look_buildings.py. The kit has its own random stream and never touches a shared one.
 import { textMat, CJK } from './crossing.js';
 import { meshWriter } from './facade-mesh.js';
+import { WALKING } from './walking.js';
+import { shopGoods } from './shop-goods.js';
 
 function rngOf(seed) {
   let a = seed >>> 0;
@@ -383,8 +385,11 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
 
   // ---------- shops ----------
   // Goods on a shelf: tins, jars, boxes, bottles packed from u0 to u1, standing on y, faces at depth d
+  // On foot shop-goods.js fills the board instead; the plain blocks still draw their chances, so the rest of the front stays the same.
+  let trading = 'grocer', filled = 0;
   function goods(u0, u1, y, d, hmax, pal, sh, o = {}) {
-    let x = u0; const rows = o.rows || 1;
+    let x = u0; const rows = o.rows || 1, mute = WALKING && D > 0, none = () => {}, box = mute ? none : W.box, quad = mute ? none : W.quad, lathe = mute ? none : W.lathe;
+    if (mute) shopGoods(W, M.room, (seed ^ Math.round((W.getFrame().x + u0) * 97) * 7919 ^ Math.round((W.getFrame().z + y) * 89) * 104729 ^ ++filled) >>> 0)(u0, u1, y, d, hmax, trading, sh);
     while (x < u1 - 0.05) {
       const w = between(0.06, 0.15), h = hmax * between(0.45, 0.95), c = jit(pick(pal), 0.25), kind = r(), rep = 1 + Math.floor(r() * 4);
       for (let k = 0; k < rep && x + w < u1; k++) {
@@ -396,6 +401,11 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       x += r() * 0.03;
     }
   }
+  const sideGoods = (x, y, e, h, trade, sh, s, k) => { // the same goods on the side walls, facing the middle of the shop
+    if ((Math.round(e * 53 + k * 7) & 7) === 3) return; const F0 = W.getFrame();
+    const at = ([u, v, d]) => [x - s * d, v, e + s * u];
+    shopGoods({ C, quad: (m, p0, p1, p2, p3, c, o) => W.quad(m, at(p0), at(p1), at(p2), at(p3), c, { sh: o.sh }) }, M.room, (seed ^ Math.round((F0.x + x) * 97) * 7919 ^ Math.round((F0.z + e) * 89) * 104729 ^ k * 977) >>> 0)(-0.075, 0.075, y, 0, Math.min(0.4, h + 0.12), trade, sh);
+  };
   const shelfWall = (u0, u1, d, sh, pal, wood, n = 5, y0 = 0.45, step = 0.42) => { for (let k = 0; k < n; k++) { box(M.room, (u0 + u1) / 2, y0 + k * step, d, u1 - u0, 0.03, 0.26, wood, { sh }); goods(u0, u1, y0 + k * step + 0.015, d + 0.03, step - 0.06, pal, sh); } for (let x = u0; x <= u1 + 0.01; x += (u1 - u0) / Math.max(1, Math.round((u1 - u0) / 1.1))) box(M.room, x, y0 + ((n - 1) * step) / 2, d, 0.04, n * step, 0.27, wood, { sh }); };
   const pend = (u, y, d, col, top) => { tube(M.room, [[u, top, d], [u, y + 0.12, d]], 0.008, 3, [0.01, 0.01, 0.01]); lathe(M.lamp, u, y - 0.03, d, [[0.001, -0.052], [0.026, -0.044], [0.042, -0.018], [0.036, 0.015], [0.02, 0.05]], 9, [1, 0.8, 0.5]); lathe(M.room, u, y, d, [[0.195, -0.012], [0.2, 0.0], [0.17, 0.05], [0.11, 0.095], [0.05, 0.125], [0.03, 0.15], [0.02, 0.19]], 16, col); }; // lamp under an enamel shade
   function fruitCrate(u, y, d, w, t, tilt, sh, kindC) { // sloping crate heaped with round goods
@@ -416,7 +426,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function poster(u, y, d, w, rz = 0, i = Math.floor(r() * 12)) { const h = w * 1.375, c = Math.cos(rz), s = Math.sin(rz), P = (a, b) => [u + a * c - b * s, y + a * s + b * c, d]; quad(M.paint, P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), C('#fff'), { uv: uvOf(RECT.poster(i)) }); }
 
   function shop(u0, u1, top, board, st, near) {
-    const u = (u0 + u1) / 2, w = u1 - u0, F = 0.16, trade = board < 0 ? 'shut' : BOARDS[board][4], dep = Math.min(near, D > 1 ? 3.2 : 2), d1 = -dep, H = top - 0.02, detail = D;
+    const u = (u0 + u1) / 2, w = u1 - u0, F = 0.16, trade = board < 0 ? 'shut' : BOARDS[board][4], dep = Math.min(near, D > 1 ? 3.2 : 2), d1 = -dep, H = top - 0.02, detail = D; trading = trade;
     const cool = trade === 'pharmacy' || trade === 'hardware' || (trade === 'paper' && r() < 0.5), lampC = cool ? TUBE : trade === 'food' ? DAYL : WARM;
     if (trade === 'shut') { quad(M.stone, [u0, F, -0.3], [u1, F, -0.3], [u1, F, 0.02], [u0, F, 0.02], st.trim); shutter(u, w, F, H, -0.12, true); return; }
     if (D < 1) { quad(M.room, [u0, F, 0.01], [u1, F, 0.01], [u1, H, 0.01], [u0, H, 0.01], null, { cols: [[0.06, 0.04, 0.02], [0.06, 0.04, 0.02], lampC.map((v) => v * 0.3), lampC.map((v) => v * 0.3)] }); return; }
@@ -443,7 +453,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       for (let k = 0; k < 3; k++) { const x = u + w * 0.3, dd = -0.9 - k * 0.8; if (dd < d1 + 0.4) break; box(M.room, x, 0.86, dd, 0.6, 0.04, 0.55, C('#d8d4c4'), { sh, back: true }); tube(M.room, [[x, F, dd], [x, 0.85, dd]], 0.03, 5, C('#8a8e8c'), sh); for (const s of [-1, 1]) lathe(M.room, x + s * 0.42, F, dd, [[0.12, 0], [0.04, 0.08], [0.04, 0.4], [0.15, 0.43], [0.14, 0.48], [0.001, 0.49]], 8, C('#a02a1c'), sh); }
     } else shelfWall(u0 + 0.12, u1 - 0.12, back, sh, pal, wood, 5, 0.5, 0.44);
     // side shelves, counter, someone minding it
-    if (D > 1 && trade !== 'food') for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = s < 0 ? u0 + 0.12 : u1 - 0.12; box(M.room, x, 0.6 + k * 0.48, side, 0.24, 0.03, dep * 0.7, wood, { sh }); for (let e = side - dep * 0.33; e < side + dep * 0.33; e += between(0.1, 0.2)) box(M.room, x, 0.62 + k * 0.48 + 0.15, e, 0.17, between(0.14, 0.3), 0.09, jit(pick(pal), 0.25), { sh, back: true, nb: true }); }
+    if (D > 1 && trade !== 'food') for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = s < 0 ? u0 + 0.12 : u1 - 0.12; box(M.room, x, 0.6 + k * 0.48, side, 0.24, 0.03, dep * 0.7, wood, { sh }); for (let e = side - dep * 0.33; e < side + dep * 0.33; e += between(0.1, 0.2)) { const hh = between(0.14, 0.3), cc = jit(pick(pal), 0.25); if (WALKING) sideGoods(x, 0.615 + k * 0.48, e, hh, trade, sh, s, k); else box(M.room, x, 0.62 + k * 0.48 + 0.15, e, 0.17, hh, 0.09, cc, { sh, back: true, nb: true }); } }
     if (trade !== 'food') { const cu = u + w * 0.16, cd = -dep * 0.52, cw = w * 0.5; box(M.room, cu, 0.6, cd, cw, 0.88, 0.45, wood, { sh, ch: 0.01 }); box(M.room, cu, 1.06, cd, cw + 0.08, 0.04, 0.52, wood.map((v) => v * 1.5), { sh }); goods(cu - cw * 0.45, cu + cw * 0.1, 1.08, cd + 0.12, 0.2, pal, sh);
       if (r() < 0.75) { const pu = cu + cw * 0.28, pd = cd - 0.5, co = jit(pick(['#e0dccc', '#4a5a6a', '#6a3a34', '#3a4a40']), 0.2), hair = C(pick(['#16120f', '#8a8680'])); lathe(M.room, pu, F, pd, [[0.2, 0.7], [0.23, 1.05], [0.225, 1.28], [0.1, 1.38], [0.055, 1.41]], 10, co, sh); lathe(M.room, pu, F + 1.52, pd, [[0.03, -0.13], [0.075, -0.09], [0.092, -0.01], [0.093, 0.04, hair], [0.075, 0.1, hair], [0.001, 0.13, hair]], 10, C('#d09a78'), sh); for (const s of [-1, 1]) tube(M.room, [[pu + s * 0.2, F + 1.27, pd], [pu + s * 0.27, F + 1.02, pd + 0.06], [pu + s * 0.12, F + 0.95, pd + 0.26]], 0.045, 6, co, sh); } }
     // the front: glazed, or open with the stock out on the pavement
@@ -453,7 +463,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       box(M.metal, u, H - 0.13, -0.02, w, 0.26, 0.24, jit('#6f7a78', 0.2), { ch: 0.03 }); // rolled-up shutter box
       const pals = trade === 'grocer' ? ['#e07a1c', '#b8281c', '#c8c23c', '#4a8a34', '#d8a028', '#7a2c4a'] : trade === 'herbs' ? ['#8a5a30', '#c8a060', '#6a3a22', '#d8c49a'] : null;
       if (pals) { let x = u0 + 0.32; const end = u - 0.2; for (const [a, b] of [[x, end], [u + w * 0.26, u1 - 0.1]]) for (let q = a; q < b - 0.1; q += 0.5) { fruitCrate(q + 0.05, 0.78, 0.18, 0.46, 0.42, 0.35, sh, pick(pals)); if (D > 1) fruitCrate(q + 0.05, 0.46, 0.42, 0.46, 0.3, 0.35, sh, pick(pals)); box(M.room, q + 0.05, 0.4, 0.1, 0.46, 0.5, 0.35, C('#4a3622'), { sh }); } }
-      if (trade === 'hardware') for (let k = 0; k < 7; k++) { const x = u0 + 0.25 + k * 0.17 * w / 2.2, c = jit(pick(['#b02a20', '#2a5a9a', '#3a8a5a', '#a8acaa']), 0.2), y = 2.0 - (k % 2) * 0.3; tube(M.room, [[x, H, 0.08], [x, y + 0.3, 0.08]], 0.004, 3, [0.02, 0.02, 0.02]); lathe(M.room, x, y, 0.08, [[0.08, 0], [0.12, 0.24], [0.13, 0.25], [0.11, 0.24], [0.07, 0.02]], 9, c, sh); }
+      if (trade === 'hardware') for (let k = 0; k < 7; k++) { const x = u0 + 0.25 + k * 0.17 * w / 2.2, c = jit(pick(WALKING ? ['#7a2a20', '#4a5c62', '#34584a', '#8a9090'] : ['#b02a20', '#2a5a9a', '#3a8a5a', '#a8acaa']), 0.2), y = 2.0 - (k % 2) * 0.3; tube(M.room, [[x, H, 0.08], [x, y + 0.3, 0.08]], 0.004, 3, [0.02, 0.02, 0.02]); lathe(M.room, x, y, 0.08, [[0.08, 0], [0.12, 0.24], [0.13, 0.25], [0.11, 0.24], [0.07, 0.02]], 9, c, sh); }
       if (!cool && D > 1) for (const s of [-0.3, 0.3]) pend(u + w * s, H - 0.72, 0.3, [0.45, 0.03, 0.015], H - 0.25);
     } else {
       const du = r() < 0.5 ? -1 : 1, dw = Math.min(0.95, w * 0.36), dc = u + du * (w / 2 - dw / 2 - 0.05), g0 = du < 0 ? dc + dw / 2 + 0.03 : u0 + 0.05, g1 = du < 0 ? u1 - 0.05 : dc - dw / 2 - 0.03, dy = 2.25, B = 0.62, t = 0.07, f = 0.02;

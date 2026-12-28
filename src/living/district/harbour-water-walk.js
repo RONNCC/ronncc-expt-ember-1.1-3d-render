@@ -45,7 +45,8 @@ export function walkWater(THREE, { ripple, time, shoreZ }) {
         vec3 warm = mix(vec3(1.0, 0.62, 0.3), vec3(0.5, 0.72, 0.85), smoothstep(0.5, 0.75, tint));
         float body = smoothstep(0.42, 0.8, col) * exp(-hy / (38.0 + 0.04 * run)) * 0.30;
         float dots = smoothstep(0.52, 0.92, wn(vec2(hx * 0.33, 21.0))) * exp(-hy * hy / (soft * soft)) * 0.9;
-        vec3 mir = sky + (warm * body + vec3(1.0, 0.7, 0.4) * dots) * north;
+        float aloft = smoothstep(6.0, 30.0, cameraPosition.y); // from the air the paths of the far lamps are shorter and break up, or they rule the whole harbour with stripes
+        vec3 mir = sky + (warm * body + vec3(1.0, 0.7, 0.4) * dots) * north * mix(1.0, 0.55 * smoothstep(0.25, 0.75, wn(vec2(hx * 0.05, vW.z * 0.09))) + 0.12, aloft);
         // lamps this side: how near this facet is to the one that would mirror the lamp
         vec3 glit = vec3(0.0); float sg = 0.0035 + 0.00012 * D;
         for (int i = 0; i < ${n}; i++) { vec3 L = uLp[i] - vW; float d2 = dot(L, L); vec3 H = normalize(L / sqrt(d2) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; float q = dot(e, e); glit += uLc[i] * (exp(-q / sg) + 0.16 * exp(-q / (sg * 9.0))) / (6.0 + d2 * 0.06); }
