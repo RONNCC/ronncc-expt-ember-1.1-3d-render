@@ -24,7 +24,7 @@ const smooth = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a
 export function beadSpec(seed, w, h, density = 150) {
   const r = rng(seed), out = [];
   for (let i = Math.round(w * h * density); i > 0; i--) {
-    const big = r(), rad = 0.001 + 0.0022 * big ** 2.5, slides = big > 0.86, hangs = big > 0.6 && r() < 0.6;
+    const big = r(), rad = 0.001 + 0.0025 * big ** 2.5, slides = big > 0.86, hangs = big > 0.6 && r() < 0.6;
     const row = [(r() - 0.5) * (w - 0.02), (r() - 0.5) * (h - 0.02), rad, hangs ? 0.006 + 0.026 * r() ** 2 : 0,
       slides ? 0.05 + 0.2 * r() : 0, 14 + 22 * r(), r(), 0.15 + 0.7 * r()];
     out.push(...row.map(r4));
@@ -82,14 +82,14 @@ uniform sampler2D tFilm; uniform float uLean, uWet;
 void main() {
   vec2 uv = toUv(vClip);
   float film = texture2D(tFilm, vUv).r * uWet;
-  vec2 bend = film * vec2(sin(vP.x * 210.0 + 9.0 * sin(vP.y * 23.0)), 0.5 * sin(vP.y * 160.0 + 7.0 * sin(vP.x * 31.0))) * 0.0016;
+  vec2 bend = film * vec2(sin(vP.x * 210.0 + 9.0 * sin(vP.y * 23.0)), 0.5 * sin(vP.y * 160.0 + 7.0 * sin(vP.x * 31.0))) * 0.001;
   vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), 0.9 * film).rgb);
   float a = uLean + 0.09 * sin(1.7 * vP.x + 5.0 * vP.y) + 0.05 * sin(4.3 * vP.x - 3.0 * vP.y + 1.0);
   vec4 along = (cos(a) * vCx + sin(a) * vCy) * vD;
   float px = length(toUv(vClip + along * 0.01) * uRes - uv * uRes) * 100.0; // pixels per radian
   vec3 glare = vec3(0.0);
-  float s = 0.03;
-  for (int k = 0; k < 7; k++) {
+  float s = 0.03, fan = max(0.0, film - 0.08);
+  if (fan > 0.0) for (int k = 0; k < 7; k++) { // the clear parts cost two lookups
     float w = s / pow(1.0 + s * s * 8.0, 1.5), lod = log2(max(1.0, 0.45 * s * px));
     for (float g = -1.0; g < 2.0; g += 2.0) {
       vec2 q = toUv(vClip + along * (s * g));
@@ -99,7 +99,7 @@ void main() {
     }
     s *= 1.6;
   }
-  gl_FragColor = vec4(enc(col + 0.55 * film * glare), 1.0);
+  gl_FragColor = vec4(enc(col + 0.6 * fan * glare), 1.0);
 }`;
 
 const BEAD_VS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade; uniform float uT, uWet, uLean; uniform vec2 uRes; attribute vec4 a; attribute vec4 b; ${PLACE}
@@ -140,8 +140,10 @@ function grab(THREE, renderer, u) {
     screen = new THREE.FramebufferTexture(size.x, size.y);
     Object.assign(screen, { type, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   }
+  const gl = renderer.getContext();
+  renderer.state.activeTexture(gl.TEXTURE0); // three skips this when the copy is still bound there from the last pane
   renderer.copyFramebufferToTexture(screen);
-  const gl = renderer.getContext(); // three fills the smaller copies only for textures it uploads itself
+  // three fills the smaller copies only for textures it uploads itself
   renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(screen).__webglTexture);
   gl.generateMipmap(gl.TEXTURE_2D);
   renderer.state.unbindTexture();
