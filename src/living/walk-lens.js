@@ -27,7 +27,7 @@ export function installTone(THREE) {
 }
 
 // ------------------------------------------------------------------------------------------------ focus
-export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2] }; // m, m, 1/s, picture heights x m, picture heights
+export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2], air: [0.0021, 24, 90] }; // m, m, 1/s, picture heights x m, picture heights; air: the wet air alone softens what is far, up to so much, from .. to m
 // Radius of the blur of a thing at d metres with the eye set to s metres, in picture heights: a real lens, up to a limit.
 // In front of the focus only what is right at the nose goes soft (all of it at soft[0] metres, nothing beyond soft[1]): the people one meets stay sharp.
 export const blurAt = (d, s) => {
@@ -95,6 +95,7 @@ export const PASSES = {
       float z = min( min( texture2D( tDepth, vUv + uStep * vec2( -0.5, -0.5 ) ).r, texture2D( tDepth, vUv + uStep * vec2( 0.5, -0.5 ) ).r ), min( texture2D( tDepth, vUv + uStep * vec2( -0.5, 0.5 ) ).r, texture2D( tDepth, vUv + uStep * 0.5 ).r ) );
       float d = metres( z ), e = texture2D( tFocus, vec2( 0.5 ) ).r - 1.0 / d;
       float c = ${FOCUS.blur.toFixed(4)} * ( e < 0.0 ? -e * ( 1.0 - smoothstep( ${FOCUS.soft[0].toFixed(2)}, ${FOCUS.soft[1].toFixed(2)}, d ) ) : e );
+      c = max( c, ${FOCUS.air[0].toFixed(4)} * smoothstep( ${FOCUS.air[1].toFixed(1)}, ${FOCUS.air[2].toFixed(1)}, d ) );
       gl_FragColor = vec4( texture2D( tScene, vUv ).rgb, uFocusOn * min( c / ${FOCUS.most.toFixed(4)}, 1.0 ) );
     }`,
   // Soft where out of focus: points on a disc. A sharp thing does not bleed into the soft ground behind it.
@@ -244,7 +245,8 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
         const { calls, triangles } = info; // what the page's tools ask for is the cost of the world, not of a full-screen triangle
         renderer.autoClear = false;
         const now = performance.now() / 1000, dt = Math.min(0.25, now - last); last = now;
-        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uRim.value = 0.5 / Math.tan((camera.fov ?? 60) * Math.PI / 360); U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uGrade.value = 0;
+        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uRim.value = 0.5 / Math.tan((camera.fov ?? 60) * Math.PI / 360); U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uFocusOn.value = 1 - 0.9 * THREE.MathUtils.smoothstep(eyeAt.y, 7, 16); // from above the roofs all is far: there one wants to see it sharp
+        U.uGrade.value = 0;
         camera.getWorldDirection(dir); // a jump to another place, or a cut to another view, is in focus at once
         mats.focus.uniforms.uEase.value = at.distanceTo(camera.position) > 2.5 || dir.dot(was) < 0.6 ? 1 : 1 - Math.exp(-FOCUS.ease * dt);
         at.copy(camera.position); was.copy(dir);

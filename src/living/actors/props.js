@@ -6,6 +6,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { textMat, signText } from '../district/crossing.js';
 import { SHADED } from '../district/walking.js';
 import { paintUnder } from '../walk-merge.js';
+import { blobShade } from '../district/contact-walk.js';
+import { groundAt } from '../camera/walk.js';
 
 export const TYPES = ['cone', 'bin', 'box', 'crate', 'sign', 'sheet'];
 const T = Object.fromEntries(TYPES.map((n, i) => [n, i]));
@@ -117,6 +119,8 @@ const COLORS = {
   crate: [0x2a7fd4, 0xd43a2a, 0x3aa655], sign: [0xc8102e, 0x1d4e89, 0xe0b000, 0x1e2b24, 0x22384f], sheet: [0x4c483e, 0x5c3614],
 };
 
+if (SHADED) Object.assign(COLORS, { cone: [0x9c5c36, 0x8c4e30], crate: [0x2b5474, 0x82332a, 0x37634a], box: [0x8a6440, 0x73532f, 0x9a7a52] }); // on foot: years out in the rain and the sun
+
 // glyphs must be in assets/fonts/wk-sign.woff2
 const SIGN_TEXT = [['修錶', '#f5e6b8', '#a3101f'], ['涼茶', '#eef2f4', '#1d4e89'], ['金行', '#3a1206', '#e0b000'], ['鐘錶', '#f2d492', '#1e2b24'], ['錶行', '#f5e6b8', '#22384f']];
 
@@ -132,7 +136,7 @@ function makeMesh(THREE, type, variant, faceZ = false) {
   const cyl = (m, rt, rb, h, x = 0, y = 0, z = 0, seg = 20) => add(new THREE.CylinderGeometry(rt, rb, h, seg), m, x, y, z);
   if (type === 'cone') {
     mesh.geometry = new THREE.ConeGeometry(hx, hy * 2, 16);
-    cyl(std(0xffffff, { roughness: 0.3 }), hx * 0.55, hx * 0.7, 0.08, 0, 0.02, 0, 16); // reflective band
+    cyl(std(SHADED ? 0x9c9686 : 0xffffff, { roughness: SHADED ? 0.6 : 0.3 }), hx * 0.55, hx * 0.7, 0.08, 0, 0.02, 0, 16); // reflective band
     box(mat, 0.4, 0.04, 0.4, 0, -hy + 0.02);
   } else if (type === 'bin') { // tapered can with hoops, a domed lid and its knob
     mesh.geometry = new THREE.CylinderGeometry(hx * 0.9, hx * 0.8, hy * 2 - 0.08, 20);
@@ -175,8 +179,15 @@ function makeMesh(THREE, type, variant, faceZ = false) {
 }
 
 // Walking: all props of one kind and colour are instances of one or two merged meshes (246 draws for the crates alone otherwise).
-function createStock(THREE, group) {
-  const kinds = new Map();
+function createStock(THREE, group, walkable) {
+  const kinds = new Map(), foot = blobShade(THREE, 64), fm = new THREE.Matrix4(), rot = new THREE.Matrix4(); foot.name = 'prop-shade'; group.add(foot);
+  // the dark under a thing that can be pushed over: as wide as it is now, on the ground it lies on
+  // (the physics has one flat floor at the height of the road: on the pavement things are lifted onto the stones)
+  const tread = (slot, [hx, hy, hz], p, q) => {
+    const e = rot.makeRotationFromQuaternion(q).elements, up = Math.abs(e[5]) > 0.9, ext = (i) => Math.abs(e[i]) * hx + Math.abs(e[4 + i]) * hy + Math.abs(e[8 + i]) * hz;
+    const a = up ? Math.atan2(e[8], e[10]) : 0, sx = (up ? hx : ext(0)) * 1.15 + 0.2, sz = (up ? hz : ext(2)) * 1.15 + 0.2, c = Math.cos(a), s = Math.sin(a), low = p.y - ext(1), g = (walkable && groundAt(walkable, p.x, p.z)) ?? low, lift = g > low && g - low < 0.16 ? g - low : 0;
+    fm.set(c * sx, 0, s * sz, p.x, 0, 1, 0, low + lift + 0.008, -s * sx, 0, c * sz, p.z, 0, 0, 0, 1); foot.setMatrixAt(slot, fm); foot.instanceMatrix.needsUpdate = true; return lift;
+  };
   return {
     look(cam) { // a whole kind is left out when none of it is in sight; shadows only for what stands by the lamp that casts them
       const hidden = cam?.userData.hidden, lamp = cam?.userData.lamp; if (!hidden) return;
@@ -192,21 +203,21 @@ function createStock(THREE, group) {
         kinds.set(key, { n: 0, at: [], parts: parts.map((o) => { const i = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material, count); i.name = `prop-${key}`; i.count = 0; i.castShadow = true; i.frustumCulled = false; group.add(i); return i; }) });
       }
       const k = kinds.get(key), slot = k.n++, was = new Float32Array(7).fill(NaN), mat = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
-      k.at.push(m.position);
+      k.at.push(m.position); const type = key.split('.')[0], under = type === 'sign' || type === 'sheet' || foot.count >= 64 ? -1 : foot.count++;
       for (const i of k.parts) i.count = k.n;
       return () => {
         const p = m.position, q = m.quaternion;
         if (was[0] === Math.fround(p.x) && was[1] === Math.fround(p.y) && was[2] === Math.fround(p.z) && was[3] === Math.fround(q.x) && was[4] === Math.fround(q.y) && was[5] === Math.fround(q.z) && was[6] === Math.fround(q.w)) return;
-        was.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w]); mat.compose(p, q, one);
+        was.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w]); mat.compose(p, q, one); if (under >= 0) mat.elements[13] += tread(under, SPEC[type].h, p, q);
         for (const i of k.parts) { i.setMatrixAt(slot, mat); i.instanceMatrix.needsUpdate = true; }
       };
     },
   };
 }
 
-export function createView(THREE) {
+export function createView(THREE, district = null) {
   const group = new THREE.Group(); group.name = 'props';
-  const meshes = new Map(), stock = SHADED ? createStock(THREE, group) : null, put = new Map();
+  const meshes = new Map(), stock = SHADED ? createStock(THREE, group, district?.walkable) : null, put = new Map();
   return {
     group, meshes,
     apply(stateMap, t = 0, cam = null) {

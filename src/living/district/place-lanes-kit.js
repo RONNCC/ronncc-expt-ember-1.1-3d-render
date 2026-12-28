@@ -8,6 +8,7 @@
 import { signText } from './crossing.js';
 import { WALKING, SHADED, glowBlend, signFont } from './walking.js';
 import { streakShaders, streakBlend, WET_NOW } from './wet-streaks.js';
+import { grimeOn } from './grime-walk.js';
 import { signScale } from '../quality.js';
 import { hang } from '../actors/cloth-wind.js';
 import { wallMaps, wallMaterial, bakeWalls, billsTexture, BILL } from './place-lanes-walls.js';
@@ -219,13 +220,15 @@ export function makeKit(THREE, seed) {
 
   // baked lamplight: albedo * lit is added to the emitted light
   const withLit = (m) => {
+    const old = SHADED && /^(matte|metal)$/.test(m.name); // on foot: grain, dirt, a splashed foot
     m.userData.lit = true;
     m.onBeforeCompile = (s) => {
       if (SHADED) hang(s); // `sway`: washing, awnings, lanterns in the wind
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit;');
+      if (old) grimeOn(THREE, s);
     };
-    m.customProgramCacheKey = () => 'lanes.lit';
+    m.customProgramCacheKey = () => (old ? 'lanes.lit.old' : 'lanes.lit');
     return m;
   };
   // ground, from the world position: it gets standing water, dark and smooth, with soft edges

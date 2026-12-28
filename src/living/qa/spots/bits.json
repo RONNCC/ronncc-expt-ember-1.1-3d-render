@@ -1,10 +1,10 @@
 { "t": 18, "spots": [
-  {"name": "barber close", "pos": [-9.0, 40.0], "look": [-12.6, 1.5, 42.8]},
-  {"name": "shops across the road west", "pos": [-20, 33], "look": [-24, 1.8, 42]},
+  {"name": "roast shop close", "pos": [-9.0, 40.0], "look": [-12.6, 1.5, 42.8]},
   {"name": "main road shops", "pos": [-12, 39.5], "look": [-24, 1.6, 42]},
   {"name": "alley mouth", "pos": [38, 24.5], "look": [37.6, 1.6, 8]},
-  {"name": "side street south", "pos": [64, 26], "look": [62, 5, 90]},
   {"name": "writer", "pos": [30.6, 24.4], "look": [31.5, 1.3, 21.6]},
   {"name": "herbalist", "pos": [45.0, 24.4], "look": [45.8, 1.35, 21.6]},
-  {"name": "tram stop", "pos": [26, 69.5], "look": [15, 1.7, 64]}
+  {"name": "tram street neon", "pos": [6, 57], "look": [-24, 2, 55]},
+  {"name": "plaza", "pos": [31.5, 45], "look": [41, 1.3, 48.5]},
+  {"name": "pillars at the feet", "pos": [34.6, 24.2], "look": [36.2, 0.5, 21.9]}
 ] }

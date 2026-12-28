@@ -308,7 +308,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
       m.name = `${name}.pavementLight`; m.renderOrder = 1; group.add(m); tris += idx.length / 3;
     }
     // contact shade under everything that stands on the ground
-    if (shade.length) {
+    if (shade.length && !SHADED) { // (on foot contact-walk.js does it for the whole town)
       const g = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ name: `${name}.contact`, color: 0x05080a, map: null, alphaMap: boxShade(THREE), transparent: true, opacity: 0.55, depthWrite: false }), shade.length);
       shade.forEach(([x, z, hx, hz, ry], i) => { o.position.set(x, SW + 0.007, z); o.rotation.set(0, ry, 0); o.scale.set(hx + 0.12, 1, hz + 0.12); o.updateMatrix(); g.setMatrixAt(i, o.matrix); });
       g.name = `${name}.contact`; g.frustumCulled = false; group.add(g); tris += shade.length * 2;
