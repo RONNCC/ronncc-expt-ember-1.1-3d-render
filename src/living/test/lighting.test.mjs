@@ -65,11 +65,12 @@ test('walk lights: fixed small pool, at most one shadow map, and quality only st
 
 test('walk governor: size, then lamps, then sharpness, and the shadow near the end; back up without swinging', () => {
   const g = makeWalkGovernor({ most: 1.5 }), seen = [];
-  for (let i = 0; i < 2000; i++) { const r = g.frame(45); if (r) seen.push(`${r.size} ${r.lights}`); }
-  assert.deepEqual(seen, RUNGS.slice(2).map((r) => `${r.size} ${r.lights}`));
+  for (let i = 0; i < 2000; i++) { const r = g.frame(45); if (r) seen.push(`${r.size} ${r.lights}${r.lens ? ' lens' : ''}`); }
+  assert.ok(makeWalkGovernor({ most: 1.5 }).now.lens && makeWalkGovernor({ most: 1 }).now.lens, 'a walk starts with the lens');
+  assert.deepEqual(seen, RUNGS.slice(1).map((r) => `${r.size} ${r.lights}`)); // the first step down is the same size without the lens
   // a machine that holds 60 up to rung 3 and 35 above it: it tries again ever more rarely
   const h = makeWalkGovernor({ most: 1.5 }), at = []; let t = 0, cur = h.now;
-  while (t < 1800) { const ms = RUNGS.indexOf(cur) >= 3 ? 16.7 : 28; t += ms / 1000; const r = h.frame(ms); if (r) { cur = r; at.push(t); } }
+  while (t < 1800) { const ms = cur.size < 1 || cur.lights !== 'medium' ? 16.7 : 28; t += ms / 1000; const r = h.frame(ms); if (r) { cur = r; at.push(t); } }
   assert.ok(at.length <= 14, `${at.length} changes in half an hour`);
   assert.ok(at.filter((x) => x > 900).length <= 4, 'settles');
   // a fast machine climbs to the top and stays; hitches do nothing

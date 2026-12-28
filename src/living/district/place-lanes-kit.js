@@ -421,10 +421,12 @@ export function warmPeople(people, lamps, k = 1, cool = [0.02, 0.027, 0.034]) {
 export function bake(b, lamps, twoSided, S = 6) { // S: cell size, at least the longest range
   const n = b.p.length / 3, out = new Float32Array(n * 3), cells = new Map(), key = (x, z) => (Math.floor(x / S) + 100) * 1000 + Math.floor(z / S) + 100;
   for (const l of lamps) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const k = key(l[0] + dx * S, l[2] + dz * S); (cells.get(k) ?? cells.set(k, []).get(k)).push(l); }
+  for (const [k, l] of cells) cells.set(k, Float64Array.from(l.flatMap((q) => q.slice(0, 7)))); // seven numbers a lamp, one after the other
+  let last = null, near = null;
   for (let i = 0; i < n; i++) {
-    const x = b.p[i * 3], y = b.p[i * 3 + 1], z = b.p[i * 3 + 2];
-    for (const [lx, ly, lz, r, g, bl, R] of cells.get(key(x, z)) ?? []) {
-      const dx = lx - x, dy = ly - y, dz = lz - z, d2 = dx * dx + dy * dy + dz * dz;
+    const x = b.p[i * 3], y = b.p[i * 3 + 1], z = b.p[i * 3 + 2], at = key(x, z); if (at !== last) { last = at; near = cells.get(at) ?? null; }
+    for (let q = 0; near !== null && q < near.length; q += 7) {
+      const lx = near[q], ly = near[q + 1], lz = near[q + 2], r = near[q + 3], g = near[q + 4], bl = near[q + 5], R = near[q + 6], dx = lx - x, dy = ly - y, dz = lz - z, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 >= R * R) continue;
       const d = Math.sqrt(d2) + 1e-4; let nl = (dx * b.n[i * 3] + dy * b.n[i * 3 + 1] + dz * b.n[i * 3 + 2]) / d;
       if (twoSided) nl = Math.abs(nl) * 0.8 + 0.2;

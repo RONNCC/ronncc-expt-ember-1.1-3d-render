@@ -60,7 +60,8 @@ export async function createLive(district, { seed = 1723, story = null, loadSyst
   if (sim.live) { sim.live.ready(); sim.register({ name: 'live', kinds: [], step: (s, dt) => sim.live.step(s, dt) }); }
 
   const sample = () => new Map(sim.snapshot().filter((e) => e.id !== 'visitor').map((e) => [e.id, e]));
-  let prev = sample(), next = prev, frame = 0;
+  let prev = sample(), next = prev, frame = 0, lastT = -1, turn = 0;
+  const kept = [new Map(), new Map()], made = [new Map(), new Map()]; // two sets of answers, used in turn, so that a frame leaves nothing behind
   const advance = () => { for (let i = 0; i < STEPS; i++) sim.step(); prev = next; next = sample(); frame++; };
   advance();
   const actors = {};
@@ -71,13 +72,17 @@ export async function createLive(district, { seed = 1723, story = null, loadSyst
     get t() { return (frame - 1) / HZ; },
     at(t) {
       for (let n = 0; t * HZ > frame && n < FAST * HZ; n++) advance();
-      const u = Math.min(1, Math.max(0, t * HZ - (frame - 1))), out = new Map();
+      if (t === lastT) return kept[turn]; lastT = t; turn ^= 1; // asked twice a frame
+      const u = Math.min(1, Math.max(0, t * HZ - (frame - 1))), out = kept[turn], own = made[turn], q0 = [0, 0, 0, 1], a0 = [0, 0, 0, 0]; out.clear();
       for (const [id, b] of next) {
-        const a = prev.get(id) ?? b, qa = a.quat ?? [0, 0, 0, 1], qb = b.quat ?? [0, 0, 0, 1], mix = (x, y) => x + (y - x) * u;
-        if (Math.hypot(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2]) > 3) { out.set(id, b); continue; } // a car that starts its lane again
-        const sg = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3] < 0 ? -1 : 1;
-        const q = qa.map((v, k) => mix(v, qb[k] * sg)), l = Math.hypot(...q) || 1;
-        out.set(id, { kind: b.kind, pos: a.pos.map((v, k) => mix(v, b.pos[k])), quat: q.map((v) => v / l), a: (a.a ?? [0, 0, 0, 0]).map((v, k) => mix(v, (b.a ?? [0, 0, 0, 0])[k])) });
+        const a = prev.get(id) ?? b, p = a.pos, q = b.pos, dx = q[0] - p[0], dz = q[2] - p[2];
+        if (dx * dx + dz * dz > 9) { out.set(id, b); continue; } // a car that starts its lane again
+        let e = own.get(id); if (!e) own.set(id, e = { kind: b.kind, pos: [0, 0, 0], quat: [0, 0, 0, 1], a: [0, 0, 0, 0] });
+        const qa = a.quat ?? q0, qb = b.quat ?? q0, ea = a.a ?? a0, eb = b.a ?? a0, sg = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3] < 0 ? -1 : 1;
+        for (let k = 0; k < 3; k++) e.pos[k] = p[k] + (q[k] - p[k]) * u;
+        let l = 0; for (let k = 0; k < 4; k++) { const v = qa[k] + (qb[k] * sg - qa[k]) * u; e.quat[k] = v; l += v * v; e.a[k] = (ea[k] ?? 0) + ((eb[k] ?? 0) - (ea[k] ?? 0)) * u; }
+        l = Math.sqrt(l) || 1; for (let k = 0; k < 4; k++) e.quat[k] /= l;
+        e.kind = b.kind; out.set(id, e);
       }
       return out;
     },
