@@ -4,13 +4,13 @@
 // glow softly so that they do not burn out in the picture.
 const AMBER = [1, 0.52, 0.14], PINK = [1, 0.17, 0.12], COOL = [0.36, 0.76, 1];
 const down = (x, y, z, r, half, c, k) => ({ p: [x, y, z], n: [0, -1, 0], r, t: [half, 0], e: c.map((v) => v * k) });
-export const OVERHEAD = [down(19.7, 8, 25.4, 0.7, 1.5, AMBER, 130), down(16.8, 8, 25.1, 0.6, 0.2, PINK, 90), down(18.6, 12.5, 34.3, 0.5, 1.2, COOL, 100)];
+export const OVERHEAD = [down(19.7, 8, 25.4, 0.7, 1.5, AMBER, 48), down(16.8, 8, 25.1, 0.6, 0.2, PINK, 34), down(16.9, 12.5, 33.1, 0.9, 0.9, COOL, 28)];
 
 export function buildOverhead(THREE) {
   const group = new THREE.Group(); group.name = 'overhead';
   const std = (name, color, o) => new THREE.MeshStandardMaterial({ name, color, roughness: 0.7, ...o });
   const glow = (name, c, k) => std(name, 0x201c18, { emissive: new THREE.Color(...c), emissiveIntensity: k });
-  const box = (mat, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); group.add(m); };
+  const box = (mat, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); group.add(m); return m; };
   const iron = std('overhead.iron', 0x1a2022, { metalness: 0.4 }), amber = glow('overhead.amber', AMBER, 1.2), pink = glow('overhead.pink', PINK, 1.2), cool = glow('overhead.cool', COOL, 1.6);
   // sign: a red end panel and two amber ones, on two brackets with stays from the wall at z 22
   box(pink, 16.8, 8.65, 25.3, 1.2, 1.3, 0.8);
@@ -19,8 +19,9 @@ export function buildOverhead(THREE) {
   for (const x of [17.4, 20.9]) { box(iron, x, 9.5, 23.7, 0.09, 0.09, 3.4); box(iron, x, 8.2, 23.4, 0.05, 0.05, 2.9); }
   // mast on the kerb beside the zebra, its arm along the road and the tubes under it
   box(iron, 20.7, 6.4, 38.25, 0.2, 12.8, 0.2);
-  box(iron, 20.7, 12.75, 36.2, 0.1, 0.1, 4.2);
-  box(iron, 18.6, 12.66, 34.3, 7.8, 0.12, 0.5);
-  for (const z of [34.15, 34.45]) box(cool, 18.6, 12.55, z, 7.6, 0.08, 0.1);
+  box(iron, 20.7, 12.75, 35.7, 0.1, 0.1, 5.2);
+  box(iron, 18.65, 12.66, 33.1, 4.2, 0.12, 0.5); // the crossing's camera, 29 m up, would have it in shot: see below
+  for (const z of [32.95, 33.25]) box(cool, 17.1, 12.55, z, 1, 0.08, 0.1);
+  group.children.slice(-4).forEach((m) => { m.name = 'overhead.arm'; }); // a film camera above it looks past it: wet-ground.js
   return group;
 }

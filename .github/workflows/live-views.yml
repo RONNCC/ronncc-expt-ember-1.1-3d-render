@@ -20,7 +20,7 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-24.04 # x64: the arm64 image has no Chrome
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

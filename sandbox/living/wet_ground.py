@@ -1,8 +1,9 @@
-"""Standing water on the road in Blender: the same places, ripples, sources and formula as src/living/actors/wet-ground.js,
-written as shader nodes, so four samples a pixel show the mirrored signs without noise.
+"""The wet road in Blender: the simulated surface of wet_sim.py mirroring the sources of src/living/actors/wet-ground.js by the
+same formula, written as shader nodes. Real lamps mirrored by Cycles were tried: at 8 samples a pixel their
+noise is stronger than the grain of the stones, and the denoiser wipes both away.
 
-water_mask(nt) gives the 0..1 mask alone (wet_road() darkens the ground by it); setup(cfg, rings) puts the mirror image on
-the ground materials and returns update(frame, eye, forward, pixel, umbrella) to run before every frame.
+water_mask(nt) gives the 0..1 mask of deep water alone (wet_road() darkens the ground by it); setup(cfg, rings) puts the mirror
+image on the ground materials and returns update(frame, eye, forward, pixel, umbrella) to run before every frame.
 """
 import math
 
@@ -10,11 +11,13 @@ import bpy
 import numpy as np
 import rain
 import setup_scene
+import wet_sim
 
 WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.3)),
-       "level": 0.505, "edge": 0.018, "paint": 0.02, "rippleTile": 0.4, "ripplePx": 256, "waves": 28, "slope": (0.09, 0.02), "fine": (0.014, 0.002),
-       "drift": (0.11, 0.17), "discs": 8, "gloss": (0.45, 0.56, 2.3), "film": 0.6}
-C2, S2, K2 = 0.8, 0.6, 0.2
+       "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.15, "still": 0.5, "ragged": 2.4, "soft": 0.8, "rest": 0.6,
+       "pools": ((14.81, 32.13, 0.58, 0.75, 4.2), (15.12, 33.12, 0.58, 0.62, 2.8), (12.7, 32.12, 0.55, 0.55, 10), (14.1, 34.48, 0.62, 0.55, 2.4), (18.16, 28.12, 0.75, 0.85, 2.4), (16.24, 27.73, 0.66, 0.46, 2.4), (15.4, 27.8, 0.72, 0.4, 2.6), (14.77, 27.88, 0.54, 0.44, 3)), "crisp": (0.9, 0.5),
+       "steep": 1.0, "grain": 0.9, "sharp": 0.3, "fine": 0.0006, "discs": 8}
+LAYER2 = 0.8, 0.6, 0.83
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
 CLOTH = 5.0  # W-ish radiance of light coming down through the wet cloth of a coloured umbrella under the crossing's lamps
 
@@ -37,23 +40,6 @@ def low_places():
         a, b = f[None], f[:, None]
         h = h + w * ((g[k][:, k] * (1 - a) + g[k][:, m] * a) * (1 - b) + (g[m][:, k] * (1 - a) + g[m][:, m] * a) * b)
     return h / sum(w for _, w in WET["octaves"])
-
-
-def ripple_slopes():
-    from rain_splash import hash_cell
-    n = WET["ripplePx"]
-    rnd = lambda i, k: float(hash_cell(i, k, 60, 0)) / 4294967296  # noqa: E731
-    x, y = np.meshgrid(np.arange(n) + 0.5, np.arange(n) + 0.5)
-    s, e = np.zeros((n, n, 2)), 0
-    for i in range(WET["waves"]):
-        a, ln = rnd(i, 0) * 2 * math.pi, 5 + 17 * rnd(i, 1) ** 1.5
-        kx, kz = math.floor(ln * math.cos(a) + 0.5), math.floor(ln * math.sin(a) + 0.5)
-        k = math.hypot(kx, kz) or 1
-        w = k ** -0.3
-        e += w * w / 2
-        c = w * np.cos(2 * np.pi * ((kx * x + kz * y) / n + rnd(i, 2)))
-        s += c[..., None] * [kx / k, kz / k]
-    return s / math.sqrt(e)
 
 
 def picture(name, a):
@@ -153,38 +139,98 @@ def water_mask(nt, mat):
     return n.outputs[0]
 
 
-def _gloss(g):
-    """wet-ground.js gloss()"""
-    g.interface.new_socket("Share", in_out="OUTPUT", socket_type="NodeSocketFloat")
-    x, y, _ = split(g, g.nodes.new("ShaderNodeNewGeometry").outputs["Position"])
-    lo, hi, T = WET["gloss"]
-    h = split(g, sample(g, picture("wet.low", low_places()[..., None]), y / -T + 0.31, x / T + 0.31))[0]
-    u = (h - lo).op("DIVIDE", h - lo, hi - lo, clamp=True)
-    g.links.new((u * u * (3.0 - 2.0 * u)).sock, g.nodes.new("NodeGroupOutput").inputs[0])
+def _levels(kind):
+    """The tile of wet_sim.py at texel, 4 texels and 16 texels: a mean of slopes and of their squares at every scale (LEAN)."""
+    names, m = ["wet.sim%d.%d" % (kind, k) for k in range(3)], None
+    if not all(n in bpy.data.images for n in names) or kind == 0 and not hasattr(_levels, "waves"):
+        m, depth, dx = wet_sim.tile(kind)
+        if kind == 0:
+            _levels.waves = wet_sim.waves(depth, dx)
+    out = []
+    for k, n in enumerate(names):
+        out.append(picture(n, m if m is not None else np.zeros((wet_sim.SIM["px"] >> 2 * k, wet_sim.SIM["px"] >> 2 * k, 3), np.float32)))
+        if m is not None:
+            m = wet_sim.half(wet_sim.half(m))
+    return out
 
 
-def _mirror(rings):
+def _surface(kind):
+    """wet-ground.js wetSurface(): slope of the water along x and three's z, and the variance of what is finer than the pixel."""
     def build(g):
+        g.interface.new_socket("Water", in_out="INPUT", socket_type="NodeSocketFloat")
+        for n in ("X", "Z", "Var", "Film"):
+            g.interface.new_socket(n, in_out="OUTPUT", socket_type="NodeSocketFloat")
+        geo = g.nodes.new("ShaderNodeNewGeometry")
+        x, y, _ = split(g, geo.outputs["Position"])
+        z, vz = y * -1.0, split(g, geo.outputs["Incoming"])[2].max(0.05)
+        water = S(g, g.nodes.new("NodeGroupInput").outputs[0])
+        T, imgs = wet_sim.SIM["tile"], _levels(kind)
+        foot = S(g, g.nodes.new("ShaderNodeCameraData").outputs["View Distance"]) * value(g, "Pixel", 0.001) / vz * WET["sharp"] / (T / wet_sim.SIM["px"])
+        lod = foot.max(1.0).op("LOGARITHM", foot.max(1.0), 2.0) * 0.5
+        f1, f2 = lod.op("MINIMUM", lod, 1.0), (lod - 1.0).op("SUBTRACT", lod, 1.0, clamp=True)
+        lo, hi, L = WET["patch"]
+        n = split(g, sample(g, picture("wet.low", low_places()[..., None]), y / -L + 0.31, x / L + 0.31))[0]
+        w = (n - lo).op("DIVIDE", n - lo, hi - lo, clamp=True)
+        drop = picture("wet.waves", np.zeros((wet_sim.SIM["wavePx"],) * 2 + (3,), np.float32))
+
+        def layer(px, pz):
+            c = None
+            for img, f in zip(imgs, (None, f1, f2)):
+                a = sample(g, img, px / T, pz / T)
+                v = split(g, a)
+                c = v if c is None else [p + (q - p) * f for p, q in zip(c, v)]
+            r = split(g, sample(g, drop, px / T, pz / T))
+            return c + r[:2]
+        a = layer(x, z)
+        k = LAYER2
+        b = layer((k[0] * x + k[1] * z) * k[2] + 0.37, (k[0] * z - k[1] * x) * k[2])
+        turn = lambda u, v: [k[0] * u - k[1] * v, k[1] * u + k[0] * v]  # noqa: E731
+        b = turn(*b[:2]) + b[2:3] + turn(*b[3:])
+        m = [p + (q - p) * w for p, q in zip(a, b)]
+        still = 1.0 - (1.0 - WET["still"]) * water  # deep water covers the stones: only the waves are left
+        out = g.nodes.new("NodeGroupOutput")
+        stones = (m[2] - (m[0] * m[0] + m[1] * m[1])).max(0.0) * still
+        lo, hi, L = WET["drain"]  # high places have shed their film, and there the stones stand bare first
+        n = split(g, sample(g, picture("wet.low", low_places()[..., None]), y / -L + 0.31, x / L + 0.31))[0] + 0.02 - m[2]
+        u = (n - lo).op("DIVIDE", n - lo, hi - lo, clamp=True)
+        film = WET["bare"] + (1.0 - WET["bare"]) * (u * u * (3.0 - 2.0 * u)).max(water)
+        rag = WET["ragged"] * (split(g, sample(g, picture("wet.low", low_places()[..., None]), x / 1.7, z / 1.7))[0] - 0.5)
+        pool = None
+        for px, pz, a, b, k in WET["pools"]:
+            u, v = (x - px) / a, (z - pz) / b
+            q = (1.0 - (u * u + v * v) ** 0.5 + rag) / WET["soft"]
+            q = q.max(0.0).op("MINIMUM", q.max(0.0), 1.0)
+            q = q * q * (3.0 - 2.0 * q) * k
+            pool = q if pool is None else pool.max(q)
+        film = (film * WET["rest"]).max(pool)
+        wp = pool.op("MINIMUM", pool, 1.0)
+        var = stones * (WET["grain"] + (WET["crisp"][1] - WET["grain"]) * wp) + WET["fine"]
+        steep = still * (WET["steep"] + (WET["crisp"][0] - WET["steep"]) * wp)
+        for s, i in zip((m[0] * steep + m[3], m[1] * steep + m[4], var, film), out.inputs):
+            g.links.new(s.sock, i)
+    return build
+
+
+def _mirror(rings, kind):
+    def build(g):
+        g.interface.new_socket("Water", in_out="INPUT", socket_type="NodeSocketFloat")
         g.interface.new_socket("Light", in_out="OUTPUT", socket_type="NodeSocketColor")
         g.interface.new_socket("Normal", in_out="OUTPUT", socket_type="NodeSocketVector")
         geo = g.nodes.new("ShaderNodeNewGeometry")
         x, y, z = split(g, geo.outputs["Position"])
         vx, vy, vz = split(g, geo.outputs["Incoming"])
         vz = vz.max(0.05)
-        t, zz = value(g, "Time"), y * -1.0
-        tile, img, T = WET["drift"], picture("wet.ripples", ripple_slopes()), WET["rippleTile"]
-        a = split(g, sample(g, img, (x - t * tile[0]) / T, (zz - t * tile[1]) / T))
-        qx, qz = C2 * x + S2 * zz, C2 * zz - S2 * x
-        b = split(g, sample(g, img, (qx * K2 - t * tile[1]) / T, (qz * K2 - t * tile[0]) / T))
-        cam, (ka, kb) = g.nodes.new("ShaderNodeCameraData"), WET["slope"]
-        foot = S(g, cam.outputs["View Distance"]) * value(g, "Pixel", 0.001) / vz / 0.022
-        am, bm = 1.0 / (1.0 + foot * foot), 1.0 / (1.0 + K2 * K2 * foot * foot)
-        sx, sz = ka * am * a[0] + kb * bm * (C2 * b[0] - S2 * b[1]), ka * am * a[1] + kb * bm * (S2 * b[0] + C2 * b[1])
-        gloss = S(g, group_node(g, "wet.gloss", _gloss).outputs[0])
-        s2 = WET["fine"][0] + (WET["fine"][1] - WET["fine"][0]) * gloss + ka * ka * (1.0 - am * am) + kb * kb * (1.0 - bm * bm)
+        sim = group_node(g, "wet.surface%d" % kind, _surface(kind))
+        g.links.new(g.nodes.new("NodeGroupInput").outputs[0], sim.inputs[0])
+        sx, sz, s2, film = [S(g, o) for o in sim.outputs]
         rx, ry, size = value(g, "RingX"), value(g, "RingY"), value(g, "RingSize", 1.0)
         ring = split(g, sample(g, rings, (x - rx) / size, (y - ry) / size, False))
         sx, sy = sx + ring[0], ring[1] - sz
+        nrm = g.nodes.new("ShaderNodeVectorMath")
+        nrm.operation = "NORMALIZE"
+        g.links.new(join(g, sx, sy, 1.0), nrm.inputs[0])
+        o = g.nodes.new("NodeGroupOutput")
+        g.links.new(nrm.outputs[0], o.inputs[1])
         total = None
         for i in range(WET["discs"] + 1):  # the last is the light that falls through the leading umbrella
             def vec(name):
@@ -222,7 +268,6 @@ def _mirror(rings):
             face = (0.0 - S(g, vm("DOT_PRODUCT", vec("Face"), L))).max(0.0)
             out = vm("SCALE", vec("Glow"), face / d2 * F * lobe / ((4 * math.pi * w + 8 * math.sqrt(math.pi) * (w * t2) ** 0.5) * c * c * vz))
             total = out if total is None else vm("ADD", total, out)
-        o = g.nodes.new("NodeGroupOutput")
         cap = g.nodes.new("ShaderNodeVectorMath")
         cap.operation = "MINIMUM"
         cap.inputs[1].default_value = (4, 4, 4)
@@ -230,12 +275,8 @@ def _mirror(rings):
         shown = g.nodes.new("ShaderNodeVectorMath")
         shown.operation = "SCALE"
         g.links.new(cap.outputs[0], shown.inputs[0])
-        g.links.new((0.25 + 0.75 * gloss).sock, shown.inputs["Scale"])
+        g.links.new(film.sock, shown.inputs["Scale"])
         g.links.new(shown.outputs[0], o.inputs[0])
-        nrm = g.nodes.new("ShaderNodeVectorMath")
-        nrm.operation = "NORMALIZE"
-        g.links.new(join(g, sx, sy, 1.0), nrm.inputs[0])
-        g.links.new(nrm.outputs[0], o.inputs[1])
     return build
 
 
@@ -255,7 +296,9 @@ def setup(cfg, rings):
         own = nt.nodes.get("wet.water")  # the surface has its own puddles (look_surfaces.py): only their mirror image is missing
         top = flat.op("GREATER_THAN", flat, 0.9) * (1.0 - S(nt, geo.outputs["Backfacing"]))
         water = S(nt, own.outputs[0] if own else water_mask(nt, mat)) * top
-        m = group_node(nt, "wet.mirror", _mirror(rings))
+        kind = int(RAISE.get(mat.name, RAISE.get(base_name(mat), 0)) == WET["paint"])
+        m = group_node(nt, "wet.mirror%d" % kind, _mirror(rings, kind))
+        nt.links.new(water.sock, m.inputs[0])
         if not own:
             dry = p.inputs["Normal"].links[0].from_socket if p.inputs["Normal"].links else geo.outputs["Normal"]
             mix = nt.nodes.new("ShaderNodeMix")
@@ -265,12 +308,13 @@ def setup(cfg, rings):
             nt.links.new(m.outputs["Normal"], mix.inputs[5])
             nt.links.new(mix.outputs[1], p.inputs["Normal"])
             nt.links.new((0.85 - 0.65 * water).sock, p.inputs["Roughness"])
+        film = value(nt, "wet.film")
+        films.append(film.sock)
+        shown = (film * top).sock
         em, add = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeAddShader")
         only = nt.nodes.new("ShaderNodeMixShader")  # not an emission strength: where the factor is 0 Cycles skips the branch
         nt.links.new(m.outputs["Light"], em.inputs["Color"])
-        film = value(nt, "wet.film")
-        films.append(film.sock)
-        nt.links.new(water.max(film * top).sock, only.inputs[0])
+        nt.links.new(shown, only.inputs[0])
         nt.links.new(em.outputs[0], only.inputs[2])
         nt.links.new(lk.from_socket, add.inputs[0])
         nt.links.new(only.outputs[0], add.inputs[1])
@@ -284,7 +328,8 @@ def setup(cfg, rings):
             o.visible_glossy = o.visible_diffuse = False
             # a camera that rises over it (the crossing ends 28 m up) would look down on the black back of the mast arm
             o.visible_camera = o.matrix_world.translation.z > top
-    g, mask = bpy.data.node_groups.get("wet.mirror"), bpy.data.node_groups.get("wet.mask")
+    groups, mask = [g for g in bpy.data.node_groups if g.name.startswith(("wet.mirror", "wet.surface"))], bpy.data.node_groups.get("wet.mask")
+    drop, drops = bpy.data.images.get("wet.waves"), getattr(_levels, "waves", None)
 
     def pick(P, F):
         """pickDiscs() of wet-ground.js."""
@@ -303,21 +348,24 @@ def setup(cfg, rings):
         return [(discs[i], min(1, 3 * (1 - last / w[i]))) for i in o[:n] if w[i] > 0]
 
     def update(t, wet, P, F, pix, umbrella=None, ring=None):
-        if not g or not len(discs):
+        if not groups or not len(discs):
             return done
-        N = g.nodes
 
         def put(name, v):
-            if isinstance(v, (int, float)):
-                N[name].outputs[0].default_value = v
-            else:
-                for s, x in zip(N[name].inputs, v):
-                    s.default_value = x
-        put("Time", t)
+            for n in [g.nodes[name] for g in groups if name in g.nodes]:
+                if isinstance(v, (int, float)):
+                    n.outputs[0].default_value = v
+                else:
+                    for s, x in zip(n.inputs, v):
+                        s.default_value = x
+        w = drops[int(t * wet_sim.SIM["fps"] + 1e-3) % len(drops)]
+        drop.pixels.foreach_set(np.concatenate([w, np.ones_like(w)], -1).ravel())
+        drop.update()
         put("Pixel", pix)
-        mask.nodes["Wetness"].outputs[0].default_value = wet
+        if mask:
+            mask.nodes["Wetness"].outputs[0].default_value = wet
         for f in films:
-            f.default_value = WET["film"] * wet
+            f.default_value = wet
         for name, v in zip(("RingX", "RingY", "RingSize"), ring or (0.0, 0.0, -1e6)):
             put(name, float(v))
         top = pick(P, F)
