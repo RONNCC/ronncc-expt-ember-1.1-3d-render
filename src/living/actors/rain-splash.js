@@ -47,7 +47,7 @@ function meanColour(THREE, tex) {
   return s.map((v) => v / n);
 }
 // Everything emissive in the fixed world, gathered into 2 m clumps, plus its point lights:
-// [{p, n: facing or null (all round), e: rgb radiance x m2}]
+// [{p, n: facing or null (all round), e: rgb radiance x m2, lo, hi: the box it fills}]
 export function emitters(THREE, district) {
   const bins = new Map(), out = [], V = () => new THREE.Vector3();
   const m = new THREE.Matrix4(), im = new THREE.Matrix4(), a = V(), b = V(), c = V(), n = V(), d = V();
@@ -70,18 +70,20 @@ export function emitters(THREE, district) {
         n.copy(b).sub(a).cross(d.copy(c).sub(a));
         const area = n.length() / 2;
         if (area < 1e-6) continue;
+        const lo = [0, 1, 2].map((x) => Math.min(a.getComponent(x), b.getComponent(x), c.getComponent(x))), hi = [0, 1, 2].map((x) => Math.max(a.getComponent(x), b.getComponent(x), c.getComponent(x)));
         a.add(b).add(c).divideScalar(3); n.normalize();
         const f = Math.abs(n.y) > 0.7 ? (n.y > 0 ? 0 : 1) : Math.abs(n.x) > Math.abs(n.z) ? (n.x > 0 ? 2 : 3) : n.z > 0 ? 4 : 5;
         const key = `${Math.round(a.x / 2)},${Math.round(a.y / 2)},${Math.round(a.z / 2)},${f}`;
         let q = bins.get(key);
-        if (!q) bins.set(key, q = { p: V(), n: V(), e: [0, 0, 0], w: 0 });
+        if (!q) bins.set(key, q = { p: V(), n: V(), e: [0, 0, 0], w: 0, lo, hi });
+        q.lo = q.lo.map((v, x) => Math.min(v, lo[x])); q.hi = q.hi.map((v, x) => Math.max(v, hi[x]));
         const w = area * sum;
         q.w += w; q.p.addScaledVector(a, w); q.n.addScaledVector(n, w);
         for (let x = 0; x < 3; x++) q.e[x] += area * rgb[x];
       }
     }
   });
-  for (const q of bins.values()) out.push({ p: q.p.divideScalar(q.w).toArray(), n: q.n.normalize().toArray(), e: q.e });
+  for (const q of bins.values()) out.push({ p: q.p.divideScalar(q.w).toArray(), n: q.n.normalize().toArray(), e: q.e, lo: q.lo, hi: q.hi });
   return out;
 }
 // The lamp globes glow softly so they do not burn out in the picture; what they throw on the street is this.

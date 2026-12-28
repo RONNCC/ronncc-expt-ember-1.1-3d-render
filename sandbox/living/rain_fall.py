@@ -190,8 +190,7 @@ def setup(scene, cfg):
         h = np.maximum(h / R, 0.02)
         k = R * F["haloPull"]
         c, r, u = P + to * F["haloPull"], np.cross(ax, e) * k[:, None], ax * (k * (1 + h))[:, None]
-        sat = 1 - E.min(1) / E.max(1)
-        E = E * (F["halo"] * (1 + F["haloSat"] * sat ** 2) / R ** 2 * air * (1 - smooth(F["haloFar"] * 0.6, F["haloFar"], d)))[:, None]
+        E = E * (F["halo"] / R ** 2 * air * (1 - smooth(F["haloFar"] * 0.6, F["haloFar"], d)))[:, None]
         rain.set_quads(glow, flip(np.stack([c - r - u, c + r - u, c + r + u, c - r + u], 1)), np.column_stack([E, h]))
 
         p = posts[np.argsort(((posts[:, :3] - P) ** 2).sum(1))[:F["coneCount"]]]

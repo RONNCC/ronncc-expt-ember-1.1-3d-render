@@ -14,10 +14,10 @@ export const FALL = {
   shutter: 1 / 30, aperture: 0.010, focus: 11, // s; m: lens opening, distance in focus
   minPx: 1.1, near: 0.5, fade: [6.5, 11.8],  // px; m: closer drops are off the lens; m: drops merge into the mist
   gain: 50, sky: 0.36, back: 0.2, forward: 2.5, // light a drop sends on: from the sky; from a lamp behind the eye .. behind the drop
-  thin: 0.3, faint: 0.22, bright: 2.4,       // share of the drops left in the thin places; most drops are faint, a few flash
-  halo: 0.022, haloSat: 1.6, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
+  thin: 0.45, faint: 0.4, bright: 2.8,       // share of the drops left in the thin places; most drops are faint, a few flash
+  halo: 0.022, haloNeon: 3, haloRoom: 0.25, haloLamp: 0.17, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
   cone: 0.0014, coneW: 2.4, coneCount: 10,   // lit rain under a street lamp; m: half its width on the ground
-  sheets: 320, sheetBox: 120, sheetFade: [13, 24, 48, 60], sheetW: [0.25, 1.5], sheetH: [2.5, 4.5], sheet: 0.055, // curtains; m: half sizes
+  sheets: 320, sheetBox: 120, sheetFade: [13, 24, 48, 60], sheetW: [0.25, 1.5], sheetH: [2.5, 4.5], sheet: 0.16, // curtains; m: half sizes
 };
 const LAMPS = 12;
 const erf = (x) => { const s = Math.sign(x), a = Math.abs(x), k = 1 / (1 + 0.3275911 * a); return s * (1 - ((((1.061405429 * k - 1.453152027) * k + 1.421413741) * k - 0.284496736) * k + 0.254829592) * k * Math.exp(-a * a)); };
@@ -44,25 +44,28 @@ export function dropAt(u, t, drift, c, box = FALL.box) {
   return [wrap(u[0] * box[0] + drift[0], c[0], box[0]), wrap(u[1] * box[1] - dropSpeed(dropSize(u[3])) * t, c[1], box[1]), wrap(u[2] * box[2] + drift[1], c[2], box[2])];
 }
 
-// The lights as rods: rain-splash.js cuts a sign into 2 m clumps; put those of one colour in one line together again, so
-// the glow follows the tube. -> [ax, ay, az, bx, by, bz, r, g, b]
+// The lights as rods, with the light each sends into the air round it: [ax, ay, az, bx, by, bz, r, g, b]
+// rain-splash.js cuts a sign into 2 m clumps; those of one sign are put together again, so the glow follows the tube.
+// Neon is bare tube in its own colour; warm light is a lit room behind glass and mostly stays there, but for the street lamps.
 export function glowRods(lamps) {
-  const rods = [], hue = (e) => { const m = Math.max(...e); return e.map((v) => v / m); };
-  const alike = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.2);
-  const into = (r, l) => { r.a = r.a.map((v, i) => Math.min(v, l.a[i])); r.b = r.b.map((v, i) => Math.max(v, l.b[i])); l.e.forEach((v, i) => { r.e[i] += v; }); };
-  const gap = (r, l, i) => Math.max(l.a[i] - r.b[i], r.a[i] - l.b[i]), len = (r) => Math.max(...r.b.map((v, i) => v - r.a[i]));
-  let list = lamps.map(({ p, e }) => ({ a: [...p], b: [...p], e: [...e], h: hue(e) }));
-  for (const k of [1, 0, 2]) { // upright signs first, then the ones along the street
-    list.sort((p, q) => p.a[k] - q.a[k]);
-    rods.length = 0;
-    for (const l of list) {
-      const o = [0, 1, 2].filter((i) => i !== k);
-      const r = rods.find((q) => alike(q.h, l.h) && gap(q, l, k) < 2.9 && o.every((i) => gap(q, l, i) < 0.6 && Math.max(q.b[i], l.b[i]) - Math.min(q.a[i], l.a[i]) < 0.7) && Math.max(q.b[k], l.b[k]) - Math.min(q.a[k], l.a[k]) < 10);
-      if (r) into(r, l); else rods.push(l);
-    }
-    list = [...rods];
+  const boxes = [], out = [], gap = (q, l, i) => Math.max(l.lo[i] - q.hi[i], q.lo[i] - l.hi[i]);
+  for (const { p, n, e, lo = p, hi = p } of lamps) {
+    if (p[2] < -130) continue; // the hills
+    const m = Math.max(...e), h = e.map((v) => v / m), sat = 1 - Math.min(...h);
+    const post = n && n[1] < -0.9, warm = h[0] === 1 && h[1] > 0.36 && h[1] < 0.86 && h[2] < 0.7;
+    const k = post ? FALL.haloLamp : warm ? FALL.haloRoom : 1 + FALL.haloNeon * sat * sat, l = { lo: [...lo], hi: [...hi], e: e.map((v) => v * k), h, neon: !post && !warm };
+    // same colour, touching, and together still a sign and not a wall
+    const q = l.neon && boxes.find((q) => q.neon && q.h.every((v, i) => Math.abs(v - h[i]) < 0.25) && [0, 1, 2].every((i) => gap(q, l, i) < 0.5)
+      && [0, 1, 2].map((i) => Math.max(q.hi[i], l.hi[i]) - Math.min(q.lo[i], l.lo[i])).sort((a, b) => a - b)[1] < 2);
+    if (!q) { boxes.push(l); continue; }
+    for (let i = 0; i < 3; i++) { q.lo[i] = Math.min(q.lo[i], l.lo[i]); q.hi[i] = Math.max(q.hi[i], l.hi[i]); q.e[i] += l.e[i]; }
   }
-  return list.map((r) => { const L = len(r); return [...r.a, ...r.b, ...r.e].map((v, i) => { const k = i % 3; return +(i > 5 || L < 1 || r.b[k] - r.a[k] < L ? v : v + (i < 3 ? -0.5 : 0.5)).toFixed(2); }); });
+  for (const { lo, hi, e } of boxes) {
+    if (e[0] + e[1] + e[2] < 0.25) continue;
+    const d = hi.map((v, i) => v - lo[i]), k = d.indexOf(Math.max(...d)), w = Math.max(...d.filter((_, i) => i !== k)) / 2; // the rod ends half its width from the end
+    out.push([...lo.map((v, i) => (i === k ? Math.min(v + w, v + d[k] / 2) : v + d[i] / 2)), ...hi.map((v, i) => (i === k ? Math.max(v - w, v - d[k] / 2) : v - d[i] / 2)), ...e].map((v) => +v.toFixed(2)));
+  }
+  return out;
 }
 
 const GUST = `
@@ -128,8 +131,7 @@ void main() {
 	vec3 e = to / d, ax = ( iB - iA ) * 0.5; ax -= e * dot( ax, e ); // the rod as the eye sees it
 	float h = length( ax ); ax = h > 0.05 ? ax / h : normalize( cross( e, vec3( 0.3, 0.1, 0.9 ) ) );
 	vH = max( h / R, 0.02 ); vP = position.xy * vec2( 1.0, 1.0 + vH );
-	float hi = max( iE.r, max( iE.g, iE.b ) ), sat = 1.0 - min( iE.r, min( iE.g, iE.b ) ) / hi;
-	vCol = iE * ${FALL.halo.toFixed(4)} * ( 1.0 + ${FALL.haloSat.toFixed(2)} * sat * sat ) / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) );
+	vCol = iE * ${FALL.halo.toFixed(4)} / ( R * R ) * uRain * ( 1.0 - smoothstep( ${(FALL.haloFar * 0.6).toFixed(1)}, ${FALL.haloFar.toFixed(1)}, d ) );
 	// drawn nearer and smaller by as much: the lit air reaches towards the eye, so the wall beside a sign must not cut it
 	gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + ( to + ( cross( ax, e ) * vP.x + ax * vP.y ) * R ) * ${FALL.haloPull.toFixed(2)}, 1.0 );
 }`;
