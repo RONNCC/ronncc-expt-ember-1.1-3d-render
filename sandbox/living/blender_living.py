@@ -493,13 +493,15 @@ def light_halos(scene, g):
 
 def warm_lamps(cfg, scene):
     """Sodium light from real places beside the road (shop fronts, lamp posts): area lights listed per shot as
-    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b]}]
+    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b], "spread": degrees}]
     in Blender coordinates (x east, y north, z up)."""
     for i, spec in enumerate(cfg.get("warmLamps") or []):
         light = bpy.data.lights.new("warm.%d" % i, "AREA")
         light.shape = "RECTANGLE"
         light.size, light.size_y = spec["size"]
         light.energy, light.color = spec["power"], spec["color"]
+        if spec.get("spread"):  # degrees: a shaded lamp throws a pool, not light all round
+            light.spread = math.radians(spec["spread"])
         ob = bpy.data.objects.new(light.name, light)
         ob.location = spec["pos"]
         ob.rotation_euler = (mathutils.Vector(spec["aim"]) - ob.location).to_track_quat("-Z", "Y").to_euler()
