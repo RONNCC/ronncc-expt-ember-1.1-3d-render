@@ -362,7 +362,10 @@ def material(people, wet, scalp=False):
             crown.inputs[i + 1].default_value = v
         crown = crown.outputs[0]
         k = math_("MULTIPLY", k, crown)
-    body = vec("SCALE", attr("tone").outputs["Vector"], math_("MULTIPLY", k, 3.2 if scalp else 2.6))
+    tone = attr("tone").outputs["Vector"]
+    if scalp:  # the sky is blue-green, wet hair under street lamps is not
+        tone = vec("MULTIPLY", tone, (1.16, 0.95, 0.86))
+    body = vec("SCALE", tone, math_("MULTIPLY", k, 3.2 if scalp else 2.6))
     # the glancing half of the same sky light (Kajiya and Kay): a cool band where the strand lies across the half vector
     geo = N("ShaderNodeNewGeometry")
     sheen = None
