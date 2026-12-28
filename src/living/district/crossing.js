@@ -400,15 +400,15 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- crosswalks (zebra stripes parallel to traffic) ----------
   const crosswalks = [];
   const mainLanes = ['main.eb.1', 'main.eb.2', 'main.wb.2', 'main.wb.1'];
-  function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes, stripe = 0.5, period = 1.0) {
+  function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes, stripe = 0.5, period = 1.0, first = 0.5) {
     const alongZ = z1 - z0 > x1 - x0; // walking direction = long axis
     // flat paint on the asphalt plane (a 2 cm box showed its dark side faces as raised planks)
-    if (alongZ) for (let z = z0 + 0.5; z < z1 - 0.3; z += period) B.plane(M.zebra, (x0 + x1) / 2, PAINT_Y, z, x1 - x0 - 0.4, stripe, 0, -Math.PI / 2);
+    if (alongZ) for (let z = z0 + first; z < z1 - 0.3; z += period) B.plane(M.zebra, (x0 + x1) / 2, PAINT_Y, z, x1 - x0 - 0.4, stripe, 0, -Math.PI / 2);
     else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) B.plane(M.zebra, x, PAINT_Y, (z0 + z1) / 2, 0.5, z1 - z0 - 0.4, 0, -Math.PI / 2);
     walk(x0, x1, z0, z1, CW);
     crosswalks.push({ id, polygon: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], signalId, crossesLanes });
   }
-  crosswalk('cw.main', 9.6, 18.4, 26, 38, 'sig.main.ped', mainLanes, 0.6, 1.08);   // hero zebra, centre (14,32)
+  crosswalk('cw.main', 9.6, 18.4, 26, 38, 'sig.main.ped', mainLanes, 0.56, 1.2, 0.76);   // hero zebra, centre (14,32)
   crosswalk('cw.east', 35, 41, 26, 38, 'sig.main.ped', mainLanes);   // in line with the alley gap (38,32)
   crosswalk('cw.side', 58, 70, 16, 20, 'sig.side.ped', ['side.sb', 'main.eb.1']);
   crosswalk('cw.tram', 33, 37, 56, 66, 'sig.tram.ped', ['tram']);
