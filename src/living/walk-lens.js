@@ -43,6 +43,10 @@ const METRES = 'uniform vec2 uClip; float metres( float z ) { return uClip.x * u
 // The film's night: no black, shadows teal at about 30, more to see in the middle; lamplight (warm) keeps its depth, its brightest parts go paler.
 // uNight: 1 out of doors, 0 in the tea house, which has light enough of its own.
 export const NIGHT = { mid: 0.32, keep: 0.85, lift: [0.036, 0.047, 0.048], fall: 6, pale: 0.45, corners: 0.18 };
+// The film's contrast on top: shadows a little deeper and blue-green (also under warm shop lamps), what is bright up to nearly white without losing its colour.
+export const DEEP = { cool: 0.58, teal: [0.86, 1.03, 1.12], dark: 0.15, floor: 0.014, light: 0.52, amber: 0.45, from: 0.4, to: 0.72, knee: 0.8, top: 0.98 }; // floor: keeps the deepest from going to nothing; amber: how much less of the push lamplight gets, it is bright enough
+// Last, once ground, haze and contrast all pull down together: the middle comes back up (street film: middle half about 68, darkest quarter about 33), deep shadow and signs stay.
+export const MIDDLE = { k: 0.44, from: [0.04, 0.16], to: [0.3, 0.62], amber: 0.6 };
 const g3 = (a) => `vec3( ${a.map((v) => v.toFixed(4)).join(', ')} )`;
 export const GRADE = `uniform float uNight;
     vec3 grade( vec3 c, vec2 uv, float aspect ) {
@@ -54,7 +58,16 @@ export const GRADE = `uniform float uNight;
       float top = max( c.r, max( c.g, c.b ) ), pale = smoothstep( 0.62, 0.84, c.g / max( c.r, 0.02 ) ) * smoothstep( 0.35, 0.75, l );
       c = mix( c, top * vec3( 1.0, 0.97, 0.84 ), ${NIGHT.pale.toFixed(3)} * uNight * pale * step( c.b, c.r ) );
       vec2 q = ( uv - 0.5 ) * vec2( min( aspect, 1.5 ), 1.0 );
-      return c * ( 1.0 - ${NIGHT.corners.toFixed(3)} * smoothstep( 0.18, 1.0, dot( q, q ) ) );
+      c *= 1.0 - ${NIGHT.corners.toFixed(3)} * smoothstep( 0.18, 1.0, dot( q, q ) );
+      l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); amber = ( c.r - c.b ) / max( c.r, 0.05 );
+      vec3 d = mix( c, l * ${g3(DEEP.teal)}, ${DEEP.cool.toFixed(3)} * ( 1.0 - smoothstep( 0.05, 0.3, l ) ) * ( 1.0 - 0.15 * smoothstep( 0.55, 0.85, amber ) ) );
+      d *= ( 1.0 - ${DEEP.dark.toFixed(3)} * smoothstep( 0.07, 0.16, l ) * ( 1.0 - smoothstep( 0.22, 0.42, l ) ) ) * ( 1.0 + ${DEEP.light.toFixed(3)} * ( 1.0 - ${DEEP.amber.toFixed(3)} * smoothstep( 0.35, 0.75, amber ) ) * smoothstep( ${DEEP.from.toFixed(3)}, ${DEEP.to.toFixed(3)}, l ) );
+      d += ${g3(DEEP.teal.map((v) => v * DEEP.floor))} * ( 1.0 - smoothstep( 0.05, 0.13, l ) );
+      l = dot( d, vec3( 0.2126, 0.7152, 0.0722 ) );
+      d *= 1.0 + ${MIDDLE.k.toFixed(3)} * smoothstep( ${MIDDLE.from.map((v) => v.toFixed(3)).join(', ')}, l ) * ( 1.0 - smoothstep( ${MIDDLE.to.map((v) => v.toFixed(3)).join(', ')}, l ) ) * ( 1.0 - ${MIDDLE.amber.toFixed(3)} * smoothstep( 0.35, 0.75, amber ) );
+      top = max( d.r, max( d.g, d.b ) );
+      if ( top > ${DEEP.knee.toFixed(3)} ) d *= ( ${DEEP.knee.toFixed(3)} + ${(DEEP.top - DEEP.knee).toFixed(3)} * ( 1.0 - exp( ( ${DEEP.knee.toFixed(3)} - top ) / ${(DEEP.top - DEEP.knee).toFixed(3)} ) ) ) / top;
+      return mix( c, d, uNight );
     }`;
 // How much of the night an eye at p sees: 0 well inside the tea house, 1 from a metre and a half outside it, no jump at the door.
 export function nightAt(p) {
@@ -62,6 +75,9 @@ export function nightAt(p) {
   return u * u * (3 - 2 * u);
 }
 
+// A thin edge of light on what stands close in front of something far behind it, in the colour of what shines there: people against the signs. Never brighter than that, or the steps of the depth picture would show as a dotted line.
+// wide: m on the thing itself; behind: how much farther off the next point must be (share, m); far: m at which it is gone.
+export const RIM = { wide: 0.014, behind: [1.2, 0.8], near: [0.7, 1.3], far: [8, 15], k: 0.6, share: 0.85 };
 export const PASSES = {
   // One point that remembers how far off the middle of the view is (as 1/m); it moves there bit by bit, all on the card.
   focus: `uniform sampler2D tDepth; uniform float uEase; ${METRES}
@@ -121,13 +137,23 @@ export const PASSES = {
       }
       gl_FragColor = vec4( mix( texture2D( tOwn, vUv ).rgb, s / 16.0, 0.62 ), 1.0 );
     }`,
-  last: `uniform sampler2D tScene, tSoft, tBloom; uniform vec2 uSize; uniform float uTime, uBloom; ${GRADE}
+  last: `uniform sampler2D tScene, tSoft, tBloom, tDepth; uniform vec2 uSize; uniform float uTime, uBloom, uRim; ${METRES} ${GRADE}
     float grain( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
     void main() {
       vec3 c = texture2D( tScene, vUv ).rgb; vec4 soft = texture2D( tSoft, vUv );
       c = mix( c, soft.rgb, smoothstep( 0.10, 0.32, soft.a ) );
       vec3 b = texture2D( tBloom, vUv ).rgb * uBloom;
       c = sqrt( c * c + b * ( 1.0 - c * c ) );
+      float m = metres( texture2D( tDepth, vUv ).r );
+      if ( uRim > 0.0 && m < ${RIM.far[1].toFixed(1)} ) {
+        float w = clamp( ${RIM.wide.toFixed(4)} * uRim / m, 1.2 / uSize.y, 0.007 ), far = m * ${RIM.behind[0].toFixed(2)} + ${RIM.behind[1].toFixed(2)}; vec3 edge = c;
+        for ( int i = 0; i < 3; i ++ ) { // left, right, above
+          vec2 e = vec2( i == 0 ? - uSize.y / uSize.x : i == 1 ? uSize.y / uSize.x : 0.0, i == 2 ? 1.0 : 0.0 );
+          float on = 0.5 * ( step( far, metres( texture2D( tDepth, vUv + e * w * 0.5 ).r ) ) + step( far, metres( texture2D( tDepth, vUv + e * w ).r ) ) );
+          if ( on > 0.0 ) edge = max( edge, mix( c, ${RIM.share.toFixed(2)} * texture2D( tSoft, vUv + e * w * 4.0 ).rgb, on ) );
+        }
+        c = mix( c, edge, ${RIM.k.toFixed(2)} * smoothstep( ${RIM.near[0].toFixed(2)}, ${RIM.near[1].toFixed(2)}, m ) * ( 1.0 - smoothstep( ${RIM.far[0].toFixed(1)}, ${RIM.far[1].toFixed(1)}, m ) ) );
+      }
       c = grade( c, vUv, uSize.x / uSize.y ); float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
       c += ( grain( gl_FragCoord.xy + fract( uTime * 7.13 ) * 311.0 ) - 0.5 ) * 0.022 * ( 1.0 - 0.6 * l );
       gl_FragColor = vec4( c, 1.0 );
@@ -175,7 +201,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
   const quad = new THREE.Mesh(new THREE.BufferGeometry()), room = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   quad.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   quad.frustumCulled = false; room.add(quad); room.matrixWorldAutoUpdate = false;
-  const U = { uClip: { value: new THREE.Vector2() }, uFocusOn: { value: 1 }, uTime: { value: 0 }, uBloom: { value: bloom }, uSize: { value: new THREE.Vector2() }, uNight: { value: 1 }, uGrade: { value: 0 } };
+  const U = { uClip: { value: new THREE.Vector2() }, uFocusOn: { value: 1 }, uTime: { value: 0 }, uBloom: { value: bloom }, uSize: { value: new THREE.Vector2() }, uNight: { value: 1 }, uRim: { value: 1 }, uGrade: { value: 0 } };
   const mats = Object.fromEntries(Object.entries({ ...PASSES, edges: EDGES }).map(([k, f]) => {
     const own = {}; for (const [, n] of f.matchAll(/\b(t[A-Z]\w+)\b/g)) own[n] ??= { value: null };
     for (const n of ['uStep', 'uDisc']) if (f.includes(n)) own[n] = { value: new THREE.Vector2() };
@@ -218,7 +244,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
         const { calls, triangles } = info; // what the page's tools ask for is the cost of the world, not of a full-screen triangle
         renderer.autoClear = false;
         const now = performance.now() / 1000, dt = Math.min(0.25, now - last); last = now;
-        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uGrade.value = 0;
+        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uRim.value = 0.5 / Math.tan((camera.fov ?? 60) * Math.PI / 360); U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uGrade.value = 0;
         camera.getWorldDirection(dir); // a jump to another place, or a cut to another view, is in focus at once
         mats.focus.uniforms.uEase.value = at.distanceTo(camera.position) > 2.5 || dir.dot(was) < 0.6 ? 1 : 1 - Math.exp(-FOCUS.ease * dt);
         at.copy(camera.position); was.copy(dir);
@@ -229,7 +255,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
         pass('bright', chain[0].a, { tFrom: half.texture }, px(half));
         for (let i = 1; i < chain.length; i++) pass('down', chain[i].a, { tFrom: chain[i - 1].a.texture }, px(chain[i - 1].a));
         for (let i = chain.length - 2; i >= 0; i--) { const from = chain[i + 1].b ?? chain[i + 1].a; pass('up', chain[i].b, { tFrom: from.texture, tOwn: chain[i].a.texture }, px(from)); }
-        pass('last', null, { tScene: seen, tSoft: soft.texture, tBloom: chain[0].b.texture });
+        pass('last', null, { tScene: seen, tSoft: soft.texture, tBloom: chain[0].b.texture, tDepth: world.depthTexture });
         info.calls = calls + lens.passes; info.triangles = triangles + lens.passes;
         if (!tried) { // the first time: did the card take it all?
           tried = true;
