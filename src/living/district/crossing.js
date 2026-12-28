@@ -265,10 +265,17 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // (awning colour, blade side, tanks), because the layout of the whole district hangs on it.
   const kit = facadeKit(THREE, { seed });
   const HERO = [14, 34]; // the crossing: detail falls off with distance from it
+  // On foot the tram street and the plaza are as close as the crossing: rooms, balconies and shops there too (the shots keep theirs).
+  const WALKED = globalThis.__walkPage === true;
+  const walked = (tag, fx, fz, len) => { // N fronts on the main road stay as they are; past the gatehouses nobody walks
+    if (!WALKED || fz < 41 || (tag === 'N' && fz === 42) || fx - len / 2 > 84 || fx + len / 2 < -44) return 0;
+    const out = Math.max(fx - len / 2 - 44, 6 - fx - len / 2, 0);
+    return out < (tag === 'N' ? 1 : 3) ? 2 : 1;
+  };
   function building(x0, x1, z0, z1, h, fronts, wall, ends = 'WE') {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
     const faces = [[cx, z1, 0, w, 'S'], [cx, z0, Math.PI, w, 'N'], [x1, cz, Math.PI / 2, d, 'E'], [x0, cz, -Math.PI / 2, d, 'W']];
-    const region = z0 >= 80 ? 'day' : z0 >= 42 ? 'south' : 'north';
+    const region = (z0 >= 80 ? 'day' : z0 >= 42 ? 'south' : 'north') + (WALKED && z0 >= 42 ? (cx < 16 ? 'W' : 'E') : '');
     for (const [fx, fz, ry, len, tag] of faces) {
       const nx = Math.round(Math.sin(ry)), nz = Math.round(Math.cos(ry)); // outward normal
       const shops = fronts.includes(tag) && len > 4, blade = [];
@@ -282,7 +289,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       const neonFront = tag === 'S' && z1 === 52 && fx + len / 2 > -25 && fx - len / 2 < -9;
       const far = Math.max(fx - len / 2 - HERO[0], HERO[0] - fx - len / 2, 0) + Math.max(0, Math.abs(fz - HERO[1]) - 20) * 0.8;
       const back = tag === 'N' && z0 < 0, detail = blank ? 1 : back ? 0 : neonFront ? 1 : far < (z0 >= 80 ? 8 : 15) ? 2 : far < 40 || (x0 === 74 && z0 < 0 && tag !== 'N') ? 1 : 0;
-      kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail, region, calm: neonFront || (tag === 'S' && x0 === 3.6),
+      kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail: blank || neonFront || (tag === 'S' && z0 >= 80) ? detail : Math.max(detail, walked(tag, fx, fz, len)), region, calm: neonFront || (tag === 'S' && x0 === 3.6),
         corner: side && shops ? [fronts.includes(nx > 0 ? 'S' : 'N') ? 3.3 : 0, fronts.includes(nx > 0 ? 'N' : 'S') ? 3.3 : 0] : null });
     }
     kit.roof(x0, x1, z0, z1, h, Math.abs(cx - HERO[0]) < 70 ? 1 : 0);
@@ -474,7 +481,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- plaza tree, fruit stalls ----------
   const TRX = 42, TRZ = 44;
   B.box(M.planter, TRX, 0.4, TRZ, 4, 0.5, 4); B.box(M.leaf, TRX, 0.63, TRZ, 3.6, 0.04, 3.6); // soil below the planter rim
-  B.cyl(M.trunk, TRX, 3.35, TRZ, 0.45, 6.2); collide(TRX, 0.4, TRZ, 2, 0.4, 2); // base 0.25 below the planter top, so the trunk seats in it
+  if (!WALKED) B.cyl(M.trunk, TRX, 3.35, TRZ, 0.45, 6.2); // on foot the banyan of place-tramstreet-banyan.js stands here
+  collide(TRX, 0.4, TRZ, 2, 0.4, 2); // base 0.25 below the planter top, so the trunk seats in it
   // Canopy of overlapping lobes in three close greens: one smooth ellipsoid read as a flat lollipop disc at night.
   // Every lobe stays inside x <= 43.9 (the block fronting the plaza starts at x = 44) and z 42.2..45.8, so none of
   // them slices through the building front. Material per lobe comes from hash(), not rnd(): the seeded stream (and
@@ -482,7 +490,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const leafDark = std('leafDark', 0x1e2e22, { roughness: 1.0, flatShading: true });
   const leafLight = std('leafLight', 0x446246, { roughness: 1.0, flatShading: true });
   const leafMats = [M.leaf, leafDark, leafLight];
-  [[41.5, 6.8, 44.0, 1.9, 1.35, 1.8],    // core mass
+  if (!WALKED) [[41.5, 6.8, 44.0, 1.9, 1.35, 1.8],    // core mass
     [40.9, 7.2, 43.6, 1.3, 0.75, 1.3],   // upper west
     [41.9, 7.45, 44.5, 1.05, 0.75, 1.05],// upper east
     [41.0, 6.1, 44.4, 1.25, 0.65, 1.2],  // lower west
@@ -493,9 +501,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     [40.6, 6.7, 44.05, 0.7, 0.5, 0.7]    // west clump
   ].forEach(([x, y, z, rx, ry, rz], i) => B.sphere(leafMats[hash(i, 5) % 3], x, y, z, rx, ry, rz));
   // short branch stubs from the trunk top into the crown, so the canopy reads as a tree and not a floating disc
-  B.cyl(M.trunk, 41.6, 6.9, 44.0, 0.09, 1.4, 0.55, 0);
-  B.cyl(M.trunk, 41.7, 6.8, 43.7, 0.08, 1.3, 0.45, -0.4);
-  B.cyl(M.trunk, 41.7, 6.8, 44.35, 0.08, 1.3, 0.45, 0.4);
+  if (!WALKED) B.cyl(M.trunk, 41.6, 6.9, 44.0, 0.09, 1.4, 0.55, 0);
+  if (!WALKED) B.cyl(M.trunk, 41.7, 6.8, 43.7, 0.08, 1.3, 0.45, -0.4);
+  if (!WALKED) B.cyl(M.trunk, 41.7, 6.8, 44.35, 0.08, 1.3, 0.45, 0.4);
   group.add(buildChildMap(THREE)); collide(39, 0.65, 43.65, 0.6, 0.5, 0.5); // child, stool, lantern; 0.4 m west of the planter
   const stall = new THREE.Group(); stall.name = 'street.marketStall'; stall.position.set(18, 0, 77.5); group.add(stall);
   const FB = makeBatcher(THREE), crate = std('crate', 0x6e5638);
