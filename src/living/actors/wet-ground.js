@@ -16,8 +16,9 @@ export const WET = {
   drain: [0.38, 0.66, 2.3], bare: 0.15,                          // high places have shed their film: map from, to, m; share of the image that is left there
   steep: 1, grain: 0.9,                                        // the unevenness that is seen, exaggerated; share of the finest stones' spread that the film leaves: light breaks into dabs and does not wash out
   // Where feet and wheels have worn the crossing hollow a smooth film stands, broken by the finest stones: x, z, half sizes (m), how much it shows. rest: what the road round them shows
-  pools: [[14.81, 32.13, 0.58, 0.75, 4.2], [15.12, 33.12, 0.58, 0.62, 2.8], [12.7, 32.12, 0.55, 0.55, 10], [14.1, 34.48, 0.62, 0.55, 2.4], [18.16, 28.12, 0.75, 0.85, 2.4], [16.24, 27.73, 0.66, 0.46, 2.4], [15.4, 27.8, 0.72, 0.4, 2.6], [14.77, 27.88, 0.54, 0.44, 3]],
-  ragged: 2.4, soft: 0.8, rest: 0.6, crisp: [0.9, 0.5], // steep and grain in the pools: light breaks into fine grain there, and washes out on the road round them
+  pools: [[14.81, 32.13, 0.55, 0.7, 2.6], [15.12, 33.12, 0.5, 0.55, 2.8], [12.7, 32.12, 0.55, 0.55, 10], [14.1, 34.48, 0.62, 0.55, 2.4], [18.16, 28.12, 0.85, 0.95, 4], [16.24, 27.73, 0.66, 0.46, 3.6], [15.4, 27.8, 0.72, 0.4, 3.8], [14.77, 27.88, 0.54, 0.44, 4]],
+  ragged: 2.4, soft: 0.8, rest: 0.4, crisp: [0.4, 0.25], // steep and grain in the pools: light breaks into fine grain there, and washes out on the road round them
+  wind: [[0.052, 0.9, 0.36], [0.033, 0.92, 0.6]], gust: 0.17, warp: 4.5, // ripples that the wind draws on the pools: m, direction; steepest slope; how crooked they run
   still: 0.5,  fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
 };
 export const LAYER2 = [0.8, 0.6, 0.83]; // cos, sin, scale of the second layer of the tile
@@ -25,7 +26,7 @@ export const LAYER2 = [0.8, 0.6, 0.83]; // cos, sin, scale of the second layer o
 const WAVE_RANGE = 0.5; // slopes of the waves as bytes: -0.25..0.25
 // Shared by the road and by the rings of rain-splash.js.
 export const WET_GLSL = WALKING ? WALK_GLSL : `
-uniform sampler2D uSim, uWaves; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform vec2 uBar[${WET.discs}]; uniform float uWetness; float wetVar = 0.0, wetFilm = 1.0;
+uniform sampler2D uSim, uWaves; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform vec2 uBar[${WET.discs}]; uniform float uWetness, uNow; float wetVar = 0.0, wetFilm = 1.0;
 float lowAt(vec2 p) { return texture2D(uSim, p).a; }
 float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.0 - uWetness); return smoothstep(l - ${WET.edge}, l + ${WET.edge}, lowAt(p / ${WET.tile.toFixed(1)})); }
 // slope of the surface (n.xz / n.y); wetVar: variance of what is finer than the pixel (LEAN: mean square less square of the mean); wetFilm: how far a film covers the stones
@@ -40,8 +41,10 @@ vec2 wetSurface(vec2 p, float water) {
   float pool = 0.0, rag = ${WET.ragged.toFixed(2)} * (lowAt(p / 1.7) - 0.5);
   ${WET.pools.map(([x, z, a, b, k]) => `pool = max(pool, ${k.toFixed(2)} * smoothstep(0.0, ${WET.soft.toFixed(2)}, 1.0 - length((p - vec2(${x.toFixed(2)}, ${z.toFixed(2)})) / vec2(${a.toFixed(2)}, ${b.toFixed(2)})) + rag));`).join('\n  ')}
   wetFilm = max(wetFilm * ${WET.rest.toFixed(2)}, pool); pool = min(pool, 1.0);
-  wetVar = stones * mix(${WET.grain.toFixed(2)}, ${WET.crisp[1].toFixed(2)}, pool) + ${WET.fine};
-  return s.xy * still * mix(${WET.steep.toFixed(2)}, ${WET.crisp[0].toFixed(2)}, pool) + r;
+  float ruf[2]; ruf[0] = lowAt(p / 1.3 + vec2(0.21, 0.4)) - 0.5; ruf[1] = lowAt(p / 1.9 + vec2(0.63, 0.7)) - 0.5; vec2 wind = vec2(0.0); float blur = 0.0, high, near, px = max(length(dFdx(p)), length(dFdy(p))); // ripples finer than the pixel only widen the image
+  ${WET.wind.map(([l, x, z], i) => { const q = Math.hypot(x, z), k = `vec2(${(x / q).toFixed(4)}, ${(z / q).toFixed(4)})`, w = 2 * Math.PI; return `high = ${WET.gust.toFixed(3)} * pool * max(0.0, ruf[${i}] * 5.0 + 0.5); near = clamp(2.0 - ${(4 / l).toFixed(3)} * px, 0.0, 1.0); blur += high * high * (1.0 - near * near); wind += ${k} * (high * near * sin(${w.toFixed(5)} * (dot(p, ${k}) / ${l} + ${WET.warp.toFixed(1)} * ruf[${i}]) - ${(w / l * 0.25).toFixed(4)} * uNow));`; }).join('\n  ')}
+  wetVar = stones * mix(${WET.grain.toFixed(2)}, ${WET.crisp[1].toFixed(2)}, pool) + ${WET.fine} + blur;
+  return s.xy * still * mix(${WET.steep.toFixed(2)}, ${WET.crisp[0].toFixed(2)}, pool) + r + wind;
 }
 vec2 rippleAt(vec2 p) { return wetSurface(p, 1.0); } // for the rings of rain-splash.js, which are drawn on standing water
 // mirrored light at w seen along v (to the eye), surface tilted by s; extra: further tilt
@@ -81,7 +84,7 @@ export function createWetGround(THREE, emitters, district) {
   const uniforms = {
     uSim: { value: sims[0] }, uWaves: { value: null },
     uDisc: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uFace: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uGlow: { value: Array.from({ length: N }, () => new THREE.Vector3()) },
-    uBar: { value: Array.from({ length: N }, () => new THREE.Vector2()) }, uWetness: { value: 0 },
+    uBar: { value: Array.from({ length: N }, () => new THREE.Vector2()) }, uWetness: { value: 0 }, uNow: { value: 0 },
   };
   if (live) { const t = uniforms.uWaves.value = new THREE.DataTexture(frames[0], SIM.wavePx, SIM.wavePx, THREE.RGFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; }
   const done = new WeakSet();
@@ -115,7 +118,7 @@ export function createWetGround(THREE, emitters, district) {
       let top = group; while (top.parent) top = top.parent;
       if (top !== root) { root = top; root.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach(patch); }); arm = []; root.traverse((o) => { if (o.name === 'overhead.arm') arm.push(o); }); }
       for (const o of arm) o.visible = eye.p[1] < 12; // the mast's arm hangs in the way of the shots from above
-      uniforms.uWetness.value = wet;
+      uniforms.uWetness.value = wet; uniforms.uNow.value = t;
       const w = uniforms.uWaves.value, f = frames && frames[waveFrame(t)];
       if (w && w.image.data !== f) { w.image.data = f; w.needsUpdate = true; }
       const s = pickDiscs(list, eye.p, eye.f);
