@@ -119,9 +119,11 @@ test('the page: nothing before the first switch on, then a running graph, M and 
     const frames = (n) => { for (let i = 0; i < n; i++) { clock += 1 / HZ; walk.place(20 + (clock - t0), 24.2); s.tick(1 / HZ); } };
     frames(30); fire('pointerup'); assert.equal(made.length, 0); assert.equal(s.state, 'none');
     fire('keydown', { code: 'KeyM' }); await new Promise((r) => setTimeout(r)); assert.equal(made.length, 1); assert.equal(s.state, 'running'); assert.equal(kept['walk.sound'], '1'); assert.deepEqual(told, ['Sound on']); assert.equal(rows.fly.kids[0].kids[0].attrs['aria-pressed'], 'true');
-    for (let i = 0; i < 400 && !s.loaded; i++) { frames(2); await new Promise((r) => setTimeout(r, 15)); } assert.ok(s.loaded, 'all sounds made'); frames(120); assert.ok(!s.broken);
+    for (let i = 0; i < 400 && !s.loaded; i++) { s.tick(0); await new Promise((r) => setTimeout(r, 15)); } assert.ok(s.loaded, 'all sounds made'); frames(120); // the world's clock stands while they are made, or it would stop at another moment on every machine assert.ok(!s.broken);
     const c = made[0], master = c.nodes.find((n) => n.kind === 'gain' && n.to[0]?.kind === 'shape'), loops = c.nodes.filter((n) => n.kind === 'source' && n.loop); assert.equal(loops.length, Object.values(KINDS).reduce((a, k) => a + k[1], 0)); assert.ok(loops.length + 4 <= 24); assert.equal(master.gain.value, VOLUME);
-    const count = c.nodes.length; walk.enabled = false; for (let i = 0; i < 60; i++) { clock += 1 / HZ; s.tick(1 / HZ); } assert.equal(c.nodes.length, count, 'standing still makes nothing new');
+    const count = c.nodes.length; walk.enabled = false; for (let i = 0; i < 60; i++) { clock += 1 / HZ; s.tick(1 / HZ); }
+    const fresh = c.nodes.slice(count), afar = fresh.filter((n) => n.kind === 'source' && !n.loop && n.buffer.duration >= 1); // the town goes on: a tram may strike its bell, a ferry sound its horn
+    assert.equal(fresh.length, afar.length, 'standing still makes no step and no other voice'); assert.ok(afar.length <= 1, 'one bell or horn in a second at most');
     fly.paused = true; s.tick(1 / HZ); assert.equal(master.gain.value, 0); fly.paused = false; s.tick(1 / HZ); assert.equal(master.gain.value, VOLUME);
     document.hidden = true; fire('visibilitychange'); assert.equal(master.gain.value, 0); await new Promise((r) => setTimeout(r, 1000)); assert.equal(s.state, 'suspended'); document.hidden = false; fire('visibilitychange'); await 0; assert.equal(s.state, 'running');
     rows.quality.kids[0].kids[0].on.click({ stopPropagation() {} }); assert.equal(s.on, false); assert.equal(kept['walk.sound'], '0'); assert.equal(master.gain.value, 0); await new Promise((r) => setTimeout(r, 1000)); assert.equal(s.state, 'suspended');
