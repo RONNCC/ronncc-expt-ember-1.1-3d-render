@@ -18,7 +18,7 @@ const DOOR_BOX = { x0: 16.6, x1: 20.2, z0: 52, z1: 54.0 }; // Wing Kee porch
 const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x25252b, 0x6b2f3a, 0x23262e]; // per tape variant, as the old figures wore
 const LEGS = [0x1c2029, 0x2f2b26, 0x18202b, 0x3a3c42, 0x1f1f21, 0x2c2420, 0x17171c];
 // cream, maroon, teal-grey, pale grey, charcoal, teal; the last is the one red umbrella
-const UMBRELLA = [0xaba38c, 0x66404a, 0x40474a, 0x868e8a, 0x35353a, 0x2b4a4c, 0xbc1712];
+const UMBRELLA = [0xaba38c, 0x66404a, 0x40474a, 0x868e8a, 0x35353a, 0x2b4a4c, 0xb0241c];
 // what each look may wear beside its variant's coat: [coat colours] (null = the variant's own), trousers
 const WARDROBE = {
   hoodie: { coat: [0x2b3a55, 0x3c4a3a, 0x24262b, 0x55585c, 0x5b3b2c, 0x2c4a50], legs: [0x1d2940, 0x20242c, 0x2b3346] },
@@ -202,7 +202,7 @@ export async function createSkinnedPeds(reader, { url = './assets/people.glb', d
     p.group.visible = false;
     group.add(p.group);
     if (WALKING) { const g = p.group, up = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); }; }
-    return { id, i, p, drawn: new THREE.Vector3(), side: mine(id, 'hand') ?? (hero || idHash(id, 27) < 0.88 ? 1 : -1), size: mine(id, 'canopy') ?? (hero ? 1.16 : 1.10 + idHash(id, 7) * 0.18), party: mine(id, 'party'), variant: -1 };
+    return { id, i, p, drawn: new THREE.Vector3(), side: mine(id, 'hand') ?? (hero || idHash(id, 27) < 0.88 ? 1 : -1), size: mine(id, 'canopy') ?? (hero ? 1.20 : 1.10 + idHash(id, 7) * 0.18), party: mine(id, 'party'), variant: -1 };
   });
 
   const walk = district?.walkable?.positions;
