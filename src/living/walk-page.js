@@ -1,10 +1,11 @@
 // The page around the walk (walk.html): start screen, frame loop, place names, and a picture size that keeps it smooth.
 import { PLACES } from './camera/walk-mode.js';
+import { installFly } from './fly-page.js';
 import { makeWalkGovernor } from './lighting.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function runWalk({ renderer, camera, walk, params, setTime, now, lights = null }) {
+export function runWalk({ THREE, scene, renderer, camera, walk, reader, params, setTime, now, lights = null }) {
   const auto = params.get('auto') === '0'; // tests drive the frames themselves
   camera.fov = 62; camera.near = 0.08; camera.updateProjectionMatrix();
   walk.goto(params.get('at') ?? 'crossing');
@@ -17,13 +18,15 @@ export function runWalk({ renderer, camera, walk, params, setTime, now, lights =
 
   const start = $('start'), sign = $('sign'), help = $('help');
   let started = auto, area = '', shown = 0;
-  const begin = () => { if (started) return; started = true; start?.classList.add('gone'); help?.classList.add('show'); setTimeout(() => help?.classList.remove('show'), 9000); };
-  start?.classList.remove('loading');
+  const begin = () => { if (started) return; started = true; fly.start(); start?.classList.add('gone'); help?.classList.add('show'); setTimeout(() => help?.classList.remove('show'), 9000); };
   if (auto) start?.classList.add('gone');
   start?.addEventListener('click', () => { begin(); renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); });
   addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key.length === 1 || e.key.startsWith('Arrow')) begin(); if (e.key === 'h' || e.key === 'H') help?.classList.toggle('show'); });
   const tell = (name) => { if (!sign || !name) return; sign.textContent = name; sign.classList.add('show'); shown = performance.now(); };
   walk.onJump = (p) => { area = p.name; tell(p.name); };
+  const fly = installFly({ THREE, scene, camera, renderer, walk, reader, params, tell, clock: now, begin: (lock) => { begin(); if (lock) renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } }); // looking round from the air
+  if (started) fly.start(); window.__fly = fly;
+  start?.classList.remove('loading');
 
   let last = performance.now(), hidden = false;
   document.addEventListener('visibilitychange', () => { hidden = document.hidden; last = performance.now(); });
@@ -32,11 +35,12 @@ export function runWalk({ renderer, camera, walk, params, setTime, now, lights =
     if (hidden) return;
     const ms = t - last; last = t;
     const dt = Math.min(0.1, Math.max(0, ms / 1000));
-    walk.enabled = started;
-    walk.tick(dt);
-    setTime(now() + dt);
+    walk.enabled = started && !fly.active;
+    const next = fly.time(fly.paused ? 0 : dt);
+    if (!fly.tick(dt)) walk.tick(dt);
+    setTime(next);
     if (started) {
-      const a = walk.area();
+      const a = fly.active ? '' : walk.area();
       if (a && a !== area) { area = a; tell(a); }
       if (shown && t - shown > 2600) { sign?.classList.remove('show'); shown = 0; }
     }

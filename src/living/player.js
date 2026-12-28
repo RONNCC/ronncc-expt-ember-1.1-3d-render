@@ -205,12 +205,14 @@ function setTime(t) {
     applyDof(cam.dof);
   }
   if (cheap) { camera.updateMatrixWorld(); cheap.from(camera); walkLights?.update(camera.position); }
-  locals?.update(curT, camera);
+  if (shot?.everyone) locals?.update(shot.everyone, null); // the whole-world file: no one place to look from, and 170 people at their jobs hold still at this second
+  else locals?.update(curT, camera);
   for (const v of views) v.view.apply(state, curT, camera);
-  if (walk) { walk.setMovers(state); if (WALK) reader.sim.visitor = walk.feet; }
+  if (walk) { walk.setMovers(state); if (WALK) reader.sim.visitor = walk.away ? [0, 0, 9999] : walk.feet; }
   if (skinnedPeds) skinnedPeds.apply(curT, camera);
   const w = state.get('weather');
-  if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
+  if (walk?.clear) scene.fog.far = 1e6; // the walk page's brighter light: no mist either (mist.js)
+  else if (w) scene.fog.far = Math.max(FOG_MIN_FAR, FOG_FAR - 450 * w.a[0]); // heavier rain -> thicker air, floored so the street grid stays countable
   const L = lightingAt(curT, TOD);
   if (L) {
     if (skyDome) skyDome.visible = false; // the dome is a night storm; time of day paints its own sky
@@ -339,7 +341,7 @@ if (WALK && district) {
   const { mergeForWalk } = await import('./walk-merge.js');
   cheap = mergeForWalk(THREE, { district, views });
   camera.userData.hidden = cheap.hider.hidden; camera.userData.lamp = walkLights?.shade ?? null;
-  runWalk({ THREE, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: QUALITY_ASKED ? null : walkLights });
+  runWalk({ THREE, scene, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: QUALITY_ASKED ? null : walkLights });
 }
 
 window.__shot = shot;

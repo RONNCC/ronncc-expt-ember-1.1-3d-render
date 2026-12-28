@@ -24,6 +24,7 @@ const canvas = () => createCanvas(300, 150);
 const CP = createCanvas(1, 1).constructor.prototype;
 Object.defineProperty(CP, 'data', { value: undefined, configurable: true });
 CP.toBlob = function (cb) { this.getContext('2d').getImageData(0, 0, 1, 1); cb(new Blob([this.toBuffer('image/png')], { type: 'image/png' })); };
+if (shotFile && JSON.parse(fs.readFileSync(shotFile)).everyone) globalThis.__wholeWorld = true; // tools/world: with all that a walker finds
 globalThis.window = globalThis; globalThis.self = globalThis; globalThis.addEventListener = () => {};
 globalThis.HTMLCanvasElement = createCanvas(1, 1).constructor;
 globalThis.HTMLImageElement = class {}; globalThis.ImageBitmap ??= class {};

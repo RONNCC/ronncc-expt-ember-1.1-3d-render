@@ -1,0 +1,12 @@
+{
+  "exposure": 2.6,
+  "tonemap": "view",
+  "viewTransform": "AgX",
+  "look": "AgX - Medium High Contrast",
+  "fog": null,
+  "lineWidthPx": 0.12,
+  "atmosphere": { "mist": { "street": 110 } },
+  "warmLamps": [{ "pos": [17.2, -23.6, 2.4], "aim": [16.6, -27.4, 0.0], "size": [2.4, 0.8], "power": 320, "color": [1.0, 0.42, 0.1] }],
+  "mapLamp": { "power": 0.1, "spread": 0.09, "color": [0.95, 0.89, 0.76], "dapple": 0.34, "aimOffset": [0.04, -0.01, 0] },
+  "materials": { "childMap.paper": { "inputs": { "Emission Strength": 0.0 } } }
+}
