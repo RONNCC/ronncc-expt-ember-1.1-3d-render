@@ -634,6 +634,7 @@ def umbrella_cloth():
                 shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.5)))
             col = tint(N, p, shade)
             N.feed(p.inputs["Roughness"], N.ramp(runs, 0.42, 0.66, 0.66, 0.42))
+            p.inputs["Specular IOR Level"].default_value = 0.22  # wet cloth, not lacquer: dark ones stay dark
             bump = N.new("ShaderNodeBump")
             bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.32, 0.02
             N.feed(bump.inputs["Height"], m("ADD", folds, m("MULTIPLY", runs, 0.3)))
