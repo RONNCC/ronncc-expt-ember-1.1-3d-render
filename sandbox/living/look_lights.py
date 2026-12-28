@@ -64,6 +64,9 @@ RIG = {
     # others only the noise-free share). "high": the sky light left above the street (its tint from 4 m up to 14 m)
     "front": 20.0, "board": 8.0, "blade": 9.0, "spill": 0.6, "hardFronts": 9, "high": [0.20, 0.33, 0.52],
     "globe": 1.5, "halo": 0.45, "haloR": [1.6, 0.07],  # glow of a lamp globe itself; glow of the wet air round it (rain_fall.py)
+    # street lamps against the rest: watts and colour of the globes; what the standing water mirrors of the lights near by
+    # ("mirror": {"gain", "most" radiance, "pure": > 1 pushes the colour away from grey}); None leaves the page's own
+    "globeWatts": 1.0, "globeTint": None, "headTint": [1.0, 0.78, 0.52], "mirror": None,
     "real": True,  # False: only the noise-free share ("soft"), for a shot lit by its own few "warmLamps"
 }
 
@@ -361,7 +364,7 @@ def vehicles(scene, eye, rig):
         heads = sorted(heads, key=lambda p: p[1])
         for p in (heads[0], heads[-1]):
             q = Vector((max(p[0], hi[0]) + 0.06, p[1], p[2]))
-            add_light(scene, "light.head", "SPOT", rig["headlamp"] * rig["gain"], (1.0, 0.78, 0.52), facing(q, (1, 0, -0.11)), r,
+            add_light(scene, "light.head", "SPOT", rig["headlamp"] * rig["gain"], rig["headTint"], facing(q, (1, 0, -0.11)), r,
                       spot_size=math.radians(62), spot_blend=0.85, shadow_soft_size=0.07, specular_factor=rig["shine"])
         tails = [p for p in lamp_boxes(r, TAILLAMPS) if p[0] < 0]
         z = float(np.mean([p[2] for p in tails])) if tails else lo[2] + 0.75
@@ -538,7 +541,7 @@ def lamp_glow(cfg, rig):
         p = principled(mat)
         for lk in list(p.inputs["Emission Color"].links):
             mat.node_tree.links.remove(lk)
-        p.inputs["Emission Color"].default_value = (*SODIUM, 1)
+        p.inputs["Emission Color"].default_value = (*(rig["globeTint"] or SODIUM), 1)
         p.inputs["Emission Strength"].default_value = rig["globe"]
         n += 1
     fall = (cfg.get("rain") or {}).get("fall")
@@ -553,6 +556,22 @@ def lamp_glow(cfg, rig):
             mat.node_tree.links.new(src, t.inputs[0])
             mat.node_tree.links.new(t.outputs[0], em.inputs["Color"])
     return n
+
+
+def mirror_discs(cfg, rig):
+    """The lamps and signs that wet_ground.py mirrors in standing water, kept inside what a night exposure holds: each one is
+    drawn as a clean disc of its mean colour, and a pale one burns a white hole in the road. Read again when the water is made."""
+    k, wet = rig["mirror"], (cfg.get("rain") or {}).get("wet") or {}
+    if not k or not wet.get("discs"):
+        return None
+    d = np.array(wet["discs"], float).reshape(-1, 10)
+    c = d[:, 7:]
+    top = np.maximum(c.max(axis=1, keepdims=True), 1e-6)
+    lamp = (np.abs(d[:, 1:2] - 5.05) < 0.3) & (c[:, :1] > c[:, 2:3] * 1.15) & (np.abs(d[:, :1]) < 200)
+    hue = np.where(lamp, np.array(rig["globeTint"] or SODIUM), (c / top) ** k.get("pure", 1.0))
+    d[:, 7:] = hue * np.minimum(top * k.get("gain", 1.0), k.get("most", 1e9))
+    wet["discs"] = [float(v) for v in d.ravel()]
+    return int(lamp.sum())
 
 
 def fakes(scene):
@@ -693,6 +712,9 @@ def rig_up(cfg, scene):
         k, s["tint"] = split(s["colour"])
         # panels and signs: watts that give the light the radiance of the glowing surface, times the table's power
         s["watts"] = rig["gain"] * s["power"] * (1.0 if s["kind"] == "globe" and s["area"] > 0.12 else 0.08 if s["kind"] == "globe" else k if s["kind"] == "lens" else math.pi * k * max(s["area"], 0.05))
+        if s["kind"] == "globe":
+            s["watts"] *= rig["globeWatts"]
+            s["tint"] = tuple(rig["globeTint"] or s["tint"])
         score = eye.rank(s)
         if score > rig["minimum"]:
             ranked.append((score, len(ranked), s))
@@ -778,7 +800,7 @@ def rig_up(cfg, scene):
             if ob.type == "LIGHT" and ob.name.startswith("light."):
                 ob.hide_render = True
     rep["fronts"] = [len(lit), {k: sum(s["kind"] == k for s in lit) for k in ("front", "board", "blade")}]
-    rep["globes"] = lamp_glow(cfg, rig)
+    rep["globes"], rep["mirror"] = lamp_glow(cfg, rig), mirror_discs(cfg, rig)
     rep["emitters"] = quiet_emitters()
     floors()
     scene.cycles.use_light_tree = True
