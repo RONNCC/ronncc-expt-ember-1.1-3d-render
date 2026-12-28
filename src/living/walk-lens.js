@@ -6,6 +6,7 @@
 // point, or one and its edges smoothed by a small pass: LIVE.samples), so that switching the lens on or off compiles nothing anew and the picture without it stays a finished one.
 
 import { LIVE } from './quality.js';
+import { ROOM } from './district/place-interiors.js';
 
 // ------------------------------------------------------------------------------------------------ the walk's tone curve
 // three's filmic curve bends each colour channel alone, so every strong amber or red ends up cream white. This one keeps that curve
@@ -36,6 +37,31 @@ export const blurAt = (d, s) => {
 
 const VERT = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
 const METRES = 'uniform vec2 uClip; float metres( float z ) { return uClip.x * uClip.y / max( uClip.y - z * ( uClip.y - uClip.x ), 1e-4 ); }';
+// ------------------------------------------------------------------------------------------------ the grade
+// One for every quality: the last pass of the lens has it, and so has the small pass that smooths the edges when the lens is off. It works on
+// display values of the finished picture, so glow cards stay glow and never show their squares (a floor in the tone curve of each material would show them).
+// The film's night: no black, shadows teal at about 30, more to see in the middle; lamplight (warm) keeps its depth, its brightest parts go paler.
+// uNight: 1 out of doors, 0 in the tea house, which has light enough of its own.
+export const NIGHT = { mid: 0.32, keep: 0.85, lift: [0.036, 0.047, 0.048], fall: 6, pale: 0.45, corners: 0.18 };
+const g3 = (a) => `vec3( ${a.map((v) => v.toFixed(4)).join(', ')} )`;
+export const GRADE = `uniform float uNight;
+    vec3 grade( vec3 c, vec2 uv, float aspect ) {
+      float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), amber = ( c.r - c.b ) / max( c.r, 0.05 );
+      float warm = smoothstep( 0.02, 0.4, amber ), lamp = smoothstep( 0.15, 0.6, amber ); // warm: the skirt of an amber glow is dim but not in shadow: cooled, it went green
+      c = mix( c * mix( vec3( 0.91, 1.005, 1.04 ), vec3( 1.0, 0.985, 0.95 ), warm ) + vec3( 0.0, 0.003, 0.006 ), c * vec3( 1.03, 1.0, 0.955 ), smoothstep( 0.06, 0.55, l ) ); // cool shadows, warm lights
+      c *= 1.0 + uNight * ${NIGHT.mid.toFixed(3)} * smoothstep( 0.02, 0.12, l ) * ( 1.0 - smoothstep( 0.2, 0.62, l ) ) * ( 1.0 - ${NIGHT.keep.toFixed(3)} * lamp );
+      c += uNight * ${g3(NIGHT.lift)} * exp( - ${NIGHT.fall.toFixed(1)} * l );
+      float top = max( c.r, max( c.g, c.b ) ), pale = smoothstep( 0.62, 0.84, c.g / max( c.r, 0.02 ) ) * smoothstep( 0.35, 0.75, l );
+      c = mix( c, top * vec3( 1.0, 0.97, 0.84 ), ${NIGHT.pale.toFixed(3)} * uNight * pale * step( c.b, c.r ) );
+      vec2 q = ( uv - 0.5 ) * vec2( min( aspect, 1.5 ), 1.0 );
+      return c * ( 1.0 - ${NIGHT.corners.toFixed(3)} * smoothstep( 0.18, 1.0, dot( q, q ) ) );
+    }`;
+// How much of the night an eye at p sees: 0 well inside the tea house, 1 from a metre and a half outside it, no jump at the door.
+export function nightAt(p) {
+  const out = Math.max(ROOM.x0 - p.x, p.x - ROOM.x0 - ROOM.w, ROOM.z0 - p.z, p.z - ROOM.z0 - ROOM.d, p.y - 0.15 - ROOM.h), u = Math.min(1, Math.max(0, (out + 0.4) / 1.9));
+  return u * u * (3 - 2 * u);
+}
+
 export const PASSES = {
   // One point that remembers how far off the middle of the view is (as 1/m); it moves there bit by bit, all on the card.
   focus: `uniform sampler2D tDepth; uniform float uEase; ${METRES}
@@ -95,18 +121,14 @@ export const PASSES = {
       }
       gl_FragColor = vec4( mix( texture2D( tOwn, vUv ).rgb, s / 16.0, 0.62 ), 1.0 );
     }`,
-  last: `uniform sampler2D tScene, tSoft, tBloom; uniform vec2 uSize; uniform float uTime, uBloom;
+  last: `uniform sampler2D tScene, tSoft, tBloom; uniform vec2 uSize; uniform float uTime, uBloom; ${GRADE}
     float grain( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
     void main() {
       vec3 c = texture2D( tScene, vUv ).rgb; vec4 soft = texture2D( tSoft, vUv );
       c = mix( c, soft.rgb, smoothstep( 0.10, 0.32, soft.a ) );
       vec3 b = texture2D( tBloom, vUv ).rgb * uBloom;
       c = sqrt( c * c + b * ( 1.0 - c * c ) );
-      float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-      float warm = smoothstep( 0.02, 0.4, ( c.r - c.b ) / max( c.r, 0.05 ) ); // the skirt of an amber glow is dim but not in shadow: cooled, it went green
-      c = mix( c * mix( vec3( 0.91, 1.005, 1.04 ), vec3( 1.0, 0.985, 0.95 ), warm ) + vec3( 0.0, 0.003, 0.006 ), c * vec3( 1.03, 1.0, 0.955 ), smoothstep( 0.06, 0.55, l ) ); // cool shadows, warm lights
-      vec2 q = ( vUv - 0.5 ) * vec2( min( uSize.x / uSize.y, 1.5 ), 1.0 );
-      c *= 1.0 - 0.22 * smoothstep( 0.18, 1.0, dot( q, q ) );
+      c = grade( c, vUv, uSize.x / uSize.y ); float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
       c += ( grain( gl_FragCoord.xy + fract( uTime * 7.13 ) * 311.0 ) - 0.5 ) * 0.022 * ( 1.0 - 0.6 * l );
       gl_FragColor = vec4( c, 1.0 );
     }`,
@@ -114,20 +136,22 @@ export const PASSES = {
 
 // Without the lens: the world drawn with one sample a point, and its stair-stepped edges smoothed afterwards by one small pass (after FXAA).
 // Four samples a point cost about as much as everything else together where many people are in view (qa/walk-frame.mjs).
-export const EDGES = `uniform sampler2D tScene; uniform vec2 uStep;
+// uGrade: 1 when this goes straight to the screen, 0 when the lens still comes after it and grades there.
+export const EDGES = `uniform sampler2D tScene; uniform vec2 uStep; uniform float uGrade; ${GRADE}
+    vec4 done( vec3 c ) { return vec4( uGrade > 0.5 ? grade( c, vUv, uStep.y / uStep.x ) : c, 1.0 ); }
     float lum( vec3 c ) { return dot( c, vec3( 0.299, 0.587, 0.114 ) ); }
     void main() {
       vec3 m = texture2D( tScene, vUv ).rgb;
       float a = lum( texture2D( tScene, vUv + uStep * vec2( -1.0, -1.0 ) ).rgb ), b = lum( texture2D( tScene, vUv + uStep * vec2( 1.0, -1.0 ) ).rgb );
       float c = lum( texture2D( tScene, vUv + uStep * vec2( -1.0, 1.0 ) ).rgb ), d = lum( texture2D( tScene, vUv + uStep ).rgb ), l = lum( m );
       float lo = min( l, min( min( a, b ), min( c, d ) ) ), hi = max( l, max( max( a, b ), max( c, d ) ) );
-      if ( hi - lo < max( 0.03, hi * 0.11 ) ) { gl_FragColor = vec4( m, 1.0 ); return; }
+      if ( hi - lo < max( 0.03, hi * 0.11 ) ) { gl_FragColor = done( m ); return; }
       vec2 dir = vec2( ( c + d ) - ( a + b ), ( a + c ) - ( b + d ) );
       float k = 1.0 / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( a + b + c + d ) * 0.03125, 0.0078125 ) );
       dir = clamp( dir * k, -8.0, 8.0 ) * uStep;
       vec3 p = 0.5 * ( texture2D( tScene, vUv - dir / 6.0 ).rgb + texture2D( tScene, vUv + dir / 6.0 ).rgb );
       vec3 q = 0.5 * p + 0.25 * ( texture2D( tScene, vUv - dir * 0.5 ).rgb + texture2D( tScene, vUv + dir * 0.5 ).rgb );
-      float t = lum( q ); gl_FragColor = vec4( t < lo || t > hi ? p : q, 1.0 );
+      float t = lum( q ); gl_FragColor = done( t < lo || t > hi ? p : q );
     }`;
 
 // -> { on, render(t), smooth(), size and cost }, or null when this browser cannot do it: then the page draws as it would without.
@@ -151,7 +175,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
   const quad = new THREE.Mesh(new THREE.BufferGeometry()), room = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   quad.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   quad.frustumCulled = false; room.add(quad); room.matrixWorldAutoUpdate = false;
-  const U = { uClip: { value: new THREE.Vector2() }, uFocusOn: { value: 1 }, uTime: { value: 0 }, uBloom: { value: bloom }, uSize: { value: new THREE.Vector2() } };
+  const U = { uClip: { value: new THREE.Vector2() }, uFocusOn: { value: 1 }, uTime: { value: 0 }, uBloom: { value: bloom }, uSize: { value: new THREE.Vector2() }, uNight: { value: 1 }, uGrade: { value: 0 } };
   const mats = Object.fromEntries(Object.entries({ ...PASSES, edges: EDGES }).map(([k, f]) => {
     const own = {}; for (const [, n] of f.matchAll(/\b(t[A-Z]\w+)\b/g)) own[n] ??= { value: null };
     for (const n of ['uStep', 'uDisc']) if (f.includes(n)) own[n] = { value: new THREE.Vector2() };
@@ -164,7 +188,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
     const u = mats[k].uniforms; for (const n in tex) u[n].value = tex[n]; if (step) u[k === 'soft' ? 'uDisc' : 'uStep'].value.copy(step);
     quad.material = mats[k]; renderer.setRenderTarget(to); renderer.render(room, eye);
   };
-  const size = new THREE.Vector2(), at = new THREE.Vector3(1e9, 0, 0), dir = new THREE.Vector3(), was = new THREE.Vector3(), step = new THREE.Vector2();
+  const size = new THREE.Vector2(), at = new THREE.Vector3(1e9, 0, 0), dir = new THREE.Vector3(), was = new THREE.Vector3(), step = new THREE.Vector2(), eyeAt = new THREE.Vector3();
   const px = (r) => step.set(1 / r.width, 1 / r.height);
   let last = 0, tried = false;
   const fit = () => {
@@ -181,7 +205,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
       try {
         renderer.getDrawingBufferSize(size); if (flat.width !== size.x || flat.height !== size.y) flat.setSize(size.x, size.y);
         renderer.setRenderTarget(flat); renderer.render(scene, camera); const { calls, triangles } = info; renderer.autoClear = false;
-        pass('edges', null, { tScene: flat.texture }, px(flat)); info.calls = calls + 1; info.triangles = triangles + 1;
+        U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uGrade.value = 1; pass('edges', null, { tScene: flat.texture }, px(flat)); info.calls = calls + 1; info.triangles = triangles + 1;
         if (renderer.properties.get(mats.edges).currentProgram?.diagnostics?.runnable === false) throw new Error('edges');
         return true;
       } catch (e) { console.warn('edges not smoothed:', e.message); lens.broken = true; return false; } finally { renderer.autoClear = clear; renderer.setRenderTarget(null); }
@@ -194,7 +218,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
         const { calls, triangles } = info; // what the page's tools ask for is the cost of the world, not of a full-screen triangle
         renderer.autoClear = false;
         const now = performance.now() / 1000, dt = Math.min(0.25, now - last); last = now;
-        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64;
+        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uGrade.value = 0;
         camera.getWorldDirection(dir); // a jump to another place, or a cut to another view, is in focus at once
         mats.focus.uniforms.uEase.value = at.distanceTo(camera.position) > 2.5 || dir.dot(was) < 0.6 ? 1 : 1 - Math.exp(-FOCUS.ease * dt);
         at.copy(camera.position); was.copy(dir);

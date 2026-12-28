@@ -17,6 +17,7 @@ fixed cameras. How to open the walk is under "Walk the world" in [RESUME.md](../
 | File | What it does |
 |---|---|
 | `walk.html`, `walk-*.js`, `fly-page.js` | The page to walk and look around in |
+| `quality.js` | How much the walk draws: Low, Medium or High |
 | `living.html`, `player.js` | The page that plays a recording, with a time slider |
 | `lighting.js`, `mist.js` | Night light and mist in the browser |
 | `systems.js`, `skinned-peds.js` | Which parts make up the world, and the crowd's figures |

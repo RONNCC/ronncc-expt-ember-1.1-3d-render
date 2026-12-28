@@ -15,7 +15,9 @@ export function meshWriter(THREE) {
     if (!c) { tmp.set(hex); memo.set(hex, c = [tmp.r, tmp.g, tmp.b]); }
     return k === 1 ? c : [c[0] * k, c[1] * k, c[2] * k];
   };
+  let void_ = false; // true while a part is only worked out for its random numbers, not kept (ghost)
   const bucket = (mat) => {
+    if (void_) return { mat, region, p: [], n: [], t: [], c: [], i: [], w: null };
     const key = `${region}|${mat.name}`;
     let b = buckets.get(key);
     if (!b) buckets.set(key, b = { mat, region, p: [], n: [], t: [], c: [], i: [], w: SHADED && /cloth/.test(mat.name) ? [] : null });
@@ -171,5 +173,5 @@ export function meshWriter(THREE) {
     return { tris, calls };
   }
   return { C, quad, box, tube, lathe, loft, sheet, flush, plain,
-    frame: (f) => { F = f; }, getFrame: () => F, region: (r) => { region = r; }, soft: (f) => { soft = f; } };
+    ghost: (fn) => { const was = void_; void_ = true; fn(); void_ = was; }, frame: (f) => { F = f; }, getFrame: () => F, region: (r) => { region = r; }, soft: (f) => { soft = f; } };
 }

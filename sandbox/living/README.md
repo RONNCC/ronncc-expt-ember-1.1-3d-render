@@ -10,6 +10,8 @@ The full guide is [BLENDER-LIVING.md](BLENDER-LIVING.md).
 | `look_surfaces.py` | The road, paving, and surfaces that the other files share |
 | `look_buildings.py` | Walls, glass, signs |
 | `look_people.py` | Skin, cloth, hair, umbrellas |
+| `look_hair.py` | Real strands of hair for the people nearest the camera |
+| `sim_umbrellas.py` | Umbrella cloth, from a cloth simulation |
 | `look_vehicles.py` | Cars: paint, glass, lamps, tyres |
 | `look_lights.py` | Street lamps, shop fronts, signs and headlamps as real lights |
 | `rain.py` | Calls the rain files below |

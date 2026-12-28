@@ -79,8 +79,10 @@ function peopleMaterial() {
       float strands(vec2 c) { float x = c.x * 150.0 + 1.6 * sin(c.y * 2.3 + floor(c.x * 8.0) * 2.1), i = floor(x), f = fract(x);
         return mix(hh1(i), hh1(i + 1.0), f * f * (3.0 - 2.0 * f)); }`).replace('#include <color_fragment>', `#include <color_fragment>
       if (vStrand.y > 0.01) {
-        float e = abs(fract(vStrand.x * 8.0) * 2.0 - 1.0), n = strands(vStrand), y = vStrand.y;
-        if (n < 0.10 + 0.78 * y * y * (0.8 + 0.2 * y) + 0.45 * e * e * e + 0.35 * (1.0 - smoothstep(0.02, 0.14, y))) discard;
+        // a strand narrower than a pixel cannot be cut out without breaking into specks: there the whole lock stays solid and only tapers
+        float fine = 1.0 - smoothstep(0.35, 0.8, fwidth(vStrand.x) * 150.0), e = abs(fract(vStrand.x * 8.0) * 2.0 - 1.0), n = mix(0.62, strands(vStrand), fine), y = vStrand.y;
+        float gone = 0.10 + 0.78 * y * y * (0.8 + 0.2 * y) + 0.45 * e * e * e + 0.35 * (1.0 - smoothstep(0.02, 0.14, y));
+        if (mix(0.93, n, fine) < gone - 0.12 * (1.0 - fine)) discard;
         diffuseColor.rgb *= 0.62 + 0.62 * n;
       }`);
   };

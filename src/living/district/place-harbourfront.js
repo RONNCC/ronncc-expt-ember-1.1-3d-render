@@ -252,8 +252,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
             float moss = (1.0 - smoothstep(0.006, 0.02 + 0.012 * h2, edge)) * smoothstep(0.46, 0.66, vn(vWp.xz * 0.33 + 30.0)) * nearG * (1.0 - indoor); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.06, 0.022), moss * 0.85); }
           #endif
           ${kind === 'setts' ? '' : `{ float w1 = -24.7 + 0.8 * sin(vWp.x * 0.09) + 0.25 * sin(vWp.x * 0.31), w2 = w1 - 1.45, tr = min(abs(vWp.z - w1), abs(vWp.z - w2)); // where the delivery carts and the lorry roll
-            diffuseColor.rgb *= 1.0 - 0.5 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
-          diffuseColor.rgb *= (0.5 + 1.0 * gB.g) * (0.55 + 0.9 * gA.g) * (1.0 - 0.45 * damp) * (1.0 - 0.45 * wetAt) * 0.5; diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(1.12, 0.55, smoothstep(0.4, 0.6, gA.b * 0.45 + gB.r * 0.55));`)
+            diffuseColor.rgb *= 1.0 - 0.22 * (1.0 - smoothstep(0.05, 0.13, tr)) * smoothstep(0.35, 0.6, vn(vWp.xz * vec2(0.5, 1.0))) * (1.0 - indoor); }`}
+          diffuseColor.rgb *= (0.88 + 0.24 * gB.g) * (0.9 + 0.2 * gA.g) * (1.0 - 0.10 * damp) * (1.0 - 0.06 * wetAt) * 0.36; diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.92, 0.78, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55)); // damp shows by what it mirrors, hardly by its tone`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.16, wetAt);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * wetAt));')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -689,7 +689,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     stool(56.6, -32.3); person(56.6, -32.3, 0.5, 'mend', { y: SW, look: { coat: 0x4a4f4a, pants: 0x23262a, hat: 0xb09a62 } }); for (let i = 0; i < 5; i++) B.add('ball', M.matte, i % 2 ? 0x3e4a3c : 0x54523c, 57.6 + i * 0.3, SW + 0.2 + (i === 2 ? 0.2 : 0), -32.1 + (i % 2) * 0.35, 0.9, 0.62, 0.7, i); for (let i = 0; i < 9; i++) B.add('ball', M.matte, 0xb07a3a, 57.2 + rnd() * 1.7, SW + 0.44, -32.3 + rnd() * 0.7, 0.1, 0.09, 0.1); block(58.2, -32.0, 0.95, 0.5, 0.75);
   }
   crates(67.4, -31.9, 0.05, SW, [3, 2, 1]); crates(69.9, -32.3, -0.06, SW, [2, 2]); sacks(67.6, -29.6, 0.1); crates(77.6, -26.6, Math.PI / 2, SW, [3, 2, 1]); for (const [x, z] of [[76.4, -23.4], [77.1, -23.7], [76.8, -23.0]]) drum(x, z, SW, x === 77.1 ? 0x2f5a5e : C.rust); block(76.8, -23.4, 0.7, 0.65, 0.95);
-  handcart(71.0, -22.6, 0.3, SW, 1); tricycle(66.6, -23.4, 2.9, SW, 0); for (let i = 0; i < 4; i++) basket(65.4 + (i % 2) * 0.6, SW, -31.2 - ((i / 2) | 0) * 0.6, 0.26, 0.32, [0x9fb0b4, 0, 0xb07a3a, 0x9fb0b4][i]);
+  handcart(71.0, -22.6, 0.3, SW, 1); tricycle(68.1, -23.4, 2.9, SW, 0); for (let i = 0; i < 4; i++) basket(65.4 + (i % 2) * 0.6, SW, -31.2 - ((i / 2) | 0) * 0.6, 0.26, 0.32, [0x9fb0b4, 0, 0xb07a3a, 0x9fb0b4][i]);
   person(72.6, -31.8, Math.PI, 'carry', { y: SW, path: [[72.6, -31.8], [72.9, -24.0]], look: { coat: 0x6a5a44, pants: 0x23262a, hat: 0xb09a62 } });
   for (const [x, z] of [[72.6, -28.4]]) pool(x, z, 4.6, 3.6, 0.18);
   for (let x = 58.9; x < 70; x += 1.7) { post(M.matte, C.white, x, SW, SW + 0.75, -20.5, 0.08); B.add('cyl', M.matte, 0x1c1f20, x, SW + 0.55, -20.5, 0.175, 0.14, 0.175); block(x, -20.5, 0.1, 0.1, 0.8); } // stops for the side street

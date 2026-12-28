@@ -276,9 +276,14 @@ def setup(cfg, rings):
         nt.links.new(only.outputs[0], add.inputs[1])
         nt.links.new(add.outputs[0], out.inputs["Surface"])
         done += 1
+    act = bpy.context.scene.camera.animation_data
+    top = max((k.co[1] for c in (act.action.fcurves if act and act.action else ()) if c.data_path == "location" and c.array_index == 2
+               for k in c.keyframe_points), default=bpy.context.scene.camera.location.z)
     for o in bpy.data.objects:  # these are mirrored in closed form: a glossy ray that hits one by chance is confetti
         if o.type == "MESH" and any(s.material and s.material.name.startswith("overhead.") for s in o.material_slots):
             o.visible_glossy = o.visible_diffuse = False
+            # a camera that rises over it (the crossing ends 28 m up) would look down on the black back of the mast arm
+            o.visible_camera = o.matrix_world.translation.z > top
     g, mask = bpy.data.node_groups.get("wet.mirror"), bpy.data.node_groups.get("wet.mask")
 
     def pick(P, F):
