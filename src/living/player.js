@@ -144,9 +144,9 @@ if (!PROCEDURAL && reader) {
 // Real lamps, one shadow map and a night to reflect, for walking only (time of day drives its own lights).
 let walkLights = null;
 const QUALITY_ASKED = params.get('quality');
-if (FREE && !TOD && QUALITY_ASKED !== 'off' && lampsMod?.lampSites) {
+if ((FREE || WALK) && !TOD && QUALITY_ASKED !== 'off' && lampsMod?.lampSites) {
   walkLights = createWalkLights(THREE, { scene, renderer, sites: lampsMod.lampSites(), hemi, moon, street,
-    casters: [...views.filter((v) => ['traffic', 'pedestrians', 'props'].includes(v.name)).map((v) => v.view.group), ...(skinnedPeds ? [skinnedPeds.group] : [])],
+    casters: [...views.filter((v) => ['traffic', 'pedestrians', 'props'].includes(v.name)).map((v) => v.view.group), ...(skinnedPeds ? [skinnedPeds.group] : []), ...(locals ? [locals.group] : [])],
     quality: QUALITY_ASKED ?? 'medium' });
 }
 
@@ -322,7 +322,7 @@ if (WALK && district) {
   const { batchStatic } = await import('./district/batch.js');
   for (const g of district.group.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: (o) => /ferris|water/.test(o.name) });
   for (const g of views.find((v) => v.name === 'props')?.view.group.children ?? []) if (!g.isMesh) batchStatic(THREE, g);
-  runWalk({ THREE, renderer, camera, walk, reader, params, setTime, now: () => curT });
+  runWalk({ THREE, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: QUALITY_ASKED ? null : walkLights });
 }
 
 window.__shot = shot;
