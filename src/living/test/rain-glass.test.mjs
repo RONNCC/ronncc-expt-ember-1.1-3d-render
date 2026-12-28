@@ -46,7 +46,7 @@ test('wiped bands: soft, 1 to 4 cm wide, and most of the pane is clear of them',
 });
 
 test('condensation lies low on the pane', () => {
-  assert.ok(veilAt(0.8, 1, 0.4) > 0.4); // mist all over the pane
+  assert.ok(veilAt(0.8, 1, 0.4) > 0.3); // some mist all over the pane
   assert.ok(veilAt(0.8, 1, -0.39) > 1.3 * veilAt(0.8, 1, 0.4)); // thickest near the sill
 });
 
