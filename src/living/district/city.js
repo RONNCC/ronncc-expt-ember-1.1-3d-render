@@ -180,6 +180,10 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
     B.prism(warm ? L.amber : L.white, roof, B.rect(x, shoreZ - 1, s * 1.3, s), 5, 5 + s);
     lights.push([x, shoreZ - 1, 9, warm ? [255, 150, 70] : [214, 234, 248], warm ? 0.16 : 0.34]);
   }
+  // the brightest towers and floodlit piers lay their own columns on the water
+  for (const [px, rgb, p] of [[312, [206, 232, 250], 0.2], [952, [190, 226, 250], 0.16], [1015, [235, 242, 255], 0.3], [1108, [235, 242, 255], 0.26], [1140, [220, 236, 255], 0.2], [1268, [255, 168, 80], 0.2], [430, [255, 176, 96], 0.12], [830, [255, 190, 120], 0.1], [250, [255, 160, 70], 0.12]]) {
+    const [x] = survey(px, 413, shoreZ); lights.push([x, shoreZ - 2, 6, rgb, p]);
+  }
   const [wx] = survey(567, 390, shoreZ); lights.push([wx - 9, shoreZ - 1, 9, [255, 60, 50], 0.1], [wx + 9, shoreZ - 1, 9, [255, 60, 50], 0.1]);   // the wheel
   const [rx] = survey(501, 410, shoreZ); B.prism(L.red, roof, B.rect(rx, shoreZ - 6, 7, 0.5), 4.5, 10);
   B.flush(group);

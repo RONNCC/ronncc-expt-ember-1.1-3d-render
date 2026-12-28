@@ -126,7 +126,7 @@ function rippleNormal(THREE) {
 // Glitter paths: each strong lamp on the far shore lays a broken streak on the water that always runs from the lamp
 // toward the eye, so it is computed per view, not painted. lamps: [x, z, r, g, b (linear), power] each.
 // The Blender render builds the same formula from water.userData.lamps (glitter_paths in blender_living.py).
-export const MAX_LAMPS = 20;
+export const MAX_LAMPS = 32;
 function addGlitter(THREE, mat, lamps) {
   const uT = { value: 0 }, n = Math.min(MAX_LAMPS, lamps.length);
   const pos = lamps.slice(0, n).map((l) => new THREE.Vector2(l[0], l[1])), col = lamps.slice(0, n).map((l) => new THREE.Vector3(l[2], l[3], l[4]).multiplyScalar(l[5]));
