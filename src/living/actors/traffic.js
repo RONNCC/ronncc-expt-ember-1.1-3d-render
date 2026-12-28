@@ -467,19 +467,19 @@ export function createView(THREE, district, meta) {
   const radialMask = (size, feather = 0.5) => maskTex(size, (u, v) => Math.min(1, Math.min(u, 1 - u, v, 1 - v) / feather));
   // Headlight lamp: feathered round lens (bezel and glass read as a lamp, not a rectangle) with
   // a soft additive halo sprite on top, so a stopped car's lights bloom like the street lamps.
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0c8, emissiveIntensity: 2.5 });
+  const headMat = new THREE.MeshStandardMaterial(WALKING ? { color: 0xfff4d8, emissive: 0xffdc9c, emissiveIntensity: 1.7 } : { color: 0xfff4d8, emissive: 0xfff0c8, emissiveIntensity: 2.5 });
   const headLensMat = headMat.clone();
   headLensMat.alphaMap = maskTex(64, (u, v) => Math.max(0, 1 - Math.hypot(u - 0.5, v - 0.5) * 2) ** 0.8);
   headLensMat.transparent = true; headLensMat.depthWrite = false;
-  const haloMat = new THREE.SpriteMaterial({ color: 0xffe6b8, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.55, fog: true,
+  const haloMat = new THREE.SpriteMaterial({ color: WALKING ? 0xffc987 : 0xffe6b8, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.32 : 0.55, fog: true,
     map: maskTex(64, (u, v) => { const r2 = Math.min(1, ((u - 0.5) ** 2 + (v - 0.5) ** 2) * 4); return Math.exp(-3.5 * r2) * (1 - r2) ** 2; }) });
   // Pool on the wet road ahead of each lamp: a dipped beam grazing the asphalt. It lands about a metre ahead, is brightest
   // near 2 m, widens with distance and dies away; every edge of the quad is black. Dim, because the picture is exposed at
   // 4: a stronger pool clips to a hard white rectangle. Additive, unlit, no Light (as in district/streetlights.js).
   const POOL_LEN = 9, POOL_HW = 2.4;
-  const poolMat = new THREE.MeshBasicMaterial({ color: 0xffdfae, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.13, fog: true,
+  const poolMat = new THREE.MeshBasicMaterial({ color: WALKING ? 0xffc27a : 0xffdfae, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.085 : 0.13, fog: true,
     map: maskTex(128, (u, v) => { // u: nose -> far end
       const d = u * POOL_LEN, w = 0.4 + 0.17 * d, side = (v - 0.5) * 2 * POOL_HW, rim = (1 - Math.abs(v - 0.5) * 2);
       return Math.min(1, d / 1.7) ** 1.3 / (1 + (d / 3.6) ** 2) * (1 - u) ** 0.7 * Math.exp(-0.5 * (side / w) ** 2) * Math.min(1, rim * 3);

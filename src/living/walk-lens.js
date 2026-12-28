@@ -1,0 +1,179 @@
+// The lens of the walking page: what an eye or a camera adds to the drawn picture. Bloom round what is truly bright, one plane in
+// focus and the rest a little soft, cool shadows against warm lights, darker corners, a hint of grain. Eleven small full-screen
+// triangles, all but the last at half size or less. Only walk.html uses it; the shots and the film never load it.
+//
+// The world is drawn into a texture exactly as it would be on the screen (same tone curve, same display values, four samples a
+// point), so that switching the lens on or off compiles nothing anew and the picture without it stays a finished one.
+
+// ------------------------------------------------------------------------------------------------ the walk's tone curve
+// three's filmic curve bends each colour channel alone, so every strong amber or red ends up cream white. This one keeps that curve
+// in the darks, and in the lights bends the brightest channel only, the others keep their share: a lamp stays amber, neon red.
+// It is part of every material (THREE.CustomToneMapping), so it is there without the lens too.
+export const TONE = { keep: 0.72, from: 0.12, to: 0.7, top: 0.9 }; // how much of the colour is kept, over which brightness, brightest value (linear)
+export function installTone(THREE) {
+  const C = THREE.ShaderChunk, own = 'vec3 CustomToneMapping( vec3 color ) { return color; }';
+  if (!C.tonemapping_pars_fragment.includes(own)) return false; // another three: its own curve stays
+  C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace(own, `vec3 CustomToneMapping( vec3 color ) {
+	vec3 film = ACESFilmicToneMapping( color );
+	float peak = max( max( color.r, color.g ), max( color.b, 1e-5 ) );
+	float s = clamp( RRTAndODTFit( vec3( peak * toneMappingExposure / 0.6 ) ).r, 0.0, 1.0 );
+	vec3 kept = mix( film, color / peak * s, ${TONE.keep.toFixed(3)} * smoothstep( ${TONE.from.toFixed(3)}, ${TONE.to.toFixed(3)}, s ) );
+	return kept * ( 1.0 - ${(1 - TONE.top).toFixed(3)} * kept );
+}`);
+  return true;
+}
+
+// ------------------------------------------------------------------------------------------------ focus
+export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085 }; // m, m, 1/s, picture heights x m, picture heights
+// Radius of the blur of a thing at d metres with the eye set to s metres, in picture heights: a real lens, up to a limit.
+export const blurAt = (d, s) => Math.min(FOCUS.most, FOCUS.blur * Math.abs(1 / Math.min(FOCUS.far, Math.max(FOCUS.near, s)) - 1 / d));
+
+const VERT = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
+const METRES = 'uniform vec2 uClip; float metres( float z ) { return uClip.x * uClip.y / max( uClip.y - z * ( uClip.y - uClip.x ), 1e-4 ); }';
+export const PASSES = {
+  // One point that remembers how far off the middle of the view is (as 1/m); it moves there bit by bit, all on the card.
+  focus: `uniform sampler2D tDepth; uniform float uEase; ${METRES}
+    void main() {
+      float s = 0.0, n = 0.0;
+      for ( int i = -2; i <= 2; i ++ ) for ( int j = -2; j <= 2; j ++ ) {
+        float w = 1.0 / ( 1.0 + float( i * i + j * j ) );
+        s += w / metres( texture2D( tDepth, vec2( 0.5 ) + vec2( float( i ) * 0.022, float( j ) * 0.035 ) ).r ); n += w;
+      }
+      gl_FragColor = vec4( clamp( s / n, ${(1 / FOCUS.far).toFixed(4)}, ${(1 / FOCUS.near).toFixed(4)} ), 0.0, 0.0, uEase );
+    }`,
+  // Half size: the picture, and in alpha how far out of focus each point is (0..1 of the limit).
+  half: `uniform sampler2D tScene, tDepth, tFocus; uniform vec2 uStep; uniform float uFocusOn; ${METRES}
+    void main() {
+      float z = min( min( texture2D( tDepth, vUv + uStep * vec2( -0.5, -0.5 ) ).r, texture2D( tDepth, vUv + uStep * vec2( 0.5, -0.5 ) ).r ), min( texture2D( tDepth, vUv + uStep * vec2( -0.5, 0.5 ) ).r, texture2D( tDepth, vUv + uStep * 0.5 ).r ) );
+      float c = ${FOCUS.blur.toFixed(4)} * abs( texture2D( tFocus, vec2( 0.5 ) ).r - 1.0 / metres( z ) );
+      gl_FragColor = vec4( texture2D( tScene, vUv ).rgb, uFocusOn * min( c / ${FOCUS.most.toFixed(4)}, 1.0 ) );
+    }`,
+  // Soft where out of focus: points on a disc. A sharp thing does not bleed into the soft ground behind it.
+  soft: `uniform sampler2D tHalf; uniform vec2 uDisc;
+    void main() {
+      vec4 mid = texture2D( tHalf, vUv );
+      if ( mid.a < 0.06 ) { gl_FragColor = mid; return; }
+      vec3 sum = mid.rgb * mid.rgb; float n = 1.0;
+      for ( int i = 1; i <= 14; i ++ ) {
+        float r = sqrt( float( i ) / 14.0 ), a = float( i ) * 2.39996;
+        vec4 p = texture2D( tHalf, vUv + uDisc * mid.a * r * vec2( cos( a ), sin( a ) ) );
+        float w = clamp( p.a / max( mid.a * r, 1e-3 ), 0.0, 1.0 );
+        sum += p.rgb * p.rgb * w; n += w;
+      }
+      gl_FragColor = vec4( sqrt( sum / n ), mid.a );
+    }`,
+  // Only what is truly bright: display values near the top, taken back to the light they stood for.
+  bright: `uniform sampler2D tFrom; uniform vec2 uStep;
+    void main() {
+      vec3 sum = vec3( 0.0 );
+      for ( int i = 0; i < 4; i ++ ) {
+        vec3 c = texture2D( tFrom, vUv + uStep * vec2( i < 2 ? -0.5 : 0.5, ( i == 0 || i == 2 ) ? -0.5 : 0.5 ) ).rgb;
+        float m = max( c.r, max( c.g, c.b ) );
+        sum += c * c * smoothstep( 0.76, 0.955, m ) * ( 1.0 + 2.0 * smoothstep( 0.88, 0.955, m ) );
+      }
+      gl_FragColor = vec4( sum * 0.25, 1.0 );
+    }`,
+  down: `uniform sampler2D tFrom; uniform vec2 uStep;
+    void main() {
+      vec3 s = texture2D( tFrom, vUv ).rgb * 4.0;
+      for ( int i = 0; i < 4; i ++ ) s += texture2D( tFrom, vUv + uStep * vec2( i < 2 ? -1.0 : 1.0, ( i == 0 || i == 2 ) ? -1.0 : 1.0 ) ).rgb;
+      gl_FragColor = vec4( s / 8.0, 1.0 );
+    }`,
+  up: `uniform sampler2D tFrom, tOwn; uniform vec2 uStep;
+    void main() {
+      vec3 s = texture2D( tFrom, vUv ).rgb * 4.0;
+      for ( int i = -1; i <= 1; i += 2 ) {
+        s += 2.0 * ( texture2D( tFrom, vUv + uStep * vec2( float( i ), 0.0 ) ).rgb + texture2D( tFrom, vUv + uStep * vec2( 0.0, float( i ) ) ).rgb );
+        s += texture2D( tFrom, vUv + uStep * vec2( float( i ), 1.0 ) ).rgb + texture2D( tFrom, vUv + uStep * vec2( float( i ), -1.0 ) ).rgb;
+      }
+      gl_FragColor = vec4( mix( texture2D( tOwn, vUv ).rgb, s / 16.0, 0.62 ), 1.0 );
+    }`,
+  last: `uniform sampler2D tScene, tSoft, tBloom; uniform vec2 uSize; uniform float uTime, uBloom;
+    float grain( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+    void main() {
+      vec3 c = texture2D( tScene, vUv ).rgb; vec4 soft = texture2D( tSoft, vUv );
+      c = mix( c, soft.rgb, smoothstep( 0.10, 0.32, soft.a ) );
+      vec3 b = texture2D( tBloom, vUv ).rgb * uBloom;
+      c = sqrt( c * c + b * ( 1.0 - c * c ) );
+      float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+      c = mix( c * vec3( 0.86, 1.01, 1.07 ) + vec3( 0.0, 0.004, 0.007 ), c * vec3( 1.03, 1.0, 0.955 ), smoothstep( 0.06, 0.55, l ) ); // cool shadows, warm lights
+      vec2 q = ( vUv - 0.5 ) * vec2( min( uSize.x / uSize.y, 1.5 ), 1.0 );
+      c *= 1.0 - 0.26 * smoothstep( 0.18, 1.0, dot( q, q ) );
+      c += ( grain( gl_FragCoord.xy + fract( uTime * 7.13 ) * 311.0 ) - 0.5 ) * 0.022 * ( 1.0 - 0.6 * l );
+      gl_FragColor = vec4( c, 1.0 );
+    }`,
+};
+
+// -> { on, render(t), size and cost }, or null when this browser cannot do it: then the page draws as it would without.
+export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
+  const gl = renderer.getContext();
+  if (typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return null;
+  if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) return null;
+  const target = (o = {}) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, ...o });
+  const world = target({ type: THREE.UnsignedByteType, depthBuffer: true, samples: Math.min(4, renderer.capabilities.maxSamples) });
+  // three applies the tone curve and the screen's colour values only when drawing to the screen or to a headset's texture; this flag
+  // asks for the same here. The format is given by name, so the values are stored as they are.
+  world.isXRRenderTarget = true; world.texture.colorSpace = renderer.outputColorSpace; world.texture.internalFormat = 'RGBA8';
+  world.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+  const half = target({ type: THREE.UnsignedByteType }), soft = target({ type: THREE.UnsignedByteType });
+  const focus = target({ minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const chain = [4, 8, 16, 32].map((k) => ({ k, a: target(), b: k < 32 ? target() : null }));
+
+  const quad = new THREE.Mesh(new THREE.BufferGeometry()), room = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  quad.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  quad.frustumCulled = false; room.add(quad); room.matrixWorldAutoUpdate = false;
+  const U = { uClip: { value: new THREE.Vector2() }, uFocusOn: { value: 1 }, uTime: { value: 0 }, uBloom: { value: bloom }, uSize: { value: new THREE.Vector2() } };
+  const mats = Object.fromEntries(Object.entries(PASSES).map(([k, f]) => {
+    const own = {}; for (const [, n] of f.matchAll(/\b(t[A-Z]\w+)\b/g)) own[n] ??= { value: null };
+    for (const n of ['uStep', 'uDisc']) if (f.includes(n)) own[n] = { value: new THREE.Vector2() };
+    if (k === 'focus') own.uEase = { value: 1 };
+    const u = { ...own }; for (const n in U) if (f.includes(n)) u[n] = U[n];
+    const m = new THREE.ShaderMaterial({ name: `lens.${k}`, uniforms: u, vertexShader: VERT, fragmentShader: `varying vec2 vUv;\n${f}`, depthTest: false, depthWrite: false, toneMapped: false, blending: k === 'focus' ? THREE.NormalBlending : THREE.NoBlending, transparent: k === 'focus' });
+    return [k, m];
+  }));
+  const pass = (k, to, tex, step) => {
+    const u = mats[k].uniforms; for (const n in tex) u[n].value = tex[n]; if (step) u[k === 'soft' ? 'uDisc' : 'uStep'].value.copy(step);
+    quad.material = mats[k]; renderer.setRenderTarget(to); renderer.render(room, eye);
+  };
+  const size = new THREE.Vector2(), at = new THREE.Vector3(1e9, 0, 0), dir = new THREE.Vector3(), was = new THREE.Vector3(), step = new THREE.Vector2();
+  const px = (r) => step.set(1 / r.width, 1 / r.height);
+  let last = 0, tried = false;
+  const fit = () => {
+    renderer.getDrawingBufferSize(size); if (world.width === size.x && world.height === size.y) return;
+    const by = (k) => [Math.max(1, Math.round(size.x / k)), Math.max(1, Math.round(size.y / k))];
+    world.setSize(size.x, size.y); half.setSize(...by(2)); soft.setSize(...by(2)); for (const c of chain) { c.a.setSize(...by(c.k)); c.b?.setSize(...by(c.k)); }
+    U.uSize.value.copy(size);
+  };
+  const lens = {
+    on: true, passes: 11, uniforms: U, target: world,
+    render(t = 0) {
+      const clear = renderer.autoClear, info = renderer.info.render;
+      try {
+        fit(); renderer.setRenderTarget(world); renderer.render(scene, camera);
+        const { calls, triangles } = info; // what the page's tools ask for is the cost of the world, not of a full-screen triangle
+        renderer.autoClear = false;
+        const now = performance.now() / 1000, dt = Math.min(0.25, now - last); last = now;
+        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64;
+        camera.getWorldDirection(dir); // a jump to another place, or a cut to another view, is in focus at once
+        mats.focus.uniforms.uEase.value = at.distanceTo(camera.position) > 2.5 || dir.dot(was) < 0.6 ? 1 : 1 - Math.exp(-FOCUS.ease * dt);
+        at.copy(camera.position); was.copy(dir);
+        pass('focus', focus, { tDepth: world.depthTexture });
+        pass('half', half, { tScene: world.texture, tDepth: world.depthTexture, tFocus: focus.texture }, px(world));
+        pass('soft', soft, { tHalf: half.texture }, step.set(FOCUS.most * size.y / size.x, FOCUS.most));
+        pass('bright', chain[0].a, { tFrom: half.texture }, px(half));
+        for (let i = 1; i < chain.length; i++) pass('down', chain[i].a, { tFrom: chain[i - 1].a.texture }, px(chain[i - 1].a));
+        for (let i = chain.length - 2; i >= 0; i--) { const from = chain[i + 1].b ?? chain[i + 1].a; pass('up', chain[i].b, { tFrom: from.texture, tOwn: chain[i].a.texture }, px(from)); }
+        pass('last', null, { tScene: world.texture, tSoft: soft.texture, tBloom: chain[0].b.texture });
+        info.calls = calls + lens.passes; info.triangles = triangles + lens.passes;
+        if (!tried) { // the first time: did the card take it all?
+          tried = true;
+          for (const m of Object.values(mats)) if (renderer.properties.get(m).currentProgram?.diagnostics?.runnable === false) throw new Error(m.name);
+          renderer.setRenderTarget(world); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; renderer.setRenderTarget(null);
+          if (!ok) throw new Error('the picture cannot be kept in a texture');
+        }
+        return true;
+      } catch (e) { console.warn('lens off:', e.message); lens.broken = true; lens.on = false; return false; } finally { renderer.autoClear = clear; renderer.setRenderTarget(null); }
+    },
+  };
+  return lens;
+}

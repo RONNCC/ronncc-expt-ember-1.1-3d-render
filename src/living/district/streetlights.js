@@ -13,7 +13,7 @@ import { WALKING } from './walking.js';
 
 const SW = 0.15;              // sidewalk top, same as crossing.js
 const POLE_H = 5.05;          // globe centre height on a lamp pole (crossing.js)
-const HALO_R = 1.25;           // m, halo sprite half-size before distance fade
+const HALO_R = WALKING ? 0.9 : 1.25;           // m, halo sprite half-size before distance fade
 const POOL_RX = 3.2, POOL_RZ = 2.4; // m, ellipse light pool half-axes on the road
 
 // mulberry32: local so the breakup is seed-stable without a sim (same as far.js / harbour.js).
@@ -80,12 +80,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
 
   const tex = glowTex(THREE, POOL_STOPS);
   const haloMat = new THREE.SpriteMaterial({
-    name: 'lamp.halo', color: 0xffd9a0, map: glowTex(THREE, HALO_STOPS), transparent: true, depthWrite: false,
+    name: 'lamp.halo', color: WALKING ? 0xffa558 : 0xffd9a0, map: glowTex(THREE, HALO_STOPS), transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending, opacity: WALKING ? 0.18 : 0.35, fog: true,
   });
   const poolMat = new THREE.MeshBasicMaterial({
-    name: 'lamp.pool', color: 0xffd9a0, map: tex, transparent: true, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.15, fog: true,
+    name: 'lamp.pool', color: WALKING ? 0xffa04c : 0xffd9a0, map: tex, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: WALKING ? 0.09 : 0.15, fog: true,
   });
   const poolGeo = new THREE.PlaneGeometry(POOL_RX * 2, POOL_RZ * 2);
 
