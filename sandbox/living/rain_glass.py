@@ -20,7 +20,8 @@ BEAD, BAND = 8, 5
 WATER = 1.33
 LENS = 0.42  # bend at the rim of a bead, radians per unit of the profile
 SCATTER = 0.18  # share of the light that the thickest film throws into its fan
-SPREAD, NARROW = 0.4, 0.02  # radians: half length of the fan, half width near the light
+HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
+SPREAD, NARROW = 0.55, 0.02  # radians: half length of the fan, half width near the light
 SOURCES = 400  # brightest surface samples per pane and frame
 REACH = 90.0  # m
 
@@ -386,7 +387,7 @@ def glare(P, film, fan, eye, S, col):
         a, b = dx * ca + dy * sa, dy * ca - dx * sa
         w = NARROW + 0.07 * np.abs(a)
         out += (np.exp(-(b / w) ** 2) / (w * 1.77) * (1 + (a / SPREAD) ** 2) ** -1.5 / (2 * SPREAD)) @ col[k:k + 64]
-    return SCATTER * film[:, None] * out
+    return SCATTER * HEADROOM * film[:, None] * out
 
 
 def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights):
