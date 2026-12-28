@@ -55,9 +55,9 @@ FAKES = ("lamp.pool*", "ped_shadow*", "*headlight.pool*", "*headlamp.pool*", "*b
 FLOORS = ("ped_*", "colormap*", "veh*paint*", "veh*body*")
 
 RIG = {
-    "cap": 40, "cars": 7, "gain": 1.0, "headlamp": 420.0, "tail": 7.0,
-    "sky": 0.62, "skyTint": [0.55, 1.0, 1.25], "occlusion": 1.6, "occlusionDistance": 2.2, "occlusionSamples": 3,
-    "moon": 0.35, "clamp": 1.5, "minimum": 0.004,
+    "cap": 40, "cars": 7, "gain": 1.6, "headlamp": 220.0, "tail": 7.0,
+    "sky": 1.1, "skyTint": [0.55, 1.0, 1.25], "occlusion": 1.6, "occlusionDistance": 2.2, "occlusionSamples": 3,
+    "moon": 0.35, "clamp": 1.5, "share": 0.95, "soft": 0.6, "shine": 0.15, "minimum": 0.004,
 }
 
 
@@ -178,6 +178,7 @@ class Eye:
 
     def __init__(self, scene, frames, nx=20, ny=11):
         self.scene, self.points, self.normals, self.at = scene, [], [], []
+        self.see = {}  # material name -> can be seen through
         self.own = 0  # hits on things that carry their own light set-up (the map on its table)
         cam = scene.camera
         for f in frames:
@@ -201,19 +202,26 @@ class Eye:
     def cast(self, o, d, far):
         """First solid hit; rain and the like let light through."""
         for _ in range(6):
-            ok, p, n, _, ob, _ = self.scene.ray_cast(self.dg, o, d, distance=far)
+            ok, p, n, face, ob, _ = self.scene.ray_cast(self.dg, o, d, distance=far)
             if not ok:
                 return None
-            root = ob
-            while root.parent and root.parent.parent:
-                root = root.parent
-            if not match(root.name, ("rain*", "splash*", "sky*", "lamp.*", "*glass*")) and not match(ob.name, ("sky*", "mesh_*", "lamp.*")):
+            if not self.clear(ob, face):
                 return p, n, ob.name
             far -= (p - o).length + 0.02
             o = p + d * 0.02
             if far <= 0:
                 return None
         return None
+
+    def clear(self, ob, face):
+        """Window panes, rain, glows and painted pools: the eye and the light go through."""
+        me = ob.data
+        i = me.polygons[face].material_index if ob.type == "MESH" and face < len(me.polygons) else 0
+        mat = ob.material_slots[i].material if i < len(ob.material_slots) else None
+        if mat and mat.name not in self.see:
+            p = principled(mat)
+            self.see[mat.name] = p is None or (not p.inputs["Alpha"].is_linked and p.inputs["Alpha"].default_value < 0.7)
+        return bool(mat) and self.see[mat.name]
 
     def rank(self, s):
         """Light that a source gives to what is seen (mean over the points), 0 when it is walled off from all of it."""
@@ -314,7 +322,7 @@ def vehicles(scene, eye, rig):
         for p in (heads[0], heads[-1]):
             q = Vector((max(p[0], hi[0]) + 0.06, p[1], p[2]))
             add_light(scene, "light.head", "SPOT", rig["headlamp"] * rig["gain"], (1.0, 0.86, 0.66), facing(q, (1, 0, -0.11)), r,
-                      spot_size=math.radians(62), spot_blend=0.85, shadow_soft_size=0.07)
+                      spot_size=math.radians(62), spot_blend=0.85, shadow_soft_size=0.07, specular_factor=rig["shine"])
         tails = [p for p in lamp_boxes(r, TAILLAMPS) if p[0] < 0]
         z = float(np.mean([p[2] for p in tails])) if tails else lo[2] + 0.75
         add_light(scene, "light.tail", "AREA", rig["tail"] * rig["gain"], (1.0, 0.05, 0.02), facing((lo[0] - 0.08, 0, z), (-1, 0, -0.25)), r,
@@ -349,6 +357,51 @@ def sky_light(rig):
         g.links.new(tint.outputs[0], em.inputs["Color"])
         n += 1
     return n
+
+
+def soft_part(lights, share):
+    """`share` of each standing light, worked out in the materials without shadows (as setup_scene does for three's point
+    lights) and shut out of corners by the same occlusion: it stands for the light that wet walls and road pass on, and
+    has no sampling noise, so a 4-sample frame stays readable. The lamps themselves keep the rest, with real shadows."""
+    for g in bpy.data.node_groups:
+        em = next((x for x in g.nodes if x.type == "EMISSION"), None) if g.name.startswith("Ember3dHemi") else None
+        gin = next((x for x in g.nodes if x.type == "GROUP_INPUT"), None)
+        if em is None or gin is None:
+            continue
+
+        def vm(op, *args):
+            n = g.nodes.new("ShaderNodeVectorMath")
+            n.operation = op
+            for i, v in enumerate(args):
+                sock = n.inputs["Scale"] if op == "SCALE" and i else n.inputs[i]
+                g.links.new(v, sock) if hasattr(v, "is_output") else setattr(sock, "default_value", v)
+            return n.outputs["Value" if op in ("DOT_PRODUCT", "LENGTH") else "Vector"]
+
+        def m(op, *args):
+            n = g.nodes.new("ShaderNodeMath")
+            n.operation = op
+            for i, v in enumerate(args):
+                g.links.new(v, n.inputs[i]) if hasattr(v, "is_output") else setattr(n.inputs[i], "default_value", v)
+            return n.outputs[0]
+
+        geo = g.nodes.new("ShaderNodeNewGeometry")
+        total = None
+        for s in lights:
+            to = vm("SUBTRACT", tuple(float(v) for v in s["at"]), geo.outputs["Position"])
+            d = m("MAXIMUM", vm("LENGTH", to), 0.01)
+            k = m("DIVIDE", m("MAXIMUM", vm("DOT_PRODUCT", geo.outputs["Normal"], to), 0.0), d)
+            power = s["watts"] / (4 * math.pi ** 2)
+            if s["normal"] is not None:  # a flat panel shines forward: four times the light of a bare bulb, times the cosine
+                k = m("MULTIPLY", k, m("DIVIDE", m("MAXIMUM", vm("DOT_PRODUCT", to, tuple(-float(v) for v in s["normal"])), 0.0), d))
+                power *= 4
+            elif s["kind"] == "globe":  # the shade keeps it off the upper floors
+                k = m("MULTIPLY", k, m("MINIMUM", m("MAXIMUM", m("ADD", m("DIVIDE", m("MULTIPLY", vm("DOT_PRODUCT", to, (0, 0, 1)), 2.0), d), 0.1), 0.0), 1.0))
+            soft = max(0.6, 0.35 * float(max(s["size"])))
+            k = m("DIVIDE", m("MULTIPLY", k, share * power), m("ADD", m("MULTIPLY", d, d), soft * soft))
+            one = vm("SCALE", s["tint"], k)
+            total = one if total is None else vm("ADD", total, one)
+        lit = vm("MULTIPLY", total, gin.outputs["Base Color"])
+        g.links.new(vm("ADD", em.inputs["Color"].links[0].from_socket, lit), em.inputs["Color"])
 
 
 def quiet_emitters():
@@ -427,25 +480,32 @@ def apply(cfg, scene):
         if score > rig["minimum"]:
             ranked.append((score, len(ranked), s))
     ranked.sort(key=lambda x: (-x[0], x[1]))
-    ranked = ranked[:rig["cap"]]
+    total, sofar, keep = sum(x[0] for x in ranked), 0.0, []
+    for x in ranked[:rig["cap"]]:  # the long tail of weak lights costs samples and is not seen
+        keep.append(x)
+        sofar += x[0]
+        if sofar > rig["share"] * total and len(keep) >= 8:
+            break
+    ranked = keep
     if not ranked:
         scene.frame_set(here)
         return None
     kinds = {}
     span = range(f0, f1 + 1)
+    hard = 1 - rig["soft"] * 0.8
     for score, _, s in ranked:
         kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
         at, name = Vector(s["at"]), "light." + s["kind"]
         if s["kind"] == "globe":
-            ob = add_light(scene, name, "SPOT", s["watts"], s["tint"], facing(at, (0, 0, -1)), spot_size=math.radians(168), spot_blend=0.9,
-                           shadow_soft_size=0.16)
+            ob = add_light(scene, name, "SPOT", s["watts"] * hard, s["tint"], facing(at, (0, 0, -1)), spot_size=math.radians(168), spot_blend=0.9,
+                           shadow_soft_size=0.16, specular_factor=rig["shine"])
         elif s["kind"] == "panel":
             n = Vector(s["normal"])
             wide = float(max(s["size"][0], s["size"][1]))
-            ob = add_light(scene, name, "AREA", s["watts"], s["tint"], facing(at + n * 0.35, n + Vector((0, 0, -0.35))), shape="RECTANGLE",
+            ob = add_light(scene, name, "AREA", s["watts"] * hard, s["tint"], facing(at + n * 0.35, n + Vector((0, 0, -0.35))), shape="RECTANGLE",
                            size=max(wide, 0.6), size_y=max(float(s["size"][2]) * 0.8, 0.4))
         else:
-            ob = add_light(scene, name, "POINT", s["watts"], s["tint"], Matrix.Translation(at),
+            ob = add_light(scene, name, "POINT", s["watts"] * (1.0 if s["kind"] == "lens" else hard), s["tint"], Matrix.Translation(at),
                            shadow_soft_size=0.1 if s["kind"] == "lens" else min(max(float(max(s["size"])) * 0.3, 0.2), 0.9))
         if s["kind"] != "globe":
             ob.visible_glossy = False  # the glowing mesh itself is what the wet road mirrors
@@ -462,6 +522,8 @@ def apply(cfg, scene):
                                      for s in ob.material_slots):
             ob.visible_shadow = False
     rep["sky"] = sky_light(rig)
+    if rig["soft"]:
+        soft_part([s for _, _, s in ranked if s["kind"] != "lens"], rig["soft"])
     for ob in scene.objects:
         if ob.type == "LIGHT" and ob.data.type == "SUN":
             ob.data.energy *= rig["moon"]
