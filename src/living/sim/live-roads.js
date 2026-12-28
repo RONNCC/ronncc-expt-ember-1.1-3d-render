@@ -51,7 +51,7 @@ export function createRoad() {
         if (!project(path, s - half, front + AHEAD, q.x + q.vx * u, q.z + q.vz * u)) continue;
         const d = at.s - front;
         if (at.d > wide + (d < 0.3 ? 0.22 : 0.42) || at.s < s - half - 0.2) continue;
-        if (u && d < 0.3) continue; // walking up against a flank is their own doing
+        if (u && d < 0.3 && !(v < 1.5)) continue; // walking up against a flank is their own doing, unless the car is only just setting off
         g = Math.min(g, d - 0.3);
       }
       return g;

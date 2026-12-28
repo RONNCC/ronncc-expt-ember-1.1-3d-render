@@ -5,8 +5,9 @@ import { SW, text } from './place-tramstreet-kit.js';
 const WOOD = 0x6b4526, DARK = 0x2c2018, VINYL = 0x2f6f5e, FORMICA = 0xd8cba8, STEEL = 0xa7aeae, BRASS = 0xc39a48, CHINA = 0xe6dfca, CREAM = 0xd9c9a0, GREEN = 0x33685a, IRON = 0x24292c;
 const FONT = '"WingKeeSign","Noto Sans CJK HK","Noto Sans CJK TC","PingFang TC",sans-serif';
 const TEA = 0xa8683a, COFFEE = 0x4a2a18;
-const GLOBES = [[1.95, 1.0], [3.85, 1.0], [5.75, 1.0], [2.2, 3.55], [4.75, 3.55], [7.35, 2.7], [7.35, 4.6]], GLOBE_Y = 2.24;
+export const GLOBES = [[1.95, 1.0], [3.85, 1.0], [5.75, 1.0], [2.2, 3.55], [4.75, 3.55], [7.35, 2.7], [7.35, 4.6]], GLOBE_Y = 2.24;
 const FANS = [[3.45, 2.35], [6.1, 3.0], [3.45, 4.6]];
+import { WALKING } from './walking.js';
 export const MIRROR = { z0: 1.8, z1: 5.55, y0: 1.38, y1: 2.42 };
 
 // ---------- things on tables ----------
@@ -20,7 +21,7 @@ const plate = (K, x, y, z, food) => {
   else { K.ball(0xe6c890, x, y + 0.03, z, 0.07, 0.028, 0.06, { seg: 8 }); K.ball(0x9a4a2a, x + 0.02, y + 0.05, z, 0.03, 0.012, 0.022); }
 };
 const caddy = (K, x, y, z) => { K.cyl(0xe8e4d4, x, y + 0.05, z, 0.03, 0.035, 0.1, { m: 'gloss', seg: 9 }); K.cyl(STEEL, x, y + 0.108, z, 0.022, 0.032, 0.02, { m: 'gloss', seg: 9 }); K.cyl(0x7a3a20, x + 0.075, y + 0.055, z, 0.018, 0.024, 0.11, { m: 'gloss', seg: 8 }); K.cyl(0x8a6a3a, x - 0.08, y + 0.055, z, 0.03, 0.03, 0.11, { seg: 8 }); for (let k = 0; k < 6; k++) K.rod(0xc8a060, [x - 0.08 + K.jit(0.012), y + 0.05, z + K.jit(0.012)], [x - 0.08 + K.jit(0.035), y + 0.22, z + K.jit(0.035)], 0.0035, { seg: 3 }); };
-const stool = (K, x, z) => { K.cyl(0x8a4a30, x, 0.44, z, 0.17, 0.17, 0.05, { seg: 14, m: 'gloss' }); K.cyl(STEEL, x, 0.415, z, 0.172, 0.172, 0.014, { seg: 14, m: 'gloss' }); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785; K.rod(IRON, [x + Math.cos(a) * 0.1, 0.42, z + Math.sin(a) * 0.1], [x + Math.cos(a) * 0.17, 0.03, z + Math.sin(a) * 0.17], 0.012); } K.ring(IRON, x, 0.2, z, 0.142, 0.008, { rx: Math.PI / 2, seg: 14 }); };
+const stool = (K, x, z) => { K.cyl(0x8a4a30, x, 0.44, z, 0.17, 0.17, 0.05, { seg: 14, m: 'gloss', coat: 9 }); K.cyl(STEEL, x, 0.415, z, 0.172, 0.172, 0.014, { seg: 14, m: 'gloss' }); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785; K.rod(IRON, [x + Math.cos(a) * 0.1, 0.42, z + Math.sin(a) * 0.1], [x + Math.cos(a) * 0.17, 0.03, z + Math.sin(a) * 0.17], 0.012); } K.ring(IRON, x, 0.2, z, 0.142, 0.008, { rx: Math.PI / 2, seg: 14 }); };
 function kettle(K, x, y, z, s, col, ry = 0) { // long-spouted
   K.at(x, y, z, ry, () => {
     K.lathe(col, 0, 0, 0, [[0, 0], [0.13, 0], [0.145, 0.05], [0.13, 0.15], [0.075, 0.2], [0.07, 0.215], [0.045, 0.235], [0.012, 0.245], [0.018, 0.265], [0, 0.275]], { s, m: 'gloss', seg: 16 });
@@ -35,9 +36,9 @@ const L = (coat, pants, more = {}) => ({ coat, pants, ...more });
 function booth(K, S, len, people, fill) {
   const deep = 1.12, F = 0.03;
   for (const [x, e] of [[0, 1], [len, -1]]) {
-    K.box(WOOD, x + e * 0.03, 0.62 + F, deep / 2, 0.055, 1.22, deep, { m: 'gloss' }); K.box(0x54351c, x + e * 0.035, 1.25 + F, deep / 2, 0.08, 0.05, deep + 0.03, { m: 'gloss' }); K.box(VINYL, x + e * 0.085, 0.83 + F, deep / 2, 0.06, 0.62, deep - 0.08, { m: 'gloss' });
+    K.box(WOOD, x + e * 0.03, 0.62 + F, deep / 2, 0.055, 1.22, deep, { m: 'gloss', coat: 1 }); K.box(0x54351c, x + e * 0.035, 1.25 + F, deep / 2, 0.08, 0.05, deep + 0.03, { m: 'gloss' }); K.box(VINYL, x + e * 0.085, 0.83 + F, deep / 2, 0.06, 0.62, deep - 0.08, { m: 'gloss', coat: 9 });
     for (let k = 1; k < 4; k++) K.box(0x204f43, x + e * 0.117, 0.83 + F, k * deep / 4, 0.006, 0.6, 0.012, { fine: 0 });
-    K.box(WOOD, x + e * 0.29, 0.2 + F, deep / 2, 0.42, 0.36, deep - 0.02); K.box(VINYL, x + e * 0.3, 0.42 + F, deep / 2, 0.47, 0.09, deep, { m: 'gloss' }); // seat top at 0.465
+    K.box(WOOD, x + e * 0.29, 0.2 + F, deep / 2, 0.42, 0.36, deep - 0.02); K.box(VINYL, x + e * 0.3, 0.42 + F, deep / 2, 0.47, 0.09, deep, { m: 'gloss', coat: 9 }); // seat top at 0.465
   }
   const m = len / 2, y = 0.76; K.box(FORMICA, m, y - 0.02, deep / 2 - 0.02, 0.52, 0.035, deep - 0.08, { m: 'gloss' }); K.box(STEEL, m, y - 0.02, deep - 0.05, 0.53, 0.042, 0.012, { m: 'gloss' }); for (const e of [-1, 1]) K.box(STEEL, m + e * 0.262, y - 0.02, deep / 2 - 0.02, 0.012, 0.042, deep - 0.08, { m: 'gloss' });
   K.cyl(IRON, m, 0.38, deep * 0.45, 0.035, 0.035, 0.7); K.cyl(IRON, m, 0.045, deep * 0.45, 0.16, 0.2, 0.03, { seg: 12 });

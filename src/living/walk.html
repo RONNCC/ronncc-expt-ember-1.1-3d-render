@@ -13,7 +13,7 @@
   #start h1{font-weight:400;font-size:clamp(28px,5vw,54px);line-height:1.1;margin:0 0 .4em}
   #start p{margin:0;max-width:34em;color:#b9b6a6}
   #start .go{margin-top:1.4em;color:#f1c987}
-  #start.loading .go::after{content:"Building the district…"}
+  #start.loading .go::after{content:attr(data-doing)}
   #start:not(.loading) .go::after{content:"Click to start walking"}
   #sign{position:fixed;left:0;right:0;top:9vh;text-align:center;font-size:clamp(20px,3vw,32px);opacity:0;transition:opacity .7s;pointer-events:none;text-shadow:0 1px 12px #000;z-index:2}
   #help{position:fixed;left:24px;bottom:20px;font:14px/1.6 ui-sans-serif,system-ui,sans-serif;color:#cfcabb;opacity:0;transition:opacity .6s;pointer-events:none;text-shadow:0 1px 6px #000;z-index:2}
@@ -23,7 +23,7 @@
 <div id="start" class="loading">
   <h1>Harbour district, on foot</h1>
   <p>A rainy night. Walk from the crossing through the alley to the harbour, or down to the plaza and the tram stop.</p>
-  <p class="go"></p>
+  <p class="go" data-doing="Loading…"></p>
 </div>
 <div id="sign" aria-live="polite"></div>
 <div id="help">W A S D or arrows to walk, mouse to look, Shift to hurry<br>1 to 8 jump to a place, Esc frees the mouse, H shows this again</div>

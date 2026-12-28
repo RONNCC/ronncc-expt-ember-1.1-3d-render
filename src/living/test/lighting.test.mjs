@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { PAL, lightingSeparation, FOG_FAR, FOG_MIN_FAR, nearestLamps, makeGovernor, createWalkLights, QUALITY } from '../lighting.js';
+import { PAL, lightingSeparation, FOG_FAR, FOG_MIN_FAR, nearestLamps, makeGovernor, makeWalkGovernor, RUNGS, createWalkLights, QUALITY } from '../lighting.js';
 import { lampSites } from '../district/streetlights.js';
 import { TOD_STOPS } from '../sim/time-of-day.js';
 
@@ -61,4 +61,19 @@ test('walk lights: fixed small pool, at most one shadow map, and quality only st
   assert.deepEqual(seen, ['medium', 'low']);
   const fast = makeGovernor('high');
   for (let i = 0; i < 400; i++) assert.equal(fast(0.016), null);
+});
+
+test('walk governor: size, then lamps, then sharpness, and the shadow near the end; back up without swinging', () => {
+  const g = makeWalkGovernor({ most: 1.5 }), seen = [];
+  for (let i = 0; i < 2000; i++) { const r = g.frame(45); if (r) seen.push(`${r.size} ${r.lights}`); }
+  assert.deepEqual(seen, RUNGS.slice(2).map((r) => `${r.size} ${r.lights}`));
+  // a machine that holds 60 up to rung 3 and 35 above it: it tries again ever more rarely
+  const h = makeWalkGovernor({ most: 1.5 }), at = []; let t = 0, cur = h.now;
+  while (t < 1800) { const ms = RUNGS.indexOf(cur) >= 3 ? 16.7 : 28; t += ms / 1000; const r = h.frame(ms); if (r) { cur = r; at.push(t); } }
+  assert.ok(at.length <= 14, `${at.length} changes in half an hour`);
+  assert.ok(at.filter((x) => x > 900).length <= 4, 'settles');
+  // a fast machine climbs to the top and stays; hitches do nothing
+  const f = makeWalkGovernor({ most: 1.5 }); for (let i = 0; i < 4000; i++) f.frame(i % 50 ? 16.7 : 400);
+  assert.equal(f.now.size, 1.5);
+  assert.equal(makeWalkGovernor({ most: 1 }).now.size, 1);
 });

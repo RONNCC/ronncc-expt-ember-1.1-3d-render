@@ -6,6 +6,7 @@
 // as a `lit` attribute, and the shader adds albedo * lit to the emitted light. PointLights would cost every material in
 // the scene; these cost nothing.
 import { signText } from './crossing.js';
+import { WALKING, glowBlend } from './walking.js';
 import { wallMaps, wallMaterial, bakeWalls, billsTexture, BILL } from './place-lanes-walls.js';
 
 export const SW = 0.15; // pavement top
@@ -502,8 +503,8 @@ function haloMesh(THREE, rows) {
   const m = new THREE.Mesh(g, fx(THREE, 'halos', {}, `
     attribute vec2 corner; attribute float size; attribute vec3 tint; varying vec2 vC; varying vec3 vT;
     void main() { ${LOW} vec4 p = viewMatrix * vec4(position, 1.0); p.z += min(0.25, -p.z * 0.3); p.xy += corner * size * 0.5; vC = corner; vT = tint * low * smoothstep(0.4, 1.6, -p.z); gl_Position = projectionMatrix * p; }`, `
-    varying vec2 vC; varying vec3 vT; void main() { float r = dot(vC, vC); if (r > 1.0) discard; float a = exp(-3.5 * r) * (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vT * a, 1.0); ${OUT} }`));
-  m.name = 'halos'; m.renderOrder = 4; return m;
+    varying vec2 vC; varying vec3 vT; void main() { float r = dot(vC, vC); if (r > 1.0) discard; float a = ${WALKING ? '1.9 / (1.0 + pow(r / 0.034, 0.85))' : 'exp(-3.5 * r)'} * (1.0 - r) * (1.0 - r); gl_FragColor = vec4(vT * a, 1.0); ${OUT} }`));
+  Object.assign(m.material, glowBlend(THREE)); m.name = 'halos'; m.renderOrder = 4; return m;
 }
 function steamMesh(THREE, rows, uT) {
   const g = quads(THREE, rows, [['position', 3], ['phase', 1], ['size', 1], ['rise', 1], ['tint', 3], ['dens', 1]]); if (!g) return null;

@@ -49,7 +49,7 @@ test('the live world: 40 s among people and cars, nobody vanishes, nobody ends u
     }
     last = s;
   }
-  assert.equal(seen.size, 80);
+  assert.equal(seen.size, live.sim.live.count);
   assert.ok(jumps <= 3, `${jumps} people jumped`);
   assert.ok(inside <= 4, `${inside} people stand inside something`);
   assert.ok(shoved < 60, `${shoved} frames inside something that moves`);
