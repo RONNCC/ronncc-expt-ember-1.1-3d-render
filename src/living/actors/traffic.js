@@ -1303,8 +1303,8 @@ export function createView(THREE, district, meta) {
         const it = ensure(id, kind, Math.round(st.a[2]));
         it.g.position.set(st.pos[0], st.pos[1], st.pos[2]);
         if (behind) { // walking: not drawn at all behind a row of houses
-          const r = kind === 'tram' ? 6.5 : 4, [x, y, z] = st.pos;
-          if (!(it.g.visible = !behind(x - r, y - 0.5, z - r, x + r, y + (kind === 'tram' ? 6.6 : 3), z + r))) continue;
+          const l = kind === 'tram' ? 6.5 : 4, w = 2, [x, y, z] = st.pos, c = Math.abs(1 - 2 * st.quat[1] ** 2), n = Math.abs(2 * st.quat[1] * st.quat[3]), r = l * c + w * n, q = l * n + w * c; // half its length and width, turned as it stands
+          if (!(it.g.visible = !behind(x - r, y - 0.5, z - q, x + r, y + (kind === 'tram' ? 6.6 : 3), z + q))) continue;
         }
         it.g.quaternion.set(st.quat[0], st.quat[1], st.quat[2], st.quat[3]);
         for (const w of it.wheels) {

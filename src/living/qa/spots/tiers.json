@@ -1,11 +1,8 @@
-{
- "t": 18,
- "spots": [
-  { "name": "harbour front", "pos": [36, -24], "look": [8, 2.4, -36] },
-  { "name": "harbour rail", "pos": [48, -31], "look": [30, 8, -440] },
-  { "name": "ferry pier", "pos": [-14, -27], "look": [-27, 3.5, -40] },
-  { "name": "promenade", "pos": [30, -25], "look": [2, 1.4, -30] },
-  { "name": "water below", "pos": [46, -32.8], "look": [42, 0, -46] },
-  { "name": "waiting shed", "pos": [-26, -46], "look": [-26, 1.4, -70] }
- ]
-}
+{ "t": 18, "spots": [
+  {"name": "air-west", "pos": [70, 74], "eye": 48, "look": [-60, 0, 20], "t": 12},
+  {"name": "quay-east", "pos": [30, -26], "look": [120, 3.5, -30], "t": 12},
+  {"name": "crossing kerb", "pos": [20.5, 24.2], "look": [12, 1.6, 36], "t": 18},
+  {"name": "main road west", "pos": [2, 40], "look": [-36, 2.5, 31], "t": 18},
+  {"name": "tram street neon", "pos": [6, 57], "look": [-24, 2, 55], "t": 18},
+  {"name": "night market", "pos": [36, 71.5], "look": [54, 1.5, 76], "t": 18}
+] }
