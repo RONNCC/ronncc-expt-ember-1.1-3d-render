@@ -264,6 +264,9 @@ class Person:
             V = V + (G.smooth(V, T, 16) - V) * (calm * u)[:, None]
             if hem < 0.5:  # worn over the skirt or trousers, not in them
                 V = V + G.normals(V, T) * (0.011 * u)[:, None]
+        if waist:  # nor may it turn over itself under the belt
+            u = ss(0.055, 0.022, np.abs(V[:, 1] - waist[0])) * (arm < 0.3)
+            V = V + (G.smooth(V, T, 12) - V) * (0.9 * u)[:, None]
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
         V, T, lin = G.hem(V, T)

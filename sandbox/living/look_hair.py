@@ -100,6 +100,7 @@ class Head:
         self.skin(ob, me, used)
         self.make(C[used], np.random.default_rng(seed), dist, density, wet)
         self.drop(me, on)
+        self.sink(me)
         self.build(ob.name)
 
     def skin(self, ob, me, used):
@@ -174,6 +175,18 @@ class Head:
             self.parts.append(dict(g=g, r=r, k=k, ix=ix, w=w, a=a.astype("f4"), h=h.astype("f4"), rad=rad.astype("f4").reshape(-1), col=base.reshape(-1, 3), sign=sign.astype("f4"), side=((a0 - to) * 1.6 + to * 0.55).astype("f4"),
                                    t=t.astype("f4").reshape(-1), rnd=rng.random(q * m).astype("f4"), lock=np.repeat(rng.random((q, nl)), 1).reshape(q, nl)[np.arange(q)[:, None], which].reshape(-1)))
             self.n += q * m
+
+    def sink(self, me, by=0.004):
+        """The cap that closes the view between the cards goes down to the scalp: it hid the roots and showed black at the crown."""
+        n, nl = len(me.vertices), len(me.loops)
+        vi = get(me.loops, "vertex_index", nl, 1, np.int32)
+        kind, card = np.zeros(n), np.zeros(n)
+        kind[vi] = get(me.uv_layers[0].data, "uv", nl, 2)[:, 0] * 16
+        card[vi] = 1 - get(me.uv_layers["UVMap.001"].data, "uv", nl, 2)[:, 1]
+        cap = (np.abs(kind - 2) < 0.3) & ~((card > 0.01) & (card < 1.5))
+        V, N = get(me.vertices, "co", n, 3), get(me.vertices, "normal", n, 3)
+        V[cap] -= N[cap] * by
+        me.vertices.foreach_set("co", V.ravel())
 
     def drop(self, me, on):
         """Take the cards out of the mesh, keeping the shading normals of the rest."""
