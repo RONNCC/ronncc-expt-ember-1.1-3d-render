@@ -18,7 +18,6 @@ concurrency:
 
 env:
   RES: 1920x960 # 3840x1920 works too, at about 4 times the time a frame
-  SAMPLES: 4 # with the denoiser
 
 jobs:
   plan:
@@ -45,7 +44,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/good-setup
+      # 4 samples with the denoiser look like 8, but the hair in the tram shot smears
       - run: tools/ci/render-good.sh out/frames ${{ matrix.part }}
+        env: { SAMPLES: "${{ startsWith(matrix.part, 'tram') && 8 || 4 }}" }
       - id: name
         run: echo "name=frames-$(echo '${{ matrix.part }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
