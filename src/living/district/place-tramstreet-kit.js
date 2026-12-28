@@ -323,7 +323,7 @@ function streaks(THREE, list, name) {
   g.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((h) => h.c.map((v) => v * h.streak))), 3));
   g.instanceCount = list.length;
   const m = new THREE.ShaderMaterial({
-    name: `${name}.wet`, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    name: `${name}.wet`, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: `attribute vec4 lamp; attribute vec3 tint; varying vec2 vQ; varying vec3 vT; varying vec2 vW;
       void main() {
         vec2 c = cameraPosition.xz, d = lamp.xz - c; float far = max(length(d), 0.01); vec2 dir = d / far, side = vec2(-dir.y, dir.x);
