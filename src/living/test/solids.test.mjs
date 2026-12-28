@@ -49,6 +49,13 @@ test('see-through, hidden, flagged and weather things do not block; a pane marke
   assert.ok(d.solids.hits(6, 0.15, 0));
 });
 
+test('people who keep to one spot block; those who walk a path are left to district.movers', () => {
+  const d = floor(); d.locals = [{ pos: [2, 0.15, 0], act: 'sit' }, { pos: [-2, 0.15, 0], act: 'stroll', path: [[-2, 0], [-2, 4]] }];
+  d.solids = solidsFor(d, { names: true });
+  assert.ok(d.solids.hits(2.3, 0.15, 0) && !d.solids.hits(2.6, 0.15, 0) && !d.solids.hits(-2, 0.15, 0));
+  assert.equal(d.solids.what(2.3, 0), 'local.sit');
+});
+
 test('sliding along a diagonal wall is even: no stall, no shiver', () => {
   for (const turn of [0.3, 0.7, 1.1]) {
     const d = floor(box(14, 3, 0.2, 0, 1.5, 0, mat(), turn));

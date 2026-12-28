@@ -3,6 +3,7 @@
 // (a) visible geometry in the body band next to walkable ground that no hand collider covers
 // (b) hand colliders with nothing visible in the body band, or that keep a walker off open ground (invisible walls)
 // (c) walkable pockets cut off from the main area, and walkable spots walkStep cannot leave
+// (d) where walkable ground ends with nothing in sight to end it (kerbs of roads, the quay without a rail)
 import { groundAt, walkStep, bodyOverlap } from '../camera/walk.js';
 import { buildWorld } from './world.mjs';
 
@@ -103,7 +104,23 @@ export function auditSolids(district) {
     }
     if (!out) trapped.push([X(i), ground[c], Z(k)]);
   }
-  return { clusters, invisible, areas, trapped, blockedSpots };
+  // (d) free ground that ends in the open: the walker stops though nothing is there to stop them
+  const open = new Uint8Array(N), edges = [], seenEdge = new Int32Array(N);
+  for (let c = nx + 1; c < N - nx - 1; c++) {
+    if (comp[c] !== main) continue;
+    for (const [m, dx, dz] of [[c - 1, -1, 0], [c + 1, 1, 0], [c - nx, 0, -1], [c + nx, 0, 1]]) if (ground[m] !== ground[m]) {
+      const i = c % nx, k = (c - i) / nx; let blocked = false;
+      for (let s = 0; s <= 0.6 && !blocked; s += 0.1) blocked = S.sample(X(i) + dx * s, Z(k) + dz * s) < 0.2;
+      if (!blocked) open[c] = 1;
+    }
+  }
+  for (let c = 0; c < N; c++) if (open[c] && !seenEdge[c]) {
+    const e = { cells: 0, x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+    flood(c, (m) => open[m], seenEdge, edges.length + 1, (i, k) => { e.cells++; e.x0 = Math.min(e.x0, X(i)); e.x1 = Math.max(e.x1, X(i)); e.z0 = Math.min(e.z0, Z(k)); e.z1 = Math.max(e.z1, Z(k)); });
+    e.metres = e.cells * cell; edges.push(e);
+  }
+  edges.sort((a, b) => b.metres - a.metres);
+  return { clusters, invisible, areas, trapped, blockedSpots, edges };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
@@ -122,4 +139,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   list(r.areas.slice(1).filter((a) => a.area >= 0.05).map((a) => `  ${f(a.area)} m2  x ${f(a.x0)}..${f(a.x1)}  z ${f(a.z0)}..${f(a.z1)}  beside ${district.solids.what((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2, 1) ?? '?'}`));
   console.log(`spots walkStep cannot leave: ${r.trapped.length} of ${r.blockedSpots} blocked ones tried`);
   list(r.trapped.map((p) => `  ${p.map(f).join(', ')}`));
+  const edges = r.edges.filter((e) => e.metres >= 1);
+  console.log(`\n(d) ground that ends in the open: ${edges.reduce((n, e) => n + e.metres, 0).toFixed(0)} m in ${edges.length} runs`);
+  list(edges.map((e) => `  ${e.metres.toFixed(0)} m  x ${f(e.x0)}..${f(e.x1)}  z ${f(e.z0)}..${f(e.z1)}`));
 }

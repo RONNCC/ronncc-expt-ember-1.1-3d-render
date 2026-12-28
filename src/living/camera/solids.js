@@ -21,8 +21,9 @@ const flagged = (o) => o.userData && (o.userData.passThrough || o.userData.movin
 const seeThrough = (m) => !m || m.visible === false || m.transparent || m.blending === 2 || m.colorWrite === false;
 
 // groundAt(x, z) -> height or null. bounds { x0, x1, z0, z1, y0, y1 }: y0..y1 is the range of ground heights.
+// opts.discs: [{ x, z, r, name }] upright round things to add that are not in the group.
 // opts.names keeps which mesh made each cell solid (for audits and failure messages).
-export function buildSolids(group, ground, bounds = { x0: -41, x1: 81, z0: -111, z1: 97, y0: -0.5, y1: 2 }, { names = false } = {}) {
+export function buildSolids(group, ground, bounds = { x0: -41, x1: 81, z0: -111, z1: 97, y0: -0.5, y1: 2 }, { names = false, discs = [] } = {}) {
   const x0 = bounds.x0, z0 = bounds.z0, yLo = (bounds.y0 ?? -0.5) + LO, yHi = (bounds.y1 ?? 2) + HI;
   const nx = Math.ceil((bounds.x1 - x0) / CELL) + 1, nz = Math.ceil((bounds.z1 - z0) / CELL) + 1;
   const x1 = x0 + (nx - 1) * CELL, z1 = z0 + (nz - 1) * CELL;
@@ -188,6 +189,13 @@ export function buildSolids(group, ground, bounds = { x0: -41, x1: 81, z0: -111,
   group.updateMatrixWorld?.(true);
   visit(group);
 
+  // People at a fixed spot are drawn by a view of their own, so only their place is known here.
+  for (const { x, z, r, name } of discs) {
+    if (names) { meshes.push({ name, material: null, parent: null }); meshId = meshes.length - 1; }
+    for (let a = 0, n = Math.ceil(r * 2 * Math.PI / SPACING); a < n; a++) mark(x + r * Math.cos(a / n * 2 * Math.PI), z + r * Math.sin(a / n * 2 * Math.PI));
+    mark(x, z);
+  }
+
   // Distance (m, at most REACH) from (x, z) to the nearest solid surface; `out` also gets the direction away from it.
   const sample = (x, z, out) => {
     const fx = (x - x0) / CELL, fz = (z - z0) / CELL, i = Math.floor(fx), k = Math.floor(fz);
@@ -226,8 +234,10 @@ export function buildSolids(group, ground, bounds = { x0: -41, x1: 81, z0: -111,
   };
 }
 
-// Solids of a merged district over the bounds of its own walkable ground.
-export function solidsFor(district, opts) {
+// Solids of a merged district over the bounds of its own walkable ground, with its locals who keep to one spot
+// (district/locals.js); those who walk a path belong in district.movers.
+const BODY = 0.18;
+export function solidsFor(district, opts = {}) {
   const p = district.walkable.positions, b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
   for (let i = 0; i < p.length; i += 3) {
     b.x0 = Math.min(b.x0, p[i]); b.x1 = Math.max(b.x1, p[i]);
@@ -235,5 +245,6 @@ export function solidsFor(district, opts) {
     b.z0 = Math.min(b.z0, p[i + 2]); b.z1 = Math.max(b.z1, p[i + 2]);
   }
   b.x0 -= 1; b.x1 += 1; b.z0 -= 1; b.z1 += 1;
-  return buildSolids(district.group, (x, z) => groundAt(district.walkable, x, z), b, opts);
+  const discs = (district.locals ?? []).filter((l) => !l.path?.length).map((l) => ({ x: l.pos[0], z: l.pos[2], r: BODY, name: `local.${l.act}` }));
+  return buildSolids(district.group, (x, z) => groundAt(district.walkable, x, z), b, { ...opts, discs });
 }
