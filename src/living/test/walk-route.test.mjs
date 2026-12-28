@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groundAt, walkStep, bodyOverlap } from '../camera/walk.js';
 import { ROUTE, walkRoute, touching } from '../qa/walk-route.mjs';
+import { solidsFor } from '../camera/solids.js';
 import { buildWorld } from '../qa/world.mjs';
 
 const { district } = await buildWorld();
@@ -30,4 +31,31 @@ test('a careless walker holding W never ends up inside anything or off the groun
       p = q;
     }
   }
+});
+
+test('leaning along the real facades at up to 60 degrees never catches or shivers, at any frame rate', () => {
+  for (const len of [0.125, 0.0417, 0.0174]) for (const deg of [15, 30, 45, 60]) { // 20, 60 and 144 frames a second
+    const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), x1 = len < 0.03 ? 0 : 35;
+    for (const [name, x, z, dx, dz, done] of [
+      ['north side of the main road', -38, 23, c, -s, (p) => p[0] > x1], ['the same, westward', 35, 23, -c, -s, (p) => p[0] < 35 - x1 - 5],
+      ['south side', -38, 41, c, s, (p) => p[0] > Math.min(25, x1)], ['tram street', -38, 53, c, -s, (p) => p[0] > Math.min(10, x1)],
+      ['alley west wall', 37, 21, -s, -c, (p) => p[2] < -18], ['alley east wall', 39, 21, s, -c, (p) => p[2] < -18], ['plaza', 27, 43, -s, c, (p) => p[2] > 51]]) {
+      let p = [x, groundAt(district.walkable, x, z), z], last = null, still = 0;
+      for (let i = 0; i < 40 / len * 2 / c / c && !done(p); i++) {
+        const q = walkStep(district, p, dx * len, dz * len), v = [q[0] - p[0], q[2] - p[2]], at = `${name}, ${deg} degrees, ${len} m strides, at (${q[0].toFixed(2)}, ${q[2].toFixed(2)}): ${touching(district, q[0], q[2])}`;
+        still = Math.hypot(...v) < 1e-3 ? still + 1 : 0;
+        assert.ok(still < 3, `caught ${at}`);
+        assert.ok(!last || v[0] * last[0] + v[1] * last[1] >= -1e-6, `shivers ${at}`);
+        last = v; p = q;
+      }
+      assert.ok(done(p), `never got along ${name} at ${deg} degrees: ${p}`);
+    }
+  }
+});
+
+test('a closed alley is reported with the place and the thing', async () => {
+  const { THREE, district: d } = await buildWorld();
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 0.2), new THREE.MeshStandardMaterial({ name: 'cloth' })); wall.name = 'awning.rail'; wall.position.set(38, 0.7, 5);
+  d.group.add(wall); d.solids = solidsFor(d, { names: true });
+  assert.match(walkRoute(d, ROUTE).failure, /way is closed on the way to alley .*\(37\.94, 5\..*awning\.rail/);
 });

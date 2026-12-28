@@ -60,6 +60,12 @@ export const touching = (d, x, z) => {
   return n ? `touching ${n}` : groundAt(d.walkable, x, z) === null ? 'off the walkable ground' : 'touching nothing visible: the walkable ground ends here';
 };
 
+const firstBlock = (d, a, b) => {
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1);
+  for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n; if (!clear(d, x, z, 0.25)) return `The straight line first meets something at (${f(x)}, ${f(z)}): ${touching(d, x, z)}`; }
+  return '';
+};
+
 // Walks the stops in order. legs: [{ to, seconds, straight }]; failure: null or a sentence saying where and against what.
 export function walkRoute(district, stops) {
   let feet = [stops[0][0], groundAt(district.walkable, stops[0][0], stops[0][1]), stops[0][1]];
@@ -68,6 +74,8 @@ export function walkRoute(district, stops) {
   for (const [tx, tz, name] of stops.slice(1)) {
     const leg = `on the way to ${name} (${tx}, ${tz})`, plan = planPath(district, [feet[0], feet[2]], [tx, tz]);
     if (!plan) return fail(`no way ${leg}: nothing open leads there from (${f(feet[0])}, ${f(feet[2])}); at the goal, ${touching(district, tx, tz)}`);
+    const direct = Math.hypot(tx - feet[0], tz - feet[2]), way = plan.reduce((n, p, i) => n + Math.hypot(p[0] - (plan[i - 1]?.[0] ?? feet[0]), p[1] - (plan[i - 1]?.[1] ?? feet[2])), 0);
+    if (way > direct * 1.6 + 3) return fail(`the direct way is closed ${leg}: ${f(way)} m round for ${f(direct)} m. ${firstBlock(district, [feet[0], feet[2]], [tx, tz])}`);
     let t = 0;
     for (let w = 0; w < plan.length; w++) {
       const [px, pz] = plan[w], last = w === plan.length - 1; let best = Infinity, since = 0;

@@ -7,7 +7,10 @@ const STRIDE = 0.1; // sweep sample spacing, well under the body radius so nothi
 const EPS = 1e-5; // Float32 vertex slack
 const SLACK = 0.004; // overlap left after pushing out that still counts as clear
 const DEEP = 0.06; // overlap from which the walker counts as inside something and is led out
-const MIN_PROGRESS = 0.05; // share of a stride along the wanted direction below which a slide is only jitter
+const WEDGED = 0.05; // share of a stride won in the wanted direction below which a slide is only a shiver
+const SLIDES = 0.25; // and share of it that a slide must cover at all (a wall met at 75 degrees)
+const ASIDE = 0.75, PASSED = 0.15; // metres a caught walker may ease sideways, and must win by it
+const detours = new WeakMap(); // the sidestep under way, carried by the position array that walkStep returned
 
 // ---------- ground, indexed by 1 m cells ----------
 const grounds = new WeakMap();
@@ -119,44 +122,55 @@ export function walkStep(district, feet, dx, dz) {
   if (!n) return feet;
   const sx = dx / n, sz = dz / n, len = Math.hypot(sx, sz), ux = sx / len, uz = sz / len;
   let pos = feet;
-  const ground = (x, z) => {
-    const y = groundAt(district.walkable, x, z, pos[1]);
-    return y === null || pos[1] - y > STEP + EPS ? null : y;
+  // Step from `at` by (mx, mz), then push the body out of what it touches; that push is the slide. Null if wedged.
+  const slide = (at, mx, mz) => {
+    const ground = (x, z) => { const y = groundAt(district.walkable, x, z, at[1]); return y === null || at[1] - y > STEP + EPS ? null : y; };
+    let x = at[0] + mx, z = at[2] + mz, y = ground(x, z), depth = 0;
+    if (y === null) return null;
+    for (let i = 0; i < 8 && (depth = overlap(district, x, y, z)) > (i ? SLACK / 20 : 0); i++) { x += hit.nx * depth; z += hit.nz * depth; }
+    if (depth > SLACK && overlap(district, x, y, z) > SLACK) return null;
+    return (y = ground(x, z)) === null ? null : [x, y, z];
   };
-  // Step by (mx, mz), then push the body out of what it touches; that push is the slide.
-  const move = (mx, mz) => {
-    let x = pos[0] + mx, z = pos[2] + mz, y = ground(x, z), depth = 0;
-    if (y === null) return false;
-    for (let i = 0; i < 5 && (depth = overlap(district, x, y, z)) > (i ? SLACK / 4 : 0); i++) { x += hit.nx * depth; z += hit.nz * depth; }
-    if (depth > SLACK && overlap(district, x, y, z) > SLACK) return false;
-    if ((y = ground(x, z)) === null) return false;
-    const px = x - pos[0], pz = z - pos[2];
-    if (px * ux + pz * uz < MIN_PROGRESS * len) return false; // wedged: stand still rather than shiver
-    pos = [x, y, z];
-    return true;
+  const won = (from, to) => (to[0] - from[0]) * ux + (to[2] - from[2]) * uz; // metres in the wanted direction
+  // A stride of l metres in the wanted direction, or null if what is left of it is too little to be more than a shiver.
+  const stride = (at, l, mx = ux * l, mz = uz * l) => {
+    const to = slide(at, mx, mz);
+    return to && won(at, to) >= WEDGED * l && Math.hypot(to[0] - at[0], to[2] - at[2]) > SLIDES * l ? to : null;
   };
-  // Head-on against something narrow (a pole, a pilaster): edge round it if there is room beside it.
+  // Caught on something shallow (a pole, a pilaster, a door frame): how far to ease sideways before going on lets the
+  // walker pass? Plays it through first, so nobody sets out on a detour that leads back to the same spot.
   const around = () => {
-    for (const off of [0.12, 0.24, 0.36]) for (const side of [1, -1]) {
-      const vx = -uz * side, vz = ux * side; let free = true;
-      for (let s = 0.06; free && s <= off + 1e-6; s += 0.06) { const x = pos[0] + vx * s, z = pos[2] + vz * s, y = ground(x, z); free = y !== null && overlap(district, x, y, z) <= SLACK; }
-      for (let s = 0.1; free && s <= 0.61; s += 0.1) { const x = pos[0] + vx * off + ux * s, z = pos[2] + vz * off + uz * s, y = ground(x, z); free = y !== null && overlap(district, x, y, z) <= SLACK; }
-      if (!free) continue;
-      const s = Math.min(len * 0.7, off), x = pos[0] + vx * s, z = pos[2] + vz * s;
-      pos = [x, ground(x, z), z];
-      return true;
+    const l = Math.max(len, 0.015);
+    for (let j = 1, q = [pos, pos]; j <= ASIDE / l; j++) for (const side of [1, -1]) {
+      const at = q[side < 0 ? 1 : 0]; if (!at) continue;
+      const vx = -uz * l * side, vz = ux * l * side, next = slide(at, vx, vz);
+      const ok = next && (next[0] - at[0]) * vx + (next[2] - at[2]) * vz > 0.02 * l * l;
+      q[side < 0 ? 1 : 0] = ok ? next : null;
+      if (!ok) continue;
+      for (let f = stride(next, l), k = 0.8 / l; f && k > 0; k--, f = stride(f, l)) if (won(pos, f) > PASSED) return { side, left: j * l, ux, uz };
     }
-    return false;
+    return null;
   };
+  let detour = detours.get(feet);
+  if (detour && detour.ux * ux + detour.uz * uz < 0.9) detour = null; // turned away
   for (let i = 0; i < n; i++) {
     if (overlap(district, pos[0], pos[1], pos[2]) > DEEP) {
       const out = wayOut(district, pos, ux, uz);
       const tx = out ? out[0] - pos[0] : sx, tz = out ? out[2] - pos[2] : sz, d = Math.hypot(tx, tz), s = Math.min(1, len / d);
-      const x = pos[0] + tx * s, z = pos[2] + tz * s, y = ground(x, z);
+      const x = pos[0] + tx * s, z = pos[2] + tz * s, y = groundAt(district.walkable, x, z, pos[1]);
       if (y !== null) pos = [x, y, z]; else if (out) pos = out; else break;
       continue;
     }
-    if (!move(sx, sz) && !around() && !(sx && sz && (move(sx, 0) || move(0, sz)))) break;
+    let next = null;
+    if (!detour && !(next = stride(pos, len))) detour = around();
+    if (detour) {
+      next = slide(pos, -uz * len * detour.side, ux * len * detour.side);
+      detour = next && detour.left > len * 1.01 ? { ...detour, left: detour.left - len } : null;
+    }
+    next ??= stride(pos, len, sx, 0) ?? stride(pos, len, 0, sz); // along the edge of the ground
+    if (!next) break;
+    pos = next;
   }
+  if (detour && pos !== feet) detours.set(pos, detour);
   return pos;
 }
