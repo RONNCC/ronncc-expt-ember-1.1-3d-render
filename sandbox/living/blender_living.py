@@ -261,6 +261,11 @@ class Nodes:
         self.feed(n.inputs["Scale"] if op == "SCALE" else n.inputs[1], b)
         return n.outputs[0]
 
+    def unit(self, a):
+        n = self.new("ShaderNodeVectorMath", operation="NORMALIZE")
+        self.feed(n.inputs[0], a)
+        return n.outputs[0]
+
     def ramp(self, v, a, b, lo=0.0, hi=1.0):
         n = self.new("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
         for k, x in (("Value", v), ("From Min", a), ("From Max", b), ("To Min", lo), ("To Max", hi)):
@@ -535,7 +540,57 @@ def road_grain():
         grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.45, 1.6), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.6, 1.45))
         k = N.ramp(N.noise(pos, 1.7, 3.0), 0.35, 0.65, 0.35, 0.8 if paint else 1.0)  # how bare the stones lie
         gain = N.m("ADD", N.m("MULTIPLY", grain, k), N.m("SUBTRACT", 1.0, k))
+        if paint:  # trodden and driven over: grey dirt lies in it, thicker in some places
+            dirt = N.m("MULTIPLY", N.ramp(N.noise(pos, 2.6, 5.0), 0.36, 0.64, 0.42, 1.0), N.ramp(N.noise(pos, 9.0, 4.0), 0.34, 0.6, 0.62, 1.1))
+            gain = N.v("SCALE", PAINT_DIRT, N.m("MULTIPLY", gain, dirt))
         tint(mat, N, p, gain)
+
+
+PAINT_DIRT = (0.74, 0.78, 1.05)
+
+
+def road_glints(cfg):
+    """Street lamps and signs mirrored in the wet stones: each stone and drop is a small tilted mirror, and those that tilt
+    the right way for lamp and eye flash. Per shot: "glints": [{"pos": [x, y, z], "color": [r, g, b], "power": k}], Blender
+    metres. The tilt of a facet comes from noise fixed to the road, so the flashes run along with a moving eye."""
+    lamps = cfg.get("glints") or []
+    for mat in bpy.data.materials if lamps else ():
+        if mat.name.split(".")[0] not in ("asphalt", "zebra") or principled(mat) is None:
+            continue
+        N = Nodes(mat.node_tree)
+        m = N.m
+        geo = N.new("ShaderNodeNewGeometry")
+        pos, eye = geo.outputs["Position"], geo.outputs["Incoming"]
+
+        def slope(scale, detail, amount):
+            n = N.new("ShaderNodeTexNoise")
+            N.feed(n.inputs["Vector"], N.v("MULTIPLY", pos, (1.0, 0.55, 1.0)))
+            n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
+            return N.v("SCALE", N.v("SUBTRACT", n.outputs["Color"], (0.5, 0.5, 0.5)), amount)
+
+        facet = N.v("MULTIPLY", N.v("ADD", slope(5.0, 2.0, 0.34), slope(34.0, 3.0, 0.72)), (1.0, 1.0, 0.0))
+        wet = N.ramp(N.noise(pos, 1.9, 4.0), 0.46, 0.62, 0.04, 1.0)
+        total = None
+        for spec in lamps:
+            to = N.v("SUBTRACT", tuple(spec["pos"]), pos)
+            half = N.v("ADD", N.unit(to), eye)
+            h = N.new("ShaderNodeSeparateXYZ")
+            N.feed(h.inputs[0], half)
+            need = N.v("MULTIPLY", N.v("SCALE", half, m("DIVIDE", 1.0, m("MAXIMUM", h.outputs[2], 0.05))), (1.0, 1.0, 0.0))
+            off = N.new("ShaderNodeVectorMath", operation="LENGTH")
+            N.feed(off.inputs[0], N.v("SUBTRACT", need, facet))
+            e = m("DIVIDE", off.outputs["Value"], spec.get("size", 0.036))
+            one = N.v("SCALE", tuple(spec["color"]), m("MULTIPLY", m("EXPONENT", m("MULTIPLY", m("MULTIPLY", e, e), -0.5)), spec["power"]))
+            total = one if total is None else N.v("ADD", total, one)
+        out, lk = setup_scene.surface_link(mat)
+        em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
+        N.feed(em.inputs["Color"], total)
+        N.feed(em.inputs["Strength"], wet)
+        src = lk.from_socket
+        N.feed(add.inputs[0], src)
+        N.feed(add.inputs[1], em.outputs[0])
+        N.feed(out.inputs["Surface"], add.outputs[0])
+    return len(lamps)
 
 
 def tint(mat, N, p, gain):
@@ -556,66 +611,57 @@ def umbrella_cloth():
     done = 0
     for mat in bpy.data.materials:
         p = principled(mat)
-        outer = mat.name.startswith("ped_umbrella_mat")
-        base = p.inputs["Base Color"].default_value if p else (0, 0, 0)
-        if outer and p:
-            done += 1
-            red = base[0] > 6 * base[1]
-            clear = max(abs(a - b) for a, b in zip(base, CLEAR_VINYL)) < 0.02
-            N = Nodes(mat.node_tree)
-            m = N.m
-            info = N.new("ShaderNodeObjectInfo")
-            rnd = info.outputs["Random"]
-            q = N.new("ShaderNodeSeparateXYZ")
-            N.feed(q.inputs[0], N.new("ShaderNodeTexCoord").outputs["Object"])
-            x, y = q.outputs["X"], q.outputs["Y"]
-            r = m("DIVIDE", m("SQRT", m("ADD", m("MULTIPLY", x, x), m("MULTIPLY", y, y))), 0.55)
-            turn = m("DIVIDE", m("ARCTAN2", y, x), 2 * math.pi)
-
-            def at(kx, ky, kr, lift):  # the direction as a point on a circle (no seam), the radius and the umbrella's own number
-                c = N.new("ShaderNodeCombineXYZ")
-                a = m("MULTIPLY", turn, 2 * math.pi)
-                N.feed(c.inputs[0], m("MULTIPLY", m("COSINE", a), kx))
-                N.feed(c.inputs[1], m("MULTIPLY", m("SINE", a), ky))
-                N.feed(c.inputs[2], m("ADD", m("MULTIPLY", r, kr), m("ADD", m("MULTIPLY", rnd, 60.0), lift)))
-                return c.outputs[0]
-
-            folds = N.noise(at(4.0, 4.0, 0.7, 0.0), 1.0, 2.0)       # broad folds
-            runs = N.noise(at(17.0, 17.0, 1.2, 9.0), 1.0, 3.0)      # narrow runs of water
-            c = N.new("ShaderNodeCombineXYZ")
-            N.feed(c.inputs[0], x), N.feed(c.inputs[1], y), N.feed(c.inputs[2], m("MULTIPLY", rnd, 40.0))
-            dirt = N.noise(c.outputs[0], 7.0, 5.0)
-            panel = m("PINGPONG", m("MULTIPLY", turn, 8.0), 0.5)     # 0 on a seam, 0.5 in the middle of a panel
-            shade = m("MULTIPLY", N.ramp(folds, 0.32, 0.68, 0.62, 1.16), N.ramp(dirt, 0.3, 0.7, 0.72, 1.12))
-            shade = m("MULTIPLY", shade, N.ramp(runs, 0.35, 0.7, 0.86, 1.12))
-            shade = m("MULTIPLY", shade, N.ramp(panel, 0.0, 0.12, 0.74, 1.0))
-            shade = m("MULTIPLY", shade, N.ramp(r, 0.55, 1.05, 1.0, 0.78))
-            if not red:
-                shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.5)))
-            tint(mat, N, p, shade)
-            N.feed(p.inputs["Roughness"], N.ramp(runs, 0.42, 0.66, 0.66, 0.42))
-            p.inputs["Specular IOR Level"].default_value = 0.22  # wet cloth, not lacquer: dark ones stay dark
-            bump = N.new("ShaderNodeBump")
-            bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.32, 0.02
-            N.feed(bump.inputs["Height"], m("ADD", folds, m("MULTIPLY", runs, 0.3)))
-            look.feed(mat, "Normal", bump.outputs["Normal"])
-            mat["look_people"] = 1  # look_people.py leaves this one alone
-            mat["glow"] = 0.05 if red else 0.02
-        elif mat.name.startswith("ped_umbrella_in_mat"):
-            c = next((n.inputs[k].default_value for n in mat.node_tree.nodes for k in ("Base Color", "Color")
-                      if n.type in ("EMISSION", "BSDF_PRINCIPLED", "BACKGROUND") and k in n.inputs), (0, 0, 0))
-            clear = max(abs(2 * a - b) for a, b in zip(c, CLEAR_VINYL)) < 0.02
-        else:
+        if not mat.name.startswith("ped_umbrella") or "frame" in mat.name or p is None:
             continue
+        base = p.inputs["Base Color"].default_value
+        done += 1
+        red = base[0] > 6 * base[1]
+        clear = max(abs(a - b) for a, b in zip(base, CLEAR_VINYL)) < 0.02
+        N = Nodes(mat.node_tree)
+        m = N.m
+        info = N.new("ShaderNodeObjectInfo")
+        rnd = info.outputs["Random"]
+        q = N.new("ShaderNodeSeparateXYZ")
+        N.feed(q.inputs[0], N.new("ShaderNodeTexCoord").outputs["Object"])
+        x, y = q.outputs["X"], q.outputs["Y"]
+        r = m("DIVIDE", m("SQRT", m("ADD", m("MULTIPLY", x, x), m("MULTIPLY", y, y))), 0.55)
+        turn = m("DIVIDE", m("ARCTAN2", y, x), 2 * math.pi)
+
+        def at(kx, ky, kr, lift):  # the direction as a point on a circle (no seam), the radius and the umbrella's own number
+            c = N.new("ShaderNodeCombineXYZ")
+            a = m("MULTIPLY", turn, 2 * math.pi)
+            N.feed(c.inputs[0], m("MULTIPLY", m("COSINE", a), kx))
+            N.feed(c.inputs[1], m("MULTIPLY", m("SINE", a), ky))
+            N.feed(c.inputs[2], m("ADD", m("MULTIPLY", r, kr), m("ADD", m("MULTIPLY", rnd, 60.0), lift)))
+            return c.outputs[0]
+
+        folds = N.noise(at(4.0, 4.0, 0.7, 0.0), 1.0, 2.0)       # broad folds
+        runs = N.noise(at(17.0, 17.0, 1.2, 9.0), 1.0, 3.0)      # narrow runs of water
+        c = N.new("ShaderNodeCombineXYZ")
+        N.feed(c.inputs[0], x), N.feed(c.inputs[1], y), N.feed(c.inputs[2], m("MULTIPLY", rnd, 40.0))
+        dirt = N.noise(c.outputs[0], 7.0, 5.0)
+        panel = m("PINGPONG", m("MULTIPLY", turn, 8.0), 0.5)     # 0 on a seam, 0.5 in the middle of a panel
+        shade = m("MULTIPLY", N.ramp(folds, 0.32, 0.68, 0.72, 1.1), N.ramp(dirt, 0.3, 0.7, 0.66, 1.12))
+        shade = m("MULTIPLY", shade, N.ramp(runs, 0.35, 0.7, 0.92, 1.06))
+        shade = m("MULTIPLY", shade, N.ramp(panel, 0.0, 0.12, 0.74, 1.0))
+        shade = m("MULTIPLY", shade, N.ramp(r, 0.55, 1.05, 1.0, 0.78))
+        if not red:
+            shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.5)))
+        tint(mat, N, p, shade)
+        N.feed(p.inputs["Roughness"], N.ramp(runs, 0.42, 0.66, 0.66, 0.42))
+        p.inputs["Specular IOR Level"].default_value = 0.22  # wet cloth, not lacquer: dark ones stay dark
+        bump = N.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.32, 0.012
+        N.feed(bump.inputs["Height"], m("ADD", folds, m("MULTIPLY", runs, 0.3)))
+        look.feed(mat, "Normal", bump.outputs["Normal"])
+        mat["look_people"] = 1  # look_people.py leaves this one alone
+        mat["glow"] = 0.05 if red else 0.02
         if clear:  # see-through where the water is thin, milky where drops and folds gather
             out, lk = setup_scene.surface_link(mat)
             nt = mat.node_tree
             mix, tr = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfTransparent")
             tr.inputs[0].default_value = (0.8, 0.86, 0.86, 1)
-            if outer:
-                nt.links.new(N.ramp(dirt, 0.35, 0.65, 0.3, 0.72), mix.inputs[0])
-            else:
-                mix.inputs[0].default_value = 0.08
+            nt.links.new(N.ramp(dirt, 0.35, 0.65, 0.3, 0.72), mix.inputs[0])
             src = lk.from_socket
             nt.links.new(tr.outputs[0], mix.inputs[1])
             nt.links.new(src, mix.inputs[2])
@@ -707,6 +753,7 @@ def main():
     rep["rainParts"] = rain.setup(scene, cfg)
     rep["look"] = look.apply(cfg, scene)
     road_grain()
+    rep["glints"] = road_glints(cfg)
     umbrella_glow()
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
