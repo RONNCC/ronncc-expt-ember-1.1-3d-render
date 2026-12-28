@@ -85,7 +85,7 @@ const COAT = {
   wall: `
   vec4 li = texture2D(wLime, wq / 2.4);
   float f = m1.r * 0.62 + m2.r * 0.38, th = 0.75 - 0.30 * vWear.z - 0.07 * (1.0 - smoothstep(0.1, 0.8, wy)) + 0.2 * flat_;
-  float U = smoothstep(th, th + 0.012, f), K = smoothstep(th + 0.03, th + 0.044, f + (m2.r - 0.5) * 0.1);
+  float U = smoothstep(th, th + 0.012, f), K = smoothstep(th + 0.042, th + 0.058, f + (m2.r - 0.5) * 0.1);
   vec2 df = slope(m1) * 0.35 + slope(m2) * 0.65; df /= length(df) + 0.12;
   float lip = 4.0 * U * (1.0 - U), lip2 = 4.0 * K * (1.0 - K);
   vec3 coat = vColor.rgb * mix(0.72, 1.2, m0) * (0.74 + 0.52 * li.r);
@@ -94,9 +94,9 @@ const COAT = {
   vec3 col = coat;
   col = mix(col, vec3(0.255, 0.23, 0.19) * (0.62 + 0.75 * li.r), U);
   vec4 br = texture2D(wBrick, wq / 2.0);
-  col = mix(col, mix(mix(vec3(0.115, 0.05, 0.034), vec3(0.30, 0.135, 0.082), br.r), vec3(0.21, 0.195, 0.165), br.a), K);
+  col = mix(col, mix(mix(vec3(0.095, 0.052, 0.04), vec3(0.235, 0.118, 0.08), br.r), vec3(0.21, 0.195, 0.165), br.a), K);
   col *= 1.0 - 0.4 * lip - 0.35 * lip2;
-  G = slope(li) * mix(0.30, 0.55, U) * (1.0 - K) + slope(br) * 0.75 * K - df * (lip * 0.95 + lip2 * 0.7);`,
+  G = slope(li) * mix(0.2, 0.5, U) * (1.0 - K) + slope(br) * 0.75 * K - df * (lip * 0.95 + lip2 * 0.7);`,
   stone: `
   vec4 li = texture2D(wLime, wq / 1.9); vec3 col = diffuseColor.rgb * mix(0.7, 1.15, m0) * (0.72 + 0.56 * li.r) * (1.0 - 0.35 * li.a);
   vec2 jp = wq / vec2(0.8, 0.4); jp.x -= 0.5 * (1.0 - mod(floor(jp.y), 2.0)); vec2 jf = fract(jp), je = min(jf, 1.0 - jf) * vec2(0.8, 0.4); je = 1.0 - smoothstep(0.004, 0.028, je + (m2.r - 0.5) * 0.02);
