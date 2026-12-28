@@ -1,15 +1,17 @@
 // Where the sky is open: a height map of everything fixed that keeps rain off (roofs, awnings, decks, tree crowns).
-// Rain falls and splashes at (x, z) only above coverAt(x, z). Built once from the district meshes; pure data, so the
+// Rain falls and splashes at (x, z) only above coverAt(x, z), and lands at groundAt(x, z). Built once from the district meshes; pure data, so the
 // live view and the Blender export (extras.ember3d.rain.cover) agree.
 
 const X0 = -60, Z0 = -40, CELL = 0.5, NX = 320, NZ = 290; // x -60..100, z -40..105: the streets and the harbour front
 const LOW = 0.4;  // m: slabs, kerbs and paint are the ground, not a cover
 const STEP = 0.25; // m per unit of the exported bytes (up to 63.75 m)
+const GSTEP = 0.002; // the same for the ground height
+const NONE = -1;  // ground height where nothing is built (water, outside the map)
 
 // Each cell is sampled at 2x2 points and its height is the third highest: a cover has to fill more than half of the
 // cell, so poles, wires and hanging signs make no roof.
 export function buildCover(THREE, district) {
-  const nx = NX * 2, nz = NZ * 2, s = CELL / 2, top = new Float32Array(nx * nz);
+  const nx = NX * 2, nz = NZ * 2, s = CELL / 2, top = new Float32Array(nx * nz), low = new Float32Array(nx * nz).fill(NONE);
   const m = new THREE.Matrix4(), im = new THREE.Matrix4(), box = new THREE.Box3();
   const fixed = (o) => {
     const mat = [].concat(o.material)[0];
@@ -25,7 +27,7 @@ export function buildCover(THREE, district) {
       m.copy(o.matrixWorld);
       if (o.isInstancedMesh) { o.getMatrixAt(k, im); m.multiply(im); }
       box.copy(g.boundingBox).applyMatrix4(m);
-      if (box.max.y < LOW || box.max.x < X0 || box.min.x > X0 + NX * CELL || box.max.z < Z0 || box.min.z > Z0 + NZ * CELL) continue;
+      if (box.max.x < X0 || box.min.x > X0 + NX * CELL || box.max.z < Z0 || box.min.z > Z0 + NZ * CELL) continue;
       if (Math.min(box.max.x - box.min.x, box.max.z - box.min.z) < CELL / 2) continue;
       const e = m.elements;
       for (let i = 0; i < pos.count; i++) {
@@ -37,7 +39,7 @@ export function buildCover(THREE, district) {
       for (let i = 0; i < n; i += 3) {
         const a = (idx ? idx.getX(i) : i) * 3, b = (idx ? idx.getX(i + 1) : i + 1) * 3, c = (idx ? idx.getX(i + 2) : i + 2) * 3;
         const ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[b], by = P[b + 1], bz = P[b + 2], cx = P[c], cy = P[c + 1], cz = P[c + 2];
-        if (ay < LOW && by < LOW && cy < LOW) continue;
+        const grid = ay < LOW && by < LOW && cy < LOW ? low : top;
         const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
         if (Math.abs(area) < 1e-6) continue; // a wall
         const i0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), i1 = Math.min(nx - 1, Math.floor(Math.max(ax, bx, cx)));
@@ -46,28 +48,37 @@ export function buildCover(THREE, district) {
           const v = ((q - ax) * (cz - az) - (cx - ax) * (j - az)) / area, w = ((bx - ax) * (j - az) - (q - ax) * (bz - az)) / area;
           if (v < -1e-6 || w < -1e-6 || v + w > 1 + 1e-6) continue;
           const y = ay + v * (by - ay) + w * (cy - ay);
-          if (y > top[j * nx + q]) top[j * nx + q] = y;
+          if (y > grid[j * nx + q]) grid[j * nx + q] = y;
         }
       }
     }
   });
-  const h = new Float32Array(NX * NZ), four = [0, 0, 0, 0];
+  const h = new Float32Array(NX * NZ), g = new Float32Array(NX * NZ), four = [0, 0, 0, 0];
+  const third = (a, k) => {
+    four[0] = a[k]; four[1] = a[k + 1]; four[2] = a[k + nx]; four[3] = a[k + nx + 1];
+    return four.sort((p, q) => q - p)[2];
+  };
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-    const k = j * 2 * nx + i * 2;
-    four[0] = top[k]; four[1] = top[k + 1]; four[2] = top[k + nx]; four[3] = top[k + nx + 1];
-    four.sort((p, q) => q - p);
-    h[j * NX + i] = four[2] < LOW ? 0 : four[2];
+    const k = j * 2 * nx + i * 2, y = third(top, k);
+    h[j * NX + i] = y < LOW ? 0 : y;
+    g[j * NX + i] = third(low, k);
   }
-  return { x0: X0, z0: Z0, cell: CELL, nx: NX, nz: NZ, h };
+  return { x0: X0, z0: Z0, cell: CELL, nx: NX, nz: NZ, h, g };
 }
 // Height (m) of the highest cover over (x, z); 0 = open sky (also outside the map).
 export function coverAt(c, x, z) {
   const i = Math.floor((x - c.x0) / c.cell), j = Math.floor((z - c.z0) / c.cell);
   return i < 0 || j < 0 || i >= c.nx || j >= c.nz ? 0 : c.h[j * c.nx + i];
 }
+// Height (m) of the ground that rain reaches at (x, z); -1 = nothing to splash on (water, void) or under a cover.
+export function groundAt(c, x, z) {
+  const i = Math.floor((x - c.x0) / c.cell), j = Math.floor((z - c.z0) / c.cell);
+  return i < 0 || j < 0 || i >= c.nx || j >= c.nz || c.h[j * c.nx + i] > 0 ? NONE : c.g[j * c.nx + i];
+}
 // JSON-safe form for the Blender render; sandbox/living/rain.py cover_map() reads it back.
 export function coverForExport(c) {
-  let s = '';
+  let s = '', g = '';
   for (const y of c.h) s += String.fromCharCode(Math.min(255, Math.round(y / STEP)));
-  return { x0: c.x0, z0: c.z0, cell: c.cell, nx: c.nx, nz: c.nz, step: STEP, b64: btoa(s) };
+  for (const y of c.g) g += String.fromCharCode(y < -0.5 ? 255 : Math.max(0, Math.round(y / GSTEP))); // 255 = none
+  return { x0: c.x0, z0: c.z0, cell: c.cell, nx: c.nx, nz: c.nz, step: STEP, b64: btoa(s), groundStep: GSTEP, ground: btoa(g) };
 }

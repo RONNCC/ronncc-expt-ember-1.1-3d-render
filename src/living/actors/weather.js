@@ -3,6 +3,7 @@
 
 import { lampSites } from '../district/streetlights.js';
 import { buildCover, coverForExport } from './rain-cover.js';
+import { createSplashes } from './rain-splash.js';
 
 const ID = 'weather';
 const LAMP_H = 5.05; // streetlamp globe height (district/streetlights.js)
@@ -52,8 +53,7 @@ function gustTable(seed) {
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
-// Soft alpha textures for the ground decals: a puddle edge that fades out instead of a
-// hard disc rim, and a splash ring that is a faint blur rather than a stamped O.
+// Soft alpha texture for the puddles: an edge that fades out, not a hard disc rim.
 // Canvas in the browser; in node (tests) a DataTexture from the same function.
 function alphaTex(THREE, size, fn) {
   const data = new Uint8Array(size * size);
@@ -76,13 +76,6 @@ const puddleAlpha = (x, y) => {
   const edge = 0.78 + 0.12 * Math.sin(3 * a + 1.7) + 0.07 * Math.sin(5 * a + 0.4) + 0.04 * Math.sin(9 * a + 2.2);
   const e = 1 - Math.hypot(dx, dy) / edge;
   return e <= 0 ? 0 : e * e * (3 - 2 * e); // smoothstep-ish feather, wide soft rim
-};
-// Splash alpha: a soft core with a few broken-off droplets. No outline: a closed thin ring
-// read as a circle stamped on the dry-looking crossing paint.
-const splashAlpha = (x, y) => {
-  let a = Math.exp(-(((x - 0.5) ** 2 + (y - 0.5) ** 2) / 0.012)) * 0.6;
-  for (const [dx, dy] of [[0.27, 0.08], [-0.19, 0.22], [-0.24, -0.15], [0.08, -0.29]]) a += Math.exp(-(((x - 0.5 - dx) ** 2 + (y - 0.5 - dy) ** 2) / 0.0025));
-  return a;
 };
 
 export function weatherAt(seed, t, gusts = gustTable(seed)) {
@@ -115,7 +108,7 @@ export default createSystem;
 // ---------- view ----------
 
 function walkPoints(district, n, seed) {
-  // Splash/puddle sites sampled from walkable triangles (+lane points) with a seeded hash.
+  // Puddle sites sampled from walkable triangles (+lane points) with a seeded hash.
   const out = [];
   const w = district?.walkable;
   const tris = w ? w.indices.length / 3 : 0;
@@ -136,11 +129,10 @@ function walkPoints(district, n, seed) {
   return out;
 }
 
-export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, splashCount = 2000, puddleCount = 24 } = {}) {
+export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, puddleCount = 24 } = {}) {
   const seed = (tapeMeta?.seed ?? 1723) >>> 0;
   const group = new THREE.Group(); group.name = 'weather';
   const cover = buildCover(THREE, district);
-  group.userData.film = { ...group.userData.film, cover: coverForExport(cover) }; // what sandbox/living/rain.py gets
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), col = new THREE.Color();
 
   const dropGeo = new THREE.CylinderGeometry(STREAK_RADIUS, STREAK_RADIUS, STREAK_LEN, 3, 1, true);
@@ -149,14 +141,9 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
   drops.name = 'rain'; drops.frustumCulled = false; drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(drops);
 
-  // Splashes: one in three sites, small and faint: rain freckle, not painted decals.
-  const ringN = Math.round(splashCount / 3);
-  const ringGeo = new THREE.PlaneGeometry(0.09, 0.09).rotateX(-Math.PI / 2);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0x8fa3b5, transparent: true, opacity: 0.1, depthWrite: false, alphaMap: alphaTex(THREE, 128, splashAlpha) });
-  const rings = new THREE.InstancedMesh(ringGeo, ringMat, ringN);
-  rings.name = 'splashes'; rings.frustumCulled = false; rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  group.add(rings);
-  const splashSites = walkPoints(district, ringN, seed ^ 0x51);
+  const splash = createSplashes(THREE, district, cover); // rings and spray where drops land
+  group.add(splash.group);
+  group.userData.film = { ...group.userData.film, cover: coverForExport(cover), splash: splash.exported() }; // what sandbox/living/rain.py gets
 
   // Puddles: feathered irregular wet patches (alpha-mapped, not hard discs); ripples via an
   // animated normal-ish vertex wobble in the shader time uniform.
@@ -183,7 +170,7 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
 
   const lamps = lampSites();
   const view = {
-    group, drops, rings, puddles,
+    group, drops, splash, puddles,
     wetness: 0, rain: 0, wind: [0, 0],
     // Other views read these to drive road/sidewalk materials.
     wetRoad: { roughnessMul: 1, colorMul: 1 },
@@ -243,18 +230,7 @@ export function createView(THREE, district, tapeMeta, { dropCount = DROP_COUNT, 
       // Faint per streak; the rain reads from their number.
       dropMat.opacity = 0.06 + 0.12 * rain;
 
-      // Splashes: 0.3 s life, growing from a dot; phase seeded per site.
-      // r = f*(a + b*f): zero at spawn (a dot, not a pop) and capped at 1.8 so splashes
-      // never grow into decals. Pure f(seed, i, t).
-      const life = 0.3, activeS = Math.round(ringN * rain);
-      for (let i = 0; i < ringN; i++) {
-        const f = ((t / life + hashUnit(seed, i, 90)) % 1 + 1) % 1;
-        const r = i < activeS ? f * (0.6 + 1.2 * f) : 0;
-        const [x, z] = splashSites[i];
-        m4.makeScale(r, 1, r).setPosition(x, 0.015, z); rings.setMatrixAt(i, m4);
-      }
-      rings.instanceMatrix.needsUpdate = true;
-      ringMat.opacity = 0.12 * rain;
+      splash.apply(stateMap, t, cam, rain, wet);
 
       rippleUniform.value = t;
       puddleMat.opacity = 0.6 * wet;

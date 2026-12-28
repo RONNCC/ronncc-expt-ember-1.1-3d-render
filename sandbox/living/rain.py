@@ -1,8 +1,8 @@
 """Rain in the Blender render of the living world, driven by the same data as the live view (src/living/actors/weather.js).
 
 setup(scene, cfg) is called once by blender_living.py. Each part is a module with setup(scene, cfg) -> update(frame) or
-None; the updates run before every rendered frame. cfg["rain"] is weather.userData.film from the page (sites, lights,
-cover map); cfg["weather"]["a"][frame - frame0] is [rain, wetness, windX, windZ].
+None; the updates run before every rendered frame, when the camera and everything else already stand where that frame has
+them. cfg["rain"] is weather.userData.film from the page (cover map, light on the ground); cfg["weather"]["a"][frame - frame0] is [rain, wetness, windX, windZ].
 
   rain_fall.py    falling drops and the glow they put round lights
   rain_splash.py  rings and splashes where drops land, beads on umbrellas
@@ -122,5 +122,5 @@ def setup(scene, cfg):
         rep[name] = True
         if u:
             _updates.append(u)
-    bpy.app.handlers.frame_change_pre.append(_on_frame)
+    bpy.app.handlers.frame_change_post.append(_on_frame)
     return rep
