@@ -152,7 +152,7 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     box(M.metal, u, y, d, w, h, t, lit ? C('#454a48') : C('#2a2a28'), { ch: 0.02, back: true });
     if (lit) {
       const [kind] = STYLE[q], c = throws(q), k = 0.9 + 0.25 * hash(u, 1), v = kind === 'box' ? 2.15 * (0.95 + 0.4 * (k - 0.9)) : kind === 'red' ? 1.75 * k : 1.7 * k; quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
-      halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.17, scale(c, kind === 'box' ? 0.12 : 0.24)); halo([u, y, f - 0.03], [1, 0, 0], [0, 1, 0], w, h, 0.62, scale(c, kind === 'box' ? 0.022 : 0.035)); card([u, y + 0.35, 0.035], [w * 0.62, 0, 0], [0, 1.2, 0], scale(c, kind === 'box' ? 0.03 : 0.036)); // close about the sign, faint further out, a little on the wall over it
+      halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.17, scale(c, kind === 'box' ? 0.12 : 0.24)); halo([u, y, f - 0.03], [1, 0, 0], [0, 1, 0], w, h, 0.62, scale(c, kind === 'box' ? 0.022 : 0.035)); card([u, y + 0.5, 0.035], [w * 0.75, 0, 0], [0, 1.9, 0], scale(c, kind === 'box' ? 0.05 : 0.085)); card([u, 0.172, 1.5], [w * 0.7, 0, 0], [0, 0, -1.5], scale(c, kind === 'box' ? 0.04 : 0.055)); // close about the sign, faint further out, its colour on the wall over it and on the pavement
       lamp(u, y, f + 0.05, [0, 1], [w * 0.36, 0], scale(c, w * h * (kind === 'box' ? 1.5 : 3)), 0.32);
     } else {
       const L = [-0.28, 0.28].map((s) => u + w * s), sh = (x, v) => { let k = 0.05; for (const l of L) k += 0.16 / (((x - l) / 0.7) ** 2 + ((y + 0.42 - v) / 0.5) ** 2 + 0.12); return [k, k * 0.74, k * 0.46]; };
@@ -165,7 +165,7 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
   function blade(i, u, y, d0, d1, h) {
     const [, col, mid] = HANG[i], c = mid ? C(col) : WHITE, big = i > 11, m = mid ? (big ? 1.25 : 0.95) : 0.7, w = d1 - d0;
     halo([u, y, (d0 + d1) / 2], [0, 0, 1], [0, 1, 0], w, h, 0.2, scale(c, mid ? 0.3 : 0.12)); halo([u, y, (d0 + d1) / 2], [0, 0, 1], [0, 1, 0], w, h, m, scale(c, mid ? 0.034 : 0.022)); // in its own plane, seen from both sides
-    card([u, y, 0.03], [mid ? 1.7 : 1.2, 0, 0], [0, h * 0.62 + 0.7, 0], scale(c, mid ? 0.045 : 0.03)); // on the wall
+    card([u, y, 0.03], [mid ? 2.4 : 1.6, 0, 0], [0, h * 0.62 + 1.2, 0], scale(c, mid ? 0.10 : 0.05)); // on the wall
     for (const s of [-1, 1]) lamp(u + s * 0.12, y, (d0 + d1) / 2, [s, 0], [0, w * 0.4], scale(c, w * h * (mid ? 3 : 1.2)), Math.min(0.8, 0.3 * h));
   }
   const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i) => (HANG[i][2] ? (i > 11 ? 1.35 : 1.3) : 1.55);

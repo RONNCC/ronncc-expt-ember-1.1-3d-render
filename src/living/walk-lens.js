@@ -27,7 +27,7 @@ export function installTone(THREE) {
 }
 
 // ------------------------------------------------------------------------------------------------ focus
-export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2], air: [0.0021, 24, 90] }; // m, m, 1/s, picture heights x m, picture heights; air: the wet air alone softens what is far, up to so much, from .. to m
+export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2], air: [0.0034, 18, 75] }; // m, m, 1/s, picture heights x m, picture heights; air: the wet air alone softens what is far, up to so much, from .. to m
 export const SHARP = { value: 0 }; // 1: nothing goes soft ("Look around": one zooms in there to see how a thing is made, and the film's cameras come closer than an eye can focus)
 // Radius of the blur of a thing at d metres with the eye set to s metres, in picture heights: a real lens, up to a limit.
 // In front of the focus only what is right at the nose goes soft (all of it at soft[0] metres, nothing beyond soft[1]): the people one meets stay sharp.
