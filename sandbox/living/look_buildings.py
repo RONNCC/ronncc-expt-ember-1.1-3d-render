@@ -289,7 +289,12 @@ def sign(mat, lit):
         p.inputs["Emission Strength"].default_value *= SIGN
         mat.cycles.emission_sampling = "NONE"
     elif p.inputs["Base Color"].links:
-        look.feed(mat, "Base Color", n.gain(p.inputs["Base Color"].links[0].from_socket, n.ramp(n.noise(6.0, 6.0, 0.7), 0.25, 0.75, 0.6, 1.1)))
+        src = p.inputs["Base Color"].links[0].from_socket  # rained on: brown at the edges of old damp, runs of dirt, cockled paper
+        runs, spots = n.noise(1.0, 4.0, 0.7, n.at(16.0, 16.0, 1.3)), n.noise(5.0, 6.0, 0.75)
+        col = n.gain(src, n.m("MULTIPLY", n.ramp(spots, 0.25, 0.75, 0.38, 1.05), n.ramp(runs, 0.46, 0.7, 1.0, 0.35)))
+        col = n.mix(n.ramp(n.noise(2.7, 6.0, 0.7), 0.5, 0.66, 0.0, 0.6), col, n.mix(1.0, col, (0.55, 0.42, 0.26), "MULTIPLY"))
+        look.feed(mat, "Base Color", col)
+        look.feed(mat, "Normal", n.bump(n.noise(17.0, 4.0, 0.6), 0.5, 0.008))
 
 
 def apply(cfg, scene):

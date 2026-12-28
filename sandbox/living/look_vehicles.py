@@ -199,7 +199,7 @@ def paint(mat, p, roof=False):
         p.inputs["Metallic"].default_value = 0.0
     near = T.closeness(5.0, 18.0)
     # panels are never flat: a slow wave, and two or three dents that bend the reflections
-    wave = T.m("ADD", T.m("MULTIPLY", blot(1.5, 1.0), 0.016), T.m("MULTIPLY", T.ramp(blot(4.2, 0.0), 0.66, 0.80), -0.014))
+    wave = T.m("ADD", T.m("MULTIPLY", blot(1.5, 1.0), 0.012), T.m("MULTIPLY", T.ramp(blot(4.2, 0.0), 0.64, 0.84), -0.006))
     dent = T.bump(wave, 1.0, 0.85)
     rn = T.new("ShaderNodeBump")
     rn.inputs["Distance"].default_value = 0.0034
@@ -361,7 +361,7 @@ def apply(cfg, scene):
             own = T.new("ShaderNodeObjectInfo").outputs["Random"]
             hot = T.m("MULTIPLY", T.ramp(T.m("ABSOLUTE", T.y), 0.02, 0.32, 1.0, 0.34), T.ramp(T.noise((9.0, 9.0, 5.0), 5.0), 0.3, 0.7, 0.62, 1.05))
             p.inputs["Emission Color"].default_value = (1.0, 0.80, 0.50, 1)
-            T.put(p.inputs["Emission Strength"], T.m("MULTIPLY", hot, T.ramp(own, 0.0, 1.0, 0.22, 0.46)))
+            T.put(p.inputs["Emission Strength"], T.m("MULTIPLY", hot, T.ramp(own, 0.0, 1.0, 0.13, 0.27)))
             T.put(p.inputs["Base Color"], T.mix(T.ramp(T.noise((16.0, 16.0, 3.0), 5.0), 0.45, 0.75, 0.0, 0.6), base(p), (0.10, 0.08, 0.055, 1)))
             p.inputs["Roughness"].default_value = 0.22
         elif kind == "farglass":
