@@ -1,5 +1,8 @@
 # Rebuild of the reference film (first 20 s)
 
+> An earlier, flat version from December 27, drawn shot by shot. Don't extend it: the current work is the 3D world in
+> [`src/living/`](../src/living). It is still here because the film uses its sound (`sound.py`, `sound_levels.txt`).
+
 `python3 rebuild/render.py --out film.mp4` (needs Python with numpy and Pillow, ffmpeg and a Chinese font such as fonts-noto-cjk).
 The sound is synthesised by `sound.py` (no audio from the reference is used).
 `--stills 90,300` writes single frames. Compare against `reference/original-gold-video.mp4`.

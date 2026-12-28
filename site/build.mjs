@@ -17,7 +17,7 @@ async function cdnImportmap(html) {
 for (const f of await readdir(DIST)) await rm(`${DIST}/${f}`, { recursive: true, force: true }); // DIST is a bind mount: clear, don't remove
 const skip = (src) => !/\/(node_modules|out|test)(\/|$)/.test(src) && !/\.(mp4|png|glb)$/.test(src);
 await cp(`${REPO}/src/living`, `${DIST}/living`, { recursive: true, filter: skip });
-await cp(`${REPO}/src/world3d`, `${DIST}/world3d`, { recursive: true, filter: (s) => skip(s) && !/\/fonts(\/|$)/.test(s) });
+await cp(`${REPO}/archive/src/world3d`, `${DIST}/world3d`, { recursive: true, filter: (s) => skip(s) && !/\/fonts(\/|$)/.test(s) });
 await cp(`${REPO}/site/index.html`, `${DIST}/index.html`);
 await cp(`${REPO}/site/living-extras.js`, `${DIST}/living/living-extras.js`);
 await cp(`${REPO}/site/sim-bench.html`, `${DIST}/living/sim-bench.html`);
