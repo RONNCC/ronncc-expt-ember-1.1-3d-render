@@ -121,6 +121,7 @@ Never label the file in `reference/` or a still that is still to be scored.
 | Harbour, skyline, streets, map | `src/living/district/` (`harbour.js`, `far.js`, `crossing.js`, `child-map.js`, `streetlights.js`) | |
 | The harbour on foot | `src/living/district/` (`sea.js` waves for shader and boats, `harbour-water-walk.js` the water's look, `city-night-walk.js` the far shore's lights and mist) | `test/sea.test.mjs` |
 | People, umbrellas, ferry, traffic, rain | `src/living/actors/` | |
+| The woman at the tram window | `sandbox/living/sim_rider.py` (cloth simulation, hair groom, her light; `--export` rewrites the browser copy `actors/window-rider.data.js`) | |
 | Water on window glass (tram, windscreens) | `src/living/actors/rain-glass.js`, `sandbox/living/rain_glass.py` | |
 | Night lighting | `src/living/lighting.js` | |
 | Rain: falling drops, glow round lights | `src/living/actors/rain-fall.js` (constants and live view), `sandbox/living/rain_fall.py` (the same drops in Blender) | |

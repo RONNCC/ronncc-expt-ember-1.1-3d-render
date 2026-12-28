@@ -36,8 +36,10 @@ import mathutils  # noqa: E402
 
 sys.path.insert(0, HERE)
 import rain  # noqa: E402
+import sea  # noqa: E402
 import setup_scene  # noqa: E402
 import look  # noqa: E402
+import sim_rider  # noqa: E402
 import sim_umbrellas  # noqa: E402
 
 ROAD_GLOBS = ("*road*", "*asphalt*", "*street*", "*sidewalk*", "*pavement*", "*kerb*", "*curb*", "*zebra*", "*crossing*", "*ground*")
@@ -126,7 +128,7 @@ def add_map_lamp(cfg, scene):
             s = m("DIVIDE", m("SUBTRACT", m("ADD", u, m("MULTIPLY", v, band.get("slant", 0.55))), band["at"]), band["width"])
             dark = m("MULTIPLY", m("POWER", math.e, m("MULTIPLY", m("MULTIPLY", s, s), -1.0)), band["depth"])
             side = m("MINIMUM", m("MAXIMUM", m("MULTIPLY", m("SUBTRACT", band["left"], u), 4.0), 0.0), 1.0)
-            power = m("MULTIPLY", power, m("MULTIPLY", m("SUBTRACT", 1.0, dark), m("SUBTRACT", 1.0, m("MULTIPLY", side, band["depth"]))))
+            power = m("MULTIPLY", power, m("MULTIPLY", m("SUBTRACT", 1.0, dark), m("SUBTRACT", 1.0, m("MULTIPLY", side, band.get("leftDepth", band["depth"])))))
         em = nt.nodes.new("ShaderNodeEmission")
         base = p.inputs["Base Color"]
         src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
@@ -384,7 +386,10 @@ def point_lamps(scene):
     few-sample render must not also hit them at random, which gives confetti instead of streaks."""
     obs = [o for o in scene.objects if o.type == "MESH" and any(
         s.material and s.material.name in (
-            "city.light.white", "city.light.amber", "city.light.red", "ferry.lamp", "ferry.lamp.lighter", "harbour.pole.lamp") for s in o.material_slots)]
+            "city.light.white", "city.light.amber", "city.light.red", "ferry.lamp", "ferry.lamp.lighter", "harbour.pole.lamp",
+            "harbour.wheel") for s in o.material_slots)]
+    obs += [o for o in scene.objects if o.type == "MESH" and any(
+        s.material and s.material.name.startswith("city.shopfront") for s in o.material_slots)]
     for o in obs:
         o.visible_glossy = False
     # Lamps and saloons light their surroundings through real lights, so a bounce that finds one by chance is noise.
@@ -443,7 +448,10 @@ def glitter_paths(cfg, scene):
         sc.inputs[0].default_value = (r * k, g * k, b * k)
         N.feed(sc.inputs["Scale"], amp)
         total = sc.outputs[0] if total is None else N.v("ADD", total, sc.outputs[0])
-    total = N.v("ADD", total, ferry_shine(cfg, scene, N, p, c, facets))
+    shine, at, ahead = ferry_shine(cfg, scene, N, p, c, facets)
+    total = N.v("ADD", total, shine)
+    if at is not None:
+        total = N.v("ADD", total, sea.foam(cfg, scene, N, p, at, ahead, time_.outputs[0]))
     em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
     N.feed(em.inputs["Color"], total)
     src = lk.from_socket
@@ -460,7 +468,7 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     m = N.m
     at, ahead = N.new("ShaderNodeCombineXYZ", name="FerryAt"), N.new("ShaderNodeCombineXYZ", name="FerryAhead")
     if ob is None:
-        return at.outputs[0]
+        return at.outputs[0], None, None
     for f in cfg.get("renderFrames") or range(cfg["frame0"], cfg["frame1"] + 1):
         scene.frame_set(f)
         mw = ob.matrix_world
@@ -484,11 +492,11 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     sc = N.new("ShaderNodeVectorMath", operation="SCALE")
     sc.inputs[0].default_value = (0.11, 0.095, 0.07)
     N.feed(sc.inputs["Scale"], amp)
-    return sc.outputs[0]
+    return sc.outputs[0], a, h
 
 
 def atmosphere(cfg, scene):
-    rep = {"sky": storm_sky(cfg), "pointLamps": point_lamps(scene), "glitter": glitter_paths(cfg, scene)}
+    rep = {"sky": storm_sky(cfg), "pointLamps": point_lamps(scene), "sea": sea.apply(cfg, scene), "glitter": glitter_paths(cfg, scene)}
     a = cfg.get("atmosphere")
     if not a:
         return rep
@@ -730,6 +738,7 @@ def main():
     if cfg.get("roadGrain"):  # look_surfaces.py has stones and worn paint of its own
         road_grain()
     umbrella_glow()
+    rep["rider"] = sim_rider.apply(cfg, scene)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
     if bad:

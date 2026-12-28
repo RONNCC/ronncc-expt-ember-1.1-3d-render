@@ -9,6 +9,7 @@ import { carGreen } from './signals.js';
 import { WALKING, SHADED } from '../district/walking.js';
 import { createWetGlass, glassClock } from './rain-glass.js';
 import { paintUnder } from '../walk-merge.js';
+import { JACKET, LOCKS } from './window-rider.data.js';
 
 export const CAR_COUNT = 12;
 export const TRAM_ID = 'tram0';
@@ -919,129 +920,47 @@ export function createView(THREE, district, meta) {
     return { g, wheels, brakeMat, variant, sheen, drops, liner, cab, pools, lod };
   }
 
-  // The grey-haired woman at the upper-deck window (seen over the shoulder by opening_tram): head with ear,
-  // nose and spectacle arm, a layered bob of individual strands, neck, and a quilted coat with shoulders and collar.
-  // Built once; local +x is her front, +z her right. Deterministic (own mulberry32 stream).
+  // The grey-haired woman at the upper-deck window (seen over the shoulder by opening_tram). Her jacket is a frozen cloth
+  // simulation and her hair combed guide strands, both made by sandbox/living/sim_rider.py and thinned out for this view;
+  // Blender swaps her for the full version. Local x = right of the shot, y up, z back toward its camera.
   function windowRider() {
     const rider = new THREE.Group(); rider.name = 'tram.windowRider';
-    let st = 0x5eed; const r = () => { st = (st + 0x6d2b79f5) | 0; let t = Math.imul(st ^ (st >>> 15), 1 | st); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const skin = std(0x8a6350, { roughness: 0.6, metalness: 0 }), coat = std(0x27484f, { roughness: 0.82, metalness: 0, emissive: 0x08161c, emissiveIntensity: 0.7 }), coatD = std(0x172c32, { roughness: 0.95, metalness: 0 });
-    const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); rider.add(m); return m; };
-    const HC = new THREE.Vector3(0.02, 0.56, 0), RAD = new THREE.Vector3(0.094, 0.11, 0.087);
-    const ball = new THREE.SphereGeometry(1, 28, 20);
-    add(ball, skin, HC.x, HC.y, HC.z, RAD.x, RAD.y, RAD.z);
-    add(ball, skin, HC.x + 0.052, HC.y - 0.05, 0, 0.042, 0.052, 0.05); // jaw and chin
-    add(ball, skin, HC.x + 0.096, HC.y - 0.012, 0, 0.016, 0.022, 0.012); // nose
-    add(new THREE.CylinderGeometry(0.04, 0.05, 0.13, 16), skin, 0.014, 0.45, 0); // neck
-    for (const sz of [-1, 1]) { // ears: rim and lobe
-      const rim = add(new THREE.TorusGeometry(0.019, 0.0065, 8, 18), skin, HC.x - 0.004, HC.y - 0.018, sz * 0.09, 0.85, 1.25, 1);
-      rim.rotation.y = sz * 0.25;
-      add(ball, skin, HC.x - 0.003, HC.y - 0.02, sz * 0.087, 0.012, 0.018, 0.004);
-      const arm = add(new THREE.BoxGeometry(0.09, 0.0035, 0.002), std(0x1a1410, { metalness: 0.6, roughness: 0.3 }), HC.x + 0.04, HC.y + 0.004, sz * 0.096);
-      arm.rotation.z = 0.06; // spectacle arm
+    const triples = (s) => { const b = atob(s), a = new Float32Array(b.length / 2); for (let i = 0; i < a.length; i++) a[i] = (((b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8)) << 16) >> 16) / 20000; return a; };
+    const mesh = (geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.name = name; rider.add(m); return m; };
+    const surface = (pos, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+    const skin = std(0x8a6350, { roughness: 0.6, metalness: 0 }), ball = new THREE.SphereGeometry(1, 24, 18);
+    // head turned 50 degrees to the right of the window: skull, jaw, neck, ears, glasses
+    const head = new THREE.Group(); head.position.set(0.01, 0.58, 0); head.rotation.y = -50 * Math.PI / 180; rider.add(head); // -z = her front
+    const part = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); head.add(m); return m; };
+    part(ball, skin, 0, 0, 0, 0.067, 0.099, 0.084); part(ball, skin, 0, -0.055, -0.026, 0.055, 0.062, 0.066);
+    part(ball, std(0x2b313a, { roughness: 1, metalness: 0 }), 0, 0.014, 0.018, 0.0695, 0.092, 0.078); // scalp under the locks
+    part(new THREE.CylinderGeometry(0.05, 0.06, 0.15, 16), skin, 0, -0.09, 0.012);
+    for (const s of [-1, 1]) {
+      part(new THREE.TorusGeometry(0.02, 0.006, 6, 14), skin, s * 0.071, -0.026, 0.004, 1, 1.35, 1).rotation.y = Math.PI / 2;
+      part(new THREE.TorusGeometry(0.024, 0.0011, 5, 20), std(0x1a1410, { metalness: 0.6, roughness: 0.3 }), s * 0.034, -0.022, -0.095);
+      part(new THREE.BoxGeometry(0.0015, 0.0025, 0.095), std(0x1a1410, { metalness: 0.6, roughness: 0.3 }), s * 0.07, -0.014, -0.045);
     }
-    // under-cap so no skin shows between strands
-    const cap = add(new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), std(0x50555c, { roughness: 1, metalness: 0 }), HC.x - 0.004, HC.y + 0.002, 0, RAD.x * 1.04, RAD.y * 1.04, RAD.z * 1.05);
-    cap.rotation.z = 0.5;
-    // strands: roots over the scalp, combed from the parting down and back, ends lifting off at jaw and nape
-    const shades = [0x3a4352, 0x4c5869, 0x606c7e, 0x768294, 0x929eb0].map((c) => std(c, { roughness: 0.6, metalness: 0.08, side: THREE.DoubleSide }));
-    const buf = shades.map(() => ({ pos: [], idx: [] }));
-    const v = (x, y, z) => new THREE.Vector3(x, y, z);
-    const surf = (p, lift) => { // push p to the ellipsoid shell at HC, `lift` metres out
-      const d = v((p.x - HC.x) / RAD.x, (p.y - HC.y) / RAD.y, (p.z - HC.z) / RAD.z).normalize();
-      const n = v(d.x / RAD.x, d.y / RAD.y, d.z / RAD.z).normalize();
-      return { p: v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z).addScaledVector(n, lift), n };
-    };
-    // one flat ribbon per strand (2 triangles a segment), turned to face out of the head and tapered to the tip
-    const ribbon = (pts, nrm, w, b) => {
-      const base = b.pos.length / 3;
-      for (let i = 0; i < pts.length; i++) {
-        const t = v(0, 0, 0).subVectors(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize();
-        const a = v(0, 0, 0).crossVectors(nrm[i], t).normalize();
-        const h = 0.5 * w * (1 - 0.85 * (i / (pts.length - 1)) ** 2);
-        b.pos.push(pts[i].x + a.x * h, pts[i].y + a.y * h, pts[i].z + a.z * h, pts[i].x - a.x * h, pts[i].y - a.y * h, pts[i].z - a.z * h);
-      }
-      for (let i = 0; i < pts.length - 1; i++) { const q = base + i * 2; b.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
-    };
-    // Groom: flow from a whorl at the back of the crown, swept back then down, ends turning in at jaw and nape.
-    // Locks give clumps: strands of one lock share its flow, shade and lift and draw together toward the tips.
-    const WHORL = v(-0.35, 1, -0.15).normalize();
-    const locks = [];
-    for (let i = 0; i < 170; i++) {
-      let d;
-      do { d = v(r() * 2 - 1, r() * 1.55 - 0.55, r() * 2 - 1).normalize(); } while ((d.x > 0.3 && d.y < 0.62) || d.y < -0.42);
-      const high = d.y > 0.55 ? 1.1 : d.y < -0.2 ? -1.8 : d.y < 0.12 ? -1 : 0;
-      locks.push({ d, shade: Math.min(4, Math.max(0, Math.floor(1.1 + r() * 2.2 + high + (r() < 0.1 ? 1.5 : 0)))), lift: 0.005 + r() * 0.013, wave: r() * 6.28, sweep: 0.55 + r() * 0.5, swirl: (r() - 0.5) * 0.5 });
-    }
-    const flow = (p, n, L, u) => { // comb direction at p
-      const fromWhorl = v((p.x - HC.x) / RAD.x, (p.y - HC.y) / RAD.y, (p.z - HC.z) / RAD.z).normalize().sub(WHORL);
-      const dir = v(-L.sweep * (1 - 0.55 * u), -0.35 - 1.25 * u, (p.z - HC.z > 0.028 ? 0.55 : -0.2) + L.swirl * (1 - u))
-        .addScaledVector(fromWhorl, 0.5 * Math.max(0, 1 - 1.6 * u));
-      return dir.addScaledVector(n, -dir.dot(n)).normalize();
-    };
-    for (const L0 of locks) {
-      for (let j = 0; j < 130; j++) {
-        const jit = v(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.34);
-        const d = L0.d.clone().add(jit).normalize();
-        if ((d.x > 0.38 && d.y < 0.6) || d.y < -0.45) continue;
-        let p = v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z);
-        const pull = jit.clone().multiplyScalar(-0.03); // toward the lock's spine
-        const lift = L0.lift * (0.45 + 0.8 * r()), len = 0.08 + r() * 0.075, seg = 10, end = 0.465 + r() * 0.04;
-        const pts = [], nrm = [];
-        for (let i = 0; i <= seg; i++) {
-          const u = i / seg;
-          const q = surf(p, 0.0008 + lift * Math.sin(Math.PI * Math.min(0.94, 0.12 + u * 0.82)));
-          const wob = Math.sin(u * 7 + L0.wave) * 0.0026 * u;
-          pts.push(q.p.clone().addScaledVector(pull, u).add(v(wob * q.n.z, 0, -wob * q.n.x)));
-          nrm.push(q.n);
-          p = p.clone().addScaledVector(flow(p, q.n, L0, u), len / seg);
-          if (p.y < end) break;
+    const { nu, nv, xyz } = JACKET, idx = [];
+    for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) { const a = i * nv + j; idx.push(a, a + nv, a + nv + 1, a, a + nv + 1, a + 1); }
+    mesh(surface(triples(xyz), idx), std(0x27484f, { roughness: 0.88, metalness: 0, emissive: 0x08161c, emissiveIntensity: 0.7, side: THREE.DoubleSide }), 'rider.jacket');
+    // every guide strand as one flat lock lying on the head, two triangles a step, narrow at the tip
+    const P = triples(LOCKS.xyz), M = LOCKS.points, tones = [0x3a4352, 0x5a6677, 0x7d899b].map((c) => std(c, { roughness: 0.55, metalness: 0.08, side: THREE.DoubleSide })), out = tones.map(() => ({ pos: [], idx: [] }));
+    const p = new THREE.Vector3(), q = new THREE.Vector3(), n = new THREE.Vector3(), mid = new THREE.Vector3(0.01, 0.57, 0);
+    for (let l = 0; l < LOCKS.n; l++) {
+      const tip = (l * M + M - 1) * 3; if (P[tip + 1] < 0.575 && P[tip] * 0.77 - P[tip + 2] * 0.64 > 0.055) continue; // keeps her eyes free
+      const layer = +LOCKS.layers[l], b = out[Math.min(2, (layer > 2 ? 1 : 0) + ((l * 7) % 3 === 0 ? 1 : 0))];
+      for (let k = 0; k < 2; k++) { // two thin locks a guide, a little apart
+        const base = b.pos.length / 3, side = (k - 0.5) * 0.011;
+        for (let i = 0; i < M; i++) {
+          const at = (l * M + i) * 3, e = (l * M + Math.min(M - 1, i + 1)) * 3, f = (l * M + Math.max(0, i - 1)) * 3;
+          p.fromArray(P, at); q.set(P[e] - P[f], P[e + 1] - P[f + 1], P[e + 2] - P[f + 2]).normalize(); n.copy(p).sub(mid).normalize().cross(q).normalize();
+          const w = 0.0062 * (1 - 0.8 * (i / (M - 1)) ** 2), o = side * (1 - 0.4 * i / (M - 1));
+          for (const s of [-1, 1]) b.pos.push(p.x + n.x * (o + s * w), p.y + n.y * (o + s * w), p.z + n.z * (o + s * w));
         }
-        if (pts.length > 2) ribbon(pts, nrm, 0.00085, buf[Math.min(4, Math.max(0, L0.shade + (r() < 0.06 ? 1 : r() < 0.07 ? -1 : 0)))]);
+        for (let i = 0; i < M - 1; i++) { const a = base + i * 2; b.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       }
     }
-    // a few short fly-aways along the outline catch the light
-    for (let j = 0; j < 110; j++) {
-      const d = v(r() * 1.4 - 1, r() * 1.3 - 0.3, r() * 2 - 1).normalize();
-      const q = surf(v(HC.x + d.x * RAD.x, HC.y + d.y * RAD.y, HC.z + d.z * RAD.z), 0.012);
-      let p = q.p;
-      const vel = flow(p, q.n, locks[j % locks.length], r() * 0.6).addScaledVector(q.n, 0.35), pts = [p.clone()], nrm = [q.n];
-      for (let i = 0; i < 4; i++) { vel.y -= 0.12; p = p.clone().addScaledVector(vel.clone().normalize(), 0.0065); pts.push(p); nrm.push(q.n); }
-      ribbon(pts, nrm, 0.0004, buf[1 + Math.floor(r() * 3)]);
-    }
-    buf.forEach((b, i) => {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-      geo.setIndex(b.idx); geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, shades[i]); m.name = `rider.hair${i}`; rider.add(m);
-    });
-    // coat: shoulders and back as one creased shell, upturned collar, sleeves
-    const wrinkle = (geo, amp) => {
-      const a = geo.attributes.position, n = geo.attributes.normal;
-      for (let i = 0; i < a.count; i++) {
-        const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
-        const k = amp * (Math.sin(x * 61 + y * 37) * Math.sin(z * 53 - y * 41) + 0.6 * Math.sin(y * 97 + z * 29) * Math.sin(x * 43 + z * 71));
-        a.setXYZ(i, x + n.getX(i) * k, y + n.getY(i) * k, z + n.getZ(i) * k);
-      }
-      geo.computeVertexNormals(); return geo;
-    };
-    const prof = [[0.001, 0.0], [0.17, 0.0], [0.155, 0.16], [0.175, 0.28], [0.17, 0.345], [0.135, 0.39], [0.08, 0.425], [0.052, 0.445]].map(([x, y]) => new THREE.Vector2(x, y));
-    const torso = new THREE.LatheGeometry(prof, 72); torso.computeVertexNormals();
-    add(wrinkle(torso, 0.0045), coat, -0.005, 0.0, 0, 0.72, 1, 1.22);
-    for (const sz of [-1, 1]) {
-      const sh = add(wrinkle(new THREE.SphereGeometry(0.072, 32, 22), 0.0035), coat, -0.008, 0.335, sz * 0.15, 0.95, 0.9, 1.25);
-      sh.rotation.x = sz * 0.35;
-      const arm = add(wrinkle(new THREE.CapsuleGeometry(0.052, 0.2, 6, 24), 0.003), coat, 0.012, 0.21, sz * 0.205);
-      arm.rotation.x = sz * -0.12;
-    }
-    const collar = add(wrinkle(new THREE.CylinderGeometry(0.056, 0.082, 0.052, 40, 4, true), 0.002), std(0x2f545c, { roughness: 0.85, metalness: 0, side: THREE.DoubleSide, emissive: 0x0a1a20, emissiveIntensity: 0.7 }), 0.004, 0.447, 0, 0.95, 1, 1.12);
-    collar.rotation.z = -0.12;
-    for (const sz of [-1, 1]) { // collar points falling over the shoulders, with a stitched edge
-      const flap = add(new THREE.BoxGeometry(0.085, 0.012, 0.075), coat, -0.018, 0.418, sz * 0.085);
-      flap.rotation.set(sz * 0.55, sz * 0.5, 0.05);
-      add(new THREE.BoxGeometry(0.004, 0.33, 0.004), coatD, -0.125, 0.2, sz * 0.06); // back seam
-    }
-    box(rider, 0.36, 0.1, 0.24, coat, 0.17, 0.05, 0); // thighs
+    out.forEach((b, i) => mesh(surface(b.pos, b.idx), tones[i], `rider.hair${i}`));
     return rider;
   }
 
@@ -1196,7 +1115,7 @@ export function createView(THREE, district, meta) {
     for (const x of [-2.12, 0.53]) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.31, 8), poleMat); pole.position.set(x, 3.315, -0.72); g.add(pole);
     }
-    const rider = windowRider(); rider.position.set(-0.515, SEAT_Y - 0.026, -1.08); rider.scale.setScalar(1.04); rider.rotation.y = Math.PI - 0.5; g.add(rider); // local +x = her front
+    const rider = windowRider(); rider.position.set(-0.5, SEAT_Y - 0.026, -1.02); g.add(rider);
     for (const x of [-L / 2, L / 2]) box(g, 0.14, 3.1, W - 0.18, cream, x, 2.5, 0);
     // arched barrel roof (rounded crown + bevelled eaves)
     box(g, L + 0.18, 0.16, W + 0.18, roofMat, 0, 4.10, 0);
