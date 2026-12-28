@@ -4,7 +4,7 @@
 // sky's lowest band: no edge of the world from the pavement or from above the roofs. Replaces the slabs of far.js on foot.
 import { fbm } from './sky.js';
 import { rng32 } from './city.js';
-import { dressFar, STREET_GLSL, NEAR_WALL_GLSL, SHOP_GLSL, REACH } from './far-street.js'; // balconies, signs and roofs of the first blocks
+import { dressFar, STREET_GLSL, NEAR_WALL_GLSL, SHOP_GLSL, SHUT_GLSL, REACH } from './far-street.js'; // balconies, signs and roofs of the first blocks
 
 export const LOCAL = [-70, 110, -34, 110]; // x0, x1, z0, z1 of the streets one can walk (crossing.js)
 const NEAR = [-71.5, 111.5, -20, 107], WATER = 748; // blocks start outside this; the harbour is open for |x| < WATER, z < -34
@@ -35,7 +35,7 @@ export const FAR_HEAD = `
       { vec2 f = fract(uv), e = smoothstep(vec2(0.17, 0.23), vec2(0.2, 0.26), f) * (1.0 - smoothstep(vec2(0.8, 0.74), vec2(0.83, 0.77), f)); c = mix(c, vec3(0.006, 0.009, 0.011), 0.85 * e.x * e.y * (1.0 - smoothstep(0.3, 1.8, l)) * step(3.0, W.y)); } // the dark panes, near enough to tell
       c += rooms * 0.55 * step(3.0, W.y);
       c += farRoom(floor(vec2(W.x / 5.0, 1.0)), seed) * step(0.35, fh(vec2(floor(W.x / 5.0), seed))) * shop * 0.15;
-      { vec2 q = vec2(fract(W.x / 5.0), W.y); float near = 1.0 - smoothstep(0.3, 2.0, l), in_ = smoothstep(0.07, 0.09, q.x) * (1.0 - smoothstep(0.91, 0.93, q.x)) * smoothstep(0.4, 0.5, q.y) * (1.0 - smoothstep(2.5, 2.6, q.y)); vec2 id = vec2(floor(W.x / 5.0), seed); c = mix(c, step(0.35, fh(id)) * farRoom(id, 5.0) * (0.12 + 0.1 * q.y) * ${SHOP_GLSL} + 0.004, 0.9 * in_ * near); } // shop fronts, open or shuttered
+      { vec2 q = vec2(fract(W.x / 5.0), W.y); float near = 1.0 - smoothstep(0.3, 2.0, l), in_ = smoothstep(0.07, 0.09, q.x) * (1.0 - smoothstep(0.91, 0.93, q.x)) * smoothstep(0.4, 0.5, q.y) * (1.0 - smoothstep(2.5, 2.6, q.y)); vec2 id = vec2(floor(W.x / 5.0), seed); c = mix(c, step(0.35, fh(id)) * farRoom(id, 5.0) * (0.12 + 0.1 * q.y) * ${SHOP_GLSL} + 0.004 + ${SHUT_GLSL}, 0.9 * in_ * near); } // shop fronts, open or shuttered
     } else if (W.w < 2.5) { float w = fn(P.xz * 0.22); c *= 0.6 + 0.6 * fn(P.xz * 0.9); c = mix(c, vec3(0.03, 0.043, 0.055), 0.5 * smoothstep(0.55, 0.75, w)); // wet decks
     } else if (W.w < 3.5) { float g = farStreet(P.xz) * W.x; c *= 0.7 + 0.5 * fn(P.xz * 0.3); c += vec3(0.21, 0.125, 0.06) * g * (0.35 + 1.3 * fn(P.xz * 0.05));
     } else { c *= 0.6 + 0.8 * fn(P.xz * 0.03); float e = fh(floor(P.xz / 9.0)); vec2 g = fract(P.xz / 9.0) - 0.5; c += vec3(0.5, 0.3, 0.14) * 0.9 * step(0.972, e) * smoothstep(0.22, 0.04, length(g)) * (1.0 - smoothstep(60.0, 130.0, P.y)); }
@@ -86,9 +86,9 @@ export function buildFarWalk(THREE, { seed = 1723 } = {}) {
     let run = Math.floor(rng() * 40) * 2.9;
     for (const [ax, az, bx, bz, nx, nz] of [[x0, z1, x1, z1, 0, 1], [x1, z1, x1, z0, 1, 0], [x1, z0, x0, z0, 0, -1], [x0, z0, x0, z1, -1, 0]]) {
       const w = Math.hypot(bx - ax, bz - az), k = nx ? 0.8 : 1;
-      quad(o, [ax, b, az], [bx, b, bz], [bx, y1, bz], [ax, y1, az], [nx, 0, nz], col.map((v) => v * k), [[run, -6, sd, 1], [run + w, -6, sd, 1], [run + w, h, sd, 1], [run, h, sd, 1]]); if (beyond(x0, x1, z0, z1) < REACH) walls.push({ o, a: [ax, az], b: [bx, bz], n: [nx, nz], run, y0, h, roofs: o === sides.south, far: beyond(x0, x1, z0, z1) }); run += w;
+      quad(o, [ax, b, az], [bx, b, bz], [bx, y1, bz], [ax, y1, az], [nx, 0, nz], col.map((v) => v * k), [[run, -6, sd, 1], [run + w, -6, sd, 1], [run + w, h, sd, 1], [run, h, sd, 1]]); if (beyond(x0, x1, z0, z1) < (o === sides.east ? REACH : 50)) walls.push({ o, a: [ax, az], b: [bx, bz], n: [nx, nz], run, y0, h, roofs: o === sides.south, far: beyond(x0, x1, z0, z1) }); run += w;
     }
-    quad(o, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [0.017, 0.022, 0.026], [0, 0, 0, 0].map(() => [0, 0, 0, FAR.roof])); houses++; solid.push([x0, x1, z0, z1, y1]); if (beyond(x0, x1, z0, z1) < REACH) roofs.push({ o, x0, x1, z0, z1, y: y1 });
+    quad(o, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [0.017, 0.022, 0.026], [0, 0, 0, 0].map(() => [0, 0, 0, FAR.roof])); houses++; solid.push([x0, x1, z0, z1, y1]); if (beyond(x0, x1, z0, z1) < (o === sides.east ? REACH : 50)) roofs.push({ o, x0, x1, z0, z1, y: y1 });
   };
   const hut = (o, x, z, y, w, d, h) => { // stair head, tank room
     for (const [ax, az, bx, bz, nx, nz] of [[x - w, z + d, x + w, z + d, 0, 1], [x + w, z + d, x + w, z - d, 1, 0], [x + w, z - d, x - w, z - d, 0, -1], [x - w, z - d, x - w, z + d, -1, 0]]) quad(o, [ax, y, az], [bx, y, bz], [bx, y + h, bz], [ax, y + h, az], [nx, 0, nz], [0.026, 0.03, 0.031], [0, 0, 0, 0].map(() => [0, 0, 0, FAR.roof]));

@@ -4,20 +4,20 @@
 // costs no draw call, and it stands in the same haze.
 import { rng32 } from './city.js';
 
-export const PART = 5, GLOW = 6, REACH = 92; // kinds beside FAR of far-walk.js; metres beyond the walkable streets that get the full dress
+export const PART = 5, GLOW = 6, REACH = 92; // kinds beside FAR of far-walk.js; metres beyond the walkable streets that are dressed, on the east side, where one looks far down the road
 const BAY = 2.9, FLOOR = 3.05;               // the cell of a window in far-walk.js
 
 // W: metres along, metres up (or cells across and up on a pane or a sign), number of its own, kind. Goes before the other kinds in farColor.
 export const STREET_GLSL = `
     if (W.w > 4.5) {
       if (W.w < 5.5) { c *= 0.62 + 0.6 * fn(W.xy * vec2(1.7, 0.45) + W.z); c += c * vec3(1.9, 1.25, 0.7) * exp(-max(W.y, 0.0) / 7.0); }
-      else { vec2 id = floor(W.xy), f = fract(W.xy); float close = 1.0 - smoothstep(0.12, 0.5, max(fwidth(W.x), fwidth(W.y)));
-        if (W.z < 1.0) { // panes: bars, a curtain here and there, darker towards the sill
-          float h = fh(id + W.z * 91.0), fold = 0.72 + 0.28 * sin(W.x * 38.0 + h * 6.0);
+      else { vec2 id = floor(W.xy), f = fract(W.xy); float no = floor(W.z * 32.0 + 0.5) / 32.0; // the number of a pane or a sign comes with rounding noise float close = 1.0 - smoothstep(0.12, 0.5, max(fwidth(W.x), fwidth(W.y)));
+        if (no < 1.0) { // panes: bars, a curtain here and there, darker towards the sill
+          float h = fh(id + no * 91.0), fold = 0.72 + 0.28 * sin(W.x * 38.0 + h * 6.0);
           float v = (0.45 + 0.55 * f.y) * (h < 0.45 ? 0.45 * fold : h < 0.6 ? 0.6 + 0.4 * step(0.5, fract(W.y * 9.0)) : 0.95);
           v *= smoothstep(0.02, 0.07, f.x) * (1.0 - smoothstep(0.93, 0.98, f.x)); c *= mix(0.5, v, close);
         } else { // a sign: strokes to a cell, a tube round the edge comes with the board
-          vec3 a = step(0.36, vec3(fh(id + W.z), fh(id + W.z + 3.3), fh(id + W.z + 7.1))), b = step(0.42, vec3(fh(id + W.z + 11.0), fh(id + W.z + 13.7), fh(id + W.z + 17.9)));
+          vec3 a = step(0.36, vec3(fh(id + no), fh(id + no + 3.3), fh(id + no + 7.1))), b = step(0.42, vec3(fh(id + no + 11.0), fh(id + no + 13.7), fh(id + no + 17.9)));
           vec3 y = abs(f.y - vec3(0.2, 0.5, 0.8)), x = abs(f.x - vec3(0.24, 0.5, 0.76)); vec2 in_ = step(vec2(0.13), f) * step(f, vec2(0.87));
           vec3 p = a * (1.0 - smoothstep(0.035, 0.075, y)), q = b * (1.0 - smoothstep(0.035, 0.08, x)); float s = max(max(p.x, max(p.y, p.z)), max(q.x, max(q.y, q.z))) * in_.x * in_.y;
           c *= mix(0.34, 0.07 + 0.95 * s, close); } }
@@ -29,9 +29,9 @@ export const NEAR_WALL_GLSL = `
         float dress = mix(0.35 + 0.65 * y, 0.5 * fold, side); if (h > 0.72) dress *= y > 0.45 ? 0.45 + 0.55 * step(0.45, fract(y * 11.0)) : 0.8;
         vec3 tone = a < 0.55 ? vec3(1.0, 0.56, 0.24) : a < 0.9 ? vec3(0.34, 0.62, 0.62) : vec3(0.5, 0.62, 0.5);
         float e = dot(rooms, vec3(0.4)); rooms = mix(rooms, tone * min(e, 0.5) * 0.62 * dress, near_);
-        c *= mix(1.0, 0.72 + 0.56 * fh(vec2(id.x, seed + 4.0)), near_); c *= mix(vec3(1.0), mix(vec3(0.9, 1.06, 1.0), vec3(1.14, 0.98, 0.84), fh(id + seed + 21.0)), near_);
+        c *= 1.0 - 0.38 * near_ * lamp; c *= mix(1.0, 0.72 + 0.56 * fh(vec2(id.x, seed + 4.0)), near_); c *= mix(vec3(1.0), mix(vec3(0.9, 1.06, 1.0), vec3(1.14, 0.98, 0.84), fh(id + seed + 21.0)), near_);
         c *= 1.0 - 0.45 * near_ * smoothstep(0.35, 0.8, fn(vec2(W.x * 3.1 + seed, W.y * 0.16))) * step(f.y, 0.9); }`;
-export const SHOP_GLSL = '(0.35 + 1.1 * fn(W.xy * vec2(5.5, 4.2) + seed) * step(0.12, fract(W.y * 2.1)))'; // shelves, not a sheet of light
+export const SHOP_GLSL = '(0.12 + 0.75 * fn(W.xy * vec2(2.6, 1.5) + seed) * (0.55 + 0.45 * smoothstep(0.1, 0.3, fract(W.y * 1.6))) * vec3(1.0, 0.86, 0.66))', SHUT_GLSL = '(1.0 - step(0.35, fh(id))) * C * (0.6 + 0.7 * smoothstep(0.2, 0.6, fract(W.y * 6.0)))'; // shelves in lamplight, not a sheet of light; ribs on a shutter
 
 const SHEETS = [[0.062, 0.058, 0.044], [0.036, 0.05, 0.04], [0.034, 0.047, 0.05], [0.066, 0.034, 0.024], [0.05, 0.052, 0.048], [0.058, 0.044, 0.028], [0.026, 0.04, 0.05]];
 const CLOTHS = [[0.10, 0.032, 0.026], [0.045, 0.065, 0.085], [0.12, 0.115, 0.1], [0.05, 0.07, 0.045], [0.105, 0.075, 0.035], [0.025, 0.032, 0.045], [0.075, 0.055, 0.065]];
@@ -49,7 +49,7 @@ export function dressFar({ walls, roofs, quad, seed = 1723 }) {
     if (faces.includes('t')) quad(w.o, P(u0, y1, d1), P(u1, y1, d1), P(u1, y1, d0), P(u0, y1, d0), [0, 1, 0], mul(col, 1.15), [g(u0, y1), g(u1, y1), g(u1, y1), g(u0, y1)]);
   };
   const board = (w, u, y0, y1, out, col) => { // a sign standing out over the pavement, read from both sides, on two arms
-    const [ax, az] = w.a, dx = (w.b[0] - ax) / w.len, dz = (w.b[1] - az) / w.len, [nx, nz] = w.n, P = (e, y, d) => [ax + dx * (u + e) + nx * d, w.y0 + y, az + dz * (u + e) + nz * d], n = Math.max(2, Math.round((y1 - y0) / out)), z = 1 + r() * 50, W = [[0, 0, z, GLOW], [1, 0, z, GLOW], [1, n, z, GLOW], [0, n, z, GLOW]], a = 0.35, b = a + out, dk = [0.012, 0.014, 0.014];
+    const [ax, az] = w.a, dx = (w.b[0] - ax) / w.len, dz = (w.b[1] - az) / w.len, [nx, nz] = w.n, P = (e, y, d) => [ax + dx * (u + e) + nx * d, w.y0 + y, az + dz * (u + e) + nz * d], n = Math.max(2, Math.round((y1 - y0) / out)), z = 1 + Math.floor(r() * 1600) / 32, W = [[0, 0, z, GLOW], [1, 0, z, GLOW], [1, n, z, GLOW], [0, n, z, GLOW]], a = 0.35, b = a + out, dk = [0.012, 0.014, 0.014];
     quad(w.o, P(0.09, y0, b), P(0.09, y0, a), P(0.09, y1, a), P(0.09, y1, b), [dx, 0, dz], col, W); quad(w.o, P(-0.09, y0, a), P(-0.09, y0, b), P(-0.09, y1, b), P(-0.09, y1, a), [-dx, 0, -dz], col, W);
     quad(w.o, P(-0.09, y0, b), P(0.09, y0, b), P(0.09, y1, b), P(-0.09, y1, b), [nx, 0, nz], mul(col, 0.12), [0, 1, 2, 3].map(() => [0, 9, 0, PART])); for (const y of [y0 + 0.3, y1 - 0.3]) boxOn(w, u - 0.03, u + 0.03, y - 0.03, y + 0.03, 0, a, dk, 's');
   };
@@ -62,7 +62,7 @@ export function dressFar({ walls, roofs, quad, seed = 1723 }) {
         const y = at(j), k = r() < 0.16 ? pick(['closed', 'open', 'none']) : kind;
         if (k === 'closed') { // sheets below, a band of panes, a slab for a lid
           const c = mul(r() < 0.55 ? own : pick(SHEETS), 0.75 + r() * 0.6), lit = r(), pane = lit < 0.15 ? mul([0.42, 0.21, 0.075], 0.6 + r() * 0.6) : lit < 0.27 ? mul([0.09, 0.2, 0.19], 0.6 + r() * 0.7) : mul([0.02, 0.031, 0.038], 0.7 + r() * 0.7);
-          boxOn(w, m - hw, m + hw, y + 0.12, y + 1.15, 0, 0.82, c, near ? 'fsb' : 'fs'); boxOn(w, m - hw, m + hw, y + 1.15, y + 2.4, 0, 0.8, pane, 'f', GLOW, [4, 1, r() * 0.99]); boxOn(w, m - hw - 0.06, m + hw + 0.06, y + 2.4, y + 2.62, 0, 0.9, mul(c, 0.7), 'f');
+          boxOn(w, m - hw, m + hw, y + 0.12, y + 1.15, 0, 0.82, c, near ? 'fsb' : 'fs'); boxOn(w, m - hw, m + hw, y + 1.15, y + 2.4, 0, 0.8, pane, 'f', GLOW, [4, 1, Math.floor(r() * 31) / 32]); boxOn(w, m - hw - 0.06, m + hw + 0.06, y + 2.4, y + 2.62, 0, 0.9, mul(c, 0.7), 'f');
           for (const s of [-1, 1]) boxOn(w, m + s * (hw - 0.03) - 0.03, m + s * (hw - 0.03) + 0.03, y + 1.15, y + 2.4, 0, 0.8, mul(c, 0.5), 's');
           if (near && r() < 0.35) washing(w, m, y + 1.1, hw, 0.95);
         } else if (k === 'open') {
@@ -72,7 +72,7 @@ export function dressFar({ walls, roofs, quad, seed = 1723 }) {
         else if (near && r() < 0.3) boxOn(w, m - 1, m + 1, y + 2.42, y + 2.5, 0, 0.6, mul(pick(SHEETS), 0.9), 'fsb'); // a tin hood
       }
       // over the shops: an awning or a board in light of its own
-      if (w.y0 < 1 && !w.roofs) { const c = r(), g = r() < 0.5 ? 0.9 : 0.55; if (c < 0.42) boxOn(w, u + 0.1, u + BAY - 0.1, 2.62, 3.12, 0, 0.3, mul(pick(NEONS), 0.22 + r() * 0.2), 'fsb', GLOW, [4, 1, 1 + r() * 50]); else if (c < 0.8) boxOn(w, u + 0.05, u + BAY - 0.05, 2.55, 2.8, 0, 1.3, mul(pick(CLOTHS), g), 'fsbt'); }
+      if (w.y0 < 1 && !w.roofs) { const c = r(), g = r() < 0.5 ? 0.9 : 0.55; if (c < 0.42) boxOn(w, u + 0.1, u + BAY - 0.1, 2.62, 3.12, 0, 0.3, mul(pick(NEONS), 0.22 + r() * 0.2), 'fsb', GLOW, [4, 1, 1 + Math.floor(r() * 1600) / 32]); else if (c < 0.8) boxOn(w, u + 0.05, u + BAY - 0.05, 2.55, 2.8, 0, 1.3, mul(pick(CLOTHS), g), 'fsbt'); }
     }
     if (w.y0 < 1 && !w.roofs) for (let u = 3 + r() * 5; u < w.len - 2; u += 7 + r() * 9) { const y = 4.4 + r() * 2.5; board(w, u, y, y + 2.2 + r() * 2.2, 0.85 + r() * 0.35, mul(pick(NEONS), 0.5 + r() * 0.35)); }
     // the edge of the roof, higher over some flats than over others

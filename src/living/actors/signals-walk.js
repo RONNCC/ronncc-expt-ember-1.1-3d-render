@@ -10,7 +10,7 @@ function heads(signals) { // every head: which signal, where its post stands, wh
 }
 
 export function signalPosts(B, std, signals) {
-  const post = std('signal.post', 0x59645c, { roughness: 0.42, metalness: 0.25 }), black = std('signal.board', 0x15191a, { roughness: 0.5 }), shell = std('signal.shell', 0x2f3b36, { roughness: 0.45 }), white = std('signal.edge', 0xb9bbb0, { roughness: 0.6 }), yellow = std('signal.button', 0xb08a2c, { roughness: 0.5 });
+  const post = std('signal.post', 0x59645c, { roughness: 0.42, metalness: 0.25 }), black = std('signal.board', 0x15191a, { roughness: 0.5 }), shell = std('signal.shell', 0x55665c, { roughness: 0.45 }), white = std('signal.edge', 0xb9bbb0, { roughness: 0.6 }), yellow = std('signal.button', 0xb08a2c, { roughness: 0.5 });
   for (const h of heads(signals)) {
     const [fx, fz] = h.f, ry = Math.atan2(fx, fz), at = (m, u, y, d, w, hh, t, rx = 0) => B.box(m, h.x + fz * u + fx * d, y, h.z - fx * u + fz * d, w, hh, t, ry, rx); // u to the right seen from behind the head, d towards those who look at it
     if (h.own) {
@@ -19,7 +19,7 @@ export function signalPosts(B, std, signals) {
     }
     if (h.car) {
       at(black, 0, CAR, 0.27, 0.54, 1.3, 0.025); for (const e of [-1, 1]) { at(white, e * 0.262, CAR, 0.27, 0.03, 1.32, 0.034); at(white, 0, CAR + e * 0.645, 0.27, 0.54, 0.03, 0.034); }
-      at(shell, 0, CAR, 0.17, 0.3, 1.04, 0.18); for (const y of [-0.17, 0.17]) at(black, 0, CAR + y, 0.165, 0.315, 0.016, 0.19); for (const y of LENS) at(shell, 0, CAR + y, 0.075, 0.2, 0.2, 0.03); // three boxes on one another, each with its lid at the back
+      at(post, 0, CAR, 0.25, 0.5, 1.26, 0.014); at(shell, 0, CAR, 0.17, 0.3, 1.04, 0.18); for (const y of [-0.17, 0.17]) at(black, 0, CAR + y, 0.165, 0.315, 0.016, 0.19); for (const y of LENS) at(shell, 0, CAR + y, 0.075, 0.2, 0.2, 0.03); // three boxes on one another, each with its lid at the back
       for (const y of [-0.44, 0.44]) at(post, 0, CAR + y, 0.04, 0.07, 0.05, 0.12);
       for (const y of LENS) { at(black, 0, CAR + y + 0.125, 0.375, 0.27, 0.016, 0.2, 0.12); for (const e of [-1, 1]) at(black, e * 0.13, CAR + y + 0.045, 0.355, 0.016, 0.16, 0.16); }
     } else {
