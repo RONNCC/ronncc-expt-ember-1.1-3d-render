@@ -15,6 +15,7 @@ This folder is laid out as the repository was, so old commands work when you run
 | Dec 12 | Drafts of that set, and tools to check it | [`tools/`](tools), [`restored/`](restored) | |
 | Dec 13-16 | **Rebuilding those versions in Docker** after the first machine was lost, and exporting them for Blender | [`sandbox/`](sandbox), list of files in [`MANIFEST.md`](MANIFEST.md) | the daily `checkpoint-*` releases |
 | Dec 17 | Notes from checking the first living-world film (a night street) round by round | [`cycles/`](cycles) | release `living-world-2026-12-18` |
+| Dec 27 | **Flat drawing of the first 20 s**, shot by shot, and the workflow that published it | [`rebuild/`](rebuild), [`docs/ci/publish-rebuild.yml`](docs/ci/publish-rebuild.yml) | `rebuild-first20s.mp4` on release `living-world-2026-12-18` |
 | until Dec 27 | The old front page | [`HISTORY.md`](HISTORY.md) | |
 
 The shot measurements that these pages call `SHOTLIST*.md` describe the original film, so they are in
