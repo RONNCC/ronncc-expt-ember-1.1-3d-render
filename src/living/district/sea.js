@@ -7,7 +7,7 @@ export const WAVES = [[25, 0.080, 38, 0.4], [17, 0.070, 64, 2.1], [11.3, 0.050, 
   .map(([len, amp, deg, ph]) => { const k = 2 * Math.PI / len, a = deg * Math.PI / 180; return { len, amp, ph, k, dx: Math.cos(a), dz: -Math.sin(a), w: Math.sqrt(G * k) }; });
 export const SEA_MAX = WAVES.reduce((s, w) => s + w.amp, 0);
 export const CALM = { wall: -34, near: [-39, -31, -129, -34], far: [20, 28, -438, -330], least: 0.38, from: 2, to: 62 };
-export const CELL = { x0: -58, x1: 98, z: -34, size: 0.5, grow: 0.029 }; // the mesh: metres between its points, and how that grows with the way from the quay
+export const CELL = { x0: -58, x1: 98, z: -34, size: 0.5, grow: 0.031 }; // the mesh: metres between its points, and how that grows with the way from the quay
 
 const step = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
 const off = (x, z, [x0, x1, z0, z1]) => Math.hypot(Math.max(x0 - x, x - x1, 0), Math.max(z0 - z, z - z1, 0));
@@ -57,7 +57,7 @@ export function seaGeometry(THREE, x0, x1, z0) {
   row = lay(1);
   while (z > z0) {
     const h = CELL.size + CELL.grow * (CELL.z - z); z = z - h * 1.6 < z0 ? z0 : z - h;
-    if (h > CELL.size * jump * 1.7 && jump < 16) jump *= 2;
+    if (h > CELL.size * jump * 1.5 && jump < 16) jump *= 2;
     const next = lay(jump), a = row.at, b = next.at;
     if (next.j === row.j) for (let i = 0; i < row.n; i++) I.push(a + i, a + i + 1, b + i + 1, a + i, b + i + 1, b + i);
     else for (let i = 0; i < next.n; i++) I.push(a + 2 * i, a + 2 * i + 1, b + i, a + 2 * i + 1, b + i + 1, b + i, a + 2 * i + 1, a + 2 * i + 2, b + i + 1);

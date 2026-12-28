@@ -1,10 +1,10 @@
 { "t": 18, "spots": [
   { "name": "rail", "pos": [48, -31], "look": [30, 8, -440] },
   { "name": "rail later", "pos": [48, -31], "look": [30, 8, -440], "t": 19.5 },
-  { "name": "along the wall", "pos": [31, -33.0], "look": [18, -1.6, -36.2] },
+  { "name": "along the wall", "pos": [15, -36.2], "eye": 1.5, "look": [6, -0.2, -34] },
   { "name": "sampan from above", "pos": [44.5, -33.0], "look": [41.5, 0.1, -37] },
-  { "name": "pier", "pos": [-32.5, -100], "look": [40, 3, -300] },
+  { "name": "pier", "pos": [-31.5, -60], "look": [10, 0.5, -90] },
   { "name": "over the harbour", "pos": [30, -46], "eye": 20, "look": [-10, 0, -300], "t": 18 },
   { "name": "over the harbour later", "pos": [30, -46], "eye": 20, "look": [-10, 0, -300], "t": 19.5 },
-  { "name": "behind the ferry", "pos": [22, -124], "eye": 8, "look": [80, 1.5, -147], "t": 8 }
+  { "name": "behind the ferry", "pos": [40, -132], "eye": 9, "look": [80, 0, -147], "t": 8 }
 ] }

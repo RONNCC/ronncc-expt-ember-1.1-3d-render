@@ -288,7 +288,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   for (const s of [-1, 1]) { const leg = new THREE.Mesh(box, fMat); leg.scale.set(0.35, 16, 0.35); leg.position.set(s * 3.5, -7.5, -1); leg.rotation.z = s * 0.22; ferris.add(leg); }
 
   if (SHADED) { // seen from the rail: a brighter shore, and water that moves and mirrors it
-    for (const [k, v] of Object.entries({ flats: 1.0, homes: 0.85, bands: 1.05, glass: 0.95, crown: 0.75, shops: 1.7 })) city.material[k].emissiveIntensity = v;
+    for (const [k, v] of Object.entries({ flats: 1.4, homes: 1.1, bands: 1.45, glass: 1.25, crown: 0.9, shops: 2.4 })) city.material[k].emissiveIntensity = v;
     for (const [k, v] of Object.entries({ cool: 1.1, red: 2.2, trim: 0.5, amber: 7 })) city.glow[k].emissiveIntensity = v;
     fMat.emissiveIntensity = 2.6;
     const shore = cityNight(THREE, group, { ...city, seed, shoreZ: SHORE_Z, wheel: { at: FER, r: fR }, time: glitterT });
