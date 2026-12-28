@@ -513,7 +513,8 @@ class Person:
         c = np.bincount(lab[T[:, 0]])
         return T[lab[T[:, 0]] == c.argmax()]
 
-    def skirt(self, col, kind="cloth", top=0.6, hem=0.28, ease=0.012, flare=0.10, pleats=0, slack=0.05, seed=9, tint=0.5, near=1500, under=0.52):
+    def skirt(self, col, kind="cloth", top=0.6, hem=0.28, ease=0.012, flare=0.10, pleats=0, slack=0.05, seed=9, tint=0.5, near=1500, under=0.52, seen=None):
+        """seen: under a long top nothing above this height is kept, or the waistband comes through it."""
         H = self.H
         V, T = self.lathe(top * H, hem * H, ease, flare, n=150, rows=54, drape=True)
         F = T[(np.ptp(V[T][:, :, 1], axis=1) > 1e-4)]  # no caps
@@ -528,6 +529,8 @@ class Person:
         V = self.hang(V, T, ss(0.07, 0.03, dn), slack, 5.0, 0.8 if pleats else 0.35)
         V = self.tuck(V, T, under, 0.022)
         self.lay(V, T)
+        if seen:
+            V, T = G.compact(*G.clip(V, T, seen * H - V[:, 1]))
         V, T, lin = G.hem(V, T, 0.003, 0.03)
         self.worn = self.worn + [(V, T)]
         W = self.skirt_weights(V, self.B.near.take(V, self.B.W), 0.54 * H)
@@ -774,7 +777,7 @@ class Person:
             h = 0.0054 * wide * (0.70 + 0.55 * u if u < 0.4 else 0.92 * (1 - u) ** 0.6 + 0.24)
             lean = np.interp(u, [0, 0.3, 1], [0.25, 0.95, 1.45]) + rng.normal(0, 0.1)
             d = np.array([sx * np.sin(lean), np.cos(lean)])
-            p2 = np.array([d[1], -d[0]]) * 0.0036
+            p2 = np.array([d[1], -d[0]]) * 0.0026  # narrow: three cards deep, no gap is left between the hairs
             b = len(V)
             card = rng.integers(0, 8)
             for t in (-0.45, 0.55):
@@ -786,7 +789,7 @@ class Person:
                     n = n * np.sign(n[2])
                     V.append(p + n * (0.0007 + 0.0012 * (t > 0)))
                     N.append(n)
-                    U.append(((card + 0.5 + s_ * 0.40) / 8, 0.14 if t < 0 else 0.93))
+                    U.append(((card + 0.5 + s_ * 0.16) / 8, 0.09 if t < 0 else 1.0))
                     C.append(np.array(col) * rng.uniform(0.8, 1.3))
             F.append((b, b + 1, b + 3, b + 2))
         V = np.array(V)
