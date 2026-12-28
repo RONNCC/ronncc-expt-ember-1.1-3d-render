@@ -6,7 +6,7 @@
 // browser tapes hash the same.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { carGreen } from './signals.js';
-import { WALKING } from '../district/walking.js';
+import { WALKING, SHADED } from '../district/walking.js';
 import { createWetGlass, glassClock } from './rain-glass.js';
 import { paintUnder } from '../walk-merge.js';
 
@@ -580,7 +580,7 @@ export function createView(THREE, district, meta) {
       put(w, model.wheel); pivot.add(w); near.add(pivot); wheels.push(pivot);
     }
     far.visible = false;
-    if (WALKING) { // one mesh for all plain parts of a body, one for each wheel
+    if (SHADED) { // one mesh for all plain parts of a body, one for each wheel
       for (const p of wheels) paintUnder(THREE, p);
       for (const b of [near, far]) paintUnder(THREE, b, { moving: new Set([...wheels, ...b.children.filter((m) => m.material === brakeMat)]) });
     }
@@ -1314,7 +1314,7 @@ export function createView(THREE, district, meta) {
     if (it) group.remove(it.g);
     it = kind === 'tram' ? buildTram() : buildCar(variant, +id.replace(/\D/g, '') || 0);
     it.withGlb = kind === 'tram' || carModels.size > 0;
-    if (kind === 'tram' && WALKING && !globalThis.__wholeWorld) dressed = import('./tram-walk.js').then((m) => m.dressTram(THREE, it)).then(() => { const moving = new Set([...it.wheels, ...it.doors]); it.g.traverse((o) => { if (o.material === it.brakeMat) moving.add(o); }); paintUnder(THREE, it.g, { moving }); for (const w of it.wheels) paintUnder(THREE, w); }).catch((e) => console.warn('tram', e.message)); // on foot: a real saloon (the shots keep the plain one)
+    if (kind === 'tram' && SHADED) dressed = import('./tram-walk.js').then((m) => m.dressTram(THREE, it)).then(() => { const moving = new Set([...it.wheels, ...it.doors]); it.g.traverse((o) => { if (o.material === it.brakeMat) moving.add(o); }); paintUnder(THREE, it.g, { moving }); for (const w of it.wheels) paintUnder(THREE, w); }).catch((e) => console.warn('tram', e.message)); // on foot: a real saloon (the shots keep the plain one)
     if (WALKING && it.cab) { it.g.remove(it.cab); it.cab = null; } // nobody on foot sits at the wheel
     it.g.name = `traffic.${id}`; group.add(it.g); items.set(id, it);
     return it;

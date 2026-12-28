@@ -2,6 +2,8 @@
 // and the tapes load, so extras asked for with this flag cannot reach the four opening shots. In node: globalThis.__walkPage = true.
 // The world as a file (tools/world) has a walker's town too, by globalThis.__wholeWorld, with the film's tram for the film's camera.
 export const WALKING = globalThis.__walkPage === true || globalThis.__wholeWorld === true || new URLSearchParams(globalThis.location?.search ?? '').get('walk') === '1';
+// What exists only as a shader (the quay's wet stones, the water by the rail, cars painted in one piece) cannot travel in a file: there the film's stay.
+export const SHADED = WALKING && globalThis.__wholeWorld !== true;
 
 // Houses of the north row with open shops on the harbour side, [x0, x1] (the others keep their back doors and shutters).
 export const QUAY_SHOPS = [[-18.7, -4.5], [6.3, 14.6], [23.5, 36.1]];

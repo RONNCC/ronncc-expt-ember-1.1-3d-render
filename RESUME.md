@@ -177,6 +177,10 @@ story/opening20.json --out out/opening20` first). `?shot=opening_harbour` (and s
   takes its materials from `sandbox/living/look*.py`; rain is left out, and the 170 people with a job stand still.
 - `harbour-district.glb`: the models for any other 3D program, without the lights of the night.
 
+Both files have the walkers' town (`WALKING`). What only a shader can show belongs behind `SHADED` (`district/walking.js`) instead, with
+the film's plain material as the other way: in a file it comes out white. The film's tram, with its window passenger, stays beside the
+walkers' one and is switched on for the tram camera (`tram-walk.js`, `userData.filmTram`).
+
 `.github/workflows/world-files.yml` builds the page after each merge and tries it in Chrome from disk with real clicks;
 `tools/ci/fetch-world.sh <branch>` fetches its pictures. Build and send the files again after a merge that changes the look.
 
