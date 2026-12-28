@@ -103,7 +103,7 @@ export function nookKit({ W, M, S, Q, life, crew, lightOf, roomShell, r, pick, b
   // the place itself, between u0 and u1
   return (u0, u1, kind, st, f) => {
     const u = (u0 + u1) / 2, d1 = -2.0, [wall, door, fr] = LOOK[kind], sh0 = lightOf([[u + 0.05, kind === 'stairs' ? 2.05 : 1.85, -0.66, WARM, 0.42], [u, 2.2, -1.5, WARM, 0.2]], [0.035, 0.026, 0.015]);
-    const sh = (a, y, d, p, m, e) => { const l = sh0(a, y, d, p, m, e), q = (0.7 + 0.3 * Math.min(1, (y - F) / 0.6)) * (0.93 + 0.07 * Math.sin(a * 6.1 + y * 3.7 + d * 5.3)), top = Math.max(l[0], 1e-6), k = q * (top > 0.9 ? (0.9 + (top - 0.9) * 0.35) / top : 1); return [l[0] * k, l[1] * k, l[2] * k]; };
+    const sh = (a, y, d, p, m, e) => { const l = sh0(a, y, d, p, m, e), q = (0.7 + 0.3 * Math.min(1, (y - F) / 0.6)) * (0.93 + 0.07 * Math.sin(a * 6.1 + y * 3.7 + d * 5.3)), top = Math.max(l[0], 1e-6), under = m > 0.5 && y < F + 0.03 && kind !== 'stairs' ? 1 - 0.65 * Math.exp(-((a - u) ** 2) / 0.32 - (d - (kind === 'kitchen' ? d1 + 0.36 : -0.66)) ** 2 / 0.13) : 1, k = under * q * (top > 0.9 ? (0.9 + (top - 0.9) * 0.35) / top : 1); return [l[0] * k, l[1] * k, l[2] * k]; };
     roomShell(u0, u1, F, TOP, 0, d1, C(wall), C('#5a4c3e'), C('#a49c88'), sh, 7); life.grime(u0, u1, F, TOP, d1);
     for (let i = 0; i < 2; i++) { const a = -i, b = -i - 1; quad(R, [u0, F + 0.003, a], [u1, F + 0.003, a], [u1, F + 0.003, b], [u0, F + 0.003, b], [0.7, 0.7, 0.7], { sh, uv: Q.g('floorTile', kind === 'herbs' ? 1 : 0), div: [3, 3] }); }
     if (kind !== 'stairs') leaf(u0 + 0.03, -1, sh, mul(door, 1.05));

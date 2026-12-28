@@ -28,6 +28,7 @@ export function installTone(THREE) {
 
 // ------------------------------------------------------------------------------------------------ focus
 export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2], air: [0.0021, 24, 90] }; // m, m, 1/s, picture heights x m, picture heights; air: the wet air alone softens what is far, up to so much, from .. to m
+export const SHARP = { value: 0 }; // 1: nothing goes soft ("Look around": one zooms in there to see how a thing is made, and the film's cameras come closer than an eye can focus)
 // Radius of the blur of a thing at d metres with the eye set to s metres, in picture heights: a real lens, up to a limit.
 // In front of the focus only what is right at the nose goes soft (all of it at soft[0] metres, nothing beyond soft[1]): the people one meets stay sharp.
 export const blurAt = (d, s) => {
@@ -245,7 +246,7 @@ export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
         const { calls, triangles } = info; // what the page's tools ask for is the cost of the world, not of a full-screen triangle
         renderer.autoClear = false;
         const now = performance.now() / 1000, dt = Math.min(0.25, now - last); last = now;
-        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uRim.value = 0.5 / Math.tan((camera.fov ?? 60) * Math.PI / 360); U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uFocusOn.value = 1 - 0.9 * THREE.MathUtils.smoothstep(eyeAt.y, 7, 16); // from above the roofs all is far: there one wants to see it sharp
+        U.uClip.value.set(camera.near, camera.far); U.uTime.value = t % 64; U.uRim.value = 0.5 / Math.tan((camera.fov ?? 60) * Math.PI / 360); U.uNight.value = nightAt(camera.getWorldPosition(eyeAt)); U.uFocusOn.value = 1 - SHARP.value;
         U.uGrade.value = 0;
         camera.getWorldDirection(dir); // a jump to another place, or a cut to another view, is in focus at once
         mats.focus.uniforms.uEase.value = at.distanceTo(camera.position) > 2.5 || dir.dot(was) < 0.6 ? 1 : 1 - Math.exp(-FOCUS.ease * dt);

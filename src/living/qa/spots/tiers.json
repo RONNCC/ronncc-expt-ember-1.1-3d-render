@@ -1,102 +1,11 @@
 {
- "t": 12,
+ "t": 18,
  "spots": [
-  {
-   "name": "harbour wide",
-   "pos": [
-    30,
-    -33
-   ],
-   "look": [
-    110,
-    14,
-    -330
-   ]
-  },
-  {
-   "name": "harbour rail",
-   "pos": [
-    48,
-    -31
-   ],
-   "look": [
-    30,
-    8,
-    -440
-   ]
-  },
-  {
-   "name": "harbour front",
-   "pos": [
-    36,
-    -24
-   ],
-   "look": [
-    8,
-    2.4,
-    -36
-   ]
-  },
-  {
-   "name": "quay west",
-   "pos": [
-    34,
-    -31
-   ],
-   "look": [
-    -60,
-    5,
-    -36
-   ]
-  },
-  {
-   "name": "over the harbour",
-   "pos": [
-    -4,
-    -32.4
-   ],
-   "look": [
-    -90,
-    6,
-    -120
-   ]
-  },
-  {
-   "name": "water below",
-   "pos": [
-    12,
-    -33.2
-   ],
-   "look": [
-    4,
-    -1,
-    -46
-   ]
-  },
-  {
-   "name": "main road east",
-   "pos": [
-    28,
-    33
-   ],
-   "look": [
-    70,
-    1.4,
-    34
-   ]
-  },
-  {
-   "name": "harbour from the air",
-   "pos": [
-    20,
-    -60
-   ],
-   "eye": 60,
-   "look": [
-    20,
-    20,
-    -600
-   ]
-  }
+  { "name": "harbour front", "pos": [36, -24], "look": [8, 2.4, -36] },
+  { "name": "harbour rail", "pos": [48, -31], "look": [30, 8, -440] },
+  { "name": "ferry pier", "pos": [-14, -27], "look": [-27, 3.5, -40] },
+  { "name": "promenade", "pos": [30, -25], "look": [2, 1.4, -30] },
+  { "name": "water below", "pos": [46, -32.8], "look": [42, 0, -46] },
+  { "name": "waiting shed", "pos": [-26, -46], "look": [-26, 1.4, -70] }
  ]
 }
