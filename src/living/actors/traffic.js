@@ -1095,6 +1095,7 @@ export function createView(THREE, district, meta) {
           const brass = std(0x6a5a3c, { roughness: 0.35, metalness: 0.5, emissive: 0x3a2210, emissiveIntensity: 0.6 }), zi = -(W / 2 - 0.085);
           box(g, L - 0.3, 0.16, 0.05, woodDark, 0, 3.91, zi); // lining up to the ceiling and down to the floor: no livery shows past the frame
           box(g, L - 0.3, 0.34, 0.05, woodDark, 0, 2.825, zi);
+          box(g, L - 0.3, 0.03, 0.17, woodDark, 0, 2.98, -(W / 2 - 0.025)); // sill board, over the livery's belt moulding
           box(g, L - 0.3, 0.01, 0.054, brass, 0, 3.826, zi); box(g, L - 0.3, 0.01, 0.054, brass, 0, 2.999, zi);
         }
       }
