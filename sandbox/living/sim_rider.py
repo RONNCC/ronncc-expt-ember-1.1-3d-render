@@ -22,7 +22,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-HEAD = np.array([0.004, 0.0, 0.580])
+HEAD = np.array([0.010, 0.0, 0.580])
 FACE, BODY = math.radians(50), math.radians(17)  # how far head and shoulders turn to the right of straight out
 SKULL = np.array([0.067, 0.084, 0.099])          # half width, half depth, height over the centre
 LOW = 0.150                                      # the hair hangs: its shell closes slower below the centre
@@ -55,9 +55,9 @@ def torso(th, t):
     rim = np.stack([r * s, r * c - 0.012], -1)
     u = np.clip(t, 0, 1)[..., None]
     side = np.abs(s) ** 1.5
-    top = 0.482 - 0.012 * np.cos(th)                                      # the nape sits higher than the throat
-    ramp = (0.074 * side + 0.050 * (1 - side)) * np.clip(t, 0, 1) ** 0.85  # the slope of the shoulder
-    edge = 0.050 * smooth(0.62, 1.0, t) ** 1.6
+    top = 0.464 - 0.012 * np.cos(th)                                      # the nape sits higher than the throat
+    ramp = (0.062 * side + 0.050 * (1 - side)) * np.clip(t, 0, 1) ** 0.85  # the slope of the shoulder
+    edge = 0.036 * smooth(0.62, 1.0, t) ** 1.6
     z = top - ramp - edge - np.maximum(t - 1, 0) * 0.22
     xy = neck + (rim - neck) * (np.sin(u * math.pi / 2) * 0.35 + u * 0.65)
     xy = xy * (1 + 0.05 * np.maximum(t - 1, 0))[..., None]
@@ -70,7 +70,8 @@ def grid_mesh(name, P, closed):
     i = np.arange(nu * nv).reshape(nu, nv)
     a = i if closed else i[:-1]
     b = np.roll(i, -1, 0) if closed else i[1:]
-    f = np.stack([a[:, :-1], b[:, :-1], b[:, 1:], a[:, 1:]], -1).reshape(-1, 4)
+    f = np.stack([a[:, :-1], a[:, 1:], b[:, 1:], b[:, :-1]], -1)  # facing out: cloth falls through a body turned inside out
+    f = f.reshape(-1, 4)
     me.from_pydata(P.reshape(-1, 3).tolist(), [], f.tolist())
     me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
     return me
@@ -85,7 +86,7 @@ def jacket_pattern():
     A = A + n * 0.010 * np.minimum(1, 0.3 + T)[None, :, None] + np.array([0, 0, 0.012])
     seam = A[:, -1]
     front = np.minimum(np.abs(th), np.abs(2 * math.pi - th))
-    leaf_len = 0.078 + 0.030 * np.exp(-((front - 0.5) / 0.45) ** 2)       # longer toward the points
+    leaf_len = 0.100 + 0.030 * np.exp(-((front - 0.5) / 0.45) ** 2)       # longer toward the points
     stand = 0.030
     B = np.zeros((NTH, N_COLLAR, 3))
     for j in range(N_COLLAR):
@@ -97,7 +98,7 @@ def jacket_pattern():
         bend = np.clip((s - stand) / 0.012, 0, 1) * math.pi
         base = base + n[:, 0] * (0.0045 * (1 - np.cos(bend)))[:, None] + np.array([0, 0, 1.0]) * (0.0045 * np.sin(bend))[:, None]
         down = np.maximum(s - stand - 0.012, 0)
-        out = n[:, 0] * 0.66 + np.array([0, 0, -0.75])
+        out = n[:, 0] * 0.76 + np.array([0, 0, -0.65])
         B[:, j] = base + out * down[:, None]
     return np.concatenate([A, B], 1), th
 
@@ -116,7 +117,7 @@ def solve_jacket():
     sc.render.fps = 24
     a = np.linspace(0, 2 * math.pi, 120, endpoint=False)
     body = torso(a[:, None].repeat(40, 1), np.linspace(1.8, 0, 40)[None].repeat(120, 0))
-    neck = np.stack([np.stack([0.050 * np.sin(a), 0.050 * np.cos(a) - 0.004, np.full_like(a, z)], -1) for z in np.linspace(0.485, 0.56, 8)], 1)
+    neck = np.stack([np.stack([0.050 * np.sin(a), 0.050 * np.cos(a) - 0.004, np.full_like(a, z)], -1) for z in np.linspace(0.467, 0.54, 8)], 1)
     ob_b = bpy.data.objects.new("rider.body", grid_mesh("rider.body", np.concatenate([body, neck], 1), True))
     sc.collection.objects.link(ob_b)
     ob_b.modifiers.new("hit", "COLLISION")
@@ -138,7 +139,7 @@ def solve_jacket():
     s.shear_stiffness, s.bending_stiffness = 2.5, 0.16
     s.tension_damping = s.compression_damping = s.shear_damping = 8
     s.vertex_group_mass, s.pin_stiffness = "pin", 1.0
-    s.shrink_min = -0.025               # cut 2 % too large: worn cloth finds its own folds
+    s.shrink_min = -0.008               # cut 1 % too large: worn cloth finds its own folds
     c.collision_quality, c.distance_min = 2, 0.003
     c.use_self_collision, c.self_distance_min, c.self_friction = True, 0.003, 8
     m.point_cache.frame_start, m.point_cache.frame_end = 1, STEPS
@@ -182,11 +183,11 @@ PART = unit(np.array([-0.62, 0.10, 0.80]))  # the side parting, left of the crow
 # name, guides, strands, roots (box of directions in shot axes), pull away from the parting, sweep to the right, where along the
 # strand gravity takes over, length, lowest tip, lift at the root / the belly / the tip
 LAYERS = [
-    dict(name="under", guides=150, kids=57, lo=(-1, -1, -0.25), hi=(1, 0.5, 0.40), away=0.1, sweep=0.10, fall=(0.0, 0.3), length=0.13, tip=-0.080, lift=(0.002, 0.006, 0.004)),
-    dict(name="nape", guides=130, kids=63, lo=(-1, -1, 0.0), hi=(0.55, 0.3, 0.55), away=0.35, sweep=0.22, fall=(0.0, 0.5), length=0.16, tip=-0.076, lift=(0.004, 0.009, 0.004)),
-    dict(name="side", guides=150, kids=66, lo=(0.15, -1, 0.0), hi=(1, 0.65, 0.65), away=0.15, sweep=0.10, fall=(0.0, 0.35), length=0.19, tip=-0.118, lift=(0.004, 0.013, 0.004)),
-    dict(name="back", guides=170, kids=72, lo=(-1, -1, 0.25), hi=(0.6, 0.35, 0.95), away=0.8, sweep=0.75, fall=(0.25, 0.85), length=0.19, tip=-0.074, lift=(0.005, 0.013, 0.006)),
-    dict(name="crown", guides=150, kids=78, lo=(-0.75, -0.75, 0.62), hi=(0.55, 0.65, 1.0), away=0.9, sweep=1.25, fall=(0.45, 1.25), length=0.165, tip=-0.03, lift=(0.007, 0.017, 0.019)),
+    dict(name="under", guides=150, kids=57, lo=(-1, -1, -0.25), hi=(1, 0.5, 0.40), away=0.1, sweep=0.10, fall=(0.0, 0.3), length=0.13, tip=-0.086, lift=(0.002, 0.006, 0.004)),
+    dict(name="nape", guides=130, kids=63, lo=(-1, -1, 0.0), hi=(0.55, 0.3, 0.55), away=0.35, sweep=0.22, fall=(0.0, 0.5), length=0.16, tip=-0.088, lift=(0.004, 0.009, 0.004)),
+    dict(name="side", guides=150, kids=66, lo=(0.15, -1, 0.0), hi=(1, 0.85, 0.65), away=0.15, sweep=0.10, fall=(0.0, 0.35), length=0.23, tip=-0.132, lift=(0.004, 0.017, 0.004)),
+    dict(name="back", guides=170, kids=72, lo=(-1, -1, 0.25), hi=(0.6, 0.35, 0.95), away=0.75, sweep=0.55, fall=(0.2, 0.75), length=0.19, tip=-0.084, lift=(0.005, 0.011, 0.005)),
+    dict(name="crown", guides=150, kids=78, lo=(-0.75, -0.75, 0.62), hi=(0.55, 0.65, 1.0), away=0.85, sweep=1.05, fall=(0.45, 1.3), length=0.170, tip=0.040, lift=(0.007, 0.018, 0.026)),
 ]
 NP = 14
 
@@ -200,7 +201,7 @@ def guides(rng, L):
         d = d[(np.linalg.norm(d, axis=1) < 1)]
         d = unit(d)
         f = d @ H
-        ok = ((d >= lo) & (d <= hi)).all(1) & ~((f[:, 1] > 0.68) & (f[:, 2] < 0.45)) & ~((f[:, 1] > 0.30) & (f[:, 2] < -0.25)) & (f[:, 2] > -0.62)
+        ok = ((d >= lo) & (d <= hi)).all(1) & ~((f[:, 1] > 0.80) & (f[:, 2] < 0.45)) & ~((f[:, 1] > 0.30) & (f[:, 2] < -0.25)) & (f[:, 2] > -0.62)
         out = np.concatenate([out, d[ok]])
     d = out[:n]
     lift = np.array(L["lift"]) * rng.uniform(0.7, 1.3, (n, 1))
@@ -208,8 +209,8 @@ def guides(rng, L):
     length = L["length"] * rng.uniform(0.75, 1.12, n)
     tip = L["tip"] + rng.uniform(-0.012, 0.022, n)
     swirl = rng.normal(0, 0.16, n)
-    wave, amp = rng.uniform(0, 6.28, n), rng.uniform(0.0, 0.16, n)
-    pts, nrm = [p], [nn]
+    wave, amp = rng.uniform(0, 6.28, n), rng.uniform(0.0, 0.15, n)
+    pts = [p]
     alive = np.ones(n)
     for i in range(1, NP):
         u = i / (NP - 1)
@@ -219,17 +220,22 @@ def guides(rng, L):
         side = np.cross(nn, unit(v))
         v = unit(v) + side * (swirl * (1 - u) + amp * np.sin(5 * u + wave))[:, None]
         v = unit(v - nn * (v * nn).sum(1, keepdims=True))
-        alive = alive * np.clip((p[:, 2] - tip) / 0.012, 0.02, 1)
+        alive = alive * np.clip((p[:, 2] - tip + (L["name"] == "crown") * 0.10 * (1 - smooth(0.045, 0.070, p[:, 0]) * smooth(-0.055, -0.025, p[:, 1]))) / 0.012, 0.02, 1)
         q = p + v * (length / (NP - 1) * alive)[:, None]
-        l = np.where(u < 0.5, lift[:, 0] + (lift[:, 1] - lift[:, 0]) * smooth(0, 0.5, u), lift[:, 1] + (lift[:, 2] - lift[:, 1]) * smooth(0.5, 1, u))
-        p, nn = shell(q, l)
-        pts.append(p), nrm.append(nn)
-    G, N = np.stack(pts, 1), np.stack(nrm, 1)
+        p, nn = shell(q, lift[:, 1])
+        pts.append(p)
+    G, N = np.stack(pts, 1), None
     for i in range(n):  # even spacing: a strand that stopped at its tip has its last points on one spot
         s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(G[i], axis=0), axis=1))])
         at = np.linspace(0, s[-1], NP)
-        G[i], N[i] = (np.stack([np.interp(at, s, A[i, :, k]) for k in range(3)], -1) for A in (G, N))
-    return G, unit(N)
+        G[i] = np.stack([np.interp(at, s, G[i, :, k]) for k in range(3)], -1)
+    u = np.linspace(0, 1, NP)[None]
+    a, b, c = lift[:, :1], lift[:, 1:2], lift[:, 2:]
+    G, N = shell(G, np.where(u < 0.5, a + (b - a) * smooth(0, 0.5, u), b + (c - b) * smooth(0.5, 1, u)))
+    full = np.linalg.norm(np.diff(G, axis=1), axis=2).sum(1)
+    long = np.flatnonzero(full > 0.055)             # stubble would only show as fuzz: give its place to a longer neighbour
+    near = long[np.argmin(np.linalg.norm(G[:, None, 0] - G[None, long, 0], axis=2), 1)]
+    return G[near], unit(N)[near]
 
 
 def groom():
@@ -269,9 +275,9 @@ def groom():
         i0 = np.minimum(s.astype(int), NP - 2)
         f = (s - i0)[..., None]
         P = np.take_along_axis(P, i0[..., None], 1) * (1 - f) + np.take_along_axis(P, i0[..., None] + 1, 1) * f
-        R = (0.000115 * rng.uniform(0.75, 1.2, c))[:, None] * (1 - 0.75 * u[None] ** 3)
+        R = (0.00014 * rng.uniform(0.75, 1.2, c))[:, None] * (1 - 0.75 * u[None] ** 3)
         R = np.where(wild[:, None], R * 0.6, R)
-        tone = np.clip(0.5 + rng.normal(0, 0.16, n)[gi] + rng.normal(0, 0.10, c), 0, 1)
+        tone = np.clip(0.5 + rng.normal(0, 0.18, n)[gi] + rng.normal(0, 0.24, c), 0, 1)
         sets.append((P, R, tone))
     return sets, combs
 
@@ -301,7 +307,7 @@ def hair_material():
     mat, node, surface = material("rider.hair.strand")
     tone = node("ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]
     ramp = node("ShaderNodeValToRGB", {0: tone})
-    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.30, 0.34, 0.42, 1), (0.74, 0.78, 0.86, 1)
+    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.16, 0.19, 0.26, 1), (0.80, 0.84, 0.92, 1)
     b = node("ShaderNodeBsdfHairPrincipled", model="CHIANG", parametrization="COLOR")
     b.inputs["Roughness"].default_value = 0.34
     b.inputs["Radial Roughness"].default_value = 0.55
@@ -329,7 +335,7 @@ def cloth_material():
     shade = math_("MULTIPLY", ramp(wear, 0.30, 0.72, 0.62, 1.28), ramp(blot, 0.3, 0.7, 0.78, 1.15))
     shade = math_("MULTIPLY", shade, math_("SUBTRACT", 1.0, math_("MULTIPLY", hem, 0.45)))
     shade = math_("MULTIPLY", shade, ramp(edge, 0.0, 0.0022, 1.5, 1.0))        # rubbed pale at the edge
-    col = node("ShaderNodeVectorMath", {0: (0.050, 0.150, 0.160)}, operation="SCALE")
+    col = node("ShaderNodeVectorMath", {0: (0.056, 0.138, 0.140)}, operation="SCALE")
     mat.node_tree.links.new(shade, col.inputs["Scale"])
     h = math_("ADD", math_("MULTIPLY", twill, 0.00006), math_("ADD", math_("MULTIPLY", fibre, 0.00022), math_("MULTIPLY", wear, 0.0022)))
     h = math_("SUBTRACT", h, math_("MULTIPLY", hem, 0.0007))
@@ -439,7 +445,7 @@ def jacket(col, parent):
     s = ob.modifiers.new("smooth", "SUBSURF")
     s.levels = s.render_levels = 1
     t = ob.modifiers.new("thick", "SOLIDIFY")
-    t.thickness, t.offset = 0.0018, 0
+    t.thickness, t.offset = 0.0026, 0
     return secs
 
 
@@ -461,8 +467,9 @@ def hair(col, parent):
 
 
 LAMPS = [  # place, aim, size, watts, colour
-    ("rider.window", (0.95, 0.26, 0.95), (0.02, 0.0, 0.62), (0.4, 0.4), 6.0, (0.66, 0.80, 1.0)),
-    ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.22, (1.0, 0.55, 0.26)),
+    ("rider.window", (0.92, 0.30, 0.90), (0.02, 0.0, 0.62), (0.4, 0.4), 6.5, (0.66, 0.80, 1.0)),
+    ("rider.sky", (-0.10, -0.25, 1.08), (-0.02, 0.0, 0.62), (0.9, 0.5), 0.45, (0.55, 0.74, 1.0)),  # what little of it the ceiling gives back
+    ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.12, (1.0, 0.55, 0.26)),
 ]
 
 
@@ -482,12 +489,13 @@ def light(col, parent):
 
 
 def no_fill(col, tram):
-    """The warm saloon lamp and ceiling stay for the tram but leave her alone: in the film she is lit from the street only."""
+    """The saloon's lamp and warm ceiling and the street's own lamps stay as they are but leave her alone: in the film she is
+    dark but for the cool light of the window, which light() gives her."""
     dark = bpy.data.collections.new("rider.unlit")
     dark.children.link(col)
     dark.collection_children[0].light_linking.link_state = "EXCLUDE"
     done = 0
-    for o in tram.children_recursive:
+    for o in [*tram.children_recursive, *(o for o in bpy.context.scene.objects if o.type == "LIGHT")]:
         glows = o.type == "MESH" and any(m.material and m.material.use_nodes and any(
             n.type == "BSDF_PRINCIPLED" and n.inputs["Emission Strength"].default_value * max(n.inputs["Emission Color"].default_value[:3]) > 0.01
             for n in m.material.node_tree.nodes) for m in o.material_slots)
@@ -518,7 +526,7 @@ def apply(cfg, scene):
     cloth = jacket(col, root)
     strands = hair(col, root)
     light(col, root)
-    return {"clothSeconds": round(cloth, 1), "strands": strands, "saloonLampsOff": unlit, "seconds": round(time.time() - t0, 1)}
+    return {"clothSeconds": round(cloth, 1), "strands": strands, "lampsOff": unlit, "seconds": round(time.time() - t0, 1)}
 
 
 def export(path):
