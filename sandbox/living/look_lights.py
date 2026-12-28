@@ -893,7 +893,8 @@ def standouts(eye, lit, found, n):
         c = np.array(s["tint"], float)
         near = float(np.sort(np.linalg.norm(eye.P - np.array(s["at"]), axis=1))[:20].mean())
         k = {"blade": 1.0, "sign": 0.7, "board": 0.45, "front": 0.4}.get(s["kind"], 0.0)
-        out.append((k * (0.3 + float(c.max() - c.min())) / (3.0 + near), s["kind"], np.array(s["at"], float), float(s["size"][2]) / 2, c ** 1.5 * k, s["normal"]))
+        out.append((k * (0.3 + float(c.max() - c.min())) / (3.0 + near), s["kind"], np.array(s["at"], float), float(s["size"][2]) / 2,
+                    c ** 1.5 * k * (0.2 + 0.8 * float(c.max() - c.min())), s["normal"]))  # a pale sign would only grey the air
     out.sort(key=lambda x: -x[0])
     return [x[1:] for x in out[:n] if x[0] > 0]
 
