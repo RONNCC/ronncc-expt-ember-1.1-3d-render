@@ -11,7 +11,7 @@
 // userData (extras in the glTF) in sandbox/living/rain_glass.py: keep dropsAt, onPane, capTilt, filmAt, psiAt, strandMap, veilAt and RAYS equal there.
 
 import { HANG, SEG, SIM, simulateGlass } from './glass-sim.js';
-import { WALKING } from '../district/walking.js';
+import { WALKING, SHADED } from '../district/walking.js';
 
 export const BAND = 5; // numbers per film patch: x, y, half length, half height, amount
 export const STRAND = 6; // numbers per thread of film: psi, x, half length, half width, amount, slope against its neighbours
@@ -19,6 +19,7 @@ export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: 
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[0.02, 1], [Math.PI + 0.05, 1], [Math.PI - 0.13, 0.7], [Math.PI + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [Math.PI + 0.95, 0.35], [-0.9, 0.25]];
 const VEIL = [0.18, 0.31, 0.38], DIM = 0.45, HALO = 0.03, BURN = 0.5; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
 
 const rng = (seed) => () => { // mulberry32
@@ -273,7 +274,7 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = fal
   const tStrand = new THREE.DataTexture(bytes(map.data, 255, 0), map.nx, map.ny, THREE.RedFormat);
   Object.assign(tStrand, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, wrapT: THREE.RepeatWrapping, anisotropy: 4, unpackAlignment: 1, needsUpdate: true });
   const lamp = Array.from({ length: LAMPS }, () => new THREE.Vector4()), glow = Array.from({ length: LAMPS }, () => new THREE.Vector3());
-  const uniforms = { tStrand: { value: tStrand }, uPeriod: { value: map.period }, uH: { value: h }, uSky: glassClock.sky, uSize: { value: new THREE.Vector2(w, h) }, uLamp: { value: lamp }, uGlow: { value: glow }, tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLinear: { value: 0 }, tFilm: { value: tFilm }, uLean: { value: lean }, uT: glassClock.t, uHang: { value: drops.hang }, uLoop: { value: new THREE.Vector3(drops.loop, drops.fade, 0) }, uStrip: { value: new THREE.Vector4(drops.tile, drops.copies, drops.off, drops.mirror) }, uWet: glassClock.wet };
+  const uniforms = { tStrand: { value: tStrand }, uPeriod: { value: map.period }, uH: { value: h }, uSky: glassClock.sky, uSize: { value: new THREE.Vector2(w, h) }, uLamp: { value: lamp }, uGlow: { value: glow }, tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLinear: { value: 0 }, tFilm: { value: tFilm }, uLean: { value: lean }, uT: glassClock.t, uHang: { value: drops.hang }, uLoop: { value: new THREE.Vector3(drops.loop, drops.fade, 0) }, uStrip: { value: new THREE.Vector4(drops.tile, drops.copies, drops.off, drops.mirror) }, uWet: SHADED ? { value: 1 } : glassClock.wet };
   const mat = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: front ? THREE.FrontSide : THREE.DoubleSide, toneMapped: false });
   const film = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(FILM_VS, FILM_FS));
   const eye = new THREE.Vector3();
@@ -299,5 +300,12 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = fal
   film.name = 'wetGlass.film'; beads.name = 'wetGlass.beads'; rays.name = 'wetGlass.rays';
   film.renderOrder = 4; rays.renderOrder = 4.5; beads.renderOrder = 5; // after the street, the pane's tint and the rain, so all of them get bent
   for (const m of [film, rays, beads]) { m.userData.liveOnly = true; g.add(m); }
+  // On foot every pane in sight costs a copy of the whole picture and up to 20 000 triangles, and from some way off its water cannot be made out:
+  // it fades and is then left out. eye: Vector3 in the world; the pane's matrix must be up to date
+  if (SHADED) g.userData.seenFrom = (at) => {
+    g.worldToLocal(eye.copy(at)); const d = Math.hypot(Math.max(0, Math.abs(eye.x) - w / 2), Math.max(0, Math.abs(eye.y) - h / 2), eye.z), k = 1 - smooth(NEAR[0], NEAR[1], d);
+    beads.visible = d < 6; // farther off even a large drop is thinner than a point and fades (vFade)
+    uniforms.uWet.value = glassClock.wet.value * k; g.visible = k > 0 && glassClock.wet.value > 0 && (!front || eye.z > 0);
+  };
   return g;
 }

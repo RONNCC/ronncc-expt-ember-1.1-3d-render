@@ -81,3 +81,19 @@ test('an umbrella passes through the closed fist and covers the head', () => {
   }
   assert.equal(umbrellaGeometry().cloth.index.count / 3, 8 * 6 * 15);
 });
+
+test('over a kerb the film’s figure steps down in the course of a stride: no drop in one frame, and no foot left in the air', () => {
+  const p = createPerson(pack, { look: 'trench', seed: 0.4 }), KERB = 0.15, v = new THREE.Vector3(), step = 1.4 / 30; // m a frame: a walking pace
+  for (const down of [true, false]) {
+    let last = null, most = 0, float = 0;
+    for (let f = 0; f < 90; f++) {
+      const at = -45 * step + f * step, g = (z) => (z < 0) === down ? KERB : 0; // the edge is at 0
+      const rise = (s, z) => Math.max(g(at + z - 0.05), g(at + z + 0.13)); rise.under = () => { let y = 0; for (let j = 0; j < 24; j++) y += g(at - 0.30 + 0.85 * (j + 0.5) / 24); return y / 24; };
+      poseWalk(p, { phase: ((f * step) / 1.4) * 2 * Math.PI, speed: 1, t: f / 30, rise }); p.group.updateMatrixWorld(true);
+      const y = p.bones.head.getWorldPosition(v).y; if (last != null) most = Math.max(most, Math.abs(y - last)); last = y;
+      const low = Math.min(...['L', 'R'].map((s) => { const q = p.bones[`foot${s}`].getWorldPosition(v); return q.y - p.rest.footL.y - rise(0, q.z); })); float = Math.max(float, low);
+    }
+    if (process.env.SHOW) console.log(down ? 'down' : 'up', 'most', most.toFixed(3), 'float', float.toFixed(3), p.cadence);
+    assert.ok(most < 0.05, `the head moves ${most.toFixed(3)} m in one frame`); assert.ok(float < 0.06, `the lower foot is ${float.toFixed(3)} m off the ground`);
+  }
+});
