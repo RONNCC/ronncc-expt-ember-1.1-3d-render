@@ -58,7 +58,8 @@ logged in, with Docker (OrbStack) running; otherwise a run is skipped and the ne
 Retention: at most two `checkpoint-YYYY-MM-DD` prereleases, about 1.6 GB each. Every run ends with
 `prune-checkpoints.sh`, which keeps the newest complete one, whatever its age, and the oldest complete one
 from the last 3 days, and deletes the rest. It checks the newest against its manifest first and deletes
-nothing when that fails. To see what it would do: `sandbox/prune-checkpoints.sh --dry-run`.
+nothing when that fails or anything looks odd. The first time it finds something to delete on a computer it
+only lists it in the log. To see what it would do: `sandbox/prune-checkpoints.sh --dry-run`.
 
 ## Restore one
 

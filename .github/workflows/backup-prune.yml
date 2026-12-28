@@ -1,0 +1,33 @@
+name: backup-prune
+
+# Tests the script that deletes old backups on a Mac, where it runs, and on Linux. It uses a stand-in for GitHub.
+
+on:
+  push:
+    paths: &paths
+      - 'sandbox/prune-checkpoints.sh'
+      - 'sandbox/test-prune-checkpoints.sh'
+      - 'sandbox/checkpoint.sh'
+      - '.github/workflows/backup-prune.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-prune-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: /bin/bash --version | head -1; date +%F; /bin/bash -n sandbox/checkpoint.sh
+      - run: /bin/bash sandbox/test-prune-checkpoints.sh
