@@ -137,7 +137,7 @@ export const PASSES = {
         s += 2.0 * ( texture2D( tFrom, vUv + uStep * vec2( float( i ), 0.0 ) ).rgb + texture2D( tFrom, vUv + uStep * vec2( 0.0, float( i ) ) ).rgb );
         s += texture2D( tFrom, vUv + uStep * vec2( float( i ), 1.0 ) ).rgb + texture2D( tFrom, vUv + uStep * vec2( float( i ), -1.0 ) ).rgb;
       }
-      gl_FragColor = vec4( mix( texture2D( tOwn, vUv ).rgb, s / 16.0, 0.62 ), 1.0 );
+      gl_FragColor = vec4( mix( texture2D( tOwn, vUv ).rgb, s / 16.0, 0.68 ), 1.0 );
     }`,
   last: `uniform sampler2D tScene, tSoft, tBloom, tDepth; uniform vec2 uSize; uniform float uTime, uBloom, uRim; ${METRES} ${GRADE}
     float grain( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
@@ -183,7 +183,7 @@ export const EDGES = `uniform sampler2D tScene; uniform vec2 uStep; uniform floa
     }`;
 
 // -> { on, render(t), smooth(), size and cost }, or null when this browser cannot do it: then the page draws as it would without.
-export function createLens(THREE, { renderer, scene, camera, bloom = 0.55 }) {
+export function createLens(THREE, { renderer, scene, camera, bloom = 0.62 }) {
   const gl = renderer.getContext();
   if (typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return null;
   if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) return null;
