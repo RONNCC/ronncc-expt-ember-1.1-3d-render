@@ -3,6 +3,7 @@
 //   hoodie  loses its rucksack and white trainers: a windcheater       pupil   carries a brown leather satchel instead of a nylon rucksack
 //   elder   no steel zip down the padded waistcoat                     child   new: a pupil without a bag, cardigan and skirt in a colour of choice
 import * as THREE from 'three';
+import { closeNape } from '../actors/nape.js';
 
 const kindAt = (uv, i) => Math.round(uv[2 * i] * 15.94);
 // Rucksack, its straps and zips, by surface kind, colour and place (colours are linear). H: height of the figure.
@@ -51,5 +52,6 @@ export function periodClothes(pack) {
     const e = pack.geo[`elder_${lod}`], ec = e.userData.base, eu = e.attributes.uv.array;
     each(e, 0, (i, k, tint, r, g, b, y, z) => { if (k === 9 && z > 0 && r < 0.2) { ec.fill(0.6, 3 * i, 3 * i + 3); eu[2 * i + 1] = 1; eu[2 * i] = 10 / 15.94; } });
   }
+  for (const [n, g] of Object.entries(pack.geo)) { const look = n.replace(/_(near|far)$/, ''); pack.geo[n] = closeNape(THREE, g, { ...pack.looks[look], name: look }, pack.index); }
   return pack;
 }

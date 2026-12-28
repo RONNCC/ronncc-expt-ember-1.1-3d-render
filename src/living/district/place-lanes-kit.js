@@ -6,7 +6,8 @@
 // as a `lit` attribute, and the shader adds albedo * lit to the emitted light. PointLights would cost every material in
 // the scene; these cost nothing.
 import { signText } from './crossing.js';
-import { WALKING, glowBlend } from './walking.js';
+import { WALKING, SHADED, glowBlend } from './walking.js';
+import { hang } from '../actors/cloth-wind.js';
 import { wallMaps, wallMaterial, bakeWalls, billsTexture, BILL } from './place-lanes-walls.js';
 
 export const SW = 0.15; // pavement top
@@ -213,6 +214,7 @@ export function makeKit(THREE, seed) {
   const withLit = (m) => {
     m.userData.lit = true;
     m.onBeforeCompile = (s) => {
+      if (SHADED) hang(s); // `sway`: washing, awnings, lanterns in the wind
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit;');
     };
@@ -284,6 +286,11 @@ export function makeKit(THREE, seed) {
     THREE, M, rnd, C, uT, lights, colliders, locals, walkRects, lamps, atlas,
     // run fn in a frame whose origin is (x, y, z) and whose +z points along yaw ry
     frame(x, z, ry, fn, y = SW) { stack.push(base.clone()); base.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); fn(); base.copy(stack.pop()); },
+    hung(y, fn) { // what fn puts up hangs from height y and moves with the wind (actors/cloth-wind.js)
+      if (!SHADED) return fn(); const had = new Map(); for (const [m, b] of buckets) had.set(m, b.p.length / 3); const top = world(0, y, 0).y, r = fn();
+      for (const [m, b] of buckets) { b.s ??= []; for (let i = had.get(m) ?? 0; i < b.p.length / 3; i++) b.s[i] = Math.min(1, Math.max(0, top - b.p[i * 3 + 1])); }
+      return r;
+    },
     box(mat, c, x, y, z, sx, sy, sz, ry, rx, rz) { pose(x, y, z, sx, sy, sz, ry, rx, rz); emit(T.box, mat, c); },
     plane(mat, c, x, y, z, w, h, ry, rx, uv, rz) { pose(x, y, z, w, h, 1, ry, rx, rz); emit(T.plane, mat, c, uv); },
     cyl(mat, c, x, y, z, r, h, rx, rz, kind = 'cyl') { pose(x, y, z, r * 2, h, r * 2, 0, rx, rz); emit(T[kind === 'cyl' && r < 0.08 ? 'pin' : kind], mat, c); },
@@ -383,6 +390,7 @@ export function makeKit(THREE, seed) {
         }
         g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
         g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+        if (b.s) { const w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = b.s[i] ?? 0; if (w.some((v) => v)) g.setAttribute('sway', new THREE.BufferAttribute(w, 1)); }
         if (mat.userData.lit) g.setAttribute('lit', new THREE.BufferAttribute(bake(b, lamps, mat.side === THREE.DoubleSide), 3));
         if (mat.userData.wall) { const { dir, wear } = bakeWalls(b, lamps, stains, bares); g.setAttribute('litDir', new THREE.BufferAttribute(dir, 3)); g.setAttribute('wear', new THREE.BufferAttribute(wear, 3)); }
         g.computeBoundingSphere(); g.computeBoundingBox();
