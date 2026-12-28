@@ -12,4 +12,6 @@ export const onQuayShop = (x, pad = 0) => QUAY_SHOPS.some(([a, b]) => x > a - pa
 export const glowBlend = (THREE) => WALKING
   ? { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, premultipliedAlpha: true }
   : { blending: THREE.AdditiveBlending };
+// From above a lamp is a small light over its pool on the road: cards shrink with the height of the eye, or they would lie on the roofs beside them.
+export const SHRINK = WALKING ? 'mix( 1.0, 0.36, smoothstep( 5.0, 13.0, cameraPosition.y ) )' : '1.0';
 export const GLARE = (r) => (1 - r * r) ** 2 / (1 + (r / 0.17) ** 1.7); // alpha at r 0..1 of the card, in display values

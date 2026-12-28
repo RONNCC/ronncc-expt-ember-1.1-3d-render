@@ -9,7 +9,7 @@
 // distance from the street centre, so far lamps read as dots and near ones as pools.
 
 import { buildOverhead } from './overhead.js';
-import { WALKING } from './walking.js';
+import { WALKING, SHRINK } from './walking.js';
 
 const SW = 0.15;              // sidewalk top, same as crossing.js
 const POLE_H = 5.05;          // globe centre height on a lamp pole (crossing.js)
@@ -96,6 +96,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     if (f < 0.02) continue;
     const s = new THREE.Sprite(haloMat.clone());
     s.material.opacity = haloMat.opacity * f;
+    if (WALKING) { s.material.onBeforeCompile = (h) => { h.vertexShader = h.vertexShader.replace('position.xy - ( center - vec2( 0.5 ) )', `position.xy * ${SHRINK} - ( center - vec2( 0.5 ) )`); }; s.material.customProgramCacheKey = () => 'lamp.halo.walk'; }
     s.position.set(x, POLE_H, z);
     const r = HALO_R * (0.6 + 0.4 * f);
     s.scale.set(r * 2, r * 2, 1);
