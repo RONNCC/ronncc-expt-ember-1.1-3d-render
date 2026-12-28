@@ -23,6 +23,6 @@ for (const t of root.listTextures()) { // big pictures without holes are a tenth
 const { MeshoptSimplifier: simplifier } = await import(pathToFileURL(createRequire(new URL('../../src/living/package.json', import.meta.url)).resolve('meshoptimizer')).href); await simplifier.ready;
 await doc.transform(uninstance(), resample(), dedup(), prune({ keepAttributes: false }), weld());
 for (const n of root.listNodes()) if (n.getName().startsWith('ped_still')) for (const p of n.getMesh().listPrimitives()) simplifyPrimitive(p, { simplifier, ratio: 0.4, error: 0.002 }); // 231 people who stand still: other programs draw them all at once
-await doc.transform(prune({ keepAttributes: true }), draco({ quantizePosition: 15, quantizeNormal: 8, quantizeTexcoord: 13, quantizeColor: 8, quantizationVolume: 'mesh' }));
+await doc.transform(prune({ keepAttributes: true }), draco({ quantizePosition: 16, quantizeNormal: 8, quantizeTexcoord: 13, quantizeColor: 8, quantizationVolume: 'mesh' }));
 await io.write(process.argv[3], doc);
 console.log(process.argv[3], (fs.statSync(process.argv[3]).size / 1e6).toFixed(1), 'MB');
