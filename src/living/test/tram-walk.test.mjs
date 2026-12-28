@@ -27,8 +27,8 @@ test('the dressed tram', async () => {
   await dressTram(THREE, it, pack);
   const after = count(g); console.log('meshes, triangles', before, after);
   assert.ok(after[0] < before[0]); assert.ok(after[1] < 110000);
-  g.userData.film(true); assert.deepEqual(count(g), before); assert.ok(g.getObjectByName('tram.windowRider')); // the film's camera inside gets the film's tram
-  g.userData.film(false); assert.deepEqual(count(g), after);
+  g.userData.filmTram(true); assert.deepEqual(count(g), before); assert.ok(g.getObjectByName('tram.windowRider')); // the film's camera inside gets the film's tram
+  g.userData.filmTram(false); assert.deepEqual(count(g), after);
   const people = g.getObjectByName('tram.people.solid'), box = people.geometry.computeBoundingBox() ?? people.geometry.boundingBox;
   for (const v of people.geometry.attributes.position.array) assert.ok(Number.isFinite(v));
   console.log(box);

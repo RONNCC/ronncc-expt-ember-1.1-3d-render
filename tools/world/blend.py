@@ -88,7 +88,13 @@ def one_crowd(scene):
         p = look.principled(ob.material_slots[0].material)
         if p is None or p.inputs["Alpha"].is_linked or p.inputs["Alpha"].default_value < 1 or p.inputs["Emission Strength"].default_value > 0 and max(p.inputs["Emission Color"].default_value[:3]) > 0:
             continue
-        obs.append((ob, np.array(p.inputs["Base Color"].default_value[:3]) if not p.inputs["Base Color"].is_linked else np.ones(3), p.inputs["Roughness"].default_value))
+        base = p.inputs["Base Color"]
+        if base.is_linked:  # vertex colour times the material's own
+            mix = base.links[0].from_node
+            base = next((i for i in mix.inputs if i.enabled and i.type == "RGBA" and not i.is_linked), None) if mix.type == "MIX" else None
+            if base is None:
+                continue
+        obs.append((ob, np.array(base.default_value[:3])))
     if not obs:
         return 0
     mat = bpy.data.materials.new("locals")
@@ -101,7 +107,7 @@ def one_crowd(scene):
     p.inputs["Roughness"].default_value = 0.8
     bpy.context.view_layer.update()
     known, V, L, T, C, NN, at = {}, [], [], [], [], [], 0
-    for ob, rgb, _ in obs:
+    for ob, rgb in obs:
         me = ob.data
         if me.name not in known:
             n = len(me.loops)
@@ -139,7 +145,7 @@ def one_crowd(scene):
     me.materials.append(mat)
     group = next(o for o in scene.objects if o.name.split(".")[0] == "locals")
     scene.collection.objects.link(bpy.data.objects.new("people.at.work", me))
-    bpy.data.batch_remove([o for o, _, _ in obs])
+    bpy.data.batch_remove([o for o, _ in obs])
     bpy.data.batch_remove([o for o in group.children_recursive if o.type == "EMPTY" and not any(k.type == "MESH" for k in o.children_recursive)])
     bpy.ops.outliner.orphans_purge(do_recursive=True)
     return len(obs)

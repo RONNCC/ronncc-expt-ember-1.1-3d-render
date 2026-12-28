@@ -190,12 +190,12 @@ function merge(THREE, list) {
 export async function dressTram(THREE, it, pack = null) {
   pack ??= await loadPeople();
   const K = createKit(THREE, { name: 'tram', atlasSize: 1024 }), add = new THREE.Group(); add.name = 'tram.saloon';
-  // The film rides beside its own passenger, in the plain tram: kept aside, and put on for its camera (g.userData.film(true)).
+  // The film rides beside its own passenger, in the plain tram: kept aside, and put on for its camera (g.userData.filmTram(true)).
   const plain = new THREE.Group(); plain.name = 'tram.film'; plain.visible = false; plain.add(...it.g.children.filter((o) => !o.isLight).map((o) => o.clone()));
   body(K); strip(THREE, it, K); K.region('people'); riders(K, pack);
   const { tris } = K.finish(add, { exposure: 1.3 });
   add.getObjectByName('tram.wet')?.removeFromParent(); // lamp streaks are drawn for lamps that stand still
   it.g.add(add, plain); it.stats = { tris };
   const ours = it.g.children.filter((o) => !o.isLight && o !== plain && o.visible); // a light switched off would have every shader built again
-  it.g.userData.film = (on) => { plain.visible = on; for (const o of ours) o.visible = !on; };
+  it.g.userData.filmTram = (on) => { plain.visible = on; for (const o of ours) o.visible = !on; };
 }
