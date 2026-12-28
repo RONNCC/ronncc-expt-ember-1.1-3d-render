@@ -4,7 +4,7 @@
 const G = 9.81;
 // [length m, height of the crest over still water m, degrees north of east it runs to, phase]
 export const WAVES = [[25, 0.080, 38, 0.4], [17, 0.070, 64, 2.1], [11.3, 0.050, 21, 4.4], [7.6, 0.042, 79, 1.2], [5.1, 0.034, 47, 5.3], [3.4, 0.026, 8, 3.0], [2.3, 0.018, 71, 0.9], [1.5, 0.012, 33, 2.6]]
-  .map(([len, amp, deg, ph]) => { const k = 2 * Math.PI / len, a = deg * Math.PI / 180; return { len, amp, ph, k, dx: Math.cos(a), dz: -Math.sin(a), w: Math.sqrt(G * k) }; });
+  .map(([len, amp, deg, ph]) => { const k = 2 * Math.PI / len, a = deg * Math.PI / 180; return { len, amp, ph, k, dx: Math.cos(a), dz: -Math.sin(a), w: 1.35 * Math.sqrt(G * k) }; });
 export const SEA_MAX = WAVES.reduce((s, w) => s + w.amp, 0);
 export const CALM = { wall: -34, near: [-39, -31, -129, -34], far: [20, 28, -438, -330], least: 0.38, from: 2, to: 62 };
 export const CELL = { x0: -58, x1: 98, z: -34, size: 0.5, grow: 0.031 }; // the mesh: metres between its points, and how that grows with the way from the quay

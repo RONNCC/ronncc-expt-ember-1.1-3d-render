@@ -61,12 +61,11 @@ export function cityNight(THREE, group, { faces, supertall, braced, seed, shoreZ
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ name: 'city.names.walk', map: tx, color: new THREE.Color(1.7, 1.7, 1.7), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.name = 'city.names.walk'; m.matrixAutoUpdate = false; m.userData.moving = true; m.renderOrder = 2; group.add(m);
   }
 
-  // ---------- towers: red lamps that flash; the wheel: bulbs round the rim and along the spokes ----------
+  // ---------- towers: red lamps that flash; the wheel: a red ring of tubes ----------
   const RED = [1.0, 0.10, 0.05]; point(supertall[0], supertall[1] + 9, supertall[2], 9, RED, 2.4, 1.9); point(braced[0] + 3, braced[1] + 15, braced[2] - 8, 8, RED, 2.2, 2.6);
   for (const [px, y, z, s] of [[-250, 78, -520, 3.1], [180, 74, -520, 2.3], [330, 80, -548, 2.8], [-60, 66, -500, 2.2]]) point(px, y, z, 6, RED, 1.4, s);
-  const [wx, wy, wz] = wheel.at; for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * Math.PI; point(wx + Math.cos(a) * wheel.r, wy + Math.sin(a) * wheel.r, wz + 0.8, 2.3, i % 3 ? [1.0, 0.34, 0.16] : [1.0, 0.84, 0.55], 1.5, -1); }
-  for (let i = 0; i < 16; i++) for (const u of [0.3, 0.6]) { const a = i / 16 * 2 * Math.PI; point(wx + Math.cos(a) * wheel.r * u, wy + Math.sin(a) * wheel.r * u, wz + 0.8, 1.6, [1.0, 0.72, 0.36], 0.8, -1); }
-  point(wx, wy, wz + 1.2, 7, [1.0, 0.8, 0.5], 1.2); note(low, wx, 24, [1.0, 0.36, 0.18], 0.35);
+  const [wx, wy, wz] = wheel.at; for (let i = 0; i < 132; i++) { const a = i / 132 * 2 * Math.PI; point(wx + Math.cos(a) * wheel.r, wy + Math.sin(a) * wheel.r, wz + 0.8, 2.6, [1.0, 0.16, 0.09], 1.0, -1); } // one red ring
+  point(wx, wy, wz + 1.2, 5, [1.0, 0.3, 0.16], 0.7); note(low, wx, 24, [1.0, 0.36, 0.18], 0.35);
   for (const [t, w, c] of [[supertall, 40, [0.7, 0.88, 1]], [braced, 34, [0.65, 0.85, 1]]]) note(high, t[0], w, c, 0.75);
 
   const own = (o, name) => { o.name = name; o.matrixAutoUpdate = false; o.userData.moving = true; group.add(o); return o; }; // moving: walk-merge.js leaves it in one piece

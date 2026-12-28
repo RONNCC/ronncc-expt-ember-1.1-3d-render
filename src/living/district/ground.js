@@ -184,7 +184,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const M = {
     asphalt: std('asphalt', 0x4a545e, { roughness: 0.6 }),
     patch: std('asphalt.patch', 0x3a4249, { roughness: 0.6, ...flat }),
-    tar: std('asphalt.tar', 0x14171a, { roughness: 0.22, ...flat, polygonOffsetFactor: -5 }),
+    tar: std('asphalt.tar', WALKING ? 0x23282c : 0x14171a, { roughness: WALKING ? 0.4 : 0.22, ...flat, polygonOffsetFactor: -5 }),
     gutter: std('gutter', 0x6a6e6c, { roughness: 0.6, ...flat }),
     sidewalk: std('sidewalk', 0x8d908b), plaza: std('plaza', 0x978d7e),
     tactile: std('tactile', 0xb08a34, { roughness: 0.6 }),
@@ -266,7 +266,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const inDrop = (x, z, pad = 0.6) => drops.some(([x0, x1, z0, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - 1 && z < z1 + 1);
   // a hand-poured ribbon of tar through points: width wobbles, ends taper
   function ribbon(m, pts, w, taper = true) {
-    let prev = null;
+    let prev = null; if (WALKING) w *= 0.5; // at one's feet a finger wide
     pts.forEach(([x, z], i) => {
       const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, end = i === 0 || i === pts.length - 1;
       const h = w * (end ? (taper ? 0.15 : 0.5) : 0.35 + r() * 0.35), nx = -(bz - az) / l, nz = (bx - ax) / l;

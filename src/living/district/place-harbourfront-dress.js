@@ -18,7 +18,7 @@ export function dressQuay({ sacks, lampPost, B, M, rnd, C, SW, box, post, pane, 
   for (const x of [-10, 6, 22, 38, 54, 70]) slab(M.setts, 0x767d7e, x - 0.24, x + 0.24, -33.2, -20.4, G);
   slab(M.setts, 0x767d7e, -40, 80, -22.95, -22.6, G - 0.001);
   const iron = (fn) => (...a) => B.coated(COAT.plaster, () => fn(...a)); // rough: a smooth dark plate mirrored one neon sign and nothing else
-  iron(() => { const z = -31.0, G = SW + 0.028; for (let x = -20; x < 80; x += 4) { flat(M.matte, 0x3a4143, x + 2, z, 3.96, 0.2, G + 0.001); for (let k = 0; k < 16; k++) flat(M.matte, 0x040606, x + 0.25 + k * 0.242, z, 0.07, 0.14, G + 0.004); } })();
+  iron(() => { const z = -31.0, G = SW + 0.028; for (let x = -20; x < 80; x += 4) { flat(M.matte, 0x3a4143, x + 2, z, 3.96, 0.2, G + 0.001); for (let k = 0; k < 16; k++) flat(M.matte, 0x1b2022, x + 0.25 + k * 0.242, z, 0.06, 0.14, G + 0.004); } })();
   const cover = iron((x, z, r = 0.36) => { const G = SW + 0.03; B.add('disc', M.matte, 0x101415, x, G + 0.001, z, r * 2.16, r * 2.16, 1, 0, -Math.PI / 2); B.add('disc', M.matte, 0x353b3c, x, G + 0.004, z, r * 2, r * 2, 1, 0, -Math.PI / 2);
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j < 7) flat(M.matte, 0x2b3132, x + i * r * 0.36, z + j * r * 0.36, r * 0.2, r * 0.2, G + 0.007, (i + j) % 2 ? 0.78 : 0); for (const s of [-1, 1]) flat(M.matte, 0x030404, x + s * r * 0.8, z, 0.05, 0.03, G + 0.008); });
   for (const [x, z] of [[33.4, -27.6], [16.2, -27.1], [-4.8, -27.6], [-19.6, -26.8], [44.4, -25.2], [60.2, -24.6], [73.6, -26.0]]) cover(x, z);
