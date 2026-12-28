@@ -39,7 +39,7 @@ A launchd agent `com.rghose.ember3d-checkpoint` runs `~/.ember3d/run.sh` at load
 (`StartInterval 2700`; launchd catches up after sleep). Each run keeps a clone at `~/.ember3d/repo`
 (`git pull --ff-only main`), skips quietly if Docker or the volume is missing, and runs
 `checkpoint.sh --tag checkpoint-$(date +%F) --publish --changed-only`. The first run of a day on which something changed makes a
-new tag and uploads the full set (about 1 GB); later runs upload only changed dirs. A lockdir stops
+new tag and uploads the full set (about 1.6 GB); later runs upload only changed dirs. A lockdir stops
 overlapping runs.
 
 ```sh
@@ -55,9 +55,10 @@ tail -f ~/.ember3d/checkpoint.log                    # run log (rotated to check
 next run through the pull; `run.sh` or plist changes need `install.sh` again. The Mac must be awake and
 logged in, with Docker (OrbStack) running; otherwise a run is skipped and the next one catches up.
 
-Retention: every day on which something changed adds a `checkpoint-YYYY-MM-DD` prerelease of about 1 GB and none is deleted
-automatically. Prune by hand now and then, for example tags older than 7 days:
-`gh release delete checkpoint-2026-12-01 --cleanup-tag --yes`.
+Retention: at most two `checkpoint-YYYY-MM-DD` prereleases, about 1.6 GB each. Every run ends with
+`prune-checkpoints.sh`, which keeps the newest complete one, whatever its age, and the oldest complete one
+from the last 3 days, and deletes the rest. It checks the newest against its manifest first and deletes
+nothing when that fails. To see what it would do: `sandbox/prune-checkpoints.sh --dry-run`.
 
 ## Restore one
 

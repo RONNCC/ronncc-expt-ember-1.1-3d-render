@@ -9,6 +9,7 @@
 # or are new. Unchanged assets stay on the release; the manifest and SHA256SUMS are rebuilt for the full set.
 # Nothing changed: prints "nothing changed" and uploads nothing. On a tag with no release yet it compares with the newest
 # checkpoint instead, so an idle day makes no copy. Needs --publish to compare with a release.
+# --publish also runs prune-checkpoints.sh at the end, which keeps at most two checkpoints on GitHub.
 # Usage: sandbox/checkpoint.sh [--tag checkpoint-YYYY-MM-DD] [--publish] [--changed-only] [--out DIR]
 # Restore: sandbox/restore-checkpoint.sh <tag>. Docs: sandbox/CHECKPOINTS.md
 set -euo pipefail
@@ -32,6 +33,8 @@ done
 OUT=${OUT:-${TMPDIR:-/tmp}/ember3d-checkpoint/$TAG}
 REPO_SHA=$(git -C "$(dirname "$0")" rev-parse HEAD)
 CREATED=$(date -u +%FT%TZ)
+HERE=$(cd "$(dirname "$0")" && pwd)
+prune() { [ "$PUBLISH" = 0 ] || "$HERE/prune-checkpoints.sh" || echo "prune failed: old checkpoints are left for the next run" >&2; }
 
 docker volume inspect "$VOLUME" >/dev/null
 rm -rf "$OUT" && mkdir -p "$OUT"
@@ -65,6 +68,7 @@ EOF2
     if [ -z "$ONLY" ] && [ "$removed" = 0 ]; then
       echo "nothing changed since release $TAG ($(echo "$FPS" | wc -l | tr -d ' ') dirs)"
       rm -rf "$OUT"
+      prune
       exit 0
     fi
     echo "changed dirs: ${ONLY:-none} (removed from volume: $removed)"
@@ -80,6 +84,7 @@ EOF2
       if [ -n "$held" ] && [ "$held" = "$now" ]; then
         echo "nothing changed since release $last: no new checkpoint"
         rm -rf "$OUT"
+        prune
         exit 0
       fi
     fi
@@ -189,3 +194,4 @@ else
     --prerelease --title "$TAG: ember3d-restore volume checkpoint" --notes "$notes"
 fi
 gh release view "$TAG" --json assets -q '.assets[] | "\(.name)\t\(.size)"'
+prune
