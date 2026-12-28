@@ -18,7 +18,7 @@ export const STRAND = 6; // numbers per thread of film: psi, x, half length, hal
 export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: glassLamps()
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[0.02, 1], [Math.PI + 0.05, 1], [Math.PI - 0.13, 0.7], [Math.PI + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [Math.PI + 0.95, 0.35], [-0.9, 0.25]];
-const VEIL = [0.18, 0.31, 0.38], DIM = 0.45, HALO = 0.03, BURN = 0.5; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+const VEIL = [0.15, 0.2, 0.24], DIM = 0.45, HALO = 0.014, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
 
@@ -38,7 +38,7 @@ export const runLean = (lean) => -0.45 * lean;
 const sims = new Map();
 export function glassDrops(seed, w, h, lean, density) {
   const key = [w, h, Math.abs(lean), density].map((v) => v.toFixed(4)).join();
-  if (!sims.has(key)) sims.set(key, simulateGlass(29, w, h, lean, density, density > 400 ? 0.7e-3 : SIM.least));
+  if (!sims.has(key)) sims.set(key, simulateGlass(29, w, h, lean, density, density > 200));
   const { tile, copies, loop, fade, seg } = sims.get(key);
   return { tile, copies, loop, fade, seg, off: r4(rng(seed ^ 0x2f1d)() * tile), mirror: lean > 0 ? -1 : 1, hang: r4(HANG) };
 }
@@ -63,9 +63,9 @@ export function fanAt(lean, x, y) {
 // Threads of thicker film, in bundles on the patches.
 export function strandSpec(seed, bands, lean) {
   const r = rng(seed ^ 0x7e11), out = [];
-  for (let i = 0; i < bands.length; i += BAND) for (let n = 3 + Math.floor(5 * r()); n > 0; n--) {
+  for (let i = 0; i < bands.length; i += BAND) for (let n = 6 + Math.floor(8 * r()); n > 0; n--) {
     const off = (r() + r() - 1) * 1.7 * bands[i + 3];
-    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.35 + 0.7 * r()), 0.005 + 0.013 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2), 0.02 * (r() - 0.5)].map(r4));
+    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.1 + 0.5 * r() ** 2), ...(r() < 0.35 ? [0.0012 + 0.001 * r(), bands[i + 4]] : [0.004 + 0.012 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2)]), 0.02 * (r() - 0.5)].map(r4));
   }
   return out;
 }
@@ -156,6 +156,7 @@ void main() {
       }
       s *= 1.6;
     }
+    glare = mix(glare, vec3(dot(glare, vec3(1.0 / 3.0))), 0.4);
     col += fan * glare / (1.0 + max(glare.r, max(glare.g, glare.b)) / ${BURN.toFixed(1)});
   }
   gl_FragColor = vec4(enc(col), 1.0);
@@ -181,7 +182,7 @@ void main() { float t = vQ.x * 0.5 + 0.5; gl_FragColor = vec4(enc(vL * (1.0 - t)
 
 const BEAD_VS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang, vCatch; uniform float uT, uWet, uLean, uHang; uniform vec2 uRes, uSize; uniform vec3 uLoop; uniform vec4 uStrip; attribute vec4 a, b; attribute vec3 c; ${PLACE}
 void main() {
-  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vTail = vR = vFade = vHang = 0.0; vCatch = 0.45 + 2.2 * c.z * c.z * c.z;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vTail = vR = vFade = vHang = 0.0; vCatch = 0.6 + 1.2 * c.z * c.z;
   float now = mod(uT, uLoop.x), late = now + uLoop.x, k = min(1.0, now / uLoop.y); // dropsAt
   bool early = now >= a.x && now < a.x + a.y, again = k < 1.0 && late >= a.x && late < a.x + a.y;
   if (!early && !again) return;
@@ -198,7 +199,7 @@ void main() {
 }`;
 const BEAD_FS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang, vCatch; ${COMMON}
 void main() {
-  float up = clamp(vQ.y / max(vTail, 0.001), 0.0, 1.0), rho = length(vQ), w = (0.3 + 0.6 * exp(-max(vQ.y, 0.0))) * (1.0 - 0.4 * up); // the drop is drawn out into its run
+  float up = clamp(vQ.y / max(vTail, 0.001), 0.0, 1.0), rho = length(vQ), w = (0.35 + 0.65 * exp(-max(vQ.y, 0.0))) * (1.0 - 0.5 * up); // the drop is drawn out into its run
   bool run = vQ.y > 0.0 && vTail > 1.0 && vQ.y < vTail && abs(vQ.x) < w;
   if (rho > 1.0 && !run) discard;
   vec2 tilt = rho < 1.0 ? vQ * (${TILT[0]} - ${TILT[1]} * vHang * vQ.y) : vec2(vQ.x / w * ${TILT[3]}, 0.0); // capTilt
@@ -211,7 +212,7 @@ void main() {
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
   vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 1.7 * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
-  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 1.0 : 1.0 - 0.6 * up));
+  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 0.75 - 0.65 * smoothstep(0.7, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
 }`.replace('GAIN', '1.0');
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and
@@ -263,7 +264,7 @@ function grab(THREE, renderer, u) {
 
 // Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls
 // towards +x, which is right when the vehicle drives towards +x).
-export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 1900 }) { // the upper deck's panes, which the film looks through, are covered in fine drops
+export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 620 }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';
   const drops = glassDrops(seed, w, h, lean, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
   g.userData.wetGlass = { w, h, lean, drops, bands, strands };
