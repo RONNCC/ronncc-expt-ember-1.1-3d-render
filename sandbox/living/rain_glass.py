@@ -31,7 +31,7 @@ CARRY = 2.2  # index of the stand-in surface that sends a ray where the water do
 BIG = 3.0  # radius in pixels from which Cycles has samples enough to find the signs in a drop
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.6  # share of the light that thick film throws into its fan
-SMOOTH, THREAD = 0.6, 0.42  # of that, by the patches as a whole and by their threads
+SMOOTH, THREAD = 0.66, 0.34  # of that, by the patches as a whole and by their threads
 VEIL = (0.18, 0.31, 0.38)  # share of the light on the pane that the condensation passes on; old window glass is green
 GAIN = 0.6  # of the light through a drop
 HIDE = 0.45  # share of the view that the thickest condensation hides
@@ -40,9 +40,9 @@ SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
 SOFT = 0.0009  # radians: how far the wet film and the mist on it spread the view
-HALO = (0.08, 0.03)  # share of a sign's light that the mist spreads round it, and how far (radians)
+HALO = (0.055, 0.03)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.5  # the brightest that a smear can get: more light makes it wider, not white
-SPREAD, NARROW = 0.55, 0.013  # radians: how far off the pane a light still counts, half width of the fan near it
+SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
 RAYCASTS = 60  # and how many looks at whether they can be seen
 REACH = 90.0  # m
@@ -73,12 +73,12 @@ def drops_at(d, t):
 
 
 def psi_at(lean, x, y):
-    return y - math.tan(lean) * x - 0.04 * np.sin(1.7 * x + 5 * y) - 0.012 * np.sin(4.3 * x - 3 * y + 1)
+    return y - math.tan(lean) * x - 0.015 * np.sin(1.7 * x + 5 * y) - 0.006 * np.sin(4.3 * x - 3 * y + 1)
 
 
 def fan_at(lean, x, y):
     a, b = np.cos(1.7 * x + 5 * y), np.cos(4.3 * x - 3 * y + 1)
-    return np.arctan2(math.tan(lean) + 0.068 * a + 0.0516 * b, 1 - 0.2 * a + 0.036 * b)
+    return np.arctan2(math.tan(lean) + 0.0255 * a + 0.0258 * b, 1 - 0.075 * a + 0.018 * b)
 
 
 def veil_at(h, x, y):
@@ -302,7 +302,7 @@ def film_material(strands):
         n.inputs["Scale"].default_value = 1.0
         n.inputs["Detail"].default_value = 1.0
         N.nt.links.new(mp, n.inputs["Vector"])
-        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.0018))
+        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.0007))
     dust = N.nt.nodes.new("ShaderNodeTexWhiteNoise")  # another number for every ray
     dust.noise_dimensions = "2D"
     N.nt.links.new(uv, dust.inputs["Vector"])
@@ -645,7 +645,7 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
 
 def fade(a):
     """How the fan dies out with the angle from its light: most of it close by, a faint rest far out"""
-    return 0.55 * np.exp(-a / 0.07) + 0.26 * np.exp(-a / 0.32)
+    return 0.42 * np.exp(-a / 0.08) + 0.32 * np.exp(-a / 0.36)
 
 
 def glare(P, fan, eye, S, col):
@@ -657,7 +657,7 @@ def glare(P, fan, eye, S, col):
     for k in range(0, len(S), 64):
         dx, dy = (S[None, k:k + 64, 0] - P[:, :1]) / eye, (S[None, k:k + 64, 1] - P[:, 1:]) / eye
         a, b = np.abs(dx * ca + dy * sa), dy * ca - dx * sa
-        w = NARROW + 0.04 * a
+        w = NARROW + 0.05 * a
         out += (np.exp(-(b / w) ** 2) / (w * 1.77) * fade(a) * 5.0) @ col[k:k + 64]
     return SCATTER * HEADROOM * out
 
