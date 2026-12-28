@@ -1,28 +1,27 @@
-// Standing water on the road: thin sheets between the grains of the asphalt, at fixed places in the world, that mirror
-// the lamps and signs above and beside the street. Everywhere else the wet road is dark and matt.
-// Between the pools one thin film lies over asphalt and paint alike, glossy in places and dull in others.
-// The mirror image is worked out, not sampled: each source is a disc drawn out into a level bar, ripples are a slope of the
-// surface, and ripples finer than a pixel only widen the image (Gaussian slopes). sandbox/living/wet_ground.py is the same
-// thing in Blender: keep equal.
+// The wet road and what it mirrors. Its surface comes out of a simulation (wet-sim.js): a tile of asphalt and one of paint, with
+// the water that rain left on them and the waves of falling drops, as slopes and as the variance of the slopes that are finer
+// than a pixel. Two turned scales of the tile take turns, so that no repeat shows. Deep water stands at fixed low places.
+// The mirror image is worked out here, not sampled: each source is a disc drawn out into a level bar, the slopes tilt it and
+// the variance widens it. sandbox/living/wet_ground.py is the same thing in Blender: keep equal.
 import { bytes } from './rain-glass.js';
 import { hashCell } from './rain-splash.js';
+import { SIM, tile, waves, half } from './wet-sim.js';
 import { lampSites } from '../district/streetlights.js';
 import { OVERHEAD } from '../district/overhead.js';
 import { WALKING } from '../district/walking.js';
 import { lampSites as quayLamps } from '../district/harbour.js';
-import { LIVE, LIVE_U, texSize } from '../quality.js';
+import { LIVE, LIVE_U } from '../quality.js';
 
 export const WET = {
   tile: 16, px: 1024,                                            // m, texels: the map of low places
   octaves: [[8, 1], [16, 0.75], [32, 0.5], [64, 0.3], [128, 0.18], [256, 0.14], [512, 0.3]], // lattice cells per tile, weight
   level: 0.505, edge: 0.018, paint: 0.02,                        // water stands where the map is above level; paint lies higher
-  rippleTile: 0.4, ripplePx: 256, waves: 28, slope: [0.09, 0.02], // m, texels, waves, rms slope of the short and the long waves
-  fine: [0.014, 0.002],                                          // variance of what is finer still: where the film is dull, glossy
-  gloss: [0.45, 0.56, 2.3], film: 0.6,                           // threshold from, to; m: size of the tile of glossy places; share of the image the film shows
-  drift: [0.11, 0.17],                                           // m/s
+  patch: [0.44, 0.56, 3.1],                                      // where the second scale of the tile takes over: map from, to, m: size of the map there
+  drain: [0.38, 0.66, 2.3], bare: 0.4,                          // high places have shed their film: map from, to, m; share of the image that is left there
+  still: 0.12, fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
   discs: WALKING ? 12 : 8,
 };
-export const LAYER2 = [0.8, 0.6, 0.2]; // cos, sin, scale of the second ripple layer: waves of 0.3 to 1 m that chop the far images
+export const LAYER2 = [0.8, 0.6, 0.83]; // cos, sin, scale of the second layer of the tile
 
 // Height of the ground in the tile, 0..1 with mean 0.5.
 export function lowPlaces(size = WET.px) {
@@ -45,22 +44,6 @@ export function lowPlaces(size = WET.px) {
   for (let i = 0; i < h.length; i++) h[i] /= sum;
   return h;
 }
-// Slopes of a tile of small ripples from all sides (x, z per texel), rms length 1.
-export function rippleSlopes(size = WET.ripplePx) {
-  const s = new Float32Array(size * size * 2), rnd = (i, k) => hashCell(i, k, 60, 0) / 4294967296;
-  let e = 0;
-  for (let i = 0; i < WET.waves; i++) {
-    const a = rnd(i, 0) * 2 * Math.PI, l = 5 + 17 * rnd(i, 1) ** 1.5, kx = Math.round(l * Math.cos(a)), kz = Math.round(l * Math.sin(a)), f = rnd(i, 2), k = Math.hypot(kx, kz) || 1, w = k ** -0.3;
-    e += w * w / 2;
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const c = w * Math.cos(2 * Math.PI * ((kx * (x + 0.5) + kz * (y + 0.5)) / size + f));
-      s[(y * size + x) * 2] += c * kx / k; s[(y * size + x) * 2 + 1] += c * kz / k;
-    }
-  }
-  const r = 1 / Math.sqrt(e);
-  return s.map((v) => v * r);
-}
-
 // Everything the road can mirror: the lamps, what hangs over the crossing, the lit signs near the ground and the open shops.
 // t: half the length of a bar along the ground (x, z).
 export function mirrorDiscs(emitters, root) {
@@ -90,24 +73,27 @@ export function pickDiscs(list, p, f, n = WET.discs) {
   return s.slice(0, n).filter(([v]) => v > 0).map(([v, d]) => ({ ...d, k: Math.min(1, 3 * (1 - last / v)) }));
 }
 
+const WAVE_RANGE = 0.5; // slopes of the waves as bytes: -0.25..0.25
 // Shared by the road and by the rings of rain-splash.js.
 export const WET_GLSL = `
-uniform sampler2D uLow, uRipple; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform vec2 uBar[${WET.discs}]; uniform float uTime, uWetness, uPix;${WALKING ? ' uniform float uDiscs, uFilm, uRipples;' : ''}
-float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.0 - uWetness); return smoothstep(l - ${WET.edge}, l + ${WET.edge}, texture2D(uLow, p / ${WET.tile.toFixed(1)}).r); }
-// where the film is smooth (1) and where the stones break it (0): places a few decimetres across
-float gloss(vec2 p) { return smoothstep(${WET.gloss[0]}, ${WET.gloss[1]}, texture2D(uLow, p.yx / ${WET.gloss[2]} + 0.31).r); }
-float blurred(vec3 toEye) { float f = dot(toEye, toEye) * uPix / max(toEye.y, 0.05 * length(toEye)) / 0.022; return f * f; } // a pixel on the road against the short waves
-vec2 rippleAt(vec2 p) {${WALKING ? ' if (uRipples < 0.5) return vec2(0.0);' : ''}
-  float f = blurred(cameraPosition - vec3(p.x, 0.0, p.y));
-  vec2 a = texture2D(uRipple, (p - uTime * vec2(${WET.drift})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
-  vec2 q = vec2(${LAYER2[0]} * p.x + ${LAYER2[1]} * p.y, ${LAYER2[0]} * p.y - ${LAYER2[1]} * p.x);
-  vec2 b = texture2D(uRipple, (q * ${LAYER2[2]} - uTime * vec2(${WET.drift[1]}, ${WET.drift[0]})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
-  return ${WET.slope[0]} / (1.0 + f) * a + ${WET.slope[1]} / (1.0 + f * ${(LAYER2[2] ** 2).toFixed(4)}) * vec2(${LAYER2[0]} * b.x - ${LAYER2[1]} * b.y, ${LAYER2[1]} * b.x + ${LAYER2[0]} * b.y);
+uniform sampler2D uSim, uWaves; uniform vec4 uDisc[${WET.discs}]; uniform vec3 uFace[${WET.discs}], uGlow[${WET.discs}]; uniform vec2 uBar[${WET.discs}]; uniform float uWetness;${WALKING ? ' uniform float uDiscs, uFilm, uRipples;' : ''} float wetVar = 0.0, wetFilm = 1.0;
+float lowAt(vec2 p) { return texture2D(uSim, p).a; }
+float standing(vec2 p, float raise) { float l = ${WET.level} + raise + 0.3 * (1.0 - uWetness); return smoothstep(l - ${WET.edge}, l + ${WET.edge}, lowAt(p / ${WET.tile.toFixed(1)})); }
+// slope of the surface (n.xz / n.y); wetVar: variance of what is finer than the pixel (LEAN: mean square less square of the mean); wetFilm: how far a film covers the stones
+vec2 wetSurface(vec2 p, float water) {${WALKING ? ' if (uRipples < 0.5) { wetVar = 0.012; wetFilm = 0.4 + 0.6 * water; return vec2(0.0); }' : ''}
+  float w = clamp((lowAt(p.yx / ${WET.patch[2]} + 0.31) - ${WET.patch[0]}) / ${(WET.patch[1] - WET.patch[0]).toFixed(3)}, 0.0, 1.0), still = 1.0 - ${(1 - WET.still).toFixed(3)} * water;
+  mat2 turn = mat2(${LAYER2[0]}, ${LAYER2[1]}, ${-LAYER2[1]}, ${LAYER2[0]});
+  vec2 a = p / ${SIM.tile}, b = (vec2(${LAYER2[0]} * p.x + ${LAYER2[1]} * p.y, ${LAYER2[0]} * p.y - ${LAYER2[1]} * p.x) * ${LAYER2[2]} + vec2(0.37, 0.0)) / ${SIM.tile};
+  vec3 s = texture2D(uSim, a).rgb, t = texture2D(uSim, b).rgb; t.xy = turn * t.xy; s = mix(s, t, w);
+  vec2 r = mix(texture2D(uWaves, a).rg, turn * texture2D(uWaves, b).rg, w) * ${WAVE_RANGE.toFixed(1)} - ${WAVE_RANGE.toFixed(1)} * 0.50196;
+  wetVar = max(s.z - dot(s.xy, s.xy), 0.0) * still + ${WET.fine};
+  wetFilm = mix(${WET.bare}, 1.0, max(water, smoothstep(${WET.drain[0]}, ${WET.drain[1]}, lowAt(p.yx / ${WET.drain[2]} + 0.31) + 0.02 - s.z))); // where stones stand bare first
+  return s.xy * still + r;
 }
-// mirrored light at w seen along v (to the eye), surface tilted by s (= n.xz / n.y); extra: further tilt that is never blurred
+vec2 rippleAt(vec2 p) { return wetSurface(p, 1.0); } // for the rings of rain-splash.js, which are drawn on standing water
+// mirrored light at w seen along v (to the eye), surface tilted by s; extra: further tilt
 vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
-  float f = blurred(cameraPosition - w), a = 1.0 / (1.0 + f), b = 1.0 / (1.0 + f * ${(LAYER2[2] ** 2).toFixed(4)}), g = gloss(w.xz);
-  float s2 = mix(${WET.fine[0]}, ${WET.fine[1]}, g) + ${(WET.slope[0] ** 2).toFixed(6)} * (1.0 - a * a) + ${(WET.slope[1] ** 2).toFixed(6)} * (1.0 - b * b); vec3 c = vec3(0.0);
+  float s2 = wetVar; vec3 c = vec3(0.0);
   s += extra;
   for (int i = 0; i < ${WET.discs}; i++) {${WALKING ? ' if (float(i) >= uDiscs) break;' : ''}
     vec3 l = uDisc[i].xyz - w; float d2 = dot(l, l), d = sqrt(d2); l /= d;
@@ -116,22 +102,35 @@ vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
     float F = 0.02 + 0.98 * pow(1.0 - dot(v, h) / length(h), 5.0);
     c += uGlow[i] * (max(0.0, -dot(uFace[i], l)) / d2 * F * exp(-dot(q, q) / k) / ((${(4 * Math.PI).toFixed(4)} * k + ${(8 * Math.sqrt(Math.PI)).toFixed(4)} * sqrt(k * t2)) * ch * ch * ch * ch * max(v.y, 0.05)));
   }
-  return (0.25 + 0.75 * g) * min(c, vec3(4.0));
+  return wetFilm * min(c, vec3(4.0));
 }`;
 
-const RAISE = { ...(WALKING ? { flags: 0.05, setts: 0.02 } : {}), asphalt: 0, zebra: WET.paint, sidewalk: 0.05, plaza: 0.05, 'asphalt.patch': 0, gutter: 0, paint: WET.paint, paintYellow: WET.paint };
+const RAISE = { asphalt: 0, zebra: WET.paint, sidewalk: 0.05, plaza: 0.05, 'asphalt.patch': 0, gutter: 0, paint: WET.paint, paintYellow: WET.paint };
+export const waveFrame = (t) => { const n = SIM.loop * SIM.fps; return ((Math.floor(t * SIM.fps + 1e-3) % n) + n) % n; };
+// The two tiles with all their smaller copies, the map of low places in their alpha, and the loop of waves.
+function simulated(THREE) {
+  const n = SIM.px, low = half(lowPlaces(), WET.px, 1), stone = tile(0), paint = tile(1);
+  const sims = [stone, paint].map(({ m }) => {
+    for (let i = 0; i < low.length; i++) m[i * 4 + 3] = low[i];
+    const mipmaps = [];
+    for (let k = n, a = m; ; a = half(a, k), k >>= 1) { mipmaps.push({ data: Uint16Array.from(a, THREE.DataUtils.toHalfFloat), width: k, height: k }); if (k === 1) break; }
+    const t = new THREE.DataTexture(mipmaps[0].data, n, n, THREE.RGBAFormat, THREE.HalfFloatType);
+    t.mipmaps = mipmaps; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+    return t;
+  });
+  return { sims, frames: waves(stone.depth).map((s) => bytes(s, 255 / WAVE_RANGE, 128.5)) };
+}
 export function createWetGround(THREE, emitters, district) {
   const list = mirrorDiscs(emitters, district), N = WET.discs;
-  const tex = (data, size, format) => { const t = new THREE.DataTexture(data, size, size, format); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
   const live = typeof document !== 'undefined'; // tests need no picture
+  const { sims, frames } = live ? simulated(THREE) : { sims: [null, null], frames: null };
   const uniforms = {
-    uLow: { value: live ? tex(bytes(lowPlaces(texSize(WET.px, 512)), 255, 0.5), texSize(WET.px, 512), THREE.RedFormat) : null },
-    uRipple: { value: live ? tex(new Uint8Array(WET.ripplePx ** 2 * 4).fill(255), WET.ripplePx, THREE.RGBAFormat) : null },
+    uSim: { value: sims[0] }, uWaves: { value: null },
     uDisc: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uFace: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uGlow: { value: Array.from({ length: N }, () => new THREE.Vector3()) },
-    uBar: { value: Array.from({ length: N }, () => new THREE.Vector2()) }, uTime: { value: 0 }, uWetness: { value: 0 }, uPix: { value: 0.001 },
+    uBar: { value: Array.from({ length: N }, () => new THREE.Vector2()) }, uWetness: { value: 0 },
     ...(WALKING ? { uDiscs: LIVE_U.discs, uFilm: LIVE_U.film, uRipples: LIVE_U.ripples } : {}),
   };
-  if (live) { const s = rippleSlopes(), d = uniforms.uRipple.value.image.data; for (let i = 0; i < s.length / 2; i++) for (let c = 0; c < 2; c++) d[i * 4 + c] = Math.max(0, Math.min(255, (s[i * 2 + c] / 8 + 0.5) * 255 + 0.5)); }
+  if (live) { const t = uniforms.uWaves.value = new THREE.DataTexture(frames[0], SIM.wavePx, SIM.wavePx, THREE.RGFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; }
   const done = new WeakSet();
   function patch(m) {
     if (done.has(m) || !(m.name in RAISE) || !m.isMeshStandardMaterial) return;
@@ -139,7 +138,7 @@ export function createWetGround(THREE, emitters, district) {
     const before = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? '', raise = RAISE[m.name].toFixed(3);
     m.onBeforeCompile = (sh, r) => {
       before?.call(m, sh, r);
-      Object.assign(sh.uniforms, uniforms);
+      Object.assign(sh.uniforms, uniforms, raise === WET.paint.toFixed(3) ? { uSim: { value: sims[1] } } : null);
       const own = sh.fragmentShader.includes('gWater'); // district/ground.js has puddles of its own: only their mirror image is missing
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWetPos;').replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 wp = vec4(transformed, 1.0);
@@ -151,8 +150,7 @@ export function createWetGround(THREE, emitters, district) {
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           float water = ${own ? 'gWater * uWetness' : `standing(vWetPos.xz, ${raise}); roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.2, water)`};`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float film = max(water, ${WET.film} * uWetness${WALKING ? ' * uFilm' : ''});
-          if (film > 0.01 && cameraPosition.y > vWetPos.y) totalEmissiveRadiance += 1.7 * film * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0)); // 1.7 as in rain-splash.js`);
+          if (uWetness > 0.01 && cameraPosition.y > vWetPos.y) { vec2 tilt = wetSurface(vWetPos.xz, water); totalEmissiveRadiance += 1.7 * uWetness${WALKING ? ' * mix(uFilm, 1.0, water)' : ''} * mirrored(vWetPos, normalize(cameraPosition - vWetPos), tilt, vec2(0.0)); } // 1.7 as in rain-splash.js`);
     };
     m.customProgramCacheKey = () => `${key}|wet${raise}`;
     m.needsUpdate = true;
@@ -174,7 +172,9 @@ export function createWetGround(THREE, emitters, district) {
       if (WALKING) tram(state);
       let top = group; while (top.parent) top = top.parent;
       if (top !== root) { root = top; root.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach(patch); }); }
-      uniforms.uTime.value = t; uniforms.uWetness.value = wet; uniforms.uPix.value = eye.px;
+      uniforms.uWetness.value = wet;
+      const w = uniforms.uWaves.value, f = frames && frames[waveFrame(t)];
+      if (w && w.image.data !== f) { w.image.data = f; w.needsUpdate = true; }
       const s = pickDiscs(all, eye.p, eye.f, WALKING ? LIVE.discs : N);
       for (let i = 0; i < N; i++) {
         const d = s[i];
