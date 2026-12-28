@@ -269,6 +269,10 @@ const DEFAULTS = 'cA = mat4(1.0, 1.0, 1.0, 3.0, 0.2, 0.0, 0.5, 0.0, 0.031, 1.55,
 const RIM = `
   { float rE = 1.0 - clamp(abs(dot(nonPerturbedNormal, geometryViewDir)), 0.0, 1.0); rE *= rE; rE *= rE;
     float rA = dot(reflectedLight.indirectDiffuse, vec3(0.3333)) / max(dot(material.diffuseColor, vec3(0.3333)), 0.02);
+    // lit windows and wet ground all round: under a dark umbrella a face and hair still get this much
+    if (cKd < 2.5) { float fill = max(0.0, (cKd < 1.5 ? 0.16 : 0.24) - rA) * (0.35 + 0.65 * clamp(1.0 - abs(dot(nonPerturbedNormal, geometryViewDir)) * 0.6, 0.0, 1.0)) * (0.4 + 0.6 * cClo.x);
+      reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1.12, 0.98, 0.84) * fill;
+      if (cKd > 1.5) reflectedLight.indirectSpecular += vec3(0.80, 0.92, 1.0) * 0.045 * fill; }
     reflectedLight.indirectSpecular += vec3(0.62, 0.82, 1.0) * (min(rA, 0.5) * rE * (0.12 + 0.46 * cB[3].z) * (0.3 + 0.7 * cClo.x) * (abs(cKd - 2.0) < 0.5 ? 0.60 : 1.0)); } // loose locks turn their edge to you all over the head
 `;
 
