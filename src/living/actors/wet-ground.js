@@ -135,7 +135,7 @@ vec2 rippleAt(vec2 p) {${WALKING ? ' if (uRipples < 0.5) return vec2(0.0);' : ''
   vec2 a = texture2D(uRipple, (p - uTime * vec2(${WET.drift})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
   vec2 q = vec2(${LAYER2[0]} * p.x + ${LAYER2[1]} * p.y, ${LAYER2[0]} * p.y - ${LAYER2[1]} * p.x);
   vec2 b = texture2D(uRipple, (q * ${LAYER2[2]} - uTime * vec2(${WET.drift[1]}, ${WET.drift[0]})) / ${WET.rippleTile.toFixed(1)}).rg * 8.0 - 4.0;
-  return ${SLOPE[0].toFixed(3)} / (1.0 + f) * a + ${SLOPE[1].toFixed(3)} / (1.0 + f * ${(LAYER2[2] ** 2).toFixed(4)}) * vec2(${LAYER2[0]} * b.x - ${LAYER2[1]} * b.y, ${LAYER2[1]} * b.x + ${LAYER2[0]} * b.y);
+  return ${SLOPE[0]} / (1.0 + f) * a + ${SLOPE[1]} / (1.0 + f * ${(LAYER2[2] ** 2).toFixed(4)}) * vec2(${LAYER2[0]} * b.x - ${LAYER2[1]} * b.y, ${LAYER2[1]} * b.x + ${LAYER2[0]} * b.y);
 }
 // mirrored light at w seen along v (to the eye), surface tilted by s (= n.xz / n.y); extra: further tilt that is never blurred
 vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
