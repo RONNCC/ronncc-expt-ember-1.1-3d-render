@@ -1,5 +1,5 @@
 """Render pose.mjs output: studio_pose.py <in.json> <out.png> <x,y,z camera> <x,y,z target> <lens mm> [WxH] [samples]   (three.js axes, y up)"""
-import json, sys
+import json, os, sys
 import bpy, numpy as np
 from mathutils import Vector
 src, out, cam, tgt, lens = sys.argv[1:6]
@@ -8,10 +8,18 @@ cv = lambda s: Vector((lambda x, y, z: (x, -z, y))(*map(float, s.split(","))))
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 mat = bpy.data.materials.new("people"); mat.use_nodes = True; nt = mat.node_tree; p = nt.nodes["Principled BSDF"]
 at = nt.nodes.new("ShaderNodeVertexColor"); at.layer_name = "Col"; nt.links.new(at.outputs[0], p.inputs["Base Color"]); p.inputs["Roughness"].default_value = .55
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../sandbox/living"))
+import look_people  # the film materials
+um = mat.copy(); um.name = "ped_umbrella"; fr = mat.copy(); fr.name = "frame"
+fr.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .3; fr.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = .6
+if os.environ.get("PLAIN") is None:
+    look_people.people(mat); look_people.umbrella(um)
 for k, o in enumerate(json.load(open(src))):
     P = np.array(o["pos"]).reshape(-1, 3); C = np.array(o["col"]).reshape(-1, 3); T = np.array(o["idx"]).reshape(-1, 3)
     me = bpy.data.meshes.new(str(k)); me.from_pydata(np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1).tolist(), [], T.tolist()); me.shade_smooth()
-    ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); ca.data.foreach_set("color", np.concatenate([C, np.ones((len(C), 1))], 1).ravel()); me.materials.append(mat)
+    ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); ca.data.foreach_set("color", np.concatenate([C, np.ones((len(C), 1))], 1).ravel()); me.materials.append(um if o.get('cloth') else mat if 'kind' in o else fr)
+    if 'kind' in o:
+        uv = me.uv_layers.new(name='UVMap'); vi = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', vi); q = np.zeros((len(vi), 2)); q[:, 0] = np.array(o['kind'])[vi] / 16; uv.data.foreach_set('uv', q.ravel())
     sc.collection.objects.link(bpy.data.objects.new(str(k), me))
 g = bpy.data.meshes.new("g"); g.from_pydata([(-20, -20, 0), (20, -20, 0), (20, 20, 0), (-20, 20, 0)], [], [(0, 1, 2, 3)]); gm = bpy.data.materials.new("g"); gm.use_nodes = True
 b = gm.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (.05, .055, .06, 1); b.inputs["Roughness"].default_value = .3; g.materials.append(gm); sc.collection.objects.link(bpy.data.objects.new("g", g))

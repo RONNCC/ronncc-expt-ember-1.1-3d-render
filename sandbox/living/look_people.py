@@ -98,9 +98,10 @@ def people(mat):
     close = t.ramp(dist, 2.5, 9.0, 1.0, 0.0)
 
     # ---- relief
-    wr = t.noise(t.scaled(at, (1.0, 1.0, 0.55)), 17.0, 3.0, 0.55, 1.1)
-    ridge = t.math("ABSOLUTE", t.math("SUBTRACT", wr, 0.5))  # sharp creases between soft swells
-    h1 = t.math("MULTIPLY", t.math("MULTIPLY", ridge, wrinkle), 0.030)
+    wr = t.noise(t.scaled(at, (1.0, 1.0, 0.45)), 8.5, 1.5, 0.45, 0.5)
+    ridge = t.math("SMOOTH_MIN", t.math("ABSOLUTE", t.math("SUBTRACT", wr, 0.5)), 0.10, 0.06)  # creases between soft swells
+    small = t.noise(t.scaled(at, (1.0, 1.0, 0.7)), 26.0, 1.0)
+    h1 = t.math("MULTIPLY", t.math("ADD", t.math("MULTIPLY", ridge, 0.085), t.math("MULTIPLY", small, 0.0045)), wrinkle)
     quilt = t.math("MULTIPLY", t.math("COMPARE", uv, 10 / 16, 0.02), t.math("POWER", t.math("ABSOLUTE", t.math("SINE", t.math("MULTIPLY", xyz.outputs[2], 66.0))), 0.45))
     h1 = t.math("ADD", h1, t.math("MULTIPLY", quilt, 0.010))
     knit = t.math("MULTIPLY", t.math("COMPARE", uv, 4 / 16, 0.02), t.math("SINE", t.math("MULTIPLY", t.math("ADD", xyz.outputs[0], xyz.outputs[1]), 900.0)))

@@ -246,10 +246,10 @@ class Person:
         c = np.asarray(col, float) * np.ones((len(V), 3)) * (1 - 0.5 * lin)[:, None]
         return self.add(V, T, c, kind, tint, W, near)
 
-    def tuck(self, V, T, under):
+    def tuck(self, V, T, under, d=0.017):
         """Pull a waist in where the garment above it hangs over."""
         k = ss(under * self.H - 0.012, under * self.H + 0.012, V[:, 1])
-        return V - G.normals(V, T) * (0.017 * k)[:, None]
+        return V - G.normals(V, T) * (d * k)[:, None]
 
     def biggest(self, V, T):
         lab = np.arange(len(V))
@@ -280,7 +280,7 @@ class Person:
             V = V + r * (wave * (0.004 + 0.012 * dn))[:, None]
         else:
             V = V + r * (G.ridged(np.stack([np.sin(a) * 2.2, np.cos(a) * 2.2, dn * 0.7], 1), seed) * amp * (0.2 + dn) * 1.6)[:, None]
-        V = self.tuck(V, T, under)
+        V = self.tuck(V, T, under, 0.030)
         V, T, lin = G.hem(V, T, 0.003, 0.03)
         W = self.skirt_weights(V, self.B.near.take(V, self.B.W), 0.54 * H)
         c = np.asarray(col, float) * np.ones((len(V), 3)) * (1 - 0.5 * lin)[:, None]
@@ -464,7 +464,7 @@ class Person:
         self.mid, self.eyer, self.nose, self.my = mid, r, nose, my
         for c in (el, er):
             self.eyeball(c, r)
-        for sx, c in ((1, el), (-1, er)):
+        for sx, c in ((1, el), (-1, er)):  # noqa
             self.brow(c, sx, brow, brow_w)
 
     def eyeball(self, c, r):

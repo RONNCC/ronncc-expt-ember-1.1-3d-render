@@ -25,7 +25,7 @@ def coat_collar(P, col=(0.88, 0.88, 0.88), tint=1.0, gap=0.62, h=0.036, fall=0.0
 
 def trench(P):
     b = (0.09, 0.075, 0.065)
-    P.skin(FAIR, lip=(0.70, 0.34, 0.32), inner=(0.30, 0.31, 0.34), open_neck=0.12, legs_to=0.36, tights=(0.12, 0.105, 0.105))
+    P.skin(FAIR, brow_w=0.85, lip=(0.70, 0.34, 0.32), inner=(0.30, 0.31, 0.34), open_neck=0.12, legs_to=0.36, tights=(0.12, 0.105, 0.105))
     P.hair("bob", BLACK, 3)
     P.shoes((0.06, 0.05, 0.05), style="pump")
     P.top(W, ease=0.017, sleeve=0.016, hem=0.335, flare=0.10, waist=(0.625 * P.H, 0.020), vneck=0.13, amp=0.0065, seed=3, near=2904, fold=(1.0, 1.1, 0))
@@ -59,8 +59,8 @@ def office(P):
 
 
 def cardigan(P):
-    P.skin((0.85, 0.68, 0.58), lip=(0.66, 0.36, 0.33), inner=(0.83, 0.80, 0.74), open_neck=0.13, legs_to=0.35, tights=(0.20, 0.17, 0.165), age=0.3)
-    P.hair("long", (0.10, 0.075, 0.06), 9)
+    P.skin((0.85, 0.68, 0.58), brow_w=0.8, lip=(0.66, 0.36, 0.33), inner=(0.83, 0.80, 0.74), open_neck=0.13, legs_to=0.35, tights=(0.20, 0.17, 0.165), age=0.3)
+    P.hair("bun", (0.10, 0.075, 0.06), 9)
     P.skirt(W, hem=0.265, top=0.60, flare=0.10, ease=0.015, amp=0.0108, near=968, under=0.497)
     P.shoes((0.10, 0.06, 0.05), style="pump")
     P.top(W, "knit", ease=0.016, sleeve=0.017, hem=0.495, vneck=0.20, amp=0.0054, seed=12, near=2376, neck=0.005, fold=(1.0, 1.0, 0))
@@ -113,8 +113,8 @@ def raincoat(P):
 
 
 def hero(P):
-    P.skin(FAIR, lip=(0.74, 0.26, 0.26), inner=(0.12, 0.12, 0.14), open_neck=0.10, legs_to=0.32, tights=(0.09, 0.08, 0.085))
-    P.hair("pony", (0.07, 0.055, 0.05), 23)
+    P.skin(FAIR, brow_w=0.8, lip=(0.74, 0.26, 0.26), inner=(0.12, 0.12, 0.14), open_neck=0.10, legs_to=0.32, tights=(0.09, 0.08, 0.085))
+    P.hair("long", (0.085, 0.06, 0.05), 23)
     P.shoes((0.05, 0.045, 0.045), style="boot")
     P.top(W, ease=0.016, sleeve=0.015, hem=0.30, flare=0.085, waist=(0.63 * P.H, 0.016), vneck=0.09, amp=0.0062, seed=51, near=2904, fold=(1.0, 1.0, 0))
     coat_collar(P, gap=0.5, h=0.042, fall=0.026)
