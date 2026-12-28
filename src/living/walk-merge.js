@@ -143,15 +143,15 @@ function movers(THREE, district) {
 
 // Cut a mesh into pieces by the cell its triangles lie in; the pieces share its vertices. Thin facets go to the end of each.
 function cut(THREE, mesh) {
-  const g = mesh.geometry, P = g.attributes.position.array, ix = g.index?.array ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i), n = ix.length / 3, cells = new Map(), thin = new Float32Array(n), E = mesh.matrixWorld.elements;
+  const g = mesh.geometry, P = g.attributes.position.array, ix = g.index?.array ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i), n = ix.length / 3, cells = new Map(), thin = new Float32Array(n), E = mesh.matrixWorld.elements; let last = null, into = null;
   for (let f = 0; f < n; f++) {
     const a = ix[f * 3] * 3, b = ix[f * 3 + 1] * 3, c = ix[f * 3 + 2] * 3;
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
-    const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.sqrt(nx * nx + ny * ny + nz * nz), long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
     thin[f] = long ? area / long : 0;
     const mx = (P[a] + P[b] + P[c]) / 3, my = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, mz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
     const key = n < SPLIT ? 0 : cellOf(E[0] * mx + E[4] * my + E[8] * mz + E[12], E[2] * mx + E[6] * my + E[10] * mz + E[14]);
-    let l = cells.get(key); if (!l) cells.set(key, l = []); l.push(f);
+    if (key !== last) { last = key; into = cells.get(key); if (!into) cells.set(key, into = []); } into.push(f);
   }
   const mid = (f, k) => (P[ix[f * 3] * 3 + k] + P[ix[f * 3 + 1] * 3 + k] + P[ix[f * 3 + 2] * 3 + k]) / 3;
   for (const [key, l] of [...cells]) if (key && l.length > HEAVY && key < 1e7) { // much in one place (shops, the banyan): quarters
@@ -165,8 +165,9 @@ function cut(THREE, mesh) {
   for (const l of cells.values()) {
     const bins = [[], ...FINE.map(() => [])];
     for (const f of l) { let k = 0; while (k < FINE.length && thin[f] >= FINE[k][1]) k++; bins[FINE.length - k].push(f); } // bins[0]: thick enough for any distance
-    const I = new ix.constructor(l.length * 3), geo = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(), upto = []; let q = 0;
-    for (const b of bins) { for (const f of b) for (let j = 0; j < 3; j++) { const i = ix[f * 3 + j]; I[q++] = i; box.expandByPoint(v.fromArray(P, i * 3)); } upto.push(q); }
+    const I = new ix.constructor(l.length * 3), geo = new THREE.BufferGeometry(), box = new THREE.Box3(), upto = []; let q = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const b of bins) { for (const f of b) for (let j = 0; j < 3; j++) { const i = ix[f * 3 + j], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; I[q++] = i; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } upto.push(q); }
+    box.min.set(x0, y0, z0); box.max.set(x1, y1, z1);
     for (const [k, a] of Object.entries(g.attributes)) geo.setAttribute(k, a);
     geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.boundingBox = box; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     const m = new THREE.Mesh(geo, mesh.material);

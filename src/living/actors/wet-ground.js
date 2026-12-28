@@ -4,9 +4,11 @@
 // The mirror image is worked out, not sampled: each source is a disc drawn out into a level bar, ripples are a slope of the
 // surface, and ripples finer than a pixel only widen the image (Gaussian slopes). sandbox/living/wet_ground.py is the same
 // thing in Blender: keep equal.
+import { bytes } from './rain-glass.js';
 import { hashCell } from './rain-splash.js';
 import { lampSites } from '../district/streetlights.js';
 import { OVERHEAD } from '../district/overhead.js';
+import { WALKING } from '../district/walking.js';
 
 export const WET = {
   tile: 16, px: 1024,                                            // m, texels: the map of low places
@@ -16,7 +18,7 @@ export const WET = {
   fine: [0.014, 0.002],                                          // variance of what is finer still: where the film is dull, glossy
   gloss: [0.45, 0.56, 2.3], film: 0.6,                           // threshold from, to; m: size of the tile of glossy places; share of the image the film shows
   drift: [0.11, 0.17],                                           // m/s
-  discs: 8,
+  discs: WALKING ? 12 : 8,
 };
 export const LAYER2 = [0.8, 0.6, 0.2]; // cos, sin, scale of the second ripple layer: waves of 0.3 to 1 m that chop the far images
 
@@ -28,11 +30,12 @@ export function lowPlaces(size = WET.px) {
     sum += w;
     const g = new Float32Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) g[j * n + i] = hashCell(i, j, 40 + o, 0) / 4294967296;
-    const at = Array.from({ length: size }, (_, i) => { const u = ((i + 0.5) / size) * n, k = Math.floor(u), f = u - k; return [k, (k + 1) % n, f * f * (3 - 2 * f)]; });
+    const K = new Uint16Array(size), L = new Uint16Array(size), F = new Float64Array(size);
+    for (let i = 0; i < size; i++) { const u = ((i + 0.5) / size) * n, k = Math.floor(u), f = u - k; K[i] = k; L[i] = (k + 1) % n; F[i] = f * f * (3 - 2 * f); }
     for (let y = 0; y < size; y++) {
-      const [j, J, b] = at[y];
+      const j = K[y], J = L[y], b = F[y];
       for (let x = 0; x < size; x++) {
-        const [i, I, a] = at[x], p = g[j * n + i], q = g[J * n + i];
+        const i = K[x], I = L[x], a = F[x], p = g[j * n + i], q = g[J * n + i];
         h[y * size + x] += w * ((p + (g[j * n + I] - p) * a) * (1 - b) + (q + (g[J * n + I] - q) * a) * b);
       }
     }
@@ -73,7 +76,13 @@ export function pickDiscs(list, p, f, n = WET.discs) {
     const face = -(d[0] * u[0] - d[1] * u[1] + d[2] * u[2]), ahead = Math.min(1, Math.max(0, 2 * (u[0] * f[0] + u[1] * f[1] + u[2] * f[2])));
     return ahead * Math.max(0, face) * (e[0] + e[1] + e[2]) / (b * b + 1) * (0.02 + 0.98 * (1 + u[1]) ** 5);
   };
-  const s = p[1] > 0.1 ? list.map((d) => [w(d), d]).sort((a, b) => b[0] - a[0]).slice(0, n + 1) : [], last = s[n]?.[0] ?? 0;
+  const s = []; // the best n + 1, kept in order: cheaper every frame than sorting them all
+  for (const d of p[1] > 0.1 ? list : []) {
+    const v = w(d); let i = s.length; if (i > n && v <= s[n][0]) continue;
+    const e = i > n ? s.pop() : [0, null]; e[0] = v; e[1] = d; i = s.length; s.push(e);
+    for (; i > 0 && s[i - 1][0] < v; i--) s[i] = s[i - 1]; s[i] = e;
+  }
+  const last = s[n]?.[0] ?? 0;
   return s.slice(0, n).filter(([v]) => v > 0).map(([v, d]) => ({ ...d, k: Math.min(1, 3 * (1 - last / v)) }));
 }
 
@@ -112,8 +121,8 @@ export function createWetGround(THREE, emitters, district) {
   const tex = (data, size, format) => { const t = new THREE.DataTexture(data, size, size, format); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
   const live = typeof document !== 'undefined'; // tests need no picture
   const uniforms = {
-    uLow: { value: live ? tex(Uint8Array.from(lowPlaces(), (v) => v * 255 + 0.5), WET.px, THREE.RedFormat) : null },
-    uRipple: { value: live ? tex(Uint8Array.from({ length: WET.ripplePx ** 2 * 4 }, () => 255), WET.ripplePx, THREE.RGBAFormat) : null },
+    uLow: { value: live ? tex(bytes(lowPlaces(), 255, 0.5), WET.px, THREE.RedFormat) : null },
+    uRipple: { value: live ? tex(new Uint8Array(WET.ripplePx ** 2 * 4).fill(255), WET.ripplePx, THREE.RGBAFormat) : null },
     uDisc: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uFace: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uGlow: { value: Array.from({ length: N }, () => new THREE.Vector3()) },
     uBar: { value: Array.from({ length: N }, () => new THREE.Vector2()) }, uTime: { value: 0 }, uWetness: { value: 0 }, uPix: { value: 0.001 },
   };

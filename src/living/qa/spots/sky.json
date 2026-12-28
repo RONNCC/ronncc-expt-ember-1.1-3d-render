@@ -1,0 +1,10 @@
+{ "t": 12, "spots": [
+  { "name": "air-west", "pos": [70, 74], "eye": 48, "look": [-60, 0, 20] },
+  { "name": "air-north-east", "pos": [0, 96], "eye": 58, "look": [90, 0, -50] },
+  { "name": "air-south", "pos": [40, 30], "eye": 38, "look": [25, 0, 110] },
+  { "name": "quay-west", "pos": [34, -31], "look": [-60, 5, -36] },
+  { "name": "quay-east", "pos": [30, -26], "look": [120, 3.5, -30] },
+  { "name": "road-east", "pos": [24, 32], "look": [110, 5, 32] },
+  { "name": "side-street-south", "pos": [64, 26], "look": [62, 5, 90] },
+  { "name": "over-the-harbour", "pos": [-4, -32.4], "look": [-90, 6, -120] }
+] }
