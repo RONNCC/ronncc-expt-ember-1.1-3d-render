@@ -37,7 +37,9 @@ export function lowPlaces(size = LOW.px) {
 // t: half the length of a bar along the ground (x, z).
 export function mirrorDiscs(emitters, root) {
   const lamps = lampSites().map(([x, z]) => ({ p: [x, 5.05, z], n: [0, -1, 0], r: 0.25, e: [16, 11.5, 6.5] }));
-  const signs = emitters.filter((l) => l.n && Math.abs(l.n[1]) < 0.5 && l.p[1] < 9 && l.e[0] + l.e[1] + l.e[2] > 1).map((l) => ({ ...l, r: 0.8 }));
+  // film: neon is far brighter than it is painted, or its colour would clip to white; the road sees all of it
+  const neon = (e) => { const m = Math.max(...e); return WALKING ? 1 : 1 + 7 * (1 - Math.min(...e) / m) ** 2; };
+  const signs = emitters.filter((l) => l.n && Math.abs(l.n[1]) < 0.5 && l.p[1] < (WALKING ? 9 : 16)).map((l) => { const k = neon(l.e); return { ...l, e: l.e.map((v) => v * k), r: 0.8 }; }).filter((l) => l.e[0] + l.e[1] + l.e[2] > 1);
   // on foot: the promenade's lamps too
   if (WALKING) lamps.push(...quayLamps().map(([x, z]) => ({ p: [x, 4.75, z], n: [0, -1, 0], r: 0.22, e: [10, 7, 3.8] })));
   const shops = [];

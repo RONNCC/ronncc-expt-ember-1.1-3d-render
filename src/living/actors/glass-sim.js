@@ -26,7 +26,7 @@ export const SIM = {
   drag: 1 / 260, top: 0.22, kinetic: 0.72,     // speed per (force / viscosity x radius); m/s; pinning of a drop on the move against one at rest
   rain: 1.05e3, size: [1e-3, 4.5e-3], carried: 3e-3, // 1/m, m: raindrop diameters; those much smaller than `carried` follow the air
   dry: 1.4e-8, least: 0.9e-3,                 // m2/s, m: too small to see
-  run: [0.012, 0.04], recede: 0.0006,          // m: how long a run holds together; m/s: how quickly it dries up behind a drop that has stopped
+  run: [0.018, 0.06], recede: 0.0003,          // m: how long a run holds together; m/s: how quickly it dries up behind a drop that has stopped
 };
 export const SEG = 11; // numbers per piece: drop, start, length (10 ms), x, y, dx, dy (0.1 mm), radius at start and end (0.01 mm), run (0.1 mm), its change (0.1 mm/s)
 export const CAP = (() => { const c = cosd(SIM.contact), s = Math.sqrt(1 - c * c); return Math.PI / 3 * (2 - 3 * c + c ** 3) / s ** 3; })(); // volume of a cap of radius 1

@@ -14,7 +14,7 @@ import setup_scene
 import wet_sim
 
 WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.3)),
-       "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.4, "still": 0.12, "steep": 1.8, "grain": 0.4, "sharp": 0.3, "fine": 0.0006, "discs": 8}
+       "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.4, "still": 0.5, "steep": 1.8, "grain": 0.4, "sharp": 0.3, "fine": 0.0006, "discs": 8}
 LAYER2 = 0.8, 0.6, 0.83
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
 CLOTH = 5.0  # W-ish radiance of light coming down through the wet cloth of a coloured umbrella under the crossing's lamps

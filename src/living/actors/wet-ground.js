@@ -15,7 +15,7 @@ export const WET = {
   patch: [0.44, 0.56, 3.1],                                      // where the second scale of the tile takes over: map from, to, m: size of the map there
   drain: [0.38, 0.66, 2.3], bare: 0.4,                          // high places have shed their film: map from, to, m; share of the image that is left there
   steep: 1.8, grain: 0.4,                                        // the unevenness that is seen, exaggerated; share of the finest stones' spread that the film leaves: light breaks into dabs and does not wash out
-  still: 0.12, fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
+  still: 0.5,  fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
 };
 export const LAYER2 = [0.8, 0.6, 0.83]; // cos, sin, scale of the second layer of the tile
 

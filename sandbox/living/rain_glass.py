@@ -34,6 +34,7 @@ SCATTER = 0.5  # share of the light that thick film throws into its fan
 SMOOTH, THREAD = 0.75, 0.45  # of that, by the patches as a whole and by their threads
 VEIL = (0.014, 0.036, 0.038)  # share of the light on the pane that the condensation passes on; old window glass is green
 GAIN = 1.0  # of the light through a drop
+PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small strong light is on film
 SIGN = 14.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
@@ -568,7 +569,8 @@ def glints(P, dist, s, c):
         col = k @ c
         k = (k * c.sum(1)) ** 2 + 1e-12
         at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
-    return np.minimum(col, 6.0), at
+    grey = col.mean(1, keepdims=True)
+    return np.minimum(col + (grey - col) * PALE, 4.5), at
 
 
 TURN = np.linspace(0, 2 * math.pi, 11)[:-1]

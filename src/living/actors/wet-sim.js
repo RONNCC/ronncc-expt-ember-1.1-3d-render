@@ -10,7 +10,7 @@ export const SIM = {
   rain: 0.0004, steps: 160, dt: 0.01, nu: 1e-6,                // m of water, s, m2/s
   cap: 0.0027, skin: 0.00008, relax: 40,                        // m: capillary length, film that clings to a stone
   fine: [0.0035, 0.0006, 0.0009],                                // slope variance finer than a texel: of a thin film, of deep water, m between them
-  loop: 2, fps: 30, sub: 4, wavePx: 256, drops: 260, speed: 0.23, damp: 5, hit: 0.0014, // s; m/s: the slowest waves on water; 1/s; m: deepest crater
+  loop: 2, fps: 30, sub: 4, wavePx: 256, drops: 260, speed: 0.23, damp: 5, hit: 0.0007, // s; m/s: the slowest waves on water; 1/s; m: deepest crater
 };
 // hashCell of rain-splash.js, 0..1; written out, because that file needs this one to be there first
 const mix = (h) => { h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ (h >>> 15)) >>> 0; };
