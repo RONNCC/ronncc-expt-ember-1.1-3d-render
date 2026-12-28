@@ -70,8 +70,10 @@ export function buildEnds(K, P) {
     // terrace on top: trees and a lit house, so the sky above the tunnel is not empty
     for (let i = 0; i < 9; i++) { const x = -37.5 - rnd() * 5, z = 23 + i * 2.2, r = 1 + rnd() * 0.9; K.cyl(M.matte, 0x3b2f24, x, TOP + 1, z, 0.12, 2.2); for (let k = 0; k < 4; k++) K.ball(M.matte, C(0x24382c).multiplyScalar(0.7 + rnd() * 0.8), x + (rnd() - 0.5) * r, TOP + 2 + rnd() * r, z + (rnd() - 0.5) * r * 1.4, r * 0.8, r * 0.6, r * 0.8, rnd() * 3); }
     for (let i = 0; i < 26; i++) { const z = 22.4 + rnd() * 19, l = 0.8 + rnd() * 2.2; if (z > 28 && z < 36.5) continue; K.rod(M.matte, 0x2e3a2c, [X + 0.04, TOP + 0.3, z], [X + 0.05 + rnd() * 0.06, TOP + 0.3 - l, z + (rnd() - 0.5) * 0.7], 0.02 + rnd() * 0.02); K.ball(M.matte, 0x2c4632, X + 0.08, TOP + 0.3 - l * rnd(), z, 0.16, 0.24, 0.24); }
+    if (!WALKING) { // on foot: two houses of the facade kit (crossing.js)
     slab(M.plaster, 0x6e7468, -56, -45, TOP, 27, 22.5, 33); slab(M.plaster, 0x857a66, -57, -47, TOP, 21, 33, 41.5); slab(M.stone, 0x5a5a52, -56.2, -44.7, 27, 27.4, 22.3, 33.2); slab(M.stone, 0x5a5a52, -57.2, -46.7, 21, 21.4, 32.8, 41.7);
     K.frame(-45, 27.75, PI / 2, () => windows(10, TOP + 2.2, 26), 0); K.frame(-47, 37.25, PI / 2, () => windows(8, TOP + 2.2, 20), 0);
+    }
     for (const z of [25, 31, 38]) { K.bulb(-37, TOP + 2.6, z, { i: 1.2, range: 5, halo: 1.6 }); K.cyl(M.metal, 0x22282a, -37, TOP + 1.3, z, 0.04, 2.6); }
   }
 
@@ -92,8 +94,9 @@ export function buildEnds(K, P) {
     K.frame(X, 32, -PI / 2, () => {
       if (WALKING) { // the tea house's name stands on its roof, the others' hang flat on the walls that face the street; lanterns along the verandah
         K.sign('永安酒樓', { x: -0.4, y: 11.35, z: 0.1, w: 5.2, h: 1.15, kind: 'neon', fg: '#ff7a50', light: 0.8 }); for (const u of [-2.6, -0.9, 0.9, 1.8]) K.rod(M.metal, 0x22282a, [u, 9.7, -0.1], [u, 11.9, 0], 0.035);
-        K.sign('海景旅館', { x: -9.35, y: 13.6, z: 0.3, w: 1.05, h: 4.6, kind: 'neon', fg: '#6ad0e8', light: 0.8 }); K.sign('押店', { x: 8.9, y: 9.2, z: 0.3, w: 1.0, h: 2.1, kind: 'neon', fg: '#ffd268', light: 0.6 }); K.sign('南華茶莊', { x: 5.9, y: 6.0, z: 0.16, w: 3.6, h: 0.7, kind: 'box', fg: '#24443c', bg: '#e8d8a8', light: 0.4 });
-        for (let u = -3.3; u < 2.6; u += 1.15) P.lantern(u, 8.35, 0.72, 0xe07a3a, 0.17);
+        K.sign('海景旅館', { x: -9.2, y: 13.6, z: 1.0, w: 1.05, h: 4.6, kind: 'neon', fg: '#6ad0e8', light: 0.8 }); for (const y of [11.6, 15.6]) K.rod(M.metal, 0x22282a, [-9.2, y, 0], [-9.2, y, 1.0], 0.03);
+        K.sign('押店', { x: 8.9, y: 9.2, z: 0.3, w: 1.0, h: 2.1, kind: 'neon', fg: '#ffd268', light: 0.6 }); K.sign('南華茶莊', { x: 5.9, y: 6.0, z: 0.16, w: 3.6, h: 0.7, kind: 'box', fg: '#24443c', bg: '#e8d8a8', light: 0.4 });
+        for (let u = -3.3; u < 2.6; u += 1.15) { K.ball(M.glow, C(0xe07a3a).multiplyScalar(0.9), u, 8.35, 0.72, 0.17, 0.15); for (const e of [-1, 1]) K.cyl(M.matte, 0x2a1810, u, 8.35 + e * 0.145, 0.72, 0.08, 0.04); K.rod(M.matte, 0x2a1810, [u, 8.5, 0.72], [u, 8.66, 0.72], 0.006); K.lamp(u, 8.35, 0.72, 0xe07a3a, 0.45, 3.6); K.halo(u, 8.35, 0.72, 0.9, 0xe07a3a, 0.2); } // tied fast at the top and the bottom: up here the wind would tear hanging ones
         K.wire([-3.4, 8.66, 0.72], [2.7, 8.66, 0.72], 0.06, 0.008); for (const u of [-3.4, -0.3, 2.7]) K.rod(M.metal, 0x22282a, [u, 8.9, 0], [u, 8.66, 0.74], 0.018);
       } else {
       K.sign('永安酒樓', { x: 0, y: 6.05, z: 0.3, w: 5.2, h: 1.0, kind: 'neon', fg: '#ff7a50', light: 1 }); for (const e of [-1, 1]) K.sign('海景旅館', { x: e * 6.4, y: 9.6, z: 0.75, w: 0.95, h: 4.4, ry: PI / 2, kind: 'neon', fg: e < 0 ? '#6ad0e8' : '#ffd268', both: true, light: 0.9 });

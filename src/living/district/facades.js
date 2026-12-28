@@ -205,8 +205,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
 
   // ---------- windows ----------
   // Room behind a window of a flat. kind: warm | cool | tv | altar | dim | dark
-  function flat(u, y, w, h, rec, kind, near) {
-    const u0 = u - w / 2 - 0.3, u1 = u + w / 2 + 0.35, y0 = y - h / 2 - (D > 1 ? 0.75 : 0.25), y1 = y + h / 2 + 0.3, d1 = -rec - Math.min(near, D > 1 ? between(1.5, 2.3) : 1.1);
+  function flat(u, y, w, h, rec, kind, near, tight = false) { // tight: no wider than its window (a closed-in balcony at the corner of a house)
+    const u0 = u - w / 2 - (tight ? 0 : 0.3), u1 = u + w / 2 + (tight ? 0 : 0.35), y0 = y - h / 2 - (D > 1 ? 0.75 : 0.25), y1 = y + h / 2 + 0.3, d1 = -rec - Math.min(near, D > 1 ? between(1.5, 2.3) : 1.1);
     const wall = C(pick(ROOM_WALL)), mid = -rec + (d1 + rec) * 0.55, lu = u + (r() - 0.5) * w * 0.7;
     const K = { warm: [[[lu, y1 - 0.5, mid, WARM, between(0.35, 0.75)]], [0.09, 0.05, 0.022]], cool: [[[lu, y1 - 0.12, mid, TUBE, between(0.4, 0.75)]], [0.07, 0.095, 0.085]],
       tv: [[[u - w * 0.3, y - 0.3, mid, TV, 0.28]], [0.008, 0.014, 0.03]], altar: [[[lu, y + 0.15, d1 + 0.25, RED, 0.16]], [0.012, 0.004, 0.003]],
@@ -284,7 +284,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = -rec - 0.05, near = o.near ?? 9, shut = near < 0.6, q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols }), g = (c, ...k) => k.map((v) => c.map((x) => x * v));
     const v = r() / (o.busy ?? 1), glow = pick([[1, 0.6, 0.25], [1, 0.52, 0.19], [1, 0.72, 0.4], [0.72, 0.94, 0.86], [0.8, 0.95, 0.92]]);
     if (v < 0.2 && !shut) { // one looks in: the lamp, the wardrobe, a curtain pushed aside
-      const kind = glow[0] === 1 ? 'warm' : 'cool', sh = flat(u, y, w, h, rec + 0.05, kind, near), bright = 0.4;
+      const kind = glow[0] === 1 ? 'warm' : 'cool', sh = flat(u, y, w, h, rec + 0.05, kind, near, rec < 0.1), bright = 0.4;
       if (D < 2) { const x = L + w * between(0.25, 0.75), v0 = T - h * 0.16; if (kind === 'warm') { box(M.room, x, (T + v0) / 2, z - 0.4, 0.015, T - v0 + 0.2, 0.01, [0.02, 0.02, 0.02], { only: 'f' }); lathe(M.lamp, x, v0, z - 0.4, [[0.13, -0.05], [0.05, 0.06], [0.01, 0.08]], 6, [1, 0.62, 0.28]); } }
       const c = jit(pick(CLOTHS), 0.25).map((e, i) => (e * 0.8 + 0.12) * glow[i]); if (r() < 0.75) curtain(L, L + w * between(0.14, 0.34), B, T, z - 0.03, c, sh, bright); if (r() < 0.6) curtain(R - w * between(0.12, 0.3), R, B, T, z - 0.03, c, sh, bright);
       if (r() < 0.45) person(L + w * between(0.3, 0.7), B, z - 0.06, h, [0.035, 0.026, 0.02]);
@@ -293,7 +293,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     if (v < 0.42) { // closed: a curtain or a blind with the lamp behind it, now and then somebody's shadow on it
       const m = L + w * between(0.25, 0.75), k = between(0.3, 0.55), top = T - (r() < 0.3 ? h * 0.27 : 0), c = jit(pick(['#c9b48c', '#b98a6a', '#a8b29a', '#c2a06a', '#9ab0b0', '#b4746a']), 0.2).map((e, i) => (e * 0.85 + 0.12) * glow[i] * k * 1.7), fall = (a, b) => Math.exp(-(((a - m) / (0.45 * w + 0.35)) ** 2) - (((b - T + 0.35) / (0.9 * h)) ** 2)) + 0.16;
       if (top < T) q(L, R, top, T, z - 0.02, g(glow, 0.3 * k, 0.3 * k, 0.42 * k, 0.42 * k));
-      if (r() < 0.62) { const n = Math.max(6, Math.round(w / (D > 1 ? 0.075 : 0.15))), ph = r() * 6, gap = between(0.3, 0.7); sheet(M.room, n, 2, (s, t) => [L + w * s, B + (top - B) * t, z + Math.sin(s * n * 1.5 + ph) * 0.02], (s, t) => { const f = fall(L + w * s, B + h * t) * (0.62 + 0.38 * Math.sin(s * n * 1.5 + ph + 1)) * (Math.abs(s - gap) < 0.6 / n ? 1.9 : 1); return c.map((e) => e * f); }); }
+      if (r() < 0.62) { const n = Math.max(6, Math.round(w / (D > 1 ? 0.085 : 0.19))), ph = r() * 6, gap = between(0.3, 0.7); sheet(M.room, n, 2, (s, t) => [L + w * s, B + (top - B) * t, z + Math.sin(s * n * 1.5 + ph) * 0.02], (s, t) => { const f = fall(L + w * s, B + h * t) * (0.62 + 0.38 * Math.sin(s * n * 1.5 + ph + 1)) * (Math.abs(s - gap) < 0.6 / n ? 1.9 : 1); return c.map((e) => e * f); }); }
       else { const n = Math.round((top - B) / (D > 1 ? 0.075 : 0.15)), s = (top - B) / n, lift = r() < 0.4 ? Math.floor(n * between(0.2, 0.55)) : 0; for (let i = lift; i < n; i++) { const a = B + i * s, f = fall(L, a), m2 = fall(m, a), e = fall(R, a); for (const [x0, x1, p, t] of [[L, m, f, m2], [m, R, m2, e]]) q(x0, x1, a, a + s, z, [g(c, 0.32 * p)[0], g(c, 0.32 * t)[0], g(c, 1.05 * t)[0], g(c, 1.05 * p)[0]]); } if (lift) q(L, R, B, B + lift * s, z - 0.02, g(glow, 0.1, 0.1, 0.24, 0.24)); }
       if (r() < 0.36 && w > 0.8) person(L + w * between(0.3, 0.7), B, z + 0.028, h, c.map((e) => e * 0.16));
       return null;
@@ -404,13 +404,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // sheet newer than the rest, a rack of pots, poles with washing, a tin hood. The face is drawn in a frame of its own, 0.8 m out.
   function closedIn(u, y, w, h, st) {
     const o = 0.8, col = jit(pick(['#b9ad8c', '#8b9c84', '#7f9a94', '#94604c', '#aeb0a6', '#a08c68', '#8a949a', '#8f9a7c']), 0.14), B = y + 0.95, T = y + h - 0.45, F = W.getFrame(), L = u - w / 2, R = u + w / 2, cs = st.sash, rust = () => jit(pick(['#5a2f18', '#6e3c1c', '#43281a']), 0.25), P = M.prop, was = foot; foot = y;
-    box(M.stone, u, y - 0.07, o / 2, w + 0.06, 0.14, o + 0.04, st.trim, { ch: 0.02, back: true });
-    for (const s of [-0.36, 0.02, 0.38]) box(M.stone, u + w * s, y - 0.2, o * 0.42, 0.12, 0.14, o * 0.84, st.trim.map((v) => v * 0.7), { back: true }); // the beams that carry it
+    box(M.stone, u, y - 0.07, o / 2, w + 0.06, 0.14, o + 0.04, st.trim, { ch: D > 1 ? 0.02 : 0, back: true });
+    for (const s of D > 1 ? [-0.36, 0.02, 0.38] : [-0.3, 0.3]) box(M.stone, u + w * s, y - 0.2, o * 0.42, 0.12, 0.14, o * 0.84, st.trim.map((v) => v * 0.7), { back: true }); // the beams that carry it
     box(P, u, (y + B) / 2, o / 2, w - 0.02, B - y, o - 0.03, col.map((v) => v * 0.16), { back: true }); // the dark one sees in the seams
-    box(P, u, T + 0.11, o / 2, w + 0.16, 0.22, o + 0.12, col.map((v) => v * 0.62), { ch: 0.02, back: true });
+    box(P, u, T + 0.11, o / 2, w + 0.16, 0.22, o + 0.12, col.map((v) => v * 0.62), { ch: D > 1 ? 0.02 : 0, back: true });
     for (const s of [-1, 1]) { const x = u + s * (w / 2 - 0.004), a = s > 0 ? o - 0.01 : 0.02, b = s > 0 ? 0.02 : o - 0.01, k = between(0.7, 1), lo = [col[0] * 0.42 * k, col[1] * 0.36 * k, col[2] * 0.3 * k], hi = col.map((v) => v * 0.85 * k); quad(P, [x, y, a], [x, y, b], [x, B, b], [x, B, a], null, { cols: [lo, lo, hi, hi], div: [1, 2] }); box(M.metal, u + s * (w / 2 - 0.03), (B + T) / 2, o / 2, 0.06, T - B, o, cs, { back: true }); }
     W.frame({ ...F, x: F.x + F.nx * o, z: F.z + F.nz * o });
-    const n = Math.max(3, Math.round(w / between(0.42, 0.62))), pw = w / n, odd = r() < 0.7 ? Math.floor(r() * n) : -1, tin = r() < 0.28, H = B - y;
+    const n = Math.max(3, Math.round(w / between(0.5, 0.66))), pw = w / n, odd = r() < 0.7 ? Math.floor(r() * n) : -1, tin = r() < 0.28, H = B - y;
     if (tin) { const m = Math.round(w / (D > 1 ? 0.045 : 0.1)); sheet(P, m, 3, (s, t) => [L + w * s, y + H * t, Math.sin(s * m * Math.PI * 0.5) * 0.014], (s, t) => { const f = (0.72 + 0.3 * t + 0.16 * Math.sin(s * m * Math.PI * 0.5 + 0.9)) * (0.9 + 0.12 * Math.sin(Math.floor(s * n) * 7.3)), e = Math.max(0, 1 - t * 2.4) * (0.5 + 0.5 * Math.sin(s * 19 + n)); return [col[0] * f * (1 - 0.35 * e), col[1] * f * (1 - 0.55 * e), col[2] * f * (1 - 0.68 * e)]; }); }
     else for (let i = 0; i < n; i++) {
       const g = 0.011, a = L + pw * i + g, b = a + pw - 2 * g, k = between(0.8, 1.12), c = i === odd ? jit(pick(['#c2bda8', '#5f7f86', '#8c5a3c', '#6f7a70']), 0.2) : col, d = (i === odd ? 0.012 : 0) + r() * 0.004, y1 = i === odd ? B - between(0, 0.3) : B, mid = y + H * between(0.25, 0.45);
@@ -436,7 +436,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // Bare wall between the windows, on foot: mended, peeling, brick where the render fell, rain down it.
   function weathered(a, b, y0, y1, st, wall, holes) {
     const t = st.tint, free = (x, v, p, q) => x - p > a && x + p < b && v - q > y0 + 0.12 && v + q < y1 - 0.05 && holes.every(([hu, hy, hw, hz]) => Math.abs(x - hu) > hw / 2 + p + 0.05 || Math.abs(v - hy) > hz / 2 + q + 0.12);
-    for (let k = 0, n = D > 1 ? 7 : 3; k < n; k++) { const x = between(a, b), v = between(y0, y1), p = between(0.12, 0.42), q = between(0.1, 0.38); if (!free(x, v, p, q)) continue; const c = r(); if (c < 0.24 && wall !== M.wall.brick) { patch(M.wall.render, x, v, 0.0035, p * 1.12, q * 1.12, t.map((e) => e * 1.35 + 0.01), 14); patch(M.wall.brick, x, v, 0.0048, p * 0.92, q * 0.92, C('#8a5a48').map((e) => e * 0.62), 14); } else patch(wall, x, v, 0.0035 + k * 0.0002, p, q, t.map((e) => e * (c < 0.62 ? 1.4 : 0.6)), 12); }
+    for (let k = 0, n = D > 1 ? 6 : 2; k < n; k++) { const x = between(a, b), v = between(y0, y1), p = between(0.12, 0.42), q = between(0.1, 0.38); if (!free(x, v, p, q)) continue; const c = r(); if (c < 0.24 && wall !== M.wall.brick) { patch(M.wall.render, x, v, 0.0035, p * 1.12, q * 1.12, t.map((e) => e * 1.35 + 0.01), 14); patch(M.wall.brick, x, v, 0.0048, p * 0.92, q * 0.92, C('#8a5a48').map((e) => e * 0.62), 14); } else patch(wall, x, v, 0.0035 + k * 0.0002, p, q, t.map((e) => e * (c < 0.62 ? 1.4 : 0.6)), 12); }
     for (const [hu, hy, hw, hz] of holes) { const s = hy - hz / 2 - 0.1; streak(hu - hw * 0.46, s, 0.45, between(0.9, 2.2)); streak(hu + hw * 0.44, s, 0.5, between(0.8, 2)); if (r() < 0.5) streak(hu + (r() - 0.5) * hw * 0.6, s, hw * 0.5, between(0.5, 1.1), C('#4a2612').map((e) => e * 0.8)); }
     for (let k = 0; k < 2; k++) streak(between(a, b), y1 - 0.05, between(0.3, 0.9), between(0.8, 2.6));
   }
@@ -661,7 +661,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
         const edge = o.side && (i === 0 || i === bays - 1), near = edge ? 0.16 : 9; // side fronts: no deep rooms at the corner, the main front has one there
         const lit = () => { const v = r(); return edge ? 'dark' : v < 0.32 ? 'warm' : v < 0.54 ? 'cool' : v < 0.6 ? 'tv' : v < 0.64 ? 'altar' : v < 0.82 ? 'dim' : 'dark'; };
         let T = types[i]; if (q < 0.18) T = 'wide'; if (y1 > h - 0.4 && T !== 'pair') T = 'wide'; if ((D < 1 || o.calm) && T !== 'pair') T = 'wide';
-        const c = y0 + 0.95 + (Math.min(1.45, fh - 1.4)) / 2, hh = Math.min(1.45, fh - 1.4);
+        const slit = WALKING && fh < 2.1, c = slit ? y0 + fh * 0.56 : y0 + 0.95 + (Math.min(1.45, fh - 1.4)) / 2, hh = slit ? 0.68 : Math.min(1.45, fh - 1.4); // slit: the low lofts over the shops had windows a hand high
         if (T === 'wide') holes.push([u, c, Math.min(bw - 0.9, between(1.5, 2.1)), hh]); else if (T === 'pair') holes.push([u - bw * 0.23, c, 0.92, hh], [u + bw * 0.23, c, 0.92, hh]);
         else if (T === 'balcony') holes.push([u, y0 + 1.16, bw - 1.0, 2.2]);
         const winO = { frame: st.sash, wall, tint, near, busy: o.busy };

@@ -6,5 +6,5 @@
   {"name": "tram stop", "pos": [26, 69.5], "look": [15, 1.7, 64]},
   {"name": "tram street far", "pos": [6, 57], "look": [-24, 2, 55]},
   {"name": "crossing kerb", "pos": [20.5, 24.2], "look": [12, 1.6, 36]},
-  {"name": "tram street east", "pos": [50, 68.5], "look": [80, 4, 68]}
+  {"name": "main road west", "pos": [2, 32], "look": [-40, 6, 32]}
 ] }
