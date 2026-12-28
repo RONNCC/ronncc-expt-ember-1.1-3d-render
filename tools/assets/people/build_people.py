@@ -24,7 +24,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geo as G  # noqa: E402
 import hair as HR  # noqa: E402
-from body import BONES, NAMES, Base, Body, J  # noqa: E402
+from body import BONES, NAMES, Base, Body, J, between, rot  # noqa: E402
 
 COMMIT = "a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
 KIND = dict(skin=0, eye=1, hair=2, cloth=3, knit=4, denim=5, shiny=6, leather=7, sole=8, metal=9, quilt=10, lining=11, tights=12)
@@ -53,6 +53,12 @@ class Person:
             W = w
         elif W is None:
             W = self.B.near.take(V, self.B.W)
+        # fourth number of the colour: how deep in a fold a point of a garment lies (1 open .. 0.25), read off the full simulated mesh; the walk's
+        # material takes it for shade (people-cloth.js), everything else ignores it
+        crease = np.ones(len(V))
+        if near and len(V) > 2500 and 2.5 < np.median(kd) < 11.5:
+            crease = np.clip(0.90 + 190 * G.smooth(np.einsum("ij,ij->i", V - G.smooth(V, T, 12), G.normals(V, T))[:, None] * (1, 0, 0), T, 1)[:, 0], 0.25, 1)
+        col = np.concatenate([col, crease[:, None]], 1)
         near = near and int(near * FINE)
         if near and len(T) > near:
             t = G.Near(V)
@@ -167,17 +173,18 @@ class Person:
             s = np.where(arm, np.minimum(s, k), s)
         return s
 
-    def skirt_weights(self, V, W, top):
-        """Cloth below the hips follows both legs softly through two flap bones."""
+    def skirt_weights(self, V, W, top, tail=0.62):
+        """Cloth below the hips follows both legs softly through two flap bones. tail: how much of it goes with the flaps."""
         B, W = self.B, W.copy()
         hip = B.rest["thighL"][1]
         k = ss(top, hip - 0.12 * self.H, V[:, 1]) * (B.arm("L", W) + B.arm("R", W) < 0.4)
         front = ss(-0.07, 0.07, V[:, 2])
         side = ss(-0.05, 0.05, V[:, 0])
         S = np.zeros_like(W)
-        S[:, J["skirtF"]], S[:, J["skirtB"]] = 0.62 * front, 0.62 * (1 - front)
-        S[:, J["thighL"]], S[:, J["thighR"]] = 0.22 * side, 0.22 * (1 - side)
-        S[:, J["hips"]] = 0.16
+        S[:, J["skirtF"]], S[:, J["skirtB"]] = tail * front, tail * (1 - front)
+        S[:, J["thighL"]], S[:, J["thighR"]] = (0.84 - tail) * side, (0.84 - tail) * (1 - side)
+        S[:, J["hips"]] = 0.16 if tail < 0.7 else 0.0
+        S /= S.sum(1, keepdims=True)
         return W * (1 - k[:, None]) + S * k[:, None]
 
     def hang(self, V, T, pin, slack, stiff=5.0, bend=0.35, gap=0.004, frames=26, **k):
@@ -185,6 +192,65 @@ class Person:
         bodies = [(self.B.V, self.B.T)] + self.worn
         bv, bf = G.merge(bodies)
         return G.drape(V, T, (bv, bf), pin, slack, frames, stiff, bend, gap=gap, **k)
+
+    def pose(self):
+        """World turns and joint places of someone caught in mid-step under an umbrella: elbows bent, upper arms down, the trunk turned a
+        little against the hips, one knee ahead. The turns are those people.js makes (aim: the shortest way for a bone to its new direction)."""
+        if getattr(self, "_pose", None):
+            return self._pose
+        r, R, at = self.B.rest, {}, {}
+        e = lambda x, y, z: rot((1, 0, 0), x) @ rot((0, 1, 0), y) @ rot((0, 0, 1), z)
+        turn = dict(hips=e(0, -0.10, 0.04), spine=e(0.04, 0.0, 0.0), chest=e(0.08, 0.12, -0.06), neck=e(0.10, 0.05, 0), head=e(0.05, 0, 0))
+        aims = dict(uarmL=("farmL", (0.20, -0.96, 0.10)), farmL=("handL", (-0.12, -0.18, 0.95)), uarmR=("farmR", (-0.17, -0.97, -0.06)), farmR=("handR", (0.02, -0.55, 0.80)),
+                    thighL=("shinL", (0.03, -0.93, 0.36)), shinL=("footL", (0.0, -0.96, -0.22)), thighR=("shinR", (-0.03, -0.98, -0.12)), shinR=("footR", (0.0, -0.95, -0.30)))
+        for b, p in BONES:
+            R[b] = turn[b] if b in turn else between(unit(r[aims[b][0]] - r[b]), unit(np.array(aims[b][1]))) if b in aims else R[p]
+            at[b] = r[b] if p is None else at[p] + R[p] @ (r[b] - r[p])
+        self._pose = np.stack([R[b] for b in NAMES]), np.stack([at[b] - R[b] @ r[b] for b in NAMES])
+        return self._pose
+
+    def crumple(self, V, T, W, pin, slack, stiff, bend, gap, frames=22, most=0.045, gain=1.6, crease=0.0085, seed=1, parts=(0.7, 1.0, 0.7)):
+        """The folds of a moving body: the garment is put on the bent, turned figure (skinned as in the game) and the cloth simulation runs
+        again there, its cut being the cloth as it hung before; then the result is brought back to the rest pose through the same skinning.
+        So elbows, armpits, waist and knees carry the creases that bending makes, and they are right where people.js bends them."""
+        R, o = self.pose()
+        M = lambda w: (np.einsum("ij,jkl->ikl", w, R), w @ o)
+        put = lambda v, w: (lambda m: np.einsum("ikl,il->ik", m[0], v) + m[1])(M(w))
+        W = W / W.sum(1, keepdims=True)
+        for _ in range(2):  # no torn seams where weights change fast
+            W = G.smooth(W, T, 2)
+        bodies = [(put(self.B.V, self.B.W), self.B.T)] + [(put(v, self.B.near.take(v, self.B.W)), t) for v, t in self.worn]
+        P = G.drape(put(V, W), T, G.merge(bodies), pin, slack, frames, stiff, bend, gap=gap, cut=V)
+        A, b = M(W)
+        Q = np.linalg.solve(A + 0.02 * np.eye(3), (P - b)[:, :, None])[:, :, 0]
+        Q0 = np.linalg.solve(A + 0.02 * np.eye(3), (put(V, W) - b)[:, :, None])[:, :, 0]
+        d = (Q - Q0) * (1 - pin)[:, None]
+        l = np.linalg.norm(d, axis=1, keepdims=True)
+        d *= np.where(l > most, (most + (l - most) * 0.25) / np.maximum(l, 1e-9), 1.0)
+        d = G.smooth(d, T, 2)
+        V2 = V + d
+        S = G.smooth(V2, T, 14)
+        V2 = V2 + (V2 - S) * (gain - 1) * (1 - pin)[:, None]
+        # the simulation's cells are a centimetre wide, too coarse for the sharp backs of pressed folds: those are laid on top, where joints bend
+        calm = 1 - 0.85 * ss(0.05, 0.025, np.abs(V[:, 0])) * (V[:, 2] > 0)  # the button side lies flat, a tie on it
+        return V2 + (self.folds(V2, G.normals(V2, T), W, crease, seed, *parts) - V2) * ((1 - pin) * calm)[:, None]
+
+    @staticmethod
+    def settle(V, T, rounds=6, keep=None):
+        """Where cloth has folded through itself (a triangle faces against the smoothed cloth round it), let it relax until it no longer does."""
+        for i in range(rounds):
+            S = G.smooth(V, T, 10)
+            n = G.normals(S, T)
+            t = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+            m = n[T].mean(1)
+            bad = (unit(t) * unit(m)).sum(1) < 0.12
+            if not bad.any():
+                break
+            f = np.zeros((len(V), 3))
+            f[T[bad].ravel()] = 1
+            f = np.clip(G.smooth(f, T, 3) * 2.2, 0, 1)
+            V = V + (S - V) * f * (1 if keep is None else (1 - keep)[:, None])
+        return V
 
     def snug(self, V, m, d=0.007):
         """Move some vertices onto the body, d away from it (waistbands, cuffs)."""
@@ -200,7 +266,7 @@ class Person:
 
     def top(self, col, kind="cloth", ease=0.012, arms=(0.060, 0.051, 0.038), cuff=1.0, hem=0.5, flare=0.0, waist=None, vneck=None, slack=0.06, seed=1,
             tint=1.0, near=3400, smooth=8, neck=0.02, hood=False, long_from=0.72, slope=0.55, bare_arms=False, band=None, stiff=5.0, bend=0.35, gap=0.004,
-            amp=0.0, shoulder=0.008, cinch=0.012, fall=26, cell=0.010, calm=0.9):
+            amp=0.0, shoulder=0.008, cinch=0.012, fall=26, cell=0.010, calm=0.9, wear=0.09, crease=0.0085):
         """Upper garment as one skin, then hung on the body. hem: height as a share of stature; vneck: depth (m) of an open front;
         arms: sleeve radius at the upper arm, elbow and cuff for a stature of 1.7 m; band: the hem is held (tucked in or ribbed)."""
         B, H = self.B, self.H
@@ -267,17 +333,30 @@ class Person:
         if waist:  # nor may it turn over itself under the belt
             u = ss(0.055, 0.022, np.abs(V[:, 1] - waist[0])) * (arm < 0.3)
             V = V + (G.smooth(V, T, 12) - V) * (0.9 * u)[:, None]
+        if wear:
+            V0, V = V, self.crumple(V, T, W, pin, wear, stiff * 0.7, bend * 0.6, gap, crease=crease, seed=seed)
+            still = np.zeros(len(V))  # a belt or a held hem lies on the cloth as it hung: no fold may break through it
+            if waist:
+                still = ss(0.055, 0.026, np.abs(V0[:, 1] - waist[0])) * (arm < 0.3)
+            if band:
+                still = ss(hem * H + 0.040, hem * H + 0.012, V0[:, 1]) * (arm < 0.3)
+            if not band and not waist:  # a loose jacket caught on the seat of the trousers and piled up there: below the waist it hangs as before
+                still = 0.92 * ss(0.61 * H, 0.54 * H, V0[:, 1]) * (arm < 0.3)
+            still = np.maximum(still, 0.8 * ss(0.060, 0.022, self.sleeve_cut(V0, W, cuff)) * (arm > 0.6))  # a cuff holds its shape
+            V = V + (V0 - V) * still[:, None]
+        V = self.settle(V, T)
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
-        W = self.skirt_weights(V, W, 0.53 * H) if hem < 0.52 else W
+        W = self.skirt_weights(V, W, 0.53 * H, 0.62 if hem < 0.45 else 0.80) if hem < 0.52 else W  # a jacket's short hem lies right on the thighs
         if hem >= 0.47:  # a short hem hangs from the hips, not from the thighs
             legs = B.leg("L", W) + B.leg("R", W)
-            W[:, J["hips"]] += legs * 0.55
+            held = 0.55 * ss(0.500 * H, 0.550 * H, V[:, 1])  # at the hem the raised thigh pushes the cloth ahead of it, or it would come through
+            W[:, J["hips"]] += legs * held
             for q in ("thigh", "shin"):
                 for sd in "LR":
-                    W[:, J[q + sd]] *= 0.45
+                    W[:, J[q + sd]] *= 1 - held
         if hood:
             up = ss(B.rest["neck"][1] + 0.01, B.rest["head"][1] + 0.03, V[:, 1])
             W *= (1 - up)[:, None]
@@ -344,7 +423,7 @@ class Person:
         return self.shellW[0].take(np.asarray(V, float), self.shellW[1], 4)
 
     def trousers(self, col, kind="cloth", ease=0.007, cut=(0.080, 0.066, 0.058), top=0.585, ankle=0.022, slack=0.06, seed=5, tint=0.5, near=1400, under=0.52, stiff=5.0,
-                 bend=0.35, amp=0.0):
+                 bend=0.35, amp=0.0, wear=0.07):
         """cut: leg radius at mid thigh, knee and hem for a stature of 1.7 m."""
         B, H = self.B, self.H
         off = ease * (1 - B.w("footL", "footR", "toeL", "toeR"))
@@ -366,13 +445,17 @@ class Person:
         V, T = G.compact(V, T)
         pin = ss(top * H - 0.030, top * H - 0.012, V[:, 1])
         V = self.hang(V, T, pin, slack, stiff, bend)
+        under_ = (self.tuck(V, T, under), T)  # what a jacket slides on: the smooth legs, or it catches on their folds and piles up
+        if wear:
+            V = self.crumple(V, T, B.near.take(V, B.W), pin, wear, stiff * 0.7, bend * 0.6, 0.004, crease=0.0065, seed=seed, parts=(0.3, 0.0, 1.0))
+            V = self.settle(V, T)
         V[:, 1] = np.maximum(V[:, 1], 0.012 + 0.004 * G.noise(V * 20, seed))
         W = B.near.take(V, B.W)
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed, 0.4, 0, 1)
         V = self.tuck(V, T, under)
         V, T, lin = G.hem(V, T, 0.004, 0.02)
-        self.worn = self.worn + [(V, T)]
+        self.worn = self.worn + [under_]
         W = B.near.take(V, B.W)
         self.shell, self.shellW = G.bvh(V, T), (G.Near(V), W.copy())
         for s_ in "LR":  # the cuff hangs from the shin and only nudges with the foot
@@ -430,14 +513,17 @@ class Person:
         order = np.argsort(out[:, 0])
         x0, x1 = (np.interp(ys, out[order, 0], out[order, k]) for k in (1, 2))
         G_ = np.zeros((ny, nx, 3))
-        last = None
+        mid = self.B.rest["neck"][2]
         for i, y in enumerate(ys):
             for j, u in enumerate(np.linspace(0, 1, nx)):
                 x = x0[i] + (x1[i] - x0[i]) * u
                 p, _ = G.cast(self.shell, (x, y, side * 0.6), (0, 0, -side))
-                z = p[2] if p is not None else (last if last is not None else 0.1 * side)
-                last = z
-                G_[i, j] = (x, y, z + side * lift)
+                ok = p is not None and (p[2] - mid) * side > 0  # through an open collar the ray lands on the far side of the garment
+                G_[i, j] = (x, y, p[2] + side * lift if ok else np.nan)
+        for j in range(nx):  # what found no cloth follows the nearest piece of the same column that did
+            z = G_[:, j, 2]
+            ok = np.isfinite(z)
+            G_[:, j, 2] = np.interp(np.arange(ny), np.nonzero(ok)[0], z[ok]) if ok.any() else 0.1 * side
         V = G_.reshape(-1, 3)
         F = [(i * nx + j, (i + 1) * nx + j, (i + 1) * nx + j + 1, i * nx + j + 1) for i in range(ny - 1) for j in range(nx - 1)]
         T = G.tris(F)
@@ -481,10 +567,12 @@ class Person:
     def neck_ring(self, profile, gap=0.35, col=WHITE, kind="cloth", tint=1.0, base=0.0, slope=0.55, back=0.0, n=30, taper=None, far=0.6, W=None, leaf=()):
         """Collar: profile = [(out, up), ...] swept round the neck with an opening of +-gap rad at the front."""
         B, nk = self.B, self.B.rest["neck"]
-        m = (np.abs(B.V[:, 1] - (nk[1] + 0.045)) < 0.02) & (B.w("neck", "head") > 0.5)
+        # the neck where the collar goes round it: a slice along the slope, low at the throat. (A level slice also cuts the chin, and
+        # a collar cut to that stands a hand's breadth off the throat.)
+        m = (np.abs(self.neck_plane(B.V, 0.014, slope * 0.9)) < 0.011) & (np.abs(B.V[:, 0]) < 0.08) & (np.abs(B.V[:, 2] - nk[2]) < 0.09) & (B.w("neck", "head", "chest") > 0.8)
         P = B.V[m]
-        rx, zc = np.abs(P[:, 0]).max(), (P[:, 2].max() + P[:, 2].min()) / 2
-        rz = (P[:, 2].max() - P[:, 2].min()) / 2
+        rx, zc = np.abs(P[:, 0]).max() + 0.002, (P[:, 2].max() + P[:, 2].min()) / 2
+        rz = (P[:, 2].max() - P[:, 2].min()) / 2 + 0.002
         full = gap <= 0
         A = np.linspace(gap, 2 * np.pi - gap, n, endpoint=not full)
         rings = []
@@ -535,10 +623,10 @@ class Person:
             col = col * (1 - w) + np.asarray(c, float) * w
         red = tone * (1.0, 0.76, 0.72)
         for sx in (1, -1):
-            spot((sx * 0.036, mid[1] - 0.036, mid[2] + 0.005), 0.021, 0.5, red)
-            spot((sx * 0.072, mid[1] - 0.012, mid[2] - 0.085), 0.02, 0.45, red)  # ears
+            spot((sx * 0.036, mid[1] - 0.036, mid[2] + 0.005), 0.021, 0.26, red)
+            spot((sx * 0.072, mid[1] - 0.012, mid[2] - 0.085), 0.02, 0.30, red)  # ears
         nose = V[np.argmax(np.where(head > 0.5, V[:, 2] - np.abs(V[:, 0]) * 3 - np.abs(V[:, 1] - mid[1] + 0.035), -9))]
-        spot(nose, 0.016, 0.45, red)
+        spot(nose, 0.016, 0.22, red)
         for c in (el, er):  # lids: darker crease and lash line
             d = np.linalg.norm(V - c, axis=1) / r
             up = V[:, 1] > c[1] - r * 0.28
@@ -692,8 +780,8 @@ class Person:
         if FINE <= 1 and style != "thin":  # the browser: a solid head of hair, on which the cards only draw locks and a broken outline
             self.hair(old, col, seed, near=560, full=0.86)
         V, T = HR.undercap(self, S, style, vol, near, seed)
-        if style != "thin" and FINE > 1:
-            self.add(V, T, np.array(col) * 0.55, "hair", 0, "head", near)
+        if FINE > 1 or style == "thin":  # thin hair shows some scalp, but not a bald gap between two locks
+            self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.62), "hair", 0, "head", near)
         V, N, U, T, C = HR.cards(self, S, style, col, seed, **k)
         W = np.zeros((len(V), len(NAMES)))
         w = ss(S.chin - 0.01, S.chin - 0.13, V[:, 1]) * (0.75 if style in ("long", "bob") else 0.15)
@@ -744,7 +832,7 @@ class Person:
         front = dict(short=0.80, crop=0.83, bob=0.655, long=0.86, bun=0.87, pony=0.80, perm=0.82)[style]
         side = 0.44 if style in ("short", "crop", "perm") else 0.5
         nape = dict(short=0.10, crop=0.14, perm=0.05).get(style, 0.08)
-        line = np.interp(u, [-1.2, -0.52, -0.34, -0.26, 0.10, 0.17, 0.33, 0.62, 0.85, 1.2], [nape, nape + 0.08, 0.44, 0.66, 0.67, side, side + 0.05, front - 0.10, front, front + 0.01])
+        line = np.interp(u, [-1.2, -0.52, -0.36, -0.25, -0.16, 0.0, 0.30, 0.38, 0.47, 0.62, 0.85, 1.2], [nape, nape + 0.05, 0.25, 0.44, 0.57, 0.605, 0.61, side + 0.04, side + 0.05, front - 0.10, front, front + 0.01])
         s = (q - line) * hh
         if style in ("bob", "long"):
             wall = np.where((u < 0.34) & (np.abs(V[:, 0]) > hw * 0.72) | (u < -0.1), (q - low) * hh, -0.01)
@@ -938,7 +1026,7 @@ class Glb:
         q = np.round(np.clip(A["V"] / SC, -1, 1) * 32767).astype("<i2")
         pos = np.concatenate([q, np.zeros((len(q), 1), "<i2")], 1).astype("<i2")
         n = np.round(np.concatenate([A["N"], np.zeros((len(q), 1))], 1) * 127).astype("i1")
-        col = np.round(np.clip(np.concatenate([A["col"], np.ones((len(q), 1))], 1), 0, 1) * 255).astype("u1")
+        col = np.round(np.clip(A["col"] if A["col"].shape[1] == 4 else np.pad(A["col"], ((0, 0), (0, 1)), constant_values=1), 0, 1) * 255).astype("u1")
         uv = np.zeros((len(q), 4), "u1")
         uv[:, 0], uv[:, 1] = np.round(A["kind"] / 16 * 255), np.round(A["tint"] * 255)
         ji = np.argsort(-A["W"], axis=1)[:, :4]

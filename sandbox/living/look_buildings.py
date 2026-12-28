@@ -243,7 +243,33 @@ def wet(mat):
     look.feed(mat, "Normal", n.bump(n.noise(24.0, 3.0, 0.6), 0.55, 0.02))
 
 
-def glow(mat, gain, dirt, shade=False):
+def lived_in(n, k):
+    """No two rooms are lit alike: another lamp every metre or two along the wall (many almost dark, some cool tubes, some
+    weak bulbs), folds of curtain, light that falls off towards the sill, dark shapes of furniture, plants and people."""
+    f = n.new("ShaderNodeSeparateXYZ")
+    n.put(f.inputs[0], n.facade())
+    along, z = f.outputs[0], f.outputs[1]
+    cell = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="2D")
+    c = n.new("ShaderNodeCombineXYZ")
+    n.put(c.inputs[0], n.m("FLOOR", n.m("DIVIDE", along, 1.9))), n.put(c.inputs[1], n.m("FLOOR", n.m("DIVIDE", n.m("ADD", z, -0.3), 3.1)))
+    n.put(cell.inputs["Vector"], c.outputs[0])
+    r = n.new("ShaderNodeSeparateColor")
+    n.put(r.inputs[0], cell.outputs["Color"])
+    up = n.ramp(z, 3.0, 4.2)  # flats; below them the shops keep more of their light
+    on = n.ramp(r.outputs[0], 0.25, 0.9, 0.10, 0.85)
+    folds = n.noise(1.0, 2.0, 0.5, n.at(9.0, 9.0, 0.25))
+    lumps = n.noise(1.0, 3.0, 0.55, n.at(2.1, 2.1, 1.3))
+    part = n.m("FRACT", n.m("DIVIDE", n.m("ADD", z, -0.3), 3.1))  # height within the storey
+    fall = n.ramp(part, 0.25, 0.85, 0.30, 1.0)
+    shapes = n.ramp(n.m("ADD", lumps, n.m("MULTIPLY", part, 0.25)), 0.52, 0.60, 0.22, 1.0)
+    flat = n.m("MULTIPLY", n.m("MULTIPLY", on, fall), n.m("MULTIPLY", n.ramp(folds, 0.3, 0.7, 0.55, 1.15), shapes))
+    shop = n.m("MULTIPLY", n.ramp(z, 0.3, 2.3, 0.35, 0.95), n.ramp(lumps, 0.36, 0.58, 0.45, 1.05))
+    much = n.m("MULTIPLY", n.m("ADD", n.m("MULTIPLY", up, flat), n.m("MULTIPLY", n.m("SUBTRACT", 1.0, up), shop)), k)
+    hue = n.mix(n.ramp(r.outputs[1], 0.45, 0.75), (1.0, 0.70, 0.40), (0.55, 0.95, 0.95))
+    return much, n.mix(up, (0.86, 1.0, 0.98), hue)
+
+
+def glow(mat, gain, dirt, shade=False, lived=0.0):
     """Unlit surfaces that carry their own light. shade: rooms also darken in every gap, corner and under-shelf, as soft light does."""
     n = N(mat)
     for e in [x for x in mat.node_tree.nodes if x.type == "EMISSION"]:
@@ -255,6 +281,10 @@ def glow(mat, gain, dirt, shade=False):
             runs = n.noise(1.0, 4.0, 0.7, n.at(9.0, 9.0, 1.2))
             k = n.m("MULTIPLY", k, n.ramp(runs, 0.5, 0.75, 1.0, 0.55))
             k = n.m("MULTIPLY", k, n.m("ADD", 0.12, n.m("MULTIPLY", n.m("POWER", ao.outputs["AO"], 1.5), 1.05)))
+        if lived:
+            much, hue = lived_in(n, lived)
+            k = n.m("MULTIPLY", k, much)
+            src = n.mix(0.85, src, hue, "MULTIPLY")
         n.put(e.inputs["Color"], n.gain(src, k))
         e.inputs["Strength"].default_value *= gain
     mat.cycles.emission_sampling = "NONE"
@@ -339,7 +369,7 @@ def apply(cfg, scene):
         elif name.startswith("glass"):
             glass(mat)
         elif name.startswith("room"):
-            glow(mat, ROOM, 0.22, True)
+            glow(mat, ROOM, 0.22, True, cfg.get("livedIn", 0.0))
         elif name.startswith("lamp"):
             glow(mat, LAMP, 0.0)
         elif name.startswith("neon"):
