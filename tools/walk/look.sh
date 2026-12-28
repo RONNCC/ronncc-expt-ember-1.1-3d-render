@@ -5,8 +5,9 @@
 set -eu
 branch=${1:-$(git rev-parse --abbrev-ref HEAD)}; out=${2:-out/walk-look/$branch}
 repo=repos/RONNCC/ronncc-expt-ember-1.1-3d-render
-run=$(gh api -X GET "$repo/actions/workflows/walk-look.yml/runs" -f branch="$branch" -f per_page=1 \
-  --jq '.workflow_runs[0] | select(.) | [.id, .status, .conclusion // "-", .head_sha[:7]] | @tsv')
+# RUN=<id> takes that run instead of the newest one, as soon as any of its pictures are there.
+if [ -n "${RUN:-}" ]; then run="$RUN	completed"; else run=$(gh api -X GET "$repo/actions/workflows/walk-look.yml/runs" -f branch="$branch" -f per_page=1 \
+  --jq '.workflow_runs[0] | select(.) | [.id, .status, .conclusion // "-", .head_sha[:7]] | @tsv'); fi
 [ -n "$run" ] || { echo "no run for $branch yet"; exit 3; }
 echo "$run"
 [ "$(echo "$run" | cut -f2)" = completed ] || exit 3
