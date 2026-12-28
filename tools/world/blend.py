@@ -403,6 +403,8 @@ def main():
     rep = living.apply_living({**cfg, "camera": {}}, scene)
     rep["sky"] = living.storm_sky(cfg)
     living.point_lamps(scene)
+    rep["sea"] = living.sea.apply(cfg, scene)
+    bpy.data.objects["harbour.water"].modifiers["Ocean"].viewport_resolution = 10  # quicker while playing; a render has all of it
     rep["glitter"] = living.glitter_paths(cfg, scene)
     group = living.mist_group({**living.MIST, **cfg["atmosphere"]["mist"], "shafts": 0.0})
     rep["misted"] = sum(bool(setup_scene.add_fog(m, group)) for m in bpy.data.materials if m.use_nodes and m.name != "sky.dome")
@@ -417,6 +419,11 @@ def main():
     with open(CAMS) as f:
         eye = film_cameras(scene, json.load(f))
     rep["collections"] = tidy(scene)
+    back = scene.camera, scene.frame_current
+    scene.camera = bpy.data.objects["Film: tram"]
+    rep["rider"] = living.sim_rider.apply({**cfg, "renderFrames": [592]}, scene)  # after tidy: her lamps go by her collection
+    scene.camera = back[0]
+    scene.frame_set(back[1])
     rep["lighter"] = lighter()
     plain_colours()
     scene.render.engine = "BLENDER_EEVEE_NEXT"
