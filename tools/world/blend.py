@@ -222,7 +222,18 @@ def lamps(scene, most=110):
             pass
         Wide.P = np.concatenate((P, [P.min(axis=0) - 6, P.max(axis=0) + 6] * (1 + len(P) // 40)))
         grid = L.light_grid
-        L.light_grid = lambda eye, lights, share: grid(eye, lights, share, most=260)
+
+        def light_grid(eye, lights, share):  # up to the roofs; six bits of each number are plenty and pack to a fifth of the size
+            im, *rest = grid(eye, lights, share, floor=1.25, top=30.0, most=200)
+            px = np.empty(im.size[0] * im.size[1] * 4, np.float32)
+            im.pixels.foreach_get(px)
+            px[px < 2e-4] = 0
+            px = (px.view(np.int32) & ~0x1FFFF).view(np.float32)
+            im.pixels.foreach_set(px)
+            im.update()
+            im.pack()
+            return (im, *rest)
+        L.light_grid = light_grid
         n["grid"] = L.soft_part(Wide, many, 1.0)
         L.light_grid = grid
     L.floors()
