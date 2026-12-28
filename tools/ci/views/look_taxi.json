@@ -1,0 +1,10 @@
+{
+  "name": "look_taxi",
+  "like": "opening_crossing",
+  "t0": 9.5,
+  "t1": 9.833333333333334,
+  "fps": 30,
+  "res": [1280, 640],
+  "interp": "linear",
+  "keys": [{"t": 9.5, "pos": [18.6, 1.5, 30.0], "target": [22.4, 0.75, 33.5], "fov": 42}]
+}

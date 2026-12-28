@@ -35,6 +35,9 @@ import bpy  # noqa: E402
 
 import setup_scene  # noqa: E402
 
+sys.path.insert(0, HERE)
+import look  # noqa: E402
+
 ROAD_GLOBS = ("*road*", "*asphalt*", "*street*", "*sidewalk*", "*pavement*", "*kerb*", "*curb*", "*zebra*", "*crossing*", "*ground*")
 
 
@@ -532,6 +535,7 @@ def main():
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
     wet_road()
+    rep["look"] = look.apply(cfg, scene)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
     if bad:
