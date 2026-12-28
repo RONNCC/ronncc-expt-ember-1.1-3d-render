@@ -5,6 +5,7 @@
 // Heights: asphalt 0, paint 0.006, sidewalk 0.15. Nothing here is a collider, and nothing stands in a walking area.
 
 import { WALKING } from './walking.js';
+import { PUDDLE_GLSL, WET_NOW } from './wet-streaks.js';
 import { texSize, Q } from '../quality.js';
 
 const SW = 0.15, PAINT_Y = 0.006;
@@ -131,16 +132,16 @@ function nightEnv(THREE) { // what a wet street mirrors: dark sky, a warm band o
 // stone: paving for a walker, not moonlit: warm grey, in blotches of wet and half dry, the odd replaced slab darker
 function wetPatch(mat, wet, walkTone = 1.6, stone = false) {
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uGroundMacro = { value: macroTex };
+    sh.uniforms.uGroundMacro = { value: macroTex }; if (WALKING) sh.uniforms.uLow = WET_NOW.uLow;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGroundXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGroundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGroundXZ;\nuniform sampler2D uGroundMacro;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vGroundXZ;\nuniform sampler2D uGroundMacro;${WALKING ? PUDDLE_GLSL : ''}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
   vec3 gA = texture2D(uGroundMacro, vGroundXZ / 21.0).rgb;
   vec3 gB = texture2D(uGroundMacro, vGroundXZ.yx / 6.7 + 0.37).rgb;
-  float gWater = smoothstep(${(wet[0] - wet[1]).toFixed(3)}, ${(wet[0] + wet[1]).toFixed(3)}, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * ${wet[2].toFixed(2)};
-  diffuseColor.rgb *= ${WALKING ? '(0.88 + 0.2 * gB.g) * (0.92 + 0.12 * gA.g) * (1.0 - 0.08 * gWater) * 0.92' : '(0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater)'} * ${(WALKING ? walkTone : 1.6).toFixed(2)};${WALKING && stone ? ' diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.88, 0.74, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55));' : ''}`) // 1.6: the tiles average about 0.6
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), ' + (WALKING ? '0.12' : '0.05') + ', gWater);')
+${WALKING ? `  vec2 gPool = puddle(vGroundXZ, ${wet[0].toFixed(3)}); float gWater = gPool.x;` : `  float gWater = smoothstep(${(wet[0] - wet[1]).toFixed(3)}, ${(wet[0] + wet[1]).toFixed(3)}, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * ${wet[2].toFixed(2)};`}
+  diffuseColor.rgb *= ${WALKING ? '(0.80 + 0.36 * gB.g) * (0.86 + 0.24 * gA.g) * mix(0.62, 0.44, gPool.y) * (1.0 - 0.45 * gWater)' : '(0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * gWater)'} * ${(WALKING ? walkTone : 1.6).toFixed(2)};${WALKING && stone ? ' diffuseColor.rgb *= vec3(1.1, 1.0, 0.86) * mix(0.88, 0.74, smoothstep(0.35, 0.65, gA.b * 0.45 + gB.r * 0.55));' : ''}`) // 1.6: the tiles average about 0.6
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b)' + (WALKING ? ' * mix(1.25, 0.9, gPool.y), 0.06' : ', 0.05') + ', gWater);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * gWater));');
   };
   mat.customProgramCacheKey = () => `ground:${wet}${WALKING ? `:${walkTone}:${stone}` : ''}`;
@@ -201,10 +202,10 @@ export function createGround(THREE, { seed = 1723 } = {}) {
   const kind = { asphalt: 'road', patch: 'road', zebra: 'road', paint: 'road', paintYellow: 'road', gutter: 'stone', kerb: 'stone', trackBed: 'stone', sidewalk: 'paving', plaza: 'paving', tactile: 'tactile' };
   const B = {};
   for (const k of Object.keys(M)) B[k] = new Mesh(TILE[kind[k]] ?? 1, ['zebra', 'paint', 'paintYellow'].includes(k));
-  const W = (film, walk) => (WALKING ? walk : film); // at one's feet a puddle thins out to nothing over a hand or two; from above it has an outline
-  for (const k of ['asphalt', 'patch', 'gutter', 'trackBed']) wetPatch(M[k], W([0.56, 0.035, 1], [0.575, 0.1, 0.9]), 0.95);
-  for (const k of ['zebra', 'paint', 'paintYellow']) wetPatch(M[k], W([0.57, 0.04, 0.8], [0.6, 0.1, 0.6]), 1.35);
-  for (const k of ['sidewalk', 'plaza', 'kerb', 'tactile']) wetPatch(M[k], W([0.6, 0.05, 0.75], k === 'sidewalk' || k === 'plaza' ? [0.585, 0.09, 0.85] : [0.62, 0.1, 0.7]), k === 'sidewalk' || k === 'plaza' ? 1.0 : 1.2, k === 'sidewalk' || k === 'plaza');
+  const W = (film, walk) => (WALKING ? walk : film); // on foot: how much higher it lies than the ground round it (puddle() in wet-streaks.js)
+  for (const k of ['asphalt', 'patch', 'gutter', 'trackBed']) wetPatch(M[k], W([0.56, 0.035, 1], [0]), 0.95);
+  for (const k of ['zebra', 'paint', 'paintYellow']) wetPatch(M[k], W([0.57, 0.04, 0.8], [0.02]), 1.35);
+  for (const k of ['sidewalk', 'plaza', 'kerb', 'tactile']) wetPatch(M[k], W([0.6, 0.05, 0.75], [k === 'sidewalk' || k === 'plaza' ? 0 : 0.06]), k === 'sidewalk' || k === 'plaza' ? 1.0 : 1.2, k === 'sidewalk' || k === 'plaza');
 
   const r = rngFor(seed, 'ground');
   const J = (v) => (r() - 0.5) * 2 * v;

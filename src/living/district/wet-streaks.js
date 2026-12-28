@@ -5,7 +5,31 @@
 // and soft waves lying across the streak that bend it and break it here and there. actors/wet-ground.js does the same for the
 // street lamps and the big signs, and sets the clock and the people each frame.
 export const FOLK = 6;
-export const WET_NOW = { uStreakT: { value: 0 }, uFolk: { value: new Float32Array(FOLK * 3) }, uFolkN: { value: 0 } }; // uFolk: x, z, height of the people nearest ahead
+export const WET_NOW = { uLow: { value: null }, uStreakT: { value: 0 }, uFolk: { value: new Float32Array(FOLK * 3) }, uFolkN: { value: 0 } }; // uFolk: x, z, height of the people nearest ahead
+
+// Where water stands, for every wet floor of the walk alike (ground.js, place-harbourfront.js, wet-ground.js, the streaks below),
+// a function of the place alone. Broad hollows, longer along the street than across, filled to one level: the big shapes come
+// from the map of low places (wet-ground.js) read coarse, the ragged outline from the same map read fine. More of it in the
+// gutters and the wheel tracks; on paving each slab lies a little higher or lower and the joints fill first.
+// x: water stands here; y: the soaked ground round it, 0 dry-ish .. 1 at the edge. raise: how much higher the thing lies.
+export const POOL = { level: 0.115, paving: 0.02, soaked: 0.10, big: [71, 47], mid: [23, 15], fine: 2.9 };
+export const PUDDLE_GLSL = `
+uniform sampler2D uLow;
+vec2 puddle(vec2 p, float raise) {
+  float coarse = log2(float(textureSize(uLow, 0).x) / 32.0);
+  float h = (textureLod(uLow, p / vec2(${POOL.big.map((v) => v.toFixed(1))}) + 0.17, coarse).r - 0.5) + (textureLod(uLow, p.yx / vec2(${[POOL.mid[1], POOL.mid[0]].map((v) => v.toFixed(1))}) + 0.4, coarse).r - 0.5) * 0.8 + (texture2D(uLow, p / ${POOL.fine.toFixed(1)}).r - 0.5) * 0.22;
+  vec2 q = p / vec2(0.4, 0.2); float soft = max(0.010, fwidth(h) * 0.8), foot = max(fwidth(q.x), fwidth(q.y)), level = ${POOL.level} + raise;
+  bool road = (p.y > 26.0 && p.y < 38.0) || (p.y > 56.0 && p.y < 66.0) || (p.y > -10.0 && p.y < 26.0 && p.x > 58.0 && p.x < 70.0);
+  if (road) {
+    vec4 g = abs(p.y - vec4(26.2, 37.8, 56.2, 65.8)); h += 0.09 * smoothstep(0.6, 0.05, min(min(g.x, g.y), min(g.z, g.w)));
+    if (p.y > 26.3 && p.y < 37.7) h += 0.05 * smoothstep(0.4, 0.1, abs(fract((p.y - 26.75) / 1.5 + 0.5) - 0.5) * 1.5); // the four lanes' wheel tracks
+  } else {
+    level += ${POOL.paving};
+    if (foot < 0.6) { q.x += mod(floor(q.y), 2.0) * 0.5; vec2 id = floor(q), f = q - id; f = min(f, 1.0 - f) * vec2(0.4, 0.2); // pavers 40 x 20 cm in half bond, as ground.js draws them
+      h += ((fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453) - 0.5) * 0.035 + 0.04 * smoothstep(0.014, 0.004, min(f.x, f.y))) * smoothstep(0.6, 0.25, foot); }
+  }
+  h -= level; return vec2(smoothstep(-soft, soft, h), smoothstep(-${POOL.soaked.toFixed(3)}, 0.0, h));
+}`;
 
 // 1 where the mirrored light comes through, less where somebody stands between; w: point on the ground
 export const FOLK_GLSL = `
@@ -41,16 +65,18 @@ export const streakShaders = (attributes, head) => ({
   fragmentShader: `varying vec3 vL; varying vec3 vT; varying vec3 vP; varying vec4 vK; uniform float uStreakT;
     float sh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh(i), sh(i + vec2(1.0, 0.0)), f.x), mix(sh(i + vec2(0.0, 1.0)), sh(i + vec2(1.0, 1.0)), f.x), f.y); }
-    ${FOLK_GLSL}
+    ${FOLK_GLSL}${PUDDLE_GLSL}
     void main() {
+      float pool = puddle(vP.xz, 0.0).x, loose = mix(1.0, 0.30, pool); // in a puddle the light itself, hardly stirred; beside it a faint broken streak
       vec2 u = normalize(vL.xz - cameraPosition.xz), g = vP.xz - cameraPosition.xz, q = vP.xz - vL.xz; float s = max(dot(g, u), 0.05), D = vK.z, k = max(cameraPosition.y - vP.y, 0.3);
       float along = dot(q, u), side = dot(q, vec2(-u.y, u.x)), f = fwidth(along);
       float n = mix(sn(vec2(side * 1.3, along * 8.0 - uStreakT * 0.55)), 0.5, smoothstep(0.06, 0.14, f)), o = mix(sn(vec2(side * 3.1 + 9.0, along * 25.0 + uStreakT * 0.9)), 0.5, smoothstep(0.018, 0.045, f)), r = 0.55 * n + 0.45 * o;
-      float hw = 0.36 * vK.w * s / D + 0.035 + 0.008 * s, x = (side + (r - 0.5) * 1.1 * hw) / hw;
-      float tilt = 0.5 * (atan(k, s) - atan(vL.y, max(D - s, 0.05))) + (r - 0.5) * 0.10; // of the stone that would show the light here
-      float a = exp(-x * x) * exp(-tilt * tilt / 0.030) * smoothstep(vK.x, vK.x * 1.6, s) * smoothstep(vK.y, mix(vK.y, vK.x, 0.6), s) * (1.0 - smoothstep(2.2, 3.1, abs(x)));
+      float hw = 0.36 * vK.w * s / D + 0.035 + 0.008 * s, x = (side + (r - 0.5) * 1.1 * hw * loose) / (hw * mix(1.0, 0.7, pool));
+      float tilt = 0.5 * (atan(k, s) - atan(vL.y, max(D - s, 0.05))) + (r - 0.5) * 0.10 * loose; // of the stone that would show the light here
+      float a = exp(-x * x) * exp(-tilt * tilt / mix(0.026, 0.0045, pool)) * smoothstep(vK.x, vK.x * 1.6, s) * smoothstep(vK.y, mix(vK.y, vK.x, 0.6), s) * (1.0 - smoothstep(2.2, 3.1, abs(x)));
       if (vP.z < -34.1 && vP.x > -14.0) a *= 0.3; // on the harbour, beside what its own water mirrors (harbour-water-walk.js)
-      a *= (0.34 + 0.8 * smoothstep(0.25, 0.75, r)) * (0.65 + 0.35 * sn(vP.xz * 0.8 + 7.0)) * (0.16 + 0.84 * pow(1.0 - k / length(vec2(k, s)), 1.6));
+      float px = fwidth(vP.x) + fwidth(vP.z), grain = mix(sn(vP.xz * 85.0) * 0.6 + sn(vP.xz * 31.0 + 3.0) * 0.4, 0.5, smoothstep(0.006, 0.03, px));
+      a *= mix(0.34 * (0.15 + 1.7 * smoothstep(0.35, 0.75, grain)), 1.15 * (0.55 + 0.6 * smoothstep(0.2, 0.7, r)), pool) * (0.65 + 0.35 * sn(vP.xz * 0.8 + 7.0)) * (0.16 + 0.84 * pow(1.0 - k / length(vec2(k, s)), 1.6));
       vec3 c = vT * a * 1.25 * folkFree(vP, (r - 0.5) * 0.2); gl_FragColor = vec4(c / (1.0 + 3.6 * max(c.r, max(c.g, c.b))), 1.0); // soft ceiling, so that a streak keeps its colour
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
