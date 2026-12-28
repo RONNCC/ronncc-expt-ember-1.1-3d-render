@@ -309,7 +309,9 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
           const red = !carGreen(sim.signals && sim.signals[x.cw.signalId]);
           if (!red) c.stopFor.delete(x.cw.id);
           else if (c.stopFor.has(x.cw.id) || dist >= (c.v * c.v) / (2 * B_COMMIT)) c.stopFor.add(x.cw.id);
-          if (x.cw.occupied || c.stopFor.has(x.cw.id)) a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, dist, c.v, 1.0));
+          // live: wait before the stripes when the queue beyond leaves no room
+          const full = road && lead && lead.v < 2 && lead.s - lead.len / 2 < x.sExit + c.len + 1.2 && dist >= (c.v * c.v) / (2 * B_COMMIT);
+          if (full || x.cw.occupied || c.stopFor.has(x.cw.id)) a = Math.min(a, idmAccel(c.v, c.v0, c.aMax, dist, c.v, 1.0));
           if (x.cw.occupied) c.hold = Math.min(c.hold, Math.max(front, x.sEntry - 0.3));
         }
         for (let zi = 0; zi < lane.zones.length; zi++) {

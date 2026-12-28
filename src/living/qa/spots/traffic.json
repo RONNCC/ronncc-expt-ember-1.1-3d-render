@@ -1,0 +1,10 @@
+{ "t": 40, "spots": [
+  { "name": "harbour front west", "pos": [38, -24], "look": [0, 1.5, -26] },
+  { "name": "harbour front east", "pos": [44, -26], "look": [78, 1.5, -28] },
+  { "name": "waterfront road", "pos": [48, -14], "look": [70, 1.2, -15] },
+  { "name": "side street north", "pos": [56, 14], "look": [64, 1.2, -16] },
+  { "name": "side street south", "pos": [72, -9], "look": [65, 1.4, 24] },
+  { "name": "tram stop", "pos": [30, 54.6], "look": [18, 1.5, 58] },
+  { "name": "tram stop from the shelter", "pos": [24, 68.5], "look": [21, 1.8, 57] },
+  { "name": "main road tunnel", "pos": [-20, 24.5], "look": [-37, 2, 32] }
+] }

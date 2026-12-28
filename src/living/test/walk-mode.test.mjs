@@ -44,8 +44,8 @@ test('the live world: 40 s among people and cars, nobody vanishes, nobody ends u
     if (bodyOverlap(walk.world, walk.feet) > 0.12) shoved++;
     for (const [id, e] of s) if (id.startsWith('ped')) {
       seen.add(id); const a = last.get(id);
-      if (Math.hypot(a.pos[0] - e.pos[0], a.pos[2] - e.pos[2]) > 0.6) jumps++;
-      if (i === 1200 && district.solids.sample(e.pos[0], e.pos[2]) < 0.02) inside++;
+      if (a.pos[1] > -20 && e.pos[1] > -20 && Math.hypot(a.pos[0] - e.pos[0], a.pos[2] - e.pos[2]) > 0.6) jumps++; // below: riding the tram
+      if (i === 1200 && e.pos[1] > -20 && district.solids.sample(e.pos[0], e.pos[2]) < 0.02) inside++;
     }
     last = s;
   }
