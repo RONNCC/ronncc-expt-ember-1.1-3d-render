@@ -90,8 +90,8 @@ export function emitters(THREE, district) {
 const lampLight = () => [...lampSites().map(([x, z]) => ({ p: [x, 5.05, z], n: [0, -1, 0], e: [16, 11.5, 6.5] })), ...(WALKING ? quayLight() : [])];
 // Walking only: the harbour front's lamps light the rain there too (its places draw their lamps with plain glowing materials,
 // which emitters() does not see, so rain fell there unlit and could not be seen): lamp posts, stall fronts, bulbs along the rail.
-const quayLight = () => [...quayLamps().map(([x, z]) => ({ p: [x, 4.75, z], n: [0, -1, 0], e: [16, 11.5, 6.5] })), ...[4, 13, 22].map((x) => ({ p: [x, 2.2, -20.9], n: null, e: [7, 4.4, 2.1] })),
-  ...[-16, -8, 0, 8, 16, 24, 31, 38, 46, 54, 62, 70, 77].map((x) => ({ p: [x, 2.3, -33.5], n: null, e: [3.4, 2.3, 1.2] }))];
+const quayLight = () => [...quayLamps().map(([x, z]) => ({ p: [x, 4.75, z], n: [0, -1, 0], e: [7, 5, 2.8] })), ...[4, 13, 22].map((x) => ({ p: [x, 2.2, -20.9], n: null, e: [2, 1.3, 0.6] })),
+  ...[-16, -8, 0, 8, 16, 24, 31, 38, 46, 54, 62, 70, 77].map((x) => ({ p: [x, 2.3, -33.5], n: null, e: [0.9, 0.62, 0.34] }))];
 const LIGHT = { x0: -60, z0: -40, cell: 1, nx: 160, nz: 145 }, REACH = 18;
 // Irradiance (rgb) from the emitters just above the ground, one value per m2. Walls do not block it: emitters face away
 // from the buildings they sit on, and REACH is less than a block.

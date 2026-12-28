@@ -17,6 +17,7 @@ import { signText } from './crossing.js';
 import { WALKING, onQuayShop } from './walking.js';
 import { wetSurface } from './ground.js';
 import { buildMast } from './place-harbourfront-mast.js';
+import { BOAT_LAMPS, buildSampan } from './place-harbourfront-boats.js';
 import { buildWaitingRoom } from './place-harbourfront-room.js';
 import { NOISE, WEATHER_WALL, bake, streakMesh, warmPeople } from './place-lanes-kit.js';
 
@@ -126,6 +127,7 @@ function makeBatch(THREE, rnd, ao = true, lamps = []) {
       for (const mat of buckets.keys()) {
         const mesh = new THREE.Mesh(this.geometry(mat), mat); mesh.name = `${prefix}.${mat.name}`;
         mesh.matrixAutoUpdate = false; parent.add(mesh);
+        if (mat.userData.dress) mesh.onBeforeRender = mat.userData.dress;
       }
       buckets.clear();
     },
@@ -193,21 +195,22 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // Walking: the crossing's own wet surfaces (ground.js: relief, roughness, standing water, a mirrored night) under this
   // place's baked lamp light, and more of that light, so a walker sees where they walk.
   const wetGround = (name, kind) => {
-    const T = HAS_DOM ? wetSurface(THREE, kind) : { tile: 2.4 }, { map = null, normalMap = null, roughnessMap = null, env = null } = T;
-    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, map, normalMap, roughnessMap, envMap: env, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    Object.assign(m.userData, { metres: T.tile, lit: true, fine: 1.35 });
+    const m = new THREE.MeshStandardMaterial({ name, color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    Object.assign(m.userData, { metres: kind === 'setts' ? 1.6 : 2.4, lit: true, fine: 1.35 });
+    let T = null; // textures are made on the first drawn frame, as in ground.js
+    m.userData.dress = () => { if (T) return; T = wetSurface(THREE, kind); Object.assign(m, { map: T.map, normalMap: T.normalMap, roughnessMap: T.roughnessMap, envMap: T.env, needsUpdate: true }); };
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uMacro = { value: T.macro };
+      sh.uniforms.uMacro = { value: T?.macro ?? null };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit; vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLit;\nvarying vec3 vWp;\nuniform sampler2D uMacro;\n${NOISE}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 gA = texture2D(uMacro, vWp.xz / 21.0).rgb, gB = texture2D(uMacro, vWp.zx / 6.7 + 0.37).rgb;
           float indoor = step(vWp.z, -34.2) * step(-30.0, vWp.x) * step(vWp.x, -14.0), wetAt = smoothstep(0.55, 0.64, 1.0 - (gA.r * 0.7 + gB.r * 0.3)) * 0.85 * (1.0 - indoor);
-          diffuseColor.rgb *= (0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * wetAt) * 1.7;`)
+          diffuseColor.rgb *= (0.62 + 0.76 * gB.g) * (0.75 + 0.5 * gA.g) * (1.0 - 0.45 * wetAt) * 0.78;`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gB.b), 0.05, wetAt);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, 0.94 * wetAt));')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          { totalEmissiveRadiance += diffuseColor.rgb * vLit * 1.7; vec3 V = normalize(cameraPosition - vWp), Nw = inverseTransformDirection(normal, viewMatrix);
+          { totalEmissiveRadiance += diffuseColor.rgb * vLit * 1.5; vec3 V = normalize(cameraPosition - vWp), Nw = inverseTransformDirection(normal, viewMatrix);
             vec2 rip = (vec2(vn(vWp.xz * vec2(7.0, 3.0)), vn(vWp.xz * vec2(5.0, 9.0) + 4.0)) - 0.5) * 0.05 / (1.0 + 0.05 * distance(cameraPosition, vWp)) + Nw.xz * (0.5 - 0.4 * wetAt); // the far shore and the sky, mirrored
             vec3 R = normalize(vec3(-V.x + rip.x, V.y, -V.z + rip.y)); float el = max(R.y, 0.0), az = R.x / max(-R.z, 0.08), north = smoothstep(0.02, 0.3, -R.z) * (1.0 - indoor);
             float col = vn(vec2(az * 26.0, 2.0)) * 0.6 + vn(vec2(az * 71.0, 5.0)) * 0.4, k = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, Nw), 0.0, 1.0), 5.0);
@@ -713,7 +716,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     box(M.brick, 0x7d7a6c, 106, 2.4, -15, 0.5, 4.8, 10.4); lamp(105.4, 3.9, -14, 0.14, 0xffd694, 2.6); halo(105.4, 3.9, -14, 2.2); pool(102, -14.4, 5, 4, 0.36, 0xffb868, 0.03); crates(86, -18.8, 0, 0, [3, 3, 2]); crates(88.8, -18.7, 0, 0, [2, 1]);
   }
 
-  for (const [x, z, i] of [[-20, -33.2, 2.2], [-16, -33.2, 2.2], [-13.2, -39, 1.6], [-35.4, -30.9, 1.6]]) shine(x, 2.2, z, i, 8, 0xffc88a, 0.35, 0.5); // out of the waiting room and the ticket windows
+  for (const [x, z, i] of [[-20, -33.2, 2.2], [-16, -33.2, 2.2], [-13.2, -39, 1.6], [-35.4, -30.9, 1.6]]) if (!(WALKING && x > -22 && x < -13)) shine(x, 2.2, z, i, 8, 0xffc88a, 0.35, 0.5); // out of the waiting room and the ticket windows
   for (const x of [4, 13, 22]) { shine(x, 1.7, -19.1, 1.8, 7, 0xffa850, 0.45, 0.6); shine(x, 1.5, -17.2, 0.8, 5, 0xffa850, 0); }
   B.flush(group, 'harbourfront');
   // (streaks and halos fade out for the high film cameras)
@@ -721,7 +724,7 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   warmPeople(locals, lights);
 
   // ================= boats: bob on the harbour's own waves =================
-  const BO = makeBatch(THREE, rnd, false);
+  const BO = makeBatch(THREE, rnd, false, WALKING ? BOAT_LAMPS : []);
   const boatFigure = (x, y, z, coat) => { BO.add('ball', M.matte, coat, x, y + 0.36, z, 0.42, 0.62, 0.34); BO.add('ball', M.matte, 0x1f2428, x + 0.16, y + 0.12, z, 0.5, 0.22, 0.42); BO.add('ball', M.matte, 0xa87a58, x + 0.03, y + 0.76, z, 0.2, 0.24, 0.2); BO.add('cone', M.matte, 0xb09a62, x + 0.03, y + 0.9, z, 0.56, 0.16, 0.56); BO.bar(M.matte, coat, [x, y + 0.55, z + 0.18], [x + 0.34, y + 0.34, z + 0.12], 0.05); BO.bar(M.matte, coat, [x, y + 0.55, z - 0.18], [x + 0.34, y + 0.34, z - 0.12], 0.05); };
   const hull = (L, W, low, high, sheer, cols, n = 10) => { // open boat along x
     const sec = (u) => { const k = 1 - Math.abs(u) ** 3 * 0.55; return [u * L / 2, W / 2 * k, low + sheer * 0.6 * u ** 4, high + sheer * u * u]; };
@@ -733,15 +736,18 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
     for (const e of [-1, 1]) { const [x, w, b, t] = sec(e), q = [[x, b, -w * 0.55 * e], [x, b, w * 0.55 * e], [x, t, w * e], [x, t, -w * e]]; BO.tris(M.matte, cols[0], [q[1], q[0], q[3], q[1], q[3], q[2]]); }
   };
   // sampan: hooped mat shelter, lantern, someone aboard
+  if (WALKING) buildSampan(BO, M, C);
+  else {
   hull(5.6, 1.7, -0.3, 0.38, 0.42, [0x4a3826, 0x2f5a5e, 0x6b5236], 8);
   for (let i = 0; i < 4; i++) BO.add('hood', M.matte, i % 2 ? 0x8a7446 : 0x76643e, -0.75 + i * 0.52, 0.34, 0, 0.56, 1.9 + (i % 2) * 0.06, 1.42 + (i % 2) * 0.05);
   BO.bar(M.matte, C.wood, [2.3, 0.5, 0.2], [-2.0, 1.35, 0.62], 0.03); BO.add('box', M.matte, C.wood, 1.7, 0.42, 0, 0.3, 0.05, 1.3); boatFigure(1.55, 0.36, 0, 0x4a5a60);
   BO.add('tub', M.matte, C.basket, 2.1, 0.3, -0.35, 0.4, 0.26, 0.4); BO.add('ball', M.glow, 0xffc070, 1.12, 1.02, 0.1, 0.13, 0.17, 0.13, 0, 0, 0, 2.4); BO.add('ring', M.matte, C.rope, -2.0, 0.2, 0, 0.5, 0.5, 0.7, 0, Math.PI / 2);
+  }
   const sampanGeo = BO.geometry(M.matte), sampanGlow = BO.geometry(M.glow);
   const SAMPANS = [[41.6, -36.6, 0.1], [50.4, -36.4, Math.PI - 0.06], [57.6, -36.9, 0.05], [71.4, -36.5, Math.PI], [20.4, -36.4, 0.08], [-9.6, -36.6, Math.PI + 0.05]];
   const sampans = [new THREE.InstancedMesh(sampanGeo, M.matte.clone(), SAMPANS.length), new THREE.InstancedMesh(sampanGlow, M.glow, SAMPANS.length)];
   sampans[0].material.side = THREE.DoubleSide;
-  sampans.forEach((s, i) => { s.name = `harbourfront.sampans.${i ? 'glow' : 'hull'}`; s.frustumCulled = false; s.userData.moving = true; group.add(s); });
+  sampans.forEach((s, i) => { s.name = `harbourfront.sampans.${i ? 'glow' : 'hull'}`; s.frustumCulled = WALKING; s.boundingSphere = new THREE.Sphere(new THREE.Vector3(31, 0, -36.5), 46); s.userData.moving = true; group.add(s); });
   // junk: high stern, two masts, one battened sail half up
   const JB = makeBatch(THREE, rnd, false);
   const junk = new THREE.Group(); junk.name = 'harbourfront.junk'; junk.userData.moving = true; group.add(junk);

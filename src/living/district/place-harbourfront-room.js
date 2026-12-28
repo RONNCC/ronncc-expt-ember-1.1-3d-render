@@ -31,8 +31,8 @@ export function buildWaitingRoom({ THREE, B, M, group, box, lamp, halo, shine, p
   box(M.matte, C.wood, -14.85, SW + 0.72, -39.4, 0.7, 0.05, 1.3); for (const a of [-0.55, 0.55]) box(M.matte, C.woodDark, -14.85, SW + 0.35, -39.4 + a, 0.6, 0.7, 0.05); B.add('cylF', M.metal, 0xb08a3c, -14.85, SW + 0.98, -39.6, 0.32, 0.46, 0.32); B.add('cone', M.metal, 0xb08a3c, -14.85, SW + 1.27, -39.6, 0.3, 0.14, 0.3); for (let i = 0; i < 4; i++) B.add('tub', M.matte, 0xd8d4c4, -14.95 + (i % 2) * 0.16, SW + 0.79, -39.15 + ((i / 2) | 0) * 0.14, 0.09, 0.09, 0.09);
   box(M.matte, 0x5a3522, -16.6, SW + 0.21, -36.4, 0.6, 0.42, 0.22, 0.3); box(M.matte, 0x3c4a44, -20.9, SW + 0.2, -38.9, 0.24, 0.4, 0.62, 0.1); B.add('ball', M.matte, 0x7a4a5a, -16.7, SW + 0.24, -40.1, 0.5, 0.46, 0.46);
   // enamel lamps on rods: they also throw the light that falls out of the windows on the paving
-  for (const [x, z] of [[-19.9, -37.4], [-16.2, -37.4], [-19.9, -41.6], [-16.2, -41.6]]) { B.bar(M.matte, 0x0c0e0f, [x, 3.32, z], [x, H - 0.14, z], 0.01); B.add('cone', M.metal, 0x34574c, x, 3.3, z, 0.52, 0.16, 0.52); lamp(x, 3.2, z, 0.1, 0xffd694, 2.4, 2.6, 7.5); halo(x, 3.18, z, 0.7, 0xffc27a, 0.3); }
-  for (const x of FRONT) shine(x, 2.0, Z1 + 0.25, 1.5, 7, 0xffc88a, 0.45, 0.9);
+  for (const [x, z] of [[-19.9, -37.4], [-16.2, -37.4], [-19.9, -41.6], [-16.2, -41.6]]) { B.bar(M.matte, 0x0c0e0f, [x, 3.32, z], [x, H - 0.14, z], 0.01); B.add('cone', M.metal, 0x34574c, x, 3.3, z, 0.52, 0.16, 0.52); lamp(x, 3.2, z, 0.1, 0xffd694, 2.4, 1.5, 6.5); halo(x, 3.18, z, 0.7, 0xffc27a, 0.3); }
+  for (const x of FRONT) shine(x, 2.0, Z1 + 0.6, 0.6, 6, 0xffc88a, 0.45, 0.9);
   const y = SW;
   person(-19.5, -36.72, 0, 'sit_read', { y, look: { coat: 0x5c6a70, pants: 0x23262a } }); person(-17.8, -36.72, 0.15, 'sit_talk', { y, look: { coat: 0x7a4438, pants: 0x2a2c30 } });
   person(-19.0, -40.42, 0.1, 'sit', { y, look: { coat: 0x46525c, pants: 0x1f2428 } }); person(-16.5, -38.7, 2.6, 'stand', { y, look: { coat: 0x8a7a5a, pants: 0x25282c, hat: 0x5a4a34 } }); person(-15.2, -35.6, 0.35, 'smoke', { y, look: { coat: 0x33424a, pants: 0x1c2024 } });

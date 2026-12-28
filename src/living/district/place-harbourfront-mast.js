@@ -26,7 +26,7 @@ export function buildMast({ B, M, box, lamp, halo, block, pane, post }, x, z, SW
   // stays to eye bolts on the coping, a turnbuckle near each foot, over the water one to the quay face
   for (const [dx, dz, y] of [[-5.2, 0.05, 10.4], [5.4, 0.05, 10.4], [-0.6, -0.5, 6.5]]) { const a = [x, y, z], b = [x + dx, SW + 0.06, z + dz], at = (u) => a.map((v, i) => v + (b[i] - v) * u); B.bar(m, 0x3c4442, a, b, 0.011); B.bar(m, ZINC, at(0.86), at(0.9), 0.026); B.add('ringS', m, ZINC, b[0], b[1] + 0.02, b[2], 0.1, 0.1, 0.12); }
   // hooded lamp on a bracket, and the red masthead light
-  B.bar(m, DARK, [x, 4.75, z + 0.1], [x, 5.15, z + 0.95], 0.022); B.bar(m, DARK, [x, 4.35, z + 0.1], [x, 5.0, z + 0.6], 0.014); B.add('cone', m, 0x2c4a42, x, 5.05, z + 1.0, 0.52, 0.22, 0.52); lamp(x, 4.93, z + 1.0, 0.11, 0xffd694, 2.6, 6, 9.5); halo(x, 4.92, z + 1.0, 1.5);
+  B.bar(m, DARK, [x, 4.75, z + 0.1], [x, 5.15, z + 0.95], 0.022); B.bar(m, DARK, [x, 4.35, z + 0.1], [x, 5.0, z + 0.6], 0.014); B.add('cone', m, 0x2c4a42, x, 5.05, z + 1.0, 0.52, 0.22, 0.52); lamp(x, 4.93, z + 1.0, 0.11, 0xffd694, 2.6, 3.2, 9); halo(x, 4.92, z + 1.0, 1.5);
   B.add('cylS', M.glow, 0xff3a20, x + 0.12, 10.95, z + 0.1, 0.1, 0.16, 0.1, 0, 0, 0, 1.4); halo(x + 0.12, 10.95, z + 0.1, 0.8, 0xff4a2a, 0.35);
   // switch box with its conduit, a notice, a coil on a hook
   box(m, 0x4a6258, x, 1.12, z + 0.24, 0.36, 0.5, 0.18); box(m, 0x3a4e46, x, 1.12, z + 0.335, 0.31, 0.44, 0.012); box(m, 0xa88a4a, x + 0.11, 1.12, z + 0.345, 0.03, 0.06, 0.012); B.bar(m, DARK, [x - 0.08, SW + 0.17, z + 0.2], [x - 0.08, 0.88, z + 0.2], 0.018); B.bar(m, DARK, [x + 0.05, 1.36, z + 0.17], [x + 0.05, 4.4, z + 0.145], 0.012);
