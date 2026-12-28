@@ -394,8 +394,16 @@ export function createSystem({ carCount = CAR_COUNT } = {}) {
 export function createView(THREE, district, meta) {
   const group = new THREE.Group(); group.name = 'living.traffic';
   const std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.15, ...o });
-  // Optional CC0 GLB vehicle assets (browser only; Node tests stay synchronous on procedural fallback).
-  const CAR_GLB = { taxiRed: './assets/veh-taxi.glb', minibus: './assets/veh-van.glb', sedanGrey: './assets/veh-sedan.glb', sedanSilver: './assets/veh-sedan.glb', sedanNavy: './assets/veh-sedan.glb' };
+  // Vehicle bodies modelled in Blender (tools/assets/vehicles/build.py). Node tests stay synchronous on the plain fallback body.
+  // Paint and roof colours are set here per variant; every other material is shared by all cars, under its name in the file (veh.*).
+  const CAR_GLB = {
+    taxiRed: { url: './assets/veh-taxi.glb', paint: 0x9c0f14, roof: 0x9a9ea0 },
+    minibus: { url: './assets/veh-minibus.glb', paint: 0xcfc5a2, roof: 0x8f1318 },
+    sedanGrey: { url: './assets/veh-saloon.glb', paint: 0x2c3136, roof: 0x2c3136 },
+    sedanSilver: { url: './assets/veh-estate.glb', paint: 0x767c80, roof: 0x767c80 },
+    sedanNavy: { url: './assets/veh-saloon.glb', paint: 0x121d38, roof: 0x121d38 },
+  };
+  const LOD_NEAR = 20; // m x tan(fov / 2): beyond this a car is drawn with its plain far body
   const carModels = new Map();
   let modelsReady = null;
   const glass = std(0x1a2228, { roughness: 0.08, metalness: 0.6 });
@@ -456,37 +464,109 @@ export function createView(THREE, district, meta) {
   // metalness 0.1: there is no env map, so metallic body/roof faces had no diffuse term and read as flat slabs
   const varMats = VARIANTS.map((V) => ({ body: std(V.body, { roughness: 0.35, metalness: 0.1 }), roof: std(V.roof, { roughness: 0.35, metalness: 0.1 }) }));
 
-  function buildCar(variant) {
+  // Shared vehicle materials by name. There is no environment map in the live view, so pure metals would be black: they are
+  // kept half dielectric here, and the film gives them their real values (sandbox/living/look_vehicles.py).
+  const vehMats = new Map();
+  function vehMat(src, vname) {
+    const own = src.name === 'veh.paint' || src.name === 'veh.roof';
+    const key = own ? `${src.name}.${vname}` : src.name;
+    if (vehMats.has(key)) return vehMats.get(key);
+    const m = own ? new THREE.MeshPhysicalMaterial({ color: CAR_GLB[vname][src.name.slice(4)], roughness: 0.34, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.06 })
+      : new THREE.MeshStandardMaterial({ color: src.color, roughness: src.roughness, metalness: Math.min(src.metalness, 0.45), emissive: src.emissive, emissiveIntensity: src.emissiveIntensity,
+        transparent: src.transparent, opacity: src.opacity, depthWrite: !src.transparent, side: src.transparent ? THREE.DoubleSide : THREE.FrontSide });
+    m.name = key;
+    vehMats.set(key, m);
+    return m;
+  }
+  // Walking view only (?free=1): everything without a finish of its own goes into two vertex-coloured meshes, one matt and one
+  // metallic, so a near car costs about 20 draw calls instead of 50. The film export keeps the parts apart for its materials.
+  const LEAN = typeof location !== 'undefined' && /[?&]free=1/.test(location.search || '');
+  const KEEP = /^veh\.(paint|roof|glass|lens|bulb|brake|tail|sign|farglass|farlit|farlamp|hire|cabinlight)$/;
+  function lean(parts) {
+    const out = [], bins = new Map();
+    for (const part of parts) {
+      if (KEEP.test(part[1].name)) { out.push(part); continue; }
+      const k = part[1].metalness > 0.5 ? 'veh.metal' : 'veh.matt';
+      if (!bins.has(k)) bins.set(k, []);
+      bins.get(k).push(part);
+    }
+    for (const [name, list] of bins) {
+      const P = [], N = [], C = [], I = [];
+      for (const [g, m] of list) {
+        const o = P.length / 3, c = m.color;
+        for (const v of g.attributes.position.array) P.push(v);
+        for (const v of g.attributes.normal.array) N.push(v);
+        for (let i = 0; i < g.attributes.position.count; i++) C.push(c.r, c.g, c.b);
+        for (const v of g.index.array) I.push(v + o);
+      }
+      const g = new THREE.BufferGeometry(), put = (k, a) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3));
+      put('position', P); put('normal', N); put('color', C); g.setIndex(I);
+      if (!vehMats.has(name)) vehMats.set(name, new THREE.MeshStandardMaterial({ name, vertexColors: true, roughness: name === 'veh.metal' ? 0.25 : 0.55, metalness: name === 'veh.metal' ? 0.45 : 0 }));
+      out.push([g, vehMats.get(name)]);
+    }
+    return out;
+  }
+  // One vehicle file -> { near, far, wheel, plates: [[geometry, source material]], axles, head }, in plain metres
+  function readModel(scene) {
+    const out = { plates: [], axles: null, head: null };
+    for (const node of scene.children) {
+      const parts = [];
+      node.updateMatrixWorld(true);
+      node.traverse((o) => {
+        if (!o.isMesh) return;
+        const g = new THREE.BufferGeometry(), pos = o.geometry.attributes.position, nor = o.geometry.attributes.normal, n = pos.count;
+        const P = new Float32Array(n * 3), N = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          _v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).toArray(P, i * 3);
+          _v.fromBufferAttribute(nor, i).normalize().toArray(N, i * 3);
+        }
+        g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+        g.setIndex(new THREE.BufferAttribute(o.geometry.index.array.slice(), 1));
+        parts.push([g, o.material]);
+      });
+      if (node.name.startsWith('plate')) out.plates.push(parts); else out[node.name] = LEAN ? lean(parts) : parts;
+      if (node.userData.axles) { out.axles = node.userData.axles; out.head = node.userData.head; }
+    }
+    return out;
+  }
+  // The road light has no shadows of its own, so each car carries its own: dark under the floor, soft at the edges.
+  const shadowMat = new THREE.MeshBasicMaterial({ name: 'veh.shadow', color: 0x000000, transparent: true, opacity: 0.8, depthWrite: false,
+    alphaMap: maskTex(64, (u, v) => Math.min(1, Math.min(u, 1 - u) / 0.12) * Math.min(1, Math.min(v, 1 - v) / 0.24)) });
+  const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  function modelCar(g, model, vname, idx, brakeMat, wheels) {
+    const put = (parent, parts) => { for (const [geo, src] of parts) {
+      const m = new THREE.Mesh(geo, src.name === 'veh.brake' ? brakeMat : vehMat(src, vname));
+      m.name = `car.${vname}.${src.name.slice(4)}`;
+      if (src.transparent) m.renderOrder = 1;
+      parent.add(m);
+    } };
+    const near = new THREE.Group(), far = new THREE.Group(); near.name = 'car.near'; far.name = 'car.far';
+    put(near, model.near); put(near, model.plates[idx % model.plates.length]); put(far, model.far);
+    const [xF, xR, track, r] = model.axles;
+    for (const x of [xF, xR]) for (const side of [-1, 1]) { // wheel file: outward is -z (left); the right-hand ones are turned about
+      const pivot = new THREE.Group(), w = new THREE.Group();
+      pivot.position.set(x, r, side * track); w.rotation.y = side > 0 ? Math.PI : 0;
+      put(w, model.wheel); pivot.add(w); near.add(pivot); wheels.push(pivot);
+    }
+    far.visible = false;
+    const V = VARIANTS.find((x) => x.name === vname), sh = new THREE.Mesh(shadowGeo, shadowMat);
+    sh.name = 'car.shadow'; sh.position.y = 0.024; sh.scale.set(V.len * 1.09, 1, V.wid * 1.22); // between the 2 cm road paint and the lamp pools
+    g.add(near, far, sh);
+    return { near, far };
+  }
+
+  function buildCar(variant, idx = 0) {
     const V = VARIANTS[variant], M = varMats[variant], L = V.len, W = V.wid, H = V.h;
     const g = new THREE.Group(), wheels = [], pools = [];
     const bus = V.name === 'minibus';
     const sill = 0.3, lowerH = bus ? H * 0.42 : H * 0.42;
     const cabL = bus ? L * 0.92 : L * 0.55, cabX = bus ? -L * 0.02 : -L * 0.06, cabH = H - sill - lowerH - 0.06;
     const wx = L / 2 - (bus ? 0.9 : 0.8);
-    const glbModel = carModels.get(CAR_GLB[V.name]);
-    let glbWheels = false;
+    const glbModel = carModels.get(CAR_GLB[V.name].url);
+    const brakeMat = new THREE.MeshStandardMaterial({ name: 'veh.brake', color: 0x3a0806, emissive: 0xff1a10, emissiveIntensity: 0.4, roughness: 0.16 });
+    let lod = null;
     if (glbModel) {
-      // CC0 Kenney model faces +Z; rotate +PI/2 so nose aligns with traffic +X, scale to variant dims, ground tyres at y=0.
-      const clone = glbModel.scene.clone(true);
-      const b = glbModel.box, sz = glbModel.size, ctr = glbModel.center;
-      const sx = W / sz.x, sy = H / sz.y, szScale = L / sz.z;
-      const tint = new THREE.Color(V.body).multiplyScalar(V.name === 'sedanSilver' ? 1.15 : 1.3);
-      const em = new THREE.Color(V.body).multiplyScalar(V.name === 'taxiRed' ? 0.16 : 0.05);
-      clone.traverse((o) => {
-        if (o.name && o.name.startsWith('wheel-')) { wheels.push(o); glbWheels = true; }
-        if (!o.isMesh || !o.material) return;
-        const m = o.material.clone();
-        m.color.copy(tint);
-        if (m.emissive) { m.emissive.copy(em); m.emissiveIntensity = 1; }
-        m.roughness = 0.42; m.metalness = 0.12;
-        o.material = m;
-      });
-      clone.scale.set(sx, sy, szScale);
-      clone.position.set(-ctr.x * sx, -b.min.y * sy, -ctr.z * szScale);
-      const wrap = new THREE.Group();
-      wrap.rotation.y = Math.PI / 2;
-      wrap.add(clone);
-      g.add(wrap);
+      lod = modelCar(g, glbModel, V.name, idx, brakeMat, wheels);
     } else {
       box(g, L, lowerH, W, M.body, 0, sill + lowerH / 2, 0); // lower body
       // the minibus cabin is see-through: an opaque dark box hid any interior and read as a black hole.
@@ -646,7 +726,23 @@ export function createView(THREE, district, meta) {
     const cab = new THREE.Group(); cab.name = 'cockpit';
     for (const c of g.children.slice(cabStart)) cab.add(c);
     g.add(cab);
-    if (!glbModel && bus) box(g, L * 0.5, 0.12, W * 0.94, M.roof, cabX, sill + lowerH + 0.06, 0); // HK minibus waist stripe
+    // Lamp halos and road pools ahead of the nose; a modelled car brings its own lamps.
+    const pool = (x, dz) => {
+      const p = new THREE.Mesh(poolGeo, poolMat);
+      // Plane's +x is the long axis: lay it flat, so +x stays the car's forward and u=0 sits at the nose (bright end of the mask).
+      p.rotation.x = -Math.PI / 2; p.position.set(x + POOL_LEN / 2, 0.03, dz * 0.6); // over the 2 cm paint
+      p.visible = false; g.add(p); pools.push(p);
+    };
+    if (glbModel) {
+      const [hx, hz, hy] = glbModel.head;
+      for (const dz of [-hz, hz]) {
+        const halo = new THREE.Sprite(haloMat);
+        halo.position.set(hx + 0.03, hy, dz); halo.scale.set(0.42, 0.42, 1); g.add(halo);
+        pool(hx + 0.03, dz);
+      }
+      return { g, wheels, brakeMat, variant, sheen, drops, liner, cab, pools, lod };
+    }
+    if (bus) box(g, L * 0.5, 0.12, W * 0.94, M.roof, cabX, sill + lowerH + 0.06, 0); // HK minibus waist stripe
     if (V.name === 'taxiRed') box(g, 0.32, 0.14, 0.6, std(0xf2f0e0, { emissive: 0xffe0a0, emissiveIntensity: 1.2 }), cabX, H + 0.07, 0); // roof TAXI sign
     const amberMat = std(0x8a4a10, { roughness: 0.4 });
     const plateMat = std(0xe8e4d4, { roughness: 0.5, metalness: 0.05 });
@@ -655,7 +751,7 @@ export function createView(THREE, district, meta) {
     // Front end: bumper with a plate, a dark full-width fascia carrying both lamp housings,
     // a slatted grille between them, and (cars) a framed, raked windscreen with one wiper:
     // the nose is a face with parts instead of a flat slab with stuck-on balls.
-    if (!glbModel) {
+    {
       box(g, 0.1, 0.14, W * 0.96, trim, L / 2 + 0.01, sill + 0.12, 0); // front bumper
       box(g, 0.05, 0.07, 0.44, plateMat, L / 2 + 0.065, sill + 0.12, 0); // front number plate
       box(g, 0.06, 0.2, W * 0.9, trim, L / 2 + 0.01, fasciaY, 0); // fascia the lamps sit in
@@ -664,7 +760,7 @@ export function createView(THREE, district, meta) {
       box(g, 0.02, 0.02, W * 0.34, chrome, L / 2 + 0.06, fasciaY + 0.075, 0); // grille surround top
     }
     for (const dz of [-W / 2 + 0.28, W / 2 - 0.28]) {
-      if (!glbModel) {
+      {
         box(g, 0.05, 0.17, 0.36, trim, L / 2 + 0.03, fasciaY, dz); // lamp housing
         box(g, 0.02, 0.13, 0.3, std(0x090a0b, { roughness: 0.95 }), L / 2 + 0.05, fasciaY, dz); // dark inset
         box(g, 0.012, 0.02, 0.32, chrome, L / 2 + 0.058, fasciaY + 0.075, dz); // chrome brow
@@ -676,17 +772,9 @@ export function createView(THREE, district, meta) {
       const halo = new THREE.Sprite(haloMat);
       halo.position.set(L / 2 + 0.075, fasciaY, dz); halo.scale.set(0.42, 0.42, 1); g.add(halo);
       box(g, 0.014, 0.045, 0.2, amberMat, L / 2 + 0.058, fasciaY - 0.085, dz); // indicator strip under the lamp
-      // Pool on the road ahead, nose-local: starts at the bumper and stretches forward, flat
-      // over the asphalt and its 2 cm paint. Additive and unlit, like the streetlamp pools.
-      const pool = new THREE.Mesh(poolGeo, poolMat);
-      // Plane's +x is the long axis: lay it flat, so +x stays the car's forward and u=0 sits at
-      // the nose (bright end of the mask).
-      pool.rotation.x = -Math.PI / 2;
-      pool.position.set(L / 2 + POOL_LEN / 2, 0.03, dz * 0.6); // group origin is ground level; over the 2 cm paint
-      pool.visible = false; g.add(pool);
-      pools.push(pool);
+      pool(L / 2, dz); // on the road ahead: starts at the bumper and stretches forward. Additive and unlit, like the streetlamp pools
     }
-    if (!bus && !glbModel) {
+    if (!bus) {
       // bonnet: a raised centre slab stepping down to the nose, with a crease line
       const hoodX0 = cabX + cabL / 2, hoodLen = L / 2 - hoodX0;
       box(g, hoodLen + 0.04, 0.05, W * 0.9, M.body, hoodX0 + hoodLen / 2, sill + lowerH + 0.01, 0);
@@ -705,15 +793,14 @@ export function createView(THREE, district, meta) {
       sheen.position.set(0.025, 0, 0); sheen.rotation.y = Math.PI / 2; ws.add(sheen);
       box(ws, 0.012, wsH * 0.62, 0.014, trim, -0.02, -wsH * 0.08, 0.14).rotation.z = 0.5; // single wiper arm
     }
-    const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0806, emissive: 0xff1a10, emissiveIntensity: 0.4 });
     // Rear end (-x): bumper, plate, framed lamp clusters, rear-screen split. Thin overlays
     // only, so the side profile and nose (hero_follow, low_reverse) stay as they were.
     const tailMat = new THREE.MeshStandardMaterial({ color: 0x2a0303, emissive: 0xff2010, emissiveIntensity: 1.0 });
-    if (!glbModel) box(g, 0.1, 0.18, W * 0.96, trim, -L / 2 - 0.02, sill + 0.14, 0); // bumper
+    box(g, 0.1, 0.18, W * 0.96, trim, -L / 2 - 0.02, sill + 0.14, 0); // bumper
     box(g, 0.04, 0.18, 0.5, trim, -L / 2 - 0.05, sill + lowerH * 0.42, 0); // plate surround
     box(g, 0.03, 0.14, 0.44, plateMat, -L / 2 - 0.075, sill + lowerH * 0.42, 0); // number plate
     for (const dz of [-W / 2 + 0.2, W / 2 - 0.2]) {
-      if (!glbModel) box(g, 0.06, 0.3, 0.26, trim, -L / 2 - 0.02, sill + lowerH * 0.72, dz); // lamp housing
+      box(g, 0.06, 0.3, 0.26, trim, -L / 2 - 0.02, sill + lowerH * 0.72, dz); // lamp housing
       const bl = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), brakeMat);
       bl.position.set(-L / 2 - 0.055, sill + lowerH * 0.78, dz); bl.rotation.y = -Math.PI / 2; g.add(bl);
       const tl = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), tailMat); // always-lit tail lens
@@ -721,7 +808,7 @@ export function createView(THREE, district, meta) {
       const am = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.06), amberMat);
       am.position.set(-L / 2 - 0.055, sill + lowerH * 0.62, dz); am.rotation.y = -Math.PI / 2; g.add(am);
     }
-    if (!glbModel && bus) {
+    if (bus) {
       // minibus: rear-screen split, a tailgate panel with real handles, waist stripe wraps
       const cx = cabX - cabL / 2 - 0.01;
       box(g, 0.04, cabH - 0.1, 0.08, M.roof, cx, sill + lowerH + cabH / 2, 0); // centre mullion
@@ -737,14 +824,14 @@ export function createView(THREE, district, meta) {
         box(g, 0.012, 0.02, 0.1, chrome, -L / 2 - 0.052, sill + lowerH * 0.62, dz); // grip
       }
       box(g, 0.02, lowerH * 0.5, 0.02, trim, -L / 2 - 0.04, sill + lowerH * 0.62, 0.62); // panel edge line
-    } else if (!glbModel) {
+    } else {
       // car / taxi: rear-screen split so the cabin end is not one black band
       box(g, 0.03, cabH - 0.08, 0.07, M.roof, cabX - cabL / 2 - 0.005, sill + lowerH + cabH / 2, 0);
       // and a dark rear-screen band inset in the boot end, so the back is not one flat slab
       box(g, 0.012, cabH * 0.5, W * 0.62, trim, cabX - cabL / 2 - 0.024, sill + lowerH + cabH * 0.58, 0);
     }
-    if (!glbWheels) for (const x of [wx, -wx]) for (const z of [-W / 2 + 0.12, W / 2 - 0.12]) wheel(g, WHEEL_R, 0.22, x, WHEEL_R, z, wheels);
-    if (bus && !glbModel) {
+    for (const x of [wx, -wx]) for (const z of [-W / 2 + 0.12, W / 2 - 0.12]) wheel(g, WHEEL_R, 0.22, x, WHEEL_R, z, wheels);
+    if (bus) {
       // minibus as a bus from the side: window band with mullions, a sliding door with
       // hardware, full-length waist stripe, wheel arches with hub caps, mirror and a lit
       // route header -- so the close wide shot shows a designed body, not a blank wall.
@@ -787,11 +874,8 @@ export function createView(THREE, district, meta) {
       for (const sd of [1, -1]) box(g, 0.05, cabH - 0.08, 0.07, M.roof, cabX + cabL / 2 + 0.02, sill + lowerH + cabH / 2, sd * W * 0.43); // A-posts
       box(g, 0.06, 0.16, W * 0.6, signMat, cabX + cabL / 2 + 0.02, sill + lowerH + cabH + 0.06, 0); // route number
       box(g, 0.16, 0.2, W * 1.0, trim, L / 2 + 0.06, sill + 0.1, 0); // deep front bumper
-    } else if (bus && glbModel) {
-      const signMat = std(0x2a1f10, { emissive: 0xffd68a, emissiveIntensity: 0.9 }); // lit HK minibus route sign
-      box(g, 0.06, 0.16, W * 0.55, signMat, L * 0.35, H + 0.06, 0);
     }
-    return { g, wheels, glbWheels, brakeMat, variant, sheen, drops, liner, cab, pools };
+    return { g, wheels, brakeMat, variant, sheen, drops, liner, cab, pools, lod };
   }
 
   // The grey-haired woman at the upper-deck window (seen over the shoulder by opening_tram): head with ear,
@@ -1228,7 +1312,7 @@ export function createView(THREE, district, meta) {
     let it = items.get(id);
     if (it && (kind === 'tram' || (it.variant === variant && it.withGlb === (carModels.size > 0)))) return it;
     if (it) group.remove(it.g);
-    it = kind === 'tram' ? buildTram() : buildCar(variant);
+    it = kind === 'tram' ? buildTram() : buildCar(variant, +id.replace(/\D/g, '') || 0);
     it.withGlb = kind === 'tram' || carModels.size > 0;
     it.g.name = `traffic.${id}`; group.add(it.g); items.set(id, it);
     return it;
@@ -1237,20 +1321,12 @@ export function createView(THREE, district, meta) {
 
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     modelsReady = (async () => {
-      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-        import('three/addons/loaders/GLTFLoader.js'),
-        import('three/addons/libs/meshopt_decoder.module.js'),
-      ]);
-      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-      const urls = [...new Set(Object.values(CAR_GLB))];
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const loader = new GLTFLoader();
+      const urls = [...new Set(Object.values(CAR_GLB).map((c) => c.url))];
       await Promise.all(urls.map(async (url) => {
         try {
-          const gltf = await loader.loadAsync(url);
-          gltf.scene.updateMatrixWorld(true);
-          const box3 = new THREE.Box3().setFromObject(gltf.scene);
-          const size = new THREE.Vector3(), center = new THREE.Vector3();
-          box3.getSize(size); box3.getCenter(center);
-          carModels.set(url, { scene: gltf.scene, box: box3, size, center });
+          carModels.set(url, readModel((await loader.loadAsync(url)).scene));
         } catch (e) { console.warn('vehicle glb', url, e.message); }
       }));
     })();
@@ -1267,8 +1343,7 @@ export function createView(THREE, district, meta) {
         it.g.position.set(st.pos[0], st.pos[1], st.pos[2]);
         it.g.quaternion.set(st.quat[0], st.quat[1], st.quat[2], st.quat[3]);
         for (const w of it.wheels) {
-          if (it.glbWheels) w.rotation.x = st.a[0];
-          else w.rotation.z = -st.a[0];
+          w.rotation.z = -st.a[0];
         }
         // The driver-POV cockpit belongs to an eye inside this car: probe the camera in
         // car-local space and require it inside the cabin volume. From any exterior camera
@@ -1281,6 +1356,12 @@ export function createView(THREE, district, meta) {
           inside = Math.abs(_v.z) < V.wid * 0.45 && _v.y > 1.25 && _v.y < 1.55 && _v.x > -V.len / 2 && _v.x < V.len / 2;
         }
         if (it.cab) it.cab.visible = inside;
+        // Modelled cars: the full body near the camera, the plain one beyond LOD_NEAR, none around an eye in the cockpit.
+        if (it.lod) {
+          const d = cam ? cam.position.distanceTo(it.g.position) * Math.tan((cam.fov || 50) * Math.PI / 360) : 0;
+          it.lod.near.visible = (!cam || !inside) && d < LOD_NEAR;
+          it.lod.far.visible = !!cam && !inside && d >= LOD_NEAR;
+        }
         // Headlight pools only while the car is stopped or braking (a1 holds the brake), and
         // never from inside its own cabin: there the pools are under the eye and read as glare.
         if (it.pools) {

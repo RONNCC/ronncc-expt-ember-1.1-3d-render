@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -147,4 +148,22 @@ test('views render from tape state only', async () => {
   v.apply(st, 2);
   assert.ok(tramG.children.some((m) => m.material && m.material.emissiveIntensity === 4), 'brake lights on');
   assert.ok(sv.group.children.length === 2);
+});
+
+test('vehicle files: parts, sizes and orientation the view relies on', () => {
+  let bytes = 0;
+  for (const [file, variant] of [['taxi', 'taxiRed'], ['saloon', 'sedanGrey'], ['estate', 'sedanSilver'], ['minibus', 'minibus']]) {
+    const b = readFileSync(new URL(`../assets/veh-${file}.glb`, import.meta.url));
+    bytes += b.length;
+    const d = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+    assert.deepEqual(d.nodes.map((n) => n.name), ['near', 'far', 'wheel', 'plate_0', 'plate_1', 'plate_2', 'plate_3']);
+    const { axles, head } = d.nodes[0].extras, V = VARIANTS.find((v) => v.name === variant);
+    assert.ok(axles[0] > 0 && axles[1] < 0 && head[0] > V.len * 0.45, `${file} faces +x`);
+    const paint = d.meshes[0].primitives.filter((p) => d.materials[p.material].name === 'veh.paint').map((p) => d.accessors[p.attributes.POSITION]);
+    const size = [0, 1, 2].map((k) => (Math.max(...paint.map((a) => a.max[k])) - Math.min(...paint.map((a) => a.min[k]))) * d.nodes[0].scale[k]);
+    assert.ok(Math.abs(size[0] - V.len) < 0.12 && size[2] > V.wid - 0.1 && size[2] < V.wid + 0.45, `${file} fills its footprint (mirrors stand out): ${size}`);
+    const tris = d.meshes[0].primitives.reduce((s, p) => s + d.accessors[p.indices].count / 3, 0);
+    assert.ok(tris < 16000, `${file} near body ${tris} triangles`);
+  }
+  assert.ok(bytes < 1.5e6, `vehicle files ${bytes} bytes`);
 });
