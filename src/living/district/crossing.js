@@ -7,6 +7,7 @@
 import { buildChildMap } from './child-map.js';
 import { createGround } from './ground.js';
 import { facadeKit } from './facades.js';
+import { WALKING, QUAY_SHOPS } from './walking.js';
 
 const SW = 0.15;              // sidewalk / plaza top
 const CW = 0.02;              // crosswalk walk-surface height (the paint itself is flat, at PAINT_Y)
@@ -281,8 +282,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       // neon-street.js builds its own frontage across this stretch of the tram street
       const neonFront = tag === 'S' && z1 === 52 && fx + len / 2 > -25 && fx - len / 2 < -9;
       const far = Math.max(fx - len / 2 - HERO[0], HERO[0] - fx - len / 2, 0) + Math.max(0, Math.abs(fz - HERO[1]) - 20) * 0.8;
-      const back = tag === 'N' && z0 < 0, detail = blank ? 1 : back ? 0 : neonFront ? 1 : far < (z0 >= 80 ? 8 : 15) ? 2 : far < 40 || (x0 === 74 && z0 < 0 && tag !== 'N') ? 1 : 0;
-      kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail, region, calm: neonFront || (tag === 'S' && x0 === 3.6),
+      const back = tag === 'N' && z0 < 0, quay = WALKING && back && fx > -48 && fx < 88; // the harbour side of the north row: seen from close by only when walking
+      const detail = blank ? 1 : quay ? (fx > -31 && fx < 36 ? 2 : 1) : back ? 0 : neonFront ? 1 : far < (z0 >= 80 ? 8 : 15) ? 2 : far < 40 || (x0 === 74 && z0 < 0 && tag !== 'N') ? 1 : 0;
+      kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops || (quay && QUAY_SHOPS.some(([a, b]) => fx > a && fx < b)) ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail, region: quay ? 'quay' : region, calm: neonFront || (tag === 'S' && x0 === 3.6),
         corner: side && shops ? [fronts.includes(nx > 0 ? 'S' : 'N') ? 3.3 : 0, fronts.includes(nx > 0 ? 'N' : 'S') ? 3.3 : 0] : null });
     }
     kit.roof(x0, x1, z0, z1, h, Math.abs(cx - HERO[0]) < 70 ? 1 : 0);

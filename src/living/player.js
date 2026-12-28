@@ -145,7 +145,7 @@ if (!PROCEDURAL && reader) {
 let walkLights = null;
 const QUALITY_ASKED = params.get('quality');
 if ((FREE || WALK) && !TOD && QUALITY_ASKED !== 'off' && lampsMod?.lampSites) {
-  walkLights = createWalkLights(THREE, { scene, renderer, sites: lampsMod.lampSites(), hemi, moon, street,
+  walkLights = createWalkLights(THREE, { scene, renderer, sites: [...lampsMod.lampSites(), ...(WALK && harbourMod?.lampSites?.() || [])], hemi, moon, street,
     casters: [...views.filter((v) => ['traffic', 'pedestrians', 'props'].includes(v.name)).map((v) => v.view.group), ...(skinnedPeds ? [skinnedPeds.group] : []), ...(locals ? [locals.group] : [])],
     quality: QUALITY_ASKED ?? 'medium' });
 }

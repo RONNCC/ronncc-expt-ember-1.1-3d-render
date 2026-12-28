@@ -1,0 +1,7 @@
+// True only on the walking page (walk.html, or ?walk=1): what a walker sees from close by may be richer than what the film
+// and the tapes load, so extras asked for with this flag cannot reach the four opening shots. In node: globalThis.__walkPage = true.
+export const WALKING = globalThis.__walkPage === true || new URLSearchParams(globalThis.location?.search ?? '').get('walk') === '1';
+
+// Houses of the north row with open shops on the harbour side, [x0, x1] (the others keep their back doors and shutters).
+export const QUAY_SHOPS = [[-18.7, -4.5], [23.5, 36.1]];
+export const onQuayShop = (x, pad = 0) => QUAY_SHOPS.some(([a, b]) => x > a - pad && x < b + pad);
