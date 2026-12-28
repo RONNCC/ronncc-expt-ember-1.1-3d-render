@@ -29,7 +29,7 @@ export function growth(seed, h, kind = Math.floor(rowOf(seed)() * 4)) {
   } else for (let f = 0; f < 7; f++) { // parlour palm: fronds of many narrow leaflets
     const a = f * 2.4 + 0.5 * r(), lie = f < 3 ? 0.25 * r() : 0.35 + 0.65 * r(), o = h * (0.15 + 0.5 * lie), up = h * (1.2 - 0.25 * lie), dr = h * (0.1 + 0.55 * lie), old = r() < 0.25 ? 0.9 : 0.1, ca = Math.cos(a), sa = Math.sin(a), at = (t) => [ca * o * (t + 0.4 * t * t) / 1.4, up * t - dr * t * t * t, sa * o * (t + 0.4 * t * t) / 1.4];
     out.push({ nu: 1, nv: 4, at: (s, t) => { const p = at(t), d = (s - 0.5) * 0.012; return [p[0] - sa * d, p[1], p[2] + ca * d]; }, tint: () => [0.06, 0.09, 0.025] });
-    for (let i = 0; i < 9; i++) for (const e of [-1, 1]) { const t = 0.3 + i * 0.078, p = at(t), l = h * 0.26 * Math.sin(Math.PI * (0.25 + 0.68 * i / 9)), d = a + e * (1.15 - 0.09 * i), ox = Math.cos(d), oz = Math.sin(d), hang = l * (0.25 + 0.35 * r()), k = 0.6 + 0.7 * r(), dry = r() < 0.12 ? 1 : old;
+    for (let i = 0; i < 9; i++) for (const e of [-1, 1]) { const t = 0.3 + i * 0.078, p = at(t), l = h * 0.26 * Math.sin(Math.PI * (0.25 + 0.68 * i / 9)), d = a + e * (1.15 - 0.09 * i), ox = Math.cos(d), oz = Math.sin(d), hang = l * (0.35 + 0.2 * r()), k = 0.7 + 0.5 * r(), dry = r() < 0.06 ? 1 : old;
       out.push({ nu: 1, nv: 2, at: (s, q) => { const w = (s - 0.5) * 0.062 * h * (q < 0.6 ? 0.6 + q : 1.2 * (1 - q) / 0.4 + 0.1), y = l * 0.25 * q - hang * q * q; return [p[0] + ox * l * q - oz * w, p[1] + y + Math.abs(w) * 0.4, p[2] + oz * l * q + ox * w]; }, tint: (s, q) => mix(base, dry > 0.5 ? YELLOW : base, dry * step(0.3, 1, q)).map((v) => v * k * (0.55 + 0.45 * q) * (s ? 1.15 : 0.8)) }); }
   }
   return out;
@@ -85,10 +85,10 @@ export function pigeon(THREE) {
   const TRUNK = [[-0.12, 0.012, 0.008, 0.006], [-0.085, 0.006, 0.034, 0.024], [-0.03, 0, 0.052, 0.043], [0.03, 0.004, 0.056, 0.052], [0.07, 0.016, 0.045, 0.049], [0.096, 0.03, 0.02, 0.026], [0.104, 0.034, 0.002, 0.002]];
   const back = (z) => { let i = 0; while (i < TRUNK.length - 2 && TRUNK[i + 1][0] < z) i++; return (i + (z - TRUNK[i][0]) / (TRUNK[i + 1][0] - TRUNK[i][0])) / (TRUNK.length - 1); }; // where along the trunk
   const body = sum((add) => {
-    add(...round(TRUNK, 12, 11, (s, t) => { const top = Math.sin(s * TAU); return t < 0.35 && top > 0.3 ? mix(SLATE, WHITE, 0.5) : mix(mix(SLATE, [0.2, 0.12, 0.17], step(0.5, 0.85, t) * 0.6), PALE, 0.25 * Math.max(0, -top)); }));
+    add(...round(TRUNK, 12, 11, (s, t) => { const top = Math.sin(s * TAU); return t < 0.35 && top > 0.3 ? mix(SLATE, WHITE, 0.25) : mix(mix(SLATE, [0.2, 0.12, 0.17], step(0.5, 0.85, t) * 0.6), DARK, 0.45 * Math.max(0, -top)); }));
     for (const e of [-1, 1]) add(4, 17, (s, t) => { // folded wing: shoulder to crossed tips, pale with two dark bars, a light line between them, dark quills
       const z = 0.074 - 0.24 * t, b = Math.sin(Math.PI * Math.min(1, 0.1 + 0.9 * t) ** 0.7), a = 1.32 - s * (0.3 + 1.75 * b), [, y, w, h] = along(TRUNK, Math.max(0.12, Math.min(0.93, back(z)))); return [e * (Math.cos(a) * Math.max(w, 0.02) + 0.003 + 0.004 * Math.sin(s * Math.PI)), y + Math.sin(a) * h + 0.004 + 0.012 * step(0.6, 1, t), z];
-    }, (s, t) => { const q = Math.round((t + (s > 0.6 ? 0.06 : 0)) * 17); return q > 12 || q === 7 || q === 10 ? DARK : q > 7 && q < 10 ? mix(PALE, WHITE, 0.7) : mix(PALE, SLATE, 0.35 + 0.3 * s + 0.2 * (q % 2)); }, e > 0);
+    }, (s, t) => { const q = Math.round((t + (s > 0.6 ? 0.06 : 0)) * 17); return q > 12 || q === 7 || q === 10 ? DARK : q > 7 && q < 10 ? PALE.map((v) => v * 1.45) : mix(PALE, SLATE, 0.45 + 0.3 * s + 0.2 * (q % 2)).map((v) => v * 0.85); }, e > 0);
     for (const f of [0, 1]) add(4, 4, (s, t) => { const x = (s - 0.5) * (0.034 + 0.05 * t); return [x, 0.012 - 0.022 * t - Math.abs(x) * 0.25 + (f ? -0.005 : 0.001), -0.085 - 0.115 * t]; }, (s, t) => (t > 0.7 ? DARK : t > 0.45 ? PALE : SLATE), !f); // tail with its dark band
   });
   const head = sum((add) => { // up along y: neck, then the head with beak and eyes

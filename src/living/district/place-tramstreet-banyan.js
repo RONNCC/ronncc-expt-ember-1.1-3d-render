@@ -91,7 +91,7 @@ export function buildBanyan(K) {
 // by their own weight; sky between the twigs, dark towards the wood. Lit by the bulbs and by what the planter's lamps and the wet paving
 // throw up, and coloured at the rim by the two signs across the plaza.
 const lampAt = (x, y, z, c, r) => ({ p: { x, y, z }, c, r });
-const BELOW = [[39.4, 3.2, 45.6], [40.6, 3.0, 42.6], [42.3, 3.2, 46.2]].map((p) => lampAt(...p, [2.3, 1.62, 0.86], 8)), SIGNS = [lampAt(43.4, 4.4, 48.6, [0.2, 3.0, 1.7], 7), lampAt(43.2, 6.2, 50.2, [3.6, 0.4, 0.3], 7.5)];
+const BELOW = [[39.4, 3.2, 45.6], [40.6, 3.0, 42.6], [42.3, 3.2, 46.2]].map((p) => lampAt(...p, [1.6, 1.14, 0.62], 8)), SIGNS = [lampAt(43.4, 4.4, 48.6, [0.2, 3.0, 1.7], 7), lampAt(43.2, 6.2, 50.2, [3.6, 0.4, 0.3], 7.5)];
 function leaves(K, tips, EAST) {
   const { THREE, rnd } = K, pos = [], nor = [], uv = [], col = [], bake = [], idx = [], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), side = V(), n = V(), p = V(), UP = V(0, 1, 0);
   const vert = (q, N, u, v, c, k) => { // c: tint, k: how open to the light it hangs
@@ -121,7 +121,7 @@ function leaves(K, tips, EAST) {
     at.set(x0 + (x1 - x0) * rnd(), 0.63 + 0.05 * rnd(), z0 + (z1 - z0) * rnd()); const q = (rnd() - 0.5) * 1.8; d.set(ox + oz * q, 0.15 + 0.5 * rnd(), oz + ox * q).normalize(); away.set(ox, 0.5, oz).normalize(); spray(at, d, 0.2 + 0.2 * rnd(), 0.5 + 0.9 * rnd(), away, hue(0.3), 0.3, 1);
   }
   const geo = new THREE.BufferGeometry(); for (const [k, q, m] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['bake', bake, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(q, m)); geo.setIndex(idx);
-  const map = sprays(THREE), mat = new THREE.MeshStandardMaterial({ name: 'tramstreet.leaves', vertexColors: true, roughness: 0.5, metalness: 0, map, alphaTest: map ? CUT : 0, side: THREE.DoubleSide });
+  const map = sprays(THREE), mat = new THREE.MeshStandardMaterial({ name: 'tramstreet.leaves', vertexColors: true, roughness: 0.65, metalness: 0, map, alphaTest: map ? CUT : 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bake;\nvarying vec3 vBake;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBake = bake;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vBake;');
