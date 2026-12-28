@@ -1,8 +1,8 @@
 """Rain in the Blender render of the living world, driven by the same data as the live view (src/living/actors/weather.js).
 
 setup(scene, cfg) is called once by blender_living.py. Each part is a module with setup(scene, cfg) -> update(frame) or
-None; the updates run before every rendered frame. cfg["rain"] is weather.userData.film from the page (sites, lights,
-cover map); cfg["weather"]["a"][frame - frame0] is [rain, wetness, windX, windZ].
+None; the updates run before every rendered frame, when the camera and everything else already stand where that frame has
+them. cfg["rain"] is weather.userData.film from the page (cover map, light on the ground); cfg["weather"]["a"][frame - frame0] is [rain, wetness, windX, windZ].
 
   rain_fall.py    falling drops and the glow they put round lights
   rain_splash.py  rings and splashes where drops land, beads on umbrellas
@@ -25,6 +25,25 @@ def weather(cfg, frame):
 def blender_xyz(p):
     """three (x, y up, z) -> Blender (x, -z, y)"""
     return (p[0], -p[2], p[1])
+
+
+def cover_map(cfg):
+    """Height (m) of what keeps the rain off, from cfg["rain"]["cover"] (rain-cover.js coverForExport); 0 = open sky.
+    Returns at(x, z) for three coordinates, numbers or arrays; without a map everything is open."""
+    import base64
+
+    import numpy as np
+    c = (cfg.get("rain") or {}).get("cover")
+    if not c:
+        return lambda x, z: np.zeros(np.broadcast(x, z).shape)
+    h = np.frombuffer(base64.b64decode(c["b64"]), np.uint8).reshape(c["nz"], c["nx"]) * c["step"]
+
+    def at(x, z):
+        i = np.floor((np.asarray(x) - c["x0"]) / c["cell"]).astype(int)
+        j = np.floor((np.asarray(z) - c["z0"]) / c["cell"]).astype(int)
+        inside = (i >= 0) & (j >= 0) & (i < c["nx"]) & (j < c["nz"])
+        return np.where(inside, h[np.clip(j, 0, c["nz"] - 1), np.clip(i, 0, c["nx"] - 1)], 0.0)
+    return at
 
 
 def light_material(name, falloff=None):
@@ -81,8 +100,18 @@ def set_quads(ob, verts, colours):
     me.update(calc_edges=True)
 
 
+_dg = None
+
+
+def world(ob):
+    """World matrix of an object at the frame being drawn. ob.matrix_world itself can still be the previous frame's."""
+    return (ob.evaluated_get(_dg) if _dg else ob).matrix_world
+
+
 @persistent
-def _on_frame(scene, _depsgraph=None):
+def _on_frame(scene, depsgraph=None):
+    global _dg
+    _dg = depsgraph
     for u in _updates:
         u(scene.frame_current)
 
@@ -103,5 +132,5 @@ def setup(scene, cfg):
         rep[name] = True
         if u:
             _updates.append(u)
-    bpy.app.handlers.frame_change_pre.append(_on_frame)
+    bpy.app.handlers.frame_change_post.append(_on_frame)
     return rep

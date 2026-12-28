@@ -11,7 +11,7 @@ function runSim(seed) {
   for (let f = 0; f < 600; f++) { sim.t += sim.dt; sys.step(sim, sim.dt); out.push(...sys.snapshot(sim)[0].a); }
   return createHash('sha256').update(new Float32Array(out)).digest('hex');
 }
-const hashView = (v) => createHash('sha256').update(v.drops.instanceMatrix.array).update(v.rings.instanceMatrix.array).digest('hex');
+const hashView = (v) => createHash('sha256').update(v.drops.instanceMatrix.array).update(v.splash.buffers.pos.subarray(0, v.splash.buffers.n * 3)).digest('hex');
 
 test('snapshots deterministic and bounded', () => {
   assert.equal(runSim(1723), runSim(1723));
