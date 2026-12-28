@@ -1,26 +1,33 @@
-// skinned-peds.js — skinned ped-rogue.glb clones driven from tape state.
-// Used by player.js with ?procedural=0 and by export-gltf.mjs --skinned.
-// One SkeletonUtils clone + one AnimationMixer per tape ped (41 bones each), clip picked by speed and
-// phase-offset by the tape's walk phase so feet do not sync.
+// skinned-peds.js — the crowd: one real figure (actors/people.js, assets/people.glb) per tape pedestrian, posed from tape state.
+// Used by player.js by default and so by the film export; ?procedural=1 shows the old capsule figures instead.
+// Live: people off screen are not posed or drawn, far ones use about 1.6k triangles. Export: only people the camera can see are baked.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { loadPeople, createPerson, poseWalk, umbrellaGeometry, UMBRELLA_R } from './actors/people.js';
 
-const SCALE = 0.80; // ped-rogue head bone is 1.24 m but chibi head reaches ~2.1 m -> 0.80 matches ~1.7 m procedural ped
-const TAU = Math.PI * 2;
-const RIBS = 8;
-const VIEW_SEP = 0.92;
-const CANOPY_R = 0.55;
-const RADIUS = 0.28;
-const DOOR_BOX = { x0: 16.6, x1: 20.2, z0: 52, z1: 54.0 }; // Wing Kee porch (matches pedestrians.js)
-
-// Distinct outfit/skin/hair tints. rogue_texture has very dark cloth, so we combine bright color
-// multipliers with a soft tinted emissive floor so the crowd stays varied and readable at night.
-const COAT_TINTS = [0x3b5b8c, 0x8c5a38, 0x4d7348, 0x7c828a, 0x4a4d5c, 0x9e3a4a, 0x3b6e78, 0x8c6f38, 0x6c4a7a, 0x9a523a];
-const LEG_TINTS = [0x363e4d, 0x4e463a, 0x2c3c54, 0x52565c, 0x423a36, 0x3e4842];
-const HEAD_TINTS = [0xf5d6bc, 0xd8a888, 0xb88464, 0xffe4cc, 0xc89674, 0xe8c0a0];
-const UMBRELLA = [0x15161a, 0x1d2b4a, 0x2a3d2c, 0x4a4d52, 0x15161a, 0x3a2a4a, 0xc41e2a];
+const HERO_ID = 'ped_hero';
+const VIEW_SEP = 0.92, CANOPY_R = UMBRELLA_R, RADIUS = 0.3, PROP_CLEAR = 0.2; // as in actors/pedestrians.js
+const PROP_R = [0.18, 0.3, 0.25, 0.3, 0.02, 0.12];
+const DOOR_BOX = { x0: 16.6, x1: 20.2, z0: 52, z1: 54.0 }; // Wing Kee porch
+const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x25252b, 0x6b2f3a, 0x23262e]; // per tape variant, as the old figures wore
+const LEGS = [0x1c2029, 0x2f2b26, 0x18202b, 0x3a3c42, 0x1f1f21, 0x2c2420, 0x17171c];
+// cream, maroon, teal-grey, pale grey, charcoal, teal; the last is the one red umbrella
+const UMBRELLA = [0xaba38c, 0x66404a, 0x40474a, 0x868e8a, 0x35353a, 0x2b4a4c, 0xbc1712];
+// what each look may wear beside its variant's coat: [coat colours] (null = the variant's own), trousers
+const WARDROBE = {
+  hoodie: { coat: [0x2b3a55, 0x3c4a3a, 0x24262b, 0x55585c, 0x5b3b2c, 0x2c4a50], legs: [0x1d2940, 0x20242c, 0x2b3346] },
+  trench: { coat: [0xa08a68, 0x2b2e38, 0x7d6f5c, 0x4a4f55, 0x8c7f6a], legs: [0x222222] },
+  office: { coat: [0xc3cbd4, 0x6f86a6, 0xd5cdb8, 0x8b949c, 0x9fb0c4], legs: [0x1c1f26, 0x2a2b2f, 0x33302c] },
+  cardigan: { coat: [0x6b3f48, 0x46595a, 0x8b7a66, 0x3e4660, 0x77707a], legs: [0x2a2a30, 0x4a3d36, 0x353b48] },
+  elder: { coat: [0x33403a, 0x2e3444, 0x4d3b30, 0x3b3b3f], legs: [0x2b2c30, 0x3a362f] },
+  raincoat: { coat: [0x6f6c3d, 0x35506a, 0x4e5a4a, 0x7a7d80], legs: [0x222222] },
+  hero: { coat: [0x25272f, 0x3a3640, 0x4b3f3a, 0x2e3a44], legs: [0x222222] },
+  pupil: { coat: [0x222b44], legs: [0x222b44] },
+  cook: { coat: [0x32506a, 0x3d5244, 0x2b2d33], legs: [0x24262c, 0x33343a] },
+  auntie: { coat: [0x5a2f3c, 0x34445a, 0x5b4b60, 0x3f4a42], legs: [0x232327, 0x2d2a2c] },
+};
+// dry walkers can be anyone; under an umbrella nobody wears a rain hood or an apron
+const DRY = ['hoodie', 'office', 'raincoat', 'cardigan', 'elder', 'raincoat', 'auntie', 'hoodie', 'cook', 'trench', 'raincoat', 'pupil', 'office'];
+const UNDER = ['trench', 'office', 'hoodie', 'cardigan', 'elder', 'hero', 'auntie', 'hoodie', 'trench', 'office', 'pupil', 'cardigan', 'hero', 'hoodie'];
 
 const idHash = (id, salt) => {
   let h = 2166136261 ^ salt;
@@ -37,9 +44,10 @@ const keepOutOfDoorway = (v) => {
   if (dz <= dx) v.z = z1; else v.x = v.x - x0 < x1 - v.x ? x0 : x1;
 };
 
-function spread(entries) {
+// Same crowd separation as the old view: a pure function of this frame's state, the tape is untouched.
+function spread(entries, props) {
   for (const it of entries) keepOutOfDoorway(it.pos);
-  for (let pass = 0; pass < 16; pass++) {
+  for (let pass = 0; pass < 24; pass++) {
     let moved = false;
     for (let i = 0; i < entries.length; i++) {
       const a = entries[i].pos, au = entries[i].umb;
@@ -56,51 +64,22 @@ function spread(entries) {
         keepOutOfDoorway(a); keepOutOfDoorway(b);
         moved = true;
       }
+      for (const q of props) {
+        const r = RADIUS + q.r + PROP_CLEAR;
+        let dx = a.x - q.x, dz = a.z - q.z;
+        const d = Math.hypot(dx, dz);
+        if (d >= r - 0.005 || Math.abs(a.y - q.y) > 1.2) continue;
+        if (d < 1e-4) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
+        a.x += dx * (r - d); a.z += dz * (r - d);
+        keepOutOfDoorway(a);
+        moved = true;
+      }
     }
     if (!moved) break;
   }
 }
 
-function makeUmbrellaResources() {
-  const canopyGeo = new THREE.ConeGeometry(0.55, 0.28, 8, 1, true);
-  const shaftGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.97, 4).translate(0, 0.485, 0);
-  const ribGeo = new THREE.BoxGeometry(Math.hypot(0.55, 0.28), 0.012, 0.012)
-    .rotateZ(-Math.atan2(0.28, 0.55))
-    .translate(0.275, -0.012, 0);
-  const shaftMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.4, metalness: 0.6, emissive: 0x2a2f36 });
-  const ribMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.6, emissive: 0x20252c });
-  const canopyMats = UMBRELLA.map((hex) => ({
-    out: new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, side: THREE.FrontSide, flatShading: true }),
-    in: new THREE.MeshStandardMaterial({ color: new THREE.Color(hex).offsetHSL(0, 0, 0.04), roughness: 0.9, emissive: 0x0d1016, flatShading: true, side: THREE.BackSide }),
-  }));
-  return { canopyGeo, shaftGeo, ribGeo, shaftMat, ribMat, canopyMats };
-}
-
-function buildUmbrella(res, variant) {
-  const k = ((Math.round(variant) % UMBRELLA.length) + UMBRELLA.length) % UMBRELLA.length;
-  const g = new THREE.Group();
-  g.name = 'ped_umbrella';
-  g.scale.setScalar(1 / SCALE); // keep real-world 0.55 m canopy radius under scaled ped root
-  g.position.set(0.36 / SCALE, 1.50 / SCALE, 0.05 / SCALE); // clear of chibi head, matching pedestrians.js side
-  const shaft = new THREE.Mesh(res.shaftGeo, res.shaftMat);
-  shaft.position.y = -0.22;
-  g.add(shaft);
-  const canopy = new THREE.Mesh(res.canopyGeo, res.canopyMats[k].out);
-  canopy.position.y = 0.72;
-  g.add(canopy);
-  const canopyIn = new THREE.Mesh(res.canopyGeo, res.canopyMats[k].in);
-  canopyIn.position.y = 0.72;
-  g.add(canopyIn);
-  for (let r = 0; r < RIBS; r++) {
-    const rib = new THREE.Mesh(res.ribGeo, res.ribMat);
-    rib.position.y = 0.72;
-    rib.rotation.y = (r * TAU) / RIBS;
-    g.add(rib);
-  }
-  return g;
-}
-
-function makeBlobMesh(count) {
+function blobMesh(count) {
   const S = 64, data = new Uint8Array(S * S * 4), ss = (e) => e * e * (3 - 2 * e);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = (x + 0.5) / S - 0.5, v = (y + 0.5) / S - 0.5, r = Math.hypot(u, v) * 2;
@@ -109,111 +88,103 @@ function makeBlobMesh(count) {
   }
   const tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
   tex.needsUpdate = true;
-  const mat = new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.55, depthWrite: false, alphaMap: tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const mat = new THREE.MeshBasicMaterial({ name: 'ped_shadow', color: 0x05070a, transparent: true, opacity: 0.6, depthWrite: false, alphaMap: tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, Math.max(count, 1));
-  blobs.name = 'ped_shadow';
+  blobs.name = 'ped_shadow'; blobs.frustumCulled = false; blobs.renderOrder = -1;
   blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  blobs.frustumCulled = false;
-  blobs.renderOrder = -1;
   return blobs;
 }
 
-function tintClone(root, id) {
-  const isHero = id === 'ped_hero';
-  const coatHex = isHero ? COAT_TINTS[5] : COAT_TINTS[Math.floor(idHash(id, 1) * COAT_TINTS.length)];
-  const legHex = LEG_TINTS[Math.floor(idHash(id, 2) * LEG_TINTS.length)];
-  const headHex = HEAD_TINTS[Math.floor(idHash(id, 3) * HEAD_TINTS.length)];
-  const lumShift = (Math.floor(idHash(id, 4) * 5) - 2) * 0.05;
-  const byPart = new Map();
-  const getMat = (src, key, hex, emI) => {
-    if (byPart.has(key)) return byPart.get(key);
-    const m = src.clone();
-    const c = new THREE.Color(hex).offsetHSL(0, 0, lumShift);
-    m.color.copy(c).multiplyScalar(1.25);
-    m.emissive.copy(c);
-    m.emissiveIntensity = emI;
-    byPart.set(key, m);
-    return m;
-  };
-  root.traverse((o) => {
-    if (!o.isMesh || !o.material) return;
-    const nm = o.name;
-    if (nm.includes('Head')) o.material = getMat(o.material, 'head', headHex, 0.03);
-    else if (nm.includes('Leg')) o.material = getMat(o.material, 'leg', legHex, 0.07);
-    else o.material = getMat(o.material, 'coat', coatHex, 0.12);
-  });
-}
-
-export async function createSkinnedPeds(reader, url = './assets/ped-rogue.glb') {
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-  const ids = reader.ids.filter((id) => reader.tape.meta.actors[id]?.kind === 'ped');
+export async function createSkinnedPeds(reader, { url = './assets/people.glb', district = null } = {}) {
+  const pack = await loadPeople(url);
+  const meta = reader.tape?.meta ?? reader.meta; // a tape, or the live world (sim/live.js)
+  const ids = (reader.ids ?? meta.ids).filter((id) => meta.actors[id]?.kind === 'ped');
+  const n = Math.max(ids.length, 1);
   const group = new THREE.Group();
   group.name = 'skinned_peds';
-  const umbRes = makeUmbrellaResources();
-  const blobs = makeBlobMesh(ids.length);
+  const blobs = blobMesh(n);
   group.add(blobs);
-  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-  const local = new THREE.Matrix4(), off = new THREE.Vector3(), rq = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3();
+  // umbrellas: cloth and frame, one instance each per person
+  const { cloth, frame } = umbrellaGeometry();
+  const inst = (geo, name, mat) => {
+    const m = new THREE.InstancedMesh(geo, mat, n);
+    m.name = name; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(m); return m;
+  };
+  // the cloth lets a little lamp light through: a low glow in its own colour keeps the underside from going black in the live view
+  const clothMat = new THREE.MeshStandardMaterial({ name: 'ped_umbrella', roughness: 0.5, side: THREE.DoubleSide });
+  clothMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (gl_FrontFacing ? 0.02 : 0.16);'); };
+  const canopy = inst(cloth, 'ped_umbrella', clothMat);
+  const sticks = inst(frame, 'ped_umbrella_frame', new THREE.MeshStandardMaterial({ name: 'ped_umbrella_frame', vertexColors: true, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }));
 
-  const peds = ids.map((id) => {
-    const root = cloneSkinned(gltf.scene);
-    root.name = `skinned_${id}`;
-    root.scale.setScalar(SCALE);
-    tintClone(root, id);
-    const mixer = new THREE.AnimationMixer(root);
-    group.add(root);
-    return {
-      id, root, mixer,
-      actions: Object.fromEntries(gltf.animations.map((c) => [c.name, mixer.clipAction(c)])),
-      clip: null,
-      umbrella: null,
-      umbVariant: -1,
-      drawn: new THREE.Vector3(),
-    };
+  const first = reader.at(0);
+  let iDry = 0, iUnder = 0;
+  const peds = ids.map((id, i) => {
+    const hero = id === HERO_ID, st = first.get(id), umb = (st?.a[2] ?? 0) > 0.5;
+    const look = hero ? 'hero' : umb ? UNDER[(iUnder++ * 5) % UNDER.length] : DRY[(iDry++ * 5) % DRY.length];
+    const w = WARDROBE[look], k = (((Math.round(st?.a[3] ?? 0)) % 7) + 7) % 7;
+    const own = look === 'hoodie' || look === 'auntie' || look === 'raincoat';
+    const coat = hero ? COAT[6] : own && idHash(id, 21) < 0.35 ? COAT[k] : w.coat[Math.floor(idHash(id, 22) * w.coat.length)];
+    const legs = own && idHash(id, 23) < 0.4 ? LEGS[k] : w.legs[Math.floor(idHash(id, 24) * w.legs.length)];
+    const p = createPerson(pack, { look, seed: idHash(id, 25), coat, legs, name: `ped_${id.replace(/^ped_/, '')}` });
+    p.group.scale.setScalar(0.97 + 0.06 * idHash(id, 26));
+    p.group.visible = false;
+    group.add(p.group);
+    return { id, i, p, drawn: new THREE.Vector3(), side: hero || idHash(id, 27) < 0.88 ? 1 : -1, size: hero ? 1.16 : 1.10 + idHash(id, 7) * 0.18, variant: -1 };
   });
 
-  // seek-safe: state and mixer time are pure functions of tape time t
-  function apply(t) {
-    const state = reader.at(t);
-    const live = [];
-    for (const p of peds) {
-      const st = state.get(p.id);
-      if (st) live.push({ pos: p.drawn.fromArray(st.pos), umb: st.a[2] > 0.5 });
-    }
-    spread(live);
-    for (let i = 0; i < peds.length; i++) {
-      const p = peds[i];
-      const st = state.get(p.id);
-      p.root.visible = !!st;
-      if (!st) { blobs.setMatrixAt(i, zero); continue; }
-      p.root.position.copy(p.drawn);
-      // Probe verified ped-rogue.glb faces +Z (same as tape quat); omitting FLIP keeps walkers facing forward.
-      p.root.quaternion.fromArray(st.quat);
-      const [phase, speed, hasUmb, variantF] = st.a;
-      const name = speed < 0.15 ? 'idle' : speed < 1.6 ? 'walk' : 'run';
-      if (p.clip !== name) { if (p.clip) p.actions[p.clip].stop(); p.clip = name; p.actions[name].play(); }
-      const act = p.actions[name];
-      act.time = (((phase % TAU) + TAU) % TAU) / TAU * act.getClip().duration; // phase wraps at PHASE_WRAP (2π multiple), can be negative
-      p.mixer.update(0);
-      if (hasUmb > 0.5) {
-        const variant = Math.round(variantF ?? 0);
-        if (!p.umbrella || p.umbVariant !== variant) {
-          if (p.umbrella) p.root.remove(p.umbrella);
-          p.umbrella = buildUmbrella(umbRes, variant);
-          p.umbVariant = variant;
-          p.root.add(p.umbrella);
-        }
-        p.umbrella.visible = true;
-      } else if (p.umbrella) {
-        p.umbrella.visible = false;
+  const walk = district?.walkable?.positions;
+  const groundAt = (x, z) => { // pavement, road and the raised kerb strips, as in actors/pedestrians.js
+    let y = 0;
+    for (let i = 0; i < walk.length; i += 12) if (x >= walk[i] && x <= walk[i + 6] && z >= walk[i + 2] && z <= walk[i + 8]) y = Math.max(y, walk[i + 1]);
+    if ((x < 58 || x > 70) && Math.abs(z - 25.9) < 0.15 || Math.abs(z - 38.1) < 0.15 || Math.abs(z - 55.9) < 0.15 || Math.abs(z - 66.1) < 0.15) y = Math.max(y, 0.18);
+    return y;
+  };
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0), local = new THREE.Matrix4(), out = new THREE.Matrix4(), vp = new THREE.Matrix4();
+  const off = new THREE.Vector3(), rq = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), foot = new THREE.Vector3(), col = new THREE.Color();
+  const frustum = new THREE.Frustum(), ball = new THREE.Sphere();
+
+  // seek-safe: a pure function of tape time and the camera (which only decides who is worth drawing)
+  function apply(t, camera) {
+    const state = reader.at(t), bake = !!globalThis.__exportReady;
+    const live = [], props = [];
+    for (const [id, st] of state) {
+      if ((st.kind === 'prop' || String(id).startsWith('prop:')) && st.pos[1] < 1.5) {
+        const isDoorCone = st.a[0] === 0 && st.pos[0] > 18.0 && st.pos[0] < 20.0 && st.pos[2] > 54.0 && st.pos[2] < 56.0;
+        props.push({ x: isDoorCone ? 20.9 : st.pos[0], y: st.pos[1], z: st.pos[2], r: PROP_R[Math.round(st.a[0])] ?? 0.2 });
       }
-      const size = 0.34 + 0.12 * Math.min(1, speed);
-      const len = size * (1 + 0.45 * Math.min(1, speed));
-      const yaw = Math.atan2(2 * (st.quat[3] * st.quat[1] + st.quat[0] * st.quat[2]), 1 - 2 * (st.quat[1] ** 2 + st.quat[0] ** 2));
-      local.compose(off.set(p.drawn.x, p.drawn.y + 0.012, p.drawn.z), rq.setFromEuler(e.set(0, yaw, 0)), sv.set(len, 1, size));
-      blobs.setMatrixAt(i, local);
     }
-    blobs.instanceMatrix.needsUpdate = true;
+    for (const d of peds) { const st = state.get(d.id); if (st) live.push({ pos: d.drawn.fromArray(st.pos), umb: st.a[2] > 0.5 }); }
+    spread(live, props);
+    if (camera) { camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    blobs.visible = !bake; // the film has real shadows
+    for (const d of peds) {
+      const { p, i } = d, st = state.get(d.id);
+      // margin: long shadows and wet reflections of people just outside the picture
+      const seen = !!st && (!camera || frustum.intersectsSphere((ball.center.set(d.drawn.x, d.drawn.y + 0.9, d.drawn.z), ball.radius = bake ? 2.6 : 1.7, ball)));
+      p.group.visible = seen;
+      if (!seen) { blobs.setMatrixAt(i, zero); canopy.setMatrixAt(i, zero); sticks.setMatrixAt(i, zero); continue; }
+      const [phase, speed, umbrella, variantF] = st.a, g = p.group;
+      g.position.copy(d.drawn); g.quaternion.fromArray(st.quat); g.updateMatrix();
+      const dist = camera ? camera.position.distanceTo(d.drawn) : 5;
+      p.lod(bake ? 0 : dist);
+      const hold = umbrella > 0.5 ? d.side : 0;
+      const rise = walk ? (s, z, x) => {
+        const at = (dz) => { foot.set(x, 0, z + dz).applyMatrix4(g.matrix); return groundAt(foot.x, foot.z); };
+        return (Math.max(at(-0.05), at(0.13)) - d.drawn.y) / g.scale.y;
+      } : null;
+      poseWalk(p, { phase, speed, t, hold, rise });
+      if (hold) {
+        const um = p.umbrella, v = ((Math.round(variantF) % UMBRELLA.length) + UMBRELLA.length) % UMBRELLA.length;
+        if (d.variant !== v) { d.variant = v; canopy.setColorAt(i, col.setHex(UMBRELLA[v])); canopy.instanceColor.needsUpdate = true; }
+        local.compose(um.pos, um.quat, sv.set(um.scale * d.size, um.scale, um.scale * d.size)); out.multiplyMatrices(g.matrix, local);
+        sticks.setMatrixAt(i, out); canopy.setMatrixAt(i, out);
+      } else { canopy.setMatrixAt(i, zero); sticks.setMatrixAt(i, zero); }
+      const size = 0.42 + 0.12 * Math.min(1, speed), len = size * (1 + 0.5 * Math.min(1, speed));
+      const yaw = Math.atan2(2 * (st.quat[3] * st.quat[1] + st.quat[0] * st.quat[2]), 1 - 2 * (st.quat[1] ** 2 + st.quat[0] ** 2));
+      blobs.setMatrixAt(i, local.compose(off.set(d.drawn.x, d.drawn.y + 0.012, d.drawn.z), rq.setFromEuler(e.set(0, yaw, 0)), sv.set(size, 1, len)));
+    }
+    for (const m of [blobs, canopy, sticks]) m.instanceMatrix.needsUpdate = true;
   }
-  return { group, apply, count: peds.length };
+  for (const d of peds) canopy.setColorAt(d.i, col.setHex(UMBRELLA[0]));
+  return { group, apply, count: peds.length, peds, pack };
 }

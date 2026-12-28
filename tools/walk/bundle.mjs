@@ -9,7 +9,7 @@ const esbuild = createRequire(import.meta.url)('esbuild');
 const ROOT = fileURLToPath(new URL('../../src/living/', import.meta.url)), OUT = path.resolve(process.argv[2] ?? 'out/walk.html');
 const BASE = 'https://walk.invalid/'; // where the bundled files pretend to be; the shim below answers for it
 const list = (d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js')).map((f) => `./${d}/${f}`);
-const modules = [...list('district'), ...list('actors'), './sim/tape.js'];
+const modules = [...list('district'), ...list('actors'), './sim/tape.js', './skinned-peds.js'];
 const files = [...fs.readdirSync(path.join(ROOT, 'assets')).filter((f) => f.endsWith('.glb') && f !== 'ped-rogue.glb').map((f) => `assets/${f}`),
   ...fs.readdirSync(path.join(ROOT, 'assets/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`), 'story/opening20.json'];
 const MIME = { '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.json': 'application/json' };
@@ -17,7 +17,7 @@ const MIME = { '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.json': 'ap
 const entry = `
 globalThis.__walkPage = true;
 const files = ${JSON.stringify(Object.fromEntries(files.map((f) => [f, `data:${MIME[path.extname(f)]};base64,${fs.readFileSync(path.join(ROOT, f)).toString('base64')}`])))};
-const find = (u) => files[String(u?.url ?? u).replace(${JSON.stringify(BASE)}, '').replace(/^\\.\\//, '')];
+const find = (u) => files[String(u?.url ?? u).replace(${JSON.stringify(BASE)}, '').replace(/^\\.\\//, '').replace(/^.*\\/(?=(assets|story)\\/)/, '')]; // a page opened from disk asks for file:///.../assets/x
 const bytes = (d) => Uint8Array.from(atob(d.slice(d.indexOf(',') + 1)), (c) => c.charCodeAt(0));
 const realFetch = globalThis.fetch.bind(globalThis);
 globalThis.fetch = async (u, o) => { const d = find(u); return d ? new Response(bytes(d), { headers: { 'Content-Type': d.slice(5, d.indexOf(';')) } }) : /^(data|blob):/.test(String(u?.url ?? u)) ? realFetch(u, o) : new Response('', { status: 404 }); };
