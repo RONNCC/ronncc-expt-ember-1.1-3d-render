@@ -5,13 +5,13 @@
 //   yaw    radians, 0 faces +z, PI/2 faces +x (same as rotation.y)
 //   act    one of ACTS
 //   seat   seat height above the ground (default 0.45); stool: true draws a small folding stool under them
-//   table  board height for 'play_board' (default seat + 0.3)
+//   table  board height for 'play_board' (default seat + 0.3), wok rim height for 'cook' (default 0.93)
 //   path   [[x, z], ...] for 'carry', 'push_cart', 'stroll': walked back and forth, corners rounded
 //   phase  seconds added to t for this person (default: from a hash of the position)
 //   load   'box' | 'pole' for 'carry'
 //   warm   [r, g, b] lamp light falling on this person where no real light does (added as if from above and in front)
 //   look   { coat, pants, skin, hair, hat, umbrella } hex colours; h height scale (child 0.62..0.8);
-//          sex 'm' | 'f'; prop 'erhu' (with 'mend': plays the instrument a place has set up); wear 'jacket' | 'shirt' | 'singlet' | 'dress' | 'raincoat' | 'shorts'; apron (hex); hair style: style 'short' | 'bun' | 'bob' | 'bald';
+//          sex 'm' | 'f'; prop 'erhu' (with 'mend': plays the instrument a place has set up) or 'none' (with 'cook': the wok is the place's own); wear 'jacket' | 'shirt' | 'singlet' | 'dress' | 'raincoat' | 'shorts'; apron (hex); hair style: style 'short' | 'bun' | 'bob' | 'bald';
 //          headwear 'cap' | 'straw'. All optional.
 // Where the work is, so places can put the furniture under it (metres in front of pos, height above it; a child scales by h):
 //   lean: rail 0.42 in front, 1.05 high. cook: wok rim 0.93 high, 0.50 in front (stove top at 0.82). serve: hands reach 0.55 in front at 1.1 (counter <= 1.0).
@@ -407,11 +407,11 @@ export function createLocals(THREE, list) {
     },
     cook() {
       stance(0.5); const u = fract(t / 6.5 + p.r2), toss = pulse(u, 0.7, 0.76, 0.8, 0.9), a = t * 3.4 + p.r1 * 9; cpitch = 0.17; hp = 0.42; hy = mix(0, 0.45 * slow(0.2, 1), 0.4); visitor = 0.6; cyaw = 0.05 * sin(a) * (1 - toss); body();
-      const X = 0.02, Y = WOK[0] + 0.05 * toss, zc = WOK[1] - 0.03 * toss; rot(M, 0, -0.3 * toss, 0);
-      put(K.bowl, 0x3a3c3e, M, X, Y, zc, 0.21, 0.105, 0.21); rod(0x7c8b4c, X, Y - 0.05, zc, X, Y - 0.062, zc, 0.155);
+      const X = 0.02, rim = clamp(p.rim, 0.8, 1.08), Y = rim + 0.05 * toss, zc = WOK[1] - 0.03 * toss; rot(M, 0, -0.3 * toss, 0);
+      if (p.prop !== 'none') { put(K.bowl, 0x3a3c3e, M, X, Y, zc, 0.21, 0.105, 0.21); rod(0x7c8b4c, X, Y - 0.05, zc, X, Y - 0.062, zc, 0.155); }
       const hx = 0.22, hz = zc - 0.2, hyy = Y + 0.05; rod(0x5a4632, X + 0.13, Y - 0.005, zc - 0.13, hx + 0.03, hyy + 0.01, hz - 0.03, 0.012);
       pole(0, 0.8, -1, -0.4); grip(0, hx - 0.01, hyy - 0.005, hz + 0.01, -0.3, -0.5, 1, 0.68, 0.33, -0.65);
-      const k = 1 - toss, lx = X - 0.03 + 0.085 * cos(a) * k, lz = zc - 0.01 + 0.075 * sin(a) * k, ly = Y - 0.045 + 0.03 * toss, gx = -0.15 + 0.03 * cos(a) * k, gy = 1.09 + 0.06 * toss, gz = 0.33 + 0.03 * sin(a) * k; // ladle
+      const k = 1 - toss, lx = X - 0.03 + 0.085 * cos(a) * k, lz = zc - 0.01 + 0.075 * sin(a) * k, ly = Y - 0.045 + 0.03 * toss, gx = -0.15 + 0.03 * cos(a) * k, gy = rim + 0.16 + 0.06 * toss, gz = 0.33 + 0.03 * sin(a) * k; // ladle
       const dx = gx - lx, dy = gy - ly, dz = gz - lz; pole(1, -0.85, -0.7, -0.3); grip(1, gx, gy, gz, 0.45, -0.35, 1, dx, dy, dz);
       rod(STEEL, gx + dx * 0.35, gy + dy * 0.35, gz + dz * 0.35, lx, ly, lz, 0.0055); put(K.bowl, STEEL, ID, lx, ly + 0.018, lz, 0.042, 0.026, 0.042);
     },
@@ -561,7 +561,7 @@ export function createLocals(THREE, list) {
       apron: L.apron ?? (actName === 'cook' ? 0x9d9b8e : actName === 'serve' ? pick([0x9d9b8e, 0x4a6470, 0x5d6b58], r(19)) : -1), umbrella: L.umbrella ?? (actName === 'umbrella' ? pick([0x26323a, 0x3a4650, 0x2f4a48, 0x6b2f2a], r(21)) : -1),
       shX: (female ? 0.15 : 0.165) * (child ? 0.92 : 1), cs: (female ? 0.86 : 1) * (child ? 0.92 : 1), ps: female ? 0.99 : 0.95, hs: child ? 1 + (0.9 - h) * 1.2 : female ? 0.97 : 1, fs: child ? 1.06 : female ? 0.93 : 1, as: female ? 0.85 : child ? 0.92 : 1,
       seat: (d.seat ?? 0.45) / h, stool: !!d.stool, shadow: true, load: d.load ?? (r(22) < 0.5 ? 'box' : 'pole'), bag: pick([0x8a5a3a, 0x5a6b70, 0x9a8a60], r(23)), wayR: 1,
-      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, base: new Int32Array(NK), start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, i, warm: d.warm, erhu: L.prop === 'erhu', blob0: 0,
+      r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, base: new Int32Array(NK), start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, i, warm: d.warm, erhu: L.prop === 'erhu', prop: L.prop, rim: (d.table ?? WOK[0] * h) / h,
     };
     q.table = (d.table ?? (d.seat ?? 0.45) + 0.3) / h;
     if (WALKS.has(actName) && d.path?.length > 1) q.path = makePath(d.path, h, (actName === 'stroll' ? 0.95 + 0.25 * r(25) : actName === 'carry' ? 0.95 : 0.8) * (0.4 + 0.6 * h), actName === 'push_cart' ? 5 : 2.6, wear === 'dress' ? 0.46 : 0.575);

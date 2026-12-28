@@ -190,9 +190,9 @@ const hairBob = (THREE) => hairShell(new Mesher(), [[0, 0.03], [0.5, 0.03], [0.7
 function cap(THREE) { // soft flat cap with a short peak
   const m = new Mesher(), Y = [0.028, 0.034, 0.046, 0.062, 0.078, 0.092, 0.103, 0.111];
   m.grid(Y.length, 20, (r, k) => {
-    const a = (k / 20) * Math.PI * 2, p = headAt(Y[r], a), t = [0.009, 0.015, 0.019, 0.022, 0.023, 0.022, 0.019, 0.014][r], up = r / 7;
-    return at([p[0] * 1.01 + Math.sin(a) * t, Y[r] + 0.015 * up + 0.012 * Math.cos(a) * -1 * (1 - up), (p[2] > 0 ? p[2] - relief(p[0], Y[r]) : p[2]) + Math.cos(a) * t]);
-  }, { capB: at([0, 0.131, 0]), color: (r) => (r < 2 ? [0.6, 0.6, 0.6] : WHITE) });
+    const a = (k / 20) * Math.PI * 2, p = headAt(Y[r], a), t = [0.01, 0.018, 0.024, 0.027, 0.028, 0.028, 0.026, 0.02][r], up = r / 7;
+    return at([p[0] * 1.01 + Math.sin(a) * t, Y[r] + 0.018 * up + 0.012 * Math.cos(a) * -1 * (1 - up), (p[2] > 0 ? p[2] - relief(p[0], Y[r]) : p[2]) + Math.cos(a) * t]);
+  }, { capB: at([0, 0.136, 0]), color: (r) => (r < 2 ? [0.6, 0.6, 0.6] : WHITE) });
   const peak = (dy) => (r, k) => { const u = (k / 10) * 2 - 1, a = u * 1.05, R = r / 2; return at([Math.sin(a) * (0.084 + 0.012 * R), 0.024 - 0.013 * R - 0.006 * u * u + dy, Math.cos(a) * (0.09 + 0.05 * R * Math.sqrt(1 - u * u * 0.85)) + 0.004]); };
   m.grid(3, 11, peak(0.004), { wrap: false, flip: true, color: () => [0.8, 0.8, 0.8] }); m.grid(3, 11, peak(0), { wrap: false, color: () => [0.35, 0.35, 0.35] });
   return m.build(THREE);
