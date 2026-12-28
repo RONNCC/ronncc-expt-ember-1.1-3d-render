@@ -18,7 +18,7 @@ export const STRAND = 6; // numbers per thread of film: psi, x, half length, hal
 export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: glassLamps()
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[0.02, 1], [Math.PI + 0.05, 1], [Math.PI - 0.13, 0.7], [Math.PI + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [Math.PI + 0.95, 0.35], [-0.9, 0.25]];
-const VEIL = [0.18, 0.31, 0.38], DIM = 0.45, HALO = 0.08, BURN = 0.5; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+const VEIL = [0.18, 0.31, 0.38], DIM = 0.45, HALO = 0.055, BURN = 0.5; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 const LAMPS = 6; // lamps that get rays
 
 const rng = (seed) => () => { // mulberry32
@@ -50,21 +50,21 @@ export const capTilt = (qx, qy, g) => [qx, qy].map((q) => q * (TILT[0] - TILT[1]
 
 export function bandSpec(seed, w, h) {
   const r = rng(seed ^ 0x51ed), out = [];
-  for (let i = Math.ceil(w * h * 6); i > 0; i--) out.push(...[(r() - 0.5) * w, (r() - 0.5) * h, 0.22 + 0.4 * r(), 0.011 + 0.022 * r() ** 2, 0.35 + 0.65 * r()].map(r4));
+  for (let i = Math.ceil(w * h * 6); i > 0; i--) out.push(...[(r() - 0.5) * w, (r() - 0.5) * h, 0.3 + 0.6 * r(), 0.012 + 0.034 * r() ** 1.5, 0.25 + 0.75 * r()].map(r4));
   return out;
 }
 // Lines of equal psi (m) are the lines along which the film smears light; fanAt is their direction, radians from the x axis.
-export const psiAt = (lean, x, y) => y - Math.tan(lean) * x - 0.04 * Math.sin(1.7 * x + 5 * y) - 0.012 * Math.sin(4.3 * x - 3 * y + 1);
+export const psiAt = (lean, x, y) => y - Math.tan(lean) * x - 0.015 * Math.sin(1.7 * x + 5 * y) - 0.006 * Math.sin(4.3 * x - 3 * y + 1);
 export function fanAt(lean, x, y) {
   const a = Math.cos(1.7 * x + 5 * y), b = Math.cos(4.3 * x - 3 * y + 1);
-  return Math.atan2(Math.tan(lean) + 0.068 * a + 0.0516 * b, 1 - 0.2 * a + 0.036 * b);
+  return Math.atan2(Math.tan(lean) + 0.0255 * a + 0.0258 * b, 1 - 0.075 * a + 0.018 * b);
 }
 // Threads of thicker film, in bundles on the patches.
 export function strandSpec(seed, bands, lean) {
   const r = rng(seed ^ 0x7e11), out = [];
-  for (let i = 0; i < bands.length; i += BAND) for (let n = 5 + Math.floor(9 * r()); n > 0; n--) {
+  for (let i = 0; i < bands.length; i += BAND) for (let n = 3 + Math.floor(5 * r()); n > 0; n--) {
     const off = (r() + r() - 1) * 1.7 * bands[i + 3];
-    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.35 + 0.7 * r()), 0.002 + 0.005 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2), 0.05 * (r() - 0.5)].map(r4));
+    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.35 + 0.7 * r()), 0.005 + 0.013 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2), 0.02 * (r() - 0.5)].map(r4));
   }
   return out;
 }
@@ -135,19 +135,19 @@ uniform sampler2D tFilm, tStrand; uniform float uLean, uWet, uPeriod, uH; unifor
 void main() {
   vec2 uv = toUv(vClip);
   float film = texture2D(tFilm, vUv).r * uWet, c1 = 1.7 * vP.x + 5.0 * vP.y, c2 = 4.3 * vP.x - 3.0 * vP.y + 1.0, k = tan(uLean);
-  float thread = texture2D(tStrand, vec2(vUv.x, (vP.y - k * vP.x - 0.04 * sin(c1) - 0.012 * sin(c2)) / uPeriod)).r * uWet; // psiAt
-  vec2 bend = film * vec2(sin(vP.x * 210.0 + 9.0 * sin(vP.y * 23.0)), 0.5 * sin(vP.y * 160.0 + 7.0 * sin(vP.x * 31.0))) * 0.0006;
-  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), 0.9 + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
+  float thread = texture2D(tStrand, vec2(vUv.x, (vP.y - k * vP.x - 0.015 * sin(c1) - 0.006 * sin(c2)) / uPeriod)).r * uWet; // psiAt
+  vec2 bend = film * vec2(sin(vP.x * 210.0 + 9.0 * sin(vP.y * 23.0)), 0.5 * sin(vP.y * 160.0 + 7.0 * sin(vP.x * 31.0))) * 0.00025;
+  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), 0.4 + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
   float veil = (1.0 - 0.4 * smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet; // veilAt
-  if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * (0.35 * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb)) + ${HALO.toFixed(2)} * 4.0 * deep(dec(textureLod(tScene, uv, 5.5).rgb)));
-  float fan = 0.72 * max(0.0, film - 0.03) + 0.5 * thread;
+  if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * (0.35 * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb)) + ${HALO.toFixed(3)} * 4.0 * deep(dec(textureLod(tScene, uv, 5.5).rgb)));
+  float fan = 0.8 * max(0.0, film - 0.03) + 0.4 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
-    vec2 d = normalize(vec2(1.0 - 0.2 * cos(c1) + 0.036 * cos(c2), k + 0.068 * cos(c1) + 0.0516 * cos(c2))); // fanAt
+    vec2 d = normalize(vec2(1.0 - 0.075 * cos(c1) + 0.018 * cos(c2), k + 0.0255 * cos(c1) + 0.0258 * cos(c2))); // fanAt
     vec4 along = (d.x * vCx + d.y * vCy) * vD;
     float px = length(toUv(vClip + along * 0.01) * uRes - uv * uRes) * 100.0, s = 0.02; // pixels per radian
     vec3 glare = vec3(0.0);
     for (int i = 0; i < 7; i++) {
-      float w = s * (1.1 * exp(-s / 0.07) + 0.52 * exp(-s / 0.32)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
+      float w = s * (0.84 * exp(-s / 0.08) + 0.64 * exp(-s / 0.36)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
       for (float g = -1.0; g < 2.0; g += 2.0) {
         vec2 q = toUv(vClip + along * (s * g));
         vec2 in2 = smoothstep(vec2(0.0), vec2(0.06), q) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - q);
@@ -262,7 +262,7 @@ function grab(THREE, renderer, u) {
 
 // Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls
 // towards +x, which is right when the vehicle drives towards +x).
-export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 850 }) { // the upper deck's panes, which the film looks through, are covered in fine drops
+export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 1300 }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';
   const drops = glassDrops(seed, w, h, lean, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
   g.userData.wetGlass = { w, h, lean, drops, bands, strands };
