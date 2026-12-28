@@ -564,6 +564,21 @@ def light_halos(scene, g):
     return g
 
 
+def lens_soft(scene, k):
+    """A soft lens: each pixel shared with its neighbours after the denoiser, which would sharpen a wider pixel filter again.
+    k = 1 is a blur of 0.7 px at 1280 wide; wider pictures take it more than once."""
+    tree = scene.node_tree
+    comp = next(n for n in tree.nodes if n.type == "COMPOSITE")
+    out = comp.inputs[0].links[0].from_socket
+    for _ in range(max(1, round((scene.render.resolution_x / 1280) ** 2))):
+        f = tree.nodes.new("CompositorNodeFilter")
+        f.filter_type = "SOFTEN"
+        f.inputs["Fac"].default_value = k
+        tree.links.new(out, f.inputs["Image"])
+        out = f.outputs[0]
+    tree.links.new(out, comp.inputs[0])
+
+
 def warm_lamps(cfg, scene):
     """Sodium light from real places beside the road (shop fronts, lamp posts): area lights listed per shot as
     "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b], "spread": degrees,
@@ -694,6 +709,8 @@ def umbrella_cloth():
         seam = N.new("ShaderNodeAttribute")
         seam.attribute_name = "seam"
         shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.82, 1.1), N.ramp(wet, 0.4, 0.62, 1.04, 0.85))
+        if red:  # new cloth, wet all over: one even colour, no stains
+            shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.97, 1.03), N.ramp(wet, 0.4, 0.62, 1.0, 0.96))
         # the cloth is pulled from the crown to the hem: long creases that run outwards, and a stitched line along every rib
         far = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", x, x), m("MULTIPLY", y, y))), 0.02)
         ray = N.new("ShaderNodeCombineXYZ")
@@ -713,8 +730,15 @@ def umbrella_cloth():
             shade = m("MULTIPLY", shade, 1.0 if dark else 0.65)
         if base[0] > 2 * base[1]:  # wet cloth is a deeper red
             shade = m("MULTIPLY", shade, 0.72 if red else 0.7)
-        tint(mat, N, p, shade)
-        N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
+        cloth = tint(mat, N, p, shade)
+        if red:  # fine drops standing on it, each with the sky in it
+            drops = N.new("ShaderNodeTexVoronoi")
+            N.feed(drops.inputs["Vector"], at(31.0)), N.feed(drops.inputs["Scale"], 34.0)
+            size = N.new("ShaderNodeSeparateColor")
+            N.feed(size.inputs[0], drops.outputs["Color"])
+            bead = m("LESS_THAN", drops.outputs["Distance"], m("MULTIPLY", m("SUBTRACT", size.outputs[0], 0.45), 0.15))
+            look.feed(mat, "Base Color", N.v("ADD", cloth, N.v("SCALE", (0.55, 0.36, 0.33), m("MULTIPLY", bead, size.outputs[1]))))
+        N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.66, 0.54) if red else N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
         p.inputs["Specular IOR Level"].default_value = 0.3 if dark else 0.25  # wet cloth, not lacquer
         p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.35 if dark else 0.12, 0.4
         bump = N.new("ShaderNodeBump")
@@ -847,6 +871,8 @@ def main():
     setup_scene.apply_render_profile(scene)  # EMBER_* overrides win over the counts set above; defaults untouched
     if cfg.get("pixelFilter"):  # px: a real lens is softer than Cycles' 1.5
         scene.cycles.filter_width = cfg["pixelFilter"]
+    if cfg.get("lensSoft"):
+        lens_soft(scene, cfg["lensSoft"])
     rep.update(engine=r.engine, resolution=[r.resolution_x, r.resolution_y], setupSeconds=round(time.time() - t, 1))
     print("LIVING " + json.dumps(rep), flush=True)
 

@@ -17,6 +17,7 @@ import time
 import bpy  # first: under the bpy module it brings bmesh and mathutils with it
 import bmesh
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 # the frame of people.js umbrellaGeometry()
 R, APEX, DOME, RIBS = 0.55, 0.80, 0.215, 8
@@ -62,6 +63,41 @@ def variants():
         v["tilt"] = Matrix.Rotation(math.radians(deg), 3, Vector((0, 0, 1)).cross(to))
         out.append(v)
     return out
+
+
+def leading():
+    """The red one everybody looks at, seen from straight above: held aslant, its hem bitten in on one side, two panels gone
+    slack, so that deep folds run down them from the crown."""
+    v = straight()
+    v["length"], v["turn"] = [1.007, 0.989, 1.011, 1.002, 1.008, 1.021, 0.997, 1.011], [-0.244, -0.257, -0.255, -0.243, -0.216, -0.232, -0.255, -0.260]
+    v["drop"] = [1.0] * RIBS
+    v["crown"] = (0.024, -0.017)
+    v["slack"], v["hem"] = [0.035, 0.02, 0.09, 0.04, 0.03, 0.08, 0.04, 0.03], [0.03, -0.05, 0.05, -0.05, -0.045, -0.04, -0.045, -0.045]
+    v["seam"] = [0.9, 0.95, 0.9, 1.0, 0.95, 1.0, 0.9, 0.95]
+    v["tilt"] = Matrix.Rotation(math.radians(26.9), 3, Vector((0, 0, 1)).cross(Vector((0.831, -0.556, 0.0))))
+    # rib, how far out it begins and ends, depth and half width in metres, bend sideways
+    v["folds"] = [(5.52, 0.30, 1.0, 0.020, 0.030, 0.10), (5.72, 0.62, 1.0, 0.008, 0.018, -0.05), (2.60, 0.45, 1.05, 0.016, 0.024, -0.14), (2.34, 0.70, 1.05, 0.012, 0.028, 0.08),
+                  (3.72, 0.45, 0.95, 0.005, 0.014, 0.06), (4.45, 0.35, 0.9, 0.006, 0.020, 0.05), (0.50, 0.50, 1.05, 0.013, 0.034, 0.06), (7.45, 0.4, 0.95, 0.006, 0.024, -0.05),
+                  (6.42, 0.5, 1.0, 0.007, 0.022, 0.04), (1.55, 0.55, 1.0, 0.006, 0.020, -0.05)]
+    v["strap"] = (3.47, 0.45, 0.78)  # the tie it is rolled up with, stuck to the wet cloth: rib, then how far out it begins and ends
+    return v
+
+
+def crumple(v, p):
+    """How far the cloth sinks at p (before the tilt) in the folds of variant v: a sharp crease with a soft bank on one side."""
+    far, k, sink = math.hypot(p.x, p.y) / R, (math.atan2(p.x, -p.y) - v["turn"][0]) / (2 * math.pi) * RIBS % RIBS, 0.0
+    for at, u0, u1, depth, wide, bend in v["folds"]:
+        run = (far - u0) / (u1 - u0)
+        if 0.0 < run < 1.1:
+            off = ((k - at - bend * run * run + RIBS / 2) % RIBS - RIBS / 2) / RIBS * 2 * math.pi * far * R / wide
+            sink += depth * min(1.0, 1.6 * run) * (math.exp(-(off / 0.45) ** 2) if off < 0 else math.exp(-(off / 1.3) ** 2)) - 0.35 * depth * run * math.exp(-((off + 1.3) / 0.7) ** 2)
+    return sink
+
+
+def is_red(mat):
+    node = mat.use_nodes and next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    c = node.inputs["Base Color"].default_value if node else mat.diffuse_color
+    return c[0] > 6 * c[1]
 
 
 def tilted(v, p):
@@ -135,7 +171,10 @@ def simulate(shapes, sub, rings):
     with bpy.context.temp_override(scene=scene, view_layer=scene.view_layers[0]):
         graph = bpy.context.evaluated_depsgraph_get()
         for v, ob, faces, at in jobs:
-            out.append(([tilted(v, p.co.copy()) for p in ob.evaluated_get(graph).data.vertices], faces, at))
+            co = [p.co.copy() for p in ob.evaluated_get(graph).data.vertices]
+            if "folds" in v:
+                co = [p - Vector((0.0, 0.0, crumple(v, p) * min(1.0, 5.0 * abs(math.sin(j / sub * math.pi))))) for p, (j, _) in zip(co, at)]  # the ribs hold
+            out.append(([tilted(v, p) for p in co], faces, at))
     for _, ob, _, _ in jobs:
         me = ob.data
         bpy.data.objects.remove(ob)
@@ -165,6 +204,42 @@ def canopy_mesh(name, v, shape, sub):
             seam.data[n].value = v["seam"][k % RIBS] * min(1.0, 2.2 * u * (1.35 - u))
     me.update()
     return me
+
+
+def sew_strap(me, v):
+    """A narrow tie with a press stud at its outer end, 2 mm above the cloth; its edges carry the seam's dark line."""
+    k, u0, u1 = v["strap"]
+    tree = BVHTree.FromPolygons([x.co.copy() for x in me.vertices], [tuple(q.vertices) for q in me.polygons])
+    down = v["tilt"] @ Vector((0.0, 0.0, -1.0))
+    a, n = k / RIBS * 2 * math.pi + v["turn"][int(k)], 14
+    out, side = Vector((math.sin(a), -math.cos(a), 0.0)), Vector((math.cos(a), math.sin(a), 0.0))
+    rows = []
+    for i in range(n + 1):
+        f = i / n
+        half = 0.0105 * min(1.0, 0.25 + 3.0 * f)  # it comes out of the seam as a point
+        mid = out * R * (u0 + (u1 - u0) * f) + side * 0.012 * math.sin(f * 2.6)
+        rows.append([mid + side * half * w for w in (-1.0, -0.6, 0.0, 0.6, 1.0)])
+    stud = [out * R * (u1 - 0.022) + side * 0.012 * math.sin(2.5) + (out * math.cos(q) + side * math.sin(q)) * 0.0042 for q in (i * math.pi / 4 for i in range(8))]
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    seam = bm.verts.layers.float["seam"]
+
+    def put(p, lift, dark):
+        hit = tree.ray_cast(tilted(v, p + Vector((0.0, 0.0, 1.5))), down)[0]
+        if hit is None:
+            return None
+        x = bm.verts.new(hit - down * lift)
+        x[seam] = dark
+        return x
+    grid = [[put(p, 0.0005 if j in (0, 4) else 0.0035, 1.15 if j in (0, 4) else 0.0) for j, p in enumerate(row)] for row in rows]
+    button = [put(p, 0.005, 1.2) for p in stud]
+    if all(x for row in grid for x in row) and all(button):
+        for r0, r1 in zip(grid, grid[1:]):
+            for j in range(4):
+                bm.faces.new((r0[j], r0[j + 1], r1[j + 1], r1[j])).smooth = True
+        bm.faces.new(button)
+        bm.to_mesh(me)
+    bm.free()
 
 
 def bent_frame(source, v):
@@ -228,13 +303,22 @@ def swap(sub=8, rings=12):
         return None
     vs = variants()
     shapes = simulate(vs, sub, rings)
+    subs = [sub] * VARIANTS
+    if any(is_red(ob.material_slots[0].material) for ob in tops.values()):
+        vs.append(leading())
+        subs.append(sub * 2)  # finer: its folds are seen from close by
+        shapes += simulate(vs[-1:], sub * 2, rings * 2)
     canopies, frames = {}, {}
     for i, ob in sorted(tops.items()):
         n = (i * 7 + 3) % VARIANTS  # neighbours differ
         mat = ob.material_slots[0].material
+        if is_red(mat):
+            n = VARIANTS
         me = canopies.get((n, mat.name))
         if me is None:
-            me = canopies[n, mat.name] = canopy_mesh("umbrella%d.%s" % (n, mat.name), vs[n], shapes[n], sub)
+            me = canopies[n, mat.name] = canopy_mesh("umbrella%d.%s" % (n, mat.name), vs[n], shapes[n], subs[n])
+            if "strap" in vs[n]:
+                sew_strap(me, vs[n])
             me.materials.append(mat)
         ob.data = me
         ob.material_slots[0].link = "DATA"

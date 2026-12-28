@@ -3,6 +3,7 @@
 // ObstacleAvoidance vs cars/tram), crosswalk signal obedience and idle/browse stops.
 // a-channel: a0 walk phase (rad), a1 speed m/s, a2 umbrella 0|1, a3 variant int.
 import { Vehicle, Path, FollowPathBehavior, SeparationBehavior, ObstacleAvoidanceBehavior, GameEntity, Vector3 } from 'yuka';
+import { spline } from '../camera/shot.js';
 
 export const HERO_ID = 'ped_hero';
 export const HERO_VARIANT = 6; // red umbrella; normal walkers use variants 0..5
@@ -424,7 +425,9 @@ export function createSystem({ count = 80 } = {}) {
     const w = p.stream, line = PAVE[w.dir] - w.dir * w.row;
     const go = along(w, t), x = w.x + ((w.drift ?? 0) * go) / w.speed; // drift: m/s sideways, for one who crosses at a slant
     const z = w.z + w.dir * go + (w.wait === undefined ? 0.06 * wave(p, t * 0.9) : 0), short = (line - z) * w.dir;
-    return short > 0 ? [x + w.side * short, line] : [x, z];
+    const at = short > 0 ? [x + w.side * short, line] : [x, z];
+    if (w.sway) { const [dx, dz] = spline(w.sway, t, 'off'); at[0] += dx; at[1] += dz; }
+    return at;
   }
   function stepStream(sim, p, dt) {
     const w = p.stream, pos = p.v.position, px = pos.x, pz = pos.z, t = sim.t;
@@ -659,6 +662,7 @@ export function createSystem({ count = 80 } = {}) {
       if (look !== undefined) p.variant = look;
       p.umbrella = 1;
       p.stream = { row: 0, side: w.x < 14 ? -1 : 1, until: Infinity, ...w, n: peds.indexOf(p) };
+      if (w.sway) p.stream.sway = w.sway.map(([t, dx, dz]) => ({ t, off: [dx, dz] })); // [t, x, z]: metres off the straight line at time t, held before and after
       p.goalKind = 'stream'; p.waitCw = -1; p.mode = 'walk';
       const [x, z] = streamAt(p, 0); place(p, [x, z > 26 && z < 38 ? 0 : 0.15, z]);
       return true;

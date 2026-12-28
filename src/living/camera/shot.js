@@ -19,7 +19,7 @@ const asArr = (v) => (Array.isArray(v) ? v : [v]);
 
 // Cubic Hermite through time-stamped keys with Catmull-Rom tangents scaled by the non-uniform key spacing
 // (custom: three's CatmullRomCurve3 is parameterised by arc length, not by key times).
-function spline(keys, t, field, interp) {
+export function spline(keys, t, field, interp) {
   const n = keys.length;
   if (t <= keys[0].t) return asArr(keys[0][field]);
   if (t >= keys[n - 1].t) return asArr(keys[n - 1][field]);
