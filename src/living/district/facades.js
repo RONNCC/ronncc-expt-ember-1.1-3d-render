@@ -160,6 +160,7 @@ export function shuffled(A, r) {
 const SILKS = ['#7a2c32', '#345470', '#a88c50', '#54405e', '#3a6050', '#b0a898', '#96606a'];
 const CLOTHS = ['#7e3a34', '#465f74', '#b0aa9a', '#56684f', '#9a7c48', '#665062', '#c0bcb0', '#2f3a4c', '#94706c', '#6e6e68'];
 
+let rooms = 0; // so that the rooms of two kits have different numbers
 export function facadeKit(THREE, { seed = 1723 } = {}) {
   const W = meshWriter(THREE), { C, quad, box, tube, lathe, sheet } = W;
   const std = (name, o) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, ...o }); m.name = name; return m; };
@@ -215,8 +216,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   };
   const WARM = [1, 0.62, 0.28], TUBE = [0.78, 1, 0.92], DAYL = [1, 0.95, 0.82], TV = [0.3, 0.5, 1], RED = [1, 0.12, 0.05];
 
+  // On foot: every room and the opening one looks into it through, in the frame of its wall: walk-merge.js draws of a room only what can be seen that way.
+  const boxes = [], boxed = (u0, u1, y0, y1, d0, d1, [a, b, c, e, d] = [u0, u1, y0, y1, d0]) => { if (WALKING) { const { x, z, nx, nz } = W.getFrame(); boxes.push({ id: ++rooms, x, z, nx, nz, u0, u1, y0, y1, d0, d1, open: [a - 0.02, b + 0.02, c - 0.02, e + 0.02, d] }); W.room(rooms); } };
+  // The four sides of a hole in the wall. In the film's houses they face the wrong way and one looks past them into the house; on foot they face the street.
+  const cheek = (m, a, b, c, d, col) => (WALKING ? quad(m, b, a, d, c, col) : quad(m, a, b, c, d, col));
   // The inside of a box, seen from the street: floor, ceiling, back and two side walls with the light on them.
-  function roomShell(u0, u1, y0, y1, d0, d1, wall, floor, ceil, sh0, n = 3) {
+  function roomShell(u0, u1, y0, y1, d0, d1, wall, floor, ceil, sh0, n = 3, open) {
+    boxed(u0, u1, y0, y1, d0, d1, open);
     const dim = signs && boxShade(u0, u1, y0, y1, d1), sh = signs ? (u, y, d, a, m, e) => { const k = dim(u, y, d, a, m, e); return sh0(u, y, d, a, m, e).map((v) => v * k); } : sh0;
     const o = { sh, ao: true, div: [n, n] };
     quad(M.room, [u0, y0, d1], [u1, y0, d1], [u1, y1, d1], [u0, y1, d1], wall, o);
@@ -237,7 +243,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       tv: [[[u - w * 0.3, y - 0.3, mid, TV, 0.28]], [0.008, 0.014, 0.03]], altar: [[[lu, y + 0.15, d1 + 0.25, RED, 0.16]], [0.012, 0.004, 0.003]],
       dim: [[[lu, y1 - 0.3, d1 + 0.3, WARM, 0.1]], [0.016, 0.011, 0.006]], dark: [[], [0.006, 0.008, 0.01]] }[kind];
     const sh = lightOf(K[0], K[1]), n = D > 1 && kind !== 'dark' ? 3 : 1;
-    roomShell(u0, u1, y0, y1, -rec, d1, wall, C('#6a4a34'), C('#d8d4c8'), sh, n);
+    roomShell(u0, u1, y0, y1, -rec, d1, wall, C('#6a4a34'), C('#d8d4c8'), sh, n, [u - w / 2, u + w / 2, y - h / 2, y + h / 2, 0.05 - rec]);
     if (kind === 'dark' || D < 1) return sh;
     const L = K[0][0], bx = (cu, cy, cd, a, b, c, hex) => box(M.room, cu, cy, cd, a, b, c, jit(hex), { sh });
     if (kind === 'warm' && D > 1) { tube(M.room, [[L[0], y1, L[2]], [L[0], L[1] + 0.1, L[2]]], 0.008, 3, [0.02, 0.02, 0.02]); lathe(M.lamp, L[0], L[1], L[2], [[0.001, -0.05], [0.055, 0], [0.03, 0.07]], 6, [1.0, 0.72, 0.38]); lathe(M.room, L[0], L[1] + 0.02, L[2], [[0.19, 0], [0.06, 0.13], [0.02, 0.15]], 8, [0.42, 0.2, 0.07]); }
@@ -268,8 +274,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, dk = [tint[0] * 0.7, tint[1] * 0.7, tint[2] * 0.7];
     if (D < 1 && WALKING) { aside(u, y, () => farWindow(u, y, w, h, kind, fr)); box(M.stone, u, B - 0.05, 0.05, w + 0.15, 0.08, 0.14, dk, { only: 'f' }); return; }
     if (D < 1) { quad(M.room, [L, B, 0.012], [R, B, 0.012], [R, T, 0.012], [L, T, 0.012], null, { cols: { warm: [0.32, 0.19, 0.08], cool: [0.2, 0.28, 0.25], tv: [0.03, 0.05, 0.11] }[kind] ? Array(4).fill({ warm: [0.32, 0.19, 0.08], cool: [0.2, 0.28, 0.25], tv: [0.03, 0.05, 0.11] }[kind]).map((c, i) => c.map((v) => v * (i > 1 ? 1 : 0.55))) : Array(4).fill([0.004, 0.006, 0.008]) }); box(M.stone, u, B - 0.05, 0.05, w + 0.15, 0.08, 0.14, dk); return; }
-    quad(wall, [L, B, -rec], [L, B, 0], [L, T, 0], [L, T, -rec], dk); quad(wall, [R, B, 0], [R, B, -rec], [R, T, -rec], [R, T, 0], dk);
-    quad(wall, [L, T, 0], [R, T, 0], [R, T, -rec], [L, T, -rec], dk); quad(M.stone, [L, B, -rec], [R, B, -rec], [R, B, 0], [L, B, 0], dk);
+    cheek(wall, [L, B, -rec], [L, B, 0], [L, T, 0], [L, T, -rec], dk); cheek(wall, [R, B, 0], [R, B, -rec], [R, T, -rec], [R, T, 0], dk);
+    cheek(wall, [L, T, 0], [R, T, 0], [R, T, -rec], [L, T, -rec], dk); cheek(M.stone, [L, B, -rec], [R, B, -rec], [R, B, 0], [L, B, 0], dk);
     const sh = o.lived === 'walk' ? home(u, y, w, h, rec, o) : flat(u, y, w, h, rec + 0.05, kind, o.near ?? 9), on = { warm: 1, cool: 1, tv: 0.25, altar: 0.1, dim: 0.14, dark: 0.02 }[kind];
     // frame
     if (o.closed && (r() < 0.8)) lived.things(L, R, B, T, -rec - 0.045, typeof sh === 'number' ? sh : 0.12); const fd = -rec + 0.02, ft = 0.045, bar = (cu, cy, a, b, t = 0.05) => box(M.metal, cu, cy, fd, a, b, t, fr);
@@ -310,7 +316,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const v = r() / (o.busy ?? 1), amber = r() < 0.55, glow = pick(amber ? [[1, 0.6, 0.25], [1, 0.52, 0.19], [1, 0.72, 0.4]] : COOL); // the film's panes: muted amber and teal, never white
     if (v < 0.33 && !shut && !amber) { // a room under tubes: the ceiling is what one sees from the pavement
       const tight = rec < 0.1 ? 0 : 0.22, k = between(0.24, 0.44) * (o.closed ? 0.7 : 1), c = jit(pick(PALE), 0.12).map((e, i) => e * glow[i] * k);
-      tubeRoom(L - tight, R + tight, B, T, z, Math.min(near - 0.1, between(1.7, 2.6)), glow, k); const what = r();
+      tubeRoom(L - tight, R + tight, B, T, z, Math.min(near - 0.1, between(1.7, 2.6)), glow, k, { tight }); const what = r();
       if (what < 0.3) blind(L, R, T - h * between(0.25, 0.6), T, z + 0.012, c); else if (what < 0.62) { curtain(L, L + w * between(0.14, 0.32), B, T, z, c, null, 0.8); if (r() < 0.5) curtain(R - w * between(0.12, 0.3), R, B, T, z, c, null, 0.8); }
       if (r() < 0.3) person(L + w * between(0.3, 0.7), B, z - 0.35, h, glow.map((e) => e * 0.06));
       return null;
@@ -342,8 +348,9 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
   // A room lit by tubes, seen from the street below through its window: the ceiling with its lamps, pale walls that darken
   // downwards, a cupboard or shelves, a picture. No light worked out: the falling off is in the corner colours.
-  function tubeRoom(L, R, B, T, z, dep, glow, k, { rows = 1, bare = false, soft = false } = {}) { // soft: a whole storey behind glass, where a bright ceiling would read as one pale sheet: the light keeps to the lamps
+  function tubeRoom(L, R, B, T, z, dep, glow, k, { rows = 1, bare = false, soft = false, tight = 0 } = {}) { // soft: a whole storey behind glass, where a bright ceiling would read as one pale sheet: the light keeps to the lamps
     const top = T + 0.2, d1 = z - dep, w = R - L, wall = C(pick(ROOM_PALE)), g = (...f) => f.map((e) => wall.map((v, i) => v * glow[i] * k * e)), Q4 = (a, b, c, d, cols) => quad(M.room, a, b, c, d, null, { cols });
+    boxed(L, R, B, top, z, d1, [L + tight - 0.06, R - tight + 0.06, B - 0.06, T + 0.06, z + (tight ? 0.05 : 0)]);
     const n = Math.max(1, Math.round(w / 2.1)), half = Math.min(0.62, w * 0.36), m = (B + top) / 2 + 0.1;
     Q4([L, top, d1], [R, top, d1], [R, top, z], [L, top, z], soft ? g(0.6, 0.6, 0.2, 0.2) : g(0.62, 0.62, 0.92, 0.92));
     Q4([L, B, d1], [R, B, d1], [R, m, d1], [L, m, d1], g(0.2, 0.26, 0.82, 0.7)); Q4([L, m, d1], [R, m, d1], [R, top, d1], [L, top, d1], g(0.7, 0.82, 0.62, 0.54));
@@ -363,7 +370,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function glazedFloor(len, y0, y1, st, wq) {
     const use = pick(['office', 'office', 'clinic', 'dance']), e = 0.34, L = -len / 2 + e, R = len / 2 - e, B = y0 + (use === 'dance' ? 0.42 : 0.82), T = y1 - 0.34, z = -0.2, AMBER = [[1, 0.6, 0.28], [1, 0.52, 0.2], [0.95, 0.68, 0.38]], house = r() < 0.5, fr = st.sash.map((v) => v * 0.7), rooms = Math.max(1, Math.round((R - L) / 5.4)), rw = (R - L) / rooms;
     wq(-len / 2, L, y0, y1); wq(R, len / 2, y0, y1); wq(L, R, y0, B); wq(L, R, T, y1); box(M.stone, 0, B - 0.04, 0.06, R - L + 0.1, 0.09, 0.22, st.trim, { ch: D > 1 ? 0.018 : 0 }); box(M.stone, 0, T + 0.05, 0.1, R - L + 0.2, 0.08, 0.32, st.trim, { back: true });
-    const dk = st.tint.map((v) => v * 0.5); quad(M.stone, [L, B, z], [L, B, 0], [L, T, 0], [L, T, z], dk); quad(M.stone, [R, B, 0], [R, B, z], [R, T, z], [R, T, 0], dk); quad(M.stone, [L, T, 0], [R, T, 0], [R, T, z], [L, T, z], dk);
+    const dk = st.tint.map((v) => v * 0.5); cheek(M.stone, [L, B, z], [L, B, 0], [L, T, 0], [L, T, z], dk); cheek(M.stone, [R, B, 0], [R, B, z], [R, T, z], [R, T, 0], dk); cheek(M.stone, [L, T, 0], [R, T, 0], [R, T, z], [L, T, z], dk);
     for (let i = 0; i < rooms; i++) {
       const a = L + rw * i + 0.05, b = a + rw - 0.1, on = i === 0 || r() < 0.62, glow = pick((r() < 0.72) === house ? AMBER : COOL), k = between(0.2, 0.34), n = Math.max(2, Math.round(rw / 1.05)), pw = (b - a) / n; box(M.stone, a - 0.05, (B + T) / 2, z + 0.03, 0.16, T - B, 0.1, dk);
       if (!on) { const s = [0.034, 0.054, 0.066], q = [0.016, 0.023, 0.028]; for (let j = 0; j < n; j++) { const v = between(0.7, 1.35); quad(M.room, [a + pw * j, B, z - 0.03], [a + pw * (j + 1), B, z - 0.03], [a + pw * (j + 1), T, z - 0.03], [a + pw * j, T, z - 0.03], null, { cols: [q, q, s, s].map((c) => c.map((x) => x * v)) }); } }
@@ -938,7 +945,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (let i = 0; i < n; i++) {
       const a = -len / 2 + i * w, b = a + w, u = (a + b) / 2, k = r(), hw = Math.min(w - 0.7, k < 0.35 ? 1.9 : k < 0.7 ? 1.3 : 0.95), y0 = k < 0.35 || k >= 0.7 ? 0.16 : 1.15, y1 = k < 0.7 && k >= 0.35 ? 2.2 : 2.35;
       wq(a, u - hw / 2, 0, 1.2); wq(a, u - hw / 2, 1.2, G); wq(u + hw / 2, b, 0, 1.2); wq(u + hw / 2, b, 1.2, G); wq(u - hw / 2, u + hw / 2, y1, G); if (y0 > 0.2) { wq(u - hw / 2, u + hw / 2, 0, y0); }
-      const dk = st.tint.map((v) => v * 0.6), R = -0.14; for (const [p, q] of [[u - hw / 2, 1], [u + hw / 2, -1]]) quad(wall, q > 0 ? [p, y0, R] : [p, y0, 0], q > 0 ? [p, y0, 0] : [p, y0, R], q > 0 ? [p, y1, 0] : [p, y1, R], q > 0 ? [p, y1, R] : [p, y1, 0], dk); quad(wall, [u - hw / 2, y1, 0], [u + hw / 2, y1, 0], [u + hw / 2, y1, R], [u - hw / 2, y1, R], dk);
+      const dk = st.tint.map((v) => v * 0.6), R = -0.14; for (const [p, q] of [[u - hw / 2, 1], [u + hw / 2, -1]]) cheek(wall, q > 0 ? [p, y0, R] : [p, y0, 0], q > 0 ? [p, y0, 0] : [p, y0, R], q > 0 ? [p, y1, 0] : [p, y1, R], q > 0 ? [p, y1, R] : [p, y1, 0], dk); quad(wall, [u - hw / 2, y1, 0], [u + hw / 2, y1, 0], [u + hw / 2, y1, R], [u - hw / 2, y1, R], dk);
       if (k < 0.35) shutter(u, hw, y0, y1, R, D > 1); else if (k < 0.7) { windowIn(u, (y0 + y1) / 2, hw, y1 - y0, { kind: r() < 0.3 ? 'cool' : r() < 0.4 ? 'dim' : 'dark', frame: st.sash, wall, tint: st.tint, near: 1.2 }); if (D > 0) for (let q = 0; q <= 9; q++) tube(M.metal, [[u - hw / 2 + (hw * q) / 9, y0, 0.03], [u - hw / 2 + (hw * q) / 9, y1, 0.03]], 0.009, 4, C('#3a3a36')); box(M.stone, u, y0 - 0.04, 0.05, hw + 0.2, 0.08, 0.18, st.trim, { ch: 0.015 }); streak(u, y0 - 0.08, hw, 1); }
       else { const c = jit(pick(['#3f5a4a', '#6a3426', '#4a5560']), 0.15); box(M.metal, u, (y0 + y1) / 2, R + 0.03, hw - 0.06, y1 - y0, 0.05, c); for (const v of [0.3, 0.72]) box(M.metal, u, y0 + (y1 - y0) * v, R + 0.065, hw - 0.3, (y1 - y0) * 0.32, 0.025, c.map((q) => q * 0.85), { ch: 0.012 }); box(M.metal, u + hw * 0.34, 1.15, R + 0.1, 0.05, 0.16, 0.06, C('#b8a878'), { ch: 0.01 }); box(M.metal, u, y1 + 0.22, 0.12, 0.16, 0.1, 0.24, C('#2a2a28'), { ch: 0.01 }); box(M.lamp, u, y1 + 0.165, 0.14, 0.12, 0.02, 0.18, [1, 0.72, 0.4]); }
       if (D > 1 && r() < 0.5) poster(a + 0.3, between(1.3, 1.8), 0.012, between(0.26, 0.4), (r() - 0.5) * 0.12);
@@ -976,6 +983,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   return { keepers, front, roof, at, projecting, clothAwning, aircon, plant, balcony, shutter, poster, laundry, pipe, streak, boxSign, materials: M, BOARDS, BLADES, RECT, C, flush: (p, n) => {
     const before = new Set(p.children), r = W.flush(p, n); crew.fill(p, n);
     for (const c of p.children) if (!before.has(c)) c.userData.passThrough = true;
+    if (WALKING) p.userData.rooms = [...(p.userData.rooms ?? []), ...boxes.splice(0)];
     p.userData.shells = [...(p.userData.shells ?? []), ...shells.splice(0)];
     if (signs) p.userData.panels = [...(p.userData.panels ?? []), ...panels.splice(0), ...signs.lamps.splice(0)];
     p.userData.glows = [...(p.userData.glows ?? []), ...shining.splice(0)].map((v) => +v.toFixed(3));

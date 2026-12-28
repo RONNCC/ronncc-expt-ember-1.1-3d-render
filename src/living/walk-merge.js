@@ -2,16 +2,18 @@
 //   mergeForWalk(THREE, { district, views, scene }) -> { cull(camera), hidden(...), stats }
 // 1. Everything in the district that never moves is merged by finish. Plain untextured materials go into one mesh whatever their
 //    colour, roughness, metalness or glow: those travel with the vertices, so the picture is the same.
-// 2. The merged meshes are cut into pieces of CELL metres, so what is behind the walker, or behind a row of houses, is not drawn.
-// 3. Far pieces leave out facets thinner than about half a pixel. Nothing is left out nearer than FINE[0] metres.
+// 2. The merged meshes are sorted into clusters of GRID metres. What is out of the picture, behind a row of houses, or in a room and
+//    not to be seen through its window from here, is left out of the index: a mesh stays one draw call however much of it shows.
+//    The choice holds for AHEAD metres and TURN radians of movement, so nothing ever appears late; then it is made anew.
+// 3. Far clusters leave out facets thinner than about half a pixel. Nothing is left out nearer than FINE[0] metres.
 import { batchStatic } from './district/batch.js';
 import { WIND_GLSL, blow } from './actors/cloth-wind.js';
 import { LIVE } from './quality.js';
 import { contactShade } from './district/contact-walk.js';
 import { grimeOn } from './district/grime-walk.js';
 
-const CELL = 24, WIDE = 180, SPLIT = 1000, HEAVY = 8000; // m on foot's ground, m over the water and the far city; triangles from which a mesh is worth cutting, and from which a cell is cut in four
-const cellOf = (x, z) => (x > -84 && x < 132 && z > -96 && z < 120 ? Math.floor(x / CELL) * 4096 + Math.floor(z / CELL) : 1e7 + Math.floor(x / WIDE) * 4096 + Math.floor(z / WIDE));
+const SPLIT = 1000; // triangles from which a mesh is worth cutting
+const AHEAD = 0.45, RISE = 0.1, TURN = 0.12;
 const FINE = [[27, 0.014], [36, 0.02], [50, 0.028], [66, 0.038], [90, 0.052], [130, 0.075], [200, 0.115]]; // beyond [m], facets thinner than [m] are left out: about 0.55 mrad
 const PLAIN = ['side', 'fog', 'toneMapped', 'depthTest', 'depthWrite', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'envMapIntensity', 'colorWrite'];
 const MAPS = ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'envMap', 'lightMap', 'aoMap', 'displacementMap'];
@@ -150,46 +152,71 @@ function movers(THREE, district) {
   return moving;
 }
 
-// Cut a mesh into pieces by the cell its triangles lie in; the pieces share its vertices. Thin facets go to the end of each.
-function cut(THREE, mesh) {
-  const g = mesh.geometry, P = g.attributes.position.array, ix = g.index?.array ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i), n = ix.length / 3, cells = new Map(), thin = new Float32Array(n), E = mesh.matrixWorld.elements; let last = null, into = null;
+// Rooms behind windows and shop fronts (facades.js): which one a triangle belongs to, and whether any of a box in it can be seen
+// through the opening. The four walls of a room are solid, so the opening is the only way in.
+function roomFinder(rooms) {
+  const by = new Map(rooms.map((r, i) => [r.id, i]));
+  const inside = (r, x, y, z) => { const a = x - r.x, b = z - r.z, u = a * r.nz - b * r.nx, d = a * r.nx + b * r.nz; return u > r.u0 - 0.03 && u < r.u1 + 0.03 && y > r.y0 - 0.03 && y < r.y1 + 0.03 && d > r.d1 - 0.03 && d < r.d0 + 0.002 && d < r.open[4]; };
+  return (id, ax, ay, az, bx, by_, bz, cx, cy, cz) => { const i = by.get(id), r = rooms[i]; return r && inside(r, ax, ay, az) && inside(r, bx, by_, bz) && inside(r, cx, cy, cz) ? i : -1; };
+}
+// From anywhere within `slack` metres of the eye. b: the box in the world.
+function throughOpening(r, b, ex, ey, ez, slack) {
+  const [p0, p1, q0, q1, pd] = r.open, a = ex - r.x, c = ez - r.z, eu = a * r.nz - c * r.nx, ed = a * r.nx + c * r.nz;
+  if (ed - slack <= pd + 0.02) return true; // in the doorway, or behind the front: no opinion
+  let u0 = Infinity, u1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+  for (let i = 0; i < 4; i++) { const x = b[i & 1 ? 3 : 0] - r.x, z = b[i & 2 ? 5 : 2] - r.z, u = x * r.nz - z * r.nx, d = x * r.nx + z * r.nz; if (u < u0) u0 = u; if (u > u1) u1 = u; if (d < d0) d0 = d; if (d > d1) d1 = d; }
+  if (d1 > pd) d1 = pd; if (d0 > d1) d0 = d1;
+  // where the ways from the eye to the box go through the plane of the opening
+  let U0 = Infinity, U1 = -Infinity, Y0 = Infinity, Y1 = -Infinity;
+  for (const d of [d0, d1]) for (const e of [ed - slack, ed + slack]) {
+    const s = (pd - d) / (e - d); // 0 at the opening, 1 at the eye
+    U0 = Math.min(U0, u0 + (eu - slack - u0) * s); U1 = Math.max(U1, u1 + (eu + slack - u1) * s);
+    Y0 = Math.min(Y0, b[1] + (ey - slack - b[1]) * s); Y1 = Math.max(Y1, b[4] + (ey + slack - b[4]) * s);
+  }
+  return U1 > p0 && U0 < p1 && Y1 > q0 && Y0 < q1;
+}
+
+// A mesh in small clusters of triangles, each with its own box: what cannot be seen is left out of the index the graphics card gets,
+// so one draw call shows all that is left of the mesh. Within a cluster thin facets come last (FINE).
+const GRID = 4, WIDER = 60, ROOMS = 1.2, SCRAP = 24; // m: side of a cluster in the streets, over the water and in the far city, inside a room; triangles below which it is shared with its neighbours
+function clusters(THREE, mesh, room, rooms) {
+  const g = mesh.geometry, P0 = g.attributes.position, R = g.attributes.room?.array, ix = g.index?.array ?? Uint32Array.from({ length: P0.count }, (_, i) => i), n = ix.length / 3, nv = P0.count, E = mesh.matrixWorld.elements, A = P0.array, W = new Float32Array(nv * 3);
+  for (let i = 0; i < nv * 3; i += 3) { const x = A[i], y = A[i + 1], z = A[i + 2]; W[i] = E[0] * x + E[4] * y + E[8] * z + E[12]; W[i + 1] = E[1] * x + E[5] * y + E[9] * z + E[13]; W[i + 2] = E[2] * x + E[6] * y + E[10] * z + E[14]; }
+  const ids = new Map(), of = new Uint32Array(n), bin = new Uint8Array(n), wide = [], ofRoom = [], sums = [], L = FINE.length, small = Math.min(1, n / SPLIT); let last = null, li = 0;
   for (let f = 0; f < n; f++) {
-    const a = ix[f * 3] * 3, b = ix[f * 3 + 1] * 3, c = ix[f * 3 + 2] * 3;
-    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.sqrt(nx * nx + ny * ny + nz * nz), long = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
-    thin[f] = long ? area / long : 0;
-    const mx = (P[a] + P[b] + P[c]) / 3, my = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, mz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
-    const key = n < SPLIT ? 0 : cellOf(E[0] * mx + E[4] * my + E[8] * mz + E[12], E[2] * mx + E[6] * my + E[10] * mz + E[14]);
-    if (key !== last) { last = key; into = cells.get(key); if (!into) cells.set(key, into = []); } into.push(f);
+    const a = ix[f * 3] * 3, b = ix[f * 3 + 1] * 3, c = ix[f * 3 + 2] * 3, ax = W[a], ay = W[a + 1], az = W[a + 2], bx = W[b], by = W[b + 1], bz = W[b + 2], cx = W[c], cy = W[c + 1], cz = W[c + 2];
+    const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const long = Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2), thin = long ? Math.sqrt((nx * nx + ny * ny + nz * nz) / long) : 0;
+    let k = 0; while (k < L && thin >= FINE[k][1]) k++; bin[f] = L - k; // 0: thick enough for any distance
+    const mx = (ax + bx + cx) / 3, my = (ay + by + cy) / 3, mz = (az + bz + cz) / 3, r = R ? room(R[ix[f * 3]], ax, ay, az, bx, by, bz, cx, cy, cz) : -1;
+    const near = mx > -84 && mx < 132 && mz > -96 && mz < 120, s = r >= 0 ? ROOMS : near ? GRID : WIDER;
+    const key = ((Math.floor(mx / s) + 2048) * 4096 + Math.floor(mz / s) + 2048) * 512 + (Math.floor(my / s) & 511) + (r + 1) * 8589934592 + (near ? 0 : 4398046511104);
+    if (key !== last) { last = key; li = ids.get(key); if (li === undefined) { ids.set(key, li = ids.size); wide.push(near); ofRoom.push(r); sums.push([0, mx, mz]); } }
+    of[f] = li; sums[li][0]++;
   }
-  const mid = (f, k) => (P[ix[f * 3] * 3 + k] + P[ix[f * 3 + 1] * 3 + k] + P[ix[f * 3 + 2] * 3 + k]) / 3;
-  for (const [key, l] of [...cells]) if (key && l.length > HEAVY && key < 1e7) { // much in one place (shops, the banyan): quarters
-    cells.delete(key);
-    for (const f of l) { const x = mid(f, 0), y = mid(f, 1), z = mid(f, 2), q = `${key}/${Math.floor((E[0] * x + E[4] * y + E[8] * z + E[12]) / CELL * 2)}/${Math.floor((E[2] * x + E[6] * y + E[10] * z + E[14]) / CELL * 2)}`; let m = cells.get(q); if (!m) cells.set(q, m = []); m.push(f); }
+  // scraps go together, each room's own and each neighbourhood's
+  const to = new Uint32Array(ids.size), scraps = new Map(), box = [], start = []; let m = 0;
+  for (let i = 0; i < to.length; i++) {
+    const [k, x, z] = sums[i]; let j = m;
+    if (k < SCRAP) { const r = ofRoom[i], q = r >= 0 ? `r${r}` : `${wide[i]}${Math.floor(x / 8 * (wide[i] ? 1 : 0.05))}/${Math.floor(z / 8 * (wide[i] ? 1 : 0.05))}`; if (scraps.has(q)) j = scraps.get(q); else scraps.set(q, m); }
+    if (j === m) { box.push([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]); start.push(ofRoom[i]); m++; } to[i] = j;
   }
-  for (const [key, l] of [...cells]) if (key && l.length < 400 && key < 1e7) { // little in it (a scrap of wall, a few tiles): shared with the cells around
-    cells.delete(key); const q = `s${Math.round(Math.floor(key / 4096) / 3)}/${Math.round((key - Math.floor(key / 4096) * 4096) / 3)}`, m = cells.get(q); if (m) for (const f of l) m.push(f); else cells.set(q, l);
+  const B = L + 1, fill = new Uint32Array(m * B + 1), src = new ix.constructor(n * 3);
+  for (let f = 0; f < n; f++) { of[f] = to[of[f]] * B + bin[f]; fill[of[f] + 1]++; }
+  for (let i = 0; i < m * B; i++) fill[i + 1] += fill[i];
+  const upto = fill.slice();
+  for (let f = 0; f < n; f++) {
+    const q = fill[of[f]]++ * 3, b = box[Math.floor(of[f] / B)];
+    for (let j = 0; j < 3; j++) { const v = src[q + j] = ix[f * 3 + j], x = W[v * 3], y = W[v * 3 + 1], z = W[v * 3 + 2]; if (x < b[0]) b[0] = x; if (x > b[3]) b[3] = x; if (y < b[1]) b[1] = y; if (y > b[4]) b[4] = y; if (z < b[2]) b[2] = z; if (z > b[5]) b[5] = z; }
   }
-  const out = [];
-  for (const l of cells.values()) {
-    const bins = [[], ...FINE.map(() => [])];
-    for (const f of l) { let k = 0; while (k < FINE.length && thin[f] >= FINE[k][1]) k++; bins[FINE.length - k].push(f); } // bins[0]: thick enough for any distance
-    const I = new ix.constructor(l.length * 3), geo = new THREE.BufferGeometry(), box = new THREE.Box3(), upto = []; let q = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-    for (const b of bins) { for (const f of b) for (let j = 0; j < 3; j++) { const i = ix[f * 3 + j], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; I[q++] = i; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } upto.push(q); }
-    box.min.set(x0, y0, z0); box.max.set(x1, y1, z1);
-    for (const [k, a] of Object.entries(g.attributes)) geo.setAttribute(k, a);
-    geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.boundingBox = box; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    const m = new THREE.Mesh(geo, mesh.material);
-    for (const k of ['name', 'castShadow', 'receiveShadow', 'renderOrder', 'matrixAutoUpdate']) m[k] = mesh[k];
-    m.layers.mask = mesh.layers.mask; m.matrix.copy(mesh.matrix); m.matrix.decompose(m.position, m.quaternion, m.scale); m.userData = mesh.userData;
-    out.push({ mesh: m, upto });
-  }
-  return out;
+  const index = new THREE.BufferAttribute(src.slice(), 1); index.setUsage(THREE.DynamicDrawUsage); g.setIndex(index); g.setDrawRange(0, n * 3);
+  g.deleteAttribute('room'); mesh.frustumCulled = false;
+  return { mesh, src, index, list: box.map((b, i) => ({ b, i, room: start[i] < 0 ? null : rooms[start[i]], upto: Array.from({ length: B }, (_, k) => upto[i * B + k + 1] * 3), from: upto[i * B] * 3, d: 0, n: 0 })) };
 }
 
 // The rows of houses as thin upright slabs inside them: what lies wholly behind one cannot be seen. Rooms and shops are up to
 // `room` deep behind the walls, so the slab keeps that far from the fronts. Next houses are joined, up to the lower one's roof.
-export function slabsFrom(district, { room = 4 } = {}) {
+export function slabsFrom(district, { room = 4, rooms = [] } = {}) {
   const lines = [...(district.lanes ?? []), ...(district.tramTrack ? [district.tramTrack] : [])].flatMap((l) => l.points);
   const rows = new Map();
   for (const { type, center: [x, y, z], half: [hx, hy, hz], rotY } of district.colliders) {
@@ -205,10 +232,14 @@ export function slabsFrom(district, { room = 4 } = {}) {
       while (a > 0 && row[a - 1].h >= h && row[a].x0 - row[a - 1].x1 < 0.1) a--;
       while (b < row.length - 1 && row[b + 1].h >= h && row[b + 1].x0 - row[b].x1 < 0.1) b++;
       if (seen.has(`${a},${b}`)) continue; seen.add(`${a},${b}`);
-      out.push([row[a].x0 + 1, 0, z - hz, row[b].x1 - 1, h, z + hz]);
+      out.push([row[a].x0 + 1, 0, z - hz, row[b].x1 - 1, h - 0.3, z + hz]);
     }
   }
-  return out;
+  for (const s of out) for (const { x, z, nx, nz, u0, u1, y0, d1 } of rooms) { // rooms in the end walls, along a side street: the slab ends behind them
+    if (Math.abs(nx) < 0.5 || y0 >= s[4]) continue; const p = z - u0 * nx, q = z - u1 * nx; if (Math.max(p, q) < s[2] || Math.min(p, q) > s[5]) continue;
+    const back = x + d1 * nx; if (nx > 0 ? back < s[3] && x > s[0] && x > (s[0] + s[3]) / 2 : back > s[0] && x < s[3] && x < (s[0] + s[3]) / 2) s[nx > 0 ? 3 : 0] = back - 0.1 * nx;
+  }
+  return out.filter((s) => s[3] - s[0] > 1);
 }
 // eye behind slabs? hidden(x0, y0, z0, x1, y1, z1): true when the whole box is behind one slab (the shadow of a convex thing is convex,
 // so eight corners are enough).
@@ -270,17 +301,20 @@ export function mergeForWalk(THREE, { district, views }) {
   for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { cell: 1e6, keep: (o) => own(o) || (o.isMesh && [].concat(o.material)[0].transparent) }); // walls with a texture
   for (const g of world.children) if (!g.name.startsWith('place.')) batchStatic(THREE, g, { keep: own });
   paintUnder(THREE, world, { moving });
-  const hider = createHider(slabsFrom(district)), pieces = [], v = new THREE.Vector3(), box = new THREE.Box3();
-  const add = (mesh, upto) => { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); pieces.push({ mesh, upto, b: [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z], on: true }); };
+  const pieces = [], big = [], rooms = []; world.traverse((o) => { if (o.userData.rooms) rooms.push(...o.userData.rooms); });
+  const slabs = slabsFrom(district, { rooms }), room = roomFinder(rooms), hider = createHider(slabs), v = new THREE.Vector3(), box = new THREE.Box3();
+  // hidden behind a slab made smaller all round by AHEAD is hidden behind the slab itself from everywhere within AHEAD of the eye
+  const ahead = createHider(slabs.map(([a, b, c, d, e, f]) => [a + AHEAD, b, Math.min(c + AHEAD, (c + f) / 2), d - AHEAD, e - RISE, Math.max(f - AHEAD, (c + f) / 2)]).filter((q) => q[3] > q[0]));
+  const add = (mesh) => { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); pieces.push({ mesh, b: [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z], on: true }); };
   const visit = (o) => {
     if (!o.visible || moving.has(o) || o.userData.moving) return;
     if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.attributes.position && !Object.hasOwn(o, 'onBeforeRender')) {
       const g = o.geometry; g.computeBoundingBox();
-      const big = !o.children.length && (g.index ?? g.attributes.position).count / 3 >= SPLIT && g.drawRange.count === Infinity && !g.groups.length && !o.material.transparent && g.attributes.position.array instanceof Float32Array && !g.attributes.position.isInterleavedBufferAttribute;
-      if (big) { const up = o.parent; for (const p of cut(THREE, o)) { up.add(p.mesh); p.mesh.updateMatrixWorld(true); add(p.mesh, p.upto); } o.removeFromParent(); } else add(o, null);
+      const many = !o.children.length && (g.index ?? g.attributes.position).count / 3 >= SPLIT && g.drawRange.count === Infinity && !g.groups.length && !o.material.transparent && g.attributes.position.array instanceof Float32Array && !g.attributes.position.isInterleavedBufferAttribute;
+      if (many) big.push(clusters(THREE, o, room, rooms)); else { g.deleteAttribute('room'); add(o); }
       return;
     }
-    if (o.isInstancedMesh) { o.frustumCulled = true; o.computeBoundingBox(); o.computeBoundingSphere(); const b = box.copy(o.boundingBox).applyMatrix4(o.matrixWorld); pieces.push({ mesh: o, upto: null, b: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], on: true }); return; }
+    if (o.isInstancedMesh) { o.frustumCulled = true; o.computeBoundingBox(); o.computeBoundingSphere(); const b = box.copy(o.boundingBox).applyMatrix4(o.matrixWorld); pieces.push({ mesh: o, b: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], on: true }); return; }
     for (const c of [...o.children]) visit(c);
   };
   for (const c of [...world.children]) visit(c);
@@ -293,6 +327,9 @@ export function mergeForWalk(THREE, { district, views }) {
     for (let i = 0; i < ix.count; i += 3) { const t = new THREE.Box3(); for (let k = 0; k < 3; k++) t.expandByPoint(q.fromBufferAttribute(p, ix.getX(i + k)).applyMatrix4(towers.matrixWorld)); all[Math.min(N - 1, Math.max(0, Math.floor(((t.min.x + t.max.x) / 2 - x0) / w)))].union(t); }
     slices.push(...all.filter((b) => !b.isEmpty())); }
   if (shade) world.add(shade);
+  // The slabs are really there, dark, inside the houses: through a gap over a shop one looks into the dark, not at what is or is not drawn behind the house.
+  const core = paintMerge(THREE, slabs.map(([a, b, c, d, e, f]) => [new THREE.Mesh(new THREE.BoxGeometry(d - a, e - b, f - c), new THREE.MeshBasicMaterial({ color: 0x1b2123 })), new THREE.Matrix4().makeTranslation((a + d) / 2, (b + e) / 2, (c + f) / 2)]))[0];
+  if (core) { core.name = 'walk.cores'; core.geometry.computeBoundingSphere(); core.matrixAutoUpdate = false; world.add(core); }
   // nothing in here moves: three.js need not walk through it every frame
   const calm = (o) => { if (moving.has(o)) return false; let all = true; for (const c of o.children) if (!calm(c)) all = false; if (all) o.updateMatrixWorld = still; else if (o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; } return all; };
   world.updateMatrixWorld(true); calm(world);
@@ -306,12 +343,37 @@ export function mergeForWalk(THREE, { district, views }) {
     o.material = of.get(kind);
   });
 
-  const stats = { before: before.meshes, pieces: pieces.length, slabs: hider.slabs.length };
-  let lx = 1e9, ly = 0, lz = 0;
+  const stats = { before: before.meshes, pieces: pieces.length, clusters: big.reduce((a, m) => a + m.list.length, 0), slabs: slabs.length };
+  let lx = 1e9, ly = 0, lz = 0, lod = 0; const lq = new THREE.Quaternion(), q = new THREE.Quaternion(), lp = new THREE.Matrix4(), S = new Float64Array(24), shown = [];
+  // Which clusters to draw, and how finely, from here and a little around here.
+  const choose = () => {
+    for (let i = 0; i < 6; i++) { const p = see.planes[i]; S[i * 4] = p.normal.x; S[i * 4 + 1] = p.normal.y; S[i * 4 + 2] = p.normal.z; S[i * 4 + 3] = p.constant + AHEAD; }
+    const inView = (b, far) => { // the edges of the picture may turn by TURN
+      for (let i = 0; i < 20; i += 4) { const x = S[i], y = S[i + 1], z = S[i + 2]; if (x * b[x > 0 ? 3 : 0] + y * b[y > 0 ? 4 : 1] + z * b[z > 0 ? 5 : 2] + S[i + 3] < -TURN * far) return false; }
+      return true;
+    };
+    for (const p of pieces) { const b = p.b, on = !ahead.hidden(b[0], b[1], b[2], b[3], b[4], b[5]); if (on !== p.on) p.mesh.visible = p.on = on; }
+    for (const m of big) {
+      shown.length = 0; let n = 0;
+      for (const c of m.list) { c.shown = false;
+        const b = c.b, x0 = b[0], y0 = b[1], z0 = b[2], x1 = b[3], y1 = b[4], z1 = b[5];
+        if (!inView(b, far3(Math.max(x1 - lx, lx - x0), Math.max(y1 - ly, ly - y0), Math.max(z1 - lz, lz - z0)))) continue;
+        if (!globalThis.NOPORTAL && c.room && !throughOpening(c.room, b, lx, ly, lz, AHEAD)) continue;
+        if (!globalThis.NOSLAB && ahead.hidden(x0, y0, z0, x1, y1, z1)) continue;
+        c.d = far3(x0 > lx ? x0 - lx : lx > x1 ? lx - x1 : 0, y0 > ly ? y0 - ly : ly > y1 ? ly - y1 : 0, z0 > lz ? z0 - lz : lz > z1 ? lz - z1 : 0);
+        const d = LIVE.lod * (c.d - AHEAD); let k = 0; while (k < FINE.length && d >= FINE[k][0]) k++;
+        c.n = c.upto[FINE.length - k] - c.from; if (c.n) { c.shown = true; shown.push(c); n += c.n; }
+      }
+      m.mesh.visible = n > 0; if (!n) continue;
+      shown.sort((a, b) => a.d - b.d); // near ones first: they hide the others
+      const to = m.index.array; let at = 0; for (const c of shown) { const e = c.from + c.n; if (c.n < 64) for (let i = c.from; i < e; i++) to[at++] = m.src[i]; else { to.set(m.src.subarray(c.from, e), at); at += c.n; } }
+      m.mesh.geometry.drawRange.count = n; m.index.clearUpdateRanges(); m.index.addUpdateRange(0, n); m.index.needsUpdate = true;
+    }
+  };
   return {
-    stats, pieces, hider, moving,
+    stats, pieces, clusters: big, hider, moving,
     from(camera) { v.setFromMatrixPosition(camera.matrixWorld); hider.from(v.x, v.y, v.z); },
-    // Once a frame, after the camera has moved: which pieces to draw, and how finely. Free while the eye stands still.
+    // Once a frame, after the camera has moved: which pieces to draw, and how finely. Free until the eye has moved AHEAD metres or turned by TURN.
     cull(camera) {
       follow.sync?.();
       see.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -319,17 +381,11 @@ export function mergeForWalk(THREE, { district, views }) {
       if (water) {
         water.visible = strips.some((b) => see.intersectsBox(b) && !hider.hidden(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z));
       }
-      v.setFromMatrixPosition(camera.matrixWorld); if (v.x === lx && v.y === ly && v.z === lz) return; lx = v.x; ly = v.y; lz = v.z;
-      hider.from(lx, ly, lz);
+      v.setFromMatrixPosition(camera.matrixWorld); hider.from(v.x, v.y, v.z);
       for (const [o, r, h] of follow) { const p = o.children.length && o.children[0].isGroup ? o.children[0].position : null, q = o.position.lengthSq() ? o.position : p ?? o.position; o.visible = !hider.hidden(q.x - r, q.y - 1, q.z - r, q.x + r, q.y + h, q.z + r); }
-      for (const p of pieces) {
-        const b = p.b, x0 = b[0], y0 = b[1], z0 = b[2], x1 = b[3], y1 = b[4], z1 = b[5], on = !hider.hidden(x0, y0, z0, x1, y1, z1);
-        if (on !== p.on) { p.on = on; p.mesh.visible = on; }
-        if (!on || !p.upto) continue;
-        const d = LIVE.lod * far3(x0 > lx ? x0 - lx : lx > x1 ? lx - x1 : 0, y0 > ly ? y0 - ly : ly > y1 ? ly - y1 : 0, z0 > lz ? z0 - lz : lz > z1 ? lz - z1 : 0);
-        let k = 0; while (k < FINE.length && d >= FINE[k][0]) k++;
-        p.mesh.geometry.drawRange.count = p.upto[FINE.length - k];
-      }
+      q.setFromRotationMatrix(camera.matrixWorld); // two orientations differ by 2 acos |dot|
+      if (Math.abs(v.y - ly) < RISE * 0.9 && far3(v.x - lx, 0, v.z - lz) < AHEAD * 0.95 && 2 * Math.acos(Math.min(1, Math.abs(q.dot(lq)))) < TURN * 0.95 && lod === LIVE.lod && lp.equals(camera.projectionMatrix)) return;
+      lx = v.x; ly = v.y; lz = v.z; lod = LIVE.lod; lq.copy(q); lp.copy(camera.projectionMatrix); ahead.from(lx, ly, lz); choose();
     },
   };
 }
