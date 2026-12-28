@@ -4,6 +4,7 @@ import { createFly } from './camera/fly-mode.js';
 import { PLACES } from './camera/walk-mode.js';
 import { groundAt } from './camera/walk.js';
 import { loadTape, TapeReader } from './sim/tape.js';
+import { CLOSE } from './actors/cloth-wind.js';
 
 export const OVERVIEW = { pos: [-32, 44, 98], target: [26, 4, 14] };
 const VIEWS = { crossing: { pos: [28, 4.6, 32], look: [13, 1.2, 31.5] }, teahouse: { pos: [42.4, 1.75, -15.85], look: [49.5, 1.35, -13.9] } }; // places whose spot, seen from higher up, is inside an awning or a roof
@@ -43,6 +44,7 @@ export function installFly({ THREE, scene, camera, renderer, walk, reader, param
     // The world's time for the next picture, called once per frame before tick.
     time(dt) {
       ride(!!film.shot && film.shot === shots.opening_tram && film.t !== null);
+      CLOSE.value = film.shot && film.t !== null ? 0 : 1; // the film may look from closer than a visitor: the hands on the map stay solid
       alive ??= clock();
       if (film.t === null) return alive += dt; // it waits while the film's moment is on
       film.t += dt;
