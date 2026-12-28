@@ -152,8 +152,8 @@ def foam(cfg, scene, N, pos, at, ahead, time_):
     side = m("ABSOLUTE", across)
     aft = m("SUBTRACT", -17.0, along)                                     # metres behind the stern
     behind = N.ramp(aft, -2.0, 3.0)
-    spread = m("ADD", 4.6, m("MULTIPLY", m("MAXIMUM", aft, 0.0), 0.22))
-    fade = m("EXPONENT", m("DIVIDE", m("MAXIMUM", aft, 0.0), -44.0))
+    spread = m("ADD", 4.6, m("MULTIPLY", m("MAXIMUM", aft, 0.0), 0.30))
+    fade = m("EXPONENT", m("DIVIDE", m("MAXIMUM", aft, 0.0), -58.0))
     trail = m("MULTIPLY", m("MULTIPLY", behind, fade), bell(side, spread))
     arms = m("MULTIPLY", m("MULTIPLY", behind, fade), bell(m("SUBTRACT", side, m("ADD", spread, 1.5)), 1.3))
     hull_fit = m("SUBTRACT", 1.0, N.ramp(m("ABSOLUTE", along), 17.0, 22.0))
@@ -168,7 +168,7 @@ def foam(cfg, scene, N, pos, at, ahead, time_):
     clots = noise(along, across, 0.16, 0.55, 1.0, 4.0)
     lace = noise(pos.outputs["X"], pos.outputs["Y"], 1.0, 1.6, 1.0, 2.0)
     body = m("ADD", m("MULTIPLY", clots, 0.65), m("MULTIPLY", lace, 0.35))
-    white = m("MULTIPLY", N.ramp(m("ADD", body, m("MULTIPLY", amount, 0.42)), 0.66, 0.84), N.ramp(amount, 0.03, 0.4))
+    white = m("MULTIPLY", N.ramp(m("ADD", body, m("MULTIPLY", amount, 0.42)), 0.60, 0.95), N.ramp(amount, 0.03, 0.4))
     milky = m("MULTIPLY", amount, m("ADD", 0.3, m("MULTIPLY", clots, 0.7)))   # churned water under the foam
     # small sharp glints: single wave faces catching the sky, short level dashes
     tip = noise(pos.outputs["X"], pos.outputs["Y"], 0.3, 0.9, 1.0, 1.0)
@@ -181,5 +181,5 @@ def foam(cfg, scene, N, pos, at, ahead, time_):
         N.feed(sc.inputs["Scale"], amp)
         return sc.outputs[0]
 
-    out = N.v("ADD", light((0.12, 0.15, 0.165), white), light((0.020, 0.033, 0.038), milky))
+    out = N.v("ADD", light((0.12, 0.15, 0.165), white), light((0.034, 0.050, 0.055), milky))
     return N.v("ADD", out, light((0.009, 0.013, 0.018), glint))

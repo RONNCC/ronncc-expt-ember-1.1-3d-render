@@ -41,7 +41,7 @@ test('low in front of the opening harbour shot, nothing tall by its camera path'
   const check = (name, x, y, z) => {
     if (x > 20 && x < 85 && z < -22 && y > 2.8) note('low', name, x, y, z);
     if (Math.hypot(z + 21.2, ((x + 34) % 16 + 24) % 16 - 8) < 0.25) return; // the enamel on harbour.js' own lamp posts (x -34 + 16 k), which stand there anyway
-    if (x > 39.1 && x < 64.9 && z > -24.9 && z < -14.4 && y > 1) note('path', name, x, y, z); // 4 m round x 43.1..60.9, z -18.4..-20.9
+    if (x > 39.1 && x < 66.8 && z > -24.9 && z < -14.4 && y > 1) note('path', name, x, y, z); // 4 m round x 43.2..62.8, z -18.4..-20.9
   };
   for (const [name, p] of meshes()) for (let i = 0; i < p.length; i += 3) check(name, p[i], p[i + 1], p[i + 2]);
   for (const l of place.locals) for (const [x, z] of l.path ?? [[l.pos[0], l.pos[2]]]) check(`local ${l.act}`, x, 1.85, z);
