@@ -1,7 +1,7 @@
 """Join the frames of one film run: film.py <dir with <view>_f<frame>.png> <out dir> [<a>-<b> [<name>]]
 (run from the repo root; <a>-<b> is a part of the film, by default all of it, 0-599)
 
-Writes, with the sound of rebuild/sound.py and a label in the corner:
+Writes, with the sound of tools/sound/sound.py and a label in the corner:
   <name>_generated.mp4                       the film, in the size of its frames
   <name>_original-top_generated-bottom.mp4   the original above it, each 1280x640"""
 import os
@@ -34,7 +34,7 @@ def main(src, out, part='0-599', name='opening20'):
         for f in range(n):
             os.symlink(os.path.abspath(os.path.join(src, found[first + f])), os.path.join(d, f'{f:04d}.png'))
         wav, film, both = (os.path.join(d, p) for p in ('sound.wav', 'film.mp4', 'both.mp4'))
-        subprocess.run([sys.executable, os.path.join(ROOT, 'rebuild', 'sound.py'), wav], check=True)
+        subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'sound', 'sound.py'), wav], check=True)
         # The pictures are RGB and the original is BT.709: without the matrix ffmpeg writes BT.601, and reds turn orange.
         bt709 = ('-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709')
         x264 = ('-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-r', str(FPS), *bt709)

@@ -189,7 +189,7 @@ walkers' one and is switched on for the tram camera (`tram-walk.js`, `userData.f
 ## Full film (after real gains)
 
 `.github/workflows/film.yml` renders the film through the four opening cameras at 1920x960, or only one shot, joins the
-frames and adds the sound of `rebuild/sound.py`. Push the commit to a `film/**` branch:
+frames and adds the sound of `tools/sound/sound.py`. Push the commit to a `film/**` branch:
 
 ```sh
 git push origin HEAD:refs/heads/film/film-<note>    # all of it, frames 0-599

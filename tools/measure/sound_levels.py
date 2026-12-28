@@ -1,4 +1,4 @@
-"""Noise-bed level per band: sound_levels.py gold.wav rebuild/sound_levels.txt"""
+"""Noise-bed level per band: sound_levels.py gold.wav tools/sound/sound_levels.txt"""
 import sys, numpy as np, wave
 w = wave.open(sys.argv[1]); sr = w.getframerate()
 a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768
