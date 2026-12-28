@@ -537,8 +537,8 @@ def light_halos(scene, g):
 
 def warm_lamps(cfg, scene):
     """Sodium light from real places beside the road (shop fronts, lamp posts): area lights listed per shot as
-    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b], "spread": degrees}]
-    in Blender coordinates (x east, y north, z up)."""
+    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b], "spread": degrees,
+    "matte": true for one that shows in nothing wet}] in Blender coordinates (x east, y north, z up)."""
     for i, spec in enumerate(cfg.get("warmLamps") or []):
         light = bpy.data.lights.new("warm.%d" % i, "AREA")
         light.shape = "RECTANGLE"
@@ -547,6 +547,8 @@ def warm_lamps(cfg, scene):
         if spec.get("spread"):  # degrees: a shaded lamp throws a pool, not light all round
             light.spread = math.radians(spec["spread"])
         ob = bpy.data.objects.new(light.name, light)
+        if spec.get("matte"):  # light of the lit cloud above the street; its mirror image in the wet is the sky's, already there
+            ob.visible_glossy = False
         if spec.get("rel") == "camera":   # pos and aim in the camera's own axes (x right, y up, -z ahead): rides with it
             ob.parent = scene.camera
             ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False   # a fill just out of the lens's reach, never a thing in shot
@@ -566,7 +568,7 @@ def road_grain():
         N = Nodes(mat.node_tree)
         pos = N.new("ShaderNodeNewGeometry").outputs["Position"]
         paint = mat.name.startswith("zebra")
-        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.45, 1.6), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.6, 1.45))
+        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.65, 1.35), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.8, 1.2))
         k = N.ramp(N.noise(pos, 1.7, 3.0), 0.35, 0.65, 0.35, 0.8 if paint else 1.0)  # how bare the stones lie
         gain = N.m("ADD", N.m("MULTIPLY", grain, k), N.m("SUBTRACT", 1.0, k))
         if paint:  # trodden and driven over: grey dirt lies in it, thicker in some places
@@ -576,50 +578,6 @@ def road_grain():
 
 
 PAINT_DIRT = (0.74, 0.78, 1.05)
-
-
-def road_glints(cfg):
-    """Street lamps and signs mirrored in the wet stones: each stone and drop is a small tilted mirror, and those that tilt
-    the right way for lamp and eye flash. Per shot: "glints": [{"pos": [x, y, z], "color": [r, g, b], "power": k}], Blender
-    metres. The tilt of a facet comes from noise fixed to the road, so the flashes run along with a moving eye."""
-    lamps = cfg.get("glints") or []
-    for mat in bpy.data.materials if lamps else ():
-        if mat.name.split(".")[0] not in ("asphalt", "zebra") or principled(mat) is None:
-            continue
-        N = Nodes(mat.node_tree)
-        m = N.m
-        geo = N.new("ShaderNodeNewGeometry")
-        pos, eye = geo.outputs["Position"], geo.outputs["Incoming"]
-
-        def slope(scale, detail, amount):
-            n = N.new("ShaderNodeTexNoise")
-            N.feed(n.inputs["Vector"], N.v("MULTIPLY", pos, (1.0, 0.55, 1.0)))
-            n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
-            return N.v("SCALE", N.v("SUBTRACT", n.outputs["Color"], (0.5, 0.5, 0.5)), amount)
-
-        facet = N.v("MULTIPLY", N.v("ADD", slope(5.0, 2.0, 0.34), slope(34.0, 3.0, 0.72)), (1.0, 1.0, 0.0))
-        wet = N.ramp(N.noise(pos, 1.9, 4.0), 0.46, 0.62, 0.04, 1.0)
-        total = None
-        for spec in lamps:
-            to = N.v("SUBTRACT", tuple(spec["pos"]), pos)
-            half = N.v("ADD", N.unit(to), eye)
-            h = N.new("ShaderNodeSeparateXYZ")
-            N.feed(h.inputs[0], half)
-            need = N.v("MULTIPLY", N.v("SCALE", half, m("DIVIDE", 1.0, m("MAXIMUM", h.outputs[2], 0.05))), (1.0, 1.0, 0.0))
-            off = N.new("ShaderNodeVectorMath", operation="LENGTH")
-            N.feed(off.inputs[0], N.v("SUBTRACT", need, facet))
-            e = m("DIVIDE", off.outputs["Value"], spec.get("size", 0.036))
-            one = N.v("SCALE", tuple(spec["color"]), m("MULTIPLY", m("EXPONENT", m("MULTIPLY", m("MULTIPLY", e, e), -0.5)), spec["power"]))
-            total = one if total is None else N.v("ADD", total, one)
-        out, lk = setup_scene.surface_link(mat)
-        em, add = N.new("ShaderNodeEmission"), N.new("ShaderNodeAddShader")
-        N.feed(em.inputs["Color"], total)
-        N.feed(em.inputs["Strength"], wet)
-        src = lk.from_socket
-        N.feed(add.inputs[0], src)
-        N.feed(add.inputs[1], em.outputs[0])
-        N.feed(out.inputs["Surface"], add.outputs[0])
-    return len(lamps)
 
 
 def tint(mat, N, p, gain):
@@ -635,8 +593,8 @@ CLEAR_VINYL = (0.238, 0.270, 0.254)  # linear 0x868e8a, the look 3 in actors/ped
 
 
 def umbrella_cloth():
-    """Umbrella cloth in the rain: matte, wet in patches that carry a soft sheen, a fine weave with small creases, faint
-    seams on some ribs (the "seam" attribute of sim_umbrellas.py). The dark ones are close to black. No two are alike
+    """Umbrella cloth in the rain: matte, wet in patches that carry a soft sheen, a fine weave with creases, a stitched
+    line on the ribs (the "seam" attribute of sim_umbrellas.py). The dark ones are close to black. No two are alike
     (Object Info > Random). One look is clear vinyl."""
     done = 0
     for mat in bpy.data.materials:
@@ -667,18 +625,28 @@ def umbrella_cloth():
         seam = N.new("ShaderNodeAttribute")
         seam.attribute_name = "seam"
         shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.82, 1.1), N.ramp(wet, 0.4, 0.62, 1.04, 0.85))
-        shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", seam.outputs["Fac"], 0.28)))
+        # the cloth is pulled from the crown to the hem: long creases that run outwards, and a stitched line along every rib
+        far = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", x, x), m("MULTIPLY", y, y))), 0.02)
+        ray = N.new("ShaderNodeCombineXYZ")
+        N.feed(ray.inputs[0], m("DIVIDE", x, far)), N.feed(ray.inputs[1], m("DIVIDE", y, far))
+        N.feed(ray.inputs[2], m("ADD", m("MULTIPLY", rnd, 40.0), m("MULTIPLY", far, 1.6)))
+        pull = N.noise(ray.outputs[0], 5.5, 3.0)
+        open_ = N.ramp(far, 0.05, 0.3)  # they fade towards the crown
+        shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", N.ramp(pull, 0.5, 0.72), m("MULTIPLY", open_, 0.3))))
+        shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", m("POWER", seam.outputs["Fac"], 4.0), 0.55)))
         if not red:
             shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.34)))
-        if dark:
-            shade = m("MULTIPLY", shade, 0.68)
+        if dark or not red and max(base[:3]) > 0.22:  # soaked: the pale ones go grey
+            shade = m("MULTIPLY", shade, 0.68 if dark else 0.65)
+        if base[0] > 2 * base[1]:  # wet cloth is a deeper red
+            shade = m("MULTIPLY", shade, 0.72 if red else 0.7)
         tint(mat, N, p, shade)
         N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
         p.inputs["Specular IOR Level"].default_value = 0.16 if dark else 0.25  # wet cloth, not lacquer
         p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.12, 0.4
         bump = N.new("ShaderNodeBump")
         bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.55, 0.012
-        N.feed(bump.inputs["Height"], m("ADD", crease, m("MULTIPLY", weave, 0.12)))
+        N.feed(bump.inputs["Height"], m("ADD", m("ADD", crease, m("MULTIPLY", m("MULTIPLY", pull, open_), 1.6)), m("MULTIPLY", weave, 0.12)))
         look.feed(mat, "Normal", bump.outputs["Normal"])
         mat["look_people"] = 1  # look_people.py leaves this one alone
         mat["glow"] = 0.05 if red else 0.006 if dark else 0.02
@@ -779,9 +747,8 @@ def main():
     rep["warmLamps"] = warm_lamps(cfg, scene)
     rep["rainParts"] = rain.setup(scene, cfg)
     rep["look"] = look.apply(cfg, scene)
-    if cfg.get("glints"):  # look_surfaces.py has stones and worn paint of its own
+    if cfg.get("roadGrain"):  # look_surfaces.py has stones and worn paint of its own
         road_grain()
-    rep["glints"] = road_glints(cfg)
     umbrella_glow()
     rep["rider"] = sim_rider.apply(cfg, scene)
     frames = frames_arg(spec, cfg, mode)

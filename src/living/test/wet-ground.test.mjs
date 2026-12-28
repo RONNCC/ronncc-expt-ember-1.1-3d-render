@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { POOL, PUDDLE_GLSL } from '../district/wet-streaks.js';
-import { WET, WET_GLSL, LAYER2, lowPlaces, rippleSlopes, mirrorDiscs, pickDiscs } from '../actors/wet-ground.js';
+import { rippleSlopes } from '../actors/wet-ground-walk.js';
+import { WET, WET_GLSL, LAYER2, lowPlaces, waveFrame, mirrorDiscs, pickDiscs } from '../actors/wet-ground.js';
 
 test('water stands in part of the road, and the map tiles', () => {
   const n = 512, h = lowPlaces(n);
@@ -37,6 +38,9 @@ test('open shops on the visible side of the street are mirrored in their own col
 test('the Python copy has the same constants', () => {
   const py = readFileSync(new URL('../../../sandbox/living/wet_ground.py', import.meta.url), 'utf8');
   const nums = (k) => py.match(new RegExp(`"${k}": \\(?([-0-9., ]+)`))[1].split(',').filter((v) => v.trim()).map(Number);
-  for (const k of ['tile', 'level', 'edge', 'paint', 'rippleTile', 'waves', 'slope', 'fine', 'gloss', 'film', 'discs']) assert.deepEqual(nums(k), [WET[k]].flat(), k);
-  assert.ok(py.includes(`C2, S2, K2 = ${LAYER2.join(', ')}`));
+  for (const k of ['tile', 'level', 'edge', 'paint', 'patch', 'drain', 'bare', 'still', 'fine', 'discs']) assert.deepEqual(nums(k), [WET[k]].flat(), k);
+  assert.ok(py.includes(`LAYER2 = ${LAYER2.join(', ')}`));
+});
+test('the wave picture depends on the time alone', () => {
+  assert.equal(waveFrame(0), 0); assert.equal(waveFrame(2), 0); assert.equal(waveFrame(290 / 30), 50); assert.equal(waveFrame(-1 / 30), 59);
 });

@@ -1,7 +1,10 @@
 """Water on window glass: the Blender side of src/living/actors/rain-glass.js (read its header first).
 
 Every node with a "wetGlass" extra is a pane. Three meshes are rebuilt per frame in its local axes:
-  beads  a quad per drop, refracted to exactly the ray the lens profile asks for (one bounce, no noise)
+  beads  drops simulated in src/living/actors/glass-sim.js, as the curved face of the water: Cycles refracts the view through it and finds
+         the signs and lamps there itself. The flat faces of water and glass cancel, but for the way they turn the ray before it
+         meets the curved one, so a drop costs one bounce. Rays through a drop see signs as bright as real ones (SIGN); drops too small on
+         the picture for that get the mean of it, summed over the signs (glints)
   film   a grid over the part of the pane in view. The surface bends rays a little where the film is thick, and adds the
          light the film scatters towards the camera: a sum over the bright surfaces of the world (signs, lamps, windows),
          so the fans belong to those lights and move with camera and tram. Sampling that with 4 paths would be noise.
@@ -18,19 +21,25 @@ from mathutils import Vector
 
 import rain
 
-BEAD, BAND = 8, 5
+SEG, BAND = 11, 5
 STRAND = 6
 RAYS = np.array([[0.02, 1], [math.pi + 0.05, 1], [math.pi - 0.13, 0.7], [math.pi + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [math.pi + 0.95, 0.35], [-0.9, 0.25]])
 LAMPS, RAY = 6, (0.17, 0.0024)  # length and half width of the longest ray, radians
 WATER = 1.33
-LENS = 0.42  # bend at the rim of a bead, radians per unit of the profile
+TILT = (0.6428, 0.1483, 0.3, 0.6)  # as in rain-glass.js
+CARRY = 2.2  # index of the stand-in surface that sends a ray where the water does; it can turn a ray by up to acos(1 / CARRY)
+BIG = 3.0  # radius in pixels from which Cycles has samples enough to find the signs in a drop
+FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.5  # share of the light that thick film throws into its fan
 SMOOTH, THREAD = 0.75, 0.45  # of that, by the patches as a whole and by their threads
-VEIL = (0.014, 0.036, 0.038)  # share of the light on the pane that the condensation passes on; old window glass is green
-GLINT = 0.4  # radius of the image of the lights in a bead, in bead radii
+VEIL = (0.022, 0.055, 0.058)  # share of the light on the pane that the condensation passes on; old window glass is green
+GAIN = 1.0  # of the light through a drop
+HIDE = 0.45  # share of the view that the thickest condensation hides
+PALE = 0.35  # the bright spot in a drop is burnt towards white, as every small strong light is on film
+SIGN = 14.0  # how much brighter than painted the signs are that a drop shows
+DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
-SPREAD, NARROW = 0.55, 0.014  # radians: how far off the pane a light still counts, half width of the fan near it
-RHO = np.linspace(0, 1, 33)
+SPREAD, NARROW = 0.55, 0.01  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
 RAYCASTS = 60  # and how many looks at whether they can be seen
 REACH = 90.0  # m
@@ -41,15 +50,22 @@ def smooth(a, b, x):
     return u * u * (3 - 2 * u)
 
 
-def beads_at(b, t, lean, wet):
-    """beadAt for all beads: columns x, y, r, tail"""
-    x, y, r, tail, slide, period, phase, need = b.T
-    u = np.mod(t / period + phase, 1.0)
-    s = slide * smooth(0.5, 0.95, u)
-    on = slide > 0
-    r = np.where(on, r * smooth(0, 0.3, u) * (1 - smooth(0.95, 1, u)), r) * (need <= wet)
-    out = np.stack([x + 0.45 * lean * s, y - s, r, np.where(on, np.minimum(s, 0.045), tail)], 1)
-    return out[r > 1e-5]
+def drops_at(d, t):
+    """dropsAt and onPane for all drops: columns x, y, r, run"""
+    g = d["seg"]
+    now = t % d["loop"]
+    late, k = now + d["loop"], min(1.0, now / d["fade"])
+    t0, ln = g[:, 1] * 0.01, g[:, 2] * 0.01
+    early = (now >= t0) & (now < t0 + ln)
+    again = (k < 1) & (late >= t0) & (late < t0 + ln)
+    on = early | again
+    g, early, again = g[on], early[on], again[on]
+    s = np.where(early, now, late) - t0[on]
+    u = s / ln[on]
+    r = np.sqrt(g[:, 7] ** 2 + (g[:, 8] ** 2 - g[:, 7] ** 2) * u) * 1e-5 * np.where(early & again, 1, np.where(early, k, 1 - k))
+    x, y, run = (g[:, 3] + g[:, 5] * u) * 1e-4, (g[:, 4] + g[:, 6] * u) * 1e-4, np.maximum(0, g[:, 9] + g[:, 10] * s) * 1e-4
+    x = np.mod(d["mirror"] * x + d["off"], d["tile"])
+    return np.concatenate([np.stack([x + (c - d["copies"] / 2) * d["tile"], y, r, run], 1) for c in range(int(d["copies"]))])
 
 
 def psi_at(lean, x, y):
@@ -105,13 +121,65 @@ def see_through_water():
             nt.links.new(n.outputs["Is Transmission Ray"], m.inputs[1])
             for s in to:
                 nt.links.new(m.outputs[0], s)
+    real_signs()
     for ob in bpy.data.objects:  # the falling rain and its glow (rain.light_object)
         if ob.type == "MESH" and ob.visible_camera and not ob.visible_diffuse:
             ob.visible_transmission = True
 
 
+def real_signs():
+    """Painted signs burn out to white in the picture; what a drop gathers is their real light: deeper in colour and SIGN times
+    as strong. A ray through a drop is a transmission ray that is not singular (bead_material), one through the film is singular.
+    So is a ray through a hair, so it also has to start at the pane or beyond it: "at" and "out" (setup) say where that is."""
+    g = bpy.data.node_groups.new("wetGlass.real", "ShaderNodeTree")
+    for name, io in (("Color", "INPUT"), ("Strength", "INPUT"), ("Color", "OUTPUT"), ("Strength", "OUTPUT")):
+        g.interface.new_socket(name, in_out=io, socket_type="NodeSocketColor" if name == "Color" else "NodeSocketFloat")
+    N = Nodes(tree=g)
+    a, z = g.nodes.new("NodeGroupInput"), g.nodes.new("NodeGroupOutput")
+    path = g.nodes.new("ShaderNodeLightPath")
+    drop = N.m("MULTIPLY", path.outputs["Is Transmission Ray"], N.m("SUBTRACT", 1.0, path.outputs["Is Singular Ray"]))
+    at, out = (g.nodes.new("ShaderNodeCombineXYZ") for _ in range(2))
+    at.name, out.name = "at", "out"
+    here = g.nodes.new("ShaderNodeNewGeometry")
+    start = N.v("ADD", here.outputs["Position"], N.scale(here.outputs["Incoming"], path.outputs["Ray Length"]))
+    drop = N.m("MULTIPLY", drop, N.m("GREATER_THAN", N.v("DOT_PRODUCT", N.v("SUBTRACT", start, at.outputs[0]), out.outputs[0]), -0.012))
+    sep = g.nodes.new("ShaderNodeSeparateColor")
+    g.links.new(a.outputs["Color"], sep.inputs[0])
+    top = N.m("MAXIMUM", N.m("MAXIMUM", sep.outputs[0], sep.outputs[1]), sep.outputs[2])
+    low = N.m("MULTIPLY", N.m("MINIMUM", N.m("MINIMUM", sep.outputs[0], sep.outputs[1]), sep.outputs[2]), 0.75)
+    k = N.m("DIVIDE", top, N.m("ADD", N.m("SUBTRACT", top, low), 1e-6))
+    deep = N.scale(N.v("SUBTRACT", a.outputs["Color"], N.new("CombineXYZ", low, low, low)), k)
+    mix = g.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    for s, v in zip([x for x in mix.inputs if x.enabled], (drop, a.outputs["Color"], deep)):
+        g.links.new(v, s)
+    g.links.new([x for x in mix.outputs if x.enabled][0], z.inputs["Color"])
+    # dim things keep their light: only what the painting had to hold back is given back
+    more = N.m("MULTIPLY", drop, N.new("MapRange", N.m("MULTIPLY", top, a.outputs["Strength"]), *DIM, 0.0, SIGN - 1))
+    g.links.new(N.m("MULTIPLY", a.outputs["Strength"], N.m("ADD", 1.0, more)), z.inputs["Strength"])
+    for mat in bpy.data.materials:
+        if not emission(mat):
+            continue
+        nt = mat.node_tree
+        for n in list(nt.nodes):
+            em = n.bl_idname == "ShaderNodeEmission"
+            if not em and (n.bl_idname != "ShaderNodeBsdfPrincipled" or n.inputs["Emission Strength"].default_value <= 0):
+                continue
+            box = nt.nodes.new("ShaderNodeGroup")
+            box.node_tree = g
+            for to, name in ((n.inputs["Color" if em else "Emission Color"], "Color"), (n.inputs["Strength" if em else "Emission Strength"], "Strength")):
+                if to.links:
+                    nt.links.new(to.links[0].from_socket, box.inputs[name])
+                else:
+                    box.inputs[name].default_value = to.default_value
+                nt.links.new(box.outputs[name], to)
+
+
 class Nodes:
-    def __init__(self, name):
+    def __init__(self, name=None, tree=None):
+        if tree:
+            self.nt = tree
+            return
         self.mat = bpy.data.materials.new(name)
         self.mat.use_nodes = True
         self.nt = self.mat.node_tree
@@ -179,29 +247,44 @@ class Nodes:
 
 
 def bead_material():
-    """UV is the place in bead radii: the drop is the unit disc at 0, its run goes up to y = tail (attribute).
-    Glint: colour of the lights in the drop, at (gx, gy)."""
+    """tilt: x and y of the unit normal of the water, linear across a facet of a sphere, so it is exact at every point; its third number
+    says which way is out. fade: how much of a run is still there."""
     N = Nodes("wetGlass.beads")
-    sep = N.nt.nodes.new("ShaderNodeSeparateXYZ")
-    N.nt.links.new(N.uv(), sep.inputs[0])
-    x, y, tail = sep.outputs[0], sep.outputs[1], N.attr("tail")
-    rho = N.m("SQRT", N.m("ADD", N.m("MULTIPLY", x, x), N.m("MULTIPLY", y, y)))
-    drop = N.m("LESS_THAN", rho, 1.0)
-    up = N.m("DIVIDE", y, N.m("MAXIMUM", tail, 0.001))
-    half = N.m("MULTIPLY", N.m("ADD", 0.2, N.m("MULTIPLY", 0.7, N.m("POWER", math.exp(-1), N.m("MAXIMUM", y, 0.0)))),
-               N.m("SUBTRACT", 1.0, N.m("MULTIPLY", up, 0.4)))  # a drop that hangs is drawn out into its run
-    run = N.m("MULTIPLY", N.m("MULTIPLY", N.m("GREATER_THAN", y, 0.0), N.m("LESS_THAN", up, 1.0)),
-              N.m("MULTIPLY", N.m("LESS_THAN", N.m("ABSOLUTE", x), half), N.m("GREATER_THAN", tail, 1.0)))
-    prof = N.m("MULTIPLY", N.m("ADD", 1.0, N.m("MULTIPLY", 0.6, N.m("MULTIPLY", rho, rho))), -LENS)
-    bx = N.new("Mix", drop, None, N.m("MULTIPLY", N.m("DIVIDE", x, half), -0.9 * LENS), N.m("MULTIPLY", x, prof))
-    by = N.m("MULTIPLY", N.m("MULTIPLY", y, prof), drop)
-    rim = N.new("MapRange", rho, 0.75, 1.0, 2.2, 0.6)  # steep water reflects instead of passing the light on
-    pass_ = N.new("Mix", drop, None, 2.0, rim)
-    tr = N.new("BsdfTransparent")
-    gx, gy = N.m("SUBTRACT", x, N.attr("gx")), N.m("SUBTRACT", y, N.attr("gy"))
-    spot = N.m("POWER", math.exp(-1 / GLINT ** 2), N.m("ADD", N.m("MULTIPLY", gx, gx), N.m("MULTIPLY", gy, gy)))
-    water = N.new("AddShader", N.bent(bx, by, N.new("CombineColor", pass_, pass_, pass_)), N.new("Emission", N.attr("Glint", "Color"), N.new("Mix", drop, None, 0.25, spot)))  # a run draws the same lights out to a line
-    return N.surface(N.new("MixShader", N.m("MAXIMUM", drop, N.m("MULTIPLY", run, N.m("SUBTRACT", 1.0, N.m("MULTIPLY", up, 0.8)))), tr, water))
+    sep = N.nt.nodes.new("ShaderNodeSeparateColor")
+    N.nt.links.new(N.attr("tilt", "Color"), sep.inputs[0])
+    x, y, out = sep.outputs
+    sn2 = N.m("ADD", N.m("MULTIPLY", x, x), N.m("MULTIPLY", y, y))
+    nz = N.m("MULTIPLY", out, N.m("SQRT", N.m("MAXIMUM", N.m("SUBTRACT", 1.0, sn2), 0.0)))
+
+    def world(*v):
+        return N.v("NORMALIZE", N.new("VectorTransform", N.new("CombineXYZ", *v), vector_type="VECTOR", convert_from="OBJECT", convert_to="WORLD"))
+
+    def refract(d, n, eta):  # n points along the ray
+        r = N.nt.nodes.new("ShaderNodeVectorMath")
+        r.operation = "REFRACT"
+        N.nt.links.new(d, r.inputs[0])
+        N.nt.links.new(N.scale(n, -1.0), r.inputs[1])
+        r.inputs["Scale"].default_value = eta
+        return r.outputs[0]
+    pane, n = world(0.0, N.m("MULTIPLY", out, -1.0), 0.0), world(x, N.m("MULTIPLY", nz, -1.0), y)  # three's z is Blender's -y
+    d = N.scale(N.new("NewGeometry", out="Incoming"), -1.0)
+    wet = refract(d, pane, 1 / WATER)
+    to = refract(wet, n, WATER)  # nothing past the critical angle: the dark edge
+    ci, co = N.v("DOT_PRODUCT", wet, n), N.v("DOT_PRODUCT", to, n)
+
+    def lost(a, b):  # Fresnel
+        q = N.m("DIVIDE", N.m("SUBTRACT", a, b), N.m("ADD", a, b))
+        return N.m("MULTIPLY", q, q)
+    share = N.m("SUBTRACT", 1.0, N.m("MULTIPLY", 0.5, N.m("ADD", lost(N.m("MULTIPLY", ci, WATER), co), lost(ci, N.m("MULTIPLY", co, WATER)))))
+    share = N.m("MULTIPLY", N.m("MULTIPLY", share, N.m("GREATER_THAN", co, 0.0)), GAIN)
+    # the stand-in: a normal along d - CARRY to
+    back = N.new("NewGeometry", out="Backfacing")
+    b = N.nt.nodes.new("ShaderNodeBsdfRefraction")
+    N.nt.links.new(N.new("CombineColor", share, share, share), b.inputs["Color"])
+    N.nt.links.new(N.m("ADD", N.m("MULTIPLY", back, 1 / CARRY - CARRY), CARRY), b.inputs["IOR"])
+    N.nt.links.new(N.v("NORMALIZE", N.v("SUBTRACT", d, N.scale(to, CARRY))), b.inputs["Normal"])
+    N.nt.links.new(N.m("MULTIPLY", N.attr("big"), 0.04), b.inputs["Roughness"])  # a tenth of a degree: enough for real_signs() to know the ray
+    return N.surface(N.new("MixShader", N.attr("fade"), N.new("BsdfTransparent"), N.new("AddShader", b.outputs[0], N.new("Emission", N.attr("Glint", "Color"), 1.0))))
 
 
 def film_material(strands):
@@ -216,7 +299,7 @@ def film_material(strands):
         n.inputs["Detail"].default_value = 1.0
         N.nt.links.new(mp, n.inputs["Vector"])
         return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.0018))
-    bent = N.bent(ripple((0.0, 0.0, 0.0)), ripple((7.3, 2.1, 0.0)), (1, 1, 1, 1), N.m("MULTIPLY", film, 0.008))
+    bent = N.bent(ripple((0.0, 0.0, 0.0)), ripple((7.3, 2.1, 0.0)), N.attr("clear", "Color"), N.m("MULTIPLY", film, 0.003))  # low enough to stay singular, see real_signs()
     ny, nx = strands.shape
     img = bpy.data.images.new("wetGlass.strands", nx, ny, float_buffer=True, is_data=True)
     img.pixels.foreach_set(np.repeat(strands[:, :, None], 4, 2).astype(np.float32).ravel())
@@ -276,9 +359,21 @@ def small_image(img):
     return _small[img.name]
 
 
+_shine = {}
+
+
 def emission(mat):
+    """shine() as it was before real_signs() changed the material"""
+    if not mat:
+        return None
+    if mat.name not in _shine:
+        _shine[mat.name] = shine(mat)
+    return _shine[mat.name]
+
+
+def shine(mat):
     """(linear colour x strength, image or None) of a material that shines on its own, else None"""
-    if not mat or not mat.use_nodes or mat.surface_render_method == "BLENDED":  # tints and glow cards are not lamps
+    if not mat.use_nodes or mat.surface_render_method == "BLENDED":  # tints and glow cards are not lamps
         return None
     for n in mat.node_tree.nodes:
         if n.bl_idname == "ShaderNodeBsdfPrincipled":
@@ -374,10 +469,10 @@ class Lights:
         top = smp[2].max(1, keepdims=True)
         deep = smp[2] - 0.75 * smp[2].min(1, keepdims=True)  # a sign's own colour: the picture shows it burnt towards white
         deep *= top / (deep.max(1, keepdims=True) + 1e-9)
-        return np.concatenate([smp[0] @ m[:3, :3].T + m[:3, 3], n, deep * area[:, None], np.full((len(n), 1), float(two))], 1).astype(np.float32), box
+        return np.concatenate([smp[0] @ m[:3, :3].T + m[:3, 3], n, deep * area[:, None], np.full((len(n), 1), float(two)), np.interp(top, DIM, (0, SIGN - 1))], 1).astype(np.float32), box
 
     def at(self, dg, eye):
-        """Every shining surface sample within reach that faces the eye: position, colour x solid angle.
+        """Every shining surface sample within reach that faces the eye: position, colour x solid angle, what a drop adds (glints).
         Notes the boxes of all that stops light, for clear()."""
         out, self.boxes, self.what = [], [], []
         for inst in dg.object_instances:
@@ -395,7 +490,7 @@ class Lights:
                 self.boxes.append(old[3])
                 self.what.append((ob.name, old[0]))
         if not out:
-            return np.empty((0, 6))
+            return np.empty((0, 7))
         a = np.concatenate(out)
         to = np.asarray(eye, np.float32) - a[:, :3]
         d2 = (to ** 2).sum(1)
@@ -404,7 +499,7 @@ class Lights:
         cos = (a[:, 3:6] * to).sum(1) / np.sqrt(d2)
         cos = np.where(a[:, 9] > 0, np.abs(cos), cos)
         k = cos > 0.02
-        return np.concatenate([a[k, :3], a[k, 6:9] * (cos[k] / d2[k])[:, None]], 1).astype(float)
+        return np.concatenate([a[k, :3], a[k, 6:9] * (cos[k] / d2[k])[:, None], a[k, 10:]], 1).astype(float)
 
 
     def clear(self, dg, a, b, short=0.04):
@@ -459,39 +554,87 @@ def fill(ob, verts, quads, uv, attrs, uv2=None):
     me.update(calc_edges=True)
 
 
+def turned(rho):
+    """How far (radians) a cap turns a ray that leaves it at rho radii from its middle: Snell"""
+    return np.arcsin(np.minimum(1, WATER * TILT[0] * rho)) - np.arcsin(TILT[0] * rho)
+
+
+RHO = np.linspace(1e-3, 1, 65)
+
+
 def glints(P, dist, s, c):
-    """The lights a drop at P gathers beyond what the painted world gives: (colour, place in the drop). s, c: draw_film's lights"""
+    """What the signs add to a drop at P, averaged over the drop: (colour, the place of the brightest in it). This is what Cycles finds with many samples; a
+    drop of a pixel or two gets four, which the denoiser takes for noise. s, c: the lights as draw_film() found them (place on the pane, colour x solid angle, times what they are stronger than painted)."""
     col, at = np.zeros((len(P), 3)), np.zeros((len(P), 2))
     if len(s) and len(P):
         a = (s[None] - P[:, None]) / dist
         ang = np.hypot(a[..., 0], a[..., 1])
-        rho = np.interp(ang, LENS * (RHO + 0.6 * RHO ** 3), RHO)  # where the lens profile bends by that much
-        k = np.exp(-(ang / 0.6) ** 4)
-        col = (HEADROOM - 1) * k @ c / (LENS * GLINT) ** 2 / math.pi
-        k = (k * c.sum(1)) ** 2 + 1e-12  # the strongest sign wins
+        bend = turned(RHO)
+        rho = np.interp(ang, bend, RHO)
+        shrink = np.interp(rho, RHO, bend / RHO * np.gradient(bend, RHO))  # solid angle outside per area of the drop
+        k = (ang < bend[-1]) / (math.pi * shrink)
+        col = k @ c
+        k = (k * c.sum(1)) ** 2 + 1e-12
         at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
-    return col / (1 + 1.7 * col.max(1, keepdims=True)), at
+    grey = col.mean(1, keepdims=True)
+    return np.minimum(0.6 * (col + (grey - col) * PALE), 3.0), at
 
 
-def draw_beads(ob, rows, lean, side, dist, lights):
-    n = len(rows)
-    x, y, r, tail = rows.T
-    top = 1.1 + tail / np.maximum(r, 1e-6)
-    q = np.empty((n, 4, 2))
-    q[:, :, 0] = (-1.1, 1.1, 1.1, -1.1)
-    q[:, :2, 1] = -1.1
-    q[:, 2:, 1] = top[:, None]
-    px = x[:, None] + (q[:, :, 0] - 0.45 * lean * np.maximum(0, q[:, :, 1])) * r[:, None]
-    py = y[:, None] + q[:, :, 1] * r[:, None]
-    v = np.stack([px, np.full_like(px, -0.0015 * side), py], 2)
+TURN = np.linspace(0, 2 * math.pi, 11)[:-1]
+RINGS = np.array([0.0, 0.45, 0.8, 1.0])
+
+
+def draw_beads(ob, rows, pane, side, dist, focal, lights):
+    """The curved face of every drop, and of the run above it, bulging away from the eye. focal: pixels per radian"""
+    w, h, lean = pane["w"], pane["h"], pane["lean"]
+    rows = rows[(rows[:, 2] > 1e-5) & (np.abs(rows[:, 0]) < w / 2 - 0.004) & (np.abs(rows[:, 1]) < h / 2 - 0.004)]
+    V, T, F, G, Q, base = [], [], [], [], [], 0
+    big = rows[:, 2] * focal / dist > BIG  # these show their signs through Cycles alone
     col, at = glints(rows[:, :2], dist, *lights)
-    fill(ob, v.reshape(-1, 3), np.arange(4 * n).reshape(-1, 4), q.reshape(-1, 2),
-         {"tail": np.repeat(tail / np.maximum(r, 1e-6), 4), "Glint": np.repeat(col, 4, 0), "gx": np.repeat(at[:, 0], 4), "gy": np.repeat(at[:, 1], 4)})
+    col, (gx, gy) = col * ~big[:, None], at.T
+    x, y, r, run = rows.T[:, :, None, None]
+    hang = np.minimum(1, (r / pane["drops"]["hang"]) ** 2)
+    tall = 1 + TILT[2] * hang
+
+    def sheet(px, py, pz, tx, ty, fade, glint, sharp, wrap):
+        nonlocal base
+        n, a, b = px.shape
+        V.append(np.stack([px, side * (pz - 0.0035), py], -1).reshape(-1, 3))
+        T.append(np.stack([tx, ty, np.full_like(tx, -side)], -1).reshape(-1, 3))
+        F.append(np.stack([fade, np.broadcast_to(sharp[:, None, None], fade.shape)], -1).reshape(-1, 2))
+        G.append(glint.reshape(-1, 3))
+        i = np.arange(a * b).reshape(a, b)
+        j = np.roll(i, -1, 1) if wrap else i[:, 1:]
+        i = i if wrap else i[:, :-1]
+        q = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4)
+        Q.append((q[None] + base + np.arange(n)[:, None, None] * a * b).reshape(-1, 4))
+        base += n * a * b
+    if len(rows):
+        qx, qy = RINGS[:, None] * np.cos(TURN), RINGS[:, None] * np.sin(TURN)
+        qx, qy = np.broadcast_to(qx, (len(rows), *qx.shape)), np.broadcast_to(qy, (len(rows), *qy.shape))
+        lift = r / TILT[0] * (np.sqrt(1 - (TILT[0] * RINGS[:, None]) ** 2) - math.sqrt(1 - TILT[0] ** 2))
+        k = TILT[0] - TILT[1] * hang * qy  # capTilt
+        spot = 2.8 * np.exp(-((qx - gx[:, None, None]) ** 2 + (qy - gy[:, None, None]) ** 2) / 0.4)  # 1 on average
+        sheet(x + qx * r / np.sqrt(tall), y + qy * r * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, np.ones_like(qx), col[:, None, None] * spot[..., None], big, True)
+    on = run[:, 0, 0] > r[:, 0, 0]
+    if on.any():
+        x, y, r, run, tall = x[on], y[on], r[on], run[on], tall[on]
+        up, across = np.array([0, 0.12, 0.35, 0.7, 1.0])[:, None], np.array([-1.0, -0.5, 0, 0.5, 1])[None]
+        top = 0.8 * r * tall
+        dy = top + (run - top + r) * up
+        half = r * (0.3 + 0.6 * np.exp(-dy / r)) * (1 - 0.4 * up)  # the drop is drawn out into its run
+        px = x + half * across - 0.45 * lean * dy
+        tx = np.broadcast_to(TILT[3] * across, px.shape)
+        sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), np.broadcast_to(1 - 0.6 * up, px.shape), np.broadcast_to(0.8 * col[on][:, None, None], (*px.shape, 3)), big[on], False)  # a run draws the same lights out to a line
+    if V:
+        fill(ob, np.concatenate(V), np.concatenate(Q), np.zeros((base, 2)), {"tilt": np.concatenate(T), "fade": np.concatenate(F)[:, 0], "big": np.concatenate(F)[:, 1], "Glint": np.concatenate(G)})
+    else:
+        ob.data.clear_geometry()
 
 
 def fade(a):
     """How the fan dies out with the angle from its light: most of it close by, a faint rest far out"""
-    return 0.7 * np.exp(-a / 0.07) + 0.15 * np.exp(-a / 0.2)
+    return 0.55 * np.exp(-a / 0.07) + 0.26 * np.exp(-a / 0.32)
 
 
 def glare(P, fan, eye, S, col):
@@ -503,7 +646,7 @@ def glare(P, fan, eye, S, col):
     for k in range(0, len(S), 64):
         dx, dy = (S[None, k:k + 64, 0] - P[:, :1]) / eye, (S[None, k:k + 64, 1] - P[:, 1:]) / eye
         a, b = np.abs(dx * ca + dy * sa), dy * ca - dx * sa
-        w = NARROW + 0.05 * a
+        w = NARROW + 0.035 * a
         out += (np.exp(-(b / w) ** 2) / (w * 1.77) * fade(a) * 5.0) @ col[k:k + 64]
     return SCATTER * HEADROOM * out
 
@@ -586,13 +729,13 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         f = eye[2] / (eye[2] - z)
         s = np.stack([eye[0] + (q[:, 0] - eye[0]) * f, eye[1] + (q[:, 2] - eye[1]) * f], 1)
         out = np.maximum(0, np.maximum(np.abs(s[:, 0]) - w / 2, np.abs(s[:, 1]) - h / 2)) / dist  # far outside the pane: weak
-        weight = S[:, 3:].sum(1) / (1 + (out / SPREAD) ** 2) ** 1.5
+        weight = S[:, 3:6].sum(1) / (1 + (out / SPREAD) ** 2) ** 1.5
         top = np.argsort(-weight)[:SOURCES]
         S, s = S[top], s[top]
         # one look per half cubic metre of sign: a ray through the whole street costs milliseconds
         _, first, cell = np.unique(np.floor(S[:, :3] * (1, 1, 1 / 1.5) / 0.8).astype(int), axis=0, return_index=True, return_inverse=True)
         cell = cell.ravel()
-        share = np.bincount(cell, S[:, 3:].sum(1))
+        share = np.bincount(cell, S[:, 3:6].sum(1))
         ask = np.argsort(-share)[:RAYCASTS]
         start = np.clip(s[first[ask]], (-w / 2, -h / 2), (w / 2, h / 2))
         side = -math.copysign(0.12, eye[2])
@@ -602,14 +745,15 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         seen[ask] = lights.clear(dg, a, S[first[ask], :3])
         ok = seen[cell]
         if ok.any():
-            used = s, c = s[ok], S[ok, 3:]
+            s, c = s[ok], S[ok, 3:6]
+            used = s, c * S[ok, 6:]
             col = glare(P, fan_at(lean, P[:, 0], P[:, 1]), dist, s, c)
             near = ((P[:, None, 0] - s[None, :, 0]) ** 2 + (P[:, None, 1] - s[None, :, 1]) ** 2) / (0.35 * dist) ** 2
             air = air + 3.0 * HEADROOM * (1 / (1 + near)) @ c
     i = np.arange(nx * ny).reshape(ny, nx)
     quads = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     fill(ob, np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1), quads, P,
-         {"film": film, "wet": np.full(len(P), wet), "Col": col, "Veil": veil_at(h, P[:, 0], P[:, 1])[:, None] * wet * VEIL * air},
+         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": veil_at(h, P[:, 0], P[:, 1])[:, None] * wet * VEIL * air},
          np.stack([P[:, 0] / w + 0.5, psi_at(lean, P[:, 0], P[:, 1]) / pane["period"]], 1))
     return used
 
@@ -634,7 +778,7 @@ def setup(scene, cfg):
             for ray in ("diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
                 setattr(ob, "visible_" + ray, False)
             obs.append(ob)
-        g["beads"] = np.array(g["beads"], float).reshape(-1, BEAD)
+        g["drops"]["seg"] = np.array(g["drops"]["seg"], float).reshape(-1, SEG)
         g["bands"] = np.array(g["bands"], float).reshape(-1, BAND)
         panes.append((g, *obs))
     if not panes:
@@ -644,6 +788,8 @@ def setup(scene, cfg):
 
     @persistent
     def after(sc, dg=None):  # after the frame change: camera and pane are where they belong
+        if sc.camera is None:  # a cloth simulation in a scene of its own
+            return
         dg = dg or bpy.context.evaluated_depsgraph_get()
         f = sc.frame_current
         wet = rain.weather(cfg, f)[1]
@@ -652,13 +798,26 @@ def setup(scene, cfg):
         if now == drawn[0]:  # a render sets the same frame again
             return
         drawn[0] = now
+        fr = cam.data.view_frame(scene=sc)
+        focal = sc.render.resolution_x * sc.render.resolution_percentage / 100 * -fr[0].z / (max(c.x for c in fr) - min(c.x for c in fr))
+        nearest = FAR
         for g, beads, film, rays in panes:
             mw = beads.evaluated_get(dg).matrix_world.copy()
             e = mw.inverted() @ cam.matrix_world.translation
             eye = (e.x, e.z, -e.y)
             side = math.copysign(1.0, eye[2])
             seen = draw_film(film, mw, g, sc, dg, cam, eye, wet, lights, sky)
-            draw_beads(beads, beads_at(g["beads"], f / cfg["fps"], g["lean"], wet), g["lean"], side, abs(eye[2]), seen)
+            if len(film.data.vertices) and math.hypot(max(0, abs(eye[0]) - g["w"] / 2), max(0, abs(eye[1]) - g["h"] / 2), eye[2]) < FAR:
+                drops = drops_at(g["drops"], f / cfg["fps"])
+                drops[:, 2] *= wet
+                draw_beads(beads, drops, g, side, abs(eye[2]), focal, seen)
+                if abs(eye[2]) < nearest:
+                    nearest, away = abs(eye[2]), (mw.to_3x3() @ Vector((0.0, -math.copysign(1.0, e.y), 0.0))).normalized()
+                    for node, v in (("at", mw.translation), ("out", away)):
+                        for i in range(3):
+                            bpy.data.node_groups["wetGlass.real"].nodes[node].inputs[i].default_value = v[i]
+            else:
+                beads.data.clear_geometry()
             n = len(seen[0])
             if n:
                 draw_rays(rays, mw, g, dg, eye, wet, lights, lamps)
