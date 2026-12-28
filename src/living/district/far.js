@@ -17,7 +17,7 @@
 // haze, and every slab fades into the sky colour toward its top, so the skyline melts into
 // the sky instead of ending on a hard edge. Windows are rows on the facade, mostly dim.
 
-import { WALKING } from './walking.js';
+import { SHADED } from './walking.js';
 import { buildFarWalk } from './far-walk.js';
 
 // mulberry32: local so geometry is seed-stable without a sim (same as harbour.js).
@@ -79,7 +79,7 @@ function makeBatcher(THREE) {
 const SUNK = 6; // tower bases sit this far below y=0, so no sky sliver shows under a silhouette
 
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
-  if (WALKING) return { group: buildFarWalk(THREE, { seed }), walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) } }; // on foot: all the way round
+  if (SHADED) return { group: buildFarWalk(THREE, { seed }), walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) } }; // on foot: all the way round
   const group = new THREE.Group(); group.name = 'district.far';
   const B = makeBatcher(THREE);
   const rng = rng32(seed);        // layout only

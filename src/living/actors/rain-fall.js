@@ -1,8 +1,8 @@
 // Falling rain and what it does to light. A drop has no light of its own: it bends the lamps, signs and sky around it
-// towards the eye, for the 1/30 s of a film frame. So a streak is a soft smear whose brightness is
-// (light at the drop) x (share of the pixel it covers): bright against a lamp, faint in the dark, wide and see-through
-// near the lens (out of focus), and gone into the general mist a few metres on. It covers what is behind it with the light
-// around it, so against an open sky as bright as itself it does not show.
+// towards the eye, while the shutter is open. So a streak is a soft smear whose brightness is
+// (light at the drop) x (share of the pixel it covers): a hair-thin grey tick, clearest against the dark and by a lamp,
+// blurred away near the lens, and gone into the general mist a few metres on. Water is clear: it hides
+// little of what is behind it, so against a bright sky it neither shines nor scratches.
 // Rain does not fall evenly: thick and thin places drift along with the wind (gustAt). Too far off to see single drops,
 // the thick places stand in the street as faint upright curtains, and under a street lamp the lit air is a soft cone.
 // The drops fill a box that wraps round the camera but stand still in the world: walk and they pass you.
@@ -11,12 +11,16 @@
 import { WALKING, SHRINK, glowBlend } from '../district/walking.js';
 
 export const FALL = {
-  box: [24, 14, 24], drops: 18000,           // m; drops in the box in full rain (the finer ones are the mist)
+  box: [16, 13, 16], drops: 18000,           // m; drops in the box in full rain (the finer ones are the mist)
   lampBox: [6, 5.4, 6], lampDrops: 420, lampCount: 6, // rain lit up under the nearest lamps, seen from further off
-  shutter: 1 / 30, aperture: 0.010, focus: 11, // s; m: lens opening, distance in focus
-  minPx: 0.9, near: 0.5, fade: [6.5, 11.8],  // px; m: closer drops are off the lens; m: drops merge into the mist
-  gain: 50, sky: 0.75, back: 0.15, forward: 1.8, // light a drop sends on: from the sky; from a lamp behind the eye .. behind the drop
-  thin: 0.7, faint: 0.6, bright: 2.8,       // share of the drops left in the thin places; most drops are faint, a few flash
+  shutter: 1 / 48, aperture: 0.004, focus: 11, // s; m: lens opening, distance in focus
+  minPx: 0.7, near: [0.6, 1.8], fade: [3.5, 7.9], // px; m: close drops are too far out of focus to see; m: drops merge into the mist
+  dash: [0.03, 0.055],                     // rad: a drop that runs further across the view while the shutter is open leaves no trace
+  lee: 0.3, most: 0.2, hides: 0.3, glare: 0.7,          // share of the wind that gets down between the houses; strength and light of the clearest streak; water is clear: how much of what is behind a streak it takes away
+  lens: 0.364, ahead: 8,                    // tan of half the angle of the lens these distances are for (40 degrees); a longer lens sees as many drops as much further off, so the box (m) moves ahead
+  gain: 20, sky: [0.45, 3], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
+                                             // from a lamp behind the eye .. behind the drop
+  thin: 0.7, faint: 0.6, bright: 2,       // share of the drops left in the thin places; most drops are faint, a few flash
   halo: 0.013, haloNeon: [0.6, 4], haloRoom: 0.25, haloLamp: 0.17, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
   cone: 0.0014, coneW: 2.4, coneCount: 10,   // lit rain under a street lamp; m: half its width on the ground
   sheets: 320, sheetBox: 120, sheetFade: [13, 24, 48, 60], sheetW: [0.25, 1.5], sheetH: [2.5, 4.5], sheet: 0.16, // curtains; m: half sizes
@@ -43,7 +47,7 @@ export const gustAt = (x, z, t) => 0.5 + 0.5 * Math.sin(0.37 * x + 1.7 * Math.si
 const wrap = (x, c, L) => c + ((((x - c) / L + 0.5) % 1) + 1) % 1 * L - L / 2;
 // Where drop i is at time t, in the box round c.
 export function dropAt(u, t, drift, c, box = FALL.box) {
-  return [wrap(u[0] * box[0] + drift[0], c[0], box[0]), wrap(u[1] * box[1] - dropSpeed(dropSize(u[3])) * t, c[1], box[1]), wrap(u[2] * box[2] + drift[1], c[2], box[2])];
+  return [wrap(u[0] * box[0] + drift[0] * FALL.lee, c[0], box[0]), wrap(u[1] * box[1] - dropSpeed(dropSize(u[3])) * t, c[1], box[1]), wrap(u[2] * box[2] + drift[1] * FALL.lee, c[2], box[2])];
 }
 
 // The lights as rods, with the light each sends into the air round it: [ax, ay, az, bx, by, bz, r, g, b]
@@ -75,7 +79,7 @@ float gust( vec2 q, float t ) { return 0.5 + 0.5 * sin( 0.37 * q.x + 1.7 * sin( 
 const LIGHT = `
 uniform vec4 uP[${LAMPS}]; uniform vec3 uE[${LAMPS}]; uniform vec3 uSky;
 vec3 dropLight( vec3 p, vec3 toEye, float soft ) {
-	vec3 c = uSky * ${FALL.sky.toFixed(3)};
+	vec3 c = uSky * mix( ${FALL.sky[0].toFixed(2)}, ${FALL.sky[1].toFixed(2)}, max( toEye.y, 0.0 ) );
 	for ( int i = 0; i < ${LAMPS}; i ++ ) {
 		vec3 d = p - uP[ i ].xyz; float r2 = dot( d, d );
 		float f = max( 0.0, 0.5 + 0.5 * dot( d, toEye ) / sqrt( r2 + 1e-4 ) ); f *= f; f *= f * f;
@@ -85,33 +89,37 @@ vec3 dropLight( vec3 p, vec3 toEye, float soft ) {
 }`;
 const DROP_VS = `
 attribute vec4 aDrop; attribute vec4 aHome; // aHome: centre of a lamp's box and 1, or 0 for the box round the camera
-uniform float uT, uRain, uPx, uShutter; uniform vec2 uDrift, uWind; uniform sampler2D uCover; uniform vec4 uMap; uniform vec2 uCells;
+uniform float uT, uRain, uPx, uShutter, uLens, uZoom; uniform vec3 uBox; uniform vec2 uDrift, uWind; uniform sampler2D uCover; uniform vec4 uMap; uniform vec2 uCells;
 uniform vec4 uCar[ 10 ]; uniform vec3 uCarSize[ 10 ];
 varying vec2 vUv; varying vec4 vCol;
 ${GUST}${LIGHT}
 void main() {
 	gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); vUv = position.xy; vCol = vec4( 0.0 );
 	vec3 box = aHome.w > 0.5 ? vec3( ${FALL.lampBox.map((v) => v.toFixed(2))} ) : vec3( ${FALL.box.map((v) => v.toFixed(2))} );
-	vec3 c = aHome.w > 0.5 ? aHome.xyz : cameraPosition;
+	vec3 c = aHome.w > 0.5 ? aHome.xyz : uBox;
 	float D = 0.0015 + 0.0025 * aDrop.w * aDrop.w, v = 9.65 - 10.3 * exp( - 600.0 * D );
-	vec3 p = c + ( fract( ( aDrop.xyz * box + vec3( uDrift.x, - v * uT, uDrift.y ) - c ) / box + 0.5 ) - 0.5 ) * box;
+	vec3 p = c + ( fract( ( aDrop.xyz * box + vec3( uDrift.x * ${FALL.lee.toFixed(2)}, - v * uT, uDrift.y * ${FALL.lee.toFixed(2)} ) - c ) / box + 0.5 ) - 0.5 ) * box;
 	float g = gust( p.xz - uDrift, uT ); vec3 h = fract( aDrop.w * vec3( 431.7, 773.1, 1291.3 ) );
 	if ( fract( aDrop.w * 97.31 ) > uRain * mix( ${FALL.thin.toFixed(2)}, 1.0, g ) ) return;
 	vec3 eye = cameraPosition - p; float d = length( eye );
-	if ( d < ${FALL.near.toFixed(2)} || p.y < 0.05 ) return;
+	if ( d < ${FALL.near[0].toFixed(2)} * uLens || p.y < 0.05 ) return;
+	vec4 at = projectionMatrix * viewMatrix * vec4( p, 1.0 );
+	if ( at.w < 0.0 || abs( at.x ) > at.w + 1.0 || abs( at.y ) > at.w + 1.0 ) return; // out of the picture: no need to light it
 	vec2 m = ( p.xz - uMap.xy ) / uMap.z;
 	if ( m.x > 0.0 && m.y > 0.0 && m.x < uCells.x && m.y < uCells.y && texture2D( uCover, m / uCells ).r * uMap.w > p.y ) return;
 	for ( int i = 0; i < 10; i ++ ) { // cars and trams carry their roof with them
 		vec2 q = p.xz - uCar[ i ].xy;
 		if ( p.y < uCarSize[ i ].z && abs( dot( q, uCar[ i ].zw ) ) < uCarSize[ i ].x && abs( q.x * uCar[ i ].w - q.y * uCar[ i ].z ) < uCarSize[ i ].y ) return;
 	}
-	vec3 e = eye / d, run = vec3( uWind.x, - v, uWind.y ) * uShutter * ( 0.6 + 0.7 * h.y );
-	vec3 side = cross( run, e ); side /= max( length( side ), 1e-5 );
-	float w = D + ${FALL.aperture.toFixed(4)} * abs( 1.0 - d / ${FALL.focus.toFixed(1)} ); w = max( w, ${FALL.minPx.toFixed(2)} * uPx * d ) * ( 1.0 + 0.7 * h.z );
-	float k = ${FALL.gain.toFixed(2)} * D / w * D / length( run ) * ( ${FALL.faint.toFixed(2)} + ${FALL.bright.toFixed(2)} * h.x * h.x * h.x * h.x );
-	k *= aHome.w > 0.5 ? smoothstep( ${FALL.fade[0]}, ${FALL.fade[1]}, d ) : 1.0 - smoothstep( ${FALL.fade[0]}, ${FALL.fade[1]}, d );
-	k *= smoothstep( ${FALL.near.toFixed(2)}, ${(FALL.near * 3).toFixed(2)}, d );
-	vCol = vec4( dropLight( p, e, 0.3 ), min( k, 1.0 ) );
+	vec3 e = eye / d, run = vec3( uWind.x * ${FALL.lee.toFixed(2)}, - v, uWind.y * ${FALL.lee.toFixed(2)} ) * uShutter * ( 0.6 + 0.7 * h.y );
+	vec3 side = cross( run, e ); float l = max( length( side ), 1e-5 ); side /= l;
+	float w = D + ${FALL.aperture.toFixed(4)} * abs( 1.0 - d / ${FALL.focus.toFixed(1)} ); w = max( w, ${FALL.minPx.toFixed(2)} * uPx * d ) * ( 1.0 + 0.4 * h.z );
+	float k = ${FALL.gain.toFixed(2)} * D / w * D / max( l, 2.0 * w ) * ( ${FALL.faint.toFixed(2)} + ${FALL.bright.toFixed(2)} * h.x * h.x * h.x * h.x );
+	float edge = smoothstep( ${FALL.fade[0]}, ${FALL.fade[1]}, d / uLens ), hole = max( 0.0, ${FALL.ahead.toFixed(1)} * ( uLens - 2.0 ) + 1.0 ); // hole: the box starts there
+	k *= aHome.w > 0.5 ? edge : ( 1.0 - edge ) * smoothstep( hole, hole + 1.0, d + step( hole, 0.0 ) );
+	k *= smoothstep( ${FALL.near[0].toFixed(2)}, ${FALL.near[1].toFixed(2)}, d / uLens ) * ( 1.0 - smoothstep( ${FALL.dash[0].toFixed(3)}, ${FALL.dash[1].toFixed(3)}, l / d * uZoom ) );
+	vec3 lit = dropLight( p, e, 1.0 ); lit *= min( 1.0, ${FALL.glare.toFixed(2)} / max( lit.r, max( lit.g, lit.b ) ) );
+	vCol = vec4( lit, min( k, ${FALL.most.toFixed(2)} ) );
 	// a drop falling straight at the eye is still as long as it is wide
 	vec3 along = run * 0.5 + normalize( cross( e, side ) ) * w * 0.5 * sign( dot( cross( e, side ), run ) + 1e-6 );
 	p += side * position.x * w + along * position.y;
@@ -120,10 +128,11 @@ void main() {
 const DROP_FS = `
 varying vec2 vUv; varying vec4 vCol;
 void main() {
-	float a = max( 0.0, 1.0 - vUv.x * vUv.x ), b = max( 0.0, 1.0 - vUv.y * vUv.y ); // soft sides, softer ends
-	gl_FragColor = vec4( vCol.rgb, vCol.a * a * a * b );
+	float a = max( 0.0, 1.0 - vUv.x * vUv.x ), b = max( 0.0, 1.0 - vUv.y * vUv.y ); // soft sides and ends
+	gl_FragColor = vec4( vCol.rgb, vCol.a * a * a * b * b );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
+	gl_FragColor = vec4( gl_FragColor.rgb * gl_FragColor.a, gl_FragColor.a * ${FALL.hides.toFixed(2)} );
 }`;
 // (a halo that grows with distance suits the film's long views; a walker looks along rows of lamps, where it would swallow the street)
 const HALO_R = WALKING ? [1.5, 0.018] : FALL.haloR;
@@ -189,7 +198,8 @@ void main() {
 }`;
 
 // lamps: [{p, n: facing, e}], everything that shines on the street (rain-splash.js list); near: its uniforms, the ones that matter here
-export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
+export function createFall(THREE, { seed, gusts, cover, lamps: all, near }) {
+  const lamps = all.filter((l) => !l.r); // no halo or cone for the overhead signs: their boxes glow themselves
   const group = new THREE.Group(); group.name = 'rain.fall';
   const quad = () => {
     const g = new THREE.InstancedBufferGeometry();
@@ -208,12 +218,13 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
   for (let i = 0; i < h8.length; i++) h8[i] = Math.min(255, Math.round(cover.h[i] / step));
   const tex = new THREE.DataTexture(h8, cover.nx, cover.nz, THREE.RedFormat); tex.needsUpdate = true; tex.unpackAlignment = 1;
   const vecs = (k, V) => ({ value: Array.from({ length: k }, () => new V()) });
-  const U = { ...near, uT: { value: 0 }, uRain: { value: 0 }, uPx: { value: 0.0015 }, uShutter: { value: FALL.shutter }, uDrift: { value: new THREE.Vector2() }, uWind: { value: new THREE.Vector2() },
+  const U = { ...near, uT: { value: 0 }, uRain: { value: 0 }, uPx: { value: 0.0015 }, uShutter: { value: FALL.shutter }, uLens: { value: 1 }, uZoom: { value: 1 }, uBox: { value: new THREE.Vector3() }, uDrift: { value: new THREE.Vector2() }, uWind: { value: new THREE.Vector2() },
     uCover: { value: tex }, uMap: { value: new THREE.Vector4(cover.x0, cover.z0, cover.cell, 255 * step) }, uCells: { value: new THREE.Vector2(cover.nx, cover.nz) }, uCar: vecs(10, THREE.Vector4), uCarSize: vecs(10, THREE.Vector3) };
   const dg = quad();
   dg.setAttribute('aDrop', new THREE.InstancedBufferAttribute(seeds, 4));
   const homes = new THREE.InstancedBufferAttribute(home, 4); dg.setAttribute('aHome', homes);
-  const drops = add('rain', dg, DROP_VS, DROP_FS, U, THREE.NormalBlending);
+  const drops = add('rain', dg, DROP_VS, DROP_FS, U, THREE.CustomBlending);
+  Object.assign(drops.material, { blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   const inst = (g, count, ...names) => names.map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3); g.setAttribute(k, a); return a; });
   const hg = quad(), [iA, iB, iE] = inst(hg, FALL.haloCount, 'iA', 'iB', 'iE');
   const cg = quad(), [cP, cE] = inst(cg, FALL.coneCount, 'iPos', 'iE');
@@ -222,12 +233,17 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
   const sheets = add('rain.sheet', sg, SHEET_VS, SHEET_FS, U, THREE.AdditiveBlending);
   const halos = add('rain.halo', hg, HALO_VS, HALO_FS, { uRain: U.uRain }, THREE.AdditiveBlending);
   Object.assign(halos.material, glowBlend(THREE));
+  const turn = new THREE.Quaternion(), at = new THREE.Vector3();
   let seen = '';
   const posts = lamps.filter((l) => l.p[1] > 4 && l.n && l.n[1] < -0.9 && l.e[0] + l.e[1] + l.e[2] > 8);
   const rods = glowRods(WALKING ? lamps.filter((l) => !l.bare) : lamps).map((r) => ({ r, p: [0, 1, 2].map((k) => (r[k] + r[k + 3]) / 2), w: r[6] + r[7] + r[8] }));
   return {
     group, drops, halos, cones, sheets, rods, uniforms: U,
     apply(stateMap, t, cam, [rain, , wx, wz], c) {
+      const lens = cam ? Math.max(1, FALL.lens / (Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / cam.zoom)) : 1;
+      U.uBox.value.set(0, 0, -1); if (cam) U.uBox.value.applyQuaternion(cam.getWorldQuaternion(turn));
+      const reach = Math.max(1, Math.min(lens, (c[1] - 2) / Math.max(-U.uBox.value.y, 0.01) / FALL.ahead)); // the box stays above the ground looked down on
+      U.uLens.value = reach; U.uZoom.value = lens; U.uBox.value.multiplyScalar(FALL.ahead * (reach - 1)).add(at.set(...c));
       U.uT.value = t; U.uRain.value = rain; U.uDrift.value.set(...windDrift(gusts, t)); U.uWind.value.set(wx, wz);
       if (cam) U.uPx.value = 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / cam.zoom / 640;
       let k = 0;
@@ -238,10 +254,10 @@ export function createFall(THREE, { seed, gusts, cover, lamps, near }) {
       }
       for (; k < 10; k++) U.uCarSize.value[k].set(0, 0, 0);
       // which lights are near changes slowly: look again only when the eye enters another cubic metre
-      const at = c.map(Math.round), key = at.join();
+      const here = c.map(Math.round), key = here.join();
       if (key === seen) return;
       seen = key;
-      const far = ({ p }) => (p[0] - at[0]) ** 2 + (p[1] - at[1]) ** 2 + (p[2] - at[2]) ** 2;
+      const far = ({ p }) => (p[0] - here[0]) ** 2 + (p[1] - here[1]) ** 2 + (p[2] - here[2]) ** 2;
       const by = posts.map((l) => [far(l), l]).sort((a, b) => a[0] - b[0]);
       const lit = by.slice(0, FALL.coneCount); lit.forEach(([, l], j) => { cP.setXYZ(j, ...l.p); cE.setXYZ(j, ...l.e); });
       cg.instanceCount = lit.length; cP.needsUpdate = cE.needsUpdate = true; by.length = Math.min(by.length, FALL.lampCount);

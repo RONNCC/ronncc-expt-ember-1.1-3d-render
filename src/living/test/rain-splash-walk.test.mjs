@@ -21,7 +21,7 @@ test('the quick way draws the same splashes near the visitor, and as much light 
   for (const [c, t] of [[view(24, 1.65, 23, 13, 1.2, 34), 12], [view(14, 1.65, 26, 20, 1.2, 31), 77.3], [view(10, 1.65, 34, 30, 0.2, 30), 903.21]]) {
     build(c, t, 0.8, null);
     const a = quads(A, c, 11), b = quads(B, c, 11);
-    assert.ok(a.length > 700 && Math.abs(a.length - b.length) <= 6, `${a.length} and ${b.length} quads`); // an edge case of rounding here and there
+    assert.ok(a.length > 250 && Math.abs(a.length - b.length) <= 6, `${a.length} and ${b.length} quads`); // few drops show; an edge case of rounding here and there
     let far = 0; const near = new Map(b.map((q) => [q.slice(0, 3).map((v) => Math.round(v * 200)).join(), q]));
     for (const q of a) { const o = near.get(q.slice(0, 3).map((v) => Math.round(v * 200)).join()); if (!o || Math.abs(o[5] - q[5]) > 0.02 * Math.abs(q[5]) + 1e-4) far++; }
     assert.ok(far < 0.06 * a.length, `${far} of ${a.length} differ`);
