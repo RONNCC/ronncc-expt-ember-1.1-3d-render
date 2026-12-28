@@ -32,8 +32,11 @@ def main(src, out):
             os.symlink(os.path.abspath(os.path.join(src, found[f])), os.path.join(d, f'{f:04d}.png'))
         wav, film, both = (os.path.join(d, n) for n in ('sound.wav', 'film.mp4', 'both.mp4'))
         subprocess.run([sys.executable, os.path.join(ROOT, 'rebuild', 'sound.py'), wav], check=True)
-        x264 = ('-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-r', str(FPS))
-        ffmpeg('-framerate', str(FPS), '-i', os.path.join(d, '%04d.png'), '-i', wav, *x264, '-c:a', 'aac', '-shortest', film)
+        # The pictures are RGB and the original is BT.709: without the matrix ffmpeg writes BT.601, and reds turn orange.
+        bt709 = ('-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709')
+        x264 = ('-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-r', str(FPS), *bt709)
+        ffmpeg('-framerate', str(FPS), '-i', os.path.join(d, '%04d.png'), '-i', wav, '-vf', 'scale=out_color_matrix=bt709:out_range=tv',
+               *x264, '-c:a', 'aac', '-shortest', film)
         ffmpeg('-i', REF, '-i', film, '-filter_complex',
                f'[0:v]trim=end_frame={FRAMES},setpts=PTS-STARTPTS,scale=960:480,setsar=1[a];[1:v]scale=960:480:flags=lanczos,setsar=1[b];[a][b]vstack[v]',
                '-map', '[v]', '-map', '1:a', '-frames:v', str(FRAMES), *x264, '-c:a', 'copy', both)

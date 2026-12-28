@@ -138,10 +138,17 @@ Open `http://localhost:8931/living.html?free=1&tape=./out/opening20` (WASD or ar
 
 ## Full film (after real gains)
 
-The loop renders single frames. For the film, run the Blender command in `tools/climb.sh` with a frame
-range instead of one frame (`0-187`, `188-404`, `405-584`, `585-599`), join the four mp4s, and add sound
-from `rebuild/sound.py` (`sound.write(path)`; ffmpeg `-c:v copy -c:a aac -shortest`). This exact range
-command has not been run yet. Label the result (see Labels) before you put it on a release.
+`.github/workflows/film.yml` renders frames 0-599 through the four opening cameras in 10 parts, joins them and
+adds the sound of `rebuild/sound.py`. Start it by hand, or push the commit to a `film/**` branch:
+
+```sh
+git push origin HEAD:refs/heads/film/<topic>
+tools/ci/fetch-film.sh film/<topic>         # exit 3 = still going
+```
+
+It writes `opening20_generated.mp4` and `opening20_original-top_generated-bottom.mp4`, both labelled. Size and
+samples are in `tools/ci/film.env`. One film runs at a time, on at most 8 jobs, so the helpers' renders keep room.
+Watch it move: flicker, popping and jumps at the cuts do not show in the check frames.
 
 The last full draft (before per-shot exposure, brightened in the video) is on the pre-release
 [`opening20-2026-12-27`](https://github.com/RONNCC/ronncc-expt-ember-1.1-3d-render/releases/tag/opening20-2026-12-27).
