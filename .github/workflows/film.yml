@@ -87,8 +87,5 @@ jobs:
           name: film
           path: out/film/videos/
           retention-days: 14
-      - name: Videos for tools/ci/fetch-film.sh
-        # Artifacts live on a host that some helpers cannot reach, so the videos also go into the log.
-        run: |
-          cd out/film/videos; ls -l
-          for f in *.mp4; do echo "FILE-BEGIN $f"; base64 -w 4000 "$f"; echo "FILE-END"; done
+      - name: Files for tools/ci/fetch.sh
+        run: tools/ci/to-log.sh out/film/videos/*.mp4
