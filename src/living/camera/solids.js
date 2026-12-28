@@ -6,6 +6,8 @@
 //
 // Left out: transparent and additive materials, sprites, points, lines, skinned meshes, invisible objects, water and
 // weather by name, and any object (or child of one) with userData.passThrough or userData.moving.
+// userData.shells = [[x0, x1, z0, z1], ...] on any object: plain full-height boxes in world space that stand for its detail
+// (the shop fronts of district/facades.js).
 // A see-through thing that should still block (a glass pane) sets userData.solid = true on the mesh.
 import { groundAt } from './walk.js';
 
@@ -182,6 +184,12 @@ export function buildSolids(group, ground, bounds = { x0: -41, x1: 81, z0: -111,
           ? o.geometry.groups.filter((g) => !skip[g.materialIndex ?? 0]).map((g) => [g.start, g.count]) : null;
         if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) drawMesh(o.geometry, mul(o.matrixWorld.elements, o.instanceMatrix.array.subarray(i * 16, i * 16 + 16), im), ranges);
         else drawMesh(o.geometry, o.matrixWorld.elements, ranges);
+      }
+    }
+    if (o.userData?.shells) {
+      if (names) { meshes.push({ name: `${o.name}.shell`, material: null, parent: null }); meshId = meshes.length - 1; }
+      for (const [ax, bx, az, bz] of o.userData.shells) for (const [px, pz, qx, qz] of [[ax, az, bx, az], [bx, az, bx, bz], [bx, bz, ax, bz], [ax, bz, ax, az]]) {
+        triangle(px, yLo, pz, qx, yLo, qz, qx, yHi, qz); triangle(px, yLo, pz, qx, yHi, qz, px, yHi, pz);
       }
     }
     for (const c of o.children) visit(c);

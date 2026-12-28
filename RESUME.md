@@ -33,6 +33,10 @@ No Docker, or no browser? `tools/local/climb.sh` does the same export, render an
 minute (`tools/local/setup.sh` installs Blender 4.3 as a Python module). Scores are within 0.015 per shot of the
 loop above and nothing is logged, so use it to iterate and compare only with its own baseline.
 
+To judge how real things look, use large clean pictures, not the scoring stills (too small and noisy to show it):
+`tools/local/look.sh out/look taxi crowd person shops facade traffic pavement` (cameras: `tools/ci/views/look_*.json`).
+Never score those. Film materials live in `sandbox/living/look_*.py`, one file per part (see `look.py`).
+
 Each turn:
 
 1. Look at the sheet. Pick the biggest visible difference.

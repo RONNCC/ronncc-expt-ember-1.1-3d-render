@@ -94,7 +94,7 @@ vec3 mirrored(vec3 w, vec3 v, vec2 s, vec2 extra) {
   return min(c, vec3(4.0));
 }`;
 
-const RAISE = { asphalt: 0, zebra: WET.paint, sidewalk: 0.05, plaza: 0.05 };
+const RAISE = { asphalt: 0, zebra: WET.paint, sidewalk: 0.05, plaza: 0.05, 'asphalt.patch': 0, gutter: 0, paint: WET.paint, paintYellow: WET.paint };
 export function createWetGround(THREE, emitters) {
   const list = mirrorDiscs(emitters), N = WET.discs;
   const tex = (data, size, format) => { const t = new THREE.DataTexture(data, size, size, format); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
@@ -114,6 +114,7 @@ export function createWetGround(THREE, emitters) {
     m.onBeforeCompile = (sh, r) => {
       before?.call(m, sh, r);
       Object.assign(sh.uniforms, uniforms);
+      const own = sh.fragmentShader.includes('float gWater'); // district/ground.js has puddles of its own: only their mirror image is missing
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWetPos;').replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 wp = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
@@ -122,7 +123,7 @@ export function createWetGround(THREE, emitters) {
         vWetPos = (modelMatrix * wp).xyz; }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWetPos;${WET_GLSL}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          float water = standing(vWetPos.xz, ${raise}); roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.2, water);`)
+          float water = ${own ? 'gWater * uWetness' : `standing(vWetPos.xz, ${raise}); roughnessFactor = mix(mix(roughnessFactor, 0.85, uWetness), 0.2, water)`};`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           if (water > 0.01 && cameraPosition.y > vWetPos.y) totalEmissiveRadiance += 1.7 * water * mirrored(vWetPos, normalize(cameraPosition - vWetPos), rippleAt(vWetPos.xz), vec2(0.0)); // 1.7 as in rain-splash.js`);
     };

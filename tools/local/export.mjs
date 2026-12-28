@@ -42,7 +42,10 @@ const t = Date.now();
 await import(pathToFileURL(path.join(ROOT, 'player.js')).href);
 await import(pathToFileURL(path.join(ROOT, 'export-gltf-page.js')).href);
 for (const k of ['warn', 'error']) { const f = console[k]; console[k] = (...a) => (/GLTFExporter|Interleaved/.test(String(a[0])) ? 0 : f(...a)); }
-const r = await window.__exportLiving({ name: shot });
+// EMBER_FRAMES=288-292 bakes only those film frames: much smaller and faster when one frame is wanted. The rain snapshot is
+// then the middle of that range, not of the whole shot, so its drops differ from a full bake.
+const w = (process.env.EMBER_FRAMES ?? '').match(/^(\d+)-(\d+)$/), fps = window.__shot?.fps ?? 30;
+const r = await window.__exportLiving({ name: shot, ...(w ? { t0: +w[1] / fps, t1: (+w[2] + 1) / fps } : {}) });
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, `${shot}.glb`), window.__glb);
 const { converted, extras, ...o } = r;

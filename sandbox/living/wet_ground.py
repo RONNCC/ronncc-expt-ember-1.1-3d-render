@@ -15,7 +15,7 @@ WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0
        "level": 0.505, "edge": 0.018, "paint": 0.02, "rippleTile": 1.3, "ripplePx": 256, "waves": 28, "slope": 0.07, "fine": 0.010,
        "drift": (0.11, 0.17), "discs": 8}
 C2, S2, K2 = 0.8, 0.6, 1.37
-RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05}
+RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
 CLOTH = 5.0  # W-ish radiance of light coming down through the wet cloth of a coloured umbrella under the crossing's lamps
 
 
@@ -223,7 +223,7 @@ def setup(cfg, rings):
     discs = np.array(((cfg.get("rain") or {}).get("wet") or {}).get("discs") or []).reshape(-1, 10)
     done = 0
     for mat in bpy.data.materials:
-        if base_name(mat) not in RAISE or not mat.use_nodes:
+        if (base_name(mat) not in RAISE and mat.name not in RAISE) or not mat.use_nodes:
             continue
         nt = mat.node_tree
         p = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
@@ -232,16 +232,18 @@ def setup(cfg, rings):
             continue
         geo = nt.nodes.new("ShaderNodeNewGeometry")
         flat = split(nt, geo.outputs["Normal"])[2]
-        water = S(nt, water_mask(nt, mat)) * flat.op("GREATER_THAN", flat, 0.9) * (1.0 - S(nt, geo.outputs["Backfacing"]))
+        own = nt.nodes.get("wet.water")  # the surface has its own puddles (look_surfaces.py): only their mirror image is missing
+        water = S(nt, own.outputs[0] if own else water_mask(nt, mat)) * flat.op("GREATER_THAN", flat, 0.9) * (1.0 - S(nt, geo.outputs["Backfacing"]))
         m = group_node(nt, "wet.mirror", _mirror(rings))
-        dry = p.inputs["Normal"].links[0].from_socket if p.inputs["Normal"].links else geo.outputs["Normal"]
-        mix = nt.nodes.new("ShaderNodeMix")
-        mix.data_type = "VECTOR"
-        nt.links.new(water.sock, mix.inputs["Factor"])
-        nt.links.new(dry, mix.inputs[4])
-        nt.links.new(m.outputs["Normal"], mix.inputs[5])
-        nt.links.new(mix.outputs[1], p.inputs["Normal"])
-        nt.links.new((0.85 - 0.65 * water).sock, p.inputs["Roughness"])
+        if not own:
+            dry = p.inputs["Normal"].links[0].from_socket if p.inputs["Normal"].links else geo.outputs["Normal"]
+            mix = nt.nodes.new("ShaderNodeMix")
+            mix.data_type = "VECTOR"
+            nt.links.new(water.sock, mix.inputs["Factor"])
+            nt.links.new(dry, mix.inputs[4])
+            nt.links.new(m.outputs["Normal"], mix.inputs[5])
+            nt.links.new(mix.outputs[1], p.inputs["Normal"])
+            nt.links.new((0.85 - 0.65 * water).sock, p.inputs["Roughness"])
         em, add = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeAddShader")
         only = nt.nodes.new("ShaderNodeMixShader")  # not an emission strength: where the factor is 0 Cycles skips the branch
         nt.links.new(m.outputs["Light"], em.inputs["Color"])

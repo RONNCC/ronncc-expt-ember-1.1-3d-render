@@ -37,7 +37,7 @@ import mathutils  # noqa: E402
 sys.path.insert(0, HERE)
 import rain  # noqa: E402
 import setup_scene  # noqa: E402
-import wet_ground  # noqa: E402
+import look  # noqa: E402
 
 ROAD_GLOBS = ("*road*", "*asphalt*", "*street*", "*sidewalk*", "*pavement*", "*kerb*", "*curb*", "*zebra*", "*crossing*", "*ground*")
 
@@ -515,59 +515,6 @@ def warm_lamps(cfg, scene):
     return len(cfg.get("warmLamps") or [])
 
 
-def wet_road():
-    """Rain on the carriageway: standing water in patches, ripple bumps, worn and mottled paint."""
-    for mat in bpy.data.materials:
-        base = mat.name.split(".")[0]
-        if base not in ("asphalt", "zebra") or principled(mat) is None:
-            continue
-        nt, p = mat.node_tree, principled(mat)
-        pos = nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
-
-        def noise(scale, detail=4.0, rough=0.6):
-            n = nt.nodes.new("ShaderNodeTexNoise")
-            n.inputs["Scale"].default_value = scale
-            n.inputs["Detail"].default_value = detail
-            n.inputs["Roughness"].default_value = rough
-            nt.links.new(pos, n.inputs["Vector"])
-            return n.outputs["Fac"]
-
-        def remap(sock, a, b, c, d):
-            m = nt.nodes.new("ShaderNodeMapRange")
-            m.clamp = True
-            for k, v in zip((1, 2, 3, 4), (a, b, c, d)):
-                m.inputs[k].default_value = v
-            nt.links.new(sock, m.inputs[0])
-            return m.outputs[0]
-
-        def times(a, b):
-            m = nt.nodes.new("ShaderNodeMix")
-            m.data_type, m.blend_type = "RGBA", "MULTIPLY"
-            m.inputs[0].default_value = 1.0
-            for sock, v in ((m.inputs[6], a), (m.inputs[7], b)):
-                if hasattr(v, "is_output"):
-                    nt.links.new(v, sock)
-                else:
-                    sock.default_value = v
-            return m.outputs[2]
-
-        water = wet_ground.water_mask(nt, mat)  # rain_splash.py puts ripples and what they mirror there, when it rains
-        bc = p.inputs["Base Color"]
-        col = bc.links[0].from_socket if bc.is_linked else tuple(bc.default_value)
-        col = times(col, remap(noise(7.0, 6.0, 0.75), 0.3, 0.7, 0.45, 1.5))  # grain and scuffs
-        col = times(col, remap(water, 0.0, 1.0, 1.0, 0.55))                 # water darkens what it covers
-        for link in list(bc.links):
-            nt.links.remove(link) if link.from_socket != col else None
-        nt.links.new(col, bc)
-        nt.links.new(remap(water, 0.0, 1.0, 0.5, 0.24), p.inputs["Roughness"])
-        p.inputs["Metallic"].default_value = 0.0
-        bump = nt.nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = 0.12
-        bump.inputs["Distance"].default_value = 0.012
-        nt.links.new(noise(16.0, 3.0), bump.inputs["Height"])
-        nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
-
-
 def cull_backfaces():
     """three draws single-sided materials front faces only (EEVEE honours use_backface_culling); Cycles ignores
     the flag, so a camera inside or behind a one-sided mesh (building block, sign) would see its back faces.
@@ -637,9 +584,9 @@ def main():
     scene, cfg = setup_scene.setup(glb)
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
-    wet_road()
     rep["warmLamps"] = warm_lamps(cfg, scene)
     rep["rainParts"] = rain.setup(scene, cfg)
+    rep["look"] = look.apply(cfg, scene)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]
     if bad:

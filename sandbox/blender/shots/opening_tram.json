@@ -1,5 +1,6 @@
 {
   "exposure": 1.25,
+  "streetLights": false,
   "fog": null,
   "atmosphere": {
     "mist": {"density": 0.03, "air": [0.022, 0.044, 0.058], "bank": 0.0, "shafts": 0.55},

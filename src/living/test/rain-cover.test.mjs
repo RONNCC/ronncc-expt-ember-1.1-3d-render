@@ -11,8 +11,9 @@ test('open over the roads, covered under roofs and awnings', () => {
   for (const [x, z] of [[14, 32], [38, 32], [64, 0], [14, 24], [30, 48], [14, 60.6], [0, 62], [6, 26.8], [38, 0], [500, 0]]) assert.equal(coverAt(c, x, z), 0, `open at ${x},${z}`);
   assert.ok(coverAt(c, 0, 5) > 7, 'building');
   assert.ok(coverAt(c, 15, 47) > 4, 'Wing Kee roof');
-  const awning = coverAt(c, -20, 22.2);
-  assert.ok(awning > 2.5 && awning < 4, `awning over the pavement ${awning}`);
+  // the shop fronts are drawn by a seed, so ask for awnings somewhere along the pavement; cornices cover the wall itself
+  const strip = Array.from({ length: 180 }, (_, i) => coverAt(c, -36 + i * 0.5, 22.7));
+  assert.ok(strip.filter((y) => y > 2 && y < 4).length > 20, `awnings over the pavement ${strip.slice(0, 40)}`);
   assert.ok(coverAt(c, 14, 77) > 2, 'market stall canopy');
 });
 
