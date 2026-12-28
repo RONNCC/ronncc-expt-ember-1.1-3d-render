@@ -89,7 +89,7 @@ const SURFACES = {
   }),
 };
 let macroTex = null, wetEnv = null;
-const made = {};
+const made = {}, dressed = new WeakSet();
 function macro(THREE) { // R lie of the ground (low = water), G stains, B wear
   const N = 256, px = new Uint8Array(N * N * 4);
   for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
@@ -228,12 +228,14 @@ export function createGround(THREE, { seed = 1723 } = {}) {
         parent.add(m); tris += n; draws++;
         const s = kind[k];
         if (!s) return;
-        m.onBeforeRender = () => { // first drawn frame: a real renderer is there
-          m.onBeforeRender = () => {};
+        // The textures hang on the material only while it is drawn: made on the first frame of a real renderer, and never
+        // seen by the .glb exporter, which cannot write them and does not need them (the film has its own surfaces).
+        m.onBeforeRender = () => {
           macroTex ??= macro(THREE); wetEnv ??= nightEnv(THREE); made[s] ??= SURFACES[s](THREE);
-          Object.assign(M[k], made[s], { envMap: wetEnv, envMapIntensity: 0.9, needsUpdate: true });
-          M[k].normalScale.set(1, 1);
+          Object.assign(M[k], made[s], { envMap: wetEnv, envMapIntensity: 0.9 });
+          if (!dressed.has(M[k])) { dressed.add(M[k]); M[k].needsUpdate = true; }
         };
+        m.onAfterRender = () => Object.assign(M[k], { map: null, normalMap: null, roughnessMap: null, envMap: null });
       };
       for (const k of Object.keys(M)) if (B[k].p.length) add(k, B[k].build(THREE, M[k], `district.${M[k].name}`), B[k].p.length / 9);
       for (const [name, { mat, mesh, at }] of Object.entries(shared)) {
