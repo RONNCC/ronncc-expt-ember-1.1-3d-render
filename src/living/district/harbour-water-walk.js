@@ -89,9 +89,10 @@ export function walkWater(THREE, { time, shoreZ, shore }) {
         for (int i = 0; i < ${n}; i++) { if (float(i) >= uGlints) break; vec3 L = uLp[i] - vW; float d2 = dot(L, L); vec3 H = normalize(L / sqrt(d2) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; float q = dot(e, e); glit += uLc[i] * (exp(-q / sg) + 0.16 * exp(-q / (sg * 9.0))) / (6.0 + d2 * 0.06); }
         if (p.y > -44.0 && p.x > -21.0 && D < 32.0) { // the string of bulbs along the rail (place-harbourfront.js: every 1.6 m, sagging between poles 8 m apart), caught by the wave faces that lean to the quay: warm crumbs in a broken tail under each
           vec2 gz = V.xz / max(length(V.xz), 0.05); float from = p.x > 34.0 ? 34.0 : -20.0, bx = vW.x - V.x / max(V.y, 0.12) * 2.2, j0 = floor((bx - from) / 1.6 + 0.5), lean = -s.y + 0.4 * abs(s.x);
-          float caught = smoothstep(0.035, 0.12, lean) * smoothstep(-44.0, -37.0, p.y);
+          float crumb = wn(p * vec2(9.0, 15.0) + s * 6.0 + vec2(uT * 0.3, -uT * 0.5)) * 0.6 + wn(p * vec2(23.0, 34.0) - uT * 0.6) * 0.4; // right below the eye a wave face is large: only crumbs of it shine, never a flat shard
+          float caught = smoothstep(0.02, 0.20, lean) * mix(1.0, 1.5 * smoothstep(0.42, 0.72, crumb), 1.0 - smoothstep(4.0, 11.0, D)) * smoothstep(-44.0, -37.0, p.y);
           for (int i = -1; i <= 1; i++) { float x = (j0 + float(i)) * 1.6, u = fract(x / 8.0); if (u < 0.05 || u > 0.95) continue; vec3 L = vec3(from + x, 2.49 - 1.5 * u * (1.0 - u), -33.7) - vW; vec3 H = normalize(normalize(L) + V); float e = dot(-H.xz / max(H.y, 0.05) - s * 1.6, vec2(-gz.y, gz.x));
-            glit += vec3(1.0, 0.66, 0.32) * exp(-e * e / 0.0035) * caught * 7.0 / (6.0 + dot(L, L)); } }
+            glit += vec3(1.0, 0.60, 0.25) * exp(-e * e / 0.0035) * caught * 9.0 / (6.0 + dot(L, L)); } }
         for (int i = -1; i <= 1; i++) { vec3 L = vec3(uShip.x + uShip.z * 9.0 * float(i), 4.6, uShip.y + uShip.w * 9.0 * float(i)) - vW; vec3 H = normalize(normalize(L) + V); vec2 e = -H.xz / max(H.y, 0.05) - s; glit += vec3(0.85, 0.62, 0.36) * exp(-dot(e, e) / (sg * 1.6)) * 14.0 / (14.0 + length(L)); } // her decks
         glit = glit / (1.0 + 0.9 * max(glit.r, max(glit.g, glit.b))); // a soft ceiling: never a white bar
         vec3 deep = vec3(0.0215, 0.0315, 0.0370) * mix(0.40, 1.15, smoothstep(4.0, 26.0, D)) * mix(1.0, 0.34, smoothstep(10.0, 40.0, D)) * (0.8 + 0.4 * wn(p * 0.12 + 3.0)) * (1.0 + 0.7 * clamp(vW.y * 4.0, -0.5, 1.0));
