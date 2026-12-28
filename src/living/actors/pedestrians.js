@@ -554,7 +554,7 @@ const domeY = (r) => -0.10 + 0.24 * Math.pow(Math.max(0, 1 - (r / CANOPY_R) ** 2
 function domeCanopy(THREE) {
   const RINGS = 6, SUB = 4, pos = [], nrm = [], idx = [];
   const at = (a, rr, f) => {
-    const s = Math.sin(Math.PI * f), tip = Math.pow(Math.abs(2 * f - 1), 6) * 0.035, r = CANOPY_R * rr * (1 - (0.09 * s - tip) * rr ** 3);   // scalloped rim, points at the rib tips
+    const s = Math.sin(Math.PI * f), tip = Math.pow(Math.abs(2 * f - 1), 6) * 0.035, r = CANOPY_R * rr * (1 - (0.062 * s - tip) * rr ** 3);   // scalloped rim, points at the rib tips
     return [r * Math.sin(a), domeY(CANOPY_R * rr) - 0.048 * s * rr * rr, r * Math.cos(a)];               // cloth sags between the ribs
   };
   for (let k = 0; k < RIBS; k++) {
@@ -579,14 +579,17 @@ function domeCanopy(THREE) {
   return g;
 }
 
-// One rib along +x lying just on the cloth, with its share of the ferrule at the apex.
+// One rib along +x lying just on the cloth: the dark seam between two panels, with its slice of the ferrule cap.
 function canopyRib(THREE) {
-  const N = 7, pos = [], idx = [];
+  const N = 7, pos = [], idx = [], CAP = 0.017, W = Math.tan(Math.PI / RIBS);
   for (let i = 0; i <= N; i++) {
-    const x = (CANOPY_R * 1.015 * i) / N, y = domeY(Math.min(x, CANOPY_R)) + 0.005, w = i === 0 ? 0.018 : 0.0032;
+    const x = (CANOPY_R * 1.015 * i) / N, y = domeY(Math.min(x, CANOPY_R)) + 0.005, w = 0.0024;
     pos.push(x, y, -w, x, y, w);
     if (i) { const b = 2 * i; idx.push(b - 2, b - 1, b + 1, b - 2, b + 1, b); }
   }
+  const b = pos.length / 3, top = domeY(0) + 0.014;
+  pos.push(0, top + 0.006, 0, CAP, top, CAP * W, CAP, top, -CAP * W);
+  idx.push(b, b + 1, b + 2);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return g;
@@ -595,8 +598,8 @@ const VIEW_SEP = 0.92; // drawn bodies never stand closer than this, whatever th
 const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x1f1f24, 0x7a2f3a, 0x23262e];
 const PANTS = [0x22252b, 0x34302a, 0x1b2430, 0x3d3f44, 0x2a2a2a, 0x2c2420, 0x1a1a1f];
 const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bfa3];
-// cream, maroon, teal-grey, pale grey, charcoal, teal; the last is the red one
-const UMBRELLA = [0xaba38c, 0x66404a, 0x40474a, 0x868e8a, 0x35353a, 0x2b4a4c, 0xbc1712];
+// cream, maroon, blue-grey, clear vinyl, charcoal, teal; the last is the red one
+const UMBRELLA = [0x9d8c70, 0x613a44, 0x3c4350, 0x868e8a, 0x35343a, 0x2b4c4e, 0xcf1810];
 const HAIR = [0x1a1410, 0x2a1d12, 0x101014, 0x3a2a1a, 0x1f1a16, 0x14100e, 0x241a14];
 const HAT = [0x1d1a17, 0x2b2b30, 0x3a2f26, 0x14161a, 0x24211c, 0x30241e, 0x191a1f];
 export function createView(THREE, district, tapeMeta) {
@@ -700,7 +703,7 @@ export function createView(THREE, district, tapeMeta) {
     // solid black - it read as a hole, not a canopy. Its per-instance colour is the umbrella colour at half
     // brightness, so the red hero reads red from below while the dark umbrellas stay dark.
     canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshBasicMaterial({ side: THREE.BackSide })),
-    rib: mk(parts.rib, 'umbrella_rib', n * RIBS, new THREE.MeshStandardMaterial({ color: 0x6c6c68, roughness: 0.5, metalness: 0.25, side: THREE.DoubleSide })),
+    rib: mk(parts.rib, 'umbrella_rib', n * RIBS, new THREE.MeshStandardMaterial({ color: 0x26221f, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide })),
     // white base so the per-instance skin colour is the tone shown
     // the fist is a small part often in the body's own shadow: a faint emissive floor keeps it from
     // going black at 8-10 m, where it is the only cue that the pole is held and not mounted

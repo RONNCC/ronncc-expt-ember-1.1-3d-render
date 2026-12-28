@@ -560,6 +560,106 @@ def wet_road():
         nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
 
 
+def road_grain():
+    """The stones in the asphalt and the chipped paint over them: grain of a few centimetres, coarser in some places than
+    others. Colour only; wet_road() has the water. Low light breaks up on it instead of lying on the road as a flat patch."""
+    for mat in bpy.data.materials:
+        p = principled(mat)
+        if mat.name.split(".")[0] not in ("asphalt", "zebra") or p is None:
+            continue
+        N = Nodes(mat.node_tree)
+        pos = N.new("ShaderNodeNewGeometry").outputs["Position"]
+        paint = mat.name.startswith("zebra")
+        grain = N.m("MULTIPLY", N.ramp(N.noise(pos, 34.0, 3.0), 0.36, 0.66, 0.45, 1.6), N.ramp(N.noise(pos, 95.0, 1.0), 0.35, 0.65, 0.6, 1.45))
+        k = N.ramp(N.noise(pos, 1.7, 3.0), 0.35, 0.65, 0.35, 0.8 if paint else 1.0)  # how bare the stones lie
+        gain = N.m("ADD", N.m("MULTIPLY", grain, k), N.m("SUBTRACT", 1.0, k))
+        tint(N, p, gain)
+
+
+def tint(N, p, gain):
+    """Multiply the base colour by a value or a vector."""
+    bc = p.inputs["Base Color"]
+    col = bc.links[0].from_socket if bc.is_linked else tuple(bc.default_value)[:3]
+    v = N.v("SCALE", col, gain) if gain.type == "VALUE" else N.v("MULTIPLY", col, gain)
+    N.feed(bc, v)
+    return v
+
+
+CLEAR_VINYL = (0.238, 0.270, 0.254)  # linear 0x868e8a, the look 3 in actors/pedestrians.js
+
+
+def umbrella_cloth():
+    """Umbrella cloth in the rain: folds that run from the cap to the rim, damp and dirt, a sheen that breaks up where the
+    water runs, a little light through from the other side. No two are alike (Object Info > Random). One look is clear vinyl."""
+    done = 0
+    for mat in bpy.data.materials:
+        p = principled(mat)
+        outer = mat.name.startswith("ped_umbrella_mat")
+        base = p.inputs["Base Color"].default_value if p else (0, 0, 0)
+        if outer and p:
+            done += 1
+            red = base[0] > 6 * base[1]
+            clear = max(abs(a - b) for a, b in zip(base, CLEAR_VINYL)) < 0.02
+            N = Nodes(mat.node_tree)
+            m = N.m
+            info = N.new("ShaderNodeObjectInfo")
+            rnd = info.outputs["Random"]
+            q = N.new("ShaderNodeSeparateXYZ")
+            N.feed(q.inputs[0], N.new("ShaderNodeTexCoord").outputs["Object"])
+            x, y = q.outputs["X"], q.outputs["Y"]
+            r = m("DIVIDE", m("SQRT", m("ADD", m("MULTIPLY", x, x), m("MULTIPLY", y, y))), 0.55)
+            turn = m("DIVIDE", m("ARCTAN2", y, x), 2 * math.pi)
+
+            def at(kx, ky, kr, lift):  # the direction as a point on a circle (no seam), the radius and the umbrella's own number
+                c = N.new("ShaderNodeCombineXYZ")
+                a = m("MULTIPLY", turn, 2 * math.pi)
+                N.feed(c.inputs[0], m("MULTIPLY", m("COSINE", a), kx))
+                N.feed(c.inputs[1], m("MULTIPLY", m("SINE", a), ky))
+                N.feed(c.inputs[2], m("ADD", m("MULTIPLY", r, kr), m("ADD", m("MULTIPLY", rnd, 60.0), lift)))
+                return c.outputs[0]
+
+            folds = N.noise(at(4.0, 4.0, 0.7, 0.0), 1.0, 2.0)       # broad folds
+            runs = N.noise(at(17.0, 17.0, 1.2, 9.0), 1.0, 3.0)      # narrow runs of water
+            c = N.new("ShaderNodeCombineXYZ")
+            N.feed(c.inputs[0], x), N.feed(c.inputs[1], y), N.feed(c.inputs[2], m("MULTIPLY", rnd, 40.0))
+            dirt = N.noise(c.outputs[0], 7.0, 5.0)
+            panel = m("PINGPONG", m("MULTIPLY", turn, 8.0), 0.5)     # 0 on a seam, 0.5 in the middle of a panel
+            shade = m("MULTIPLY", N.ramp(folds, 0.32, 0.68, 0.62, 1.16), N.ramp(dirt, 0.3, 0.7, 0.72, 1.12))
+            shade = m("MULTIPLY", shade, N.ramp(runs, 0.35, 0.7, 0.86, 1.12))
+            shade = m("MULTIPLY", shade, N.ramp(panel, 0.0, 0.12, 0.74, 1.0))
+            shade = m("MULTIPLY", shade, N.ramp(r, 0.55, 1.05, 1.0, 0.78))
+            if not red:
+                shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.5)))
+            col = tint(N, p, shade)
+            N.feed(p.inputs["Roughness"], N.ramp(runs, 0.42, 0.66, 0.66, 0.42))
+            bump = N.new("ShaderNodeBump")
+            bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.32, 0.02
+            N.feed(bump.inputs["Height"], m("ADD", folds, m("MULTIPLY", runs, 0.3)))
+            N.feed(p.inputs["Normal"], bump.outputs["Normal"])
+            N.feed(p.inputs["Emission Color"], col)
+            p.inputs["Emission Strength"].default_value = 0.05 if red else 0.02
+        elif mat.name.startswith("ped_umbrella_in_mat"):
+            c = next((n.inputs[k].default_value for n in mat.node_tree.nodes for k in ("Base Color", "Color")
+                      if n.type in ("EMISSION", "BSDF_PRINCIPLED", "BACKGROUND") and k in n.inputs), (0, 0, 0))
+            clear = max(abs(2 * a - b) for a, b in zip(c, CLEAR_VINYL)) < 0.02
+        else:
+            continue
+        if clear:  # see-through where the water is thin, milky where drops and folds gather
+            out, lk = setup_scene.surface_link(mat)
+            nt = mat.node_tree
+            mix, tr = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfTransparent")
+            tr.inputs[0].default_value = (0.8, 0.86, 0.86, 1)
+            if outer:
+                nt.links.new(N.ramp(dirt, 0.35, 0.65, 0.3, 0.72), mix.inputs[0])
+            else:
+                mix.inputs[0].default_value = 0.08
+            src = lk.from_socket
+            nt.links.new(tr.outputs[0], mix.inputs[1])
+            nt.links.new(src, mix.inputs[2])
+            nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return done
+
+
 def cull_backfaces():
     """three draws single-sided materials front faces only (EEVEE honours use_backface_culling); Cycles ignores
     the flag, so a camera inside or behind a one-sided mesh (building block, sign) would see its back faces.
@@ -630,6 +730,8 @@ def main():
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
     wet_road()
+    road_grain()
+    rep["umbrellaCloth"] = umbrella_cloth()
     rep["warmLamps"] = warm_lamps(cfg, scene)
     rep["rainParts"] = rain.setup(scene, cfg)
     frames = frames_arg(spec, cfg, mode)
@@ -653,6 +755,8 @@ def main():
         scene.eevee.taa_render_samples = int(os.environ.get("EEVEE_SAMPLES", 16))
         r.resolution_x, r.resolution_y = res("CLIP_RES", "1280x640")
     setup_scene.apply_render_profile(scene)  # EMBER_* overrides win over the counts set above; defaults untouched
+    if cfg.get("pixelFilter"):  # px: a real lens is softer than Cycles' 1.5
+        scene.cycles.filter_width = cfg["pixelFilter"]
     rep.update(engine=r.engine, resolution=[r.resolution_x, r.resolution_y], setupSeconds=round(time.time() - t, 1))
     print("LIVING " + json.dumps(rep), flush=True)
 

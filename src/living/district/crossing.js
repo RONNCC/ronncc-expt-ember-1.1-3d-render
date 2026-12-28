@@ -239,14 +239,14 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     t.repeat.set(8, 8); return t;
   })();
   const M = {
-    asphalt: std('asphalt', 0x4a545e, { roughness: 0.55, metalness: 0.15, roughnessMap: asphaltRough }),
+    asphalt: std('asphalt', 0x49474c, { roughness: 0.55, metalness: 0.15, roughnessMap: asphaltRough }),
     sidewalk: std('sidewalk', 0x6b6e68, { roughness: 0.8 }),
     kerb: std('kerb', 0x8f8f88, { roughness: 0.7 }),
     plaza: std('plaza', 0x7d7466, { roughness: 0.75 }),
     trackBed: std('trackBed', 0x4d4f4c, { roughness: 0.7 }),
     rail: std('rail', 0x9aa0a6, { roughness: 0.3, metalness: 0.85 }),
     // wet ochre (film S2 palette); flat paint: no side faces, offset off the asphalt plane, worn alpha map
-    zebra: std('zebra', 0x96753c, { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, map: zebraPaint, transparent: !!zebraPaint, depthWrite: !zebraPaint }),
+    zebra: std('zebra', 0x8f6332, { roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, map: zebraPaint, transparent: !!zebraPaint, depthWrite: !zebraPaint }),
     paint: std('paint', 0xbfc2bc, { roughness: 0.5 }),
     roof: std('roof', 0x4b5450),
     tank: std('tank', 0x4a504c, { metalness: 0.3 }),
@@ -388,9 +388,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- road markings ----------
   const paintY = PAINT_Y;
   const dashes = (z, x0, x1, skip) => { for (let x = x0; x < x1; x += 6) if (!skip.some(([a, b]) => x + 3 > a && x < b)) B.plane(M.paint, x + 1.5, paintY, z, 3, 0.15, 0, -Math.PI / 2); };
-  const cwSkip = [[8.6, 19.4], [34, 42], [58, 70]];
+  const cwSkip = [[8.6, 25], [34, 42], [58, 70]];
   dashes(29, VX0, VX1, cwSkip); dashes(35, VX0, VX1, cwSkip);
-  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 8.6], [19.4, 34], [42, 58], [70, VX1]]) B.plane(M.paint, (a + b) / 2, paintY, 32 + dz, b - a, 0.12, 0, -Math.PI / 2);
+  for (const dz of [-0.12, 0.12]) for (const [a, b] of [[VX0, 8.6], [25, 34], [42, 58], [70, VX1]]) B.plane(M.paint, (a + b) / 2, paintY, 32 + dz, b - a, 0.12, 0, -Math.PI / 2);
   // stop lines (LHT: eastbound north half, westbound south half)
   B.plane(M.paint, 8.6, paintY, 29, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 34, paintY, 29, 0.4, 6, 0, -Math.PI / 2);
   B.plane(M.paint, 19.4, paintY, 35, 0.4, 6, 0, -Math.PI / 2); B.plane(M.paint, 42, paintY, 35, 0.4, 6, 0, -Math.PI / 2);
@@ -400,15 +400,15 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   // ---------- crosswalks (zebra stripes parallel to traffic) ----------
   const crosswalks = [];
   const mainLanes = ['main.eb.1', 'main.eb.2', 'main.wb.2', 'main.wb.1'];
-  function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes, stripe = 0.5, period = 1.0, first = 0.5) {
+  function crosswalk(id, x0, x1, z0, z1, signalId, crossesLanes, stripe = 0.5, period = 1.0, first = 0.5, east = 0) {
     const alongZ = z1 - z0 > x1 - x0; // walking direction = long axis
     // flat paint on the asphalt plane (a 2 cm box showed its dark side faces as raised planks)
-    if (alongZ) for (let z = z0 + first; z < z1 - 0.3; z += period) B.plane(M.zebra, (x0 + x1) / 2, PAINT_Y, z, x1 - x0 - 0.4, stripe, 0, -Math.PI / 2);
+    if (alongZ) for (let z = z0 + first; z < z1 - 0.3; z += period) B.plane(M.zebra, (x0 + x1 + east) / 2, PAINT_Y, z, x1 - x0 - 0.4 + east, stripe, 0, -Math.PI / 2);
     else for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) B.plane(M.zebra, x, PAINT_Y, (z0 + z1) / 2, 0.5, z1 - z0 - 0.4, 0, -Math.PI / 2);
     walk(x0, x1, z0, z1, CW);
     crosswalks.push({ id, polygon: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], signalId, crossesLanes });
   }
-  crosswalk('cw.main', 9.6, 18.4, 26, 38, 'sig.main.ped', mainLanes, 0.56, 1.2, 0.76);   // hero zebra, centre (14,32)
+  crosswalk('cw.main', 9.6, 18.4, 26, 38, 'sig.main.ped', mainLanes, 0.56, 1.2, 0.76, 0.35);   // hero zebra, centre (14,32)
   crosswalk('cw.east', 35, 41, 26, 38, 'sig.main.ped', mainLanes);   // in line with the alley gap (38,32)
   crosswalk('cw.side', 58, 70, 16, 20, 'sig.side.ped', ['side.sb', 'main.eb.1']);
   crosswalk('cw.tram', 33, 37, 56, 66, 'sig.tram.ped', ['tram']);
