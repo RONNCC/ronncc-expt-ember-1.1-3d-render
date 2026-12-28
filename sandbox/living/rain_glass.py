@@ -24,7 +24,7 @@ RAYS = np.array([[0.02, 1], [math.pi + 0.05, 1], [math.pi - 0.13, 0.7], [math.pi
 LAMPS, RAY = 6, (0.17, 0.0024)  # length and half width of the longest ray, radians
 WATER = 1.33
 LENS = 0.42  # bend at the rim of a bead, radians per unit of the profile
-SCATTER = 0.18  # share of the light that thick film throws into its fan
+SCATTER = 0.26  # share of the light that thick film throws into its fan
 SMOOTH, THREAD = 0.3, 1.4  # of that, by the patches as a whole and by their threads
 VEIL = (0.014, 0.036, 0.038)  # share of the light on the pane that the condensation passes on; old window glass is green
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
@@ -365,7 +365,7 @@ class Lights:
         two = any(s.material and not s.material.use_backface_culling for s in ob.material_slots)
         area = smp[3] * abs(np.linalg.det(m[:3, :3])) ** (2 / 3)
         top = smp[2].max(1, keepdims=True)
-        deep = smp[2] - 0.88 * smp[2].min(1, keepdims=True)  # a sign's own colour: the picture shows it burnt towards white
+        deep = smp[2] - 0.75 * smp[2].min(1, keepdims=True)  # a sign's own colour: the picture shows it burnt towards white
         deep *= top / (deep.max(1, keepdims=True) + 1e-9)
         return np.concatenate([smp[0] @ m[:3, :3].T + m[:3, 3], n, deep * area[:, None], np.full((len(n), 1), float(two))], 1).astype(np.float32), box
 
@@ -400,7 +400,7 @@ class Lights:
         return np.concatenate([a[k, :3], a[k, 6:9] * (cos[k] / d2[k])[:, None]], 1).astype(float)
 
 
-    def clear(self, dg, a, b, short=0.25):
+    def clear(self, dg, a, b, short=0.04):
         """Which of the segments a -> b meet nothing solid, up to `short` m before b. (scene.ray_cast walks through every
         object of the street for each ray; this one asks only those whose box the ray meets.)"""
         d = b - a

@@ -107,7 +107,7 @@ const COMMON = `
 uniform sampler2D tScene; uniform vec2 uRes; uniform float uLinear;
 vec3 dec(vec3 c) { return uLinear > 0.5 ? c : c * c * (1.0 + 2.0 * c * c * c * c); } // undo the display curve, roughly
 vec3 enc(vec3 c) { return uLinear > 0.5 ? c : min(vec3(1.0), sqrt(c / (1.0 + 0.6 * c))); }
-vec3 deep(vec3 c) { float m = max(max(c.r, c.g), max(c.b, 1e-4)); c -= 0.88 * min(c.r, min(c.g, c.b)); return c * m / max(max(c.r, c.g), max(c.b, 1e-4)); } // a sign's own colour: the frame shows it burnt towards white
+vec3 deep(vec3 c) { float m = max(max(c.r, c.g), max(c.b, 1e-4)); c -= 0.75 * min(c.r, min(c.g, c.b)); return c * m / max(max(c.r, c.g), max(c.b, 1e-4)); } // a sign's own colour: the frame shows it burnt towards white
 vec2 toUv(vec4 c) { return c.xy / c.w * 0.5 + 0.5; }`;
 // clip position is linear in the pane plane, so a fragment can project any other point of the pane, i.e. any other ray
 const VARY = 'varying vec4 vClip; varying vec2 vP; varying float vD; flat varying vec4 vCx; flat varying vec4 vCy;';
