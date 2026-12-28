@@ -53,10 +53,10 @@ def bell(nt, uv, fn):
     return fn(op("MULTIPLY_ADD", s.outputs[0], 2.0, -1.0), op("MULTIPLY_ADD", s.outputs[1], 2.0, -1.0), op)
 
 
-def streak(nt, uv):  # soft sides, softer ends
+def streak(nt, uv):  # soft sides and ends
     def f(x, y, op):
         a, b = (op("MAXIMUM", op("SUBTRACT", 1.0, op("MULTIPLY", v, v)), 0.0) for v in (x, y))
-        return op("MULTIPLY", op("MULTIPLY", a, a), b)
+        return op("MULTIPLY", op("MULTIPLY", a, a), op("MULTIPLY", b, b))
     return bell(nt, uv, f)
 
 
@@ -169,7 +169,7 @@ def setup(scene, cfg):
             side /= ln[:, None]
             w = np.maximum(D + F["aperture"] * np.abs(1 - d / F["focus"]), F["minPx"] * px * H / 640 * d) * (1 + 0.4 * h[:, 2])
             edge = smooth(*F["fade"], d)
-            k = F["gain"] * D / w * D / np.maximum(ln, w) * (edge if post else 1 - edge) * smooth(*F["near"], d) * (1 - smooth(*F["dash"], ln / d)) * (F["faint"] + F["bright"] * h[:, 0] ** 4)
+            k = F["gain"] * D / w * D / np.linalg.norm(run, axis=1) * (edge if post else 1 - edge) * smooth(*F["near"], d) * (1 - smooth(*F["dash"], ln / d)) * (F["faint"] + F["bright"] * h[:, 0] ** 4)
             col = light_at(p, e, near, 1.0)
             ax = np.cross(e, side)
             along = run * 0.5 + ax * (w * 0.5 * np.sign((ax * run).sum(1) + 1e-6))[:, None]

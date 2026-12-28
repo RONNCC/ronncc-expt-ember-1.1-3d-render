@@ -14,8 +14,8 @@ export const FALL = {
   shutter: 1 / 48, aperture: 0.004, focus: 11, // s; m: lens opening, distance in focus
   minPx: 0.7, near: [0.6, 1.8], fade: [3.5, 7.9], // px; m: close drops are too far out of focus to see; m: drops merge into the mist
   dash: [0.03, 0.055],                     // rad: a drop that runs further across the view while the shutter is open leaves no trace
-  lee: 0.3, most: 0.35,                      // share of the wind that gets down between the houses; cover of the clearest streak
-  gain: 20, sky: [0.45, 4], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
+  lee: 0.3, most: 0.2,                      // share of the wind that gets down between the houses; cover of the clearest streak
+  gain: 20, sky: [0.45, 3], back: 0.05, forward: 0.5, // light a drop sends on: from the sky, seen level (the dark street shows through it) .. from above (its top mirrors the sky);
                                              // from a lamp behind the eye .. behind the drop
   thin: 0.7, faint: 0.6, bright: 2,       // share of the drops left in the thin places; most drops are faint, a few flash
   halo: 0.013, haloNeon: [0.6, 4], haloRoom: 0.25, haloLamp: 0.17, haloCount: 48, haloFar: 110, haloR: [2.2, 0.08], haloCore: 0.09, haloPull: 0.72, // glow of the wet air round a light
@@ -111,7 +111,7 @@ void main() {
 	vec3 e = eye / d, run = vec3( uWind.x * ${FALL.lee.toFixed(2)}, - v, uWind.y * ${FALL.lee.toFixed(2)} ) * uShutter * ( 0.6 + 0.7 * h.y );
 	vec3 side = cross( run, e ); float l = max( length( side ), 1e-5 ); side /= l;
 	float w = D + ${FALL.aperture.toFixed(4)} * abs( 1.0 - d / ${FALL.focus.toFixed(1)} ); w = max( w, ${FALL.minPx.toFixed(2)} * uPx * d ) * ( 1.0 + 0.4 * h.z );
-	float k = ${FALL.gain.toFixed(2)} * D / w * D / max( l, w ) * ( ${FALL.faint.toFixed(2)} + ${FALL.bright.toFixed(2)} * h.x * h.x * h.x * h.x );
+	float k = ${FALL.gain.toFixed(2)} * D / w * D / length( run ) * ( ${FALL.faint.toFixed(2)} + ${FALL.bright.toFixed(2)} * h.x * h.x * h.x * h.x );
 	k *= aHome.w > 0.5 ? smoothstep( ${FALL.fade[0]}, ${FALL.fade[1]}, d ) : 1.0 - smoothstep( ${FALL.fade[0]}, ${FALL.fade[1]}, d );
 	k *= smoothstep( ${FALL.near[0].toFixed(2)}, ${FALL.near[1].toFixed(2)}, d ) * ( 1.0 - smoothstep( ${FALL.dash[0].toFixed(3)}, ${FALL.dash[1].toFixed(3)}, l / d ) );
 	vCol = vec4( dropLight( p, e, 1.0 ), min( k, ${FALL.most.toFixed(2)} ) );
@@ -123,8 +123,8 @@ void main() {
 const DROP_FS = `
 varying vec2 vUv; varying vec4 vCol;
 void main() {
-	float a = max( 0.0, 1.0 - vUv.x * vUv.x ), b = max( 0.0, 1.0 - vUv.y * vUv.y ); // soft sides, softer ends
-	gl_FragColor = vec4( vCol.rgb, vCol.a * a * a * b );
+	float a = max( 0.0, 1.0 - vUv.x * vUv.x ), b = max( 0.0, 1.0 - vUv.y * vUv.y ); // soft sides and ends
+	gl_FragColor = vec4( vCol.rgb, vCol.a * a * a * b * b );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`;
