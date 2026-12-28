@@ -1,7 +1,7 @@
 #!/bin/sh
 # Start the film workflow on GitHub, without making a branch. Needs only `gh api`.
 # Usage: tools/ci/film.sh <shot> [<branch> [<size>]]     (defaults: main, 1920x960)
-#   <shot>  harbour, crossing, map, tram or film, or for example tram@590-592 for a few frames
+#   <shot>  harbour, crossing, map, tram, film or street, or for example tram@590-592 for a few frames
 #   <size>  640x320 for a quick look at how things move; never for the finished film
 # Prints the run id for tools/ci/fetch.sh --film <run id> [<out dir>]
 set -eu

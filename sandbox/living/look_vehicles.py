@@ -150,7 +150,8 @@ def body_light(T):
     return T.m("MULTIPLY", T.ramp(T.z, 0.15, 1.0, 0.30, 1.0), T.ramp(s.outputs[2], -0.7, 1.0, 0.22, 1.0))
 
 
-def paint(mat, p, roof=False):
+def paint(mat, p, roof=False, wet=False):
+    """wet: stands in the rain close to the lens: deeper colour, a clear film of water over all of it, more and larger drops."""
     T = Tree(mat)
     # every car has its own number: how dirty it is, where its dents sit, how faded the paint
     own = T.new("ShaderNodeObjectInfo").outputs["Random"]
@@ -219,6 +220,14 @@ def paint(mat, p, roof=False):
     T.put(rn.inputs["Normal"], peel.outputs["Normal"])
     T.put(p.inputs["Coat Weight"], T.ramp(dirt, 0.1, 0.8, 1.0, 0.2))
     T.put(p.inputs["Coat Roughness"], T.ramp(rain, 0.0, 0.3, 0.055, 0.015))  # lacquer slightly hazed by road film, water clear
+    if wet:
+        T.put(p.inputs["Base Color"], T.mix(1.0, c, (0.62, 0.58, 0.58, 1), "MULTIPLY"))
+        T.put(p.inputs["Coat Weight"], T.ramp(dirt, 0.2, 1.0, 1.0, 0.6))
+        T.put(p.inputs["Coat Roughness"], T.ramp(rain, 0.0, 0.3, 0.035, 0.01))
+        T.put(p.inputs["Roughness"], T.ramp(dirt, 0.0, 0.8, 0.22, 0.5))
+        rn.inputs["Distance"].default_value = 0.0055
+        T.put(rn.inputs["Strength"], T.m("MULTIPLY", near, 1.0))
+        shade_sky(mat, T, c, T.m("MULTIPLY", body_light(T), 0.30 if roof else 0.42))
     p.inputs["Coat IOR"].default_value = 2.1  # lacquer and the water film on it together
     T.put(p.inputs["Coat Normal"], rn.outputs["Normal"])
     T.put(p.inputs["Normal"], dent)
@@ -371,7 +380,7 @@ def apply(cfg, scene):
         if p is None:
             continue
         if kind in ("paint", "roof"):
-            paint(mat, p, kind == "roof")
+            paint(mat, p, kind == "roof", bool(cfg.get("wetPaint")))
         elif kind == "glass":
             glass(mat)
         elif kind == "lens":
