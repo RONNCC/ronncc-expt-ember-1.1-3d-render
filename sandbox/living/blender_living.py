@@ -32,6 +32,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.environ.get("LEGACY_DIR", os.path.join(HERE, "..", "blender")))
 import bpy  # noqa: E402
+import mathutils  # noqa: E402
 
 sys.path.insert(0, HERE)
 import rain  # noqa: E402
@@ -102,6 +103,18 @@ def add_map_lamp(cfg, scene):
         off_axis = m("SUBTRACT", 1.0, m("MULTIPLY", vm("DOT_PRODUCT", unit, tuple(axis)), -1.0))
         cone = m("POWER", math.e, m("MULTIPLY", off_axis, -1.0 / opts.get("spread", 0.12)))
         power = m("MULTIPLY", m("DIVIDE", m("MULTIPLY", facing, cone), m("MULTIPLY", dist, dist)), opts.get("power", 0.4))
+        dapple = opts.get("dapple", 0.0)
+        if dapple:  # the light reaches the table through the leaves of the plaza tree: broad soft patches
+            nz = nt.nodes.new("ShaderNodeTexNoise")
+            nz.inputs["Scale"].default_value = opts.get("dappleScale", 6.0)
+            nz.inputs["Detail"].default_value = 1.5
+            nt.links.new(geo.outputs["Position"], nz.inputs["Vector"])
+            shade = nt.nodes.new("ShaderNodeMapRange")
+            shade.interpolation_type = "SMOOTHSTEP"
+            for k, v in zip(("From Min", "From Max", "To Min", "To Max"), (0.38, 0.62, 1.0 - dapple, 1.0 + dapple * 0.45)):
+                shade.inputs[k].default_value = v
+            nt.links.new(nz.outputs["Fac"], shade.inputs["Value"])
+            power = m("MULTIPLY", power, shade.outputs["Result"])
         em = nt.nodes.new("ShaderNodeEmission")
         base = p.inputs["Base Color"]
         src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
@@ -478,6 +491,22 @@ def light_halos(scene, g):
     return g
 
 
+def warm_lamps(cfg, scene):
+    """Sodium light from real places beside the road (shop fronts, lamp posts): area lights listed per shot as
+    "warmLamps": [{"pos": [x, y, z], "aim": [x, y, z], "size": [w, h], "power": watts, "color": [r, g, b]}]
+    in Blender coordinates (x east, y north, z up)."""
+    for i, spec in enumerate(cfg.get("warmLamps") or []):
+        light = bpy.data.lights.new("warm.%d" % i, "AREA")
+        light.shape = "RECTANGLE"
+        light.size, light.size_y = spec["size"]
+        light.energy, light.color = spec["power"], spec["color"]
+        ob = bpy.data.objects.new(light.name, light)
+        ob.location = spec["pos"]
+        ob.rotation_euler = (mathutils.Vector(spec["aim"]) - ob.location).to_track_quat("-Z", "Y").to_euler()
+        scene.collection.objects.link(ob)
+    return len(cfg.get("warmLamps") or [])
+
+
 def wet_road():
     """Rain on the carriageway: standing water in patches, ripple bumps, worn and mottled paint."""
     for mat in bpy.data.materials:
@@ -601,6 +630,7 @@ def main():
     rep = apply_living(cfg, scene)
     rep["atmosphere"] = atmosphere(cfg, scene)
     wet_road()
+    rep["warmLamps"] = warm_lamps(cfg, scene)
     rep["rainParts"] = rain.setup(scene, cfg)
     frames = frames_arg(spec, cfg, mode)
     bad = [f for f in frames if not cfg["frame0"] <= f <= cfg["frame1"]]

@@ -66,22 +66,48 @@ export function drawMap(ctx, k, shape) {
       }
     }
   };
+  // pencil: two light passes that do not quite agree, pressed unevenly and lifted now and then
+  const pencil = (pts, width, rgb, alpha = 0.7, jit = 1.6) => {
+    for (let pass = 0; pass < 2; pass++) {
+      const ox = (rnd() - 0.5) * jit * pass * 2, oy = (rnd() - 0.5) * jit * pass * 2;
+      let prev = null, press = 0.8;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+        const len = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(len / 6));
+        const bow = (rnd() - 0.5) * Math.min(5, len * 0.07), nx = -(by - ay) / (len || 1), ny = (bx - ax) / (len || 1);
+        for (let j = prev ? 1 : 0; j <= n; j++) {
+          const u = j / n, b = Math.sin(u * Math.PI) * bow;
+          const q = [ax + (bx - ax) * u + nx * b + ox + (rnd() - 0.5) * jit * 0.6, ay + (by - ay) * u + ny * b + oy + (rnd() - 0.5) * jit * 0.6];
+          if (prev && rnd() > (pass ? 0.3 : 0.04)) {
+            press = Math.max(0.35, Math.min(1, press + (rnd() - 0.5) * 0.4));
+            ctx.strokeStyle = `rgba(${rgb},${alpha * press * (pass ? 0.6 : 1)})`;
+            ctx.lineWidth = width * (0.6 + press * 0.55);
+            ctx.beginPath(); ctx.moveTo(...prev); ctx.lineTo(...q); ctx.stroke();
+          }
+          prev = q;
+        }
+      }
+    }
+  };
   const poly = (pts, color) => { ctx.fillStyle = color; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill(); };
   // crayon: short hatching strokes clipped to a shape
   const crayon = (pts, rgb, angle, gap, width) => {
-    ctx.save(); ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.clip();
+    ctx.save(); ctx.beginPath();
+    pts.forEach((p, i) => { const q = [p[0] + (rnd() - 0.5) * 9, p[1] + (rnd() - 0.5) * 7]; if (i) ctx.lineTo(...q); else ctx.moveTo(...q); });
+    ctx.closePath(); ctx.clip();
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     const R = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 4;
     const c = Math.cos(angle), s = Math.sin(angle);
     for (let d = -R; d < R; d += gap) {
-      stroke([[cx - c * R - s * d, cy - s * R + c * d], [cx + c * R - s * d, cy + s * R + c * d]], width, `rgba(${rgb},${0.55 + rnd() * 0.4})`, 2.4);
+      const t = (rnd() - 0.5) * 0.22, ct = Math.cos(angle + t), st = Math.sin(angle + t), e = d + (rnd() - 0.5) * gap;
+      stroke([[cx - ct * R - s * e, cy - st * R + c * e], [cx + ct * R - s * e, cy + st * R + c * e]], width * (0.6 + rnd() * 0.9), `rgba(${rgb},${0.25 + rnd() * 0.55})`, 3.2);
     }
     ctx.restore();
   };
 
   // paper: warm cream, mottled and grubby, browner towards the edges
-  ctx.fillStyle = '#d3cbb4'; ctx.fillRect(PAGE.x0, PAGE.y0, PAGE.w, PAGE.h);
+  ctx.fillStyle = '#d8d3c4'; ctx.fillRect(PAGE.x0, PAGE.y0, PAGE.w, PAGE.h);
   for (let i = 0; i < 260; i++) blot(rnd() * 1280, rnd() * 660 - 20, 30 + rnd() * 90, rnd() < 0.6 ? '128,112,76' : '236,230,210', 0.05 + rnd() * 0.1, 0.4 + rnd() * 0.6);
   for (let i = 0; i < 9000; i++) {
     ctx.fillStyle = rnd() < 0.6 ? `rgba(96,84,58,${0.08 + rnd() * 0.22})` : `rgba(248,244,228,${0.1 + rnd() * 0.25})`;
@@ -98,19 +124,31 @@ export function drawMap(ctx, k, shape) {
       }
     }
   }
-  // folds: one side of each crease has worn pale, the other has collected grime
+  // folds: a soft shade on one side of each crease, a thin worn line on the fold itself
+  const line = (path, dx, dy, width, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+    path.forEach(([x, y], i) => (i ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy))); ctx.stroke();
+  };
   for (const [path, h] of shape.CREASES) {
-    const s = h > 0 ? 1 : -1;
-    stroke(path.map(([x, y]) => [x + 2.5 * s, y + 2]), 4, 'rgba(96,82,56,0.30)', 1.6);
-    stroke(path.map(([x, y]) => [x - 1.5 * s, y - 1]), 2.6, 'rgba(250,246,228,0.55)', 1.6);
-    for (let i = 1; i < path.length; i++) for (let j = 0; j < 6; j++) {
-      const u = rnd(), [ax, ay] = path[i - 1], [bx, by] = path[i];
-      blot(ax + (bx - ax) * u, ay + (by - ay) * u, 5 + rnd() * 12, '110,88,52', 0.14 + rnd() * 0.18);
+    const side = h > 0 ? 1 : -1;
+    for (const [w, off, a] of [[34, 12, 0.036], [20, 7, 0.052], [9, 3.5, 0.078]]) line(path, off * side, off * 0.8, w, `rgba(104,96,76,${a})`);
+    line(path, -5 * side, -4, 10, 'rgba(246,242,228,0.10)');
+    for (let i = 1; i < path.length; i++) {
+      const [ax, ay] = path[i - 1], [bx, by] = path[i];
+      for (let u = 0; u < 1; u += 0.14) {
+        line([[ax + (bx - ax) * u, ay + (by - ay) * u], [ax + (bx - ax) * (u + 0.14), ay + (by - ay) * (u + 0.14)]],
+          0, 0, 1 + rnd() * 1.4, `rgba(250,247,234,${0.08 + rnd() * 0.3})`);
+        if (rnd() < 0.3) blot(ax + (bx - ax) * u, ay + (by - ay) * u, 4 + rnd() * 9, '110,92,60', 0.08 + rnd() * 0.14);
+      }
     }
   }
 
   // the sea: pale blue scribbles, the coast, and a little river mouth
   for (let i = 0; i < 26; i++) blot(100 + rnd() * 220, 250 + rnd() * 200, 40 + rnd() * 60, '122,142,150', 0.1, 0.45);
+  for (let i = 0; i < 230; i++) {
+    const x = 66 + rnd() * 240, y = 224 + rnd() * 240;
+    stroke([[x, y], [x + 22 + rnd() * 48, y + (rnd() - 0.5) * 6]], 3 + rnd() * 4, `rgba(112,142,158,${0.07 + rnd() * 0.14})`, 2);
+  }
   for (let row = 0; row < 17; row++) {
     const y = 226 + row * 14.5;
     let x = 62 + rnd() * 26;
@@ -132,12 +170,17 @@ export function drawMap(ctx, k, shape) {
   const sailA = [[138, 274], [160, 268], [189, 270], [197, 298], [206, 336], [176, 334], [150, 337], [142, 306]];
   const sailB = [[197, 237], [224, 240], [246, 248], [263, 262], [272, 296], [270, 337], [240, 334], [206, 338], [203, 290]];
   for (const sail of [sailA, sailB]) {
-    poly(sail, 'rgba(150,72,50,0.62)');
-    crayon(sail, '138,54,38', 1.42, 4.2, 2.6);
-    stroke([...sail, sail[0]], 2.2, '#6b3427', 1.6);
+    poly(sail, 'rgba(186,96,64,0.36)');
+    crayon(sail, '184,80,50', 1.42, 3.4, 3.6);
+    crayon(sail, '166,66,42', 0.22, 9, 3);
+    for (let i = 0; i < 34; i++) {
+      const k = rnd() * (sail.length - 1) | 0, t = rnd(), x = sail[k][0] + (sail[k + 1][0] - sail[k][0]) * t, y = sail[k][1] + (sail[k + 1][1] - sail[k][1]) * t;
+      stroke([[x - 5, y + (rnd() - 0.5) * 7], [x + 3 + rnd() * 7, y + (rnd() - 0.5) * 7]], 1 + rnd() * 2, `rgba(172,78,52,${0.18 + rnd() * 0.3})`, 2);
+    }
+    pencil([...sail, sail[0]], 1.8, '110,50,38', 0.6, 2.4);
   }
-  for (const y of [286, 302, 318]) stroke([[141, y - 3], [202, y + 2]], 1.8, 'rgba(222,196,160,0.8)', 1);
-  for (const y of [256, 274, 294, 314]) stroke([[200, y - 3], [270, y + 4]], 1.8, 'rgba(222,196,160,0.8)', 1);
+  for (const y of [286, 302, 318]) stroke([[141, y - 3], [202, y + 2]], 1.8, 'rgba(222,196,160,0.62)', 2.4);
+  for (const y of [256, 274, 294, 314]) stroke([[200, y - 3], [270, y + 4]], 1.8, 'rgba(222,196,160,0.62)', 2.4);
   stroke([[186, 232], [192, 344]], 2.4, '#3c3026'); stroke([[152, 262], [156, 344]], 2, '#3c3026'); stroke([[180, 236], [204, 238]], 2, '#3c3026');
   const hull = [[126, 335], [170, 342], [238, 346], [281, 341], [258, 366], [220, 370], [168, 364], [142, 355]];
   poly(hull, '#463a2c'); crayon(hull, '52,40,28', 0.05, 4, 3); stroke([...hull, hull[0]], 2.4, '#2c241c');
@@ -147,12 +190,12 @@ export function drawMap(ctx, k, shape) {
 
   // far hills, hatched
   const ridge = (pts) => {
-    stroke(pts, 1.8, 'rgba(80,88,80,0.8)', 1.4);
+    pencil(pts, 1.5, '82,88,82', 0.62, 2.2);
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
       for (let x = 0; x < bx - ax; x += 6.5) {
         const y = ay + (by - ay) * x / (bx - ax);
-        stroke([[ax + x, y + 1], [ax + x + 9 + rnd() * 6, y + 9 + rnd() * 12]], 1.1, 'rgba(84,100,82,0.62)', 1);
+        pencil([[ax + x + rnd() * 4, y + rnd() * 3], [ax + x + 9 + rnd() * 9, y + 7 + rnd() * 16]], 1, '90,100,88', 0.34 + rnd() * 0.25, 1);
       }
     }
   };
@@ -160,22 +203,23 @@ export function drawMap(ctx, k, shape) {
   ridge([[548, 246], [574, 236], [604, 250], [634, 264], [672, 259], [702, 262], [728, 254], [750, 256], [762, 270]]);
 
   // Daddy's shop: three little houses, red roofs, a clock
-  const ink = '#4a433a', red = '#8a4a3a';
+  const red = '#8a4a3a', inkRgb = '70,64,56';
   const house = (x0, x1, top, bot, apex) => {
     poly([[x0, top], [x1, top], [x1, bot], [x0, bot]], 'rgba(226,218,196,0.95)');
-    stroke([[x0, top], [x0 + 1, bot], [x1, bot + 1], [x1 - 1, top]], 2.3, ink);
+    pencil([[x0, top - 3], [x0 + 1, bot + 2]], 1.8, inkRgb, 0.72); pencil([[x0 - 3, bot], [x1 + 3, bot + 1]], 1.8, inkRgb, 0.72);
+    pencil([[x1, bot + 3], [x1 - 1, top - 2]], 1.8, inkRgb, 0.72);
     const roof = [[x0 - 7, top + 1], [(x0 + x1) / 2, apex], [x1 + 7, top + 2]];
-    crayon(roof, '146,66,48', 1.0, 4, 2); stroke([...roof, roof[0]], 2.4, red);
+    crayon(roof, '146,66,48', 1.0, 4.4, 2); pencil([...roof, roof[0]], 1.9, '128,58,44', 0.75);
   };
   house(429, 476, 271, 310, 254); house(558, 604, 279, 315, 263); house(479, 558, 259, 315, 238);
   for (const [x, y] of [[439, 281], [452, 281], [465, 282], [568, 289], [580, 289], [592, 290]]) stroke([[x, y], [x, y + 8]], 3.4, '#55626a');
   for (const [x, y] of [[489, 272], [489, 293], [545, 273], [545, 294]]) stroke([[x, y], [x, y + 9]], 5, '#55626a');
-  stroke([[444, 310], [444, 297], [460, 297], [460, 310]], 2, ink); stroke([[573, 315], [573, 302], [588, 302], [588, 315]], 2, ink);
-  stroke([[506, 315], [506, 297], [529, 297], [529, 315]], 2.2, ink);
-  stroke(O(516, 277, 16, 16, 0, 368, 22), 3, '#201c18'); stroke([[516, 266], [516, 277], [526, 282]], 2.6, '#201c18');
-  stroke([[655, 214], [642, 210]], 2, ink); stroke([[655, 214], [644, 222]], 2, ink);
-  stroke([[655, 214], [636, 229], [600, 233], [558, 243]], 2, ink);
-  stroke([[568, 234], [558, 243], [572, 245]], 2, ink);
+  pencil([[444, 310], [444, 297], [460, 297], [460, 310]], 1.6, inkRgb, 0.7); pencil([[573, 315], [573, 302], [588, 302], [588, 315]], 1.6, inkRgb, 0.7);
+  pencil([[506, 315], [506, 297], [529, 297], [529, 315]], 1.8, inkRgb, 0.75);
+  pencil(O(516, 277, 16, 15, -20, 372, 22), 2.6, '36,32,28', 0.85); pencil([[516, 266], [516, 277], [526, 282]], 2.4, '36,32,28', 0.85, 1);
+  pencil([[655, 214], [642, 210]], 1.7, inkRgb, 0.75); pencil([[655, 214], [644, 222]], 1.7, inkRgb, 0.75);
+  pencil([[655, 214], [636, 229], [600, 233], [558, 243]], 1.7, inkRgb, 0.75);
+  pencil([[568, 234], [558, 243], [572, 245]], 1.7, inkRgb, 0.75);
 
   // twelve footprints from the river to the tree
   const feet = [[377, 355], [392, 360], [417, 382], [431, 386], [458, 371], [471, 373], [499, 387], [513, 388], [540, 368], [553, 363], [582, 377], [594, 374],
@@ -196,26 +240,43 @@ export function drawMap(ctx, k, shape) {
   }
   stroke([[914, 300], [884, 262]], 5, '#5d4030'); stroke([[928, 296], [962, 258]], 5, '#5d4030'); stroke([[920, 292], [918, 236]], 5, '#5d4030');
   stroke([[846, 412], [890, 409], [940, 414], [996, 410]], 2, 'rgba(80,66,48,0.8)', 3);
-  for (let i = 0; i < 1500; i++) {
-    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd());
+  const crown = (a, r) => {
     const lump = 1 + 0.13 * Math.sin(a * 6 + 1) + 0.08 * Math.sin(a * 11);
-    const x = 921 + Math.cos(a) * r * 108 * lump, y = 259 + Math.sin(a) * r * 46 * lump;
-    const t = rnd() * Math.PI * 2, l = 4 + rnd() * 9;
-    const shade = y > 268 ? 0 : 14;
-    stroke([[x, y], [x + Math.cos(t) * l, y + Math.sin(t) * l]], 2.1,
-      `rgba(${72 + shade + rnd() * 34 | 0},${86 + shade + rnd() * 34 | 0},${56 + rnd() * 20 | 0},0.72)`, 2);
+    return [921 + Math.cos(a) * r * 106 * lump, 259 + Math.sin(a) * r * 46 * lump];
+  };
+  for (let i = 0; i < 70; i++) { const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()) * 0.9); blot(x, y, 14 + rnd() * 20, '112,126,88', 0.1 + rnd() * 0.1, 0.7); }
+  // loose loops of the crayon going round and round, thickest inside
+  for (let i = 0; i < 520; i++) {
+    const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()) * (i < 80 ? 1.08 : 0.98));
+    const r = 3.5 + rnd() * 8, a0 = rnd() * 6.283, sweep = 3 + rnd() * 3.6;
+    const shade = y > 268 ? 0 : 16;
+    const pts = Array.from({ length: 8 }, (_, k) => { const t = a0 + sweep * k / 7; return [x + Math.cos(t) * r * 1.2, y + Math.sin(t) * r * 0.8]; });
+    stroke(pts, 1.2 + rnd() * 1.3, `rgba(${90 + shade + rnd() * 34 | 0},${108 + shade + rnd() * 34 | 0},${72 + rnd() * 22 | 0},${0.26 + rnd() * 0.42})`, 2);
+  }
+  for (let i = 0; i < 520; i++) {
+    const [x, y] = crown(rnd() * 6.283, Math.sqrt(rnd()));
+    const t = -1 + (rnd() - 0.5) * 1.6, l = 6 + rnd() * 12;
+    stroke([[x, y], [x + Math.cos(t) * l, y + Math.sin(t) * l]], 1.8, `rgba(${76 + rnd() * 50 | 0},${94 + rnd() * 50 | 0},${64 + rnd() * 24 | 0},${0.3 + rnd() * 0.36})`, 2.6);
   }
   for (const [x, y0, y1] of [[836, 280, 340], [853, 286, 312], [871, 296, 372], [953, 298, 352], [966, 294, 330], [990, 284, 346]]) stroke([[x, y0], [x + 2, y1]], 1.5, 'rgba(84,62,44,0.8)', 1.6);
 
   // a father and a child holding hands
-  stroke(O(1015, 359, 9, 9.5, 0, 370, 14), 2.6, ink);
-  stroke([[1015, 369], [1016, 394], [1003, 416]], 2.6, ink); stroke([[1016, 394], [1029, 415]], 2.6, ink);
-  stroke([[995, 389], [1015, 376], [1037, 390]], 2.4, ink);
-  stroke(O(1051, 378, 6.5, 7, 0, 370, 12), 2.4, red);
-  poly([[1051, 388], [1041, 408], [1062, 408]], 'rgba(138,63,48,0.35)'); stroke([[1051, 386], [1040, 408], [1062, 408], [1051, 386]], 2.2, red);
-  stroke([[1037, 390], [1051, 394], [1066, 384]], 2, red); stroke([[1046, 408], [1045, 418]], 2, ink); stroke([[1057, 408], [1058, 418]], 2, ink);
+  pencil(O(1015, 359, 9, 9.5, -30, 380, 12), 2.1, inkRgb, 0.8);
+  pencil([[1015, 368], [1017, 394], [1003, 417]], 2.1, inkRgb, 0.8); pencil([[1017, 394], [1029, 416]], 2.1, inkRgb, 0.8);
+  pencil([[994, 390], [1015, 376], [1038, 390]], 2, inkRgb, 0.8);
+  pencil(O(1051, 378, 6.5, 7, 20, 420, 10), 1.9, '132,58,46', 0.85);
+  poly([[1051, 388], [1041, 408], [1062, 408]], 'rgba(138,63,48,0.2)'); pencil([[1051, 386], [1040, 408], [1062, 409], [1051, 386]], 1.8, '132,58,46', 0.8);
+  pencil([[1037, 390], [1051, 394], [1066, 383]], 1.7, '132,58,46', 0.8); pencil([[1046, 408], [1045, 419]], 1.7, inkRgb, 0.75); pencil([[1057, 408], [1058, 419]], 1.7, inkRgb, 0.75);
 
-  // handwriting: each word is fitted to its own box, letters bounce and lean a little
+  // a hand rounds its corners: put a smooth curve through a letter's points (Catmull-Rom)
+  const round = (p) => (p.length < 3 ? p : p.flatMap((b, i) => {
+    const c = p[i + 1];
+    if (!c) return [b];
+    const a = p[i - 1] || b, d = p[i + 2] || c;
+    return [0, 0.34, 0.67].map((t) => [0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)));
+  }));
+
+  // handwriting: each word is fitted to its own box; every letter has its own size, lean, height, shape and pressure
   const word = (text, x0, y0, x1, y1, cap, width) => {
     const gap = 0.14;
     const total = [...text].reduce((s, ch) => s + GLYPHS[ch][0] + gap, -gap);
@@ -223,18 +284,32 @@ export function drawMap(ctx, k, shape) {
     let u = 0;
     for (const ch of text) {
       const [adv, ...strokes] = GLYPHS[ch];
-      const bx = x0 + u * sx, by = y0 + (y1 - y0) * (u / total) + (rnd() - 0.5) * cap * 0.14;
-      const size = cap * (0.93 + rnd() * 0.14), lean = (rnd() - 0.5) * 0.14 + (y1 - y0) / (x1 - x0);
-      for (const s of strokes) {
-        stroke(s.map(([gx, gy]) => [bx + gx * sx, by - gy * size + gx * sx * lean]), width * 0.72, 'rgba(62,54,44,0.86)', width * 0.3);
+      const bx = x0 + u * sx + (rnd() - 0.5) * sx * 0.09, by = y0 + (y1 - y0) * (u / total) + (rnd() - 0.5) * cap * 0.26;
+      const size = cap * (0.82 + rnd() * 0.34), wide = sx * (0.86 + rnd() * 0.26);
+      const lean = (rnd() - 0.42) * 0.36, turn = (rnd() - 0.5) * 0.2 + (y1 - y0) / (x1 - x0);
+      const heavy = 0.72 + rnd() * 0.42;
+      for (const raw of strokes) {
+        const s = 'MvwyT7fr'.includes(ch) ? raw : round(raw);
+        const pts = s.map(([gx, gy]) => {
+          const X = (gx + gy * lean * 0.5) * wide + (rnd() - 0.5) * cap * 0.045;
+          return [bx + X, by - gy * size + X * turn + (rnd() - 0.5) * cap * 0.045];
+        });
+        stroke(pts, width * 0.7 * heavy, `rgba(52,45,37,${0.62 + rnd() * 0.3})`, width * 0.24);
+        if (rnd() < 0.42) pencil(pts, width * 0.26, '52,45,37', 0.55, 2.6);
       }
       u += adv + gap;
     }
   };
-  word('Twelve', 222, 130, 424, 146, 40, 6.6); word('steps', 452, 153, 620, 148, 39, 6.6); word('from', 658, 166, 786, 167, 40, 6.6);
-  word('the', 818, 166, 884, 170, 38, 6.2); word('sea', 932, 179, 1030, 175, 34, 6.2);
-  word("Daddy's", 409, 210, 530, 218, 24, 4.4); word('shop', 548, 217, 619, 215, 23, 4.4);
-  word('Under', 399, 485, 583, 497, 46, 6.8); word('the', 624, 481, 700, 484, 41, 6.6); word('big', 732, 490, 810, 491, 41, 6.6);
-  word('tree', 854, 490, 963, 498, 40, 6.4);
-  word('Mei,', 887, 560, 989, 570, 31, 4.6); word('age', 1006, 569, 1072, 572, 30, 4.4); word('7', 1092, 563, 1111, 563, 34, 4.4);
+  word('Twelve', 222, 130, 424, 146, 41, 6.2); word('steps', 452, 153, 620, 148, 39, 6.2); word('from', 658, 166, 786, 167, 40, 6.2);
+  word('the', 818, 166, 884, 170, 38, 5.8); word('sea', 932, 179, 1030, 175, 34, 5.8);
+  word("Daddy's", 409, 210, 530, 218, 24, 4.2); word('shop', 548, 217, 619, 215, 23, 4.2);
+  word('Under', 399, 485, 583, 497, 46, 6.4); word('the', 624, 481, 700, 484, 41, 6.2); word('big', 732, 490, 810, 491, 41, 6.2);
+  word('tree', 854, 490, 963, 498, 40, 6);
+  word('Mei,', 887, 560, 989, 570, 31, 4.4); word('age', 1006, 569, 1072, 572, 30, 4.2); word('7', 1092, 563, 1111, 563, 34, 4.2);
+
+  // the grain of the paper shows through the wax and graphite
+  for (let i = 0; i < 16000; i++) {
+    ctx.fillStyle = `rgba(214,208,192,${0.2 + rnd() * 0.45})`;
+    ctx.fillRect(70 + rnd() * 1040, 120 + rnd() * 450, 0.7 + rnd() * 1.6, 0.6 + rnd() * 1.2);
+  }
 }
