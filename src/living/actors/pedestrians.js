@@ -340,12 +340,29 @@ export function createSystem({ count = 80 } = {}) {
 
   // SeparationBehavior only pushes by 1/d, so peds settle ~0.4 m apart and read as merged, and
   // canopies (0.55 m) interpenetrate. Resolve every pair and prop contact hard around the step.
+  // A group crossing together: each keeps a set offset from the walker it is with, so they move as one.
+  function stepEscort(sim, p, dt) {
+    const { of: lead, off, until } = p.escort;
+    if (sim.t >= until) { p.escort = null; chooseGoal(p); return false; }
+    const pos = p.v.position, px = pos.x, pz = pos.z;
+    const q = clamp([lead.v.position.x + off[0], lead.y, lead.v.position.z + off[1]]);
+    pos.x = q[0]; pos.z = q[2]; p.y = q[1] ?? lead.y;
+    pushOut(p.v);
+    p.v.velocity.copy(lead.v.velocity);
+    p.v.rotation.copy(lead.v.rotation);
+    p.actual = Math.hypot(pos.x - px, pos.z - pz) / dt;
+    if (p.actual > 3) p.actual = lead.actual; // first step: it was placed, not walked
+    p.phase = (p.phase + (p.actual * dt * Math.PI * 2) / STRIDE) % PHASE_WRAP;
+    return true;
+  }
+
   function resolveCrowd(sim, props) {
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < peds.length; i++) {
         const a = peds[i];
         for (let j = i + 1; j < peds.length; j++) {
           const b = peds[j];
+          if ((a.escort && (b.escort || b.hero)) || (b.escort && a.hero)) continue; // the group holds its own spacing
           // canopies only clash umbrella-to-umbrella; an umbrella beside a body keeps a canopy radius
           let gap = a.umbrella && b.umbrella ? CANOPY_R * 2 : a.umbrella || b.umbrella ? CANOPY_R + RADIUS : MIN_SEP;
           let dx = b.v.position.x - a.v.position.x, dz = b.v.position.z - a.v.position.z;
@@ -376,7 +393,7 @@ export function createSystem({ count = 80 } = {}) {
           const hA = clearRed(sim, a), hB = clearRed(sim, b);
           if (hA !== hB) { shift(sim, hA ? b : a, hA ? dx * 2 * push : -dx * 2 * push, hA ? dz * 2 * push : -dz * 2 * push); continue; }
           // the stander yields 3/4 of the gap: it has nowhere to walk back to, the walker has a path to keep
-          const wa = stand ? (aStill ? 0.75 : 0.25) : 0.5;
+          const wa = a.escort ? 0 : b.escort ? 1 : stand ? (aStill ? 0.75 : 0.25) : 0.5;
           shift(sim, a, -dx * push * 2 * wa, -dz * push * 2 * wa);
           shift(sim, b, dx * push * 2 * (1 - wa), dz * push * 2 * (1 - wa));
         }
@@ -411,6 +428,7 @@ export function createSystem({ count = 80 } = {}) {
 
   function stepPed(sim, p, dt) {
     const v = p.v, pos = v.position;
+    if (p.escort && stepEscort(sim, p, dt)) return;
     p.actual = 0;
     if (p.mode === 'idle') {
       if (sim.t >= p.idleUntil) chooseGoal(p);
@@ -495,14 +513,21 @@ export function createSystem({ count = 80 } = {}) {
   const byId = (id) => peds.find((q) => q.id === id);
   const hooks = {
     setGoal: (id, pt, kind = 'wander') => { const p = byId(id); if (p) setGoal(p, kind, clamp(pt)); return !!p; },
-    place: (id, pt, umbrella) => {
+    place: (id, pt, umbrella, speed) => {
       const p = byId(id);
       if (p) {
         if (umbrella !== undefined) p.umbrella = Number(umbrella);
+        if (speed !== undefined) p.speed = speed; // story walkers can keep pace with each other
         place(p, clamp(pt));
         pushOut(p.v);
       }
       return !!p;
+    },
+    escort: (id, leadId, off, until = Infinity, look) => {
+      const p = byId(id), lead = byId(leadId);
+      if (p && lead) p.escort = { of: lead, off, until };
+      if (p && look !== undefined) p.variant = look; // coat and umbrella colour
+      return !!(p && lead);
     },
     // last n non-hero ids: stable pool the director draws passengers from
     pool: (n) => peds.filter((q) => !q.hero).slice(-n).map((q) => q.id),
@@ -519,11 +544,57 @@ const SHOULDER_X = 0.178; // arm pivot x inside the torso shoulder (0.19), so th
 const SHOULDER_Y = 1.39; // arm pivot y: keeps the round cap flush with the sloped torso shoulder line
 const NECK_R = 0.085; // collar radius at the shoulders; head is 0.105, so the neck reads just under it
 const RIBS = 8;
+
+// Canopy profile: a rounded dome, apex +0.14 and rim -0.10 about the instance origin.
+const domeY = (r) => -0.10 + 0.24 * Math.pow(Math.max(0, 1 - (r / CANOPY_R) ** 2), 0.8);
+
+// Eight cloth panels, smooth inside a panel and creased on the ribs; the rim dips and draws in between ribs.
+function domeCanopy(THREE) {
+  const RINGS = 6, SUB = 4, pos = [], nrm = [], idx = [];
+  const at = (a, rr, f) => {
+    const s = Math.sin(Math.PI * f), r = CANOPY_R * rr * (1 - 0.055 * s * rr ** 3);
+    return [r * Math.sin(a), domeY(CANOPY_R * rr) - 0.022 * s * rr * rr, r * Math.cos(a)];
+  };
+  for (let k = 0; k < RIBS; k++) {
+    const g = new THREE.BufferGeometry(), v = [], tri = [];
+    for (let i = 0; i <= RINGS; i++) for (let j = 0; j <= SUB; j++) {
+      const f = j / SUB;
+      v.push(...at(((k + f) * 2 * Math.PI) / RIBS, i / RINGS, f));
+    }
+    for (let i = 0; i < RINGS; i++) for (let j = 0; j < SUB; j++) {
+      const a = i * (SUB + 1) + j, b = a + SUB + 1;
+      tri.push(a, b, b + 1);
+      if (i > 0) tri.push(a, b + 1, a + 1);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(tri); g.computeVertexNormals();
+    const base = pos.length / 3;
+    pos.push(...v); nrm.push(...g.attributes.normal.array); for (const t of tri) idx.push(base + t);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+// One rib along +x lying just on the cloth, with its share of the ferrule at the apex.
+function canopyRib(THREE) {
+  const N = 7, pos = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const x = (CANOPY_R * 1.015 * i) / N, y = domeY(Math.min(x, CANOPY_R)) + 0.005, w = i === 0 ? 0.03 : 0.0055;
+    pos.push(x, y, -w, x, y, w);
+    if (i) { const b = 2 * i; idx.push(b - 2, b - 1, b + 1, b - 2, b + 1, b); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
 const VIEW_SEP = 0.92; // drawn bodies never stand closer than this, whatever the tape says
 const COAT = [0x2b3a55, 0x5a3d2b, 0x3c4a3a, 0x6b6f74, 0x1f1f24, 0x7a2f3a, 0x23262e];
 const PANTS = [0x22252b, 0x34302a, 0x1b2430, 0x3d3f44, 0x2a2a2a, 0x2c2420, 0x1a1a1f];
 const SKIN = [0xe0b89a, 0xc69575, 0x8d5a3c, 0xf0cfb4, 0xa8714f, 0xd9a984, 0xe3bfa3];
-const UMBRELLA = [0x15161a, 0x1d2b4a, 0x2a3d2c, 0x4a4d52, 0x15161a, 0x3a2a4a, 0xc41e2a];
+// cream, maroon, teal-grey, pale grey, charcoal, teal; the last is the red one
+const UMBRELLA = [0xaba38c, 0x66404a, 0x40474a, 0x868e8a, 0x35353a, 0x2b4a4c, 0xbc1712];
 const HAIR = [0x1a1410, 0x2a1d12, 0x101014, 0x3a2a1a, 0x1f1a16, 0x14100e, 0x241a14];
 const HAT = [0x1d1a17, 0x2b2b30, 0x3a2f26, 0x14161a, 0x24211c, 0x30241e, 0x191a1f];
 export function createView(THREE, district, tapeMeta) {
@@ -593,13 +664,13 @@ export function createView(THREE, district, tapeMeta) {
       g.computeVertexNormals();
       return g.translate(0, 0, 0.035); // toe forward
     })(),
-    canopy: new THREE.ConeGeometry(0.55, 0.28, 8, 1, true),
+    canopy: domeCanopy(THREE),
     // 0.97: the shaft starts 0.22 below the grip and the canopy apex is 0.76 above it; 1 m poked a black nub through the apex
     // 0.005 (10 mm across): a real umbrella shaft; at 0.012 it rendered as a ~30 px silver pole at 4K
     shaft: new THREE.CylinderGeometry(0.005, 0.005, 0.97, 6).translate(0, 0.485, 0),
     hand: new THREE.SphereGeometry(0.044, 8, 6), // rounded fist at the wrist; the shaft passes through it
     // one umbrella rib, apex to rim along +x, just under the cloth
-    rib: new THREE.BoxGeometry(Math.hypot(0.55, 0.28), 0.012, 0.012).rotateZ(-Math.atan2(0.28, 0.55)).translate(0.275, -0.012, 0),
+    rib: canopyRib(THREE),
   };
   const mk = (geo, name, count, mat) => {
     // emissive floor: coat/pants albedos (sRGB luma 26..111) crush to near-black under the night rig
@@ -611,7 +682,7 @@ export function createView(THREE, district, tapeMeta) {
     return m;
   };
   // flatShading: the 8-segment cone has smooth normals, so it rendered as one dome; flat facets read as panels
-  const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.FrontSide, flatShading: true });
+  const canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.62, side: THREE.FrontSide }); // wet cloth: a soft sheen
   // skin: no emissive floor (it is not multiplied by the pale instance colour, so it blew the head to white
   // under a streetlight at 1 m) and matte, so no specular bead on a close head or fist
   const skinMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
@@ -627,7 +698,7 @@ export function createView(THREE, district, tapeMeta) {
     // solid black - it read as a hole, not a canopy. Its per-instance colour is the umbrella colour at half
     // brightness, so the red hero reads red from below while the dark umbrellas stay dark.
     canopyIn: mk(parts.canopy, 'umbrella_in', n, new THREE.MeshBasicMaterial({ side: THREE.BackSide })),
-    rib: mk(parts.rib, 'umbrella_rib', n * RIBS, new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.6, emissive: 0x20252c })),
+    rib: mk(parts.rib, 'umbrella_rib', n * RIBS, new THREE.MeshStandardMaterial({ color: 0x565b60, roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide })),
     // white base so the per-instance skin colour is the tone shown
     // the fist is a small part often in the body's own shadow: a faint emissive floor keeps it from
     // going black at 8-10 m, where it is the only cue that the pole is held and not mounted
@@ -665,6 +736,7 @@ export function createView(THREE, district, tapeMeta) {
   };
   // Stable per-id coat shade: two walkers sharing a variant (the maroon pair) still differ slightly.
   const SHADE = ids.map((id) => (Math.floor(idHash(id, 0) * 5) - 2) * 0.03);
+  const CANOPY_SIZE = ids.map((id) => 1.02 + idHash(id, 7) * 0.18);
   // Per-id gait offsets so nearby walkers sharing a tape phase do not march in rigid lockstep.
   const GAIT = ids.map((id) => ({
     phaseOff: (idHash(id, 1) - 0.5) * 2.6,
@@ -760,12 +832,12 @@ export function createView(THREE, district, tapeMeta) {
   const HIP_Y = 0.85; // hip joint height: the pivot of the idle tilt
   let shiftX = 0; // idle pelvis shift (m); the upper body counter-tilts by leanA over it
   let leanA = 0; // idle upper-body tilt angle (rad, capped) about the hip line
-  const part = (mesh, idx, x, y, z, rx = 0, rz = 0, ry = 0) => {
+  const part = (mesh, idx, x, y, z, rx = 0, rz = 0, ry = 0, sc = 1) => {
     rq.setFromEuler(e.set(rx, ry, rz));
     if (y >= LEAN_Y) {
       off.set(x, y - HIP_Y, z).applyAxisAngle(Z_AXIS, -leanA); off.y += HIP_Y; off.x += shiftX; rq.premultiply(qLean);
     } else off.set(x, y, z);
-    local.compose(off, rq, s1);
+    local.compose(off, rq, sc === 1 ? s1 : sv.setScalar(sc));
     mesh.setMatrixAt(idx, out.multiplyMatrices(root, local));
   };
   // limb segment from a to b: pivot at a, -Y axis turned onto b-a and stretched to its length
@@ -890,9 +962,10 @@ export function createView(THREE, district, tapeMeta) {
         seg(meshes.forearm, 2 * i + 1, ex, ey, ez, hx, hy, hz, 0.32);
         part(meshes.hand, 2 * i + 1, hx, hy, hz);
         part(meshes.shaft, i, hx, hy - 0.22, hz); // handle below the grip, pole up through the canopy apex
-        part(meshes.canopy, i, hx, hy + 0.62, hz);
-        part(meshes.canopyIn, i, hx, hy + 0.62, hz); // inner shell over the back faces
-        for (let r = 0; r < RIBS; r++) part(meshes.rib, RIBS * i + r, hx, hy + 0.62, hz, 0, 0, (r * 2 * Math.PI) / RIBS); // on the cone's 8 edges
+        const cs = k === COAT.length - 1 ? 1.04 : CANOPY_SIZE[i]; // umbrellas come in different sizes
+        part(meshes.canopy, i, hx, hy + 0.62, hz, 0, 0, 0, cs);
+        part(meshes.canopyIn, i, hx, hy + 0.62, hz, 0, 0, 0, cs); // inner shell over the back faces
+        for (let r = 0; r < RIBS; r++) part(meshes.rib, RIBS * i + r, hx, hy + 0.62, hz, 0, 0, (r * 2 * Math.PI) / RIBS + Math.PI / 2, cs); // on the panel seams
       } else {
         // free arm bends at the elbow like the hold arm: upper arm to the elbow, forearm forward
         // from it, fist at the forearm's end. A straight stick with a ball on the end was the

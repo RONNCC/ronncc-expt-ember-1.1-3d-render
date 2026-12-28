@@ -22,7 +22,12 @@ export async function buildDistrictSafe(seed) {
 }
 
 // Optional story timing, written onto the freshly built district before any system reads it.
-function retime(district, { signalOffsets = {}, tramDwell }) {
+function retime(district, { signalOffsets = {}, tramDwell, tramStop }) {
+  if (tramStop !== undefined) {
+    if (!Number.isFinite(tramStop) || !district?.anchors?.tramStop) throw new Error('story: tramStop must be a number and needs a tram stop anchor');
+    const [, y, z] = district.anchors.tramStop;
+    district.anchors.tramStop = district.anchors['tram.stop'] = [tramStop, y, z];
+  }
   for (const [id, offset] of Object.entries(signalOffsets)) {
     const signal = district?.signals.find((s) => s.id === id);
     if (!signal) throw new Error(`story: unknown signal ${id}`);

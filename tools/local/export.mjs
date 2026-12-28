@@ -10,7 +10,10 @@ if (shot.endsWith('.json')) { shotFile = path.resolve(shot); shot = path.basenam
 const like = shotFile && !JSON.parse(fs.readFileSync(shotFile)).tape ? '&tape=./out/opening20' : '';
 const real = pathToFileURL(path.join(ROOT, 'node_modules/three/build/three.module.js')).href;
 const shim = 'data:text/javascript,' + encodeURIComponent(`export * from ${JSON.stringify(real)}; export const WebGLRenderer = globalThis.__FakeRenderer;`);
+// A shot with depth of field renders through EffectComposer, which needs a real GL context: stand in for it too.
+const composer = 'data:text/javascript,' + encodeURIComponent('export class EffectComposer { constructor(r) { this.r = r; } addPass(p) { if (p.scene) this.p = p; } setSize() {} setPixelRatio() {} dispose() {} render() { if (this.p) this.r.render(this.p.scene, this.p.camera); } }');
 registerHooks({ resolve(s, c, next) {
+  if (s.endsWith('/postprocessing/EffectComposer.js') && c.parentURL && c.parentURL.endsWith('/player.js')) return { url: composer, shortCircuit: true };
   if (s === 'three' && c.parentURL && (c.parentURL.endsWith('/player.js') || c.parentURL.endsWith('export-gltf-page.js'))) return { url: shim, shortCircuit: true };
   return next(s, c);
 } });
