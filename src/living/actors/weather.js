@@ -4,6 +4,8 @@
 import { createFall } from './rain-fall.js';
 import { buildCover, coverForExport } from './rain-cover.js';
 import { createSplashes } from './rain-splash.js';
+import { glassClock, glassLamps } from './rain-glass.js';
+import { lampSites } from '../district/streetlights.js';
 
 const ID = 'weather';
 const RAIN_SECONDS = 60;
@@ -120,7 +122,8 @@ export function createView(THREE, district, tapeMeta, { puddleCount = 24 } = {})
   group.add(splash.group);
   const fall = createFall(THREE, { seed, gusts: gustTable(seed), cover, lamps: splash.lamps, near: splash.near });
   group.add(fall.group);
-  group.userData.film = { ...group.userData.film, cover: coverForExport(cover), splash: splash.exported(), fall: fall.exported() }; // what sandbox/living/rain.py gets
+  glassClock.lamps = glassLamps(THREE, district?.group, district ? lampSites().map(([x, z]) => [x, 5.05, z]) : []); glassClock.sky.value = splash.ambient; // what the water on the windows lights up with
+  group.userData.film = { ...group.userData.film, cover: coverForExport(cover), splash: splash.exported(), fall: fall.exported(), glass: { lamps: glassClock.lamps.map(({ p, e }) => [...p, ...e]) } }; // what sandbox/living/rain.py gets
 
   // Puddles: feathered irregular wet patches (alpha-mapped, not hard discs); ripples via an
   // animated normal-ish vertex wobble in the shader time uniform.
