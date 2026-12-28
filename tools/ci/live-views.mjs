@@ -39,7 +39,8 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const launch = () => puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 150000,
+// protocolTimeout has to stay above the 240 s that open() waits: five pages load at once and take 120 to 150 s here.
+const launch = () => puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 270000,
   args: ['--no-sandbox', '--window-size=1280,640', '--force-device-scale-factor=1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 const t0 = Date.now(), log = (...a) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s`, ...a);
