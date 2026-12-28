@@ -48,6 +48,72 @@ def principled(mat):
     return next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
 
 
+def add_map_lamp(cfg, scene):
+    """The desk lamp over the child's map (the district carries no Light objects). Its light is computed in the materials
+    of the table things, the way setup_scene treats unshadowed point lights: a sampled lamp beside hundreds of emissive
+    meshes arrives as speckle at low sample counts, and this way the folds of the paper shade cleanly."""
+    from mathutils import Vector
+    bulb = next((o for o in bpy.data.objects if o.name.startswith("childMap.lampBulb")), None)
+    paper = next((o for o in bpy.data.objects if o.name.startswith("childMap.paper")), None)
+    if bulb is None or paper is None:
+        return None
+    scene.frame_set(cfg["frame0"])
+    bpy.context.view_layer.update()  # matrix_world of freshly imported children is stale until then
+    opts = cfg.get("mapLamp") or {}
+    at = bulb.matrix_world.translation.copy()
+    aim = paper.matrix_world @ (sum((Vector(c) for c in paper.bound_box), Vector()) / 8) + Vector(opts.get("aimOffset", (0, 0, 0)))
+    axis = (aim - at).normalized()
+    tint = tuple(opts.get("color", (1.0, 0.78, 0.52)))
+    n_mats = 0
+    for mat in bpy.data.materials:
+        if not mat.use_nodes or not mat.name.startswith("childMap.") or mat.name.startswith("childMap.glow"):
+            continue
+        p = principled(mat)
+        nt = mat.node_tree
+        out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.inputs["Surface"].links), None)
+        if p is None or out is None:
+            continue
+
+        def node(kind, op, *args):
+            n = nt.nodes.new(kind)
+            n.operation = op
+            for i, v in enumerate(args):
+                if isinstance(v, bpy.types.NodeSocket):
+                    nt.links.new(v, n.inputs[i])
+                else:
+                    n.inputs[i].default_value = v
+            return n
+
+        def vm(op, *args):
+            return node("ShaderNodeVectorMath", op, *args).outputs["Value" if op in ("DOT_PRODUCT", "LENGTH") else "Vector"]
+
+        def m(op, *args):
+            return node("ShaderNodeMath", op, *args).outputs[0]
+
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        to = vm("SUBTRACT", tuple(at), geo.outputs["Position"])
+        dist = vm("LENGTH", to)
+        unit = vm("NORMALIZE", to)
+        bent = p.inputs["Normal"].links  # the folds are a normal map
+        normal = bent[0].from_socket if bent else geo.outputs["Normal"]
+        facing = m("MAXIMUM", vm("DOT_PRODUCT", normal, unit), 0.0)
+        off_axis = m("SUBTRACT", 1.0, m("MULTIPLY", vm("DOT_PRODUCT", unit, tuple(axis)), -1.0))
+        cone = m("POWER", math.e, m("MULTIPLY", off_axis, -1.0 / opts.get("spread", 0.12)))
+        power = m("MULTIPLY", m("DIVIDE", m("MULTIPLY", facing, cone), m("MULTIPLY", dist, dist)), opts.get("power", 0.4))
+        em = nt.nodes.new("ShaderNodeEmission")
+        base = p.inputs["Base Color"]
+        src = base.links[0].from_socket if base.links else tuple(base.default_value)[:3]
+        nt.links.new(vm("MULTIPLY", src, tint), em.inputs["Color"])
+        nt.links.new(power, em.inputs["Strength"])
+        add = nt.nodes.new("ShaderNodeAddShader")
+        nt.links.new(out.inputs["Surface"].links[0].from_socket, add.inputs[0])
+        nt.links.new(em.outputs[0], add.inputs[1])
+        nt.links.new(add.outputs[0], out.inputs["Surface"])
+        mat.cycles.emission_sampling = "NONE"
+        n_mats += 1
+    return {"materials": n_mats, "bulb": [round(v, 2) for v in at], "distance": round((aim - at).length, 3)}
+
+
 def apply_living(cfg, scene):
     """Living extras the legacy setup does not know. Returns a report dict."""
     f0 = cfg["frame0"]
@@ -112,6 +178,7 @@ def apply_living(cfg, scene):
         mid = w["a"][len(w["a"]) // 2]
         rep["weatherMid"] = {"rain": mid[0], "wetness": mid[1], "wind": mid[2:]}
     rep["staticSnapshots"] = {k: v["kept"] for k, v in (cfg.get("staticSnapshots") or {}).items()}
+    rep["mapLamp"] = add_map_lamp(cfg, scene)
     return rep
 
 
