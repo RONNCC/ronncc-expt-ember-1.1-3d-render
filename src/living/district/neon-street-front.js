@@ -10,7 +10,7 @@ const PX = 400; // canvas pixels per metre of sign
 const LATIN = '"Liberation Sans Narrow","Arial Narrow","Liberation Sans",Arial,sans-serif';
 
 // One line (or column) of lettering, each glyph fitted to its own cell, no frame. tube: only the outline, as bent neon tube.
-function lettering(text, fg, bg, { vertical = false, tube = false, pad = 0.08, latin = false, shade = 0, rail = false, line = 7, thin = 0 } = {}) {
+function lettering(text, fg, bg, { vertical = false, tube = false, pad = 0.08, latin = false, tall = 0.56, shade = 0, rail = false, line = 7, thin = 0 } = {}) {
   return (c, w, h) => {
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
     if (shade) { // a light box is brightest in front of its tubes and falls off to the edges
@@ -28,7 +28,7 @@ function lettering(text, fg, bg, { vertical = false, tube = false, pad = 0.08, l
       if (thin) { c.strokeStyle = bg; c.lineWidth = thin; c.strokeText(s, 0, 0); c.strokeStyle = fg; } // the light behind eats into painted strokes
       c.restore();
     };
-    if (latin) { put(text, w / 2, h / 2, w * (1 - 2 * pad), h * 0.56); return; }
+    if (latin) { put(text, w / 2, h / 2, w * (1 - 2 * pad), h * tall); return; }
     const n = [...text].length, step = (vertical ? h : w) * (1 - (vertical ? 0.04 : 0.05)) / n, off = (vertical ? h : w) * (vertical ? 0.02 : 0.025), side = Math.min(step * 0.86, (vertical ? w : h) * (1 - 2 * pad));
     [...text].forEach((ch, i) => { const q = off + step * (i + 0.5); if (vertical) put(ch, w / 2, q, side, Math.min(step * 0.86, side * 1.12)); else put(ch, q, h / 2, Math.min(step * 0.86, side * 1.1), side); });
   };
@@ -64,8 +64,8 @@ export function buildFront(THREE, { group, halo, rnd }) {
 
   const wallA = std(0x1d2c2f, { emissive: 0x060e11, emissiveIntensity: 1 }), wallB = std(0x182528, { emissive: 0x050c0f, emissiveIntensity: 1 }), trim = std(0x26363a), soot = std(0x0c1416), iron = std(0x0b1012, { roughness: 0.55, metalness: 0.3 }), rust = std(0x2e1d14, { roughness: 0.7 }), cloths = [0x46555a, 0x5a3b30, 0x33454e, 0x5d5a50].map((c) => std(c));
   const lived = (name, hex, k, how) => { const m = textMat(THREE, `neonStreet.room.${name}`, 128, 128, parseInt(hex.slice(1), 16), true, room(hex, how)); m.color.setHex(0x0a0a0a); m.emissiveIntensity = k; m.userData.room = true; return m; };
-  const teal = glow(0x4a8f8a, 0.42), tealShade = glow(0x376f70, 0.4), tealDim = glow(0x2a6462, 0.36), orange = lived('orange', '#c8642c', 0.62, { curtain: 0.9, lamp: 0.6 }), amber = lived('amber', '#f0964c', 0.85, { curtain: 0.7, lamp: 0.7, low: 0.36 }), pale = lived('pale', '#b4cec2', 0.72, { curtain: 0.35 }), dark = std(0x070c0e, { roughness: 0.25 });
-  const haze = glow(0x566c80, 0.62), hazeHi = glow(0x8a9fb2, 0.85), hazeLo = glow(0x34485a, 0.5), tubes = glow(0xffa040, 2.2), bulb = glow(0xffc070, 2.4);
+  const teal = glow(0x4a8f8a, 0.42), tealShade = glow(0x376f70, 0.4), tealDim = glow(0x2a6462, 0.36), orange = lived('orange', '#d8702a', 1.6, { curtain: 0.3, lamp: 0.6 }), amber = lived('amber', '#ec7c34', 1.0, { curtain: 0.5, lamp: 0.55, low: 0.2 }), pale = lived('pale', '#b4cec2', 0.72, { curtain: 0.35 }), dark = std(0x070c0e, { roughness: 0.25 });
+  const haze = glow(0x566c80, 0.62), hazeHi = glow(0x8a9fb2, 0.85), hazeLo = glow(0x34485a, 0.5), tubes = glow(0xffa040, 2.2), bulb = glow(0xffb050, 3);
   const F = 52.9, B = 52.12; // face of the upper floors over the pavement, and of the wall behind
 
   // ---------- walls ----------
@@ -100,28 +100,34 @@ export function buildFront(THREE, { group, halo, rnd }) {
   cooler(-22.05, 3.05); cooler(-20.35, 4.72); cooler(-19.4, 4.7); cooler(-24.1, 4.75);
 
   // ---------- loggias: rooms set back behind iron balconies, one over the other ----------
-  const rail = (x0, x1, y, z, h = 0.56, step = 0.095) => {
-    slab(iron, x0, x1, y + h - 0.02, y + h + 0.02, z - 0.02, z + 0.02); slab(iron, x0, x1, y + 0.06, y + 0.085, z - 0.01, z + 0.01); slab(iron, x0, x1, y + h * 0.78, y + h * 0.78 + 0.018, z - 0.01, z + 0.01);
-    for (let x = x0; x <= x1 + 1e-6; x += step) slab(iron, x - 0.008, x + 0.008, y, y + h, z - 0.008, z + 0.008);
+  const black = std(0x05080a, { roughness: 0.7 }); // railings against lit rooms
+  const rail = (x0, x1, y, z, h = 0.56, step = 0.095, bar = 0.008) => {
+    slab(black, x0, x1, y + h - 0.02, y + h + 0.02, z - 0.02, z + 0.02); slab(black, x0, x1, y + 0.06, y + 0.085, z - 0.01, z + 0.01); slab(black, x0, x1, y + h * 0.78, y + h * 0.78 + 0.018, z - 0.01, z + 0.01);
+    for (let x = x0; x <= x1 + 1e-6; x += step) slab(black, x - bar, x + bar, y, y + h, z - 0.008, z + 0.008);
   };
-  const deck = (x0, x1, y, z = 53.5, h = 0.56) => {
-    slab(trim, x0, x1, y - 0.09, y, B, z + 0.05); slab(soot, x0, x1, y - 0.15, y - 0.09, B, z - 0.08); rail(x0, x1, y, z, h);
+  const edge = std(0x4a5f63, { emissive: 0x14282b, emissiveIntensity: 1 }); // the floor's concrete edge, washed by the signs
+  const deck = (x0, x1, y, z = 53.5, h = 0.48, thick = 0.27) => {
+    slab(soot, x0, x1, y - thick, y, B, z); slab(edge, x0 - 0.02, x1 + 0.02, y - thick + 0.05, y, z, z + 0.05); slab(trim, x0 - 0.02, x1 + 0.02, y - thick, y - thick + 0.045, z, z + 0.035); rail(x0, x1, y, z, h, 0.1, 0.013);
     for (const x of [x0, x1]) { slab(iron, x - 0.015, x + 0.015, y + h - 0.02, y + h + 0.02, F, z); for (let q = F; q < z; q += 0.1) slab(iron, x - 0.008, x + 0.008, y, y + h, q - 0.008, q + 0.008); }
   };
-  for (const y of [3.04, 4.32, 5.74, 7.2]) deck(-18.55, -16.12, y);
-  for (const x of [-18.5, -16.95, -16.15]) slab(iron, x - 0.035, x + 0.035, 3.04, 9, 53.42, 53.49); // posts from floor to floor
-  const back = 52.55; slab(soot, -18.6, -16.1, 2.92, 11, B, back);
-  win(-18.02, -17.4, 4.4, 5.4, amber, { cols: 3, rows: [0.3, 0.68], z: back, sill: false, open: 2 }); win(-17.3, -16.9, 4.36, 5.36, pale, { cols: 2, rows: [0.5], z: back, sill: false }); win(-16.75, -16.2, 4.36, 5.3, pale, { cols: 2, rows: [0.3, 0.75], z: back, sill: false, open: 0 });
-  win(-17.75, -17.3, 3.12, 3.92, teal, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.1, -16.5, 3.12, 3.9, orange, { cols: 2, z: back, sill: false }); win(-18.3, -17.7, 5.82, 6.8, tealDim, { cols: 2, z: back, sill: false }); win(-17.3, -16.5, 5.82, 6.8, dark, { cols: 3, z: back, sill: false });
-  slab(cloths[1], -18.42, -17.7, 3.68, 3.72, 53.0, 53.6).rotation.x = 0.35; slab(cloths[1], -18.42, -17.7, 3.5, 3.63, 53.58, 53.6); // a canvas blind let down
-  for (const [y, xs] of [[5.62, [-18.3, -18.12, -17.9, -16.7, -16.5]], [4.2, [-17.2, -16.98, -16.6]], [7.1, [-18, -17.6, -17.4]]]) { slab(iron, -18.5, -16.2, y - 0.006, y + 0.006, 53.3, 53.31); xs.forEach((x, i) => slab(cloths[(i * 3 + Math.round(y)) % 4], x, x + 0.13, y - 0.24 - 0.05 * (i % 2), y, 53.3, 53.312)); } // washing
-  for (const [x, y] of [[-18.2, 5.74], [-17.8, 5.74], [-16.4, 4.32], [-17.0, 3.04]]) { slab(rust, x, x + 0.14, y, y + 0.12, 53.3, 53.42); for (let i = 0; i < 9; i++) rod(cloths[0], [x + 0.07, y + 0.1, 53.36], [x + 0.07 + (rnd() - 0.5) * 0.3, y + 0.2 + rnd() * 0.25, 53.36 + (rnd() - 0.5) * 0.2], 0.012); } // potted plants
+  deck(-18.55, -16.0, 3.0, 53.5, 0.48, 0.1); for (const y of [4.4, 5.8, 7.2]) deck(-18.55, -16.0, y);
+  for (const x of [-18.62, -17.31, -16.0]) slab(soot, x - 0.09, x + 0.09, 2.92, 9, 53.36, 53.47); // piers from floor to floor
+  const back = 52.55; slab(soot, -18.6, -15.95, 2.92, 11, B, back);
+  // the lit flat: a wide amber room with sliding doors, its pale kitchen and stair landing beside it, lamplight in the chinks of a screen
+  win(-18.02, -17.34, 4.42, 5.48, amber, { cols: 3, rows: [0.3], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.48, pale, { cols: 2, rows: [0.2], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.4, pale, { cols: 2, rows: [0.3], z: back, sill: false });
+  slab(amber, -18.49, -18.42, 4.45, 4.98, back, back + 0.02); slab(amber, -18.17, -18.1, 4.45, 4.95, back, back + 0.02);
+  // the flat below: dark but for a green lamp behind the let-down blind
+  slab(teal, -18.51, -18.4, 3.0, 4.08, back, back + 0.02); win(-17.76, -17.3, 3.02, 3.72, tealDim, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.1, -16.5, 3.12, 3.9, dark, { cols: 2, z: back, sill: false }); win(-18.3, -17.7, 5.82, 6.8, tealDim, { cols: 2, z: back, sill: false }); win(-17.3, -16.5, 5.82, 6.8, dark, { cols: 3, z: back, sill: false });
+  const cloth = std(0x5e3d30, { emissive: 0x2a150e, emissiveIntensity: 0.8 }); slab(cloth, -18.52, -17.78, 3.68, 3.99, 53.58, 53.6); slab(cloth, -18.52, -17.78, 3.97, 4.0, 53.45, 53.6); for (let x = -18.5; x < -17.8; x += 0.09) slab(cloth, x, x + 0.045, 3.66, 3.98, 53.6, 53.612); // a canvas blind let down over the railing
+  rail(-20.0, -19.25, 3.06, 53.2, 0.45, 0.1, 0.013); slab(soot, -20.0, -19.25, 2.98, 3.06, F, 53.24); // window box of iron at the next house
+  for (const [y, xs] of [[5.62, [-18.3, -18.12, -17.9, -16.7, -16.5]], [7.1, [-18, -17.6, -17.4]]]) { slab(iron, -18.5, -16.2, y - 0.006, y + 0.006, 53.3, 53.31); xs.forEach((x, i) => slab(cloths[(i * 3 + Math.round(y)) % 4], x, x + 0.13, y - 0.24 - 0.05 * (i % 2), y, 53.3, 53.312)); } // washing
+  for (const [x, y] of [[-18.2, 5.74], [-17.8, 5.74], [-16.4, 4.4], [-17.0, 3.0]]) { slab(rust, x, x + 0.14, y, y + 0.12, 53.3, 53.42); for (let i = 0; i < 9; i++) rod(cloths[0], [x + 0.07, y + 0.1, 53.36], [x + 0.07 + (rnd() - 0.5) * 0.3, y + 0.2 + rnd() * 0.25, 53.36 + (rnd() - 0.5) * 0.2], 0.012); } // potted plants
 
   // ---------- fire stair in front of the gap, landings joined by steep flights ----------
   const stair = (x0, x1, ys, z0, z1) => {
     for (const x of [x0, x1]) for (const z of [z0, z1]) slab(iron, x - 0.025, x + 0.025, 2.9, 10, z - 0.025, z + 0.025);
     ys.forEach((y, i) => {
-      slab(iron, x0, x1, y - 0.03, y, z0, z1); rail(x0, x1, y, z1, 0.5, 0.11); rail(x0, x1, y, z0, 0.5, 0.22);
+      slab(iron, x0, x1, y - 0.03, y, z0, z1); rail(x0, x1, y, z1, 0.5, 0.11);
       const y1 = ys[i + 1]; if (y1 === undefined) return;
       const a = i % 2 ? x1 - 0.1 : x0 + 0.1, b = i % 2 ? x0 + 0.1 : x1 - 0.1;
       for (const z of [z1 - 0.38, z1 - 0.06]) { rod(iron, [a, y, z], [b, y1, z], 0.02); rod(iron, [a, y + 0.42, z], [b, y1 + 0.42, z], 0.01); }
@@ -131,7 +137,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   stair(-15.95, -15.0, [2.98, 4.25, 5.5, 6.75, 8], 52.75, 53.4);
   // the gap: big old panes full of grey light, their bars, decks and a warm room low down
   for (const [x0, x1, y0, y1, m, c, q] of [[-14.95, -13.55, 5.15, 6.35, hazeHi, 3, [0.33, 0.7]], [-14.95, -13.55, 6.6, 7.9, hazeHi, 3, [0.4]], [-14.95, -14.35, 4.15, 4.95, haze, 2, [0.5]], [-14.25, -13.6, 4.15, 4.95, hazeHi, 2, [0.35]], [-13.3, -12.0, 5.25, 6.4, haze, 3, [0.3, 0.7]], [-13.3, -12.0, 6.65, 8, hazeHi, 3, [0.5]], [-13.3, -12.1, 4.1, 5.0, haze, 3, [0.4]]]) win(x0, x1, y0, y1, m, { cols: c, rows: q, z: B, sill: false });
-  win(-14.98, -14.25, 3.12, 3.88, orange, { cols: 4, rows: [0.5], z: B, sill: false }); win(-13.2, -12.75, 3.2, 3.8, pale, { cols: 2, rows: [0.4], z: B, sill: false });
+  win(-14.7, -14.02, 3.2, 3.92, orange, { cols: 4, rows: [0.5], z: B, sill: false }); cooler(-16.02, 3.24); win(-13.2, -12.75, 3.2, 3.8, pale, { cols: 2, rows: [0.4], z: B, sill: false });
   for (const [x0, x1, y] of [[-14.98, -13.4, 5.02], [-13.35, -11.9, 4.02], [-14.98, -13.4, 6.47], [-13.35, -11.9, 5.16]]) { slab(soot, x0, x1, y - 0.07, y, B, 52.55); rail(x0, x1, y, 52.55, 0.4, 0.11); }
   cooler(-14.0, 3.4, B);
   // the next house: its pale side and front catch the same light
@@ -160,11 +166,11 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.26, wall: F, pad: 0.07 });
   sign('KWONG FAT', -19.7, -19.22, 3.23, 3.6, 53.6, '#a8f4d8', '#0c3f34', { k: 0.8, latin: true, pad: 0.06 });
   // picture house: cream light box with bulbs along its lower edge, tubes down both sides of the door
-  sign('星輝戲院', -18.0, -16.0, 2.3, 2.78, 52.97, '#6a4028', '#ffe0ae', { k: 2.0, thin: 5, halo: 0xffa850, ho: 0.3, pad: 0.1 }); sign('CINEMA', -16.0, -14.85, 2.3, 2.78, 52.97, '#a06a44', '#ffe0ae', { k: 2.0, thin: 9, latin: true, pad: 0.12 });
-  slab(iron, -18.0, -14.85, 2.2, 2.3, 52.15, 52.96); for (let x = -17.96; x < -14.86; x += 0.115) slab(bulb, x, x + 0.045, 2.22, 2.262, 52.96, 52.99);
+  sign('星輝戲院', -18.0, -16.0, 2.3, 2.78, 52.97, '#6a4028', '#ffe0ae', { k: 2.0, thin: 5, halo: 0xffa850, ho: 0.3, pad: 0.1 }); sign('CINEMA', -16.0, -14.85, 2.3, 2.78, 52.97, '#9c6238', '#ffe0ae', { k: 2.0, thin: 3, latin: true, tall: 0.42, pad: 0.2 });
+  slab(iron, -18.0, -14.85, 2.2, 2.3, 52.15, 52.96); const lampGlass = new THREE.SphereGeometry(0.03, 8, 6); for (let x = -17.92; x < -14.9; x += 0.15) { const m = new THREE.Mesh(lampGlass, bulb); m.position.set(x, 2.215, 52.99); parts.add(m); }
   bloom(-16.4, 2.2, 53.05, 4.2, 0.8, 0xff9a40, 0.22);
   for (const [x, a] of [[-18.27, 0.9], [-15.35, 1.0]]) { slab(tubes, x - 0.028, x + 0.028, a, 1.42, 52.68, 52.72); slab(tubes, x - 0.028, x + 0.028, 1.5, 2.12, 52.68, 52.72); slab(iron, x - 0.07, x + 0.07, 0, 2.2, 52.4, 52.67); }
-  sign('明星', -16.9, -16.24, 1.88, 2.09, 52.74, '#ffb070', '#a01208', { k: 1.4 });
+  sign('明星', -16.97, -16.33, 1.9, 2.14, 52.74, '#ffd8a8', '#c01408', { k: 2.2 }); sign('票房', -16.31, -16.01, 1.41, 1.57, 53.2, '#fff4dc', '#14181a', { k: 1.6 });
   // red neon blade: bent tube round every stroke
   sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff8a5c', '#a01009', { vertical: true, tube: true, rail: true, k: 1.7, halo: 0xff2010, ho: 0.62, wall: B, pad: 0.13 });
   sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06 });
@@ -174,16 +180,16 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('明珠冰室', -11.1, -9.4, 2.2, 2.62, 53.0, '#3a3c36', '#f8f4e2', { k: 1.15, halo: 0xfff0d0, ho: 0.15, pad: 0.05 });
 
   // ---------- ground floor ----------
-  const mouth = glow(0x5a2e14, 0.4), cool = glow(0x16302f, 0.4), lit = glow(0xe8e8cc, 1.2), gilt = glow(0xffa858, 0.8);
+  const mouth = glow(0x5a2e14, 0.4), cool = glow(0x16302f, 0.4), lit = glow(0xd8e8cc, 0.6), gilt = glow(0xffa048, 1.6);
   const foyer = textMat(THREE, 'neonStreet.foyer', 256, 192, 0x5a2e14, true, (c, w, h) => { // the picture house's entrance under its own bulbs: brown boards, posters behind glass, dark doors
-    c.fillStyle = '#b4602c'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#a84a1a'; c.fillRect(0, 0, w, h);
     for (const [x, y, q, t, m] of [[4, 34, 34, 74, '#e8a050'], [46, 30, 28, 60, '#7a3420'], [178, 30, 30, 62, '#d08a48'], [216, 34, 34, 74, '#8a4a30']]) { c.fillStyle = '#2a120a'; c.fillRect(x - 3, y - 3, q + 6, t + 6); c.fillStyle = m; c.fillRect(x, y, q, t); c.fillStyle = 'rgba(40,14,8,0.6)'; c.fillRect(x + q * 0.3, y + t * 0.25, q * 0.45, t * 0.75); }
     c.fillStyle = '#4a2010'; c.fillRect(82, 20, 90, 172); c.fillStyle = '#90481e'; c.fillRect(88, 28, 36, 80); c.fillRect(130, 28, 36, 80);
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, 'rgba(6,3,2,0.35)'); g.addColorStop(1, 'rgba(4,4,5,0.9)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, 'rgba(6,3,2,0.25)'); g.addColorStop(1, 'rgba(4,4,5,0.7)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
   });
-  foyer.color.setHex(0x3a2418); foyer.emissiveIntensity = 0.75;
+  foyer.color.setHex(0x2a160c); foyer.emissiveIntensity = 1.7;
   const canvas = std(0x10201f, { roughness: 0.9 });
-  for (const [x0, x1, y] of [[-23.2, -21.75, 2.1], [-21.6, -18.45, 2.08], [-13.4, -11.3, 2.02], [-11.2, -9, 2.08]]) { const a = slab(canvas, x0, x1, y - 0.025, y + 0.025, 52.4, 53.5); a.rotation.x = 0.3; slab(canvas, x0, x1, y - 0.36, y - 0.17, 53.44, 53.46); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) rod(iron, [x, y - 0.19, 53.42], [x, y - 0.55, 52.4], 0.01); }
+  for (const [x0, x1, y] of [[-23.2, -21.75, 2.1], [-21.6, -18.8, 2.08], [-13.4, -11.3, 2.02], [-11.2, -9, 2.08]]) { const a = slab(canvas, x0, x1, y - 0.025, y + 0.025, 52.4, 53.5); a.rotation.x = 0.3; slab(canvas, x0, x1, y - 0.36, y - 0.17, 53.44, 53.46); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) rod(iron, [x, y - 0.19, 53.42], [x, y - 0.55, 52.4], 0.01); }
   for (const [x0, x1, m] of [[-23.1, -21.8, mouth], [-21.5, -20.1, cool], [-19.9, -18.55, cool], [-18.1, -15.5, foyer], [-14.8, -13.6, cool], [-13.3, -11.8, cool], [-11.1, -9.0, mouth]]) slab(m, x0, x1, 0.1, 1.95, B + 0.02, B + 0.05);
   for (const x of [-23.25, -21.65, -20.0, -18.45, -15.15, -13.45, -11.5, -8.8]) slab(wallB, x - 0.15, x + 0.15, 0, 2.2, B, 52.5);
   for (const [x, y] of [[-17.85, 1.7], [-15.58, 1.7]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.15, 28), gilt); m.position.set(x, y, 52.5); parts.add(m); slab(iron, x - 0.05, x + 0.05, y - 0.15, y + 0.02, 52.5, 52.52); slab(soot, x - 0.19, x + 0.19, 0.2, 2.1, 52.3, 52.48); }
@@ -192,15 +198,15 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (let i = 0; i < 60; i++) { const x = -23 + rnd() * 14; if (x > -18.3 && x < -15.2) continue; const w = 0.08 + rnd() * 0.16, y = 0.15 + Math.floor(rnd() * 4) * 0.36; slab(cloths[i % 4], x, x + w, y, y + 0.1 + rnd() * 0.2, 52.2, 52.3 + rnd() * 0.3); } // goods on shelves and crates
 
   // ---------- the crowd: coats, heads and umbrella tops running into one another, dark against the lights behind them ----------
-  const coats = [0x0d1416, 0x11181c, 0x14130f, 0x0c1a1a, 0x1a1614].map((c) => std(c, { roughness: 1, metalness: 0 })), silk = [0x080d10, 0x0d1214, 0x120d0c, 0x0a1213].map((c) => std(c, { roughness: 1, metalness: 0, side: THREE.DoubleSide }));
+  const coats = [0x05080a, 0x070a0c, 0x080706, 0x050b0b, 0x0a0807].map((c) => std(c, { roughness: 1, metalness: 0 })), silk = [0x040607, 0x06090a, 0x080605, 0x05090a].map((c) => std(c, { roughness: 1, metalness: 0, side: THREE.DoubleSide }));
   const figure = new THREE.LatheGeometry([[0.1, 0.3], [0.17, 0.42], [0.18, 0.62], [0.155, 0.78], [0.2, 0.98], [0.19, 1.08], [0.08, 1.15], [0.055, 1.18], [0.095, 1.25], [0.098, 1.33], [0.05, 1.41], [0, 1.42]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
   const leg = new THREE.CylinderGeometry(0.075, 0.05, 1, 7), ribs = 8, dome = new THREE.SphereGeometry(0.45, ribs * 2, 5, 0, Math.PI * 2, 0, 1.2); // cloth drawn tight between the ribs: its edge hangs in scallops
   { const q = dome.attributes.position; for (let i = 0; i < q.count; i++) { const v = i % (ribs * 2 + 1) % 2, t = Math.floor(i / (ribs * 2 + 1)) / 5; if (v) { q.setY(i, q.getY(i) + 0.05 * t * t); q.setX(i, q.getX(i) * (1 - 0.06 * t)); q.setZ(i, q.getZ(i) * (1 - 0.06 * t)); } } dome.computeVertexNormals(); }
   const put = (geo, mat, x, y, z, s = [1, 1, 1], ry = 0, tilt = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); m.rotation.set(tilt, ry, tilt * 0.7); parts.add(m); };
-  const some = (list) => list[Math.floor(rnd() * list.length)], vest = glow(0x1f6a3c, 0.22, 0x0c2014), spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
+  const some = (list) => list[Math.floor(rnd() * list.length)], vest = glow(0x1f6a3c, 0.09, 0x08140c), spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
   // knots of people: middle, how many, how many of them under an umbrella
-  for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-18.6, 53.3, 2, 0], [-17.2, 53.8, 3, 1], [-16.4, 54.1, 3, 0], [-15.5, 53.5, 3, 1], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
-    const x = cx + (i - (n - 1) / 2) * 0.34 + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = 0.92 + rnd() * 0.2, wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = cx < -20 && !i ? vest : some(coats), step = 0.05 + rnd() * 0.09;
+  for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 1], [-17.1, 54.0, 3, 1], [-16.4, 54.1, 4, 2], [-15.5, 53.6, 3, 1], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
+    const x = cx + (i - (n - 1) / 2) * 0.34 + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = 1.02 + rnd() * 0.2, wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = cx < -20 && !i ? vest : some(coats), step = 0.05 + rnd() * 0.09;
     for (const e of [-1, 1]) put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
     put(figure, c, x, 0.15, z, [wide, h, wide * 0.72], turn, (rnd() - 0.5) * 0.14);
     for (const e of [-1, 1]) rod(c, [x + e * 0.17 * wide, 0.15 + 1.05 * h, z], [x + e * (0.2 + rnd() * 0.06), 0.15 + (0.62 + rnd() * 0.14) * h, z + 0.04 + rnd() * 0.16], 0.035); // arms
