@@ -20,6 +20,7 @@ import { GLYPHS } from './facade-glyphs.js';
 import { shopCrew } from './facade-people.js';
 import { WALKING, SHADED } from './walking.js';
 import { grimeOn } from './grime-walk.js';
+import { balconyLife } from './facade-lived.js';
 import { litSigns, HANG, hangStep, BULBS } from './facade-signs.js';
 import { roomLife } from './facade-rooms.js';
 import { NOOKS, nookKit } from './facade-nooks.js';
@@ -195,6 +196,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   const signs = WALKING ? litSigns(THREE, { W, M, rngOf, BOARDS }) : null; // on foot: signs that are light themselves, and what they throw on wall and road
   const crew = shopCrew(THREE, M.room, GOODS.white[0]);
   const Q = shopParts({ W, M, jit, pick, between, r: () => r(), detail: () => D, signs });
+  const lived = signs && balconyLife({ W, M, jit, pick, between, r: () => r(), detail: () => D, CLOTHS, COOL }); // behind the panes of closed-in balconies
   const life = signs && roomLife({ W, M, S: signs, Q, r: () => r(), between });
   let makeNook = null; // the narrow places between the shops (facade-nooks.js), on foot
 
@@ -267,7 +269,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     quad(wall, [L, T, 0], [R, T, 0], [R, T, -rec], [L, T, -rec], dk); quad(M.stone, [L, B, -rec], [R, B, -rec], [R, B, 0], [L, B, 0], dk);
     const sh = o.lived === 'walk' ? home(u, y, w, h, rec, o) : flat(u, y, w, h, rec + 0.05, kind, o.near ?? 9), on = { warm: 1, cool: 1, tv: 0.25, altar: 0.1, dim: 0.14, dark: 0.02 }[kind];
     // frame
-    const fd = -rec + 0.02, ft = 0.045, bar = (cu, cy, a, b, t = 0.05) => box(M.metal, cu, cy, fd, a, b, t, fr);
+    if (o.closed && (r() < 0.8)) lived.things(L, R, B, T, -rec - 0.045, typeof sh === 'number' ? sh : 0.12); const fd = -rec + 0.02, ft = 0.045, bar = (cu, cy, a, b, t = 0.05) => box(M.metal, cu, cy, fd, a, b, t, fr);
     bar(u, B + ft / 2, w, ft); bar(u, T - ft / 2, w, ft); bar(L + ft / 2, y, ft, h); bar(R - ft / 2, y, ft, h);
     const n = o.panes ?? (w > 1.9 ? 4 : w > 1.1 ? 3 : 2), tr = h > 1.15 ? T - h * 0.27 : T, pw = (w - 2 * ft) / n;
     if (tr < T) bar(u, tr, w, 0.05);
@@ -304,7 +306,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const L = u - w / 2, R = u + w / 2, B = y - h / 2, T = y + h / 2, z = -rec - 0.05, near = o.near ?? 9, shut = near < 0.6, q = (a, b, c, e, d, cols) => quad(M.room, [a, c, d], [b, c, d], [b, e, d], [a, e, d], null, { cols }), g = (c, ...k) => k.map((v) => c.map((x) => x * v));
     const v = r() / (o.busy ?? 1), amber = r() < 0.55, glow = pick(amber ? [[1, 0.6, 0.25], [1, 0.52, 0.19], [1, 0.72, 0.4]] : COOL); // the film's panes: muted amber and teal, never white
     if (v < 0.33 && !shut && !amber) { // a room under tubes: the ceiling is what one sees from the pavement
-      const tight = rec < 0.1 ? 0 : 0.22, k = between(0.24, 0.44), c = jit(pick(PALE), 0.12).map((e, i) => e * glow[i] * k);
+      const tight = rec < 0.1 ? 0 : 0.22, k = between(0.24, 0.44) * (o.closed ? 0.7 : 1), c = jit(pick(PALE), 0.12).map((e, i) => e * glow[i] * k);
       tubeRoom(L - tight, R + tight, B, T, z, Math.min(near - 0.1, between(1.7, 2.6)), glow, k); const what = r();
       if (what < 0.3) blind(L, R, T - h * between(0.25, 0.6), T, z + 0.012, c); else if (what < 0.62) { curtain(L, L + w * between(0.14, 0.32), B, T, z, c, null, 0.8); if (r() < 0.5) curtain(R - w * between(0.12, 0.3), R, B, T, z, c, null, 0.8); }
       if (r() < 0.3) person(L + w * between(0.3, 0.7), B, z - 0.35, h, glow.map((e) => e * 0.06));
@@ -318,13 +320,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       return sh;
     }
     if (v < 0.46) { // closed: a curtain or a blind with the lamp behind it, now and then somebody's shadow on it
-      const m = L + w * between(0.25, 0.75), k = between(0.22, 0.42), top = T - (r() < 0.3 ? h * 0.27 : 0), c = jit(pick(amber ? ['#c9b48c', '#b98a6a', '#a8b29a', '#c2a06a', '#9ab0b0', '#b4746a'] : PALE), 0.2).map((e, i) => (e * 0.85 + 0.12) * glow[i] * k * 1.7), fall = (a, b) => Math.exp(-(((a - m) / (0.45 * w + 0.35)) ** 2) - (((b - T + 0.35) / (0.9 * h)) ** 2)) + 0.16;
+      const m = L + w * between(0.25, 0.75), k = between(0.22, 0.42) * (o.closed ? 0.62 : 1), top = T - (r() < 0.3 ? h * 0.27 : 0), c = jit(pick(amber ? ['#c9b48c', '#b98a6a', '#a8b29a', '#c2a06a', '#9ab0b0', '#b4746a'] : PALE), 0.2).map((e, i) => (e * 0.85 + 0.12) * glow[i] * k * 1.7), fall = (a, b) => Math.exp(-(((a - m) / (0.45 * w + 0.35)) ** 2) - (((b - T + 0.35) / (0.9 * h)) ** 2)) + 0.16;
       if (top < T) q(L, R, top, T, z - 0.02, g(glow, 0.3 * k, 0.3 * k, 0.42 * k, 0.42 * k));
       if (r() < 0.62) { const n = Math.max(6, Math.round(w / (D > 1 ? 0.085 : 0.19))), ph = r() * 6, gap = between(0.3, 0.7); sheet(M.room, n, 2, (s, t) => [L + w * s, B + (top - B) * t, z + Math.sin(s * n * 1.5 + ph) * 0.02], (s, t) => { const f = fall(L + w * s, B + h * t) * (0.62 + 0.38 * Math.sin(s * n * 1.5 + ph + 1)) * (Math.abs(s - gap) < 0.6 / n ? 1.9 : 1); return c.map((e) => e * f); }); }
       else { const n = Math.round((top - B) / (D > 1 ? 0.075 : 0.15)), s = (top - B) / n, lift = r() < 0.4 ? Math.floor(n * between(0.2, 0.55)) : 0; for (let i = lift; i < n; i++) { const a = B + i * s, f = fall(L, a), m2 = fall(m, a), e = fall(R, a); for (const [x0, x1, p, t] of [[L, m, f, m2], [m, R, m2, e]]) q(x0, x1, a, a + s, z, [g(c, 0.32 * p)[0], g(c, 0.32 * t)[0], g(c, 1.05 * t)[0], g(c, 1.05 * p)[0]]); } if (lift) q(L, R, B, B + lift * s, z - 0.02, g(glow, 0.1, 0.1, 0.24, 0.24)); }
       if (r() < 0.36 && w > 0.8) person(L + w * between(0.3, 0.7), B, z + 0.028, h, c.map((e) => e * 0.16));
       return null;
     }
+    if (o.closed && v < 0.76) return lived.inner(L, R, B, T, z); // a closed-in balcony: one looks through it at the lit door of the flat
     // unlit: what stands across the road lies in the panes, each hung a little differently; a curtain or the household god's red bulbs behind
     const n = Math.max(2, Math.round(w / 0.55)), lampAt = [r(), r(), r()], hue = [[0.15, 0.09, 0.042], [0.085, 0.055, 0.03], pick([[0.02, 0.085, 0.066], [0.12, 0.032, 0.02], [0.1, 0.062, 0.03]])];
     for (let i = 0; i < n; i++) { const a = L + w * i / n, b = L + w * (i + 1) / n, tilt = (r() - 0.5) * 0.35, k = between(0.75, 1.3), m = y + tilt * h * 0.5, sky = [0.034 * k, 0.054 * k, 0.066 * k], mid = [0.018 * k, 0.026 * k, 0.031 * k], low = [0.06 * k, 0.04 * k, 0.022 * k];
@@ -471,7 +474,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   // The same on foot: sheets nailed up by whoever lives there, each with its own years: seams, rust from the nails and along the foot, one
   // sheet newer than the rest, a rack of pots, poles with washing, a tin hood. The face is drawn in a frame of its own, 0.8 m out.
   function closedIn(u, y, w, h, st) {
-    const o = 0.8, col = jit(pick(['#b9ad8c', '#8b9c84', '#7f9a94', '#94604c', '#aeb0a6', '#a08c68', '#8a949a', '#8f9a7c']), 0.14), B = y + 0.95, T = y + h - 0.45, F = W.getFrame(), L = u - w / 2, R = u + w / 2, cs = st.sash, rust = () => jit(pick(['#5a2f18', '#6e3c1c', '#43281a']), 0.25), P = M.prop, was = foot; foot = y;
+    const o = 0.8, col = jit(pick(['#b9ad8c', '#8b9c84', '#7f9a94', '#94604c', '#aeb0a6', '#a08c68', '#8a949a', '#8f9a7c', '#8e5e4c', '#66897e', '#bdb088', '#61767f', '#a08a68']), 0.16), B = y + 0.95, T = y + h - 0.45, F = W.getFrame(), L = u - w / 2, R = u + w / 2, cs = st.sash, rust = () => jit(pick(['#5a2f18', '#6e3c1c', '#43281a']), 0.25), P = M.prop, was = foot; foot = y;
     box(M.stone, u, y - 0.07, o / 2, w + 0.06, 0.14, o + 0.04, st.trim, { ch: D > 1 ? 0.02 : 0, back: true });
     for (const s of D > 1 ? [-0.36, 0.02, 0.38] : y < 8 ? [-0.3, 0.3] : []) box(M.stone, u + w * s, y - 0.2, o * 0.42, 0.12, 0.14, o * 0.84, st.trim.map((v) => v * 0.7), { back: true }); // the beams that carry it
     box(P, u, (y + B) / 2, o / 2, w - 0.02, B - y, o - 0.03, col.map((v) => v * 0.16), { back: true }); // the dark one sees in the seams
@@ -481,7 +484,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const n = Math.max(3, Math.round(w / between(0.5, 0.66))), pw = w / n, odd = r() < 0.7 ? Math.floor(r() * n) : -1, tin = r() < 0.28, H = B - y;
     if (tin) { const m = Math.round(w / (D > 1 ? 0.045 : 0.1)); sheet(P, m, 3, (s, t) => [L + w * s, y + H * t, Math.sin(s * m * Math.PI * 0.5) * 0.014], (s, t) => { const f = (0.72 + 0.3 * t + 0.16 * Math.sin(s * m * Math.PI * 0.5 + 0.9)) * (0.9 + 0.12 * Math.sin(Math.floor(s * n) * 7.3)), e = Math.max(0, 1 - t * 2.4) * (0.5 + 0.5 * Math.sin(s * 19 + n)); return [col[0] * f * (1 - 0.35 * e), col[1] * f * (1 - 0.55 * e), col[2] * f * (1 - 0.68 * e)]; }); }
     else for (let i = 0; i < n; i++) {
-      const g = 0.011, a = L + pw * i + g, b = a + pw - 2 * g, k = between(0.8, 1.12), c = i === odd ? jit(pick(['#c2bda8', '#5f7f86', '#8c5a3c', '#6f7a70']), 0.2) : col, d = (i === odd ? 0.012 : 0) + r() * 0.004, y1 = i === odd ? B - between(0, 0.3) : B, mid = y + H * between(0.25, 0.45);
+      const g = 0.011, a = L + pw * i + g, b = a + pw - 2 * g, k = between(0.8, 1.12), c = i === odd || r() < 0.14 ? jit(pick(['#c2bda8', '#5f7f86', '#8c5a3c', '#6f7a70', '#8f6a48', '#586f5f']), 0.2) : col, d = (i === odd ? 0.012 : 0) + r() * 0.004, y1 = i === odd ? B - between(0, 0.3) : B, mid = y + H * between(0.25, 0.45);
       const foot = [c[0] * 0.5 * k, c[1] * 0.4 * k, c[2] * 0.31 * k], body = c.map((v) => v * k), head = c.map((v) => v * k * 0.74); // rain keeps the foot brown and the lee under the sill dark
       quad(P, [a, y + 0.01, d], [b, y + 0.01, d], [b, mid, d], [a, mid, d], null, { cols: [foot, foot.map((v) => v * between(0.8, 1.3)), body, body] }); quad(P, [a, mid, d], [b, mid, d], [b, y1, d], [a, y1, d], null, { cols: [body, body, head, head] });
       if (y1 < B) quad(P, [a, y1, 0.001], [b, y1, 0.001], [b, B, 0.001], [a, B, 0.001], col.map((v) => v * 0.6));
@@ -494,7 +497,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     for (let k = 0; k < n; k++) streak(L + pw * (k + 0.5) + (r() - 0.5) * pw, B - 0.05, between(0.25, 0.7), between(0.35, H), r() < 0.45 ? rust().map((v) => v * 0.8) : undefined);
     streak(u - w * 0.22, y + 0.05, w * 0.5, 0.2);
     W.frame({ ...F, x: F.x + F.nx * o, z: F.z + F.nz * o });
-    windowIn(u, (B + T) / 2, w - 0.06, T - B, { frame: cs, wall: M.stone, tint: col, rec: 0.06, near: o + 1.0, panes: Math.max(3, Math.round(w / 0.6)), lived: 'walk' });
+    windowIn(u, (B + T) / 2, w - 0.06, T - B, { frame: cs, wall: M.stone, tint: col, rec: 0.06, near: o + 1.0, panes: Math.max(3, Math.round(w / 0.6)), lived: 'walk', closed: true });
     const what = r(), low = y < 9;
     if (what < 0.26) { const a = w * between(0.7, 1), c2 = jit(pick(['#5c7468', '#8a5a44', '#7d8684', '#a08c5c']), 0.2), m = Math.round(a / (D > 1 ? 0.07 : 0.14)); sheet(M.cloth, m, 1, (s, t) => [u - a / 2 + a * s, T + 0.3 - 0.3 * (1 - t) + Math.sin(s * m * Math.PI * 0.5) * 0.018, 0.66 * (1 - t) + 0.04], (s, t) => { const f = 0.62 + 0.3 * t + 0.13 * Math.sin(s * 40); return c2.map((v) => v * f); }); for (const s of [-0.42, 0.42]) tube(M.metal, [[u + a * s, T - 0.28, 0.04], [u + a * s, T + 0.02, 0.64]], 0.012, 3, C('#3a3632')); }
     if (what > 0.24 && what < 0.5 && low) { const was = D; if (y > 5.5) D = 1; laundry(u, B + 0.12, w); D = was; } if (what > 0.62 && what < 0.8) aircon(u + (r() - 0.5) * w * 0.5, B - 0.42, -0.16);
@@ -945,10 +948,24 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0; W.frame({ x: cx, z: cz, nx: 0, nz: 1 }); r = rngOf(seed ^ Math.round(cx * 91) ^ Math.round(cz * 57)); D = detail;
     quad(M.stone, [-w / 2, h, d / 2], [w / 2, h, d / 2], [w / 2, h, -d / 2], [-w / 2, h, -d / 2], C('#4b5450')); if (D < 1) return;
     const spot = () => [between(-w * 0.32, w * 0.32), between(-d * 0.32, d * 0.36)];
-    { const [u, e] = spot(), c = jit('#8a8f88', 0.2); box(M.stone, u, h + 1.2, e, 2.4, 2.4, 2.2, jit('#8f8a7a', 0.2), { back: true }); box(M.stone, u, h + 2.46, e, 2.7, 0.12, 2.5, c, { back: true }); box(M.metal, u + 0.4, h + 1.0, e + 1.12, 0.85, 1.95, 0.05, C('#4a5a50')); }
+    const head = spot(); { const [u, e] = head, c = jit('#8a8f88', 0.2); box(M.stone, u, h + 1.2, e, 2.4, 2.4, 2.2, jit('#8f8a7a', 0.2), { back: true }); box(M.stone, u, h + 2.46, e, 2.7, 0.12, 2.5, c, { back: true }); box(M.metal, u + 0.4, h + 1.0, e + 1.12, 0.85, 1.95, 0.05, C('#4a5a50')); }
     for (let k = 0; k < 2; k++) { const [u, e] = spot(), R = between(0.55, 0.85); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) tube(M.metal, [[u + a * R * 0.7, h, e + b * R * 0.7], [u + a * R * 0.7, h + 1.1, e + b * R * 0.7]], 0.04, 4, C('#4a4038')); lathe(M.metal, u, h + 1.1, e, [[R, 0], [R, 0.4], [R * 1.03, 0.42], [R, 0.44], [R, 1.35], [R * 0.4, 1.55], [0.001, 1.58]], 14, jit(pick(['#9aa0a0', '#6a8a94', '#a8a48c']), 0.15)); }
     for (let k = 0; k < 3; k++) { const [u, e] = spot(), H = between(2.2, 4.2), c = C('#9a9c98'); tube(M.metal, [[u, h, e], [u, h + H, e]], 0.022, 4, c); for (let q = 0; q < 6; q++) tube(M.metal, [[u - 0.55 + q * 0.05, h + H - 0.1, e - 0.6 + q * 0.24], [u + 0.55 - q * 0.05, h + H - 0.1, e - 0.6 + q * 0.24]], 0.009, 3, c); tube(M.metal, [[u, h + H - 0.1, e - 0.65], [u, h + H - 0.1, e + 0.65]], 0.012, 3, c); }
     if (r() < 0.6) { const v = h + 1.9, a = -w * 0.35, b = w * 0.1, e = d * 0.4; for (const x of [a, b]) tube(M.metal, [[x, h, e], [x, v + 0.1, e]], 0.025, 4, C('#7a7c78')); tube(M.prop, [[a, v, e], [b, v, e]], 0.008, 3, C('#b0b0a8')); let x = a + 0.4; while (x < b - 0.4) x += garment(x, v, e, 1) + 0.12; }
+    if (WALKING) stairHead(...head, h);
+  }
+  // On foot: the stair head is no bare cube against the sky. Render stained by the rain on all four sides, a barred window with the stair's lamp in it, a tin
+  // porch, a small tank and a bent aerial on its lid, a lean-to of old boards.
+  function stairHead(u, e, h) {
+    const lit = r() < 0.55, c = jit(pick(['#8f8a7a', '#7d8a80', '#9a8468', '#87908e']), 0.15), n = 4;
+    for (const [ax, az, w] of [[0, 1, 1.2], [0, -1, 1.2], [1, 0, 1.1], [-1, 0, 1.1]]) { // the four sides: outward (ax, az), half as wide as w
+      const o = (ax ? 1.2 : 1.1) + 0.006, P = (a, y, d = 0) => [u + ax * (o + d) + az * a, h + y, e + az * (o + d) - ax * a], q = (a, b, y0, y1, d, cols, m = M.stone) => quad(m, P(a, y0, d), P(b, y0, d), P(b, y1, d), P(a, y1, d), null, { cols });
+      for (let i = 0; i < n; i++) { const a = -w + 2 * w * i / n, b = a + 2 * w / n, k = between(0.55, 1.05), run = between(0.25, 0.75), top = c.map((v) => v * k * 0.42), mid = c.map((v) => v * k), low = c.map((v, j) => v * k * [0.5, 0.42, 0.34][j]), y1 = 2.38 - 1.7 * run; q(a, b, 0.02, 0.6, 0, [low, low, mid, mid]); q(a, b, 0.6, y1 > 0.7 ? y1 : 0.7, 0, [mid, mid, mid, mid]); q(a, b, Math.max(0.7, y1), 2.38, 0, [mid, mid, top, top]); }
+      if (r() < 0.6) { const x = between(-0.5, 0.3), g = lit ? [0.3, 0.16, 0.06].map((v) => v * between(0.6, 1)) : [0.02, 0.03, 0.036]; q(x, x + 0.6, 1.35, 1.95, 0.006, [g, g, g.map((v) => v * 1.6), g.map((v) => v * 1.6)], M.room); for (const s of [0, 0.2, 0.4, 0.57]) q(x + s, x + s + 0.03, 1.35, 1.95, 0.02, Array(4).fill([0.03, 0.035, 0.034]), M.metal); }
+    }
+    const [tu, te, R] = [u + between(-0.5, 0.5), e + between(-0.4, 0.4), between(0.42, 0.6)]; lathe(M.metal, tu, h + 2.52, te, [[R, 0], [R, 0.9], [R * 0.92, 0.95], [R * 0.3, 1.12], [0.001, 1.14]], 12, jit(pick(['#9aa0a0', '#6a8a94', '#8a6a50', '#a8a48c']), 0.15)); // a tank on the lid
+    tube(M.metal, [[u - 1.05, h + 2.5, e + 0.9], [u - 1.0, h + 4.1, e + 0.88], [u - 0.8, h + 4.5, e + 0.85]], 0.02, 4, C('#6a6c68')); for (const y of [3.4, 3.7, 4.0]) tube(M.metal, [[u - 1.4, h + y, e + 0.88], [u - 0.6, h + y + 0.03, e + 0.88]], 0.01, 3, C('#6a6c68'));
+    for (const s of [-1, 1]) { const a = u + s * 1.2, L = between(1.3, 2), t = between(1.5, 1.9), col = jit(pick(['#70533e', '#5d6664', '#5c7468']), 0.2), m = 9; sheet(M.cloth, m, 1, (p, v) => [a + s * L * (1 - v), h + t + 0.5 * v + Math.sin(p * m * 1.5708) * 0.02, e - 0.9 + 1.8 * p], (p, v) => { const f = 0.7 + 0.25 * v + 0.12 * Math.sin(p * 31); return col.map((x) => x * f); }); box(M.prop, a + s * L * 0.92, h + t / 2, e, 0.05, t, 1.7, jit('#5e4a34', 0.25), { back: true }); if (r() < 0.5) break; } // lean-tos
   }
   // the kit's parts, for places that build their own fronts: call at(...) first, then any part in wall coordinates (u, y, d)
   const at = (x, z, nx, nz, { detail = 2, region = 'a', salt = 0 } = {}) => { W.frame(site = { x, z, nx, nz }); W.region(region); D = detail; foot = 0; r = rngOf(seed ^ Math.round(x * 97) ^ Math.round(z * 131) ^ salt); };
