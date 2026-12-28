@@ -70,7 +70,13 @@ export function pickDiscs(list, p, f, n = WET.discs) {
     const dx = ax - q[0], dz = az - q[2], l = dx * dx + q[1] * q[1] + dz * dz + 1;
     return (e[0] + e[1] + e[2]) / l * Math.max(0, d[0] * dx - d[1] * q[1] + d[2] * dz) / Math.sqrt(l);
   };
-  const s = list.map((d) => [w(d), d]).sort((a, b) => b[0] - a[0]).slice(0, n + 1), last = s[n]?.[0] ?? 0;
+  const s = []; // the best n + 1, kept in order: cheaper every frame than sorting them all
+  for (const d of list) {
+    const v = w(d); let i = s.length; if (i > n && v <= s[n][0]) continue;
+    const e = i > n ? s.pop() : [0, null]; e[0] = v; e[1] = d; i = s.length; s.push(e);
+    for (; i > 0 && s[i - 1][0] < v; i--) s[i] = s[i - 1]; s[i] = e;
+  }
+  const last = s[n]?.[0] ?? 0;
   return s.slice(0, n).filter(([v]) => v > 0).map(([v, d]) => ({ ...d, k: Math.min(1, 3 * (1 - last / v)) }));
 }
 

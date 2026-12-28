@@ -58,7 +58,8 @@ document.body.appendChild(renderer.domElement);
 
 // Walking: the line on the title screen says what is being done, and is painted before the work starts.
 const goLine = WALK ? document.querySelector('#start .go') : null;
-const say = async (text) => { if (!goLine) return; goLine.dataset.doing = text; await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 60); }); };
+const steps = window.__steps = []; // [what, when it began, ms]
+const say = async (text) => { steps.push([text, Math.round(performance.now())]); if (!goLine) return; goLine.dataset.doing = text; await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 60); }); };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PAL.bg);
@@ -338,6 +339,7 @@ if (WALK && district) {
   await say('Last touches…');
   const { mergeForWalk } = await import('./walk-merge.js');
   cheap = mergeForWalk(THREE, { district, views });
+  await say('Drawing the first picture…');
   camera.userData.hidden = cheap.hider.hidden; camera.userData.lamp = walkLights?.shade ?? null;
   runWalk({ THREE, renderer, camera, walk, reader, params, setTime, now: () => curT, lights: QUALITY_ASKED ? null : walkLights });
 }
@@ -347,5 +349,6 @@ window.__setTime = setTime;
 window.__cam = (t) => (shot ? evalShot(shot, t, reader) : null);
 window.__scene = scene; window.__camera = camera; window.__district = district; window.__reader = reader; window.__render = render;
 setTime(curT);
+steps.push(['Ready', Math.round(performance.now())]);
 window.__renderer = renderer;
 window.__ready = Promise.resolve(true);

@@ -38,9 +38,11 @@ export function impact(i, j, k, t, rain, out = []) {
 // ---------- light on the ground: what makes a splash visible ----------
 
 // Mean linear colour of a canvas texture: a neon sign lights the road with its own colour.
+const means = new WeakMap();
 function meanColour(THREE, tex) {
   const cv = tex?.image;
   if (!cv?.getContext) return [1, 1, 1];
+  if (means.has(tex)) return means.get(tex); // reading a picture back is slow, and many signs share one
   const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, c = new THREE.Color(), s = [0, 0, 0];
   const step = 4 * Math.max(1, Math.floor(d.length / 6000));
   let n = 0;
@@ -48,7 +50,7 @@ function meanColour(THREE, tex) {
     c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace);
     s[0] += c.r; s[1] += c.g; s[2] += c.b;
   }
-  return s.map((v) => v / n);
+  means.set(tex, s.map((v) => v / n)); return means.get(tex);
 }
 // Everything emissive in the fixed world, gathered into 2 m clumps, plus its point lights:
 // [{p, n: facing or null (all round), e: rgb radiance x m2, lo, hi: the box it fills}]
@@ -334,7 +336,7 @@ export function createSplashes(THREE, district, cover) {
   const rings = mesh('ripples', RING_VS, ringFS(), {}, { iPos: new THREE.InterleavedBufferAttribute(ringBuf, 3, 0), iR: new THREE.InterleavedBufferAttribute(ringBuf, 2, 3), iL: new THREE.InterleavedBufferAttribute(ringBuf, 3, 5) });
   let canopy, cloth = null; // the umbrellas pedestrians.js draws, found on the first frame
   const amb = new Float64Array(3), camAt = { p: [14, 1.65, 26], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], tx: 1, ty: 0.5, px: 0.0015 };
-  const cars = [], brollies = [], fast = WALKING ? createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR }) : null;
+  const top = [], spare = [], cars = [], brollies = [], fast = WALKING ? createFastSplashes({ RAIN, BEAM, light, lightAt, cover, groundAt, B, MAX_QUADS, MAX_RINGS, RING_FAR }) : null;
   const lit = (x, z, out) => {
     lightAt(light, x, z, out);
     for (const c of cars) beamAt(c, x, z, out);
@@ -382,8 +384,9 @@ export function createSplashes(THREE, district, cover) {
       // the lamps that matter most to the ground ahead
       const fx = camAt.p[0] + camAt.f[0] * 5, fz = camAt.p[2] + camAt.f[2] * 5;
       const w = ({ p, e }) => (e[0] + e[1] + e[2]) / ((p[0] - fx) ** 2 + p[1] ** 2 + (p[2] - fz) ** 2 + 1);
-      const top = []; // short insertion sort: no garbage per frame worth naming
-      for (const l of list) { const s = w(l); let i = top.length; if (i === LAMPS && s <= top[i - 1][0]) continue; if (i < LAMPS) top.push(null); else i--; for (; i > 0 && top[i - 1][0] < s; i--) top[i] = top[i - 1]; top[i] = [s, l]; }
+      top.length = 0; // short insertion sort in place
+      for (const l of list) { const s = w(l); let i = top.length; if (i === LAMPS && s <= top[i - 1][0]) continue; const o = i < LAMPS ? (spare[i] ??= [0, null]) : top[--i]; o[0] = s; o[1] = l; for (; i > 0 && top[i - 1][0] < s; i--) top[i] = top[i - 1]; top[i] = o; }
+      for (let i = 0; i < top.length; i++) spare[i] = top[i];
       for (let i = 0; i < LAMPS; i++) { const l = top[i]?.[1]; U.uP.value[i].set(...(l ? l.p : [0, 1e3, 0]), 0); U.uE.value[i].set(...(l ? l.e : [0, 0, 0])); }
       U.uSky.value.set(...amb).multiplyScalar(1 / Math.PI);
     },
