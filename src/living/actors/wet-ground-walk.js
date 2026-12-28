@@ -18,14 +18,14 @@ const WET = {
   gloss: WALKING ? [0.34, 0.64, 3.1] : [0.45, 0.56, 2.3], film: 0.6,                           // threshold from, to; m: size of the tile of glossy places; share of the image the film shows
   drift: [0.11, 0.17],                                           // m/s
 };
+// On foot: long soft streaks. How far the wet stones tilt, across the line of sight and along it (as variances, twice), and the
+// slope of the ripples: calmer short ones, livelier long ones.
+const STREAK = { across: 0.0022, along: 0.040 }, SLOPE = WALKING ? [0.035, 0.050] : WET.slope;
 const LAYER2 = [0.8, 0.6, 0.2]; // cos, sin, scale of the second ripple layer: waves of 0.3 to 1 m that chop the far images
 
 // Slopes of a tile of small ripples from all sides (x, z per texel), rms length 1.
 function rippleSlopes(size = WET.ripplePx) {
   const s = new Float32Array(size * size * 2), rnd = (i, k) => hashCell(i, k, 60, 0) / 4294967296;
-// On foot: long soft streaks. How far the wet stones tilt, across the line of sight and along it (as variances, twice), and the
-// slope of the ripples: calmer short ones, livelier long ones.
-const STREAK = { across: 0.0022, along: 0.040 }, SLOPE = WALKING ? [0.035, 0.050] : WET.slope;
   let e = 0;
   for (let i = 0; i < WET.waves; i++) {
     const a = rnd(i, 0) * 2 * Math.PI, l = 5 + 17 * rnd(i, 1) ** 1.5, kx = Math.round(l * Math.cos(a)), kz = Math.round(l * Math.sin(a)), f = rnd(i, 2), k = Math.hypot(kx, kz) || 1, w = k ** -0.3;
