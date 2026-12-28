@@ -10,11 +10,12 @@ import fnmatch
 import json
 import math
 import os
+import re
 import sys
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 REPO, GLB, CAMS, OUT = (os.path.abspath(p) for p in sys.argv[1:5])
 LOOK = os.path.join(REPO, "tools", "world", "look")
@@ -106,6 +107,26 @@ def lamps(scene, most=110):
             c.objects.unlink(ob)
         col.objects.link(ob)
         n[s["kind"]] = n.get(s["kind"], 0) + 1
+    # The places keep their lamps' light in the browser's own shaders: here each knot of bulbs gets a light.
+    bulbs = []
+    for ob in scene.objects:
+        if ob.type != "MESH" or ob.hide_render:
+            continue
+        for i, slot in enumerate(ob.material_slots):
+            if slot.material and re.fullmatch(r"glow(_\d+)?|lamp\.globe|harbour\.pole\.lamp", slot.material.name):
+                got = L.faces(ob, i)
+                if got:
+                    c, _, a = got
+                    for g in L.groups(c, 2.6):
+                        lo = c[g].min(axis=0)
+                        bulbs.append((float(a[g].sum()), Vector(((c[g] * a[g, None]).sum(axis=0) / a[g].sum()).tolist()), float(lo[2])))
+    bulbs.sort(key=lambda b: -b[0])
+    for area, at, low in bulbs[:90]:
+        ob = L.add_light(scene, "lamp.place", "POINT", 130 * min(max(area / 0.15, 0.35), 2.2), (1.0, 0.72, 0.42), Matrix.Translation((at.x, at.y, low - 0.12)), shadow_soft_size=0.12)
+        ob.data.use_custom_distance, ob.data.cutoff_distance = True, 14.0
+        scene.collection.objects.unlink(ob)
+        col.objects.link(ob)
+    n["bulbs"] = [min(len(bulbs), 90), len(bulbs)]
     L.sky_light(rig)
     L.floors()
     for ob in scene.objects:  # a sign or a lamp globe does not stand in its own light
@@ -242,7 +263,7 @@ def lighter():
                 fc.keyframe_points.foreach_get("co", co)
                 co = co.reshape(-1, 2)
                 x, y = co[:, 0], co[:, 1]
-                on = np.abs(y[1:-1] - (y[:-2] + (y[2:] - y[:-2]) * (x[1:-1] - x[:-2]) / (x[2:] - x[:-2]))) < 1e-5
+                on = np.abs(y[1:-1] - (y[:-2] + (y[2:] - y[:-2]) * (x[1:-1] - x[:-2]) / (x[2:] - x[:-2]))) < 1e-7
                 keep = np.concatenate(([True], ~on, [True]))
                 if keep.sum() < k * 0.8 and not fc.data_path.startswith("view_settings"):
                     co = co[keep]

@@ -1,4 +1,4 @@
 {
-  "name": "world", "t0": 0, "t1": 20, "fps": 10, "res": [1280, 640], "interp": "linear",
+  "name": "world", "t0": 0, "t1": 20, "fps": 10, "res": [1280, 640], "interp": "linear", "everyone": 9.3,
   "keys": [{ "t": 0, "pos": [-32, 44, 98], "target": [26, 4, 14], "fov": 50 }]
 }

@@ -195,7 +195,8 @@ function setTime(t) {
     if (controls) controls.target.set(...cam.target);
     applyDof(cam.dof);
   }
-  locals?.update(curT, camera);
+  if (shot?.everyone) locals?.update(shot.everyone, null); // the whole-world file: no one place to look from, and 170 people at their jobs hold still at this second
+  else locals?.update(curT, camera);
   for (const v of views) v.view.apply(state, curT, camera);
   if (walk) { walk.setMovers(state); if (WALK) reader.sim.visitor = walk.away ? [0, 0, 9999] : walk.feet; }
   if (skinnedPeds) skinnedPeds.apply(curT, camera);
