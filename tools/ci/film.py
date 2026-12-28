@@ -2,7 +2,7 @@
 
 Writes, with the sound of rebuild/sound.py and a label in the corner:
   opening20_generated.mp4                       the film
-  opening20_original-top_generated-bottom.mp4   the original above it, both 960 wide"""
+  opening20_original-top_generated-bottom.mp4   the original above it, in the size of the film"""
 import os
 import re
 import subprocess
@@ -38,7 +38,7 @@ def main(src, out):
         ffmpeg('-framerate', str(FPS), '-i', os.path.join(d, '%04d.png'), '-i', wav, '-vf', 'scale=out_color_matrix=bt709:out_range=tv',
                *x264, '-c:a', 'aac', '-shortest', film)
         ffmpeg('-i', REF, '-i', film, '-filter_complex',
-               f'[0:v]trim=end_frame={FRAMES},setpts=PTS-STARTPTS,scale=960:480,setsar=1[a];[1:v]scale=960:480:flags=lanczos,setsar=1[b];[a][b]vstack[v]',
+               f'[0:v]trim=end_frame={FRAMES},setpts=PTS-STARTPTS,scale=1280:640,setsar=1[a];[1:v]scale=1280:640:flags=lanczos,setsar=1[b];[a][b]vstack[v]',
                '-map', '[v]', '-map', '1:a', '-frames:v', str(FRAMES), *x264, '-c:a', 'copy', both)
         label(film, os.path.join(out, 'opening20_generated.mp4'), 'generated')
         label(both, os.path.join(out, 'opening20_original-top_generated-bottom.mp4'), '--grid', '1x2', 'original', 'generated')

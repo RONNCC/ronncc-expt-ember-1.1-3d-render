@@ -1,8 +1,8 @@
 name: film
 
 # The 20-second film, frames 0-599, from the four opening cameras of the living world. Started by hand, or by a push to
-# film/**. Size and samples are in tools/ci/film.env, everything else is as in tools/climb.sh.
-# At most 8 jobs at a time, so that render-views keeps room on the free limit of 20.
+# film/**. 1280x640, denoised (tools/ci/good.env).
+# At most 10 jobs at a time, so that render-views keeps room on the free limit of 20.
 
 on:
   push:
@@ -18,47 +18,50 @@ concurrency:
 
 jobs:
   frames:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     strategy:
-      max-parallel: 8
+      max-parallel: 10
       matrix:
-        include:
-          - { view: harbour, frames: 0-93 }
-          - { view: harbour, frames: 94-187 }
-          - { view: crossing, frames: 188-241 }
-          - { view: crossing, frames: 242-295 }
-          - { view: crossing, frames: 296-349 }
-          - { view: crossing, frames: 350-404 }
-          - { view: map, frames: 405-464 }
-          - { view: map, frames: 465-524 }
-          - { view: map, frames: 525-584 }
-          - { view: tram, frames: 585-599 }
-    name: ${{ matrix.view }} ${{ matrix.frames }}
+        part:
+          - harbour:0-30
+          - harbour:31-62
+          - harbour:63-93
+          - harbour:94-124
+          - harbour:125-156
+          - harbour:157-187
+          - crossing:188-214
+          - crossing:215-241
+          - crossing:242-268
+          - crossing:269-295
+          - crossing:296-323
+          - crossing:324-350
+          - crossing:351-377
+          - crossing:378-404
+          - map:405-434
+          - map:435-464
+          - map:465-494
+          - map:495-524
+          - map:525-554
+          - map:555-584
+          - tram:585-599
+    name: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
-        id: images
         with:
-          path: ~/images.tar.zst
-          key: images-render-v1-${{ hashFiles('sandbox/living/Dockerfile', 'sandbox/blender/Dockerfile', 'sandbox/blender/import_render.py', 'src/living/package.json') }}
-      - name: Load Docker images
-        if: steps.images.outputs.cache-hit == 'true'
-        run: zstd -dc ~/images.tar.zst | docker load
-      - name: Build Docker images
-        if: steps.images.outputs.cache-hit != 'true'
-        run: |
-          tools/images.sh living blender
-          docker save ember3d-climb-living ember3d-blender | zstd -T0 -3 -o ~/images.tar.zst
-      - name: Render
-        run: |
-          mkdir -p out
-          grep -v -e '^CLIP_RES=' -e '^EMBER_CYCLES_SAMPLES=' tools/render-settings.env | cat - tools/ci/film.env > out/film.env
-          RENDER_ENV=out/film.env tools/ci/render-view.sh ${{ matrix.view }} ${{ matrix.frames }}
+          path: |
+            ~/.cache/ember-local
+            src/living/node_modules
+          key: good-v1-${{ hashFiles('tools/local/setup.sh', 'src/living/package.json') }}
+      # held to 2 of the runner's 4 CPUs, as everywhere in this project
+      - run: taskset -c 0,1 tools/ci/render-good.sh out/frames ${{ matrix.part }}
+      - id: name
+        run: echo "name=frames-$(echo '${{ matrix.part }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: frames-${{ matrix.frames }}
-          path: out/ci/${{ matrix.view }}/stills/
+          name: ${{ steps.name.outputs.name }}
+          path: out/frames/
           retention-days: 3
 
   join:
