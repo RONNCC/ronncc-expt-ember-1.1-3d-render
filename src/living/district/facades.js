@@ -709,6 +709,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     } else Q.shelfWall(u0 + 0.12, u1 - 0.12, back, sh, trade, wood, 5, 0.5, 0.44);
     // shelves along both sides, a drinks fridge, the counter with its cash box
     const plainTrade = trade !== 'food' && trade !== 'barber';
+    if (WALKING && signs && D === 1 && plainTrade && !unseen) aside(u, 7, () => { for (const s of [-1, 1]) Q.sideShelves(s < 0 ? u0 : u1, s, d1 + 0.45, s === sr ? -0.95 : -0.35, sh, trade, wood); }); // no bare side walls for whoever looks in at an angle
     if (D > 1 && plainTrade) for (const s of [-1, 1]) Q.sideShelves(s < 0 ? u0 : u1, s, d1 + 0.45, s === sr ? -1.15 : -0.35, sh, trade, wood);
     if (D > 1 && plainTrade && trade !== 'cloth') { const x = sr < 0 ? u1 - 0.62 : u0 + 0.62, dd = d1 + 0.5; box(M.room, x, 1.1, dd, 0.64, 1.86, 0.5, C('#b8bcb8'), { sh }); quad(M.room, [x - 0.28, 0.4, dd + 0.256], [x + 0.28, 0.4, dd + 0.256], [x + 0.28, 1.95, dd + 0.256], [x - 0.28, 1.95, dd + 0.256], null, { cols: [[0.35, 0.4, 0.4], [0.35, 0.4, 0.4], [0.8, 0.95, 0.95], [0.8, 0.95, 0.95]], uv: Q.g('fridge') }); box(M.room, x + 0.25, 1.15, dd + 0.28, 0.025, 0.5, 0.03, C('#d8dcd8'), { sh }); }
     if (plainTrade) { const cu = u + w * 0.12 * -sr, cd = -dep * 0.46, cw = w * 0.42, dark = (a, y, b, p, m, e) => { const l = sh(a, y, b, p, m, e), k = 0.4 + 0.6 * Math.min(1, (y - F) / 0.9); return [l[0] * k, l[1] * k, l[2] * k]; };
