@@ -188,10 +188,10 @@ export function createLocals(THREE, list) {
     } else {
       legs(true);
       if (p.hem >= 0) { // the shirt tail rides over the thighs
-        const f = p.seated ? 0 : max(KZ[0], KZ[1]) - pz; put(K.hem, p.hem, Rp, px, py, pz, p.ps * max(1, (0.09 + abs(KX[0] - KX[1]) * 0.125 + 0.075) / 0.187), 1, max(1, (min(f, 0.42) * 0.27 + 0.1) / 0.13));
+        const f = p.seated ? 0 : max(KZ[0], KZ[1]) - pz; put(K.hem, p.hem, Rp, px, py, pz, p.ps * max(1, (0.09 + abs(KX[0] - KX[1]) * 0.125 + 0.084) / 0.187), 1, max(1, (min(f, 0.42) * 0.27 + 0.11) / 0.13));
       }
     }
-    if (p.apron >= 0) { const u = 0.135, v = 0.142 + max(0, max(KZ[0], KZ[1]) - pz - 0.05) * 0.5; put(K.panel, p.apron, Rp, px + Rp[3] * u + Rp[6] * v, py + Rp[4] * u + Rp[7] * v, pz + Rp[5] * u + Rp[8] * v, 0.39, 0.56, v + 0.01); }
+    if (p.apron >= 0) { const u = 0.135, v = 0.146, e = max(0, max(KZ[0], KZ[1]) - pz + 0.082 - v) / 0.5; for (let k = 0; k < 9; k++) M[k] = Rp[k]; for (let k = 0; k < 3; k++) M[3 + k] -= Rp[6 + k] * e; put(K.panel, p.apron, M, px + Rp[3] * u + Rp[6] * v, py + Rp[4] * u + Rp[7] * v, pz + Rp[5] * u + Rp[8] * v, 0.39, 0.56, v + 0.01); }
     if (p.shadow) { const c = (min(AZ[0], AZ[1]) + max(AZ[0], AZ[1]) + pz) / 3; shadow(px * 0.5, c + 0.03, 0.62 + 0.3 * abs(AX[0] - AX[1]), 0.78 + abs(sp) * 0.6 + abs(pz - c) * 0.8); }
   }
   let mid0 = 0, mid1 = 0, mid2 = 0, end0 = 0, end1 = 0, end2 = 0;
@@ -260,7 +260,7 @@ export function createLocals(THREE, list) {
     const w = tanh(2.5 * sin(t * 0.13 + p.r5 * TAU)) * sway;
     px = 0.034 * w + 0.004 * slow(0.7, 1); pz = -0.01 + 0.005 * slow(0.53, 2); proll = 0.045 * w; croll = -0.035 * w; pyaw = 0.05 * w; cyaw = -0.03 * w;
     const f = p.r1 > 0.5 ? 1 : 0; FZ[f] = 0.055 + 0.04 * p.r2; FZ[1 - f] = -0.03; FA[0] = 0.18 + 0.15 * p.r3; FA[1] = -0.18 - 0.15 * p.r4;
-    cpitch = 0.02 + 0.03 * p.r2; hp = 0.05; hy = 0.5 * tanh(2 * slow(0.21, 0));
+    if (p.skirt > 0) { FX[0] = 0.075; FX[1] = -0.075; } cpitch = 0.02 + 0.03 * p.r2; hp = 0.05; hy = 0.5 * tanh(2 * slow(0.21, 0));
   }
   function seatedPose(lean = 0.05, apart = 0.5) {
     free = false; kneeOut = p.skirt > 0 ? 0 : 0.1 + 0.6 * apart; const w = p.skirt > 0 ? 0 : apart;
@@ -447,7 +447,7 @@ export function createLocals(THREE, list) {
       const a = t * 1.9 + p.r1 * 9, cx = 0.02, cz = 0.43;
       if (child) { // drawing on the ground with a stick, one arm round the knee
         const x = cx + 0.06 * sin(a * 0.8), z = 0.385 + 0.04 * sin(a * 1.3); pole(1, -0.9, 0, -0.2); grip(1, x - 0.05, 0.13, z - 0.07, 0.3, -0.6, 1, -0.3, 1, -0.45); rod(WOOD, x - 0.08, 0.23, z - 0.115, x, 0.004, z, 0.006);
-        pole(0, 0.9, -0.3, 0); palm(0, KX[0] - 0.03, KY[0] + 0.065, KZ[0] + 0.02, -0.8, -0.3, 0.5, -0.5, 0.2, -0.8); for (let k = 0; k < 3; k++) rod([0x7d9a94, 0xb39a62, 0x9a5a48][k], 0.12 + 0.05 * k, 0.022, 0.42 + 0.06 * sin(k * 5), 0.12 + 0.05 * k, 0.002, 0.42 + 0.06 * sin(k * 5), 0.014);
+        pole(0, 0.55, -1, -0.5); palm(0, KX[0] - 0.09, KY[0] + 0.045, KZ[0] + 0.05, -0.75, -0.45, 0.5, -0.5, 0.2, -0.8); for (let k = 0; k < 3; k++) rod([0x7d9a94, 0xb39a62, 0x9a5a48][k], 0.12 + 0.05 * k, 0.022, 0.42 + 0.06 * sin(k * 5), 0.12 + 0.05 * k, 0.002, 0.42 + 0.06 * sin(k * 5), 0.014);
       } else { // washing greens in a basin
         put(K.bowl, 0x6f8a8c, ID, cx, 0.15, cz, 0.19, 0.145, 0.19); rod(0x4c5f58, cx, 0.115, cz, cx, 0.105, cz, 0.165);
         for (let s = 0; s < 2; s++) { const g = s ? -1 : 1; pole(s, g, 0.1, -0.3); palm(s, cx + g * (0.05 + 0.02 * sin(a + s)), 0.135 + 0.012 * sin(a * 1.4 + s * 2), cz - 0.05 + 0.025 * sin(a + s * PI), -0.4 * g, -0.55, 1, 0.2 * g, 0.9, 0.5); }
@@ -552,7 +552,7 @@ export function createLocals(THREE, list) {
       hem: L.apron || actName === 'cook' || actName === 'serve' || wear === 'singlet' || wear === 'shorts' || (wear === 'shirt' && !female) ? -1 : coat, skirt: wear === 'dress' ? 1 : wear === 'raincoat' ? 0.78 : 0, bareLeg: wear === 'dress' || wear === 'shorts',
       shortSleeve: wear === 'singlet' || wear === 'dress' || wear === 'shorts' || (wear === 'shirt' && r(17) < 0.5), shoe: wear === 'dress' ? pick([0x3a2a2a, 0x24262b, 0x7d776a], r(18)) : pick(SHOES, r(18)),
       apron: L.apron ?? (actName === 'cook' ? 0x9d9b8e : actName === 'serve' ? pick([0x9d9b8e, 0x4a6470, 0x5d6b58], r(19)) : -1), umbrella: L.umbrella ?? (actName === 'umbrella' ? pick([0x26323a, 0x3a4650, 0x2f4a48, 0x6b2f2a], r(21)) : -1),
-      shX: (female ? 0.148 : 0.165) * (child ? 0.92 : 1), cs: (female ? 0.9 : 1) * (child ? 0.92 : 1), ps: female ? 0.99 : 0.95, hs: child ? 1 + (0.9 - h) * 0.95 : female ? 0.97 : 1, fs: child ? 1.06 : female ? 0.93 : 1, as: female ? 0.85 : child ? 0.92 : 1,
+      shX: (female ? 0.148 : 0.165) * (child ? 0.92 : 1), cs: (female ? 0.9 : 1) * (child ? 0.92 : 1), ps: female ? 0.99 : 0.95, hs: child ? 1 + (0.9 - h) * 1.2 : female ? 0.97 : 1, fs: child ? 1.06 : female ? 0.93 : 1, as: female ? 0.85 : child ? 0.92 : 1,
       seat: (d.seat ?? 0.45) / h, stool: !!d.stool, shadow: true, load: d.load ?? (r(22) < 0.5 ? 'box' : 'pole'), bag: pick([0x8a5a3a, 0x5a6b70, 0x9a8a60], r(23)), wayR: 1,
       r1: r(1), r2: r(2), r3: r(3), r4: r(4), r5: r(5), r6: r(6), time: d.phase ?? r(24) * 60, talkS: 1, talkP: 0, talkT: 0, mate: false, mx: 0, my: 0, mz: 0, mh: 1, path: null, start: new Int32Array(NK), num: new Int32Array(NK), blob: 0, on: true, i,
     };

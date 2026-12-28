@@ -198,11 +198,11 @@ function cap(THREE) { // soft flat cap with a short peak
   return m.build(THREE);
 }
 function straw(THREE) { // wide cone hat, woven rings
-  const m = new Mesher(), N = 10, R = 0.21;
-  const pt = (o) => (r, k) => { const u = 1 - r / N, a = (k / 28) * Math.PI * 2; return at([Math.sin(a) * R * u, 0.047 + 0.108 * (1 - u ** 1.12) + o, Math.cos(a) * R * u]); };
+  const m = new Mesher(), N = 6, R = 0.21;
+  const pt = (o) => (r, k) => { const u = 1 - r / N, a = (k / 22) * Math.PI * 2; return at([Math.sin(a) * R * u, 0.047 + 0.108 * (1 - u ** 1.12) + o, Math.cos(a) * R * u]); };
   const tone = (d) => (r, k) => { const v = d * ((r % 2 ? 0.78 : 1) - (k % 4 === 0 ? 0.08 : 0)); return [v, v, v]; };
-  m.grid(N, 28, pt(0), { capB: at([0, 0.157, 0]), color: tone(1) });
-  m.grid(N, 28, pt(-0.005), { capB: at([0, 0.151, 0]), color: tone(0.45), flip: true });
+  m.grid(N, 22, pt(0), { capB: at([0, 0.157, 0]), color: tone(1) });
+  m.grid(N, 22, pt(-0.005), { capB: at([0, 0.151, 0]), color: tone(0.45), flip: true });
   m.tube([[-0.082, 0.05, 0.0], [-0.077, -0.02, 0.012], [-0.066, -0.075, 0.03], [-0.035, -0.112, 0.045], [0, -0.118, 0.05], [0.035, -0.112, 0.045], [0.066, -0.075, 0.03], [0.077, -0.02, 0.012], [0.082, 0.05, 0]].map(at), Array(9).fill(0.0022), 5, [0.25, 0.2, 0.16]);
   return m.build(THREE);
 }
@@ -249,7 +249,7 @@ function singlet(THREE) {
   }, { wrap: false, color: (r, k) => (k === 1 ? WHITE : [0.88, 0.88, 0.88]) });
   return m.build(THREE);
 }
-const pelvis = (THREE) => new Mesher().loft([[-0.095, 0.085, 0.07, 0.075], [-0.085, 0.135, 0.095, 0.11], [-0.06, 0.158, 0.108, 0.13], [-0.01, 0.17, 0.113, 0.136], [0.05, 0.165, 0.114, 0.124], [0.105, 0.155, 0.113, 0.111], [0.107, 0.158, 0.116, 0.114], [0.142, 0.151, 0.112, 0.107], [0.14, 0.12, 0.085, 0.08]], 16,
+const pelvis = (THREE) => new Mesher().loft([[-0.095, 0.085, 0.07, 0.075], [-0.085, 0.135, 0.095, 0.11], [-0.06, 0.158, 0.108, 0.13], [-0.01, 0.17, 0.113, 0.136], [0.05, 0.165, 0.114, 0.124], [0.105, 0.155, 0.113, 0.111], [0.107, 0.158, 0.116, 0.114], [0.142, 0.155, 0.116, 0.111], [0.122, 0.12, 0.085, 0.08]], 16,
   { e: 0.86, color: (r) => (r >= 6 ? [0.5, 0.48, 0.46] : WHITE) }).build(THREE);
 
 const hem = (THREE) => new Mesher().loft([[-0.105, 0.15, 0.1, 0.11], [-0.115, 0.185, 0.13, 0.139], [-0.06, 0.183, 0.128, 0.141], [0.0, 0.179, 0.124, 0.138], [0.06, 0.169, 0.119, 0.128], [0.12, 0.154, 0.113, 0.11], [0.17, 0.146, 0.107, 0.099], [0.21, 0.138, 0.098, 0.09]], 20,
@@ -328,17 +328,17 @@ const cyl = (THREE) => { // radius 1, from the origin down to -1
   return m.build(THREE);
 };
 function bowl(THREE) { // rim radius 1 at the origin, 1 deep; bowls, woks and baskets
-  const m = new Mesher(), N = 24, out = [[0.36, -1], [0.4, -0.9], [0.55, -0.82], [0.78, -0.6], [0.92, -0.32], [0.98, -0.1], [1, 0]], inn = [[0.96, 0], [0.93, -0.12], [0.86, -0.32], [0.71, -0.56], [0.48, -0.74], [0.2, -0.8]];
+  const m = new Mesher(), N = 20, out = [[0.36, -1], [0.4, -0.9], [0.55, -0.82], [0.78, -0.6], [0.92, -0.32], [0.98, -0.1], [1, 0]], inn = [[0.96, 0], [0.93, -0.12], [0.86, -0.32], [0.71, -0.56], [0.48, -0.74], [0.2, -0.8]];
   const P = [...out, ...inn];
   m.grid(P.length, N, (r, k) => { const a = (k / N) * Math.PI * 2; return [P[r][0] * Math.sin(a), P[r][1], P[r][0] * Math.cos(a)]; }, { capA: [0, -0.94, 0], capB: [0, -0.8, 0], color: (r, k) => { const v = (r < 6 ? 0.8 : r < 8 ? 1.15 : 0.62) * (k % 2 ? 0.94 : 1); return [v, v, v]; } });
   return m.build(THREE);
 }
 function canopy(THREE) { // open umbrella, apex at the origin: 8 bowed panels, dark underside, ribs
-  const m = new Mesher(), R = 0.54, H = 0.21, N = 32, S = 6;
-  const pt = (o) => (r, k) => { const u = 1 - r / S, a = (k / N) * Math.PI * 2, f = (k % 4) / 4, sag = Math.sin(f * Math.PI), q = R * u * (1 - 0.055 * sag * u); return [q * Math.sin(a), -H * u ** 1.9 + 0.018 * sag * u * u + o, q * Math.cos(a)]; };
-  m.grid(S, N, pt(0), { capB: [0, 0, 0], color: (r, k) => (k % 4 === 0 ? [0.72, 0.72, 0.72] : WHITE) });
+  const m = new Mesher(), R = 0.54, H = 0.21, N = 24, S = 5;
+  const pt = (o) => (r, k) => { const u = 1 - r / S, a = (k / N) * Math.PI * 2, f = (k % 3) / 3, sag = Math.sin(f * Math.PI), q = R * u * (1 - 0.055 * sag * u); return [q * Math.sin(a), -H * u ** 1.9 + 0.018 * sag * u * u + o, q * Math.cos(a)]; };
+  m.grid(S, N, pt(0), { capB: [0, 0, 0], color: (r, k) => (k % 3 === 0 ? [0.72, 0.72, 0.72] : WHITE) });
   m.grid(S, N, pt(-0.003), { capB: [0, -0.003, 0], flip: true, color: () => [0.5, 0.5, 0.5] });
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; m.tube([0, 0.35, 0.7, 1].map((u) => [R * u * Math.sin(a), -H * u ** 1.9 - 0.007, R * u * Math.cos(a)]), [0.0025, 0.0025, 0.0025, 0.002], 4, [0.25, 0.25, 0.25]); }
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; m.tube([0, 0.35, 0.7, 1].map((u) => [R * u * Math.sin(a), -H * u ** 1.9 - 0.007, R * u * Math.cos(a)]), [0.0025, 0.0025, 0.0025, 0.002], 3, [0.25, 0.25, 0.25]); }
   m.tube([[0, 0.05, 0], [0, -0.02, 0]], [0.005, 0.007], 6, [0.2, 0.2, 0.2]);
   return m.build(THREE);
 }
