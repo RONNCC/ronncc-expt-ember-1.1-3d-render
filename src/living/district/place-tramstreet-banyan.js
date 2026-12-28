@@ -59,7 +59,7 @@ export function buildBanyan(K) {
       v.set(rnd() - 0.5, (rnd() - 0.56), rnd() - 0.5).normalize(); const d = 0.72 + 0.36 * rnd(), px = x + v.x * R[0] * d, py = y + 0.15 + v.y * R[1] * d, pz = z + v.z * R[2] * d;
       if (px > EAST) continue;
       a.set(rnd() - 0.5, -0.35 - 0.5 * rnd(), rnd() - 0.5).addScaledVector(v, 0.7).normalize(); b.crossVectors(a, up).normalize().addScaledVector(v, (rnd() - 0.5) * 0.8).normalize();
-      const l = 0.12 + 0.09 * rnd(), w = l * 0.42, g = greens[Math.floor(rnd() * 5)], sh = 0.75 + 0.5 * rnd(), o = pos.length / 3, nn = new THREE.Vector3().crossVectors(a, b).normalize(); if (nn.dot(v) < 0) nn.negate();
+      const l = 0.1 + 0.08 * rnd(), w = l * 0.42, g = greens[Math.floor(rnd() * 5)], sh = 0.75 + 0.5 * rnd(), o = pos.length / 3, nn = new THREE.Vector3().crossVectors(a, b).normalize(); if (nn.dot(v) < 0) nn.negate();
       for (const side of [1, -1]) {
         for (const [p, q] of [[-l, 0], [-l * 0.1, w], [l, 0], [-l * 0.1, -w]]) { pos.push(px + a.x * p + b.x * q, py + a.y * p + b.y * q, pz + a.z * p + b.z * q); nor.push(nn.x * side * 0.5 + v.x * 0.5, nn.y * side * 0.5 + v.y * 0.5 - 0.1, nn.z * side * 0.5 + v.z * 0.5); const e = q ? 0.8 : 1.1; col.push(g.r * sh * e, g.g * sh * e, g.b * sh * e); }
       }

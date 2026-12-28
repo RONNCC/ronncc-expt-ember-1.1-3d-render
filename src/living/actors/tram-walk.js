@@ -94,7 +94,7 @@ function body(K) {
   }
   // ends: open windows in a rounded frame, so one looks through the car
   for (const e of [-1, 1]) {
-    const x = e * (L / 2 + 0.02), rim = W - 0.22;
+    const x = e * (L / 2), rim = W - 0.22;
     K.box(GREEN, x, 1.04, 0, 0.14, 1.2, rim, g); K.box(GREEN, x, 2.7, 0, 0.14, 0.5, rim, g); K.box(CREAM, x, 3.92, 0, 0.14, 0.36, rim, cream);
     for (const y of [1.64, 2.44, 2.96, 3.74]) K.box(CREAM, x + e * 0.05, y, 0, 0.1, 0.05, rim, cream);
     for (const y of [2.04, 3.35]) { for (const z of [-1.36, -0.46, 0.46, 1.36]) K.box(CREAM, x, y, z, 0.12, 0.84, Math.abs(z) > 1 ? 0.12 : 0.07, cream); K.box(CREAM, x, y + 0.2, 0, 0.05, 0.03, rim, cream); K.box(0xa8c8d0, x + e * 0.01, y, 0, 0.012, 0.8, rim - 0.1, { m: 'glass' }); }
