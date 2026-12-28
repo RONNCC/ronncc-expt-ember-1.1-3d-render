@@ -30,11 +30,18 @@ const STYLES = {
 };
 function facadeTex(THREE, rng, st) {
   const cw = 16, ch = 16, W = COLS * cw, H = ROWS * ch, px = new Uint8Array(W * H * 4);
+  // Offices light by the floor and homes by the cluster: some rows are lit from end to end, some are dark, and the
+  // rest follow a slow patchiness, so a far tower reads as bright storeys and clumps and not as even dots.
+  const seed = Math.floor(rng() * 997);
   for (let r = 0; r < ROWS; r++) {
-    const floor = 0.35 + 1.1 * rng();   // whole floors are busy or dark
+    const kind = rng(), full = kind < 0.13, dark = kind > 0.74, tone = pick(rng(), st.mix);
     let left = 0, on = false, col = WARM, gain = 1;
     for (let c = 0; c < COLS; c++) {
-      if (left-- <= 0) { on = rng() < st.lit * floor; left = Math.floor(rng() * st.run); col = pick(rng(), st.mix); gain = 0.35 + 0.65 * rng() ** 1.5; }
+      if (left-- <= 0) {
+        const clump = Math.min(2.4, Math.max(0.08, 1 + (fbm(c * 0.19, r * 0.14, seed, 3) - 0.5) * 7));
+        on = rng() < (full ? 0.95 : dark ? 0.04 : st.lit * clump); left = Math.floor(rng() * st.run);
+        col = full ? tone : pick(rng(), st.mix); gain = full ? 0.55 + 0.2 * rng() : 0.3 + 0.7 * rng() ** 1.5;
+      }
       const g = gain * (0.75 + 0.25 * rng());
       for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
         const u = (x + 0.5) / cw, v = (y + 0.5) / ch, p = ((r * ch + y) * W + c * cw + x) * 4;
@@ -97,7 +104,7 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
   F.crown.emissiveIntensity = 0.46; F.shops.emissiveIntensity = 0.7; F.homes.emissiveIntensity = 0.45;
   const roof = new THREE.MeshStandardMaterial({ name: 'city.roof', color: 0x14181c, roughness: 0.9 });
   const glow = (name, hex, k) => new THREE.MeshStandardMaterial({ name: 'city.light.' + name, color: 0x101418, emissive: hex, emissiveIntensity: k });
-  const L = { cool: glow('cool', 0xd6ecf6, 0.45), white: glow('white', 0xeaf4ff, 9), amber: glow('amber', 0xffa64a, 5), red: glow('red', 0xff1c14, 0.8), trim: glow('trim', 0xa9cbdc, 0.1) };
+  const L = { cool: glow('cool', 0xd6ecf6, 0.45), white: glow('white', 0xeaf4ff, 5.5), amber: glow('amber', 0xffa64a, 3), red: glow('red', 0xff1c14, 0.8), trim: glow('trim', 0xa9cbdc, 0.1) };
   const lights = [];   // [x, z, width, sRGB, power] of the lamps strong enough to lay a streak on the water
   const uv0 = () => [Math.floor(rng() * COLS) / COLS, Math.floor(rng() * ROWS) / ROWS];
   const tower = (style, x, z, w, d, y0, h) => {
@@ -180,6 +187,20 @@ export function buildCity(THREE, group, { seed, shoreZ }) {
     if (!m) continue;
     const s = 0.35 + 0.45 * speck(), y = base + 1 + speck() ** 2.2 * (h - 3);
     B.prism(m, roof, B.rect(x + speck() * w, z + 0.25, s * (speck() < 0.2 ? 3.5 : 1), 0.2), y, y + s * 0.8);
+  }
+
+  // The low town glows without a break: lit shop floors and canopy strips along the first two rows.
+  const low = rng32(seed + 523);
+  const shop = [[0xffbe78, 0.6], [0xffe6c4, 0.45], [0xbfe4ff, 0.35], [0xff7a50, 0.4]].map(([hex, k], i) => new THREE.MeshStandardMaterial({ name: 'city.shopfront' + i, color: 0x101418, emissive: hex, emissiveIntensity: k }));
+  for (const [x, w, z, base, h] of faces) {
+    if (z < -470) continue;
+    for (let y = base + 1.2; y < Math.min(base + h - 2, 13); y += 2.6 + 2 * low()) {
+      for (let at = x + low() * 2; at < x + w - 1;) {
+        const run = 0.8 + 3.2 * low() ** 2;
+        if (low() < 0.35) B.prism(shop[Math.floor(low() ** 1.4 * 4)], roof, B.rect(at + run / 2, z + 0.3, Math.min(run, x + w - at), 0.2), y, y + 0.35 + 0.4 * low());
+        at += run + 0.4 + 2 * low();
+      }
+    }
   }
 
   // ---------- waterfront: sea wall, promenade lamps, floodlights ----------
