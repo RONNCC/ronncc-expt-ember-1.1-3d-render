@@ -80,7 +80,7 @@ void main() { float r = min( dot( vA, vA ), 1.0 ); gl_FragColor = vec4( vT * ( 1
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }));
-  light.name = 'above.light'; light.renderOrder = 2; light.frustumCulled = false; light.matrixAutoUpdate = false; light.userData.moving = true; group.add(light);
+  light.name = 'above.light'; light.renderOrder = 2; light.frustumCulled = false; light.matrixAutoUpdate = false; light.userData.moving = true; light.userData.liveOnly = true; group.add(light);
   group.userData.stats = { roofs: P.length / 9, light: G.length / 24 };
   return group;
 }
