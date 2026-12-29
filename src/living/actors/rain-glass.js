@@ -19,7 +19,7 @@ export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: 
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
 const NEON = 1.5; // how much of a pure red or green sign's light the wet glass spreads round it (NEON of the Blender side)
-const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.11, 0.185, 0.225], DIM = 0.45, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.092, 0.18, 0.25], DIM = 0.45, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 export const RIDING = { value: false }; // the page's tram camera looks out past the passenger: through a pane this close the street came out black, so its water is left out
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
@@ -284,11 +284,11 @@ export function dressed({ x, half, keep, drops: placed }, d) {
 // Rain all over such a stretch: many fine drops of mixed sizes, mostly dull, and a few thin trickles that broke up into rows of short runs.
 export function spray(seed, { x, half, h, lean, drops, trickles }) {
   const r = rng(seed), out = [], id = (k) => { let n = 1000 + 7 * out.length; while ((n * 0.6180339887) % 1 > k) n++; return n; }, u = () => (r() - 0.5) * (h - 0.02);
-  for (let i = 0; i < drops; i++) { const a = 0.0008 + 0.0019 * r() ** 3; out.push([x + (2 * r() - 1) * half, u(), a, a > 0.0016 && r() < 0.5 ? 0.004 + 0.012 * r() : 0, id(0.5 + 0.5 * r())]); }
+  for (let i = 0; i < drops; i++) { const a = 0.0008 + 0.0019 * r() ** 3; out.push([x + (2 * r() - 1) * half, u(), a, a > 0.0016 && r() < 0.5 ? 0.004 + 0.012 * r() : 0, id(r() < 0.12 ? 1 : 0.3)]); } // one in eight is a bright one
   for (let i = 0; i < trickles; i++) {
     let px = x + ((i + 0.2 + 0.6 * r()) / trickles * 2 - 1) * half, y = u();
     for (let k = 2 + Math.floor(4 * r()); k > 0 && y < h / 2 - 0.02; k--) {
-      const run = 0.02 + 0.05 * r(); out.push([px, y, 0.0009 + 0.0009 * r(), run, id(0.8)]);
+      const run = 0.012 + 0.025 * r(); out.push([px, y, 0.0009 + 0.0009 * r(), run, id(0.4)]);
       const up = run * (1.15 + 0.5 * r()); y += up; px += runLean(lean) * up + 0.003 * (r() - 0.5);
     }
   }
@@ -308,7 +308,8 @@ export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
     [-0.885, -0.058, 0.0028, 0, 240], [-0.927, -0.038, 0.0019, 0, 247], [-0.816, 0.004, 0.0027, 0, 254], [-0.805, -0.027, 0.0022, 0, 261], [-0.335, -0.086, 0.002, 0.004, 268],
     [-0.433, -0.081, 0.002, 0, 275], [-0.321, -0.043, 0.0022, 0.004, 282], [-0.368, -0.014, 0.0026, 0, 289], [-0.354, 0.025, 0.0021, 0.012, 296], [-0.32, 0.049, 0.0024, 0.012, 303],
     [-0.34, 0.051, 0.0025, 0.012, 310], [-0.889, 0.33, 0.0022, 0.004, 317],
-    ...spray(77, { x: -0.35, half: 0.85, h: 0.92, lean: 0.14, drops: 1300, trickles: 22 }).filter(([x]) => x > -0.95)],
+    ...spray(77, { x: -0.35, half: 0.85, h: 0.92, lean: 0.14, drops: 700, trickles: 6 }).filter(([x]) => x > -0.95),
+    ...spray(78, { x: -0.79, half: 0.155, h: 0.92, lean: 0.14, drops: 150, trickles: 1 })],
   bands: [[-0.19, 0.099, 0.34, 0.015, 0.7], [-0.11, 0.087, 0.3, 0.01, 0.5], [-0.27, 0.112, 0.2, 0.007, 0.35], [-0.86, 0.13, 0.12, 0.008, 0.35], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
 export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 400, dress = null }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';
