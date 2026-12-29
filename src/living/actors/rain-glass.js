@@ -19,7 +19,7 @@ export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: 
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
 const NEON = 1.5; // how much of a pure red or green sign's light the wet glass spreads round it (NEON of the Blender side)
-const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.19, 0.33, 0.43], DIM = 0.28, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.175, 0.31, 0.405], DIM = 0.31, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 export const RIDING = { value: false }; // the page's tram camera looks out past the passenger: through a pane this close the street came out black, so its water is left out
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
