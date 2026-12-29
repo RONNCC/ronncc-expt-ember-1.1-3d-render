@@ -257,9 +257,9 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
           cBump += near * h;
         } else c *= 0.87;
         float dust = smoothstep(0.10, 0.02, y) * leg; c = mix(c, c * 0.6 + 0.004, dust * 0.8); // splashed trouser ends
-        float wetN = cN3(p * 14.0 + seed), wet = cA[3].x * smoothstep(0.15, 0.55, n.y * 0.8 + 0.35 * wetN + 0.5 * smoothstep(0.74, 0.82, y) - 0.12) ; wet = max(wet, cA[3].x * 0.7 * smoothstep(0.16, 0.04, y + 0.05 * wetN));
+        float wetN = cN3(p * 14.0 + seed), wet = cA[3].x * smoothstep(0.15, 0.55, n.y * 0.8 + 0.35 * wetN + 0.75 * smoothstep(0.66, 0.83, y + 0.16 * (cN3(vec3(p.x * 30.0, p.y * 5.0, p.z * 30.0) + seed) - 0.5)) - 0.12) ; wet = max(wet, cA[3].x * 0.7 * smoothstep(0.16, 0.04, y + 0.05 * wetN));
         wet = clamp(max(wet * 1.25, 0.75 * min(1.0, 4.0 * cA[3].x) * smoothstep(0.30, 0.06, y + 0.10 * (wetN - 0.5))), 0.0, 1.0); // the street splashes whoever is out in it up to the knee
-        c *= 1.0 - 0.50 * wet; cRough = mix(k == 6.0 ? 0.46 : 0.86, k == 6.0 ? 0.26 : 0.42, wet); cShine = k == 6.0 ? 0.9 : 0.55 + 0.75 * wet;
+        c *= 1.0 - 0.58 * wet; cRough = mix(k == 6.0 ? 0.46 : 0.86, k == 6.0 ? 0.26 : 0.34, wet); cShine = k == 6.0 ? 0.9 : 0.55 + 1.05 * wet;
         c *= mix(0.68, 1.0, smoothstep(0.05, 0.60, y)); // between other people's legs there is less sky
         c *= 0.30 + 0.70 * ao;
       }
