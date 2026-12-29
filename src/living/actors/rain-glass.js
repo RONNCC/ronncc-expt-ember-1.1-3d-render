@@ -17,8 +17,9 @@ export const BAND = 5; // numbers per film patch: x, y, half length, half height
 export const STRAND = 6; // numbers per thread of film: psi, x, half length, half width, amount, slope against its neighbours
 export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: glassLamps()
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
-export const RAYS = [[0.02, 1], [Math.PI + 0.05, 1], [Math.PI - 0.13, 0.7], [Math.PI + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [Math.PI + 0.95, 0.35], [-0.9, 0.25]];
-const VEIL = [0.15, 0.2, 0.24], DIM = 0.45, HALO = 0.014, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
+const VEIL = [0.09, 0.125, 0.15], DIM = 0.45, HALO = 0.014, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+export const RIDING = { value: false }; // the page's tram camera looks out past the passenger: through a pane this close the street came out black, so its water is left out
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
 
@@ -51,7 +52,7 @@ export const capTilt = (qx, qy, g) => [qx, qy].map((q) => q * (TILT[0] - TILT[1]
 
 export function bandSpec(seed, w, h) {
   const r = rng(seed ^ 0x51ed), out = [];
-  for (let i = Math.ceil(w * h * 6); i > 0; i--) out.push(...[(r() - 0.5) * w, (r() - 0.5) * h, 0.3 + 0.6 * r(), 0.012 + 0.034 * r() ** 1.5, 0.25 + 0.75 * r()].map(r4));
+  for (let i = Math.ceil(w * h * 3.5); i > 0; i--) out.push(...[(r() - 0.5) * w, (r() - 0.5) * h, 0.5 + 0.7 * r(), 0.014 + 0.03 * r() ** 1.5, 0.35 + 0.65 * r()].map(r4));
   return out;
 }
 // Lines of equal psi (m) are the lines along which the film smears light; fanAt is their direction, radians from the x axis.
@@ -63,9 +64,9 @@ export function fanAt(lean, x, y) {
 // Threads of thicker film, in bundles on the patches.
 export function strandSpec(seed, bands, lean) {
   const r = rng(seed ^ 0x7e11), out = [];
-  for (let i = 0; i < bands.length; i += BAND) for (let n = 6 + Math.floor(8 * r()); n > 0; n--) {
+  for (let i = 0; i < bands.length; i += BAND) for (let n = 3 + Math.floor(5 * r()); n > 0; n--) {
     const off = (r() + r() - 1) * 1.7 * bands[i + 3];
-    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.1 + 0.5 * r() ** 2), ...(r() < 0.35 ? [0.0012 + 0.001 * r(), bands[i + 4]] : [0.004 + 0.012 * r() ** 2, bands[i + 4] * (0.2 + 0.8 * r() ** 2)]), 0.02 * (r() - 0.5)].map(r4));
+    out.push(...[psiAt(lean, bands[i], bands[i + 1]) + off, bands[i] + (r() - 0.5) * bands[i + 2], bands[i + 2] * (0.1 + 0.5 * r() ** 2), ...(r() < 0.3 ? [0.0012 + 0.001 * r(), bands[i + 4]] : [0.006 + 0.014 * r(), bands[i + 4] * (0.2 + 0.8 * r() ** 2)]), 0.02 * (r() - 0.5)].map(r4));
   }
   return out;
 }
@@ -141,14 +142,14 @@ void main() {
   vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), ${WALKING ? '0.1' : '0.2'} + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
   float veil = (1.0 - 0.58 * smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet${WALKING ? ' * 0.18' : ''}; // veilAt; on foot one looks in from the street, close by: hardly any
   if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * (0.35 * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb)) + ${HALO.toFixed(3)} * 4.0 * deep(dec(textureLod(tScene, uv, 5.5).rgb)));
-  float fan = 0.5 * max(0.0, film - 0.03) + 0.6 * thread;
+  float fan = 0.7 * max(0.0, film - 0.03) + 0.45 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
     vec2 d = normalize(vec2(1.0 - 0.075 * cos(c1) + 0.018 * cos(c2), k + 0.0255 * cos(c1) + 0.0258 * cos(c2))); // fanAt
     vec4 along = (d.x * vCx + d.y * vCy) * vD;
     float px = length(toUv(vClip + along * 0.01) * uRes - uv * uRes) * 100.0, s = 0.02; // pixels per radian
     vec3 glare = vec3(0.0);
     for (int i = 0; i < 7; i++) {
-      float w = s * (0.84 * exp(-s / 0.08) + 0.64 * exp(-s / 0.36)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
+      float w = s * (0.4 * exp(-s / 0.1) + 0.84 * exp(-s / 0.55)), lod = log2(max(1.0, 0.4 * s * px)); // fade() of the Blender side
       for (float g = -1.0; g < 2.0; g += 2.0) {
         vec2 q = toUv(vClip + along * (s * g));
         vec2 in2 = smoothstep(vec2(0.0), vec2(0.06), q) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - q);
@@ -175,23 +176,24 @@ void main() {
   vec3 seen = dec(textureLod(tScene, q, 2.0).rgb);
   float amt = a.z * (0.35 + 0.65 * pow(sin(11.0 * c.x + 7.0 * c.y + 2.4 * a.w), 2.0)), ang = uLean + a.y, D = abs(eye.z);
   vL = uGlow[i] * smoothstep(0.2, 0.6, max(seen.r, max(seen.g, seen.b))) * amt * uWet * step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
-  gl_Position = place(c + D * (vec2(cos(ang), sin(ang)) * (position.x * 0.5 + 0.5) * 0.17 * sqrt(amt) + vec2(-sin(ang), cos(ang)) * position.y * 0.0024));
+  gl_Position = place(c + D * (vec2(cos(ang), sin(ang)) * (position.x * 0.5 + 0.5) * 0.24 * sqrt(amt) + vec2(-sin(ang), cos(ang)) * position.y * 0.004));
 }`;
 const RAY_FS = `${VARY} varying vec2 vQ; varying vec3 vL; ${COMMON}
 void main() { float t = vQ.x * 0.5 + 0.5; gl_FragColor = vec4(enc(vL * (1.0 - t) * (1.0 - t) * exp(-6.0 * vQ.y * vQ.y)), 1.0); }`;
 
 const BEAD_VS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang, vCatch; uniform float uT, uWet, uLean, uHang; uniform vec2 uRes, uSize; uniform vec3 uLoop; uniform vec4 uStrip; attribute vec4 a, b; attribute vec3 c; ${PLACE}
 void main() {
-  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vTail = vR = vFade = vHang = 0.0; vCatch = 0.6 + 1.2 * c.z * c.z;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = vec2(0.0); vTail = vR = vFade = vHang = 0.0; vCatch = 0.35 + 1.6 * c.z * c.z;
   float now = mod(uT, uLoop.x), late = now + uLoop.x, k = min(1.0, now / uLoop.y); // dropsAt
   bool early = now >= a.x && now < a.x + a.y, again = k < 1.0 && late >= a.x && late < a.x + a.y;
   if (!early && !again) return;
   float s = (early ? now : late) - a.x, u = s / a.y, r = sqrt(mix(b.z * b.z, b.w * b.w, u)) * (early && again ? 1.0 : early ? k : 1.0 - k) * uWet, run = max(0.0, c.x + c.y * s);
   vec2 p = a.zw + b.xy * u; p.x = mod(uStrip.w * p.x + uStrip.z, uStrip.x) + (float(gl_InstanceID % int(uStrip.y)) - 0.5 * uStrip.y) * uStrip.x; // onPane
   if (r <= 1e-5 || any(greaterThan(abs(p), 0.5 * uSize - 0.004))) return;
+  r += ${WALKING ? '0.0' : '0.001'} * place(p).w; // BLUR: out of focus
   vR = r; vTail = run / r; vHang = min(1.0, r * r / (uHang * uHang));
   float tall = 1.0 + ${TILT[2]} * vHang;
-  vQ = vec2(position.x * 1.05, position.y < 0.0 ? -1.05 : 1.05 + vTail);
+  vQ = vec2(position.x * 1.15, position.y < 0.0 ? -1.15 : 1.15 + vTail);
   vec2 q = vQ * r * (vQ.y < 1.0 ? vec2(1.0 / sqrt(tall), tall) : vec2(1.0));
   gl_Position = place(p + q + vec2(-0.45 * uLean, 0.0) * max(0.0, q.y)); // runLean
   float px = r * projectionMatrix[1][1] * uRes.y * 0.5 / gl_Position.w; // radius on screen: too small to draw fades away
@@ -199,10 +201,10 @@ void main() {
 }`;
 const BEAD_FS = `${VARY} varying vec2 vQ; varying float vTail, vR, vFade, vHang, vCatch; ${COMMON}
 void main() {
-  float up = clamp(vQ.y / max(vTail, 0.001), 0.0, 1.0), rho = length(vQ), w = (0.35 + 0.65 * exp(-max(vQ.y, 0.0))) * (1.0 - 0.5 * up); // the drop is drawn out into its run
+  float up = clamp(vQ.y / max(vTail, 0.001), 0.0, 1.0), th = atan(vQ.y, vQ.x), ph = 40.0 * vCatch, rho = length(vQ) * 1.1 / (1.0 + 0.16 * sin(2.0 * th + ph) + 0.1 * sin(3.0 * th + 1.7 * ph)), w = (0.35 + 0.65 * exp(-max(vQ.y, 0.0))) * (1.0 - 0.5 * up); // the drop is drawn out into its run
   bool run = vQ.y > 0.0 && vTail > 1.0 && vQ.y < vTail && abs(vQ.x) < w;
   if (rho > 1.0 && !run) discard;
-  vec2 tilt = rho < 1.0 ? vQ * (${TILT[0]} - ${TILT[1]} * vHang * vQ.y) : vec2(vQ.x / w * ${TILT[3]}, 0.0); // capTilt
+  vec2 tilt = rho < 1.0 ? vQ * min(1.0, rho / max(length(vQ), 1e-3)) * (${TILT[0]} - ${TILT[1]} * vHang * vQ.y) : vec2(vQ.x / w * ${TILT[3]}, 0.0); // capTilt
   float sn = length(tilt), out1 = 1.33 * sn; // Snell, water to air
   float ci = sqrt(1.0 - sn * sn), co = sqrt(max(0.0, 1.0 - out1 * out1)), rs = (1.33 * ci - co) / (1.33 * ci + co), rp = (ci - 1.33 * co) / (ci + 1.33 * co);
   float pass = out1 < 1.0 ? 1.0 - 0.5 * (rs * rs + rp * rp) : 0.0; // Fresnel; past the critical angle nothing gets through
@@ -212,7 +214,7 @@ void main() {
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
   vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 1.7 * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
-  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 0.75 - 0.65 * smoothstep(0.7, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
+  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
 }`.replace('GAIN', '1.0');
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and
@@ -264,9 +266,30 @@ function grab(THREE, renderer, u) {
 
 // Water on a w x h pane in the local xy plane. front: nobody can look out through it, so the back is never drawn. lean: slope of the smear in radians (negative = falls
 // towards +x, which is right when the vehicle drives towards +x).
-export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 620 }) { // the upper deck's panes, which the film looks through, are covered in fine drops
+// dress: a stretch of pane with water put where one wants it, for a window that a shot looks through: { x, half (m along the pane), keep (share of the simulated
+// drops that stay there), drops: [x, y, radius, run in m, number], bands }. The water stays on the glass for as long as the story runs.
+export function dressed({ x, half, keep, drops: placed }, d) {
+  const w = d.tile * d.copies, seg = [], u = (v) => Math.round((((v + w / 2) % w + w) % w) * 1e4);
+  for (let k = 0; k < d.copies; k++) for (let i = 0; i < d.seg.length; i += SEG) {
+    const at = onPane(d, d.seg[i + 3] * 1e-4, k);
+    if (Math.abs(at - x) < half && (d.seg[i] * 0.7548776662) % 1 >= keep) continue;
+    seg.push(d.seg[i], d.seg[i + 1], d.seg[i + 2], u(at), d.seg[i + 4], d.mirror * d.seg[i + 5], ...d.seg.slice(i + 6, i + SEG));
+  }
+  for (const [px, py, r, run, id] of placed) seg.push(id, 0, Math.round((d.loop + d.fade) * 100), u(px), Math.round(py * 1e4), 0, -30, Math.round(r * 1e5), Math.round(r * 1e5), Math.round(run * 1e4), 0);
+  return { ...d, seg, tile: w, copies: 1, off: 0, mirror: 1 };
+}
+// The film's tram window, measured in its frame 592: slim drops in a row where the pane is lit from the cinema board, two broken trickles high up, one broad band.
+export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
+  drops: [[-0.12, -0.053, 0.0027, 0.032, 5], [-0.151, -0.052, 0.0022, 0.018, 13], [-0.183, -0.071, 0.0025, 0.04, 18], [-0.132, -0.036, 0.0013, 0.004, 26], [-0.292, -0.05, 0.0017, 0.006, 34],
+    [-0.297, -0.056, 0.0012, 0, 47], [-0.262, -0.076, 0.0014, 0.005, 60], [-0.336, -0.083, 0.0013, 0.007, 68], [-0.391, -0.085, 0.0015, 0.004, 81], [-0.399, -0.087, 0.0012, 0, 89],
+    [-0.026, 0.0065, 0.0013, 0.005, 4], [-0.268, 0.01, 0.0011, 0, 12], [-0.296, 0.011, 0.0011, 0.006, 25], [-0.075, -0.068, 0.0012, 0.045, 7], [-0.021, -0.078, 0.0011, 0.034, 20],
+    [0.0433, 0.241, 0.0014, 0.05, 33], [0.0345, 0.143, 0.0013, 0.03, 46], [0.037, 0.176, 0.001, 0.022, 59]],
+  bands: [[-0.17, 0.096, 0.36, 0.022, 0.85], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
+export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 400, dress = null }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';
-  const drops = glassDrops(seed, w, h, lean, density), bands = bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
+  if (WALKING) dress = null;
+  const loose = glassDrops(seed, w, h, lean, density), drops = dress ? dressed(dress, loose) : loose;
+  const bands = dress ? [...bandSpec(seed, w, h).filter((_, i, a) => Math.abs(a[i - i % BAND] - dress.x) > dress.half + 0.5), ...dress.bands.flat()] : bandSpec(seed, w, h), strands = strandSpec(seed, bands, lean), map = strandMap(strands, w, h);
   g.userData.wetGlass = { w, h, lean, drops, bands, strands };
   const nx = Math.min(1024, Math.round(w * 100)), ny = Math.max(8, Math.round(h * 100)), data = new Uint8Array(nx * ny);
   filmInto(data, nx, ny, bands, lean, w, h);
@@ -304,6 +327,7 @@ export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = fal
   // On foot every pane in sight costs a copy of the whole picture and up to 20 000 triangles, and from some way off its water cannot be made out:
   // it fades and is then left out. eye: Vector3 in the world; the pane's matrix must be up to date
   if (SHADED) g.userData.seenFrom = (at) => {
+    if (RIDING.value) { g.visible = false; return; }
     g.worldToLocal(eye.copy(at)); const d = Math.hypot(Math.max(0, Math.abs(eye.x) - w / 2), Math.max(0, Math.abs(eye.y) - h / 2), eye.z), k = 1 - smooth(NEAR[0], NEAR[1], d);
     beads.visible = d < 6; // farther off even a large drop is thinner than a point and fades (vFade)
     uniforms.uWet.value = glassClock.wet.value * k; g.visible = k > 0 && glassClock.wet.value > 0 && (!front || eye.z > 0);

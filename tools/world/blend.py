@@ -14,6 +14,7 @@ import re
 import sys
 
 import bpy
+import bmesh  # it only exists once bpy is in
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -171,6 +172,163 @@ def fill(scene):
 SPILL = 1.0  # how much of their light shop fronts and signs throw on the street
 
 
+def farther(scene):
+    """The page lets the haze swallow both ends of the far shore; seen from the roofs here the city, the hills and the sea just
+    stopped. They go on to either side: the same meshes again (no weight in the file), the hills mirrored so they meet. The
+    sea out there is a still sheet: a moving one would cost as much again as the harbour's."""
+    n = 0
+    roofs = scene.objects["harbour.city.roof"]
+    low = roofs.data.copy()  # without the slabs of the landmark towers
+    bm = bmesh.new()
+    bm.from_mesh(low)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if max((roofs.matrix_world @ v.co).z for v in f.verts) > 92], context="FACES")
+    bm.to_mesh(low)
+    bm.free()
+    for ob in list(scene.objects):
+        if ob.type != "MESH" or not ob.name.startswith(("harbour.city.", "harbour.hills")):
+            continue
+        if ob.name.endswith(("crown", "light.cool", "light.trim")):  # the landmark towers stand once
+            continue
+        flip, box = not ob.name.startswith("harbour.city."), [(ob.matrix_world @ Vector(c)).x for c in ob.bound_box]
+        for side in (-1, 1):
+            two = ob.copy()  # shares the mesh
+            two.data = low if ob is roofs else ob.data
+            for c in ob.users_collection:
+                c.objects.link(two)
+            two.parent = None
+            if flip:
+                at = max(box) if side > 0 else min(box)
+                two.matrix_world = Matrix.Translation((2 * at, 0, 0)) @ Matrix.Scale(-1, 4, (1, 0, 0)) @ ob.matrix_world
+            else:
+                two.matrix_world = Matrix.Translation((side * 1338, 26, 0)) @ ob.matrix_world
+            n += 1
+    for ob in scene.objects:  # what closes the streets to the east and west stood across the open sea as well
+        if ob.name.startswith(("district.far.glow", "district.far.ridge")):
+            bm = bmesh.new()
+            bm.from_mesh(ob.data)
+            back = ob.matrix_world.inverted()
+            north = (back.to_3x3() @ Vector((0, 1, 0))).normalized()
+            for y in (-300, -240, -180, -120, -60, 0):
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=back @ Vector((0, y, 0)), plane_no=north, clear_outer=y == 0)
+            for where, items in ((bm.verts, bm.verts), (bm.loops, [q for f in bm.faces for q in f.loops])):
+                for layer in list(where.layers.float_color.values()) + list(where.layers.color.values()):
+                    for q in items:
+                        y = (ob.matrix_world @ (q.vert if hasattr(q, "vert") else q).co).y
+                        c = q[layer]
+                        q[layer] = (c[0], c[1], c[2], c[3] * min(1.0, max(0.0, -y / 300)))
+            bm.to_mesh(ob.data)
+            bm.free()
+    sea = scene.objects["harbour.water"]
+    box = [sea.matrix_world @ Vector(c) for c in sea.bound_box]
+    x0, x1, y0, y1 = min(v.x for v in box), max(v.x for v in box), min(v.y for v in box), max(v.y for v in box)
+    me = bpy.data.meshes.new("harbour.water.far")
+    far, z = 1500, sea.matrix_world.translation.z - 0.05
+    me.from_pydata([(x, y, z) for a, b in ((x0 - far, x0 + 1), (x1 - 1, x1 + far)) for x, y in ((a, y0), (b, y0), (b, y1 + 30), (a, y1 + 30))], [], [(0, 1, 2, 3), (4, 5, 6, 7)])
+    me.uv_layers.new(name="UVMap")
+    me.materials.append(sea.active_material)
+    for c in sea.users_collection:
+        c.objects.link(bpy.data.objects.new("harbour.water.far", me))
+    land = bpy.data.meshes.new("district.far.land")  # dark ground behind the last houses, where there was nothing
+    land.from_pydata([(x0 - far, y0 - 900, z - 0.3), (x1 + far, y0 - 900, z - 0.3), (x1 + far, y0 + 2, z - 0.3), (x0 - far, y0 + 2, z - 0.3)], [], [(0, 1, 2, 3)])
+    m = bpy.data.materials.new("district.far.land")
+    m.use_nodes = True
+    m.node_tree.nodes.clear()
+    k = buildings.N(m)
+    em, out, mist = k.new("ShaderNodeEmission"), k.new("ShaderNodeOutputMaterial"), k.new("ShaderNodeMix", data_type="RGBA")
+    mist.inputs["A"].default_value, mist.inputs["B"].default_value = (0.009, 0.016, 0.023, 1), (0.034, 0.056, 0.076, 1)
+    k.put(mist.inputs["Factor"], k.ramp(k.new("ShaderNodeCameraData").outputs["View Distance"], 90.0, 520.0))
+    k.put(em.inputs["Color"], mist.outputs["Result"])
+    k.put(out.inputs["Surface"], em.outputs[0])
+    land.materials.append(m)
+    scene.collection.objects.link(bpy.data.objects.new("district.far.land", land))
+    return n
+
+
+def from_above(scene, fronts, k=0.32):
+    """The streets seen from over the roofs: wet asphalt throws the lamps' light away from there and the roads lay grey. Soft discs
+    of light on the ground, one under each lamp and shop, that only show from farther than a street's width (roofs-walk.js does the same)."""
+    bpy.context.view_layer.update()  # the lamps were hung a moment ago
+    spots = []
+    for ob in scene.objects:
+        if ob.type == "LIGHT" and ob.name.startswith("lamp.street"):
+            at, low = ob.matrix_world.translation, ob.matrix_world.translation.z < 3.5
+            spots.append((at.x, at.y, 3.5 if low else 11.0, 3.5 if low else 8.5, (0.30, 0.135, 0.032) if low else (0.40, 0.18, 0.042)))
+        elif ob.type == "LIGHT" and ob.name.startswith("lamp.place"):
+            at = ob.matrix_world.translation
+            if at.z < 6 and at.y < 24:  # not the boats'
+                spots.append((at.x, at.y, 3.4, 3.4, (0.24, 0.11, 0.03)))
+    for s in fronts:
+        if s["normal"] is not None and s["at"][2] < 7:
+            at = s["at"] + np.array(s["normal"]) * 1.9
+            spots.append((at[0], at[1], 3.6, 3.6, tuple(0.24 * v for v in s["tint"])))
+    co, uv, col = [], [], []
+    for x, y, rx, ry, c in spots:
+        for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            co.append((x + u * rx, y + v * ry, 0.32))
+            uv.append((u, v))
+            col.append((*c, 1.0))
+    me = bpy.data.meshes.new("lamp.above")
+    me.from_pydata(co, [], [(i, i + 1, i + 2, i + 3) for i in range(0, len(co), 4)])
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array(uv, np.float32).ravel())
+    me.color_attributes.new("Color", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.array(col, np.float32).ravel())
+    m = bpy.data.materials.new("lamp.above")
+    m.use_nodes = True
+    m.surface_render_method = "BLENDED"
+    m.node_tree.nodes.clear()
+    n = buildings.N(m)
+    at, eye = n.new("ShaderNodeUVMap"), n.new("ShaderNodeCameraData")
+    r = n.new("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+    n.put(r.inputs[0], at.outputs[0])
+    n.put(r.inputs[1], at.outputs[0])
+    soft = n.m("POWER", n.m("SUBTRACT", 1.0, n.m("MINIMUM", r.outputs["Value"], 1.0)), 3.0)
+    far = n.ramp(eye.outputs["View Distance"], 30.0, 75.0)
+    look_down = n.new("ShaderNodeSeparateXYZ")
+    n.put(look_down.inputs[0], n.geo.outputs["Incoming"])
+    steep = n.ramp(look_down.outputs["Z"], 0.12, 0.3)  # not along the street from the far end of it
+    em, clear, both, out = n.new("ShaderNodeEmission"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeAddShader"), n.new("ShaderNodeOutputMaterial")
+    n.put(em.inputs["Color"], n.new("ShaderNodeVertexColor").outputs["Color"])
+    n.put(em.inputs["Strength"], n.m("MULTIPLY", n.m("MULTIPLY", soft, k), n.m("MULTIPLY", far, steep)))
+    n.put(both.inputs[0], clear.outputs[0])
+    n.put(both.inputs[1], em.outputs[0])
+    n.put(out.inputs["Surface"], both.outputs[0])
+    me.materials.append(m)
+    ob = bpy.data.objects.new("lamp.above", me)
+    bpy.data.collections["Lamps"].objects.link(ob)
+    ob.visible_diffuse = ob.visible_glossy = ob.visible_shadow = ob.visible_transmission = False
+    return len(spots)
+
+
+def seen_far(scene):
+    """From over the roofs the town was one grey-brown with white panes in it. The dark of the sky deepens above the shops, and rooms
+    far off are drawn as lamplight: dim ones brighter, the brightest no longer white, most of them warm and one in four cool."""
+    for g in bpy.data.node_groups:
+        if g.name.startswith("Ember3dHemi"):
+            for x in g.nodes:
+                if x.type == "MIX" and x.data_type == "VECTOR":  # look_lights.sky_light: [5] is the light above the shops
+                    x.inputs[5].default_value = [v * 0.6 for v in x.inputs[5].default_value]
+    n = 0
+    for m in bpy.data.materials:
+        if not (m.use_nodes and m.name.startswith("fk.room")):
+            continue
+        k = buildings.N(m)
+        far = k.ramp(k.new("ShaderNodeCameraData").outputs["View Distance"], 25.0, 70.0)
+        cell = k.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+        snap = k.new("ShaderNodeVectorMath", operation="SNAP")
+        k.put(snap.inputs[0], k.P)
+        snap.inputs[1].default_value = (2.9, 2.9, 3.1)
+        k.put(cell.inputs["Vector"], snap.outputs[0])
+        cool = k.ramp(cell.outputs["Value"], 0.74, 0.76)
+        for e in [x for x in m.node_tree.nodes if x.type == "EMISSION" and x.inputs["Color"].is_linked]:
+            c, bw = e.inputs["Color"].links[0].from_socket, k.new("ShaderNodeRGBToBW")
+            k.put(bw.inputs[0], c)
+            bright = k.ramp(bw.outputs[0], 0.06, 0.5)
+            lamp = k.mix(k.m("ADD", 0.5, k.m("MULTIPLY", bright, 0.4)), c, k.mix(cool, (1.0, 0.5, 0.17), (0.42, 0.82, 1.0)), "MULTIPLY")
+            lamp = k.gain(lamp, k.m("SUBTRACT", 2.3, k.m("MULTIPLY", bright, 1.98)))
+            k.put(e.inputs["Color"], k.mix(far, c, lamp))
+            n += 1
+    return n
+
+
 def lamps(scene, most=110):
     """look_lights.py for a free eye: every street lamp, and the strongest shop fronts and signs, as real lights."""
     import look_lights as L
@@ -239,6 +397,7 @@ def lamps(scene, most=110):
     many = L.fronts(scene, {**rig, "gain": rig["gain"] * SPILL})
     many += [{"kind": "bulb", "tint": (1.0, 0.72, 0.42), "at": np.array((at.x, at.y, low - 0.12)), "normal": None, "size": np.array([0.3] * 3),
               "watts": 100 * min(max(area / 0.15, 0.35), 2.2)} for area, at, low in bulbs[90:]]
+    n["above"] = from_above(scene, many)
     if many:
         P = np.array([s["at"] for s in many])
 
@@ -269,6 +428,11 @@ def lamps(scene, most=110):
     class Everywhere:  # vehicles() wants the ones near the picture: here that is all of them
         P = np.array([o.matrix_world.translation for o in scene.objects if L.match(o.name, L.VEHICLES) and "/" not in o.name and o.children] or [(0, 0, 0)])
     n["cars"] = L.vehicles(scene, Everywhere, {**rig, "cars": 40})
+    for ob in scene.objects:  # headlamps burnt white patches into the wet road for an eye at any height
+        if ob.type == "LIGHT" and ob.name.startswith("light.head"):
+            ob.data.energy *= 0.03
+            ob.data.shadow_soft_size = 0.15
+    n["rooms"] = seen_far(scene)
     return {"made": n, "of": len(todo)}
 
 
@@ -321,6 +485,26 @@ def film_cameras(scene, cams):
     scene.camera = bpy.data.objects["Film: " + cams[0]["name"]]
     scene.view_settings.exposure = base
     return ob
+
+
+def place_cameras(scene):
+    """One still camera at each place the page's bar goes to: pick one in the Outliner and press Ctrl + numpad 0."""
+    col = bpy.data.collections.new("Place cameras")
+    scene.collection.children.link(col)
+    page = open(os.path.join(REPO, "src/living/camera/walk-mode.js")).read()
+    better = {"crossing": ((28, 4.6, 32), (13, 1.2, 31.5))}  # as fly-page.js VIEWS
+    n = 0
+    for key, name, pos, look in re.findall(r"id: '(\w+)', name: '([^']+)', pos: \[([^\]]+)\][^}]*look: \[([^\]]+)\]", page):
+        (x, z), at = (float(v) for v in pos.split(",")), tuple(float(v) for v in look.split(","))
+        eye, at = better.get(key, ((x, 1.8, z), at))
+        data = bpy.data.cameras.new(name[0].upper() + name[1:])
+        data.clip_start, data.clip_end, data.lens, data.display_size = 0.05, 6000, 24, 0.6
+        ob = bpy.data.objects.new(data.name, data)
+        ob.location = (eye[0], -eye[2], eye[1])
+        ob.rotation_euler = (Vector((at[0], -at[2], at[1])) - ob.location).to_track_quat("-Z", "Y").to_euler()
+        col.objects.link(ob)
+        n += 1
+    return n
 
 
 def tidy(scene):
@@ -656,6 +840,7 @@ def main():
     os.environ["EMBER_LOOK_SKIP"] = "look_lights"  # that part ranks the lamps by what one camera sees
     rep["look"] = look.apply(cfg, scene)
     living.umbrella_glow()
+    rep["farther"] = farther(scene)
     rep["worn"] = worn(scene)
     rep["wetPlaces"], rep["bark"], rep["ripples"] = wet_places(), bark(scene), ripples(scene)
     rep["lamps"] = lamps(scene)
@@ -663,6 +848,7 @@ def main():
     follow_view()
     with open(CAMS) as f:
         eye = film_cameras(scene, json.load(f))
+    rep["places"] = place_cameras(scene)
     rep["collections"] = tidy(scene)
     back = scene.camera, scene.frame_current
     scene.camera = bpy.data.objects["Film: tram"]
@@ -689,6 +875,7 @@ def main():
               "Look around: middle mouse drag turns, wheel zooms, Shift + middle drag slides, numpad . centres on the selection.\n"
               "Fly: View > Navigation > Walk Navigation, then W A S D, Q and E.\n"
               "Film cameras: play the timeline and press numpad 0. The markers switch between the four cameras.\n"
+              "Place cameras: eight spots to start from, such as The plaza or The alley. Click one in the Outliner, then View > Cameras > Set Active Object as Camera.\n"
               "Z chooses how it is drawn. Solid is quickest.\n")
     rep["animated"] = len(bpy.data.actions)
     if "ember3d_config" in scene:
