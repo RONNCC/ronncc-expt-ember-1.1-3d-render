@@ -209,13 +209,13 @@ export function buildFront(THREE, { group, halo, rnd }) {
   });
   foyer.color.setHex(0x2a160c); foyer.emissiveIntensity = 0.8;
   const canvas = std(0x101a20, { roughness: 0.9, emissive: 0x0b1215, emissiveIntensity: 1 });
-  for (const [x0, x1, y] of [[-23.2, -21.75, 2.1], [-21.6, -18.8, 2.08], [-13.4, -11.3, 2.02], ...(WALKING ? [[-11.2, -9, 2.08]] : [])]) { const a = slab(canvas, x0, x1, y - 0.025, y + 0.025, 52.4, 53.5); a.rotation.x = 0.3; slab(canvas, x0, x1, y - 0.36, y - 0.17, 53.44, 53.46); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) rod(iron, [x, y - 0.19, 53.42], [x, y - 0.55, 52.4], 0.01); }
+  for (const [x0, x1, y] of [[-23.2, -21.75, 2.1], [-21.6, -18.8, 2.08], [-13.4, WALKING ? -11.3 : -11.7, 2.02], ...(WALKING ? [[-11.2, -9, 2.08]] : [])]) { const a = slab(canvas, x0, x1, y - 0.025, y + 0.025, 52.4, 53.5); a.rotation.x = 0.3; slab(canvas, x0, x1, y - 0.36, y - 0.17, 53.44, 53.46); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) rod(iron, [x, y - 0.19, 53.42], [x, y - 0.55, 52.4], 0.01); }
   for (const [x0, x1, m] of [[-23.1, -21.8, mouth], [-21.5, -20.1, cool], [-19.9, -18.55, cool], [-18.1, -15.5, foyer], [-14.8, -13.6, cool], [-13.3, -11.8, cool], [-11.1, -9.0, mouth]]) slab(m, x0, x1, 0.1, 1.95, B + 0.02, B + 0.05);
   if (!WALKING) { // the ice room as the film shows it from the upper deck: no awning, a lamp strip under its light box, a pale lit front with a red board
-    slab(glow(0xffe6bc, 3.2), -11.1, -9.4, 2.13, 2.18, 52.98, 53.04);
-    slab(glow(0xf0dcb4, 0.85, 0x2a2418), -11.1, -9.1, 1.2, 2.1, 52.52, 52.56);
-    for (const x of [-10.75, -10.05, -9.45]) slab(soot, x - 0.025, x + 0.025, 1.2, 2.1, 52.56, 52.6);
-    slab(rust, -11.1, -9.1, 1.56, 1.6, 52.56, 52.62);
+    slab(glow(0xffe6bc, 3.6), -11.65, -9.4, 2.07, 2.13, 53.04, 53.1);
+    slab(glow(0xf0dcb4, 1.0, 0x2a2418), -11.6, -9.1, 1.2, 2.1, 52.52, 52.56);
+    for (const x of [-11.2, -10.75, -10.05, -9.45]) slab(soot, x - 0.025, x + 0.025, 1.2, 2.1, 52.56, 52.6);
+    slab(rust, -11.6, -9.1, 1.56, 1.6, 52.56, 52.62);
     sign('奶茶', -10.68, -10.18, 1.68, 1.92, 52.66, '#ffe2c4', '#b4180a', { k: 1.7 });
   }
   for (const x of [-23.25, -21.65, -20.0, -18.45, -15.15, -13.45, -11.5, -8.8]) slab(wallB, x - 0.15, x + 0.15, 0, 2.2, B, 52.5);
