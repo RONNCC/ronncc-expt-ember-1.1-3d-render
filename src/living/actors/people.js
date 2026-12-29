@@ -16,7 +16,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import SHAPE from './umbrella-shape.js';
 import { WALKING } from '../district/walking.js';
-import { wear, dressGeometry, person as traits, SLOT } from './people-cloth.js';
+import { wear, dressGeometry, sinkScalp, person as traits, SLOT } from './people-cloth.js';
 
 const TAU = Math.PI * 2, NEAR_DIST = 13;
 const { sin, cos, sqrt, max, min, atan2, abs, exp, floor, PI } = Math;
@@ -116,6 +116,7 @@ function shape(pack, look, hair, face) {
       M[3 * i] = a / l; M[3 * i + 1] = b / l; M[3 * i + 2] = c / l;
     }
   }
+  if (WALKING && parts[1]) sinkScalp(g, pack.looks[look], pack.index);
   pack.shapes.set(key, g);
   return g;
 }

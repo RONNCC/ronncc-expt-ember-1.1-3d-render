@@ -69,6 +69,17 @@ export function dressGeometry(pack, name, look) {
   return new pack.BufferAttribute(out, 4, true);
 }
 
+// The scalp is painted like the hair on it. Where it came through the cap it made black holes in brown hair and brown ones in white: it sinks a little.
+export function sinkScalp(g, look, I) {
+  const P = g.attributes.position.array, uv = g.attributes.uv.array, base = g.userData.base, n = P.length / 3, hd = look.rest[I.head], k = look.height / 1.7, lum = (i) => base[3 * i] + base[3 * i + 1] + base[3 * i + 2], skin = (i) => uv[2 * i] * 15.94 < 0.5;
+  let tone = 0, m = 0;
+  for (let i = 0; i < n; i++) if (skin(i) && P[3 * i + 1] > hd[1] - 0.01 * k && P[3 * i + 1] < hd[1] + 0.05 * k && abs(P[3 * i]) > 0.03 && P[3 * i + 2] > hd[2] + 0.02) { tone += lum(i); m++; }
+  if (!m) return; tone /= m;
+  for (let i = 0; i < n; i++) if (skin(i) && P[3 * i + 1] > hd[1] + 0.03 * k) {
+    const f = 1 - 0.07 * clamp(max((abs(lum(i) - tone) / tone - 0.3) / 0.3, (P[3 * i + 1] - hd[1] - 0.085 * k) / (0.02 * k)), 0, 1);
+    P[3 * i] *= f; P[3 * i + 1] = hd[1] + (P[3 * i + 1] - hd[1]) * f; P[3 * i + 2] = hd[2] + (P[3 * i + 2] - hd[2]) * f; }
+}
+
 // Sleeves closer to the arm, collars closer to the neck, and no ragged edge of vest on the throat. In place: the walk's own copy of the pack.
 function tailor(P, N, g, look, I) {
   const uv = g.attributes.uv.array, n = P.length / 3, rest = look.rest, k = look.height / 1.7, base = g.userData.base, nk = rest[I.neck], hd = rest[I.head], BINS = 20, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array;
