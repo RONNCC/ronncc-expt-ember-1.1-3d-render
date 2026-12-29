@@ -227,6 +227,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       float arm = cClo.z, leg = cClo.w * (1.0 - arm), trunk = max(0.0, 1.0 - arm - leg), cr = cClo.y, stiff = k == 6.0 ? 1.0 : 0.0, soft = k == 4.0 ? 0.6 : 1.0, h = 0.0, y = p.y / H;
       if (k == 12.0) { cRough = 0.7; c *= 0.5 + 0.5 * ao; }
       else {
+        c *= 1.0 - 0.36 * smoothstep(0.35, 0.80, L); // washed white cotton, not paper: under a lamp the folds went lost in white
         if (near > 0.01) {
           vec3 ad = vec3(side * 0.70711, -0.70711, 0.0); float a = dot(p, ad), b = dot(p, vec3(side * 0.70711, 0.70711, 0.0)); vec3 q; float big = 0.0, fine = 0.0, hang = 0.0;
           float wob = cN3(p * 9.0 + seed);
@@ -237,7 +238,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
           float drop = smoothstep(0.62, 0.45, y) * (1.0 - leg * 0.35); // coats and skirts fall in long folds
           h = 0.55 * soft * (cr * (0.0085 * big + 0.0040 * fine) + (1.0 - 0.55 * cr) * hang * (0.0040 + 0.0065 * drop) + 0.0022 * big);
           float deep = soft * (cr * (0.52 * big + 0.26 * fine) + (1.0 - 0.6 * cr) * hang * (0.40 + 0.30 * drop) + 0.18 * big); // ridges carry the light, valleys lose it
-          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.54 - 0.24 * stiff) * (1.0 - 0.45 * smoothstep(0.30, 0.60, dot(c, vec3(0.3, 0.6, 0.1)))));
+          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.54 - 0.24 * stiff) * (1.0 - 0.15 * smoothstep(0.30, 0.60, dot(c, vec3(0.3, 0.6, 0.1)))));
           // seams: shoulder, side, trouser leg; the button side of a front; a pocket; the hem
           float w = 0.0011 + px * 0.6, seam = 0.0, stitch = 0.0;
           seam += trunk * cG(p.z + 0.012, w) * step(0.1, abs(p.x)) + leg * cG(p.z + 0.004, w) * step(0.4, abs(n.x)) * step(cTint, 0.75) + 0.7 * cG(cClo.z - 0.5, fwidth(cClo.z) * 0.8 + 0.012) * step(0.6, y);
