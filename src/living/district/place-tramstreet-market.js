@@ -185,10 +185,28 @@ function radio(K, x, y, z, col, k) {
   K.box(0xffc870, x + w * 0.29, y + h * 0.66, z - 0.104, w * 0.26, h * 0.26, 0.006, { m: 'glow', glow: 1.0, fine: 0 }); K.rod(0xb03020, [x + w * 0.3, y + h * 0.55, z - 0.109], [x + w * 0.3, y + h * 0.77, z - 0.109], 0.004, { seg: 3 });
   for (const e of [0.22, 0.36]) K.cyl(0x2a2018, x + w * e, y + h * 0.24, z - 0.11, 0.022, 0.022, 0.03, { rx: Math.PI / 2, seg: 8 });
 }
+// What one sees through the glass on foot, whichever side one stands: lit water, darker below, gravel and stones, weed, bubbles, dim fish
+function waterPicture(c, W, H, n) {
+  const f = (i) => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); }, g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#8fd6c4'); g.addColorStop(0.1, '#4a9a90'); g.addColorStop(0.55, '#1f5a5c'); g.addColorStop(1, '#0d2c32'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 5; i++) { const x = W * f(i + 2), r = c.createLinearGradient(0, 0, 0, H * 0.7); r.addColorStop(0, 'rgba(190,240,220,0.22)'); r.addColorStop(1, 'rgba(190,240,220,0)'); c.fillStyle = r; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + W * 0.05, 0); c.lineTo(x + W * 0.02, H * 0.7); c.lineTo(x - W * 0.1, H * 0.7); c.fill(); } // light from the tube
+  const weed = (x, tall, hue, wide) => { c.strokeStyle = hue; c.lineCap = 'round'; for (let k = 0; k < 6; k++) { const lean = (f(x + k * 3.7) - 0.5) * W * 0.2, top = H * (1 - tall * (0.6 + 0.4 * f(x + k * 9.1))); c.lineWidth = wide * (0.6 + 0.8 * f(k + x)); c.beginPath(); c.moveTo(x + k * wide * 0.8, H); c.bezierCurveTo(x + k * wide, H * 0.8, x + lean + 6, H * 0.6, x + lean, top); c.stroke(); } };
+  weed(W * 0.12, 0.72, '#17443a', 3); weed(W * 0.7, 0.6, '#1a4c3c', 3);
+  const fish = (x, y, l, way, hue) => { c.fillStyle = hue; c.beginPath(); c.ellipse(x, y, l, l * 0.42, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - way * l * 0.8, y); c.quadraticCurveTo(x - way * l * 1.5, y - l * 0.75, x - way * l * 1.9, y - l * 0.5); c.lineTo(x - way * l * 1.45, y); c.lineTo(x - way * l * 1.9, y + l * 0.55); c.fill(); c.beginPath(); c.moveTo(x - l * 0.4, y - l * 0.3); c.lineTo(x, y - l * 0.78); c.lineTo(x + l * 0.4, y - l * 0.28); c.fill(); c.fillStyle = 'rgba(255,236,190,0.35)'; c.beginPath(); c.ellipse(x, y + l * 0.16, l * 0.75, l * 0.16, 0, 0, 7); c.fill(); c.fillStyle = '#0c1414'; c.beginPath(); c.arc(x + way * l * 0.68, y - l * 0.08, l * 0.09, 0, 7); c.fill(); };
+  const HUE = ['#c8581c', '#b9431a', '#cfa36a', '#8c3a20', '#d9c9a4']; for (let k = 0; k < 4; k++) fish(W * (0.14 + 0.72 * f(k * 5 + 1)), H * (0.24 + 0.46 * f(k * 5 + 2)), H * (0.06 + 0.045 * f(k * 5 + 3)), f(k * 5 + 4) < 0.5 ? 1 : -1, HUE[(k + n) % 5]);
+  weed(W * 0.36, 0.42, '#2f7a4a', 2.4); weed(W * 0.88, 0.5, '#3a8650', 2.6);
+  for (let i = 0; i < 260; i++) { const x = W * f(i * 2.3), y = H * (0.9 + 0.1 * f(i * 3.1)), l = 60 + 90 * f(i * 1.7); c.fillStyle = `rgb(${l * 0.95 | 0},${l * 0.8 | 0},${l * 0.55 | 0})`; c.beginPath(); c.arc(x, y, 1 + 1.6 * f(i * 5.3), 0, 7); c.fill(); }
+  c.fillStyle = '#3a3f3a'; c.beginPath(); c.ellipse(W * 0.54, H * 0.93, W * 0.1, H * 0.12, 0, Math.PI, 0); c.fill();
+  c.fillStyle = 'rgba(210,250,240,0.6)'; for (let i = 0; i < 14; i++) { c.beginPath(); c.arc(W * (0.6 + 0.02 * Math.sin(i)), H * (0.08 + i * 0.055), 0.9 + 0.8 * f(i), 0, 7); c.fill(); }
+  c.fillStyle = 'rgba(214,255,240,0.75)'; c.fillRect(0, 0, W, 2);
+}
 export const tanks = []; // world-space tank boxes, filled while building, read by the fish swimmers
 function tank(K, x, y, z, w, h, d) {
   const front = z - d / 2, deep = (i, px, py) => (py > 0 ? 0x7fd8cc : 0x1f6a70);
   K.box(deep, x, y + h / 2, z + 0.06, w - 0.05, h - 0.06, d - 0.16, { m: 'glow', glow: 0.32, vary: 0.2 });
+  if (WALKING) K.apart(() => { const n = Math.abs(Math.round(x * 7 + y * 13)) % 2, at = K.cell(`water${n}`, 132, 78, (c, W, H) => waterPicture(c, W, H, n)), q = { glow: 0.62 };
+    K.picture(at, x, y + h / 2, z + 0.06 + (d - 0.16) / 2 + 0.004, w - 0.05, h - 0.05, q); K.picture(at, x, y + h / 2, z + 0.06 - (d - 0.16) / 2 - 0.004, w - 0.05, h - 0.05, { ...q, ry: Math.PI });
+    for (const e of [-1, 1]) K.picture(at, x + e * ((w - 0.05) / 2 + 0.003), y + h / 2, z + 0.06, d - 0.16, h - 0.05, { ...q, ry: e * Math.PI / 2 }); });
   K.box(0x9fd8d4, x, y + h / 2, z, w - 0.02, h, d, { m: 'glass', fine: 0 });
   for (const e of [-1, 1]) for (const f of [-1, 1]) K.rod(IRON, [x + e * w / 2, y, z + f * d / 2], [x + e * w / 2, y + h, z + f * d / 2], 0.012, { seg: 4 });
   for (const j of [0, h]) K.box(IRON, x, y + j, front, w, 0.025, 0.02, { fine: 0 });
