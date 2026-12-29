@@ -352,7 +352,7 @@ class Person:
             side = np.min([np.abs(B.rest["uarm" + sd][0]) - 0.004 - np.abs(V[:, 0]) for sd in "LR"], axis=0)
             pit = B.rest["uarmL"][1] - 0.115  # below the armpit the sides stay closed: only the arm itself is cut off there
             aw = B.arm("L", W) + B.arm("R", W)
-            cuts.append(side + ss(pit + 0.03, pit - 0.03, V[:, 1]) * (np.maximum(side, (0.3 - aw) * 0.1) - side))
+            cuts.append(side + ss(pit + 0.03, pit - 0.03, V[:, 1]) * (np.maximum(side, (0.55 - aw) * 0.1) - side))
         V, T = G.clip(V, T, np.min(cuts, axis=0))
         T = self.biggest(V, T)
         V, T = G.compact(V, T)
@@ -402,7 +402,7 @@ class Person:
         self.lay(V, T)
         if seen:  # under another garment nothing of the trunk below this height is kept, or its tail comes through
             w_ = B.near.take(V, B.W)
-            V, T = G.compact(*G.clip(V, T, np.where(B.arm("L", w_) + B.arm("R", w_) > 0.4, 1.0, V[:, 1] - seen * H)))
+            V, T = G.compact(*G.clip(V, T, np.maximum((B.arm("L", w_) + B.arm("R", w_) - 0.18) * 0.3, V[:, 1] - seen * H)))  # the armpit stays in: the waistcoat is open wherever the arm pulls
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
         W = self.skirt_weights(V, W, 0.53 * H, 0.62 if hem < 0.45 else 0.80) if hem < 0.52 else W  # a jacket's short hem lies right on the thighs
