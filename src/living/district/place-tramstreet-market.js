@@ -348,7 +348,7 @@ export function buildMarket(K) {
       people.forEach(([dx, act, coat, h]) => K.who(act, dx, -0.62 + K.jit(0.08), K.jit(0.25), look(coat, K.pick([0x2a3036, 0x3a3a34, 0x4a4438]), h ? { h } : {})));
     });
   });
-  if (WALKING) K.apart(() => { K.region('mid'); [10.4, 15.4, 20.4, 25.4].forEach((x, i) => K.at(x, SW, FRONT + 0.25, 0, () => { fruitStall(K, 4.2, i); if (i === 1) K.who('stand', -0.5, -0.6, 0.15, look(0x7a8a78, 0x2a3036)); if (i === 3) K.who('talk', 0.4, -0.62, -0.1, look(0x8a5a4a, 0x3a3a34)); })); }); // where the film has one long bench
+  if (WALKING) K.apart(() => { K.region('mid'); [10.4, 15.4, 20.4, 25.4].forEach((x, i) => K.at(x, SW, FRONT + 0.25, 0, () => { fruitStall(K, 4.2, i); if (i === 1) K.who('stand', 1.3, -0.4, 0.15, look(0x7a8a78, 0x2a3036)); if (i === 3) K.who('talk', 0.4, -0.62, -0.1, look(0x8a5a4a, 0x3a3a34)); })); }); // where the film has one long bench
   K.region('west'); K.at(-2.9, SW, FRONT, 0, () => { dapaidong(K, -1, '香記麵家'); table(K, 1.0, 0.55, [[1, look(0x5a6a74, 0x2a3036)], [3, look(0x8a6a4a, 0x33363a), 'sit_talk']]); table(K, 2.75, 0.75, [[2, look(0x46584e, 0x2a2e30)]]); tarp(K, 1.9, 3.4, [1]); });
   K.region('east'); K.at(47.2, SW, FRONT, 0, () => { dapaidong(K, 1, '大明燒臘'); table(K, -0.95, 0.5, [[0, look(0x74808a, 0x2a3036)], [2, look(0x9a7a5a, 0x3a3430)], [3, look(0x4c6a66, 0x2a2e30), 'sit_talk']]); table(K, -2.7, 0.8, [[1, look(0x6a5a70, 0x2c3034)], [3, look(0xb0a07c, 0x2c3034), 'sit_talk']]); tarp(K, -1.85, 3.5, [-1]); });
   // bulbs strung along the front of the whole line, from poles at the stalls' corners
