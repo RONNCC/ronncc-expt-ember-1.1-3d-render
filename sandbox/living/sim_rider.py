@@ -187,6 +187,7 @@ WHORL = unit(np.array([-0.50, -0.05, 0.86]))  # crown the hair falls away from, 
 NP = 14
 N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
+LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
@@ -506,7 +507,7 @@ def groom():
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
     sets.append(("cut.halo", *halo(rng, 700)))
     for k, (a, b) in enumerate(GAP_STROKES):                                                                # thin slits, each its own
-        P, R, tone = laid(rng, [a, b], 260, 6, (0.0140, 0.0165), 0.40, 6.0, 0.02, 0.0)
+        P, R, tone = laid(rng, [a, b], 260, 6, (0.0185, 0.0205), 0.45, 6.5, 0.03, 0.0)    # over the mass, or they are buried
         sets.append(("cut.gap%d" % k, P, R, tone * 0.05))                                                            # dark between the strands at the side
     sets.append(("cut.rim", *halo(rng, 500)))                                                               # and more frizz round the outline
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
@@ -706,6 +707,20 @@ def hair(col, parent):
         silver = np.random.default_rng(n).uniform(size=n) < 0.02           # a few thicker white hairs: the strands one can tell apart
         tone = np.broadcast_to(tone if tone.ndim > 1 else tone[:, None], R.shape)
         R, tone = np.where(silver[:, None], 1.3, 1.0) * R, np.where(silver[:, None], np.minimum(1.0, 1.4 * tone), tone)
+        e = (P + HEAD - EYE) @ VIEW
+        ex, ey = 640 - FOCAL * e[..., 0] / e[..., 2], 320 + FOCAL * e[..., 1] / e[..., 2]
+        share, deep, thin, over, wide = LOCKS
+        i = np.arange(n)
+        def lock(v, seed):                                                  # one number for all strands that run together
+            return np.random.default_rng(seed).uniform(size=512)[np.floor(v / wide).astype(int) % 512][:, None]
+        down = lock(ex[i, np.argmin(np.abs(ey - 300), 1)], 1)               # where a strand passes the lit edge
+        along_top = lock(ey[i, np.argmin(np.abs(ex - 180), 1)], 2)          # and where it crosses the top
+        front = smooth(282, 306, ex) * smooth(140, 200, ey)                 # the film's lit edge is strands over dark, not a sheet
+        dark = down < share
+        tone = tone * np.where(dark, 1 - front * (1 - deep), 1 + front * 0.18)
+        R = R * np.where(dark | (front[:, NP // 2:NP // 2 + 1] < 0.5), 1.0, thin)
+        top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
+        tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
         hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
         hc.points.foreach_set("position", (P + HEAD).astype(np.float32).ravel())
@@ -717,7 +732,10 @@ def hair(col, parent):
         side = P[:, NP // 2] + HEAD - EYE
         side = side @ VIEW
         side = smooth(215, 300, 640 - FOCAL * side[:, 0] / side[:, 2])
-        hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", (MASS * (0.2 if name in ("cut.face", "cut.halo", "cut.rim") else 1) * (1 - 0.65 * side)).astype(np.float32))
+        soft = np.broadcast_to((MASS * (0.2 if name in ("cut.face", "cut.halo", "cut.rim") else 1) * (1 - 0.9 * side)), (n,)).copy()
+        fm = front[:, NP // 2]
+        soft = np.where(dark[:, 0] & (fm > 0.5), 0.97, soft + fm * np.maximum(0, 0.1 - soft))
+        hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", soft.astype(np.float32))
         mesh_object(hc.name, hc, mat, col, parent)
         total += n
     return total
