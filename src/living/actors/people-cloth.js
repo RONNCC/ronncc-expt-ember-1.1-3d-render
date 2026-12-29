@@ -209,7 +209,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       c *= mix(1.0, 0.56 + 0.26 * smoothstep(0.02, -0.11, f.y), head); // the canopy shades brow and eyes most, the wet street lights the chin
       cRough = mix(0.56, 0.64, cClo.z); { float in_ = smoothstep(0.015, 0.09, L); cShine = in_ * (0.35 + 0.65 * ao); cBump *= in_; } // no gleam from inside the mouth
       c *= mix(vec3(1.0), vec3(0.40, 0.35, 0.36) + ao * vec3(0.60, 0.65, 0.64), 0.9); // light bleeds warm into the hollows of skin
-    } else if (k < 1.5) { c *= 0.62 - 0.36 * smoothstep(0.000, 0.006, f.y); c *= 0.55 + 0.45 * ao; { float g0 = 0.0008 / (0.0008 + 0.5 * px); c = min(c, vec3(0.16)); c += near * vec3(0.17, 0.185, 0.20) * g0 * g0 * cG(length(vec2(abs(f.x) - cA[2].x / cA[2].w - 0.0012 * sign(f.x), f.y - 0.0016)), 0.0008 + 0.5 * px); cRough = 0.45; cShine = 0.35; } // one glint; // the lid's shade on the eye
+    } else if (k < 1.5) { c *= 0.62 - 0.36 * smoothstep(0.000, 0.006, f.y); c *= 0.55 + 0.45 * ao; { float g0 = 0.0008 / (0.0008 + 0.5 * px); c = min(c, vec3(mix(0.075, 0.16, g0))); c += near * vec3(0.17, 0.185, 0.20) * g0 * g0 * cG(length(vec2(abs(f.x) - cA[2].x / cA[2].w - 0.0012 * sign(f.x), f.y - 0.0016)), 0.0008 + 0.5 * px); cRough = 0.45; cShine = 0.35 * g0 * g0; } // one glint; // the lid's shade on the eye
     } else if (k < 2.5) { // hair: strands out of a whorl at the crown, a parting, grey that comes strand by strand
       float grey = cA[1].y, brow = step(length(f - vec3(0.0, 0.02, 0.0)), 0.062); vec3 w = f - vec3(cB[2].x * 0.6, 0.0, -0.085); float a = atan(w.x, w.z), r = length(w);
       float s1 = cN3(vec3(a * 17.0, r * 9.0 + f.y * 6.0, seed)), s2 = cN3(vec3(a * 62.0 + s1 * 3.0, r * 16.0 + f.y * 12.0, seed + 7.0)), s3 = cN3(vec3(a * 190.0, r * 22.0, seed + 3.0));
@@ -220,7 +220,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0022 + (s2 - 0.5) * 0.0017 + (s3 - 0.5) * 0.0006);
         float pt = cG(f.x - cB[2].x - 0.004 * sin(f.z * 90.0), 0.0016 + px * 0.5) * smoothstep(0.055, 0.075, f.y) * smoothstep(-0.055, -0.03, f.z); c = mix(c, vec3(0.16, 0.085, 0.055) * cA[0].rgb, near * pt * 0.12 * step(cB[2].w, 1.5)); cBump -= near * pt * 0.0012; }
       cRough = 0.74 + 0.2 * s2; cShine = 0.22 + 0.10 * cA[3].x; c *= 0.35 + 0.65 * ao;
-      if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z), ig = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (mix(0.5, smoothstep(0.24, 0.76, 0.28 * cN3(vec3(an * 22.0, p.y * 3.0, seed)) + 0.36 * mix(0.25 + 0.5 * ig, cN3(vec3(an * 58.0, p.y * 4.0, seed)), mid) + 0.36 * mix(0.5, cN3(vec3(an * 150.0, p.y * 6.0, seed + 5.0)), fine)), near) < cClo.y * cClo.y * 0.95) discard; } // the neckline ends in single locks
+      if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z), ig = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (mix(0.5, smoothstep(0.24, 0.76, 0.28 * cN3(vec3(an * 22.0, p.y * 3.0, seed)) + 0.36 * mix(0.35 + 0.3 * ig, cN3(vec3(an * 58.0, p.y * 4.0, seed)), mid) + 0.36 * mix(0.5, cN3(vec3(an * 150.0, p.y * 6.0, seed + 5.0)), fine)), near) < cClo.y * cClo.y * 0.95) discard; } // the neckline ends in single locks
     } else if (k == 7.0 || k == 8.0 || k == 9.0 || k == 1.0) { float m = near > 0.01 ? cN3(p * 60.0 + seed) : 0.5; c *= (0.88 + 0.24 * m) * (0.45 + 0.55 * ao); cRough = k == 7.0 ? 0.34 + 0.25 * m : k == 9.0 ? 0.35 : 0.8; // leather, soles, metal
     } else { // cloth
       float arm = cClo.z, leg = cClo.w * (1.0 - arm), trunk = max(0.0, 1.0 - arm - leg), cr = cClo.y, stiff = k == 6.0 ? 1.0 : 0.0, soft = k == 4.0 ? 0.6 : 1.0, h = 0.0, y = p.y / H;
@@ -276,7 +276,7 @@ const RIM = `
     if (cKd < 2.5) { float fill = max(0.0, (cKd < 1.5 ? 0.16 : 0.24) - rA) * (0.35 + 0.65 * clamp(1.0 - abs(dot(nonPerturbedNormal, geometryViewDir)) * 0.6, 0.0, 1.0)) * (0.4 + 0.6 * cClo.x);
       reflectedLight.indirectDiffuse += material.diffuseColor * vec3(1.12, 0.98, 0.84) * fill;
       if (cKd > 1.5) reflectedLight.indirectSpecular += vec3(0.80, 0.92, 1.0) * 0.045 * fill; }
-    reflectedLight.indirectSpecular += vec3(0.62, 0.82, 1.0) * (min(rA, 0.5) * rE * (0.12 + 0.46 * cB[3].z) * (0.3 + 0.7 * cClo.x) * (abs(cKd - 2.0) < 0.5 ? 0.60 : 1.0)); } // loose locks turn their edge to you all over the head
+    reflectedLight.indirectSpecular += vec3(0.62, 0.82, 1.0) * (min(rA, 0.5) * rE * (0.12 + 0.46 * cB[3].z) * (0.3 + 0.7 * cClo.x) * (abs(cKd - 2.0) < 0.5 ? 0.60 : abs(cKd - 1.0) < 0.5 ? 0.0 : 1.0)); } // loose locks turn their edge to you all over the head
 `;
 
 export function wear(s) {
