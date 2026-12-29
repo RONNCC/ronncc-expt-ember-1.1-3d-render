@@ -530,6 +530,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   if (!WALKED) B.cyl(M.trunk, 41.7, 6.8, 43.7, 0.08, 1.3, 0.45, -0.4);
   if (!WALKED) B.cyl(M.trunk, 41.7, 6.8, 44.35, 0.08, 1.3, 0.45, 0.4);
   group.add(buildChildMap(THREE)); collide(39, 0.65, 43.65, 0.6, 0.5, 0.5); // child, stool, lantern; 0.4 m west of the planter
+  if (WALKED) for (let i = 0; i < (26 + 22 + 20) * 2; i++) rnd(); // on foot four real fruit stalls stand here (place-tramstreet-market.js)
+  else {
   const stall = new THREE.Group(); stall.name = 'street.marketStall'; stall.position.set(18, 0, 77.5); group.add(stall);
   const FB = makeBatcher(THREE), crate = std('crate', 0x6e5638);
   [[10, 0.9, 'oranges', 0xe8862a, 26], [15.5, 0.9, 'apples', 0xa81e1e, 22], [21, 0.95, 'pomelos', 0xc8c25e, 20]].forEach(([x, ty, nm, col, n]) => {
@@ -546,6 +548,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   for (let i = 0; i < 5; i++) { FB.cone(M.awnRed, -7 + i * 4.2, 2.75, -0.9, 0.34, 0.4, Math.PI); FB.sphere(M.lampHead, -7 + i * 4.2, 2.57, -0.9, 0.09); }
   FB.flush(stall, 'street.marketStall');
   collide(18, 0.8, 78, 10, 0.8, 1.5);
+  }
 
   // ---------- street lamps ----------
   for (const [z, armDz] of [[25.6, 1], [38.4, -1], [66.4, -1]]) for (let x = -34; x < 80; x += 20) {

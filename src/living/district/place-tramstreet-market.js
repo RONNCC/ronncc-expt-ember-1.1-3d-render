@@ -269,6 +269,35 @@ function dapaidong(K, side, name) {
   });
 }
 
+// On foot: fruit in slatted boxes, tipped to the customer in three steps, bananas and strings of garlic on the rail, melons on straw below.
+const FRUIT = { // colours, half width, half height, how many across
+  orange: [[0xd9741c, 0xe08428, 0xc8661a], 0.044, 0.041, 6], apple: [[0x9c1f1c, 0xb02a20, 0x8a2a1c], 0.042, 0.038, 6], green: [[0x7d9a34, 0x8aa63c, 0x6c8a2c], 0.042, 0.038, 6], pear: [[0xb8a24a, 0xc4b058, 0xa89040], 0.04, 0.052, 6],
+  plum: [[0x3c1a34, 0x4a2040, 0x2e1428], 0.03, 0.03, 8], lychee: [[0x9a3a34, 0xa8483c, 0x8a302c], 0.024, 0.024, 10], mango: [[0xd8962c, 0xc88a34, 0xb0902c], 0.05, 0.036, 5], pomelo: [[0xb4ac44, 0xc0b84e, 0xa49c3a], 0.075, 0.072, 4], tomato: [[0xb8321c, 0xc43c20, 0xa82c1a], 0.04, 0.034, 6] };
+function fruitBox(K, x, y, z, w, d, kind) { // tipped forward; the fruit in rows, a few on top of the others
+  const [cols, r, h, n] = FRUIT[kind], tip = 0.3, wood = K.pick([0x7a6040, 0x6a5236, 0x86704c]), up = (v) => y + v * Math.sin(tip), back = (v) => z + v * Math.cos(tip);
+  for (const e of [-1, 1]) K.box(wood, x + e * w / 2, up(d / 2) + 0.035, back(d / 2), 0.014, 0.1, d, { rx: -tip, fine: 0 });
+  for (const v of [0, d]) for (const k of [0, 1]) K.box(wood, x, up(v) + 0.012 + k * 0.05, back(v), w, 0.036, 0.012, { rx: -tip, fine: 0 });
+  K.box(0x5a4834, x, up(d / 2) - 0.005, back(d / 2), w, 0.012, d, { rx: -tip, fine: 0 }); for (let k = 0; k < 3; k++) K.box(kind === 'orange' || kind === 'pear' ? 0x6f5a8a : 0x4f7a58, x + K.jit(w * 0.3), up(d / 2) + 0.03, back(d / 2) + K.jit(d * 0.3), 0.16, 0.004, 0.14, { rx: -tip + K.jit(0.3), ry: K.jit(0.6), fine: 0 }); // thin coloured paper
+  const step = (w - 0.03) / n, rows = Math.max(2, Math.floor((d - 0.02) / (step * 0.9)));
+  for (const top of [0, 1]) for (let j = 0; j < rows - top; j++) for (let i = 0; i < n - top; i++) { if (top && K.rnd() < 0.35) continue;
+    const u = x - w / 2 + 0.015 + step * (i + 0.5 + top * 0.5) + K.jit(0.004), v = (j + 0.5 + top * 0.5) * (d / rows), s = 0.92 + 0.16 * K.rnd();
+    K.ball(K.pick(cols), u, up(v) + 0.018 + h + top * h * 1.35, back(v), Math.min(r, step * 0.52) * s, h * s, Math.min(r, step * 0.52) * s, { seg: r > 0.06 ? 10 : 7, m: kind === 'orange' || kind === 'lychee' || kind === 'pomelo' ? undefined : 'gloss' }); }
+}
+function bananas(K, x, y, z) {
+  K.rod(0x9a8a68, [x, y + 0.2, z], [x, y, z], 0.006, { seg: 3 }); K.cyl(0x5a4a24, x, y - 0.01, z, 0.02, 0.028, 0.07, { seg: 6 });
+  for (let t = 0; t < 2; t++) for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + t * 0.4, c = K.pick([0xc8a02c, 0xd0ac38, 0xa8a038]), at = (q) => [x + Math.cos(a) * (0.02 + 0.085 * Math.sin(q * 1.9)), y - 0.03 - t * 0.075 - 0.13 * q + 0.03 * q * q, z + Math.sin(a) * (0.02 + 0.085 * Math.sin(q * 1.9))]; for (let s = 0; s < 3; s++) K.rod(c, at(s / 3), at((s + 1.08) / 3), s === 1 ? 0.017 : 0.014, { seg: 5 }); }
+}
+function fruitStall(K, w, i) {
+  const [canopy, name, apron] = [[[0x7e3a2c, 0xcfc3a4], '南華生記', 0x4a5a44], [[0x3f6a58, 0xd2c8a8], '永興生記', 0x6a4a34], [[0x8a6a34, 0xcfc3a4], '新香記', 0x3e4e56], [[0x3c5a78, 0xcdc4aa], '大明記', 0x5a4438]][i];
+  frame(K, w, { canopy, sign: [name, '#f2e4bc', ['#5a2018', '#1f4236', '#3a2a1a', '#22384c'][i]], apron, bulbs: 3, depth: 2.2, table: 1.15, power: 1.15 });
+  const kinds = [['orange', 'apple', 'pear', 'plum', 'tomato', 'green'], ['mango', 'pomelo', 'lychee', 'orange', 'apple', 'plum'], ['green', 'orange', 'tomato', 'pear', 'pomelo', 'lychee'], ['apple', 'mango', 'plum', 'green', 'orange', 'pear']][i], n = Math.floor((w - 0.2) / 0.6), bw = (w - 0.2) / n;
+  for (let r = 0; r < 3; r++) { const z = 0.05 + r * 0.36, y = 0.83 + r * 0.13; if (r) K.box(WOOD, 0, (0.8 + y) / 2, z + 0.2, w - 0.24, y - 0.82, 0.32, { fine: 0 }); for (let k = 0; k < n; k++) { fruitBox(K, -w / 2 + 0.1 + bw * (k + 0.5), y, z, bw - 0.05, 0.33, kinds[(k + r * 2) % 6]); if ((k + r + i) % 2 === 0) { const x = -w / 2 + 0.1 + bw * (k + 0.5) + K.jit(0.1); K.rod(0xb9a57c, [x, y + 0.08, z + 0.24], [x, y + 0.27, z + 0.22], 0.005, { seg: 3 }); cards(K, TAGS, x, y + 0.3, z + 0.21); } } }
+  K.rod(WOOD, [-w / 2, 2.06, 0.1], [w / 2, 2.06, 0.1], 0.016); for (let k = 0; k < 5; k++) if ((k + i) % 5 !== 2) bananas(K, -w / 2 + 0.35 + k * (w - 0.7) / 4 + K.jit(0.08), 1.86, 0.1);
+  for (let k = 0; k < 4; k++) { const e = i % 2 ? 1 : -1, x = e * (w / 2 - 0.42 - k * 0.4), s = 0.135 + 0.02 * K.rnd(); if (k > 2) break; K.ball(0x2c4a26, x, s, -0.32 + K.jit(0.05), s * 1.18, s, s, { seg: 14, m: 'gloss' }); for (let j = 0; j < 5; j++) K.ring(0x5c7a3c, x, s, -0.32, s * 1.005 * Math.cos((j - 2) * 0.42), 0.006, { ry: Math.PI / 2, seg: 14 }); } // water melons on the ground in front
+  crate(K, w / 2 - 0.5, 0, 1.75); crate(K, w / 2 - 0.46, 0.31, 1.77, 0.5, 0.3, 0.36, 0.15); crate(K, -w / 2 + 0.6, 0, 1.8, 0.5, 0.3, 0.36, -0.1);
+  if (i !== 2) seller(K, [0.4, -0.7, 0, 0.8][i], 1.6, ['stand', 'mend', 'stand', 'phone'][i], [0x6a7458, 0x4c5c6a, 0, 0x7a6248][i]);
+}
+
 const SITES = [ // [x, width, kind, customers]
   [-34.0, 3.0, 'shut'], [-29.4, 3.2, 'crockery'], [-24.4, 3.4, 'cloth'], [-19.4, 3.2, 'papers', [[-0.6, 'phone', 0x6d6a5c]]], [-14.4, 3.2, 'toys', [[0.3, 'crouch', 0xb08a48, 0.68], [0.95, 'stand', 0x54707c]]], [-9.4, 3.0, 'fish', [[-0.4, 'crouch', 0x7a9aa0, 0.7], [0.35, 'talk', 0x7d5a50]]], [4.2, 3.2, 'tea', [[-0.5, 'smoke', 0x4d5a52]]],
   [31.2, 3.4, 'radios', [[0.5, 'talk', 0x5a6a80]]], [36.0, 3.4, 'lanterns', [[-0.7, 'stand', 0x8a7a90], [-0.1, 'wave', 0xc99a50, 0.7]]], [40.6, 3.2, 'cloth', [[0.6, 'talk', 0x7f8f78], [-0.2, 'stand', 0x8c6a58]]], [54.0, 3.2, 'toys', [[-0.3, 'crouch', 0x5f8a8c, 0.72]]], [58.6, 3.0, 'fish', [[0.2, 'stand', 0x6a5a6a]]], [63.0, 3.2, 'papers', [[0.7, 'phone', 0x46525a]]], [67.6, 3.2, 'crockery', [[0, 'talk', 0x7a7050]]], [72.0, 3.0, 'shut'],
@@ -300,6 +329,7 @@ export function buildMarket(K) {
       people.forEach(([dx, act, coat, h]) => K.who(act, dx, -0.62 + K.jit(0.08), K.jit(0.25), look(coat, K.pick([0x2a3036, 0x3a3a34, 0x4a4438]), h ? { h } : {})));
     });
   });
+  if (WALKING) K.apart(() => { K.region('mid'); [10.4, 15.4, 20.4, 25.4].forEach((x, i) => K.at(x, SW, FRONT + 0.25, 0, () => { fruitStall(K, 4.2, i); if (i === 1) K.who('stand', -0.5, -0.6, 0.15, look(0x7a8a78, 0x2a3036)); if (i === 3) K.who('talk', 0.4, -0.62, -0.1, look(0x8a5a4a, 0x3a3a34)); })); }); // where the film has one long bench
   K.region('west'); K.at(-2.9, SW, FRONT, 0, () => { dapaidong(K, -1, '香記麵家'); table(K, 1.0, 0.55, [[1, look(0x5a6a74, 0x2a3036)], [3, look(0x8a6a4a, 0x33363a), 'sit_talk']]); table(K, 2.75, 0.75, [[2, look(0x46584e, 0x2a2e30)]]); tarp(K, 1.9, 3.4, [1]); });
   K.region('east'); K.at(47.2, SW, FRONT, 0, () => { dapaidong(K, 1, '大明燒臘'); table(K, -0.95, 0.5, [[0, look(0x74808a, 0x2a3036)], [2, look(0x9a7a5a, 0x3a3430)], [3, look(0x4c6a66, 0x2a2e30), 'sit_talk']]); table(K, -2.7, 0.8, [[1, look(0x6a5a70, 0x2c3034)], [3, look(0xb0a07c, 0x2c3034), 'sit_talk']]); tarp(K, -1.85, 3.5, [-1]); });
   // bulbs strung along the front of the whole line, from poles at the stalls' corners
