@@ -140,7 +140,7 @@ void main() {
   float film = texture2D(tFilm, vUv).r * uWet, c1 = 1.7 * vP.x + 5.0 * vP.y, c2 = 4.3 * vP.x - 3.0 * vP.y + 1.0, k = tan(uLean);
   float thread = texture2D(tStrand, vec2(vUv.x, (vP.y - k * vP.x - 0.015 * sin(c1) - 0.006 * sin(c2)) / uPeriod)).r * uWet; // psiAt
   vec2 bend = film * vec2(sin(vP.x * 210.0 + 9.0 * sin(vP.y * 23.0)), 0.5 * sin(vP.y * 160.0 + 7.0 * sin(vP.x * 31.0))) * 0.00025;
-  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), ${WALKING ? '0.1' : '1.8'} + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
+  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), ${WALKING ? '0.1' : '1.4'} + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
   float veil = (1.0 - 0.58 * smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet${WALKING ? ' * 0.18' : ''}; // veilAt; on foot one looks in from the street, close by: hardly any
   if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * (0.35 * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb)) + ${HALO.toFixed(3)} * 4.0 * deep(dec(textureLod(tScene, uv, 5.5).rgb)));
   ${WALKING ? '' : `vec3 pure = dec(textureLod(tScene, uv, 5.0).rgb); float hi = max(pure.r, max(pure.g, pure.b)), mid = pure.r + pure.g + pure.b - hi - min(pure.r, min(pure.g, pure.b));
