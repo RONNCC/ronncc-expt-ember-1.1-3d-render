@@ -566,16 +566,17 @@ def light_halos(scene, g):
 
 def lens_soft(scene, k):
     """A soft lens: each pixel shared with its neighbours after the denoiser, which would sharpen a wider pixel filter again.
-    k = 1 is a blur of 0.7 px at 1280 wide; wider pictures take it more than once."""
+    k = 1 is a blur of 0.7 px at 1280 wide, 1.5 that and half of it again; wider pictures take it more often."""
     tree = scene.node_tree
     comp = next(n for n in tree.nodes if n.type == "COMPOSITE")
     out = comp.inputs[0].links[0].from_socket
-    for _ in range(max(1, round((scene.render.resolution_x / 1280) ** 2))):
+    k *= max(1, round((scene.render.resolution_x / 1280) ** 2))
+    while k > 0.01:
         f = tree.nodes.new("CompositorNodeFilter")
         f.filter_type = "SOFTEN"
-        f.inputs["Fac"].default_value = k
+        f.inputs["Fac"].default_value = min(1.0, k)
         tree.links.new(out, f.inputs["Image"])
-        out = f.outputs[0]
+        out, k = f.outputs[0], k - 1
     tree.links.new(out, comp.inputs[0])
 
 
