@@ -19,7 +19,7 @@ export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: 
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
 const NEON = 1.5; // how much of a pure red or green sign's light the wet glass spreads round it (NEON of the Blender side)
-const VEIL = [0.08, 0.12, 0.155], DIM = 0.45, HALO = 0.014, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.11, 0.185, 0.225], DIM = 0.45, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 export const RIDING = { value: false }; // the page's tram camera looks out past the passenger: through a pane this close the street came out black, so its water is left out
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
@@ -140,7 +140,7 @@ void main() {
   float film = texture2D(tFilm, vUv).r * uWet, c1 = 1.7 * vP.x + 5.0 * vP.y, c2 = 4.3 * vP.x - 3.0 * vP.y + 1.0, k = tan(uLean);
   float thread = texture2D(tStrand, vec2(vUv.x, (vP.y - k * vP.x - 0.015 * sin(c1) - 0.006 * sin(c2)) / uPeriod)).r * uWet; // psiAt
   vec2 bend = film * vec2(sin(vP.x * 210.0 + 9.0 * sin(vP.y * 23.0)), 0.5 * sin(vP.y * 160.0 + 7.0 * sin(vP.x * 31.0))) * 0.00025;
-  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), ${WALKING ? '0.1' : '0.2'} + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
+  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), ${WALKING ? '0.1' : '1.2'} + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
   float veil = (1.0 - 0.58 * smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet${WALKING ? ' * 0.18' : ''}; // veilAt; on foot one looks in from the street, close by: hardly any
   if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * (0.35 * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb)) + ${HALO.toFixed(3)} * 4.0 * deep(dec(textureLod(tScene, uv, 5.5).rgb)));
   ${WALKING ? '' : `vec3 pure = dec(textureLod(tScene, uv, 5.0).rgb); float hi = max(pure.r, max(pure.g, pure.b)), mid = pure.r + pure.g + pure.b - hi - min(pure.r, min(pure.g, pure.b));
@@ -281,6 +281,19 @@ export function dressed({ x, half, keep, drops: placed }, d) {
   for (const [px, py, r, run, id] of placed) seg.push(id, 0, Math.round((d.loop + d.fade) * 100), u(px), Math.round(py * 1e4), 0, -30, Math.round(r * 1e5), Math.round(r * 1e5), Math.round(run * 1e4), 0);
   return { ...d, seg, tile: w, copies: 1, off: 0, mirror: 1 };
 }
+// Rain all over such a stretch: many fine drops of mixed sizes, mostly dull, and a few thin trickles that broke up into rows of short runs.
+export function spray(seed, { x, half, h, lean, drops, trickles }) {
+  const r = rng(seed), out = [], id = (k) => { let n = 1000 + 7 * out.length; while ((n * 0.6180339887) % 1 > k) n++; return n; }, u = () => (r() - 0.5) * (h - 0.02);
+  for (let i = 0; i < drops; i++) { const a = 0.0008 + 0.0019 * r() ** 3; out.push([x + (2 * r() - 1) * half, u(), a, a > 0.0016 && r() < 0.5 ? 0.004 + 0.012 * r() : 0, id(0.5 + 0.5 * r())]); }
+  for (let i = 0; i < trickles; i++) {
+    let px = x + ((i + 0.2 + 0.6 * r()) / trickles * 2 - 1) * half, y = u();
+    for (let k = 2 + Math.floor(4 * r()); k > 0 && y < h / 2 - 0.02; k--) {
+      const run = 0.02 + 0.05 * r(); out.push([px, y, 0.0009 + 0.0009 * r(), run, id(0.8)]);
+      const up = run * (1.15 + 0.5 * r()); y += up; px += runLean(lean) * up + 0.003 * (r() - 0.5);
+    }
+  }
+  return out.map((v) => v.map(r4));
+}
 // The film's tram window, measured in its frame 592: slim drops in a row where the pane is lit from the cinema board, two broken trickles high up, one broad band.
 export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
   drops: [[-0.12, -0.053, 0.0027, 0.032, 5], [-0.151, -0.052, 0.0022, 0.018, 13], [-0.183, -0.071, 0.0025, 0.04, 18], [-0.132, -0.036, 0.0013, 0.004, 26], [-0.292, -0.05, 0.0017, 0.006, 34],
@@ -294,7 +307,8 @@ export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
     [-0.698, -0.029, 0.0021, 0.004, 205], [-0.7, -0.057, 0.0025, 0, 212], [-0.7, -0.092, 0.0028, 0, 219], [-0.624, 0.363, 0.0024, 0, 226], [-0.809, -0.11, 0.0023, 0, 233],
     [-0.885, -0.058, 0.0028, 0, 240], [-0.927, -0.038, 0.0019, 0, 247], [-0.816, 0.004, 0.0027, 0, 254], [-0.805, -0.027, 0.0022, 0, 261], [-0.335, -0.086, 0.002, 0.004, 268],
     [-0.433, -0.081, 0.002, 0, 275], [-0.321, -0.043, 0.0022, 0.004, 282], [-0.368, -0.014, 0.0026, 0, 289], [-0.354, 0.025, 0.0021, 0.012, 296], [-0.32, 0.049, 0.0024, 0.012, 303],
-    [-0.34, 0.051, 0.0025, 0.012, 310], [-0.889, 0.33, 0.0022, 0.004, 317]],
+    [-0.34, 0.051, 0.0025, 0.012, 310], [-0.889, 0.33, 0.0022, 0.004, 317],
+    ...spray(77, { x: -0.35, half: 0.85, h: 0.92, lean: 0.14, drops: 1300, trickles: 22 }).filter(([x]) => x > -0.95)],
   bands: [[-0.19, 0.099, 0.34, 0.015, 0.7], [-0.11, 0.087, 0.3, 0.01, 0.5], [-0.27, 0.112, 0.2, 0.007, 0.35], [-0.86, 0.13, 0.12, 0.008, 0.35], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
 export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 400, dress = null }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';

@@ -32,7 +32,7 @@ BIG = 9.0  # radius in pixels from which Cycles has samples enough to find the s
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.6  # share of the light that thick film throws into its fan
 SMOOTH, THREAD = 0.8, 0.45  # of that, by the patches as a whole and by their threads
-VEIL = (0.08, 0.12, 0.155)  # share of the light on the pane that the condensation passes on
+VEIL = (0.11, 0.185, 0.225)  # share of the light on the pane that the condensation passes on
 GAIN = 0.85  # of the light through a drop
 HIDE = 0.45  # share of the view that the thickest condensation hides
 PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small strong light is on film
@@ -40,8 +40,8 @@ SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
 BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane are a little out of focus
-SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
-HALO = (0.01, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
+SOFT = (0.0007, 0.0018)  # radians: how far the wet film and the mist on it spread the view, where the pane is clearest .. where it is wettest
+HALO = (0.045, 0.018)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
 NEON = (73.0, 0.14, 160, 0.28, 1.7)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends; the brightest it gets
 GREY = 0.4  # how far a smear fades towards grey: the film scatters all colours alike, and a sign is whiter than its own colour
@@ -298,20 +298,24 @@ def film_material(strands):
     N = Nodes("wetGlass.film")
     film = N.attr("film")
     uv = N.uv()  # metres on the pane
-    def ripple(offset):
-        mp = N.v("MULTIPLY_ADD", uv, (24.0, 60.0, 1.0), offset)
+    def noise(size, offset):
+        mp = N.v("MULTIPLY_ADD", uv, (*size, 1.0), offset)
         n = N.nt.nodes.new("ShaderNodeTexNoise")
         n.noise_dimensions = "2D"
         n.inputs["Scale"].default_value = 1.0
         n.inputs["Detail"].default_value = 1.0
         N.nt.links.new(mp, n.inputs["Vector"])
-        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.0007))
+        return n.outputs["Fac"]
+
+    def ripple(offset):  # rain wets the whole pane a little, so nothing behind it stands quite straight
+        return N.m("MULTIPLY", N.m("SUBTRACT", noise((24.0, 60.0), offset), 0.5), N.m("MULTIPLY_ADD", film, 0.0007, 0.0022))
+    wetter = N.new("MapRange", noise((3.1, 5.3), (11.0, 4.0, 0.0)), 0.35, 0.65, *SOFT)
     dust = N.nt.nodes.new("ShaderNodeTexWhiteNoise")  # another number for every ray
     dust.noise_dimensions = "2D"
     N.nt.links.new(uv, dust.inputs["Vector"])
     some = N.nt.nodes.new("ShaderNodeSeparateColor")
     N.nt.links.new(dust.outputs["Color"], some.inputs[0])
-    far = N.m("MULTIPLY", N.m("SQRT", N.m("MULTIPLY", N.m("LOGARITHM", N.m("MAXIMUM", some.outputs[0], 1e-4), math.e), -2.0)), SOFT)  # Box and Muller: a round soft spot
+    far = N.m("MULTIPLY", N.m("SQRT", N.m("MULTIPLY", N.m("LOGARITHM", N.m("MAXIMUM", some.outputs[0], 1e-4), math.e), -2.0)), wetter)  # Box and Muller: a round soft spot
     turn = N.m("MULTIPLY", some.outputs[1], 2 * math.pi)
     bent = N.bent(N.m("ADD", ripple((0.0, 0.0, 0.0)), N.m("MULTIPLY", far, N.m("COSINE", turn))), N.m("ADD", ripple((7.3, 2.1, 0.0)), N.m("MULTIPLY", far, N.m("SINE", turn))), N.attr("clear", "Color"), N.m("MULTIPLY", film, 0.003))  # low enough to stay singular, see real_signs()
     ny, nx = strands.shape
