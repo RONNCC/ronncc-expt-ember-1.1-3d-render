@@ -820,7 +820,7 @@ class Person:
             self.hair(old, np.array(col) * (1 - g_) + 0.61 * g_, seed, near=560, full=0.86)
         V, T = HR.undercap(self, S, style, vol, near, seed)
         if FINE > 1 or style in ("thin", "perm"):  # thin hair shows some scalp, but not a bald gap between two locks
-            self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.62), "hair", 0, "head", near)
+            self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.90), "hair", 0, "head", near)
         elif style in ("part", "fringe", "crop"):  # behind the fringe one looks under the rim of the solid hair: close it with a strip
             V, T = G.compact(*G.clip(V, T, S.uq(V)[0] - 0.42))
             self.add(V, T, np.array(col) * 0.55, "hair", 0, "head", 105)
