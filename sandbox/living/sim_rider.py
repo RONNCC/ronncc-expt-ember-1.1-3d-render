@@ -185,7 +185,7 @@ def shell(p, lift):
 
 WHORL = unit(np.array([-0.50, -0.05, 0.86]))  # crown the hair falls away from, a little left as the shot's camera sees it
 NP = 14
-N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 2500
+N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
@@ -221,7 +221,7 @@ def cut_line(p):
     """Height at which the scissors went round: up at the nape, longest over and before the ear, short again beside the face."""
     ahead = (p @ H)[..., 1] / SKULL[1]
     ear = np.exp(-((ahead + 0.18) / 0.17) ** 2) * smooth(0.0, 0.03, (p @ H)[..., 0])           # tucked up over the lobe of the near ear
-    return -0.084 - 0.026 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead) + 0.022 * ear
+    return -0.075 - 0.035 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead) + 0.045 * ear
 
 
 def comb(rng):
@@ -294,17 +294,17 @@ EYE = np.array([0.2600, -0.4537, 0.5660])
 VIEW = np.array([[0.99968, 0.00036, -0.02549], [-0.02549, 0.01402, -0.99958], [0.0, 0.99990, 0.01402]])  # columns: right, up, back
 FOCAL = 792.0
 STROKES = [
-    [(52, 96), (124, 73), (204, 82), (264, 106), (308, 130), (333, 150)],
-    [(60, 100), (128, 82), (200, 92), (260, 116), (306, 141), (333, 158)],
-    [(66, 104), (132, 92), (198, 102), (256, 126), (304, 152), (331, 176)],
-    [(72, 104), (136, 98), (200, 104), (262, 134), (304, 178), (316, 232), (304, 304)],
-    [(86, 88), (138, 98), (194, 116), (252, 152), (292, 212), (306, 284), (308, 356), (298, 414)],
-    [(86, 88), (130, 106), (182, 130), (234, 176), (270, 246), (284, 326), (290, 402), (272, 460)],
-    [(86, 88), (116, 114), (160, 150), (204, 208), (232, 284), (242, 360), (254, 424), (248, 474)],
-    [(86, 88), (98, 122), (130, 172), (164, 242), (178, 324), (188, 396), (192, 456)],
-    [(98, 84), (74, 122), (84, 204), (108, 286), (120, 370), (126, 462)],
-    [(110, 82), (50, 120), (40, 210), (54, 298), (62, 380), (68, 462)],
-    [(120, 78), (32, 108), (10, 200), (8, 290), (16, 370), (30, 456)],
+    [(40, 114), (70, 90), (124, 73), (204, 82), (264, 106), (308, 130), (333, 150)],
+    [(34, 128), (66, 102), (128, 82), (200, 92), (260, 116), (306, 141), (333, 158)],
+    [(32, 142), (66, 117), (132, 92), (198, 102), (256, 126), (304, 152), (331, 176)],
+    [(36, 160), (90, 126), (150, 106), (212, 97), (264, 113), (304, 176), (316, 232), (304, 304)],
+    [(28, 186), (76, 152), (136, 128), (204, 112), (254, 134), (294, 196), (306, 284), (308, 356), (298, 414)],
+    [(26, 218), (68, 182), (124, 152), (188, 144), (236, 176), (270, 246), (284, 326), (290, 402), (274, 442)],
+    [(56, 238), (96, 198), (146, 174), (194, 190), (232, 284), (242, 360), (254, 424), (248, 480)],
+    [(86, 88), (98, 122), (130, 172), (164, 242), (188, 340), (206, 394), (214, 428)],         # stops above the lobe of the ear
+    [(98, 84), (74, 122), (84, 204), (108, 286), (120, 370), (128, 482)],
+    [(110, 82), (50, 120), (40, 210), (54, 298), (62, 380), (66, 436)],
+    [(120, 78), (32, 108), (10, 200), (8, 290), (16, 370), (32, 474)],
     [(124, 74), (24, 98), (-8, 186), (-18, 290), (-10, 370), (4, 446)],
 ]
 FACE_STROKES = [  # beside the face: short wisps, the window's light goes right through them
@@ -312,6 +312,32 @@ FACE_STROKES = [  # beside the face: short wisps, the window's light goes right 
     [(302, 152), (326, 168), (343, 200), (350, 240), (348, 286), (337, 352)],
     [(306, 154), (332, 176), (349, 212), (354, 250), (352, 296), (341, 366)],
 ]
+
+
+FILL_STROKES = [  # over the crown, where the comb begins
+    [(62, 122), (104, 112), (156, 118), (216, 140), (262, 190)],
+    [(48, 150), (94, 134), (150, 142), (208, 170), (246, 228)],
+    [(40, 184), (86, 158), (140, 164), (192, 200), (222, 262)],
+]
+FORE_STROKES = [  # the forelock's own strands, rising into the tip at the front
+    [(196, 112), (248, 106), (296, 126), (332, 154)],
+    [(204, 130), (254, 124), (298, 142), (328, 178)],
+    [(218, 146), (262, 142), (296, 162), (316, 204)],
+]
+
+
+def off_neck(P, gap):
+    """Hair lower than the skull lies on the neck, not in it."""
+    lo, hi = np.array([0.0, -0.004, 0.45]) - HEAD, H @ np.array([0, -0.018, 0]) + [0, 0, -0.03]     # the neck in head()
+    k = np.clip((P[..., 2:] - lo[2]) / (hi[2] - lo[2]), 0, 1)
+    mid = lo * (1 - k) + hi * k
+    way = P[..., :2] - mid[..., :2]
+    far = np.maximum(np.linalg.norm(way, axis=-1, keepdims=True), 1e-6)
+    r = 0.0515 * (1 + 0.25 * (1 - k) ** 2) + gap[..., None]
+    on = smooth(-0.055, -0.085, P[..., 2])[..., None]
+    out = P.copy()
+    out[..., :2] += way / far * np.maximum(r - far, 0) * on
+    return out
 
 
 def onto_head(px, lift):
@@ -387,12 +413,13 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     deep = np.clip(0.6 * rng.uniform(0, 1, (n, 1)) + 0.4 * rng.uniform(0, 1, m)[tuft][:, None], 0, 1)
     lift = rise[0] + (rise[1] - rise[0]) * deep * smooth(0, 0.35, u) + fly * rng.uniform(0, 0.006, (n, 1)) * u ** 2
     lift = lift + 0.0035 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go))   # soft hills and hollows
-    lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.012 * np.exp(-((px - [178, 375]) ** 2).sum(-1) / 45 ** 2)   # and out over the ear
+    lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
+    P = off_neck(P, 0.0015 + 0.35 * lift)
     R = RADIUS * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.75 * u ** 3) * np.where(fly, 0.7, 1)
-    tone = np.clip(0.62 + rng.normal(0, 0.05, clumps)[c] + rng.normal(0, 0.12, n), 0, 1)[:, None]
+    tone = np.clip(0.62 + rng.normal(0, 0.14, clumps)[c] + rng.normal(0, 0.11, n), 0, 1)[:, None]
     return P, R, tone * (1 - under * smooth(150, 285, px[..., 1]))   # darker underneath, toward the nape
 
 
@@ -432,8 +459,8 @@ def groom():
     s = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
     lift = 0.0010 + (0.002 + 0.006 * deep[:, None] + 0.0035 * rng.normal(size=N_LOCKS)[li][:, None]) * smooth(0, 0.11, s)  # further out, the more hair is under it
     top = smooth(0.35, 0.80, d[:, 2])[:, None]
-    lift = lift + 0.002 * top * smooth(0, 0.020, s) * (1 - 0.6 * smooth(0.06, 0.16, s))    # the crown stands up from the root
-    lift = lift + 0.005 * np.exp(-((1 - d @ WHORL) / 0.14))[:, None] * (1 - smooth(0.02, 0.12, s))  # and has no hollow where hair parts
+    lift = lift + 0.0005 * top * smooth(0, 0.020, s) * (1 - 0.6 * smooth(0.06, 0.16, s))    # no crown point: the top is combed over it
+    lift = lift + 0.0022 * np.exp(-((1 - d @ WHORL) / 0.14))[:, None] * (1 - smooth(0.02, 0.12, s))  # under the combed layer where hair parts
     ahead = (P @ H)[..., 1] / SKULL[1]
     lift = lift * (1 - 0.55 * smooth(0.35, 0.85, ahead) * smooth(0.065, 0.02, P[..., 2]))   # beside the face it lies close, under the fringe
     lift = lift * (1 - 0.5 * fringe(d)[:, None] * smooth(0.2, 0.7, u))      # the fringe lies close: the combed-over lock covers it
@@ -449,7 +476,7 @@ def groom():
     az = az + wild * rng.uniform(0.002, 0.013, (n, 1)) * u ** 1.6
     ax = ax + wild * rng.normal(0, 0.012, (n, 1)) * u ** 1.4
     Q = Q + S * ax[..., None] + N * az[..., None]
-    cut = (rng.uniform(0.86, 1.0, (n, 1)) - 0.13 * rng.uniform(0, 1, N_LOCKS)[li][:, None] ** 2) * u * (NP - 1)   # and every lock: the edge is broken
+    cut = (rng.uniform(0.86, 1.0, (n, 1)) - 0.24 * rng.uniform(0, 1, N_LOCKS)[li][:, None] ** 2) * u * (NP - 1)   # and every lock: the edge is broken
     i0 = np.minimum(cut.astype(int), NP - 2)
     k = (cut - i0)[..., None]
     Q = np.take_along_axis(Q, i0[..., None], 1) * (1 - k) + np.take_along_axis(Q, i0[..., None] + 1, 1) * k
@@ -460,17 +487,19 @@ def groom():
     d = scalp_roots(rng, 60000, -0.86)
     f = d @ H
     low = smooth(-0.50, -0.60, f[:, 2]) * (1 - 0.92 * smooth(-0.58, -0.84, f[:, 2]))
-    d = d[(rng.uniform(size=len(d)) < low) & (f[:, 1] < 0.1)][:N_NAPE]
+    d = d[(rng.uniform(size=len(d)) < low) & (f[:, 1] < 0.1) & (f[:, 0] < 0.30)][:N_NAPE]   # bare skin under the lobe of the ear
     m = len(d)
     p, nn = shell(d * SKULL.mean(), np.full(m, 0.0))
     v = unit(np.array([0, 0, -1.0]) + rng.normal(0, 0.28, (m, 3)))
     v = unit(v - nn * (v * nn).sum(1, keepdims=True))
-    a = (u * rng.uniform(0.010, 0.030, (m, 1)))[..., None]
+    a = (u * rng.uniform(0.018, 0.060, (m, 1)))[..., None]
     q, _ = shell(p[:, None] + v[:, None] * a, 0.0005 + 0.14 * a[..., 0] * rng.uniform(0.2, 1, (m, 1)))
     sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.2, m)))
-    sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.009, 0.015), 0.16, 8.0, 0.035, 0.94)))
+    sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.010, 0.016), 0.24, 7.0, 0.035, 0.94)))
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
     sets.append(("cut.halo", *halo(rng, 700)))
+    sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
+    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.011, 0.014), 0.35, 4.0, 0.03, 0.10)))
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
@@ -581,7 +610,7 @@ def lathe(name, rings, n, mat, col, parent):
 
 
 def head(col, parent):
-    skin = plain("rider.skin.sim", (0.19, 0.12, 0.095), 0.5, 0.0, 0.25)
+    skin = plain("rider.skin.sim", (0.22, 0.13, 0.10), 0.5, 0.0, 0.25)
     wire = plain("rider.wire", (0.05, 0.04, 0.035), 0.3, 0.9)
     dark = plain("rider.scalp", (0.035, 0.040, 0.050), 0.9)
     f = H @ np.array([0, 1.0, 0])
@@ -591,7 +620,7 @@ def head(col, parent):
         z = math.sin(t * math.pi / 2)
         w = math.cos(t * math.pi / 2)
         jaw = max(0.0, -z)
-        c = f * (0.026 * jaw)
+        c = f * (0.010 * jaw)
         rings.append((HEAD[0] + c[0], HEAD[1] + c[1], HEAD[2] + z * (0.100 if z > 0 else 0.118), SKULL[0] * w ** (1 - 0.3 * jaw) + 1e-4, SKULL[1] * (1 - 0.18 * jaw) * w ** (1 - 0.2 * jaw) + 1e-4, FACE))
     lathe("rider.head", rings, 64, skin, col, parent)
     nb, nt = np.array([0.0, -0.004, 0.45]), HEAD - f * 0.018 + [0, 0, -0.03]
