@@ -91,7 +91,7 @@ export function makeProps(K) {
     litDoor(x, z, { w = 0.95, h = 2.1, id = 0, c = 0xffb060, bead = false, lamp = true, deep = 0, real = false } = {}) {
       if (WALKING && real) { if (bead) for (let i = 0; i < 9; i++) rnd(); K.pool(x, 0.03, z + 1.1, w * 2.4, 2.8, c, 0.3); K.lamp(x, h * 0.62, z + 0.6, c, 1.0, 4.6); K.streak(x, h * 0.55, z + 0.1, c, w * 0.8, 0.5); return; } // on foot the room itself is there (facade-nooks.js): only its light on the pavement
       if (deep) P.recess(x, w, h, null);
-      K.pic(`room${id}`, PICS.room(id + 3), 180, 360, x, h / 2 + 0.12, z + 0.03 - deep, w, h, 0, { dim: WALKING ? 0.5 : 0.9, flat: 0xd89850 });
+      K.pic(`room${id}`, (WALKING ? PICS.home : PICS.room)(id + 3), 180, 360, x, h / 2 + 0.12, z + 0.03 - deep, w, h, 0, { dim: WALKING ? 0.5 : 0.9, flat: 0xd89850 });
       if (!deep) { for (const e of [-1, 1]) K.box(M.matte, 0x4a5a50, x + e * (w / 2 + 0.06), h / 2 + 0.12, z + 0.09, 0.12, h + 0.12, 0.18); K.box(M.matte, 0x4a5a50, x, h + 0.2, z + 0.09, w + 0.24, 0.14, 0.18); }
       K.box(M.stone, 0xa8a496, x, 0.06, z + 0.22, w + 0.3, 0.12, 0.44);
       if (bead) for (let i = 0; i < 9; i++) K.rod(M.matte, pick([0x8c4a30, 0x2f5a48, 0xc8a860]), [x - w / 2 + (i + 0.5) * w / 9, h + 0.1, z + 0.12], [x - w / 2 + (i + 0.5) * w / 9, h * (0.42 + 0.1 * Math.sin(i * 1.7)), z + 0.12], 0.012);
