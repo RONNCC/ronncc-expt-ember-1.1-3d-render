@@ -217,7 +217,8 @@ void main() {
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
   vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 1.7 * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
-  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
+  vec3 sheen = vec3(${WALKING ? '0.0' : '0.16, 0.23, 0.26'}) * (0.25 + 0.75 * vCatch) * smoothstep(0.1, 0.8, -vQ.y) * smoothstep(0.25, 0.65, rho); // SHEEN of the Blender side
+  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass + sheen), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
 }`.replace('GAIN', '1.0');
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and

@@ -39,6 +39,7 @@ PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small 
 SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
+SHEEN = (0.16, 0.23, 0.26)  # the pale crescent low in every drop, where it turns the sky to the eye: without it a drop against a dark street cannot be seen
 BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane are a little out of focus
 SOFT = (0.0013, 0.002)  # radians: how far the wet film and the mist on it spread the view, where the pane is clearest .. where it is wettest
 HALO = (0.072, 0.018)  # share of a sign's light that the mist spreads round it, and how far (radians)
@@ -635,7 +636,8 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
         spot = 1.5 * np.exp(-((qx - gx[:, None, None]) ** 2 + (qy - gy[:, None, None]) ** 2) / 1.2)  # 1 on average
         ph, th = 40 * rows[:, 4][:, None, None], TURN[None, None]
         ex = (r + BLUR * dist) * (1 + 0.16 * np.sin(2 * th + ph) + 0.1 * np.sin(3 * th + 1.7 * ph)) / 1.1  # dirt holds the edge back in places: no drop is round
-        sheet(x + qx * ex / np.sqrt(tall), y + qy * ex * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, 0.62 - 0.6 * smooth(0.45, 1.0, np.hypot(qx, qy)), col[:, None, None] * spot[..., None], big, True)
+        sheet(x + qx * ex / np.sqrt(tall), y + qy * ex * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, 0.62 - 0.6 * smooth(0.45, 1.0, np.hypot(qx, qy)),
+              col[:, None, None] * spot[..., None] + (smooth(0.1, 0.8, -qy) * smooth(0.25, 0.65, np.hypot(qx, qy)) * (0.25 + 0.75 * rows[:, 4][:, None, None]))[..., None] * np.array(SHEEN), big, True)
     on = run[:, 0, 0] > r[:, 0, 0]
     if on.any():
         x, y, r, run, tall = x[on], y[on], r[on], run[on], tall[on]
