@@ -623,7 +623,7 @@ def road_grain():
 
 
 STRIPES = 26.56, 1.2, 0.38, (9.8, 18.55)  # the big zebra (crossing.js): z of the first stripe, from stripe to stripe, half its width; from x to x
-RUBBER, STONE = (0.36, 0.38, 0.38), (1.02, 1.0, 0.98)
+RUBBER, STONE = (0.36, 0.38, 0.38), (1.18, 1.16, 1.14)
 BROWN, TEAL = (1.4, 1.0, 0.86), (0.84, 0.86, 0.9)
 
 
