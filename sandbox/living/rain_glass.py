@@ -43,7 +43,7 @@ BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane 
 SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
 HALO = (0.01, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
-NEON = (58.0, 0.14, 160, 0.28, 1.7)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends; the brightest it gets
+NEON = (73.0, 0.14, 160, 0.28, 1.7)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends; the brightest it gets
 GREY = 0.4  # how far a smear fades towards grey: the film scatters all colours alike, and a sign is whiter than its own colour
 SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
@@ -748,11 +748,12 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         out = np.maximum(0, np.maximum(np.abs(s[:, 0]) - w / 2, np.abs(s[:, 1]) - h / 2)) / dist  # far outside the pane: weak
         weight = S[:, 3:6].sum(1) / (1 + (out / SPREAD) ** 2) ** 1.5
         hue = np.sort(S[:, 3:6], 1)
-        pure = weight * np.clip((1 - hue[:, 1] / np.maximum(hue[:, 2], 1e-9) - 0.78) / 0.1, 0, 1)  # red, green: not the amber of the shops
+        pure = weight * np.clip((1 - hue[:, 1] / np.maximum(hue[:, 2], 1e-9) - 0.78) / 0.1, 0, 1) * (S[:, 6] > 0)  # bright red, green: not the amber of the shops, nor a dark board
         pure = np.argsort(-pure)[:min(NEON[2], np.count_nonzero(pure))]
         a = np.stack([np.clip(s[pure, 0], -w / 2, w / 2), np.full(len(pure), math.copysign(0.12, eye[2])), np.clip(s[pure, 1], -h / 2, h / 2)], 1) @ np.array(M)[:3, :3].T + np.array(M)[:3, 3]
         pure = pure[lights.clear(dg, a, S[pure, :3])]
-        off = np.hypot(P[:, None, 0] - s[None, pure, 0], 2 * (P[:, None, 1] - s[None, pure, 1])) / dist  # rubbed sideways, as the band
+        side = P[:, None, 0] - s[None, pure, 0]  # the wind of the ride draws the wet film out to one side, as the band
+        off = np.hypot(np.where(side < 0, 2 * side, side), 2 * (P[:, None, 1] - s[None, pure, 1])) / dist
         neon = NEON[0] * HEADROOM / (2 * math.pi * NEON[1] ** 2) * (np.exp(-off / NEON[1]) * np.maximum(0, 1 - (off / NEON[3]) ** 2) ** 2) @ (S[pure, 3:6] * (S[pure, 3:6] / hue[pure, 2:]) ** 0.75)
         neon = neon / (1 + neon.max(1, keepdims=True) / NEON[4])
         top = np.argsort(-weight)[:SOURCES]
