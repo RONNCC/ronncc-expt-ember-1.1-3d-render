@@ -216,11 +216,11 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       float fine = 1.0 - smoothstep(0.0002, 0.0006, px), mid = 1.0 - smoothstep(0.0007, 0.0022, px), low = 1.0 - smoothstep(0.0030, 0.0080, px); s1 = mix(0.5, s1, low); s2 = mix(0.5, s2, mid); s3 = mix(0.5, s3, fine);
       float st = mix(0.5, s1 * 0.45 + s2 * 0.4 + s3 * 0.25, near);
       c = mix(c, vec3(L) * vec3(1.42, 1.02, 0.78), 0.45 + 0.4 * cA[1].z); c = max(c, vec3(0.0120, 0.0098, 0.0086)); c *= 0.72 + 1.45 * st * st + 0.20 * cA[1].z;
-      c = mix(c, vec3(0.30, 0.295, 0.285) * (0.35 + 1.0 * st), clamp(grey * 1.5 * smoothstep(0.75 - grey, 1.15 - grey * 0.6, s2 + 0.35 * smoothstep(0.03, -0.02, f.y)), 0.0, 0.9) * (1.0 - 0.6 * brow));
+      c = mix(c, vec3(0.30, 0.295, 0.285) * (0.35 + 1.0 * st), clamp(grey * 1.5 * smoothstep(0.75 - grey, 1.15 - grey * 0.6, s2 + 0.35 * smoothstep(0.03, -0.02, f.y) * smoothstep(-0.05, 0.0, f.z)), 0.0, 0.9) * (1.0 - 0.6 * brow));
       if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0022 + (s2 - 0.5) * 0.0017 + (s3 - 0.5) * 0.0006);
         float pt = cG(f.x - cB[2].x - 0.004 * sin(f.z * 90.0), 0.0016 + px * 0.5) * smoothstep(0.055, 0.075, f.y) * smoothstep(-0.055, -0.03, f.z); c = mix(c, vec3(0.16, 0.085, 0.055) * cA[0].rgb, near * pt * 0.12 * step(cB[2].w, 1.5)); cBump -= near * pt * 0.0012; }
       cRough = 0.74 + 0.2 * s2; cShine = 0.22 + 0.10 * cA[3].x; c *= 0.35 + 0.65 * ao;
-      if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z); if (mix(0.5, smoothstep(0.18, 0.82, 0.40 * cN3(vec3(an * 18.0, p.y * 3.0, seed)) + 0.40 * mix(0.5, cN3(vec3(an * 46.0, p.y * 4.0, seed)), mid) + 0.20 * mix(0.5, cN3(vec3(an * 125.0, p.y * 6.0, seed + 5.0)), fine)), near) < cClo.y * 0.90) discard; } // the neckline ends in single locks
+      if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z), ig = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (mix(0.5, smoothstep(0.24, 0.76, 0.28 * cN3(vec3(an * 22.0, p.y * 3.0, seed)) + 0.36 * mix(0.25 + 0.5 * ig, cN3(vec3(an * 58.0, p.y * 4.0, seed)), mid) + 0.36 * mix(0.5, cN3(vec3(an * 150.0, p.y * 6.0, seed + 5.0)), fine)), near) < cClo.y * cClo.y * 0.95) discard; } // the neckline ends in single locks
     } else if (k == 7.0 || k == 8.0 || k == 9.0 || k == 1.0) { float m = near > 0.01 ? cN3(p * 60.0 + seed) : 0.5; c *= (0.88 + 0.24 * m) * (0.45 + 0.55 * ao); cRough = k == 7.0 ? 0.34 + 0.25 * m : k == 9.0 ? 0.35 : 0.8; // leather, soles, metal
     } else { // cloth
       float arm = cClo.z, leg = cClo.w * (1.0 - arm), trunk = max(0.0, 1.0 - arm - leg), cr = cClo.y, stiff = k == 6.0 ? 1.0 : 0.0, soft = k == 4.0 ? 0.6 : 1.0, h = 0.0, y = p.y / H;
@@ -234,9 +234,9 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
           if (trunk > 0.02) { q = vec3(p.x * 9.0, p.y * 25.0 + p.x * 16.0 * (fract(seed) - 0.5) + 9.0 * (cN3(p * 4.5 + seed * 1.7) - 0.5), p.z * 9.0) + seed; big += trunk * cS(q); fine += trunk * cR(q * vec3(0.9, 1.4, 0.9) + 9.0);
             hang += trunk * cS(vec3(p.x * 19.0 + wob, p.y * 3.4 + abs(p.x) * 2.0, p.z * 19.0) + seed + 1.0); }
           float drop = smoothstep(0.62, 0.45, y) * (1.0 - leg * 0.35); // coats and skirts fall in long folds
-          h = 0.55 * soft * (cr * (0.0075 * big + 0.0022 * fine) + (1.0 - 0.55 * cr) * hang * (0.0040 + 0.0065 * drop) + 0.0022 * big);
+          h = 0.55 * soft * (cr * (0.0085 * big + 0.0040 * fine) + (1.0 - 0.55 * cr) * hang * (0.0040 + 0.0065 * drop) + 0.0022 * big);
           float deep = soft * (cr * (0.52 * big + 0.26 * fine) + (1.0 - 0.6 * cr) * hang * (0.40 + 0.30 * drop) + 0.18 * big); // ridges carry the light, valleys lose it
-          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.30 - 0.08 * stiff));
+          c *= mix(1.0, (0.56 + 0.72 * clamp(deep * 1.25, 0.0, 1.0)) * (0.90 + 0.2 * wob), near * (0.54 - 0.24 * stiff) * (1.0 - 0.45 * smoothstep(0.30, 0.60, dot(c, vec3(0.3, 0.6, 0.1)))));
           // seams: shoulder, side, trouser leg; the button side of a front; a pocket; the hem
           float w = 0.0011 + px * 0.6, seam = 0.0, stitch = 0.0;
           seam += trunk * cG(p.z + 0.012, w) * step(0.1, abs(p.x)) + leg * cG(p.z + 0.004, w) * step(0.4, abs(n.x)) * step(cTint, 0.75) + 0.7 * cG(cClo.z - 0.5, fwidth(cClo.z) * 0.8 + 0.012) * step(0.6, y);
@@ -249,14 +249,17 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
           if (cTint > 0.25 && cTint < 0.75) seam += 0.8 * step(0.5, y) * cG(abs(p.x) - 0.115 - (y - 0.5) * 0.3, w) * step(0.2, n.z); // slanted trouser pockets
           c *= 1.0 - near * (0.55 * clamp(seam, 0.0, 1.0) + 0.22 * clamp(stitch, 0.0, 1.0) * step(0.4, fract(p.y * 220.0))); h -= near * 0.0013 * clamp(seam, 0.0, 1.0);
           // the weave, a hand's breadth from the eye; ribs of knitwear a little further
-          float fw = 1.0 - smoothstep(0.0003, 0.0009, px); if (fw > 0.0 && k != 6.0) { vec2 wv = vec2(p.x + p.z, p.y) * 2900.0; c *= 1.0 + near * fw * 0.10 * sin(wv.x) * sin(wv.y); }
+          float fw = 1.0 - smoothstep(0.0003, 0.0009, px); if (k != 6.0) { float pale = 1.0 - 0.5 * smoothstep(0.30, 0.60, dot(c, vec3(0.3, 0.6, 0.1))), yarn = pale * (1.0 - smoothstep(0.0012, 0.0036, px)), slub = pale * (1.0 - smoothstep(0.0022, 0.0055, px)); // uneven yarn, seen from an arm's length; its thick places and small creases from across a table
+            if (yarn > 0.0) c *= 1.0 + near * yarn * 0.17 * (cN3(vec3((p.x + p.z) * 620.0, p.y * 70.0, seed)) + cN3(vec3((p.x - p.z) * 70.0, p.y * 620.0, seed + 4.0)) - 1.0);
+            if (slub > 0.0) { float t1 = cN3(vec3((p.x + p.z) * 330.0, p.y * 60.0, seed + 2.0)), t2 = cN3(vec3((p.x - p.z) * 60.0, p.y * 330.0, seed + 6.0)), t3 = cN3(p * 62.0 + seed); c *= 1.0 + near * slub * (0.13 * (t1 + t2 - 1.0) + 0.05 * (t3 - 0.5)); h += near * slub * 0.0005 * (0.5 * t3 + t1 + t2); } }
+          if (fw > 0.0 && k != 6.0) { vec2 wv = vec2(p.x + p.z, p.y) * 2900.0; c *= 1.0 + near * fw * 0.10 * sin(wv.x) * sin(wv.y); }
           if (k == 4.0) { float rb = (1.0 - smoothstep(0.0005, 0.0012, px)) * (1.0 - 0.7 * arm); float rr = sin((arm > 0.5 ? b * 1.6 + p.z : atan(p.x, p.z) * 0.13) * 1500.0); c *= 1.0 + near * rb * 0.14 * rr; h += near * rb * rr * 0.0004; }
           cBump += near * h;
         } else c *= 0.87;
         float dust = smoothstep(0.10, 0.02, y) * leg; c = mix(c, c * 0.6 + 0.004, dust * 0.8); // splashed trouser ends
-        float wetN = cN3(p * 14.0 + seed), wet = cA[3].x * smoothstep(0.15, 0.55, n.y * 0.8 + 0.35 * wetN + 0.5 * smoothstep(0.74, 0.82, y) - 0.12) ; wet = max(wet, cA[3].x * 0.7 * smoothstep(0.16, 0.04, y + 0.05 * wetN));
+        float wetN = cN3(p * 14.0 + seed), wet = cA[3].x * smoothstep(0.15, 0.55, n.y * 0.8 + 0.35 * wetN + 0.75 * smoothstep(0.66, 0.83, y + 0.16 * (cN3(vec3(p.x * 30.0, p.y * 5.0, p.z * 30.0) + seed) - 0.5)) - 0.12) ; wet = max(wet, cA[3].x * 0.7 * smoothstep(0.16, 0.04, y + 0.05 * wetN));
         wet = clamp(max(wet * 1.25, 0.75 * min(1.0, 4.0 * cA[3].x) * smoothstep(0.30, 0.06, y + 0.10 * (wetN - 0.5))), 0.0, 1.0); // the street splashes whoever is out in it up to the knee
-        c *= 1.0 - 0.50 * wet; cRough = mix(k == 6.0 ? 0.46 : 0.86, k == 6.0 ? 0.26 : 0.42, wet); cShine = k == 6.0 ? 0.9 : 0.55 + 0.75 * wet;
+        c *= 1.0 - 0.58 * wet; cRough = mix(k == 6.0 ? 0.46 : 0.86, k == 6.0 ? 0.26 : 0.34, wet); cShine = k == 6.0 ? 0.9 : 0.55 + 1.05 * wet;
         c *= mix(0.68, 1.0, smoothstep(0.05, 0.60, y)); // between other people's legs there is less sky
         c *= 0.30 + 0.70 * ao;
       }
