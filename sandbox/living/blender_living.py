@@ -623,8 +623,8 @@ def road_grain():
 
 
 STRIPES = 26.56, 1.2, 0.38, (9.8, 18.55)  # the big zebra (crossing.js): z of the first stripe, from stripe to stripe, half its width; from x to x
-RUBBER, STONE = (0.36, 0.38, 0.38), (1.35, 1.33, 1.3)
-BROWN, TEAL = (1.4, 1.0, 0.86), (0.72, 1.06, 1.06)
+RUBBER, STONE = (0.36, 0.38, 0.38), (1.02, 1.0, 0.98)
+BROWN, TEAL = (1.4, 1.0, 0.86), (0.84, 0.86, 0.9)
 
 
 def tear(mat, N, pos):
@@ -635,7 +635,7 @@ def tear(mat, N, pos):
     end = N.m("MINIMUM", N.m("SUBTRACT", x, x0), N.m("SUBTRACT", x1, x))
     inside = N.m("MINIMUM", N.m("SUBTRACT", half, v), end)  # metres in from the edge
     bite = N.m("MULTIPLY", N.ramp(N.noise(pos, 5.5, 3.0), 0.52, 0.68), N.ramp(N.noise(pos, 1.1, 2.0), 0.42, 0.6))
-    gone = N.m("ADD", N.m("MULTIPLY", bite, 0.13), N.m("MULTIPLY", N.ramp(N.noise(pos, 38.0, 3.0), 0.4, 0.68), 0.014))
+    gone = N.m("ADD", N.m("MULTIPLY", bite, 0.13), N.m("MULTIPLY", N.ramp(N.noise(pos, 38.0, 3.0), 0.4, 0.68), 0.022))
     here = N.m("GREATER_THAN", end, -0.05)  # another zebra lies elsewhere
     keep = N.m("MAXIMUM", N.ramp(N.m("SUBTRACT", inside, gone), 0.0, 0.006, 0.0, 1.0), N.m("SUBTRACT", 1.0, here))
     out = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeOutputMaterial" and n.is_active_output)
@@ -646,7 +646,7 @@ def tear(mat, N, pos):
     N.feed(out.inputs["Surface"], mix.outputs[0])
 
 
-PAINT_DIRT = (0.74, 0.78, 1.05)
+PAINT_DIRT = (0.6, 0.655, 0.82)
 
 
 def tint(mat, N, p, gain):

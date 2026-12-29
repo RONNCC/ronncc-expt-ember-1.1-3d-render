@@ -65,11 +65,13 @@ export function dressQuay({ sacks, lampPost, B, M, rnd, C, SW, box, post, pane, 
 
   // ---------- cargo waiting for the morning boat, under an oiled tarpaulin roped down ----------
   const tarped = (x, z, ry, L = 2.7, W = 1.5, H = 1.35, col = 0x34463f) => B.at(x, SW, z, ry, () => {
-    const nx = 9, nz = 5, at = []; for (let i = 0; i <= nx; i++) { at.push([]); for (let j = 0; j <= nz; j++) { const u = i / nx * 2 - 1, v = j / nz * 2 - 1, e = Math.max(Math.abs(u), Math.abs(v)), k = e > 0.78 ? (1 - e) / 0.22 : 1, step = u > 0.15 ? 0.72 : 1;
-      const y = 0.16 + (H * step - 0.16) * Math.sin(Math.min(1, k * 1.25) * 1.57) + (k > 0.5 ? 0.05 * Math.sin(i * 2.3 + j * 1.9) : 0.05 * Math.sin(i * 3.1 + j * 2.2)); at[i].push([u * L / 2 * (1 + 0.07 * (1 - k)), y, v * W / 2 * (1 + 0.1 * (1 - k))]); } }
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = at[i][j], b = at[i][j + 1], c = at[i + 1][j + 1], d = at[i + 1][j]; B.tris(M.metal, col, [a, b, c, a, c, d], 0.8 + 0.35 * rnd()); }
-    for (const i of [2, 4, 7]) for (let j = 0; j < nz; j++) bar(M.matte, C.rope, at[i][j].map((v, k) => v + (k === 1 ? 0.025 : 0)), at[i][j + 1].map((v, k) => v + (k === 1 ? 0.025 : 0)), 0.013);
-    for (let i = 0; i < 4; i++) crate(-L / 2 + 0.35 + i * 0.66, 0, W / 2 + 0.02 - 0.3, 0.6, 0.42, 0.5, 0.04 * (i - 1), i % 2 ? C.wood : C.woodPale);
+    // cloth: it rides over what lies under it, its edge falls in folds, and a line goes round and over it
+    const k = x * 1.7 + z, se = (q) => Math.sign(q) * Math.abs(q) ** 0.34, fold = (a) => Math.sin(a * 17 + k + 2.2 * Math.sin(a * 3 + k)), rim = (a, g) => [(L / 2 + g) * se(Math.cos(a)), (W / 2 + g) * se(Math.sin(a))];
+    const roof = (X, Z) => H * (1 - 0.3 / (1 + Math.exp(-(X - 0.12 * L) * 14))) - 0.05 + 0.05 * Math.sin(X * 4.3 + k) * Math.sin(Z * 5.1 + 1) + 0.022 * Math.sin(X * 11 + Z * 8), over = (a, t, g = 0) => { const [X, Z] = rim(a, -0.06); return [X * t, roof(X * t, Z * t) - 0.07 * t ** 8 + g, Z * t]; };
+    B.skin(M.metal, col, 96, 16, (u, v) => { const a = u * Math.PI * 2, t = Math.min(1, 0.01 + v / 0.5); if (v < 0.5) return over(a, t); const s = (v - 0.5) / 0.5, [X, Z] = rim(a, -0.06 + 0.09 * s ** 0.6 + s * (0.05 + 0.055 * fold(a))), top = over(a, 1)[1]; return [X, top + (0.13 + 0.05 * Math.sin(a * 5 + k) - top) * s, Z]; }, { coat: COAT.cloth, su: 2 * (L + W), sv: H * 2 });
+    const line = (pts) => { for (let i = 1; i < pts.length; i++) bar(M.matte, C.rope, pts[i - 1], pts[i], 0.012); }, n = 40;
+    line(Array.from({ length: n + 1 }, (_, i) => { const a = i / n * Math.PI * 2, [X, Z] = rim(a, 0.035 + 0.02 * fold(a)); return [X, H * 0.36 + 0.03 * Math.sin(a * 2), Z]; }));
+    for (const X of [-0.3 * L, -0.02 * L, 0.32 * L]) line([[X, H * 0.36, -W / 2 - 0.05], [X, roof(X, -W / 2) - 0.12, -W / 2 - 0.01], ...[-0.42, -0.2, 0, 0.2, 0.42].map((q) => [X, roof(X, q * W) + 0.014, q * W]), [X, roof(X, W / 2) - 0.12, W / 2 + 0.01], [X, H * 0.36, W / 2 + 0.05]]);
     block(0, 0, L / 2 + 0.12, W / 2 + 0.12, H);
   });
   tarped(5.0, -27.5, 0.06); basket(6.9, SW, -27.1, 0.3, 0.36, 0x5f7a3c); basket(7.0, SW, -27.8, 0.27, 0.32, 0xb0852e); basket(6.95, SW + 0.36, -27.12, 0.24, 0.2, 0x6a8a44); block(6.95, -27.45, 0.32, 0.65, 0.6);

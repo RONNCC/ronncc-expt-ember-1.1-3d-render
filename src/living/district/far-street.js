@@ -45,7 +45,7 @@ export const STREET_GLSL = `
           float v = (0.45 + 0.55 * f.y) * (h < 0.45 ? 0.45 * fold : h < 0.6 ? 0.6 + 0.4 * step(0.5, fract(W.y * 9.0)) : 0.95);
           v *= smoothstep(0.02, 0.07, f.x) * (1.0 - smoothstep(0.93, 0.98, f.x)); c *= mix(0.5, v, close);
         } else { // a sign: strokes to a cell, a tube round the edge comes with the board
-          float word = floor(fh(vec2(no, 2.0)) * 4.0) * 4.0, at = word + mod(3.0 - id.y, 4.0); // read from the top down
+          float word = floor(fh(vec2(no, 2.0)) * 4.0) * 4.0, at = word + mod(3.0 - id.y + id.x, 4.0); // read from the top down, or across
           float s = textureGrad(uFarSigns, vec2((at + mix(0.06, 0.94, f.x)) / 16.0, f.y), vec2(dFdx(W.x) / 16.0, dFdx(W.y)), vec2(dFdy(W.x) / 16.0, dFdy(W.y))).r;
           c *= mix(0.34, 0.07 + 0.95 * s, close); } }
       c = mix(c, vec3(0.030, 0.036, 0.038), 0.65 * smoothstep(48.0, 100.0, D)); // far down the road the walls melt into the haze: what hangs on them goes with them, or it would float there by itself
@@ -58,8 +58,9 @@ export const NEAR_WALL_GLSL = `
         vec3 tone = a < 0.55 ? vec3(1.0, 0.56, 0.24) : a < 0.9 ? vec3(0.34, 0.62, 0.62) : vec3(0.5, 0.62, 0.5);
         float e = dot(rooms, vec3(0.4)); rooms = mix(rooms, tone * min(e, 0.6) * 0.95 * dress, near_);
         c *= 1.0 - 0.38 * near_ * lamp; c *= mix(1.0, 0.72 + 0.56 * fh(vec2(id.x, seed + 4.0)), near_); c *= mix(vec3(1.0), mix(vec3(0.9, 1.06, 1.0), vec3(1.14, 0.98, 0.84), fh(id + seed + 21.0)), near_);
-        c *= 1.0 - 0.45 * near_ * smoothstep(0.35, 0.8, fn(vec2(W.x * 3.1 + seed, W.y * 0.16))) * step(f.y, 0.9); }`;
-export const SHOP_GLSL = '(0.12 + 0.75 * fn(W.xy * vec2(2.6, 1.5) + seed) * (0.55 + 0.45 * smoothstep(0.1, 0.3, fract(W.y * 1.6))) * vec3(1.0, 0.86, 0.66))', SHUT_GLSL = '(1.0 - step(0.35, fh(id))) * C * (0.6 + 0.7 * smoothstep(0.2, 0.6, fract(W.y * 6.0)))'; // shelves in lamplight, not a sheet of light; ribs on a shutter
+        float drop = fn(vec2(W.x * 8.3 + seed, floor(W.y / 3.05) * 7.0)), run = smoothstep(0.55, 0.8, drop) * smoothstep(0.05, 0.75, fract(W.y / 3.05) + 0.35 * (drop - 0.6)); // rain runs from each ledge, thin, and dies out on the way down
+        c *= 1.0 - 0.34 * near_ * run; c *= mix(1.0, 0.86 + 0.28 * fn(W.xy * vec2(0.55, 0.9) + seed) + 0.1 * (fn(W.xy * 4.3) - 0.5), near_); }`;
+export const SHOP_GLSL = 'farShop(W.xy, q.x, seed)', SHUT_GLSL = '(1.0 - step(0.35, fh(id))) * C * (0.6 + 0.7 * smoothstep(0.2, 0.6, fract(W.y * 6.0)))'; // shelves in lamplight, not a sheet of light; ribs on a shutter
 
 const SHEETS = [[0.062, 0.058, 0.044], [0.036, 0.05, 0.04], [0.034, 0.047, 0.05], [0.066, 0.034, 0.024], [0.05, 0.052, 0.048], [0.058, 0.044, 0.028], [0.026, 0.04, 0.05]];
 const CLOTHS = [[0.10, 0.032, 0.026], [0.045, 0.065, 0.085], [0.12, 0.115, 0.1], [0.05, 0.07, 0.045], [0.105, 0.075, 0.035], [0.025, 0.032, 0.045], [0.075, 0.055, 0.065]];
@@ -72,7 +73,7 @@ export function dressFar({ walls, roofs, quad, seed = 1723 }) {
   const hush = (c, k = 0.55) => { const g = (c[0] + c[1] + c[2]) / 3; return [0.044 * k + (0.45 * c[0] + 0.55 * g) * (1 - k), 0.05 * k + (0.45 * c[1] + 0.55 * g) * (1 - k), 0.05 * k + (0.45 * c[2] + 0.55 * g) * (1 - k)]; }; // paint after years of rain: near the colour of the wall it hangs on
   const boxOn = (w, u0, u1, y0, y1, d0, d1, col, faces = 'fsb', kind = PART, uv = null, z = r() * 40) => {
     const [ax, az] = w.a, dx = (w.b[0] - ax) / w.len, dz = (w.b[1] - az) / w.len, [nx, nz] = w.n, P = (u, y, d) => [ax + dx * u + nx * d, w.y0 + y, az + dz * u + nz * d], g = (u, y) => [u, y, z, kind]; parts++;
-    if (faces.includes('f')) quad(w.o, P(u0, y0, d1), P(u1, y0, d1), P(u1, y1, d1), P(u0, y1, d1), [nx, 0, nz], col, uv ? [[0, 0, uv[2], kind], [uv[0], 0, uv[2], kind], [uv[0], uv[1], uv[2], kind], [0, uv[1], uv[2], kind]] : [g(u0, y0), g(u1, y0), g(u1, y1), g(u0, y1)]);
+    if (faces.includes('f')) quad(w.o, P(u0, y0, d1), P(u1, y0, d1), P(u1, y1, d1), P(u0, y1, d1), [nx, 0, nz], col, uv ? [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => [(uv[3] && dx * nz - dz * nx < 0 ? 1 - a : a) * uv[0], (uv[3] ?? 0) + b * uv[1], uv[2], kind]) : [g(u0, y0), g(u1, y0), g(u1, y1), g(u0, y1)]);
     if (faces.includes('s')) { const e = kind === GLOW ? PART : kind, c = mul(col, kind === GLOW ? 0.25 : 0.66), s = (u, a, b, n) => quad(w.o, P(u, y0, a), P(u, y0, b), P(u, y1, b), P(u, y1, a), n, c, [[a, y0, z, e], [b, y0, z, e], [b, y1, z, e], [a, y1, z, e]]); s(u0, d0, d1, [-dx, 0, -dz]); s(u1, d1, d0, [dx, 0, dz]); }
     if (faces.includes('b')) quad(w.o, P(u0, y0, d0), P(u1, y0, d0), P(u1, y0, d1), P(u0, y0, d1), [0, -1, 0], mul(col, 0.35), [g(u0, y0), g(u1, y0), g(u1, y0), g(u0, y0)]);
     if (faces.includes('t')) quad(w.o, P(u0, y1, d1), P(u1, y1, d1), P(u1, y1, d0), P(u0, y1, d0), [0, 1, 0], mul(col, 1.15), [g(u0, y1), g(u1, y1), g(u1, y1), g(u0, y1)]);
@@ -101,7 +102,7 @@ export function dressFar({ walls, roofs, quad, seed = 1723 }) {
         else if (near && r() < 0.3) boxOn(w, m - 1, m + 1, y + 2.42, y + 2.5, 0, 0.6, mul(pick(SHEETS), 0.9), 'fsb'); // a tin hood
       }
       // over the shops: an awning or a board in light of its own
-      if (w.y0 < 1 && !w.roofs) { const c = r(), g = r() < 0.5 ? 0.9 : 0.55; if (c < 0.42) boxOn(w, u + 0.1, u + BAY - 0.1, 2.62, 3.12, 0, 0.3, mul(pick(NEONS), 0.22 + r() * 0.2), 'fsb', GLOW, [4, 1, 1 + Math.floor(r() * 1600) / 32]); else if (c < 0.8) boxOn(w, u + 0.05, u + BAY - 0.05, 2.55, 2.8, 0, 1.3, mul(hush(pick(CLOTHS), 0.2), g), 'fsbt'); }
+      if (w.y0 < 1 && !w.roofs) { const c = r(), g = r() < 0.5 ? 0.9 : 0.55; if (c < 0.42) boxOn(w, u + 0.1, u + BAY - 0.1, 2.62, 3.12, 0, 0.3, mul(pick(NEONS), 0.22 + r() * 0.2), 'fsb', GLOW, [4, 1, 1 + Math.floor(r() * 1600) / 32, 3]); else if (c < 0.8) boxOn(w, u + 0.05, u + BAY - 0.05, 2.55, 2.8, 0, 1.3, mul(hush(pick(CLOTHS), 0.2), g), 'fsbt'); }
     }
     if (w.y0 < 1 && !w.roofs) for (let u = 3 + r() * 5; u < w.len - 2; u += 7 + r() * 9) { const y = 4.4 + r() * 2.5; board(w, u, y, y + 2.2 + r() * 2.2, 0.85 + r() * 0.35, mul(pick(NEONS), 0.5 + r() * 0.35)); }
     // the edge of the roof, higher over some flats than over others
