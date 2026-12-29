@@ -45,6 +45,20 @@ export function buildBore(THREE, uT) {
   m.customProgramCacheKey = () => 'lanes.bore'; const o = new THREE.Mesh(g, m); o.name = 'lanes.bore'; o.matrixAutoUpdate = false; o.userData.moving = true; return o;
 }
 
+// The road before the mouth: under the arch it mirrors dark stone, not the sky, and less and less so over fourteen metres, in patches.
+export function buildApron(THREE) {
+  const g = new THREE.PlaneGeometry(14, 11.4).rotateX(-Math.PI / 2).translate(-30.4, 0.032, 32), m = new THREE.MeshBasicMaterial({ name: 'lanes.apron', color: 0xffffff, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBp = (modelMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vBp;${BORE_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 p = vec2(vBp.z - 32.0, vBp.x + 37.4); float n = bN(vec2(p.x * 0.45, p.y * 0.3)) * 0.6 + bN(vec2(p.x * 1.9, p.y * 1.1)) * 0.28 + bN(vec2(p.x * 7.0, p.y * 4.0)) * 0.12, out1 = p.y / 14.0;
+        diffuseColor.rgb = vec3(0.014, 0.019, 0.022) * (0.7 + 0.6 * bN(vec2(p.x * 6.0, p.y * 5.0))) + LAMP * (0.003 + 0.014 * bN(vec2(p.x * 1.7, 3.0 - p.y * 0.25)));
+        diffuseColor.a = 0.92 * (1.0 - smoothstep(0.2, 0.95, out1 + (n - 0.5) * 0.8)) * (1.0 - smoothstep(0.7, 1.0, out1)) * smoothstep(0.0, 0.5, 5.7 - abs(p.x)); }`);
+  };
+  m.customProgramCacheKey = () => 'lanes.apron'; const o = new THREE.Mesh(g, m); o.name = 'lanes.apron'; o.renderOrder = 1; o.matrixAutoUpdate = false; o.userData.passThrough = true; return o;
+}
+
 // Lamps of the terrace and those that light the name on the wall below it: x, y, z, strength.
 const LAMPS = [[-37, 11.3, 25, 1.5], [-37, 11.3, 31, 1.5], [-37, 11.3, 38, 1.5], ...[29.4, 32, 34.6].map((z) => [-34.6, 7.9, z, 0.8]), [-34.9, 3.6, 22.3, 0.5], [-34.9, 3.6, 41.7, 0.5]], AMBER = [1.0, 0.62, 0.30];
 export function buildTerrace(THREE) {

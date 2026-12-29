@@ -5,14 +5,14 @@ import { makeProps } from './place-lanes-props.js';
 import { buildAlley } from './place-lanes-alley.js';
 import { buildSide } from './place-lanes-side.js';
 import { buildEnds } from './place-lanes-ends.js';
-import { buildBore, buildTerrace } from './tunnel-walk.js';
+import { buildApron, buildBore, buildTerrace } from './tunnel-walk.js';
 import { WALKING, SHADED } from './walking.js';
 
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'place.lanes';
   const K = makeKit(THREE, seed + 40), P = makeProps(K);
   buildAlley(K, P); K.poolGain = 0.7; buildSide(K, P); K.poolGain = 1.15; buildEnds(K, P);
-  K.flush(group, 'lanes'); if (WALKING) group.add(buildTerrace(THREE)); if (SHADED) group.add(buildBore(THREE, K.uT));
+  K.flush(group, 'lanes'); if (WALKING) group.add(buildTerrace(THREE)); if (SHADED) group.add(buildBore(THREE, K.uT), buildApron(THREE));
   for (const l of K.lights) group.add(l);
   return {
     group,
