@@ -4,7 +4,7 @@
 // a second small picture gives the light round a sign: a halo in its plane and a wash of its colour on the wall behind it.
 // lamps: what each sign sends to the wet road, for actors/wet-ground.js: {p, n, r, t, e: rgb radiance x m2}.
 import { CJK } from './crossing.js';
-import { signFont } from './walking.js';
+import { signFont, WALKING } from './walking.js';
 
 const S = 2048, G = 512;
 export const LIT = {
@@ -157,9 +157,9 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     const f = d + t / 2 + 0.004, a = w / 2 - 0.035, b = h / 2 - 0.035, P = [[u - a, y - b, f], [u + a, y - b, f], [u + a, y + b, f], [u - a, y + b, f]];
     box(M.metal, u, y, d, w, h, t, lit ? C('#454a48') : C('#2a2a28'), { ch: 0.02, back: true });
     if (lit) {
-      const [kind] = STYLE[q], c = throws(q), hot = hash(u, 1) > 0.6, k = hot ? 1.25 : 0.62 + 0.3 * hash(u, 1), v = (kind === 'box' ? 2.15 : kind === 'red' ? 1.75 : 1.7) * k; // two in five nearly white hot, the others quieter
+      const [kind] = STYLE[q], c = throws(q), hot = hash(u, 1) > 0.6, k = hot ? 1.25 : 0.62 + 0.3 * hash(u, 1), v = (kind === 'box' ? (WALKING ? 0.9 : 2.15) : kind === 'red' ? 1.75 : 1.7) * k; // two in five nearly white hot, the others quieter
       quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
-      halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.17, scale(c, k * (kind === 'box' ? 0.12 : 0.24))); halo([u, y, f - 0.03], [1, 0, 0], [0, 1, 0], w, h, 0.62 + (hot ? 0.4 : 0), scale(c, k * (kind === 'box' ? 0.028 : 0.04))); card([u, y + 0.5, 0.035], [w * 0.75, 0, 0], [0, 1.9, 0], scale(c, k * (kind === 'box' ? 0.05 : 0.085))); card([u, 0.172, 1.5], [w * 0.7, 0, 0], [0, 0, -1.5], scale(c, k * (kind === 'box' ? 0.055 : 0.065))); // close about the sign, faint further out, its colour on the wall over it and on the pavement
+      halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.17, scale(c, k * (kind === 'box' ? (WALKING ? 0.07 : 0.12) : 0.24))); halo([u, y, f - 0.03], [1, 0, 0], [0, 1, 0], w, h, 0.62 + (hot ? 0.4 : 0), scale(c, k * (kind === 'box' ? 0.028 : 0.04))); card([u, y + 0.5, 0.035], [w * 0.75, 0, 0], [0, 1.9, 0], scale(c, k * (kind === 'box' ? 0.05 : 0.085))); card([u, 0.172, 1.5], [w * 0.7, 0, 0], [0, 0, -1.5], scale(c, k * (kind === 'box' ? 0.055 : 0.065))); // close about the sign, faint further out, its colour on the wall over it and on the pavement
       lamp(u, y, f + 0.05, [0, 1], [w * 0.36, 0], scale(c, k * w * h * (kind === 'box' ? 1.5 : 3)), 0.32);
     } else {
       const L = [-0.28, 0.28].map((s) => u + w * s), sh = (x, v) => { let k = 0.05; for (const l of L) k += 0.16 / (((x - l) / 0.7) ** 2 + ((y + 0.42 - v) / 0.5) ** 2 + 0.12); return [k, k * 0.74, k * 0.46]; };

@@ -45,50 +45,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const box = (mat, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); group.add(m); return m; };
   const done = (colliders = []) => ({ group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders, anchors: {}, locals: WALKING ? SHOPPERS : [] });
   if (!WALKING) { buildFront(THREE, { group, halo: haloTex(THREE), rnd: r }); return done(); }
-  const wallA = std(0x2b4143, { emissive: 0x0b181c, emissiveIntensity: 1 }), wallB = std(0x34423f, { emissive: 0x0d1a1c, emissiveIntensity: 1 }), ledge = std(0x4c5c57, { emissive: 0x0a1416, emissiveIntensity: 1 }), iron = std(0x10181a, { roughness: 0.6, metalness: 0.4 });
-  const dim = glow(0x2b4448, 1.0), teal = glow(0x4f9a90, 0.55), warm = glow(0xd68a3a, 0.55), off = std(0x0a1214, { roughness: 0.3 });
+  const ledge = std(0x4c5c57, { emissive: 0x0a1416, emissiveIntensity: 1 }), iron = std(0x10181a, { roughness: 0.6, metalness: 0.4 });
 
-  // ---------- facade wall: two slightly different bays so it does not read as one slab ----------
-  const low = 2.6; // on foot the ground floors are place-shops.js's, with depth behind them
-  box(wallA, CX - 3.8, (10 + low) / 2, Z + 0.1, 7.6, 10 - low, 0.3);
-  box(wallB, CX + 4.4, (10 + low) / 2, Z + 0.1, 8.8, 10 - low, 0.3);
-  for (const y of [3.02, 5.05, 7.15]) box(ledge, CX + 0.3, y, Z + 0.32, 16.2, 0.09, 0.16);
-  for (const x of [-7.5, -3.2, -0.05, 2.55, 5.85, 8.7]) box(wallB, CX + x, 6.5, Z + 0.33, 0.16, 7, 0.18);
-
-  // ---------- upper windows: frames + mullions; lit ones teal or warm, some with blinds ----------
-  const zw = Z + 0.26;
-  const win = (x, y, w, h, mat, cols = 3, rows = 2) => {
-    box(ledge, x, y, zw - 0.01, w + 0.12, h + 0.12, 0.02);
-    box(mat, x, y, zw, w, h, 0.03);
-    for (let i = 1; i < cols; i++) box(iron, x - w / 2 + (w * i) / cols, y, zw + 0.03, 0.035, h, 0.02);
-    for (let j = 1; j < rows; j++) box(iron, x, y - h / 2 + (h * j) / rows, zw + 0.03, w, 0.035, 0.02);
-  };
-  // hand-placed bright ones, then a dim grid filling the rest of the face
-  const lit = [[-2.1, 5.75, 1.7, 1.05, teal, 4, 2], [-0.85, 3.55, 0.55, 0.95, warm, 2, 3], [0.95, 4.5, 0.75, 0.9, warm, 2, 3],
-    [1.85, 3.6, 0.6, 0.7, teal, 2, 1], [3.3, 3.75, 0.5, 0.85, warm, 1, 4], [-4.6, 4.1, 1.3, 0.9, dim, 3, 2], [6.8, 4.0, 1.1, 0.9, teal, 3, 2]];
-  for (const [x, y, w, h, m, c, rr] of lit) win(CX + x, y, w, h, m, c, rr);
-  for (let y = 3.75; y < 9.6; y += 1.45) for (let x = -7.0; x < 8.6; x += 1.25) {
-    if (lit.some(([lx, ly, lw, lh]) => Math.abs(lx - x) < (lw + 0.9) / 2 && Math.abs(ly - y) < (lh + 1.0) / 2)) continue;
-    const k = r();
-    win(CX + x, y, 0.85, 0.95, k < 0.08 ? warm : k < 0.18 ? teal : k < 0.6 ? dim : off, 2, r() < 0.5 ? 2 : 3);
-    if (r() < 0.25) box(std(0x3a4444, { roughness: 0.6 }), CX + x + 0.2, y - 0.62, Z + 0.45, 0.42, 0.26, 0.28); // air conditioner
-  }
-  // ---------- iron balconies ----------
-  const balcony = (x, y, w) => {
-    box(ledge, x, y, Z + 0.55, w, 0.08, 0.6);
-    box(iron, x, y + 0.62, Z + 0.84, w, 0.045, 0.045);
-    box(iron, x, y + 0.14, Z + 0.84, w, 0.03, 0.03);
-    for (let u = -w / 2; u <= w / 2 + 1e-6; u += 0.115) box(iron, x + u, y + 0.33, Z + 0.84, 0.018, 0.6, 0.018);
-    for (const s of [-1, 1]) box(iron, x + (s * w) / 2, y + 0.33, Z + 0.55, 0.03, 0.6, 0.6);
-  };
-  balcony(CX + 1.7, 4.0, 2.0); balcony(CX + 1.7, 5.45, 2.0); balcony(CX + 0.5, 3.05, 2.2); balcony(CX + 4.9, 5.2, 1.5); balcony(CX - 4.6, 5.2, 2.0);
-
-  // laundry poles and hanging washing on the upper floors
-  for (let i = 0; i < 16; i++) {
-    const x = CX - 6.5 + r() * 14.5, y = 4.3 + Math.floor(r() * 3) * 1.45;
-    box(iron, x, y, Z + 0.85, 0.02, 0.02, 0.9);
-    for (let j = 0; j < 3; j++) if (r() < 0.7) box(std([0x55676a, 0x6a5a4c, 0x3c4c58, 0x70706a][Math.floor(r() * 4)]), x + (r() - 0.5) * 0.04, y - 0.17, Z + 0.55 + j * 0.24, 0.02, 0.3, 0.18);
-  }
+  // ---------- the wall above: on foot the flats of the facade kit (crossing.js, calm: false there), from a ledge over the shops up ----------
+  box(ledge, CX + 0.3, 3.04, Z + 0.2, 16.2, 0.12, 0.42); for (const x of [-7.8, 8.4]) box(iron, CX + x, 1.6, Z + 0.3, 0.1, 2.9, 0.1);
 
   // ---------- signs ----------
   const halo = haloTex(THREE);

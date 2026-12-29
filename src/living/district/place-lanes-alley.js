@@ -2,6 +2,7 @@
 // Everything that takes floor space stands on the east side (x > 38.2), so the way through runs along x 36.5..38.1;
 // the west wall only has things that stick out less than 0.55 m.
 import { PICS, SW } from './place-lanes-kit.js';
+import { WALKING } from './walking.js';
 
 const PI = Math.PI;
 export function buildAlley(K, P) {
@@ -104,7 +105,7 @@ export function buildAlley(K, P) {
     who.forEach(([a, b, yaw, coat, hair, h], i) => { P.stool(x + a, z + b, 0.44, 0x6a3a28); K.person(x + a, z + b, yaw, 'play_board', { coat, pants: 0x2a2c30, hair, h }, { phase: i * 1.7 }); });
     K.person(x - 0.75, z - 0.52, 0.9, 'smoke', { coat: 0x3a4248, pants: 0x24262a, hair: 0x2a2826 });
     K.solid(x - 0.03, z - 0.05, 0.88, 0.86, 1.2);
-    K.wire([x, 3.0, 0], [x, 1.98, z], 0, 0.008); K.bulb(x, 1.88, z, { shade: 0x2c5a48, i: 1.5, range: 4 }); K.pool(x, 0.03, z, 3.2, 3.0, 0xffc070, 0.34); K.pool(0, 1.4, 0.03, 3.4, 2.4, 0xffc890, 0.12, 0, 0);
+    K.wire([x, 3.0, 0], [x, 1.98, z], 0, 0.008); K.bulb(x, 1.88, z, { shade: 0x2c5a48, i: WALKING ? 0.8 : 1.5, range: 4 }); K.pool(x, 0.03, z, 3.2, 3.0, 0xffc070, 0.34); K.pool(0, 1.4, 0.03, 3.4, 2.4, 0xffc890, WALKING ? 0.05 : 0.12, 0, 0);
     K.sign('蓮香茶館', { x: 0.6, y: 2.55, z: 0.06, w: 1.7, h: 0.42, fg: '#f0d890', bg: '#3a2418' });
   });
 

@@ -3,6 +3,7 @@
 // Light is baked per corner: `sh` is the light of the room, under() adds the shadow of shelves, gaps and contact on top of it.
 import { GOODS, uvIn } from './facade-goods.js';
 
+const FLIP = globalThis.__walkPage || globalThis.__wholeWorld ? -1 : 1; // the heap faced down into its box: nobody saw it from the film's cameras
 export function shopParts({ W, M, jit, pick, between, r, detail, signs = null }) {
   const { C, quad, box, tube, lathe, loft, sheet } = W, WHITE = [1, 1, 1], T = M.room;
   const g = (name, i) => uvIn(typeof GOODS[name] === 'function' ? GOODS[name](i ?? Math.floor(r() * 48)) : GOODS[name]);
@@ -60,7 +61,7 @@ export function shopParts({ W, M, jit, pick, between, r, detail, signs = null })
     box(T, u, y - 0.11, d, w, 0.02, t, wood, o);
     for (const s of [-1, 1]) { box(T, u + s * (w / 2 - 0.008), y - 0.055, d, 0.014, 0.12, t, wood, o); for (const v of [-0.085, -0.02]) box(T, u, Y(d + (s * t) / 2) + v - 0.0, d + (s * t) / 2, w, 0.055, 0.012, wood.map((q) => q * between(0.8, 1.15)), o); }
     if (dry) { // a heap of something dried, in an open sack collar
-      const uv = g('dry', kind); sheet(T, 6, 6, (s, q) => { const a = s * 2 - 1, b = q * 2 - 1, dd = d + (b * t) / 2 * 0.94; return [u + (a * w) / 2 * 0.94, Y(dd) - 0.03 + 0.13 * (1 - a * a) * (1 - b * b) + 0.012 * Math.sin(a * 11 + kind) * Math.sin(b * 9), dd]; }, (s, q) => { const e = Math.min(1, 0.45 + 2.2 * Math.min(s, 1 - s, q, 1 - q)); return [e * 2.4, e * 2.3, e * 2.1]; }, { sh, uv: [uv[3], uv[2], uv[1], uv[0]] });
+      const uv = g('dry', kind); sheet(T, 6, 6, (s, q) => { const a = FLIP * (s * 2 - 1), b = q * 2 - 1, dd = d + (b * t) / 2 * 0.94; return [u + (a * w) / 2 * 0.94, Y(dd) - 0.03 + 0.13 * (1 - a * a) * (1 - b * b) + 0.012 * Math.sin(a * 11 + kind) * Math.sin(b * 9), dd]; }, (s, q) => { const e = Math.min(1, 0.45 + 2.2 * Math.min(s, 1 - s, q, 1 - q)); return FLIP < 0 ? [e * 3.6, e * 3.4, e * 3.0] : [e * 2.4, e * 2.3, e * 2.1]; }, { sh, uv: [uv[3], uv[2], uv[1], uv[0]] });
     } else {
       sheet(T, 6, 1, (s, q) => [u - w / 2 + 0.01 + (w - 0.02) * s, Y(d + t / 2) + 0.012 - q * 0.075 + 0.02 * Math.sin(s * 23 + kind), d + t / 2 + 0.012 + 0.014 * q], pick([[0.75, 0.72, 0.6], [0.5, 0.14, 0.2], [0.3, 0.5, 0.36]]), { sh, uv: g('news') });
       const R = [0.041, 0.043, 0.04, 0.05, 0.036, 0.045, 0.072, 0.04][kind], n = Math.max(2, Math.floor((w - 0.03) / (R * 2.02))), m = Math.max(2, Math.floor((t - 0.02) / (R * 1.86))), seg = D < 2 ? 5 : y > 0.6 ? 10 : 8;
