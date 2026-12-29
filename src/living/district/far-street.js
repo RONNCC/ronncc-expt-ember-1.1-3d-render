@@ -59,7 +59,7 @@ export const NEAR_WALL_GLSL = `
         float e = dot(rooms, vec3(0.4)); rooms = mix(rooms, tone * min(e, 0.6) * 0.95 * dress, near_);
         c *= 1.0 - 0.38 * near_ * lamp; c *= mix(1.0, 0.72 + 0.56 * fh(vec2(id.x, seed + 4.0)), near_); c *= mix(vec3(1.0), mix(vec3(0.9, 1.06, 1.0), vec3(1.14, 0.98, 0.84), fh(id + seed + 21.0)), near_);
         c *= 1.0 - 0.45 * near_ * smoothstep(0.35, 0.8, fn(vec2(W.x * 3.1 + seed, W.y * 0.16))) * step(f.y, 0.9); }`;
-export const SHOP_GLSL = '(0.12 + 0.75 * fn(W.xy * vec2(2.6, 1.5) + seed) * (0.55 + 0.45 * smoothstep(0.1, 0.3, fract(W.y * 1.6))) * vec3(1.0, 0.86, 0.66))', SHUT_GLSL = '(1.0 - step(0.35, fh(id))) * C * (0.6 + 0.7 * smoothstep(0.2, 0.6, fract(W.y * 6.0)))'; // shelves in lamplight, not a sheet of light; ribs on a shutter
+export const SHOP_GLSL = 'farShop(W.xy, q.x, seed)', SHUT_GLSL = '(1.0 - step(0.35, fh(id))) * C * (0.6 + 0.7 * smoothstep(0.2, 0.6, fract(W.y * 6.0)))'; // shelves in lamplight, not a sheet of light; ribs on a shutter
 
 const SHEETS = [[0.062, 0.058, 0.044], [0.036, 0.05, 0.04], [0.034, 0.047, 0.05], [0.066, 0.034, 0.024], [0.05, 0.052, 0.048], [0.058, 0.044, 0.028], [0.026, 0.04, 0.05]];
 const CLOTHS = [[0.10, 0.032, 0.026], [0.045, 0.065, 0.085], [0.12, 0.115, 0.1], [0.05, 0.07, 0.045], [0.105, 0.075, 0.035], [0.025, 0.032, 0.045], [0.075, 0.055, 0.065]];
