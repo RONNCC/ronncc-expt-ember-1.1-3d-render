@@ -23,7 +23,8 @@ function frame(K, w, { canopy = [0x4a7466, 0xcfc3a4], sign, lit = false, depth =
   const roof = (u, v) => [(u - 0.5) * (w + 0.36), h + 0.03 + 0.42 * v - Math.sin(v * Math.PI) * (0.07 + sag) - Math.abs(Math.sin(u * Math.PI * 2)) * 0.03 * Math.sin(v * Math.PI), -0.62 + v * (depth + 0.72)];
   K.cloth(canopy[0], roof, n, 3, { stripe: canopy[1], glow: 0.03 });
   K.cloth(canopy[0], (u, v) => [(u - 0.5) * (w + 0.36), h + 0.03 - v * (0.2 + 0.05 * Math.sin(u * n * Math.PI) ** 2), -0.62 - 0.02 * v], n, 1, { stripe: canopy[1], glow: 0.03 }); // valance
-  if (back !== null) K.cloth(back, (u, v) => [(u - 0.5) * (w - 0.1) , 0.1 + v * (h + 0.25), depth - 0.12 + Math.sin(u * 17) * 0.03], 8, 3);
+  if (back !== null && WALKING) K.cloth(new K.THREE.Color(back).multiplyScalar(2.1).getHex(), (u, v) => { const f = 1 - v, q = Math.sin(u * w * 7 + 1.3 * Math.sin(u * w * 2.1)) * (0.025 + 0.075 * f) + 0.04 * Math.sin(u * w * 1.7 + 2) * f; return [(u - 0.5) * (w - 0.1) * (1 + 0.012 * Math.sin(v * 9)), 0.08 + 0.05 * Math.sin(u * w * 5) ** 2 + v * (h + 0.25 - 0.03 * Math.abs(Math.sin(u * w * 3.1))), depth - 0.12 + q]; }, Math.round(w * 12), 7); // hung from the pole, in folds to the ground
+  else if (back !== null) K.cloth(back, (u, v) => [(u - 0.5) * (w - 0.1) , 0.1 + v * (h + 0.25), depth - 0.12 + Math.sin(u * 17) * 0.03], 8, 3);
   if (table) {
     K.box(WOOD, 0, 0.78, table / 2, w - 0.16, 0.05, table);
     K.cloth(apron, (u, v) => [(u - 0.5) * (w - 0.16), 0.78 - v * 0.62, -0.01 + Math.sin(u * 40) * 0.018 * v], Math.round(w * 6), 2);
