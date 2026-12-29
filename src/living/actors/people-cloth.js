@@ -63,7 +63,8 @@ export function dressGeometry(pack, name, look) {
     const sd = P[3 * i] > 0 ? 'L' : 'R', y = P[3 * i + 1] / H;
     const cr = arm[i] * (1.1 * near(i, `farm${sd}`, 0.10 * H / 1.7) + 0.9 * near(i, `hand${sd}`, 0.10)) + near(i, `uarm${sd}`, 0.10) * 0.95
       + leg[i] * (0.9 * near(i, `shin${sd}`, 0.12) + 1.0 * near(i, `foot${sd}`, 0.13)) + 0.8 * near(i, `thigh${sd}`, 0.13) + 0.75 * (1 - arm[i]) * exp(-(((y - 0.59) / 0.05) ** 2));
-    out[4 * i] = 255 * clamp((ao[i] - 0.1) / 0.75, 0, 1); out[4 * i + 1] = 255 * min(1, uv[2 * i] * 15.94 > 1.5 && uv[2 * i] * 15.94 < 2.5 ? fringe?.get(i) ?? 0 : cr); out[4 * i + 2] = 255 * min(1, arm[i]); out[4 * i + 3] = 255 * min(1, leg[i]);
+    const open_ = ao[i] + (cloth(i) ? 0.75 : 0) * arm[i] * max(0, 0.66 - ao[i]); // a sleeve carries its shade of the arm at rest wherever the arm goes: a bent one came out blotched
+    out[4 * i] = 255 * clamp((open_ - 0.1) / 0.75, 0, 1); out[4 * i + 1] = 255 * min(1, uv[2 * i] * 15.94 > 1.5 && uv[2 * i] * 15.94 < 2.5 ? fringe?.get(i) ?? 0 : cr); out[4 * i + 2] = 255 * min(1, arm[i]); out[4 * i + 3] = 255 * min(1, leg[i]);
   }
   return new pack.BufferAttribute(out, 4, true);
 }
