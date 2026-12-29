@@ -2,6 +2,8 @@
 
 A rainy harbour city at night, built as a 3D world from the short film *Twelve Steps from the Sea*.
 
+Based on [Peter Gostev's LinkedIn post](https://www.linkedin.com/posts/peter-gostev_gpt-63-astra-made-this-video-with-c-yes-ugcPost-7537295044785963008-Mx7Q/).
+
 ## The goal
 
 **One persistent 3D world that can be walked through later, with people doing things in it.** Each shot of the film is a
