@@ -540,7 +540,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       block(0, -0.1, w / 2 + 0.05, 1.0, 2.4); block(-0.7, -1.4, 0.75, 0.35, 0.5); block(0.75, -1.3, 0.7, 0.3, 0.5);
       person(0.35, -0.12, 0, i === 2 ? 'serve' : 'cook', { look: { coat: [0xd8d4c4, 0x8a97a0, 0x3a4f5a][i], pants: 0x23262a, hat: i === 0 ? 0xd8d4c4 : undefined } });
     });
-    pool(x, -21.6, 4.6, 3.6, 0.42, 0xffb060); pool(x, -19.2, 3, 2, 0.3, 0xffa850, 0.03);
+    pool(x, -21.6, 4.6, 3.6, WALKING ? 0.17 : 0.42, 0xffb060); pool(x, -19.2, 3, 2, WALKING ? 0.14 : 0.3, 0xffa850, 0.03);
   }
   stall(4, 2, 'stallC'); stall(13, 1, 'stallB'); stall(22, 0, 'stallA');
   // folding table with stools; eaters: [angle, act, look]
