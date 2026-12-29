@@ -34,7 +34,7 @@ export function makeProps(K) {
     covered(x, z, w, d, c, nu = 56) {
       const h = 0.95, k = x * 5.3 + z * 2.9, se = (q) => Math.sign(q) * Math.abs(q) ** 0.3, rim = (a, g) => [x + (w / 2 + g) * se(Math.cos(a)), z + (d / 2 + g) * se(Math.sin(a))], fold = (a) => Math.sin(a * 13 + k + 2 * Math.sin(a * 3 + k));
       K.box(M.matte, 0x4a3826, x, 0.45, z, w - 0.04, 0.9, d - 0.04);
-      K.skin(M.cloth, c, nu, 11, (u, v) => { const a = u * PI * 2, t = Math.min(1, v / 0.56), s = Math.max(0, (v - 0.56) / 0.44), g = s * (0.05 + 0.035 * fold(a)) + 0.02, [X, Z] = rim(a, g), px = x + (X - x) * t, pz = z + (Z - z) * t; // over the top, then down
+      K.skin(M.cloth, c, nu, 11, (u, v) => { const a = u * PI * 2, t = Math.min(1, 0.015 + v / 0.57), s = Math.max(0, (v - 0.56) / 0.44), g = s * (0.05 + 0.035 * fold(a)) + 0.02, [X, Z] = rim(a, g), px = x + (X - x) * t, pz = z + (Z - z) * t; // over the top, then down
         return [px, s > 0 ? h - s * (0.52 + 0.05 * Math.sin(a * 5 + k)) : h + (1 - t ** 5) * (0.2 + 0.13 * Math.sin(px * 5.1 + k) * Math.sin(pz * 4.3 + k * 1.7) + 0.05 * Math.sin(px * 11 + pz * 7 + k)), pz]; },
       (u, v) => (v < 0.56 ? 0.9 + 0.14 * Math.sin(u * 40 + v * 9) * v : 0.82 + 0.24 * fold(u * PI * 2) - 0.25 * (v - 0.56)));
       let p = null; for (let i = 0; i <= 36; i++) { const a = i / 36 * PI * 2, [X, Z] = rim(a, 0.052 + 0.01 * fold(a)), q = [X, h - 0.27 + 0.02 * Math.sin(a * 2 + k), Z]; if (p) K.rod(M.matte, 0xa08a5c, p, q, 0.012); p = q; }
