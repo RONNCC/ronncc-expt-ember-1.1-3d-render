@@ -244,7 +244,7 @@ def farther(scene):
     return n
 
 
-def from_above(scene, fronts, k=0.4):
+def from_above(scene, fronts, k=0.32):
     """The streets seen from over the roofs: wet asphalt throws the lamps' light away from there and the roads lay grey. Soft discs
     of light on the ground, one under each lamp and shop, that only show from farther than a street's width (roofs-walk.js does the same)."""
     bpy.context.view_layer.update()  # the lamps were hung a moment ago
@@ -296,6 +296,37 @@ def from_above(scene, fronts, k=0.4):
     bpy.data.collections["Lamps"].objects.link(ob)
     ob.visible_diffuse = ob.visible_glossy = ob.visible_shadow = ob.visible_transmission = False
     return len(spots)
+
+
+def seen_far(scene):
+    """From over the roofs the town was one grey-brown with white panes in it. The dark of the sky deepens above the shops, and rooms
+    far off are drawn as lamplight: dim ones brighter, the brightest no longer white, most of them warm and one in four cool."""
+    for g in bpy.data.node_groups:
+        if g.name.startswith("Ember3dHemi"):
+            for x in g.nodes:
+                if x.type == "MIX" and x.data_type == "VECTOR":  # look_lights.sky_light: [5] is the light above the shops
+                    x.inputs[5].default_value = [v * 0.6 for v in x.inputs[5].default_value]
+    n = 0
+    for m in bpy.data.materials:
+        if not (m.use_nodes and m.name.startswith("fk.room")):
+            continue
+        k = buildings.N(m)
+        far = k.ramp(k.new("ShaderNodeCameraData").outputs["View Distance"], 25.0, 70.0)
+        cell = k.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+        snap = k.new("ShaderNodeVectorMath", operation="SNAP")
+        k.put(snap.inputs[0], k.P)
+        snap.inputs[1].default_value = (2.9, 2.9, 3.1)
+        k.put(cell.inputs["Vector"], snap.outputs[0])
+        cool = k.ramp(cell.outputs["Value"], 0.74, 0.76)
+        for e in [x for x in m.node_tree.nodes if x.type == "EMISSION" and x.inputs["Color"].is_linked]:
+            c, bw = e.inputs["Color"].links[0].from_socket, k.new("ShaderNodeRGBToBW")
+            k.put(bw.inputs[0], c)
+            bright = k.ramp(bw.outputs[0], 0.06, 0.5)
+            lamp = k.mix(k.m("ADD", 0.5, k.m("MULTIPLY", bright, 0.4)), c, k.mix(cool, (1.0, 0.5, 0.17), (0.42, 0.82, 1.0)), "MULTIPLY")
+            lamp = k.gain(lamp, k.m("SUBTRACT", 2.3, k.m("MULTIPLY", bright, 1.98)))
+            k.put(e.inputs["Color"], k.mix(far, c, lamp))
+            n += 1
+    return n
 
 
 def lamps(scene, most=110):
@@ -399,8 +430,9 @@ def lamps(scene, most=110):
     n["cars"] = L.vehicles(scene, Everywhere, {**rig, "cars": 40})
     for ob in scene.objects:  # headlamps burnt white patches into the wet road for an eye at any height
         if ob.type == "LIGHT" and ob.name.startswith("light.head"):
-            ob.data.energy *= 0.1
+            ob.data.energy *= 0.03
             ob.data.shadow_soft_size = 0.15
+    n["rooms"] = seen_far(scene)
     return {"made": n, "of": len(todo)}
 
 
@@ -453,6 +485,26 @@ def film_cameras(scene, cams):
     scene.camera = bpy.data.objects["Film: " + cams[0]["name"]]
     scene.view_settings.exposure = base
     return ob
+
+
+def place_cameras(scene):
+    """One still camera at each place the page's bar goes to: pick one in the Outliner and press Ctrl + numpad 0."""
+    col = bpy.data.collections.new("Place cameras")
+    scene.collection.children.link(col)
+    page = open(os.path.join(REPO, "src/living/camera/walk-mode.js")).read()
+    better = {"crossing": ((28, 4.6, 32), (13, 1.2, 31.5))}  # as fly-page.js VIEWS
+    n = 0
+    for key, name, pos, look in re.findall(r"id: '(\w+)', name: '([^']+)', pos: \[([^\]]+)\][^}]*look: \[([^\]]+)\]", page):
+        (x, z), at = (float(v) for v in pos.split(",")), tuple(float(v) for v in look.split(","))
+        eye, at = better.get(key, ((x, 1.8, z), at))
+        data = bpy.data.cameras.new(name[0].upper() + name[1:])
+        data.clip_start, data.clip_end, data.lens, data.display_size = 0.05, 6000, 24, 0.6
+        ob = bpy.data.objects.new(data.name, data)
+        ob.location = (eye[0], -eye[2], eye[1])
+        ob.rotation_euler = (Vector((at[0], -at[2], at[1])) - ob.location).to_track_quat("-Z", "Y").to_euler()
+        col.objects.link(ob)
+        n += 1
+    return n
 
 
 def tidy(scene):
@@ -796,6 +848,7 @@ def main():
     follow_view()
     with open(CAMS) as f:
         eye = film_cameras(scene, json.load(f))
+    rep["places"] = place_cameras(scene)
     rep["collections"] = tidy(scene)
     back = scene.camera, scene.frame_current
     scene.camera = bpy.data.objects["Film: tram"]
@@ -822,6 +875,7 @@ def main():
               "Look around: middle mouse drag turns, wheel zooms, Shift + middle drag slides, numpad . centres on the selection.\n"
               "Fly: View > Navigation > Walk Navigation, then W A S D, Q and E.\n"
               "Film cameras: play the timeline and press numpad 0. The markers switch between the four cameras.\n"
+              "Place cameras: eight spots to start from, such as The plaza or The alley. Click one in the Outliner, then View > Cameras > Set Active Object as Camera.\n"
               "Z chooses how it is drawn. Solid is quickest.\n")
     rep["animated"] = len(bpy.data.actions)
     if "ember3d_config" in scene:
