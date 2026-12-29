@@ -112,7 +112,7 @@ const STALLS = {
       K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.078, 0.098, 0.078, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); K.ball(0xe07a2c, x + 0.02, y - 0.05, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
     }
     for (const x of [-w / 2 - 0.25, w / 2 + 0.22]) { if (WALKING) K.apart(() => bucket(K, x, 0.3)); else { K.cyl(0x4a7a86, x, 0.2, 0.3, 0.2, 0.16, 0.36, { m: 'gloss' }); K.cyl(0x16292c, x, 0.37, 0.3, 0.18, 0.18, 0.01, { m: 'gloss' }); } K.collide(x, 0.2, 0.3, 0.18, 0.2, 0.18); }
-    seller(K, w / 2 - 0.7, 1.45, 'stand', 0x3c5560);
+    if (WALKING) { K.apart(() => { K.who('stand', w / 2 + 0.34, 0.95, Math.PI - 0.5, look(0x3c5560, 0x2a3238)); K.light(w / 2 + 0.1, 1.95, 0.3, { color: 0xffc890, i: 0.8, r: 3 }); }); } else seller(K, w / 2 - 0.7, 1.45, 'stand', 0x3c5560);
   },
   radios(K, w) {
     frame(K, w, { canopy: [0x7d6a4e, 0xcfc3a4], sign: ['興記電器', '#ffe2a0', '#23323a'], lit: true, back: 0x2f2a26, apron: 0x2f4048 });
