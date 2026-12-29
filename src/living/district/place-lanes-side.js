@@ -74,11 +74,15 @@ export function buildSide(K, P) {
   east(9.4, () => {
     booth(4.0, 1.15, 0x4a3a30, 0xffe0b8, WALKING ? 0.7 : 1.15);
     if (!WALKING) K.pic('cloth', PICS.cloth, 400, 220, 0, 1.55, 0.1, 3.8, 2.2, 0, { lit: false, flat: 0x6a4a4a });
-    else { // on foot the bolts stand on real shelves, some pulled forward, some leaning, a gap where one was sold
+    else { // on foot the bolts lie on real shelves
       K.box(M.matte, 0x24180f, 0, 1.5, 0.05, 3.9, 2.4, 0.04); for (const e of [-1, 0, 1]) K.box(M.matte, 0x4a3220, e * 1.93, 1.5, 0.2, 0.05, 2.4, 0.32);
       const dye = [0x7e2f3a, 0x2f4f6a, 0x3c6a58, 0xb8985a, 0x7a5a80, 0xb8ae98, 0x4a4a58, 0x98603a], h = (n) => { const q = Math.sin(n * 127.1) * 43758.5453; return q - Math.floor(q); };
       for (let j = 0; j < 5; j++) { const y = 0.36 + j * 0.56; K.box(M.matte, 0x5a3e28, 0, y - 0.02, 0.2, 3.88, 0.035, 0.34); if (j > 3) break;
-        for (let x = -1.86, i = 0; x < 1.8; i++) { const n = j * 97 + i * 7 + 3, w = 0.075 + 0.05 * h(n), t = 0.4 + 0.08 * h(n + 1); if (h(n + 2) > 0.07) K.box(M.cloth, C(dye[Math.floor(h(n + 3) * 8)]).multiplyScalar(0.36 + 0.22 * h(n + 4)), x + w / 2, y + t / 2, 0.2 + 0.05 * h(n + 5), w - 0.006, t, 0.2, 0, h(n + 6) > 0.86 ? 0.07 : 0); x += w + 0.004; } }
+        for (let q = 0; q < 4; q++) { const x = -1.42 + q * 0.945 + (q > 1 ? 0.03 : 0), N = 3 + Math.floor(3 * h(j * 31 + q * 7)); let Y = y; for (let i = 0; i < N; i++) { // folded flat and piled, the fold to the front; here and there an end hangs down over the shelf
+          const n = j * 97 + q * 23 + i * 7 + 3, t = 0.066 + 0.03 * h(n), w = 0.74 + 0.12 * h(n + 1), c = C(dye[Math.floor(h(n + 3) * 8)]).multiplyScalar(0.36 + 0.22 * h(n + 4)), X = x + 0.05 * (h(n + 2) - 0.5), z = 0.31 + 0.04 * h(n + 5);
+          K.box(M.cloth, c, X, Y + t / 2, z - 0.13, w, t, 0.26); K.cyl(M.cloth, c, X, Y + t / 2, z, t / 2, w, 0, PI / 2); K.box(M.matte, 0xb8a888, X + w * 0.5 - 0.09, Y + t / 2, z + t / 2, 0.05, t * 0.55, 0.004);
+          if (h(n + 6) > 0.8) { const a = 0.2 + 0.2 * h(n + 7), u = X - w * 0.18, L = 0.12 + Math.min(0.2, i * 0.08); K.skin(M.cloth, c, 9, 5, (m, v) => [u + (m - 0.5) * a * (1 - 0.12 * v), Y + t * 0.5 - v * L, z + t / 2 + 0.006 + 0.012 * Math.sin(m * 14 + n) * v + 0.02 * v], (m, v) => 0.85 + 0.2 * Math.sin(m * 14 + n)); }
+          Y += t + 0.003; } } }
     }
     for (const [u, c] of [[-1.5, 0x3a4a5a], [-0.95, 0x7a2f3a]]) { K.cyl(M.matte, 0x5a4630, u, 0.42, 0.72, 0.02, 0.84); K.cyl(M.matte, 0x3a2a1c, u, 0.02, 0.72, 0.17, 0.04); K.ball(M.cloth, c, u, 1.38, 0.72, 0.21, 0.24, 0.14); K.ball(M.cloth, c, u, 1.08, 0.72, 0.15, 0.22, 0.12); K.cyl(M.cloth, c, u, 0.8, 0.72, 0.24, 0.55, 0, 0, 'cone'); K.cyl(M.matte, 0xb89c70, u, 1.66, 0.72, 0.045, 0.12); K.ball(M.matte, 0x5a4630, u, 1.74, 0.72, 0.03); }
     P.table(0.55, 0.85, 1.0, 0.5, 0.74, 0x5a3c24); K.box(M.metal, 0x14181a, 0.55, 0.78, 0.85, 0.42, 0.05, 0.17); K.box(M.metal, 0x14181a, 0.42, 1.0, 0.85, 0.38, 0.07, 0.07); K.box(M.metal, 0x14181a, 0.7, 0.9, 0.85, 0.08, 0.26, 0.08); K.ring(M.metal, 0xa8904c, 0.77, 0.94, 0.85, 0.08, PI / 2); K.box(M.metal, 0x14181a, 0.25, 0.9, 0.85, 0.025, 0.2, 0.025); K.ring(M.metal, 0x1c2022, 0.55, 0.34, 0.85, 0.17); K.quad(M.cloth, 0x3a5a6a, [0.05, 0.42, 1.12], [0.5, 0.4, 1.12], [0.55, 0.77, 0.95], [0.08, 0.77, 0.9]);
