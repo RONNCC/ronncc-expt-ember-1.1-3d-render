@@ -43,6 +43,7 @@ BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane 
 SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
 HALO = (0.01, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
+NEON = (0.6, 0.045, 160)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them
 GREY = 0.4  # how far a smear fades towards grey: the film scatters all colours alike, and a sign is whiter than its own colour
 SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
@@ -734,7 +735,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     film = film_at(pane["bands"], lean, P[:, 0], P[:, 1]) * wet
     e = np.array(cam.matrix_world.translation)
     S = lights.at(dg, e)
-    col, air, glow = np.zeros((len(P), 3)), np.tile(sky, (len(P), 1)), 0.0
+    col, air, glow, neon = np.zeros((len(P), 3)), np.tile(sky, (len(P), 1)), 0.0, 0.0
     used = none
     if len(S):
         Mi = np.array(M.inverted())
@@ -746,6 +747,13 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         s = np.stack([eye[0] + (q[:, 0] - eye[0]) * f, eye[1] + (q[:, 2] - eye[1]) * f], 1)
         out = np.maximum(0, np.maximum(np.abs(s[:, 0]) - w / 2, np.abs(s[:, 1]) - h / 2)) / dist  # far outside the pane: weak
         weight = S[:, 3:6].sum(1) / (1 + (out / SPREAD) ** 2) ** 1.5
+        hue = np.sort(S[:, 3:6], 1)
+        pure = weight * (1 - hue[:, 1] / np.maximum(hue[:, 2], 1e-9)) ** 4
+        pure = np.argsort(-pure)[:NEON[2]]
+        a = np.stack([np.clip(s[pure, 0], -w / 2, w / 2), np.full(len(pure), math.copysign(0.12, eye[2])), np.clip(s[pure, 1], -h / 2, h / 2)], 1) @ np.array(M)[:3, :3].T + np.array(M)[:3, 3]
+        pure = pure[lights.clear(dg, a, S[pure, :3])]
+        off = np.hypot(P[:, None, 0] - s[None, pure, 0], P[:, None, 1] - s[None, pure, 1]) / dist
+        neon = NEON[0] * HEADROOM / (2 * math.pi * NEON[1] ** 2) * np.exp(-off / NEON[1]) @ (S[pure, 3:6] * (hue[pure, 2:] - hue[pure, 1:2]) / hue[pure, 2:])
         top = np.argsort(-weight)[:SOURCES]
         S, s = S[top], s[top]
         # one look per half cubic metre of sign: a ray through the whole street costs milliseconds
@@ -772,7 +780,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     i = np.arange(nx * ny).reshape(ny, nx)
     quads = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     fill(ob, np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1), quads, P,
-         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": veil_at(h, P[:, 0], P[:, 1])[:, None] * wet * (VEIL * air + glow)},
+         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": veil_at(h, P[:, 0], P[:, 1])[:, None] * wet * (VEIL * air + glow + neon)},
          np.stack([P[:, 0] / w + 0.5, psi_at(lean, P[:, 0], P[:, 1]) / pane["period"]], 1))
     return used
 
