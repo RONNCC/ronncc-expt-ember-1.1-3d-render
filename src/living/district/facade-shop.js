@@ -2,6 +2,7 @@
 // roast meats, counters, and the things people leave at a street door. Parts take wall coordinates (u, y, d) like the kit.
 // Light is baked per corner: `sh` is the light of the room, under() adds the shadow of shelves, gaps and contact on top of it.
 import { GOODS, uvIn } from './facade-goods.js';
+import { WALKING } from './walking.js';
 
 const FLIP = globalThis.__walkPage || globalThis.__wholeWorld ? -1 : 1; // the heap faced down into its box: nobody saw it from the film's cameras
 export function shopParts({ W, M, jit, pick, between, r, detail, signs = null }) {
@@ -81,7 +82,12 @@ export function shopParts({ W, M, jit, pick, between, r, detail, signs = null })
   }
   function charsiu(x, y, d, sh) { hook(x, y, d, 0.07, sh); const n = 1 + Math.floor(r() * 3), uv = g('meat', 1); for (let k = 0; k < n; k++) { const u = x + (k - (n - 1) / 2) * 0.05, l = between(0.26, 0.4), ph = r() * 6; loft(T, [0, 0.12, 0.35, 0.6, 0.85, 1].map((t) => [u + Math.sin(t * 5 + ph) * 0.008, y - 0.08 - l * (1 - t), d + Math.sin(t * 4 + ph) * 0.01, (t === 0 || t === 1 ? 0.01 : 0.022) * between(0.85, 1.2), t === 0 || t === 1 ? 0.007 : 0.014]), 8, tone(0.2).map((v) => v * 2.1), sh, uv); } }
   function porkbelly(x, y, d, sh) { for (const s of [-0.09, 0.09]) hook(x + s, y, d, 0.08, sh); const l = between(0.42, 0.55); box(T, x, y - 0.1 - l / 2, d, 0.28, l, 0.06, tone(0.12).map((v) => v * 1.3), { sh, uv: g('meat', 2), ch: 0.016, back: true, ry: (r() - 0.5) * 0.3 }); }
-  function bag(u, y, d, sh, col) { tube(T, [[u, y + 0.34, d], [u, y + 0.2, d]], 0.006, 4, col, sh); loft(T, [[u, y, d, 0.05, 0.03], [u, y + 0.03, d, 0.1, 0.06], [u, y + 0.11, d, 0.1, 0.055], [u, y + 0.18, d, 0.05, 0.03], [u, y + 0.22, d, 0.016, 0.014]], 9, col, sh); }
+  function bag(u, y, d, sh, col) { if (WALKING) { // on foot: a bunch of thin striped carrier bags on a hook, gathered at the handles, the lower edge blown about a little
+      const f = (k) => { const v = Math.sin(u * 91.7 + y * 37.3 + k * 17.1) * 43758.5453; return v - Math.floor(v); }, pale = [0.42, 0.39, 0.32], dull = col.map((v) => v * 0.62), top = y + 0.34, wide = f(1) < 0.5 ? 10 : 6;
+      tube(T, [[u, top + 0.07, d], [u, top, d], [u, top - 0.02, d + 0.02]], 0.005, 5, [0.05, 0.05, 0.05]);
+      for (let i = 0; i < 4; i++) { const turn = (f(i + 2) - 0.5) * 0.5, x0 = (f(i + 6) - 0.5) * 0.05, l = 0.3 + 0.06 * f(i + 9), z0 = i * 0.013 - 0.02; sheet(T, 20, 7, (s, t) => { const b = s - 0.5, W1 = 0.035 + 0.19 * Math.min(1, t * 2.1) ** 0.8, z = z0 + (0.006 + 0.02 * (1 - t) + 0.008 * t) * Math.sin(s * 19 + i * 2.1 + 2 * t); return [u + x0 * t + b * W1 * Math.cos(turn), top - t * l - 0.03 * Math.abs(b) * t, d + z + b * W1 * Math.sin(turn)]; }, (s, t) => { const k = (0.62 + 0.38 * Math.sin(s * 19 + i * 2.1 + 2 * t + 1.2)) * (0.75 + 0.25 * t); return (Math.floor(s * wide) % 2 ? dull : pale).map((v) => v * k); }, { sh }); }
+      return; }
+    tube(T, [[u, y + 0.34, d], [u, y + 0.2, d]], 0.006, 4, col, sh); loft(T, [[u, y, d, 0.05, 0.03], [u, y + 0.03, d, 0.1, 0.06], [u, y + 0.11, d, 0.1, 0.055], [u, y + 0.18, d, 0.05, 0.03], [u, y + 0.22, d, 0.016, 0.014]], 9, col, sh); }
   function basket(u, y, d, R, sh) { const c = tone(0.15); lathe(T, u, y, d, [[R * 0.6, 0], [R * 0.95, R * 0.7], [R * 1.03, R * 0.72], [R * 0.98, R * 0.76], [R * 0.85, R * 0.68], [0.001, R * 0.3]], 12, [c[0] * 0.8, c[1] * 0.62, c[2] * 0.36], sh, { uv: g('wood') }); }
   function sack(u, y, d, sh, kind = Math.floor(r() * 2)) { const q = between(0.9, 1.1); loft(T, [[u, y, d, 0.2, 0.13], [u, y + 0.05, d, 0.23 * q, 0.16], [u, y + 0.3, d, 0.23 * q, 0.16], [u, y + 0.44, d, 0.19, 0.12], [u, y + 0.5, d, 0.2, 0.06], [u, y + 0.56, d - 0.01, 0.17, 0.02]], 12, tone(0.1), sh, g('sack', kind)); }
   const tiledFront = (u0, u1, y0, y1, d, sh) => { const n = Math.max(1, Math.round((u1 - u0) / 0.8)); for (let i = 0; i < n; i++) { const a = u0 + ((u1 - u0) * i) / n, b = u0 + ((u1 - u0) * (i + 1)) / n; quad(T, [a, y0, d], [b, y0, d], [b, y1, d], [a, y1, d], [0.74, 0.72, 0.63], { uv: g('wallTile'), sh: (u, y, e, p, m, q) => { const l = sh(u, y, e, p, m, q), k = 0.45 + 0.6 * ((y - y0) / (y1 - y0)); return [l[0] * k, l[1] * k, l[2] * k]; }, div: [1, 3] }); } };

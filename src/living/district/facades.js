@@ -647,7 +647,10 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   }
 
   // ---------- shops ----------
-  const pend = (u, y, d, col, top) => { tube(M.room, [[u, top, d], [u, y + 0.12, d]], 0.008, 3, [0.01, 0.01, 0.01]); lathe(M.lamp, u, y - 0.03, d, [[0.001, -0.052], [0.026, -0.044], [0.042, -0.018], [0.036, 0.015], [0.02, 0.05]], 9, [1, 0.8, 0.5]); lathe(M.room, u, y, d, [[0.195, -0.012], [0.2, 0.0], [0.17, 0.05], [0.11, 0.095], [0.05, 0.125], [0.03, 0.15], [0.02, 0.19]], 16, col); }; // lamp under an enamel shade
+  const pend = (u, y, d, col, top) => { tube(M.room, [[u, top, d], [u, y + 0.12, d]], 0.008, 3, [0.01, 0.01, 0.01]); lathe(M.lamp, u, y - 0.03, d, [[0.001, -0.052], [0.026, -0.044], [0.042, -0.018], [0.036, 0.015], [0.02, 0.05]], 9, [1, 0.8, 0.5]); if (signs) { // seen from close by the enamel is round: it catches the street on one side, is dark on the other, white and bright inside, with a chipped pale rim
+      const P = [[0.195, -0.012], [0.2, 0.0], [0.188, 0.022], [0.17, 0.05], [0.14, 0.075], [0.11, 0.095], [0.05, 0.125], [0.03, 0.15], [0.02, 0.19]], on = (a, Y, e) => { const x = a - u, z = e - d, r = Math.hypot(x, z) || 1, q = (x * -0.55 + z * 0.83) / r, v = (Y - y) / 0.13, k = 0.34 + 0.42 * Math.max(0, q) + 0.5 * Math.max(0, q) ** 6 * Math.max(0, 1 - Math.abs(v - 0.45) * 2.4) + 0.12 * v; return [k, k * 0.98, k * 0.94]; };
+      lathe(M.room, u, y, d, P, 24, col, on); lathe(M.lamp, u, y - 0.004, d, P.slice(0, 7).map(([r, h]) => [r * 0.965, h - 0.003, [1, 1, 1].map((v, i) => v * [0.95, 0.78, 0.5][i] * (0.3 + 0.55 * Math.max(0, 1 - r / 0.2)))]), 24, [0.9, 0.7, 0.45]); lathe(M.room, u, y, d, [[0.194, -0.016], [0.203, -0.012], [0.202, -0.004]], 24, [0.3, 0.27, 0.2], on); return; }
+    lathe(M.room, u, y, d, [[0.195, -0.012], [0.2, 0.0], [0.17, 0.05], [0.11, 0.095], [0.05, 0.125], [0.03, 0.15], [0.02, 0.19]], 16, col); }; // lamp under an enamel shade
   function shutter(u, w, y0, y1, d, tags, slat = D > 1 ? 0.085 : 0.25) { // steel roller shutter: curved slats, side rails, bottom bar
     if (WALKING && slat > 0.2) { W.ghost(() => shutter(u, w, y0, y1, d, tags, 0.199)); aside(u, 8, () => shutter(u, w, y0, y1, d, tags, 0.085)); return; } // on foot always the narrow slats
     const col = jit(pick(['#7f8c88', '#6e7c84', '#8f8a78', '#5f7a6a']), 0.18), n = Math.round((y1 - y0) / (slat === 0.199 ? 0.25 : slat));
