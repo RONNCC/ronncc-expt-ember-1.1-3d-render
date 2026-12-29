@@ -295,6 +295,12 @@ export function spray(seed, { x, half, h, lean, drops, trickles }) {
   return out.map((v) => v.map(r4));
 }
 // The film's tram window, measured in its frame 592: slim drops in a row where the pane is lit from the cinema board, two broken trickles high up, one broad band.
+// And a mist of tiny specks between them, uneven and very faint: they take the colour of what is behind them and none runs.
+export function specks(seed, { x, half, h, count }) {
+  const r = rng(seed), out = [];
+  for (let i = 0, n = 500000; i < count; i++) { while ((++n * 0.6180339887) % 1 > 0.22) ; out.push([x + (2 * r() - 1) * half, (r() - 0.5) * (h - 0.02), 0.0007 + 0.0007 * r() ** 2, 0, n]); }
+  return out;
+}
 export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
   drops: [[-0.12, -0.053, 0.0027, 0.032, 5], [-0.151, -0.052, 0.0022, 0.018, 13], [-0.183, -0.071, 0.0025, 0.04, 18], [-0.132, -0.036, 0.0013, 0.004, 26], [-0.292, -0.05, 0.0017, 0.006, 34],
     [-0.297, -0.056, 0.0012, 0, 47], [-0.262, -0.076, 0.0014, 0.005, 60], [-0.336, -0.083, 0.0013, 0.007, 68], [-0.391, -0.085, 0.0015, 0.004, 81], [-0.399, -0.087, 0.0012, 0, 89],
@@ -309,7 +315,9 @@ export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
     [-0.433, -0.081, 0.002, 0, 275], [-0.321, -0.043, 0.0022, 0.004, 282], [-0.368, -0.014, 0.0026, 0, 289], [-0.354, 0.025, 0.0021, 0.012, 296], [-0.32, 0.049, 0.0024, 0.012, 303],
     [-0.34, 0.051, 0.0025, 0.012, 310], [-0.889, 0.33, 0.0022, 0.004, 317],
     ...spray(77, { x: -0.35, half: 0.85, h: 0.92, lean: 0.14, drops: 700, trickles: 6 }).filter(([x]) => x > -0.95),
-    ...spray(78, { x: -0.79, half: 0.155, h: 0.92, lean: 0.14, drops: 150, trickles: 1 })],
+    ...spray(78, { x: -0.79, half: 0.155, h: 0.92, lean: 0.14, drops: 150, trickles: 1 }),
+    ...specks(79, { x: -0.35, half: 0.85, h: 0.92, count: 1100 }).filter(([x]) => x > -0.95),
+    ...specks(80, { x: -0.79, half: 0.155, h: 0.92, count: 200 })],
   bands: [[-0.19, 0.099, 0.34, 0.015, 0.7], [-0.11, 0.087, 0.3, 0.01, 0.5], [-0.27, 0.112, 0.2, 0.007, 0.35], [-0.86, 0.13, 0.12, 0.008, 0.35], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
 export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 400, dress = null }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';

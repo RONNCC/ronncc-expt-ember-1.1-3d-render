@@ -25,7 +25,7 @@ function lettering(text, fg, bg, { vertical = false, tube = false, pad = 0.08, l
       c.font = latin ? `700 200px ${LATIN}` : `${tube ? 700 : 500} 200px ${CJK}`;
       const m = c.measureText(s), iw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight || 1, ih = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent || 1;
       c.save(); c.translate(x, y); c.scale(cw / iw, ch / ih); c.translate((m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-      if (tube) { c.globalAlpha = 0.25; c.fillText(s, 0, 0); c.globalAlpha = 1; c.lineWidth = 7; c.strokeText(s, 0, 0); } else c.fillText(s, 0, 0);
+      if (tube) { c.globalAlpha = 0.25; c.fillText(s, 0, 0); c.globalAlpha = 1; c.lineWidth = line; c.strokeText(s, 0, 0); } else c.fillText(s, 0, 0);
       if (thin) { c.strokeStyle = bg; c.lineWidth = thin; c.strokeText(s, 0, 0); c.strokeStyle = fg; } // the light behind eats into painted strokes
       c.restore();
     };
@@ -176,7 +176,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('明星', -16.97, -16.33, 1.9, 2.14, 52.74, '#ffd8a8', '#c01408', { k: 2.2 }); sign('票房', -16.31, -16.01, 1.41, 1.57, 53.2, '#fff4dc', '#14181a', { k: 1.6 });
   // red neon blade: bent tube round every stroke. For the film its board is dark: the red of the picture is the mist on the tram's wet glass (NEON in rain_glass.py)
   if (WALKING) sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff5a22', '#b81406', { vertical: true, tube: true, rail: true, k: 1.6, halo: 0xff2010, ho: 0.4, wall: B, pad: 0.13 });
-  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff7a2c', '#3c0402', { vertical: true, tube: true, rail: true, k: 1.12, wall: B, pad: 0.13 });
+  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff7a2c', '#2e0201', { vertical: true, tube: true, rail: true, line: 5, k: 1.12, wall: B, pad: 0.13 });
   sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06 });
   // hardware shop
   sign('日昌五金', -12.98, -12.44, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09 }); sign('WO KEE', -12.98, -12.44, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#1a7048', { k: 0.8, latin: true, pad: 0.08 });
