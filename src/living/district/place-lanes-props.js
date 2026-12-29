@@ -24,6 +24,15 @@ export function makeProps(K) {
       P.crate(x, y, z, w, 0.26, d, ry);
       for (let i = 0; i < n; i++) { const u = (rnd() - 0.5) * (w - 0.14), v = (rnd() - 0.5) * (d - 0.14); K.ball(M.matte, C(c).multiplyScalar(0.8 + rnd() * 0.4), x + u * Math.cos(ry) + v * Math.sin(ry), y + 0.27 + rnd() * 0.05, z - u * Math.sin(ry) + v * Math.cos(ry), r); }
     },
+    // a stall shut for the night: a box of boards, the goods left on it under a tarpaulin that hangs in folds, a rope about it. Draws no chances
+    covered(x, z, w, d, c, nu = 56) {
+      const h = 0.95, k = x * 5.3 + z * 2.9, se = (q) => Math.sign(q) * Math.abs(q) ** 0.3, rim = (a, g) => [x + (w / 2 + g) * se(Math.cos(a)), z + (d / 2 + g) * se(Math.sin(a))], fold = (a) => Math.sin(a * 13 + k + 2 * Math.sin(a * 3 + k));
+      K.box(M.matte, 0x4a3826, x, 0.45, z, w - 0.04, 0.9, d - 0.04);
+      K.skin(M.cloth, c, nu, 11, (u, v) => { const a = u * PI * 2, t = Math.min(1, v / 0.56), s = Math.max(0, (v - 0.56) / 0.44), g = s * (0.05 + 0.035 * fold(a)) + 0.02, [X, Z] = rim(a, g), px = x + (X - x) * t, pz = z + (Z - z) * t; // over the top, then down
+        return [px, s > 0 ? h - s * (0.52 + 0.05 * Math.sin(a * 5 + k)) : h + (1 - t ** 5) * (0.2 + 0.13 * Math.sin(px * 5.1 + k) * Math.sin(pz * 4.3 + k * 1.7) + 0.05 * Math.sin(px * 11 + pz * 7 + k)), pz]; },
+      (u, v) => (v < 0.56 ? 0.9 + 0.14 * Math.sin(u * 40 + v * 9) * v : 0.82 + 0.24 * fold(u * PI * 2) - 0.25 * (v - 0.56)));
+      let p = null; for (let i = 0; i <= 36; i++) { const a = i / 36 * PI * 2, [X, Z] = rim(a, 0.052 + 0.01 * fold(a)), q = [X, h - 0.27 + 0.02 * Math.sin(a * 2 + k), Z]; if (p) K.rod(M.matte, 0xa08a5c, p, q, 0.012); p = q; }
+    },
     sack(x, y, z, c = 0xa89a78, r = 0.24) { K.ball(M.matte, c, x, y + r * 0.85, z, r, r * 0.95, r * 0.8, rnd() * 3); K.cyl(M.matte, c, x, y + r * 1.75, z, 0.07, 0.12, rnd() * 0.3, 0, 'taper'); },
     basket(x, y, z, r = 0.24, h = 0.28, c = 0xa08856) { K.cyl(M.matte, c, x, y + h / 2, z, r, h, 0, 0, 'taper'); K.cyl(M.matte, 0x2c2214, x, y + h - 0.005, z, r * 0.9, 0.02); if (WALKING) for (let i = 0; i < 13; i++) { const q = i * 2.4, R = r * 0.74 * Math.sqrt(i / 13), t = Math.abs(Math.sin(x * 53 + z * 29 + i * 5)); K.ball(M.matte, C(0x6f8a3e).multiplyScalar(0.65 + 0.6 * t), x + Math.cos(q) * R, y + h + 0.015 + (r - R) * 0.16, z + Math.sin(q) * R, r * 0.24); } K.ring(M.matte, 0xb89c66, x, y + h, z, r, 0, PI / 2); },
     bucket(x, y, z, c = 0x5c7a80) { K.cyl(M.metal, c, x, y + 0.14, z, 0.15, 0.28, 0, 0, 'taper'); K.cyl(M.metal, 0x0e1618, x, y + 0.272, z, 0.13, 0.01); },

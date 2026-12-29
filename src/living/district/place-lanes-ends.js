@@ -143,7 +143,7 @@ export function buildEnds(K, P) {
     // south pavement: the market gate, shut; stalls under tarpaulins behind the lattice and a watchman
     K.frame(77.0, 40, -PI / 2, () => {
       P.lattice(0, 0, 2.9, 2.75, 0x44504a); K.solid(0, 0, 1.6, 0.12, 2.7); K.sign('MARKET CLOSED', { x: 0, y: 1.7, z: 0.06, w: 1.3, h: 0.4, fg: '#7e1d18', bg: '#e0d4b4', d: 0.02 }); K.sign('南華香油', { x: 0, y: 2.95, z: 0.12, w: 2.4, h: 0.4, kind: 'box', fg: '#24443c', bg: '#e8d8a8', light: 0.4 });
-      for (const [x, z, c] of [[-0.85, -1.4, 0x3c5a58], [0.9, -1.9, 0x5a4a3c], [-0.7, -3.0, 0x4a5a44]]) { K.box(M.matte, 0x4a3826, x, 0.45, z, 1.0, 0.9, 0.9); K.ball(M.cloth, c, x, 0.95, z, 0.62, 0.28, 0.55); K.box(M.cloth, c, x, 0.72, z, 1.08, 0.4, 0.98); }
+      for (const [x, z, c] of [[-0.85, -1.4, 0x3c5a58], [0.9, -1.9, 0x5a4a3c], [-0.7, -3.0, 0x4a5a44]]) { if (WALKING) { P.covered(x, z, 1.0, 0.9, c); continue; } K.box(M.matte, 0x4a3826, x, 0.45, z, 1.0, 0.9, 0.9); K.ball(M.cloth, c, x, 0.95, z, 0.62, 0.28, 0.55); K.box(M.cloth, c, x, 0.72, z, 1.08, 0.4, 0.98); }
       K.sheet(M.plaster, 0x8a8a78, 0, 1.6, -4.4, 3.0, 3.2); P.shutter(0, -4.35, 1.8, 2.3); K.bulb(0.2, 2.55, -2.2, { i: 1.5, range: 5 }); K.pool(0, 0.02, -1.8, 3, 4, 0xffb868, 0.3);
       P.stool(-1.1, 0.55, 0.42); K.person(-1.1, 0.55, 0.4, 'sit', { coat: 0x3c4a54, pants: 0x24262a, hair: 0x8a8886, h: 0.96 }, { seat: 0.44 }); P.stormLamp(-0.72, 0, 0.5, 0xffc070); K.solid(-1.0, 0.55, 0.42, 0.28, 1.1); P.basket(1.15, 0, 0.35, 0.24, 0.3); P.basket(1.15, 0.31, 0.35, 0.22, 0.28); K.solid(1.15, 0.35, 0.26, 0.24, 0.6);
     });
@@ -179,7 +179,7 @@ export function buildEnds(K, P) {
     K.solid(0, -0.2, 7.0, 0.3, 4.5);
     for (const u of [-3.4, -1.7, 1.7, 3.4]) P.lantern(u, 3.75, 0.15, 0xe07a3a, 0.24); for (const u of [-5.9, 5.9]) P.lantern(u, 3.7, 0.15, 0xe07a3a, 0.24, 0.35);
     // beyond the lattice: an aisle of covered stalls and two forgotten bulbs
-    for (let i = 0; i < 5; i++) for (const e of [-1, 1]) { const z = -1.9 - i * 1.9; K.box(M.matte, 0x4a3826, e * 1.75, 0.45, z, 1.0, 0.9, 1.4); K.box(M.cloth, [0x3c5a58, 0x5a4a3c, 0x4a5a44, 0x6a5a48][(i + (e > 0)) % 4], e * 1.75, 0.95, z, 1.1, 0.3, 1.5); P.canvasRoof(e * 2.1, 2.7, z, 1.5, 0.8, [0x7a3a2c, 0x3c5a50][i % 2], 0xa89c80, 0.2); }
+    for (let i = 0; i < 5; i++) for (const e of [-1, 1]) { const z = -1.9 - i * 1.9; if (WALKING) P.covered(e * 1.75, z, 1.0, 1.4, [0x3c5a58, 0x5a4a3c, 0x4a5a44, 0x6a5a48][(i + (e > 0)) % 4], 40); else { K.box(M.matte, 0x4a3826, e * 1.75, 0.45, z, 1.0, 0.9, 1.4); K.box(M.cloth, [0x3c5a58, 0x5a4a3c, 0x4a5a44, 0x6a5a48][(i + (e > 0)) % 4], e * 1.75, 0.95, z, 1.1, 0.3, 1.5); } P.canvasRoof(e * 2.1, 2.7, z, 1.5, 0.8, [0x7a3a2c, 0x3c5a50][i % 2], 0xa89c80, 0.2); }
     for (const z of [-2.6, -6.6]) { K.bulb(0, 2.9, z, { i: 1.4, range: 5.5 }); K.pool(0, 0.02, z, 4, 4, 0xffb868, 0.3); }
     K.sheet(M.plaster, 0x7a7c6c, 0, 2.2, -11.4, 14, 4.4, 0, 0, 1); K.pic('room1', PICS.room(4), 220, 440, 0.6, 1.1, -11.36, 0.9, 2.1, 0, { flat: 0xd89850 });
     P.crate(-5.6, 0, 0.55); P.crate(-4.9, 0, 0.5); P.crate(-5.3, 0.34, 0.5); P.basket(-4.2, 0, 0.5); K.solid(-5.0, 0.5, 1.1, 0.35, 0.8);
