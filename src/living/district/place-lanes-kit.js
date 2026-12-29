@@ -107,6 +107,28 @@ export const PICS = {
     c.strokeStyle = '#1c120a'; c.lineWidth = 2; c.beginPath(); c.moveTo(w * 0.56, 0); c.lineTo(w * 0.56, h * 0.1); c.stroke();
     blot(c, w * 0.56, h * 0.13, w * 0.42, '255,240,200', 0.95); blot(c, w * 0.56, h * 0.13, 12, '255,255,245', 1);
   },
+  // what an old mirror on the barber's wall gives back: the wall across the alley in the dusk, its lamps, a shutter, the wet stones, somebody passing
+  mirror: (c, w, h) => {
+    const r = rng32(77), box = (x, y, bw, bh, col) => { c.fillStyle = col; c.fillRect(x * w, y * h, bw * w, bh * h); };
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#8a8c72'); g.addColorStop(0.55, '#b09a70'); g.addColorStop(1, '#4c4434'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.filter = 'blur(2px)'; // across the alley, a little out of focus
+    for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(${r() < 0.5 ? '30,26,18' : '190,175,140'},${0.04 + r() * 0.07})`; c.beginPath(); c.ellipse(r() * w, r() * h * 0.75, 4 + r() * 18, 3 + r() * 9, 0, 0, 7); c.fill(); } // damp in the limewash
+    box(0, 0.64, 1, 0.16, '#33463f'); box(0, 0.8, 1, 0.2, '#242520'); // dado and ground
+    box(0.06, 0.2, 0.26, 0.6, '#283330'); for (let i = 0; i < 11; i++) box(0.07, 0.23 + i * 0.05, 0.24, 0.012, 'rgba(150,165,150,0.35)'); // shutter
+    box(0.62, 0.26, 0.17, 0.54, '#2a1a10'); box(0.64, 0.29, 0.13, 0.5, '#c58a48'); for (let i = 0; i < 7; i++) box(0.645 + i * 0.018, 0.29, 0.006, 0.5, 'rgba(60,30,12,0.55)'); // lit doorway with a bead curtain
+    box(0.4, 0.14, 0.09, 0.34, '#6e231c'); for (let i = 0; i < 3; i++) box(0.424, 0.18 + i * 0.095, 0.042, 0.065, 'rgba(236,205,140,0.75)'); // hanging board
+    box(0.86, 0, 0.018, 0.8, '#2b2d28'); box(0, 0.1, 1, 0.012, '#2a2c28'); // pipe and a wire
+    for (let i = 0; i < 26; i++) box(r() * 0.96, 0.82 + r() * 0.16, 0.015 + r() * 0.05, 0.008, `rgba(${r() < 0.5 ? '240,180,100' : '120,190,200'},${0.15 + r() * 0.3})`); // shine on the stones
+    c.fillStyle = 'rgba(20,20,20,0.85)'; c.beginPath(); c.ellipse(w * 0.54, h * 0.47, w * 0.085, h * 0.07, 0, Math.PI, 0); c.fill(); c.fillRect(w * 0.537, h * 0.46, 2, h * 0.1); c.beginPath(); c.roundRect(w * 0.51, h * 0.52, w * 0.06, h * 0.25, 9); c.fill(); box(0.518, 0.75, 0.016, 0.12, '#151515'); box(0.547, 0.75, 0.016, 0.11, '#151515');
+    c.filter = 'blur(0.8px)'; // near the glass: the man in the chair under his sheet, and the barber bent to him
+    const oval = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x * w, y * h, rx * w, ry * h, 0, 0, 7); c.fill(); };
+    oval(0.43, 1.02, 0.17, 0.33, '#d9d6c6'); oval(0.43, 0.63, 0.052, 0.098, '#b98a68'); oval(0.43, 0.575, 0.058, 0.065, '#1d1814'); oval(0.412, 0.64, 0.008, 0.008, '#33241a'); oval(0.45, 0.64, 0.008, 0.008, '#33241a');
+    oval(0.6, 0.86, 0.085, 0.36, '#c9cdc2'); oval(0.575, 0.45, 0.044, 0.083, '#a87c5c'); oval(0.578, 0.41, 0.05, 0.055, '#56524a'); c.strokeStyle = '#c9cdc2'; c.lineWidth = w * 0.035; c.lineCap = 'round'; c.beginPath(); c.moveTo(w * 0.58, h * 0.62); c.lineTo(w * 0.5, h * 0.6); c.lineTo(w * 0.475, h * 0.55); c.stroke();
+    c.filter = 'none';
+    blot(c, w * 0.34, h * 0.13, w * 0.13, '255,214,150', 0.8); blot(c, w * 0.34, h * 0.13, 5, '255,248,225', 1); blot(c, w * 0.93, h * 0.3, w * 0.07, '255,200,130', 0.7); blot(c, w * 0.705, h * 0.5, w * 0.16, '255,170,90', 0.35);
+    const s = c.createLinearGradient(0, h, w, 0); s.addColorStop(0.3, 'rgba(210,225,225,0)'); s.addColorStop(0.42, 'rgba(210,225,225,0.16)'); s.addColorStop(0.5, 'rgba(210,225,225,0.03)'); s.addColorStop(0.56, 'rgba(210,225,225,0.1)'); s.addColorStop(0.62, 'rgba(210,225,225,0)'); c.fillStyle = s; c.fillRect(0, 0, w, h); // the glass itself
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) blot(c, x * w, y * h, w * 0.2, '40,32,18', 0.7); // silvering gone at the corners
+    c.strokeStyle = 'rgba(225,235,230,0.45)'; c.lineWidth = 2; c.strokeRect(5, 5, w - 10, h - 10); // bevel
+  },
   // goods on lit shelves: jars, tins, bottles and wrapped boxes, each round or square with its own light side, shadow and label
   shelves: (tone) => (c, w, h) => {
     const r = rng32(tone), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a87a44'); g.addColorStop(1, '#4a3019'); c.fillStyle = g; c.fillRect(0, 0, w, h);
