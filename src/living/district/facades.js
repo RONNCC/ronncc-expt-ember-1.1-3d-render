@@ -181,6 +181,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const m = textMat(THREE, `fk.wall.${kind}`, WALKING ? 1024 : 512, WALKING ? 1024 : 512, 0xffffff, false, drawWall(kind));
     m.vertexColors = true; m.roughness = kind === 'tile' ? 0.45 : 0.9;
     if (m.map) { m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.repeat.set(0.25, 0.25); }
+    if (SHADED && kind === 'tile') m.roughness = 0.75; // seen along the wall, small old tiles threw back the neon of a street they cannot see
     age(m);
     return m;
   };
