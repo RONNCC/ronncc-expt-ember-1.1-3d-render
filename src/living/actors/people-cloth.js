@@ -241,7 +241,8 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       c = mix(c, vec3(0.30, 0.295, 0.285) * (0.35 + 1.0 * st), clamp(grey * 1.5 * smoothstep(0.75 - grey, 1.15 - grey * 0.6, s2 + 0.35 * smoothstep(0.03, -0.02, f.y) * smoothstep(-0.05, 0.0, f.z)), 0.0, 0.9) * (1.0 - 0.6 * brow));
       float pale = smoothstep(0.08, 0.20, L); // white hair lit like dark hair was a flat white cap: duller, colder, in locks light and dark
       c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.99, 1.0, 1.0), 0.8 * pale);
-      c *= mix(1.0, 0.20 + 0.60 * smoothstep(0.30, 0.70, cN3(vec3(a * 24.0, r * 10.0 + f.y * 7.0, seed + 11.0))), pale);
+      c *= mix(1.0, 0.40 + 0.26 * smoothstep(0.30, 0.70, mix(0.5, cN3(vec3(a * 70.0 + s1 * 2.0, r * 14.0 + f.y * 9.0, seed + 11.0)), mid)), pale); // fine and soft: broad bands read as stripes
+      c *= 1.0 - 0.45 * pale * brow; // white brows stood out like paint
       if (brow < 0.5) { cBump += near * ((s1 - 0.5) * 0.0022 + (s2 - 0.5) * 0.0017 + (s3 - 0.5) * 0.0006);
         float pt = cG(f.x - cB[2].x - 0.004 * sin(f.z * 90.0), 0.0016 + px * 0.5) * smoothstep(0.055, 0.075, f.y) * smoothstep(-0.055, -0.03, f.z); c = mix(c, vec3(0.16, 0.085, 0.055) * cA[0].rgb, near * pt * 0.12 * step(cB[2].w, 1.5)); cBump -= near * pt * 0.0012; }
       cRough = 0.74 + 0.2 * s2; cShine = 0.22 + 0.10 * cA[3].x; c *= 0.35 + 0.65 * ao;
