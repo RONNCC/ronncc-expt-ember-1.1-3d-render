@@ -702,7 +702,7 @@ class Person:
             keep |= ((V - h) @ d > -0.045) & (B.arm(s) > 0.5)
             if short:
                 a = B.rest["uarm" + s]
-                keep |= ((V - a) @ unit(E - a) > 0.06) & (B.arm(s) > 0.6)
+                keep |= ((V - a) @ unit(E - a) > 0.125 * B.H / 1.7) & (B.arm(s) > 0.6)  # no more arm in the sleeve than one sees from below: a raised arm came out through it
         if inner is not None:  # shirt or tee seen in an open neck
             m = (V[:, 1] < nk[1] + 0.012 - 0.62 * (V[:, 2] - nk[2])) & (head < 0.95) & (hands < 0.1) & (B.arm("L") + B.arm("R") < 0.5)
             col[m], kind[m] = inner, KIND["cloth"]
