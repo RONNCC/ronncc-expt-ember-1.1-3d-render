@@ -152,12 +152,28 @@ export function buildFront(THREE, { group, halo, rnd }) {
   // ---------- signs ----------
   const bloom = (x, y, z, w, h, color, opacity) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity })); m.position.set(x, y, z); group.add(m); };
   let n = 0;
-  const sign = (text, x0, x1, y0, y1, z, fg, bg, { k = 1, halo: hc, ho = 0.2, wall = 0, ...how } = {}) => {
+  // A blade hung over the street is a box, not a card: a deep case with lit sides, a dark lip round the lettered face, turned a
+  // little so that the tram sees the face foreshortened and one side of it. side: [colour, glow] of the case; yaw in degrees.
+  const caseMats = new Map(), caseMat = ([c, k]) => caseMats.get(`${c} ${k}`) ?? caseMats.set(`${c} ${k}`, glow(c, k)).get(`${c} ${k}`);
+  const blade = (face, x0, x1, y0, y1, z, side, yaw, tube, D = 0.4) => {
+    const cx = (x0 + x1) / 2, cz = z - D / 2, a = (yaw * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const turn = (m) => { const dx = m.position.x - cx, dz = m.position.z - cz; m.position.x = cx + dx * cos + dz * sin; m.position.z = cz - dx * sin + dz * cos; m.rotation.y = a; };
+    turn(face);
+    turn(slab(caseMat(side), x0 - 0.012, x1 + 0.012, y0 - 0.012, y1 + 0.012, z - D, z - 0.006));
+    for (const q of [z - 0.012, z - D]) { // iron angle at the front and the back of the case
+      for (const x of [x0 - 0.014, x1 + 0.014]) turn(slab(iron, x - 0.02, x + 0.02, y0 - 0.034, y1 + 0.034, q - 0.012, q + 0.016));
+      for (const y of [y0 - 0.014, y1 + 0.014]) turn(slab(iron, x0 - 0.026, x1 + 0.026, y - 0.012, y + 0.012, q - 0.012, q + 0.016));
+    }
+    // a neon blade wears a second tube along its far corner: two bright lines, the case's depth apart
+    if (tube) turn(slab(caseMat([tube, 2.2]), x0 - 0.04, x0 - 0.012, y0 + 0.05, y1 - 0.05, z - D + 0.01, z - D + 0.038));
+    for (let y = y0 + 0.62; y < y1 - 0.2; y += 0.62) turn(slab(iron, x0 - 0.018, x1 + 0.018, y - 0.008, y + 0.008, z - D, z - 0.012)); // seams
+  };
+  const sign = (text, x0, x1, y0, y1, z, fg, bg, { k = 1, halo: hc, ho = 0.2, wall = 0, side, yaw = 0, edge, deep, ...how } = {}) => {
     const w = x1 - x0, h = y1 - y0, x = (x0 + x1) / 2, y = (y0 + y1) / 2;
     const mat = textMat(THREE, `neonStreet.sign${n++}`, Math.round(w * PX), Math.round(h * PX), parseInt(bg.slice(1), 16), true, lettering(text, fg, bg, how));
     mat.emissiveIntensity = k;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); group.add(m);
-    slab(iron, x0 - 0.012, x1 + 0.012, y0 - 0.012, y1 + 0.012, z - 0.16, z - 0.006);
+    if (side) blade(m, x0, x1, y0, y1, z, side, yaw, edge, deep); else slab(iron, x0 - 0.012, x1 + 0.012, y0 - 0.012, y1 + 0.012, z - 0.16, z - 0.006);
     if (wall) for (const q of [y0 + h * 0.12, y1 - h * 0.12]) { slab(iron, x - 0.02, x + 0.02, q - 0.02, q + 0.02, wall, z - 0.1); rod(iron, [x, q + 0.35, wall], [x, q, z - 0.1], 0.008); }
     if (hc !== undefined) bloom(x, y, z + 0.06, w * 1.5 + 0.9, h * 1.15 + 0.8, hc, ho);
   };
@@ -166,8 +182,8 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('廣發辦館', -21.5, -18.98, 2.25, 2.83, 52.6, '#b88434', '#0b0f0d', { k: 0.55 }); sign('KWONG FAT', -18.93, -18.06, 2.34, 2.72, 52.6, '#ffc860', '#0b0f0d', { k: 1.3, latin: true, pad: 0.02 });
   sign('明興金行', -25.4, -23.3, 2.25, 2.8, 52.6, '#ff9a4a', '#2a0b06', { k: 0.9 }); sign('KING SHING', -23.2, -21.75, 2.32, 2.72, 52.6, '#ffc070', '#3a0f08', { k: 1.2, latin: true, pad: 0.05 });
   // white blade of the grocer, hung from the first loggia post
-  sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.14, wall: F, pad: 0.07 });
-  sign('KWONG FAT', -19.7, -19.22, 3.23, 3.6, 53.6, '#a8f4d8', '#0c3f34', { k: 0.8, latin: true, pad: 0.06 });
+  sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.14, wall: F, pad: 0.07, side: [0x5f9a88, 0.55], yaw: 15 });
+  sign('KWONG FAT', -19.7, -19.22, 3.23, 3.6, 53.6, '#a8f4d8', '#0c3f34', { k: 0.8, latin: true, pad: 0.06, side: [0x1f6a54, 0.5], yaw: 15 });
   // picture house: cream light box with bulbs along its lower edge, tubes down both sides of the door
   sign('星輝戲院', -18.0, -16.0, 2.3, 2.78, 52.97, '#5e3822', '#ffe4b8', { k: 2.5, thin: 5, halo: 0xffa850, ho: 0.14, pad: 0.1 }); sign('CINEMA', -16.0, -14.85, 2.3, 2.78, 52.97, '#5a321a', '#ffe4b8', { k: 2.5, latin: true, tall: 0.46, pad: 0.15 });
   slab(iron, -18.0, -14.85, 2.2, 2.3, 52.15, 52.96); const lampGlass = new THREE.SphereGeometry(0.03, 8, 6); for (let x = -17.92; x < -14.9; x += 0.15) { const m = new THREE.Mesh(lampGlass, bulb); m.position.set(x, 2.215, 52.99); parts.add(m); }
@@ -175,11 +191,11 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const [x, a] of [[-18.27, 0.9], [-15.35, 1.0]]) { slab(tubes, x - 0.028, x + 0.028, a, 1.42, 52.68, 52.72); slab(tubes, x - 0.028, x + 0.028, 1.5, 2.12, 52.68, 52.72); slab(iron, x - 0.07, x + 0.07, 0, 2.2, 52.4, 52.67); }
   sign('明星', -16.97, -16.33, 1.9, 2.14, 52.74, '#ffd8a8', '#c01408', { k: 2.2 }); sign('票房', -16.31, -16.01, 1.41, 1.57, 53.2, '#fff4dc', '#14181a', { k: 1.6 });
   // red neon blade: bent tube round every stroke. For the film its board is dark: the red of the picture is the mist on the tram's wet glass (NEON in rain_glass.py)
-  if (WALKING) sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff5a22', '#b81406', { vertical: true, tube: true, rail: true, k: 1.6, halo: 0xff2010, ho: 0.4, wall: B, pad: 0.13 });
-  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff6a24', '#6a0604', { vertical: true, tube: true, rail: true, k: 1.12, wall: B, pad: 0.13 });
-  sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06 });
+  if (WALKING) sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff5a22', '#b81406', { vertical: true, tube: true, rail: true, k: 1.6, halo: 0xff2010, ho: 0.4, wall: B, pad: 0.13, side: [0x9a1808, 0.9], yaw: 0, edge: 0xff5a22, deep: 0.55 });
+  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff6a24', '#6a0604', { vertical: true, tube: true, rail: true, k: 1.12, wall: B, pad: 0.13, side: [0x8a1406, 0.9], yaw: 0, edge: 0xff4a18, deep: 0.55 });
+  sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06, side: [0x8a1406, 0.8], yaw: 0, deep: 0.55 });
   // hardware shop
-  sign('日昌五金', -12.98, -12.44, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09 }); sign('WO KEE', -12.98, -12.44, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#12583a', { k: 0.8, latin: true, pad: 0.08 });
+  sign('日昌五金', -13.03, -12.39, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09, side: [0x6f8f88, 1.0], yaw: 6, deep: 0.6 }); sign('WO KEE', -13.03, -12.39, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#12583a', { k: 0.8, latin: true, pad: 0.08, side: [0x22704c, 0.7], yaw: 6, deep: 0.6 });
   slab(soot, -13.3, -11.7, 2.12, 2.6, 52.3, 52.58); sign('和記五金', -13.2, -11.98, 2.17, 2.52, 52.6, '#a87430', '#0d0f0c', { k: 0.7 }); sign('WO KEE', -11.92, -11.7 + 0.45, 2.24, 2.48, 52.62, '#f0c878', '#0d0f0c', { k: 0.9, latin: true });
   sign('明珠冰室', -11.1, -9.4, 2.2, 2.62, 53.0, '#3a3c36', '#f8f4e2', { k: 1.15, halo: 0xfff0d0, ho: 0.15, pad: 0.05 });
 
