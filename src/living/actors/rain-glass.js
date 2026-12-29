@@ -309,7 +309,7 @@ export function runners(seed, { x, half, h, lean, count, per }, { loop, fade }) 
   const r = rng(seed), out = [], period = loop / per, end = loop + fade;
   for (let i = 0, n = 700000; i < count; i++) {
     while ((++n * 0.6180339887) % 1 < 0.8) ; // bright ones
-    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0022 + 0.0016 * r(), tail = 0.03 + 0.06 * r(), phase = period * r(), dx = runLean(lean) * -fall;
+    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0022 + 0.0016 * r(), tail = 0.018 + 0.042 * r(), phase = period * r(), dx = runLean(lean) * -fall;
     for (let t = -phase; t < end; t += period) {
       const from = Math.max(0, t), to = Math.min(end, t + period), u = (from - t) / period, v = (to - t) / period;
       if (to - from >= 0.01) out.push({ n, t: from, len: to - from, x: px + dx * u, y: y - fall * u, dx: dx * (v - u), dy: -fall * (v - u), r: a, run: tail });
