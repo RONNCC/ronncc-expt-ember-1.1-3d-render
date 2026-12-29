@@ -162,6 +162,17 @@ const SILKS = ['#7a2c32', '#345470', '#a88c50', '#54405e', '#3a6050', '#b0a898',
 const CLOTHS = ['#7e3a34', '#465f74', '#b0aa9a', '#56684f', '#9a7c48', '#665062', '#c0bcb0', '#2f3a4c', '#94706c', '#6e6e68'];
 
 let rooms = 0; // so that the rooms of two kits have different numbers
+// On foot: drawn glass, a little uneven, no two panes set quite alike, so that the street's lights break up in it differently from pane to pane.
+function oldGlass(m) {
+  if (!SHADED) return m; m.envMapIntensity = 0.38;
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPane;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = (modelMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPane; float gH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 P = vPane; float u = P.x + P.z; vec2 id = floor(vec2(u / 1.1, P.y / 1.4)); vec3 lean = vec3(gH(id) - 0.5, gH(id + 7.0) - 0.5, gH(id + 13.0) - 0.5) * 0.16;
+        lean += 0.035 * vec3(sin(u * 5.1 + 3.0 * sin(P.y * 2.3)), sin(P.y * 4.3 + 2.0 * sin(u * 3.1)), sin(u * 3.7 + P.y * 2.9)); normal = normalize(normal + (viewMatrix * vec4(lean, 0.0)).xyz); }`);
+  }; m.customProgramCacheKey = () => 'fk.glass.old'; return m;
+}
+
 export function facadeKit(THREE, { seed = 1723 } = {}) {
   const W = meshWriter(THREE), { C, quad, box, tube, lathe, sheet } = W;
   const std = (name, o) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0, ...o }); m.name = name; return m; };
@@ -180,7 +191,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     wall: { render: wallMat('render'), tile: wallMat('tile'), brick: wallMat('brick'), paint: wallMat('paint') },
     stone: std('fk.stone'), metal: std('fk.metal', { metalness: 0.45, roughness: 0.5 }), prop: std('fk.prop', { roughness: 0.6 }),
     cloth: std('fk.cloth', { side: THREE.DoubleSide, roughness: 0.95 }), leaf: std('fk.leaf', { side: THREE.DoubleSide, roughness: 0.7 }),
-    glass: new THREE.MeshStandardMaterial({ name: 'fk.glass', color: 0x20292c, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.2, depthWrite: false }),
+    glass: oldGlass(new THREE.MeshStandardMaterial({ name: 'fk.glass', color: 0x20292c, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.2, depthWrite: false })),
     room: new THREE.MeshBasicMaterial({ name: 'fk.room', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }),
     lamp: new THREE.MeshBasicMaterial({ name: 'fk.lamp', color: 0xffffff, vertexColors: true }), neon: new THREE.MeshBasicMaterial({ name: 'fk.neon', color: 0xffffff, vertexColors: true }),
     sign: signLit, paint: new THREE.MeshStandardMaterial({ name: 'fk.paintsign', color: 0xffffff, map: signLit.map, roughness: 0.55 }),
@@ -636,8 +647,9 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
 
   // ---------- shops ----------
   const pend = (u, y, d, col, top) => { tube(M.room, [[u, top, d], [u, y + 0.12, d]], 0.008, 3, [0.01, 0.01, 0.01]); lathe(M.lamp, u, y - 0.03, d, [[0.001, -0.052], [0.026, -0.044], [0.042, -0.018], [0.036, 0.015], [0.02, 0.05]], 9, [1, 0.8, 0.5]); lathe(M.room, u, y, d, [[0.195, -0.012], [0.2, 0.0], [0.17, 0.05], [0.11, 0.095], [0.05, 0.125], [0.03, 0.15], [0.02, 0.19]], 16, col); }; // lamp under an enamel shade
-  function shutter(u, w, y0, y1, d, tags) { // steel roller shutter: curved slats, side rails, bottom bar
-    const col = jit(pick(['#7f8c88', '#6e7c84', '#8f8a78', '#5f7a6a']), 0.18), n = Math.round((y1 - y0) / (D > 1 ? 0.085 : 0.25));
+  function shutter(u, w, y0, y1, d, tags, slat = D > 1 ? 0.085 : 0.25) { // steel roller shutter: curved slats, side rails, bottom bar
+    if (WALKING && slat > 0.2) { W.ghost(() => shutter(u, w, y0, y1, d, tags, 0.199)); aside(u, 8, () => shutter(u, w, y0, y1, d, tags, 0.085)); return; } // on foot always the narrow slats
+    const col = jit(pick(['#7f8c88', '#6e7c84', '#8f8a78', '#5f7a6a']), 0.18), n = Math.round((y1 - y0) / (slat === 0.199 ? 0.25 : slat));
     for (let i = 0; i < n; i++) { const a = y0 + ((y1 - y0) * i) / n, b = y0 + ((y1 - y0) * (i + 1)) / n, m = (a + b) / 2, f = 0.86 + r() * 0.2, c = col.map((v) => v * f); quad(M.metal, [u - w / 2, a, d], [u + w / 2, a, d], [u + w / 2, m, d + 0.024], [u - w / 2, m, d + 0.024], c); quad(M.metal, [u - w / 2, m, d + 0.024], [u + w / 2, m, d + 0.024], [u + w / 2, b, d], [u - w / 2, b, d], c.map((v) => v * 0.8)); }
     for (const s of [-1, 1]) box(M.metal, u + s * (w / 2 - 0.02), (y0 + y1) / 2, d + 0.02, 0.07, y1 - y0, 0.08, col.map((v) => v * 0.6)); box(M.metal, u, y0 + 0.04, d + 0.03, w, 0.08, 0.05, col.map((v) => v * 0.7), { ch: 0.01 });
     if (tags) for (let k = 0; k < 4; k++) if (r() < 0.7) poster(u + (r() - 0.5) * w * 0.7, y0 + between(0.9, 1.7), d + 0.03, between(0.25, 0.42), (r() - 0.5) * 0.1);
@@ -660,11 +672,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     const u = (u0 + u1) / 2, w = u1 - u0, F = 0.16, trade = board < 0 ? 'shut' : BOARDS[board][4], dep = Math.min(near, D > 1 ? 3.2 : 2), d1 = -dep, H = top - 0.02, detail = D;
     const cool = trade === 'pharmacy' || trade === 'hardware' || (trade === 'paper' && r() < 0.5), lampC = cool ? TUBE : trade === 'food' ? DAYL : signs && trade === 'barber' ? [1, 0.9, 0.7] : WARM;
     if (trade === 'shut') { quad(M.stone, [u0, F, -0.3], [u1, F, -0.3], [u1, F, 0.02], [u0, F, 0.02], st.trim); shutter(u, w, F, H, -0.12, true); return; }
+    if (WALKING && D < 1) { aside(u, 6, () => { const was = D; D = 1; shop(u0, u1, top, board, st, near); D = was; }); return; } // a pane of light will do for the film; whoever walks up to it finds a shop
     shine(0, u, (F + H) / 2, 0.02, w, H - F, lampC);
     if (D < 1) { quad(M.room, [u0, F, 0.01], [u1, F, 0.01], [u1, H, 0.01], [u0, H, 0.01], null, { cols: [[0.06, 0.04, 0.02], [0.06, 0.04, 0.02], lampC.map((v) => v * 0.3), lampC.map((v) => v * 0.3)] }); return; }
     const pw = cool ? 0.72 : 0.8, L = [[u - w * 0.18, H - 0.24, -dep * 0.3, lampC, pw], [u + w * 0.14, H - 0.24, -dep * 0.74, lampC, pw * 0.62]];
     if (trade === 'food') L.push([u - w * 0.28, 2.42, 0.08, [1, 0.7, 0.4], 0.75], [u - w * 0.02, 2.42, 0.08, [1, 0.7, 0.4], 0.75]); else if (!cool) L.push([u - w * 0.3, H - 0.6, 0.42, WARM, 0.34], [u + w * 0.3, H - 0.6, 0.42, WARM, 0.34]); // the lamps over the stock at the front
     else L.push([u - w * 0.25, H - 0.5, 0.2, lampC, 0.3], [u + w * 0.25, H - 0.5, 0.2, lampC, 0.3]); // strip over the window display
+    const over = WALKING && trade === 'herbs' ? [[u - w * 0.22, 2.0, 0.34], [u + w * 0.27, 2.0, 0.34]] : []; for (const [a, y, d] of over) L.push([a, y - 0.1, d, WARM, 0.5]); // on foot, a lamp over each row of open boxes
     const flat0 = lightOf(L, lampC.map((v) => v * 0.02)) , // lamplight falls away into the corners and towards the floor
       foot = trade === 'barber' ? [[u - w * 0.24, d1 + 1.05, 0.42], [u + w * 0.24, d1 + 1.05, 0.42]] : [[u, d1 + 0.2, 0.7]], // what stands on the floor and shades it
       worn = (a, y, d, m) => { let q = 0.62 + 0.38 * Math.min(1, (y - F) / 0.7); q *= 0.8 + 0.2 * Math.min(1, (H - y) / 0.35 + (m < -0.5 ? 1 : 0)); q *= 0.92 + 0.08 * Math.sin(a * 5.3 + y * 3.1 + d * 4.7) + 0.05 * Math.sin(a * 11.7 - d * 9.1 + y * 7.7); if (m > 0.5 && y < F + 0.03) for (const [x, z, R] of foot) q *= 1 - 0.7 * Math.exp(-((a - x) ** 2 + (d - z) ** 2) / (R * R)); return q; },
@@ -678,6 +692,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       for (let i = 0; i < nu; i++) for (let j = 0; j < nd; j++) { const a = u0 + (w * i) / nu, b = a + w / nu, e = (-dep * j) / nd, f = e - dep / nd; quad(M.room, [a, F + 0.003, e], [b, F + 0.003, e], [b, F + 0.003, f], [a, F + 0.003, f], [0.9, 0.9, 0.9], { sh, uv: ft, div: D > 1 ? [3, 3] : [2, 2] }); }
       if (tiled) { const top = 1.5, n = Math.max(1, Math.round(dep / 0.9)), wt = Q.g('wallTile'); for (let j = 0; j < n; j++) for (const q of [0, 1]) { const e = (-dep * j) / n, f = e - dep / n, y0 = F + (q * (top - F)) / 2, y1 = y0 + (top - F) / 2, o = { sh, uv: wt, div: [2, 2] }, c = q ? [0.72, 0.7, 0.6] : [0.5, 0.47, 0.38]; quad(M.room, [u0 + 0.006, y0, e], [u0 + 0.006, y0, f], [u0 + 0.006, y1, f], [u0 + 0.006, y1, e], c, o); quad(M.room, [u1 - 0.006, y0, f], [u1 - 0.006, y0, e], [u1 - 0.006, y1, e], [u1 - 0.006, y1, f], c, o); } }
     }
+    if (over.length) aside(u, 7, () => { for (const [a, y, d] of over) pend(a, y, d, [0.03, 0.12, 0.07], H); });
     for (const l of L.slice(0, 2)) { if (cool || trade === 'food' || trade === 'barber') Q.fluorescent(l[0], H, l[2], Math.min(1.15, w * 0.5), cool ? [0.9, 1.1, 1.02] : [1.1, 1.02, 0.86]); else pend(l[0], H - 0.55, l[2], pick([[0.3, 0.03, 0.015], [0.03, 0.12, 0.07]]), H); }
     if (D > 1) { const x = u + w * 0.3; tube(M.room, [[x, H, -dep * 0.5], [x, H - 0.3, -dep * 0.5]], 0.012, 5, C('#c8c8b8'), sh); lathe(M.room, x, H - 0.42, -dep * 0.5, [[0.03, 0], [0.09, 0.03], [0.09, 0.09], [0.02, 0.13]], 10, C('#d8d8c8'), sh); for (let k = 0; k < 3; k++) box(M.room, x + Math.cos(k * 2.094) * 0.32, H - 0.37, -dep * 0.5 + Math.sin(k * 2.094) * 0.32, 0.46, 0.008, 0.11, C('#a8a894'), { sh, ry: -k * 2.094 }); // ceiling fan
       tube(M.room, [[u0 + 0.02, H - 0.2, 0], [u0 + 0.02, H - 0.18, -dep * 0.5], [u0 + 0.02, H - 0.25, -dep]], 0.012, 4, C('#1c1a16'), sh); }
@@ -708,6 +723,7 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     } else Q.shelfWall(u0 + 0.12, u1 - 0.12, back, sh, trade, wood, 5, 0.5, 0.44);
     // shelves along both sides, a drinks fridge, the counter with its cash box
     const plainTrade = trade !== 'food' && trade !== 'barber';
+    if (WALKING && signs && D === 1 && plainTrade && !unseen) aside(u, 7, () => { for (const s of [-1, 1]) Q.sideShelves(s < 0 ? u0 : u1, s, d1 + 0.45, s === sr ? -0.95 : -0.35, sh, trade, wood); }); // no bare side walls for whoever looks in at an angle
     if (D > 1 && plainTrade) for (const s of [-1, 1]) Q.sideShelves(s < 0 ? u0 : u1, s, d1 + 0.45, s === sr ? -1.15 : -0.35, sh, trade, wood);
     if (D > 1 && plainTrade && trade !== 'cloth') { const x = sr < 0 ? u1 - 0.62 : u0 + 0.62, dd = d1 + 0.5; box(M.room, x, 1.1, dd, 0.64, 1.86, 0.5, C('#b8bcb8'), { sh }); quad(M.room, [x - 0.28, 0.4, dd + 0.256], [x + 0.28, 0.4, dd + 0.256], [x + 0.28, 1.95, dd + 0.256], [x - 0.28, 1.95, dd + 0.256], null, { cols: [[0.35, 0.4, 0.4], [0.35, 0.4, 0.4], [0.8, 0.95, 0.95], [0.8, 0.95, 0.95]], uv: Q.g('fridge') }); box(M.room, x + 0.25, 1.15, dd + 0.28, 0.025, 0.5, 0.03, C('#d8dcd8'), { sh }); }
     if (plainTrade) { const cu = u + w * 0.12 * -sr, cd = -dep * 0.46, cw = w * 0.42, dark = (a, y, b, p, m, e) => { const l = sh(a, y, b, p, m, e), k = 0.4 + 0.6 * Math.min(1, (y - F) / 0.9); return [l[0] * k, l[1] * k, l[2] * k]; };
