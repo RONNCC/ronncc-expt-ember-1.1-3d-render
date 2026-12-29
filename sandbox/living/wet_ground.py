@@ -19,6 +19,7 @@ WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0
        "steep": 1.0, "grain": 0.9, "sharp": 0.3, "fine": 0.0006, "discs": 8}
 LAYER2 = 0.8, 0.6, 0.83
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
+SHEET = {"at": (14.8, 31.0, 5.2, 6.4), "level": 0.51, "edge": 0.02, "calm": 0.32, "film": 0.3, "sky": (0.026, 0.041, 0.054)}  # standing water between the bars: flat, with a hard outline; what it mirrors of the lit cloud
 CLOTH = 1  # W-ish radiance of light coming down through the wet cloth of a coloured umbrella under the crossing's lamps
 
 
@@ -158,7 +159,7 @@ def _surface(kind):
     """wet-ground.js wetSurface(): slope of the water along x and three's z, and the variance of what is finer than the pixel."""
     def build(g):
         g.interface.new_socket("Water", in_out="INPUT", socket_type="NodeSocketFloat")
-        for n in ("X", "Z", "Var", "Film"):
+        for n in ("X", "Z", "Var", "Film", "Sheet"):
             g.interface.new_socket(n, in_out="OUTPUT", socket_type="NodeSocketFloat")
         geo = g.nodes.new("ShaderNodeNewGeometry")
         x, y, _ = split(g, geo.outputs["Position"])
@@ -219,7 +220,17 @@ def _surface(kind):
         d, (near, far, calm, dull) = S(g, g.nodes.new("ShaderNodeCameraData").outputs["View Distance"]), WET["calm"]  # close by, the waves would stand out like a relief: a dull sheen instead
         t = (d - near).op("DIVIDE", d - near, far - near, clamp=True)
         c, rest = t * (1.0 - calm) + calm, (1.0 - t) * (1.0 - t)
-        for s, i in zip(((m[0] * steep + m[3] + wx) * c, (m[1] * steep + m[4] + wz) * c, (var + blur) * c + rest * rest * dull, film * c), out.inputs):
+        sheet = S(g, value(g, "NoSheet", 0.0).sock) if kind else None
+        if not kind:
+            low = lambda L, a, b: split(g, sample(g, picture("wet.low", low_places()[..., None]), x / L + a, z / L + b))[0] - 0.5  # noqa: E731
+            px, pz, a, b = SHEET["at"]
+            h = low(2.3, 0.11, 0.57) + 0.35 * low(0.7, 0.4, 0.2) + 0.12 * low(0.21, 0.7, 0.9) + 0.5 - 0.5 * (((x - px) / a) ** 2.0 + ((z - pz) / b) ** 2.0) ** 3.0
+            q = (h - SHEET["level"]).op("DIVIDE", h - SHEET["level"], SHEET["edge"], clamp=True)
+            sheet = q * q * (3.0 - 2.0 * q)
+            c = c * (1.0 - (1.0 - SHEET["calm"]) * sheet)
+            film = (film + (SHEET["film"] / c - film) * sheet)
+            rest = rest * (1.0 - sheet)
+        for s, i in zip(((m[0] * steep + m[3] + wx) * c, (m[1] * steep + m[4] + wz) * c, (var + blur) * c + rest * rest * dull, film * c, sheet), out.inputs):
             g.links.new(s.sock, i)
     return build
 
@@ -235,7 +246,7 @@ def _mirror(rings, kind):
         vz = vz.max(0.05)
         sim = group_node(g, "wet.surface%d" % kind, _surface(kind))
         g.links.new(g.nodes.new("NodeGroupInput").outputs[0], sim.inputs[0])
-        sx, sz, s2, film = [S(g, o) for o in sim.outputs]
+        sx, sz, s2, film, sheet = [S(g, o) for o in sim.outputs]
         rx, ry, size = value(g, "RingX"), value(g, "RingY"), value(g, "RingSize", 1.0)
         ring = split(g, sample(g, rings, (x - rx) / size, (y - ry) / size, False))
         sx, sy = sx + ring[0], ring[1] - sz
@@ -281,6 +292,10 @@ def _mirror(rings, kind):
             face = (0.0 - S(g, vm("DOT_PRODUCT", vec("Face"), L))).max(0.0)
             out = vm("SCALE", vec("Glow"), face / d2 * F * lobe / ((4 * math.pi * w + 8 * math.sqrt(math.pi) * (w * t2) ** 0.5) * c * c * vz))
             total = out if total is None else vm("ADD", total, out)
+        sky = g.nodes.new("ShaderNodeVectorMath")
+        sky.operation, sky.inputs[0].default_value = "SCALE", SHEET["sky"]
+        g.links.new(sheet.sock, sky.inputs["Scale"])
+        total = vm("ADD", total, sky.outputs[0])
         cap = g.nodes.new("ShaderNodeVectorMath")
         cap.operation = "MINIMUM"
         cap.inputs[1].default_value = (4, 4, 4)
