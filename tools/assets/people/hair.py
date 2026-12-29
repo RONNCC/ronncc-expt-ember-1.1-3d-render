@@ -226,6 +226,8 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
         if fringe is not None:
             for p in roots(N(34), 0.0, 0.03, lambda X, u, q: (u > 0.45) & (np.abs(X[:, 0]) < 0.75 * hw)):
                 strand(p, 0.09, rng.uniform(0.012, 0.018), 0.005, 0.013, 6, fall=0.6, jit=0.08, d0=(p[0] * 3, -0.35, 1.0), stop=P.mid[1] + (fringe + rng.uniform(-0.004, 0.008)) * k)
+            for p in roots(N(30), 0.0, 0.03, lambda X, u, q: (u > 0.45) & (np.abs(X[:, 0]) < 0.75 * hw)):  # darker locks under them, cut a little higher: between the points one saw bright forehead
+                strand(p, 0.09, rng.uniform(0.012, 0.018), 0.002, 0.008, 6, fall=0.6, jit=0.05, d0=(p[0] * 3, -0.35, 1.0), stop=P.mid[1] + (fringe + rng.uniform(0.002, 0.009)) * k, shade=0.65)
         for sx in (1, -1):  # locks before the ears
             for p in roots(N(7), 0.0, 0.03, lambda X, u, q: (u > 0.10) & (u < 0.40) & (q > 0.55) & (X[:, 0] * sx > 0)):
                 strand(p, p[1] - yend + 0.03, rng.uniform(0.008, 0.016), 0.004, 0.010, n, fall=0.95, jit=0.05, stop=yend + 0.02 + rng.uniform(-0.01, 0.04))

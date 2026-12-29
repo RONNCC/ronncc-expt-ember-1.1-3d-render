@@ -899,7 +899,8 @@ class Person:
         front = dict(short=0.80, crop=0.83, bob=0.655, long=0.86, bun=0.87, pony=0.80, perm=0.82)[style]
         side = 0.44 if style in ("short", "crop", "perm") else 0.5
         nape = dict(short=0.10, crop=0.14, perm=0.05).get(style, 0.08)
-        line = np.interp(u, [-1.2, -0.52, -0.36, -0.25, -0.16, 0.0, 0.30, 0.38, 0.47, 0.62, 0.85, 1.2], [nape, nape + 0.05, 0.25, 0.44, 0.57, 0.605, 0.61, side + 0.04, side + 0.05, front - 0.10, front, front + 0.01])
+        over = 0.04 if style in ("bun", "pony") else 0.0  # pulled back, the hair lies on the ear's top: higher it read as a shaved square
+        line = np.interp(u, [-1.2, -0.52, -0.36, -0.25, -0.16, 0.0, 0.30, 0.38, 0.47, 0.62, 0.85, 1.2], [nape, nape + 0.05, 0.25, 0.44, 0.57 - over / 2, 0.605 - over, 0.61 - over, side + 0.04 - over / 2, side + 0.05, front - 0.10, front, front + 0.01])
         s = (q - line) * hh
         if style in ("bob", "long"):
             wall = np.where((u < 0.34) & (np.abs(V[:, 0]) > hw * 0.72) | (u < -0.1), (q - low) * hh, -0.01)
