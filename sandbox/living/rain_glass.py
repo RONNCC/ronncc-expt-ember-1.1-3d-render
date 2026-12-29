@@ -32,9 +32,9 @@ BIG = 9.0  # radius in pixels from which Cycles has samples enough to find the s
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.6  # share of the light that thick film throws into its fan
 SMOOTH, THREAD = 0.8, 0.45  # of that, by the patches as a whole and by their threads
-VEIL = (0.14, 0.255, 0.34)  # share of the light on the pane that the condensation passes on
+VEIL = (0.19, 0.33, 0.43)  # share of the light on the pane that the condensation passes on
 GAIN = 0.85  # of the light through a drop
-HIDE = 0.45  # share of the view that the thickest condensation hides
+HIDE = 0.28  # share of the view that the thickest condensation hides
 PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small strong light is on film
 SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
@@ -788,7 +788,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     i = np.arange(nx * ny).reshape(ny, nx)
     quads = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     fill(ob, np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1), quads, P,
-         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": (veil_at(h, P[:, 0], P[:, 1]) * (0.65 + 0.35 * smooth(0.18, 0.45, P[:, 1] / h + 0.5)))[:, None] * wet * (VEIL * air + glow) + 0.5 * wet * neon},
+         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": (veil_at(h, P[:, 0], P[:, 1]) * (0.95 + 0.05 * smooth(0.18, 0.45, P[:, 1] / h + 0.5)))[:, None] * wet * (VEIL * air + glow) + 0.5 * wet * neon},
          np.stack([P[:, 0] / w + 0.5, psi_at(lean, P[:, 0], P[:, 1]) / pane["period"]], 1))
     return used
 
