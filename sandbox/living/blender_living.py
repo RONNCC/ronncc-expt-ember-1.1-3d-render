@@ -709,8 +709,6 @@ def umbrella_cloth():
         seam = N.new("ShaderNodeAttribute")
         seam.attribute_name = "seam"
         shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.82, 1.1), N.ramp(wet, 0.4, 0.62, 1.04, 0.85))
-        if red:  # new cloth, wet all over: one even colour, no stains
-            shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.97, 1.03), N.ramp(wet, 0.4, 0.62, 1.0, 0.96))
         # the cloth is pulled from the crown to the hem: long creases that run outwards, and a stitched line along every rib
         far = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", x, x), m("MULTIPLY", y, y))), 0.02)
         ray = N.new("ShaderNodeCombineXYZ")
@@ -720,6 +718,11 @@ def umbrella_cloth():
         open_ = N.ramp(far, 0.05, 0.3)  # they fade towards the crown
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", N.ramp(pull, 0.5, 0.72), m("MULTIPLY", open_, 0.3))))
         shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", m("POWER", seam.outputs["Fac"], 4.0), 0.55)))
+        if red:  # new cloth, wet all over: one even colour without stains, dark in its folds (sim_umbrellas.leading) and along the ribs
+            fold = N.new("ShaderNodeAttribute")
+            fold.attribute_name = "fold"
+            shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.97, 1.03), m("SUBTRACT", 1.0, m("MULTIPLY", fold.outputs["Fac"], 0.5)))
+            shade = m("MULTIPLY", shade, m("SUBTRACT", 1.0, m("MULTIPLY", N.ramp(seam.outputs["Fac"], 0.72, 0.95), 0.6)))
         if clear:  # an even film: no soaked patches, only the pull of the folds and the rib under it
             rib = N.ramp(seam.outputs["Fac"], 0.80, 0.93)
             fold = N.ramp(pull, 0.35, 0.7)
@@ -732,18 +735,19 @@ def umbrella_cloth():
             shade = m("MULTIPLY", shade, 0.72 if red else 0.7)
         cloth = tint(mat, N, p, shade)
         if red:  # fine drops standing on it, each with the sky in it
-            drops = N.new("ShaderNodeTexVoronoi")
+            drops = N.new("ShaderNodeTexVoronoi", voronoi_dimensions="2D")
             N.feed(drops.inputs["Vector"], at(31.0)), N.feed(drops.inputs["Scale"], 34.0)
             size = N.new("ShaderNodeSeparateColor")
             N.feed(size.inputs[0], drops.outputs["Color"])
-            bead = m("LESS_THAN", drops.outputs["Distance"], m("MULTIPLY", m("SUBTRACT", size.outputs[0], 0.45), 0.15))
+            bead = m("LESS_THAN", drops.outputs["Distance"], m("MULTIPLY", m("SUBTRACT", size.outputs[0], 0.4), 0.17))
             look.feed(mat, "Base Color", N.v("ADD", cloth, N.v("SCALE", (0.55, 0.36, 0.33), m("MULTIPLY", bead, size.outputs[1]))))
         N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.66, 0.54) if red else N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
         p.inputs["Specular IOR Level"].default_value = 0.3 if dark else 0.25  # wet cloth, not lacquer
         p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.35 if dark else 0.12, 0.4
         bump = N.new("ShaderNodeBump")
         bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.55, 0.012
-        N.feed(bump.inputs["Height"], m("ADD", m("ADD", crease, m("MULTIPLY", m("MULTIPLY", pull, open_), 1.6)), m("MULTIPLY", weave, 0.12)))
+        own = 0.25 if red else 1.0  # the red one has folds of its own
+        N.feed(bump.inputs["Height"], m("ADD", m("MULTIPLY", m("ADD", crease, m("MULTIPLY", m("MULTIPLY", pull, open_), 1.6)), own), m("MULTIPLY", weave, 0.12)))
         look.feed(mat, "Normal", bump.outputs["Normal"])
         mat["look_people"] = 1  # look_people.py leaves this one alone
         mat["glow"] = 0.05 if red else 0.006 if dark else 0.02

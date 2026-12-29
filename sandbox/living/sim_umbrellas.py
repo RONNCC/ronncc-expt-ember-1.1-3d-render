@@ -197,6 +197,10 @@ def canopy_mesh(name, v, shape, sub):
         if rib[a] and rib[b] and at[a][0] == at[b][0]:
             e.use_edge_sharp = True
     seam = me.attributes.new("seam", "FLOAT", "POINT")
+    if "folds" in v:  # shade gathers in a fold; umbrella_cloth() darkens it
+        fold, back = me.attributes.new("fold", "FLOAT", "POINT"), v["tilt"].inverted()
+        for n, p in enumerate(verts):
+            fold.data[n].value = min(1.0, max(0.0, crumple(v, back @ (p - PIVOT) + PIVOT) / 0.016))
     rings = max(i for _, i in at)
     for n, (j, i) in enumerate(at):
         k, u = j // sub, i / rings
@@ -216,7 +220,7 @@ def sew_strap(me, v):
     rows = []
     for i in range(n + 1):
         f = i / n
-        half = 0.0105 * min(1.0, 0.25 + 3.0 * f)  # it comes out of the seam as a point
+        half = 0.0145 * min(1.0, 0.25 + 3.0 * f)  # it comes out of the seam as a point
         mid = out * R * (u0 + (u1 - u0) * f) + side * 0.012 * math.sin(f * 2.6)
         rows.append([mid + side * half * w for w in (-1.0, -0.6, 0.0, 0.6, 1.0)])
     stud = [out * R * (u1 - 0.022) + side * 0.012 * math.sin(2.5) + (out * math.cos(q) + side * math.sin(q)) * 0.0042 for q in (i * math.pi / 4 for i in range(8))]
@@ -231,7 +235,7 @@ def sew_strap(me, v):
         x = bm.verts.new(hit - down * lift)
         x[seam] = dark
         return x
-    grid = [[put(p, 0.0005 if j in (0, 4) else 0.0035, 1.15 if j in (0, 4) else 0.0) for j, p in enumerate(row)] for row in rows]
+    grid = [[put(p, 0.0005 if j in (0, 4) else 0.0035, 1.15 if j in (0, 4) else 0.6) for j, p in enumerate(row)] for row in rows]
     button = [put(p, 0.005, 1.2) for p in stud]
     if all(x for row in grid for x in row) and all(button):
         for r0, r1 in zip(grid, grid[1:]):

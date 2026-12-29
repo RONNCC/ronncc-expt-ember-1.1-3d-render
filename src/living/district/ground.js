@@ -195,6 +195,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
     paint: std('paint', WALKING ? 0x84877f : 0xb4b6ae, { roughness: 0.5, ...decal, polygonOffsetFactor: -6 }),
     paintYellow: std('paintYellow', 0xa07c30, { roughness: 0.5, ...decal, polygonOffsetFactor: -6 }),
     iron: std('castIron', WALKING ? 0x24282a : 0x3a3b3b, WALKING ? { roughness: 0.82, metalness: 0.05 } : { roughness: 0.42, metalness: 0.6 }), // on foot: as a mirror it took the whole colour of one sign
+    ironTrod: std('castIron.trod', 0x3a4046, { roughness: 0.42, metalness: 0.2 }), // rubbed clean by feet on a crossing
     pit: std('drainPit', 0x050606, { roughness: 0.15 }),
     rail: std('railing', 0x8b9294, { roughness: 0.38, metalness: 0.75 }),
     litter: std('litter', 0xffffff, { roughness: 0.55, vertexColors: true, side: THREE.DoubleSide }),
@@ -282,7 +283,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
       mtx(x0 + (x1 - x0) * (i + 0.5) / n, 0.0035, z0 + (z1 - z0) * (i + 0.5) / n, a + (r() < 0.5 ? Math.PI : 0), len / n));
   }
   const lift = (a, y, b) => (u, h, v) => [a + u, y + h, b + v];
-  const cover = (x, z, R, y, ry) => many('manhole', 'iron', (m) => { // round iron cover, 0.6 m: frame ring, joint, plate with raised studs
+  const cover = (x, z, R, y, ry, trod = false) => many(trod ? 'manhole.trod' : 'manhole', trod ? 'ironTrod' : 'iron', (m) => { // round iron cover, 0.6 m: frame ring, joint, plate with raised studs
     const R = 0.3, N = 24, at = (q, a, h) => [q * Math.cos(a), h, -q * Math.sin(a)];
     const ring = (q0, h0, q1, h1) => { for (let i = 0; i < N; i++) { const a = (i / N) * 2 * Math.PI, b = ((i + 1) / N) * 2 * Math.PI; m.quad(at(q0, a, h0), at(q0, b, h0), at(q1, b, h1), at(q1, a, h1)); } };
     ring(R + 0.05, 0.003, R + 0.045, 0.011); ring(R + 0.045, 0.011, R + 0.007, 0.011); ring(R + 0.007, 0.011, R + 0.004, 0.0065); ring(R + 0.004, 0.0065, R, 0.0065); ring(R, 0.0065, R - 0.004, 0.009);
@@ -368,7 +369,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
     // warning tiles where a crossing meets the pavement
     for (const [x0, x1, z0, z1] of [[9.6, 18.4, 25.14, 25.74], [9.6, 18.4, 38.26, 38.86], [35, 41, 25.14, 25.74], [35, 41, 38.26, 38.86], [57.19, 57.79, 16, 20], [70.21, 70.81, 16, 20], [33, 37, 55.14, 55.74], [33, 37, 66.26, 66.86]]) B.tactile.block(x1 - x0, 0.006, z1 - z0, 0.002, [1, 1, 1], place((x0 + x1) / 2, SW, (z0 + z1) / 2));
     for (const [x, z, R] of [[11.6, 29.02, 0.27], [22.2, 31.3, 0.32], [28.6, 28.6, 0.3], [4.4, 34.4, 0.32], [-9, 31.2, 0.32], [38.2, 31.4, 0.3], [49, 29.8, 0.32], [64.2, 12, 0.32], [16.2, 58.2, 0.3]]) cover(x, z, R, 0.0005, r() * 6);
-    cover(15.76, 29.38, 0.347, 0.0005, -0.23); // on the zebra, upper right as the crossing shot opens
+    cover(15.76, 29.57, 0.33, 0.0005, -0.23, !WALKING); // between two stripes of the zebra, upper right as the crossing shot opens
     for (const [x, z, w, d] of [[21.2, 24.6, 0.5, 0.36], [24.9, 23.3, 0.62, 0.62], [1.7, 25.2, 0.36, 0.26], [7.3, 24.1, 0.5, 0.36], [6.2, 39.6, 0.62, 0.42], [20.6, 40.3, 0.36, 0.26], [29.4, 39.3, 0.62, 0.62], [46.2, 24.2, 0.5, 0.36], [38.8, 47.4, 0.62, 0.42]]) hatch(x, z, w, d, SW + 0.001);
     railing(-36, -8, 25.9); railing(44, 56, 25.9); railing(44, 72, 38.1);
     litter();

@@ -371,6 +371,15 @@ def iron(t):
             "height": t.mul(t.noise(p, 210.0, 2.0), 0.0009, up)}
 
 
+def iron_trod(t):
+    """A cover that a whole crossing walks over: no rust, grit in the hollows, the raised weave (4.5 mm, ground.js cover) worn pale."""
+    p = t.pos()
+    top = t.ramp(t.xyz(p)[2], 0.0098, 0.0135)
+    grit = t.noise(p, 90.0, 3.0)
+    c = t.tint(t.mix(top, (0.030, 0.035, 0.042), (0.105, 0.120, 0.140)), t.add(0.55, t.mul(t.noise(p, 9.0, 4.0, 0.7), 0.5), t.mul(grit, 0.4)))
+    return {"color": c, "rough": t.lerp(top, 0.5, 0.34), "metal": 0.1, "height": t.mul(grit, 0.0012)}
+
+
 def tar(t):
     p = t.pos()
     wet = t.ramp(t.noise(p, 7.0, 3.0), 0.4, 0.6)
@@ -415,7 +424,7 @@ GROUND = {
     "paintYellow": lambda t: {**road(t, YELLOW), "alpha": 1.0},
     "sidewalk": paving, "plaza": lambda t: paving(t, (0.3, 0.3), ((0.17, 0.155, 0.13), (0.24, 0.215, 0.18), (0.20, 0.13, 0.10))),
     "tactile": tactile, "kerb": kerb, "planter": lambda t: wet_concrete(t, t.pos(), (0.22, 0.215, 0.20)), "trackBed": track_bed,
-    "castIron": iron, "litter": litter,
+    "castIron": iron, "castIron.trod": iron_trod, "litter": litter,
 }
 
 
