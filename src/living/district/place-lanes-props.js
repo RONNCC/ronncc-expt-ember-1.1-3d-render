@@ -27,8 +27,9 @@ export function makeProps(K) {
     // a full sack lying down: slumped, its mouth tied at one end. Draws no chances
     lying(x, y, z, L, R, c, ry = 0) {
       const k = x * 7.1 + z * 3.3 + y * 5, cs = Math.cos(ry), sn = Math.sin(ry);
-      K.skin(M.cloth, c, 18, 14, (u, v) => { const a = -u * PI * 2, t = -Math.cos(Math.min(1, Math.max(0, v)) * PI), e = Math.min(0.9995, Math.abs(t)), q = R * (1 - e ** 5) ** 0.5 * (e > 0.86 && t > 0 ? 0.6 : 1) + (t > 0 ? 0.05 : 0.012) * R, w = 1 + 0.05 * Math.sin(a * 3 + t * 5 + k) + 0.03 * Math.sin(a * 9 + k) * e * e;
-        const X = t * L / 2 + 0.03 * Math.sin(a * 2 + k), Y = Math.max(-0.62, Math.sin(a) * w) * q * 0.82 + R * 0.5 - 0.05 * R * Math.cos(t * 3), Z = Math.cos(a) * w * q * 1.12; return [x + X * cs + Z * sn, y + Y, z - X * sn + Z * cs]; }, (u, v) => 0.86 + 0.16 * Math.sin(u * 31 + v * 17 + k) * Math.abs(v * 2 - 1));
+      K.skin(M.cloth, c, 18, 14, (u, v) => { const a = -u * PI * 2, t = -Math.cos(Math.min(1, Math.max(0, v)) * PI), e = Math.min(0.9995, Math.abs(t)), q = R * (1 - e ** 5) ** 0.5 * (e > 0.86 && t > 0 ? 0.6 : 1) + (t > 0 ? 0.05 : 0.012) * R, w = 1 + 0.05 * Math.sin(a * 3 + t * 5 + k) + 0.09 * Math.sin(a * 9 + k + t * 3) * e ** 3 + 0.02 * Math.sin(t * 19 + a * 4);
+        const X = t * L / 2 + 0.03 * Math.sin(a * 2 + k), Y = Math.max(-0.62, Math.sin(a) * w) * q * 0.82 + R * 0.5 - 0.05 * R * Math.cos(t * 3), Z = Math.cos(a) * w * q * 1.12; return [x + X * cs + Z * sn, y + Y, z - X * sn + Z * cs]; }, (u, v) => (0.62 + 0.12 * Math.sin(u * 57 + k) * Math.abs(v * 2 - 1) + 0.07 * Math.sin(v * 41 + u * 9)) * (0.86 + 0.28 * ((Math.floor(u * 90) + Math.floor(v * 60)) % 2)));
+      const nx = x + L * 0.5 * cs, nz = z - L * 0.5 * sn, ny = y + R * 0.47; K.ball(M.cloth, C(c).multiplyScalar(0.6), nx + 0.03 * cs, ny, nz - 0.03 * sn, 0.055, 0.05, 0.055); for (let i = 0; i < 8; i++) { const g = (q) => [nx - 0.012 * cs + 0.045 * Math.cos(q) * sn, ny + 0.045 * Math.sin(q), nz + 0.012 * sn + 0.045 * Math.cos(q) * cs]; K.rod(M.matte, 0xa08a5c, g(i * PI / 4), g((i + 1) * PI / 4), 0.009); } // the neck, tied
     },
     // a stall shut for the night: a box of boards, the goods left on it under a tarpaulin that hangs in folds, a rope about it. Draws no chances
     covered(x, z, w, d, c, nu = 56) {
