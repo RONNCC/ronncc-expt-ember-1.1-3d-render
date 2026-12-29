@@ -8,10 +8,13 @@ import { signFont, WALKING } from './walking.js';
 
 const S = 2048, G = 512;
 export const LIT = {
-  board: (i) => [(i % 2) * 1024, Math.floor(i / 2) * 128, 1024, 128], painted: (i) => [(i % 4) * 512, 768 + Math.floor(i / 4) * 64, 512, 64],
+  board: (i) => [(i % 3) * 682, Math.floor(i / 3) * 128, 682, 128], painted: (i) => [(i % 6) * 341, 768 + Math.floor(i / 6) * 64, 341, 64],
   blade: (i) => (i < 12 ? [i * 170, 964, 160, 640] : [(i - 12) * 170, 1612, 160, 426]),
   mirror: [520, 1612, 480, 426], picture: (i) => [1012 + i * 170, 1612, 160, 213], notice: (i) => [1012 + i * 256, 1834, 250, 204],
 };
+// a second name for some of the trades in BOARDS, so that a long street does not say the same thing over and over: [number in BOARDS, name, Latin line].
+// Only characters the sign font already holds (assets/fonts/make-subset.sh). Each takes a cell after the BOARDS ones, lit and coloured as its trade's first.
+const SECOND = [[1, '順發米舖', 'SHUN FAT RICE'], [2, '金記紙鋪', 'KAM KEE PAPER'], [3, '良華綢緞', 'LEUNG WAH SILK'], [4, '泰昌染房', 'TAI CHEONG DYERS'], [5, '江記麵家', 'KONG KEE NOODLES'], [7, '萬安藥房', 'MAN ON DISPENSARY']];
 // how each name of BOARDS (facades.js) is lit: [kind, ground, ink, colour it throws on wall and road]
 const WHITE = [0.72, 0.92, 0.86], CREAM = '#ffe9bd';
 export const STYLE = [
@@ -48,8 +51,8 @@ function drawLit(BOARDS, rngOf) {
       c.font = `700 ${px}px ${CJK}`; c.save(); c.fillStyle = col; c.shadowColor = col;
       for (const [b, a] of [[px * 0.5, 0.35], [px * 0.2, 0.45]]) { c.shadowBlur = b; c.globalAlpha = a; c.fillText(ch, x, y); }
       c.shadowBlur = 0; c.globalAlpha = 1; c.fillText(ch, x, y); c.globalAlpha = 0.62; c.fillStyle = '#fff6ec'; c.fillText(ch, x, y); c.globalAlpha = 1; c.strokeStyle = col; c.lineWidth = px * 0.022; c.strokeText(ch, x, y); c.restore(); };
-    BOARDS.forEach(([name, sub, bg, ink], i) => {
-      const [kind, ground, inkL] = STYLE[i], along = (w, k) => w * (0.12 + 0.76 * (k / (name.length - 1)));
+    [...BOARDS.map(([name, sub, bg, ink], i) => [name, sub, bg, ink, i]), ...SECOND.map(([q, name, sub]) => [name, sub, BOARDS[q][2], BOARDS[q][3], q])].forEach(([name, sub, bg, ink, trade], i) => {
+      const [kind, ground, inkL] = STYLE[trade], along = (w, k) => w * (0.12 + 0.76 * (k / (name.length - 1)));
       cell(LIT.board(i), 1024, 128, (w, h) => {
         if (kind === 'neon') {
           c.fillStyle = ground; c.fillRect(0, 0, w, h); c.fillStyle = grad(0, 0, 0, h, [[0, 'rgba(0,0,0,0.75)'], [0.5, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.75)']]); c.fillRect(0, 0, w, h);
@@ -157,13 +160,15 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     const f = d + t / 2 + 0.004, a = w / 2 - 0.035, b = h / 2 - 0.035, P = [[u - a, y - b, f], [u + a, y - b, f], [u + a, y + b, f], [u - a, y + b, f]];
     box(M.metal, u, y, d, w, h, t, lit ? C('#454a48') : C('#2a2a28'), { ch: 0.02, back: true });
     if (lit) {
+      const other = SECOND.findIndex(([b]) => b === q), n = other >= 0 && hash(u, 9) < 0.5 ? BOARDS.length + other : q; // n: which name is on it
       const [kind] = STYLE[q], c = throws(q), hot = hash(u, 1) > 0.6, k = hot ? 1.25 : 0.62 + 0.3 * hash(u, 1), v = (kind === 'box' ? (WALKING ? 0.9 : 2.15) : kind === 'red' ? 1.75 : 1.7) * k; // two in five nearly white hot, the others quieter
-      quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(q)) });
+      quad(M.lit, ...P, [v, v, v], { uv: uvs(LIT.board(n)) });
       halo([u, y, f - 0.02], [1, 0, 0], [0, 1, 0], w, h, 0.17, scale(c, k * (kind === 'box' ? (WALKING ? 0.07 : 0.12) : 0.24))); halo([u, y, f - 0.03], [1, 0, 0], [0, 1, 0], w, h, 0.62 + (hot ? 0.4 : 0), scale(c, k * (kind === 'box' ? 0.028 : 0.04))); card([u, y + 0.5, 0.035], [w * 0.75, 0, 0], [0, 1.9, 0], scale(c, k * (kind === 'box' ? 0.05 : 0.085))); card([u, 0.172, 1.5], [w * 0.7, 0, 0], [0, 0, -1.5], scale(c, k * (kind === 'box' ? 0.055 : 0.065))); // close about the sign, faint further out, its colour on the wall over it and on the pavement
       lamp(u, y, f + 0.05, [0, 1], [w * 0.36, 0], scale(c, k * w * h * (kind === 'box' ? 1.5 : 3)), 0.32);
     } else {
+      const other = SECOND.findIndex(([b]) => b === q), n = other >= 0 && hash(u, 9) < 0.5 ? BOARDS.length + other : q;
       const L = [-0.28, 0.28].map((s) => u + w * s), sh = (x, v) => { let k = 0.05; for (const l of L) k += 0.16 / (((x - l) / 0.7) ** 2 + ((y + 0.42 - v) / 0.5) ** 2 + 0.12); return [k, k * 0.74, k * 0.46]; };
-      quad(M.lit, ...P, [1, 1, 1], { uv: uvs(LIT.painted(q)), sh, div: [10, 3] });
+      quad(M.lit, ...P, [1, 1, 1], { uv: uvs(LIT.painted(n)), sh, div: [10, 3] });
       for (const x of L) { tube(M.metal, [[x, y + 0.3, 0.12], [x, y + 0.52, 0.35], [x, y + 0.48, 0.62]], 0.012, 4, C('#2a2a28')); lathe(M.metal, x, y + 0.38, 0.64, [[0.085, 0], [0.05, 0.08], [0.02, 0.11]], 8, C('#23382e')); lathe(M.lamp, x, y + 0.385, 0.64, [[0.001, -0.015], [0.05, 0]], 8, [1.8, 1.25, 0.65]); }
       lamp(u, y + 0.3, 0.64, [0, 1], [w * 0.28, 0], [0.9, 0.62, 0.32], 0.12);
     }

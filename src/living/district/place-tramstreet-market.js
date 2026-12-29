@@ -141,7 +141,17 @@ const STALLS = {
       lantern(K, x, y, z, s, cols[(k * 2 + r) % cols.length], 2.4 + r * 0.12 - y);
     }
     K.light(-w / 4, 1.95, 0.1, { color: 0xffa850, i: 1.1 }); K.light(w / 4, 1.95, 0.1, { color: 0xffa850, i: 1.1 }); K.light(0, 1.8, -0.5, { color: 0xffa850, i: 0.7, r: 6 });
-    for (let k = 0; k < 12; k++) K.cyl(cols[k % 6], -w / 2 + 0.3 + (k % 6) * (w - 0.6) / 5, 0.83 + (k > 5 ? 0.05 : 0), k > 5 ? 0.7 : 0.25, 0.12, 0.12, 0.05, { seg: 12 }); // folded flat
+    if (!WALKING) for (let k = 0; k < 12; k++) K.cyl(cols[k % 6], -w / 2 + 0.3 + (k % 6) * (w - 0.6) / 5, 0.83 + (k > 5 ? 0.05 : 0), k > 5 ? 0.7 : 0.25, 0.12, 0.12, 0.05, { seg: 12 }); // folded flat
+    else for (let k = 0; k < 12; k++) { // on foot: lanterns folded flat show their pleats, the black hoop top and bottom and the loop to hang them by, some piled two high
+      const x = -w / 2 + 0.3 + (k % 6) * (w - 0.6) / 5 + 0.03 * Math.sin(k * 7.3), z = (k > 5 ? 0.66 : 0.27) + 0.03 * Math.sin(k * 4.1);
+      for (let n = 0, y = 0.815; n < 1 + ((k * 5) % 3 === 0); n++) {
+        const col = cols[(k + n * 2) % 6];
+        K.cyl(0x2a1a12, x, y + 0.008, z, 0.07, 0.07, 0.016, { seg: 16 });
+        for (let j = 0; j < 7; j++) { const rr = j % 2 ? 0.105 : 0.128; K.cyl(col, x, y + 0.021 + j * 0.0095, z, rr, rr, 0.0095, { seg: 20 }); }
+        K.cyl(0x2a1a12, x, y + 0.09, z, 0.07, 0.07, 0.016, { seg: 16 }); K.rod(0x8a2a1c, [x - 0.05, y + 0.1, z], [x, y + 0.116, z], 0.004, { seg: 3 }); K.rod(0x8a2a1c, [x, y + 0.116, z], [x + 0.05, y + 0.1, z], 0.004, { seg: 3 });
+        y += 0.1;
+      }
+    }
     seller(K, 0.55, 1.45, 'mend', 0x4a5a50);
   },
   crockery(K, w) {
@@ -184,7 +194,8 @@ function kite(K, x, y, z, a, b) {
 }
 function lantern(K, x, y, z, s, col, cord = 0.3) { K.dangle(y + cord, () => {
   K.rod(0x1c1814, [x, y + s, z], [x, y + cord, z], 0.006, { seg: 3 });
-  K.ball(col, x, y, z, s, s * 1.12, s, { seg: 10, glow: 0.85, vary: 0.15 });
+  K.ball(col, x, y, z, s, s * 1.12, s, { seg: WALKING ? 18 : 10, glow: WALKING ? 0.6 : 0.85, vary: 0.15 });
+  if (WALKING) { const rib = new K.THREE.Color(col).multiplyScalar(0.5).getHex(); for (const q of [-0.66, -0.33, 0, 0.33, 0.66]) { const rr = s * Math.sqrt(1 - q * q) * 1.012; K.cyl(rib, x, y + q * s * 1.12, z, rr, rr, 0.006, { seg: 18, glow: 0.35, open: true }); } } // the bamboo hoops show through the paper
   for (const e of [-1, 1]) K.cyl(0x2a1a12, x, y + e * s * 1.1, z, s * 0.4, s * 0.4, s * 0.22, { seg: 8 });
   K.rod(col, [x, y - s * 1.2, z], [x, y - s * 2.1, z], 0.012, { seg: 4 }); }); K.halo(x, y, z, s * 3, col, 0.22, 0.7);
 }
