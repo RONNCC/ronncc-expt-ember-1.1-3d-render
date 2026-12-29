@@ -217,7 +217,7 @@ void main() {
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
   vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 1.7 * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
-  vec3 sheen = vec3(${WALKING ? '0.0' : '0.16, 0.23, 0.26'}) * (0.25 + 0.75 * vCatch) * smoothstep(0.1, 0.8, -vQ.y) * smoothstep(0.25, 0.65, rho); // SHEEN of the Blender side
+  vec3 sheen = vec3(${WALKING ? '0.0' : '0.3, 0.42, 0.48'}) * (0.25 + 0.75 * vCatch) * smoothstep(0.1, 0.8, -vQ.y) * smoothstep(0.25, 0.65, rho); // SHEEN of the Blender side
   gl_FragColor = vec4(enc((GAIN * seen + lit) * pass + sheen), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
 }`.replace('GAIN', '1.0');
 
@@ -317,6 +317,16 @@ export function runners(seed, { x, half, h, lean, count, per }, { loop, fade }) 
   }
   return out;
 }
+// A few big round drops that have gathered low on the pane, in loose bunches: the film's window has them among far fewer small ones.
+export function bunches(seed, { x, half, y, rise, count }) {
+  const r = rng(seed), out = [];
+  for (let i = 0, n = 900000; i < count; i++) {
+    while ((++n * 0.6180339887) % 1 < 0.7) ;
+    const cx = x + ((Math.floor(i / 3) + 0.5) / Math.ceil(count / 3) * 2 - 1) * half;
+    out.push([cx + (r() - 0.5) * 0.09, y + r() ** 2 * rise, 0.0036 + 0.0022 * r(), 0, n]);
+  }
+  return out.map((v) => v.map(r4));
+}
 export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
   runners: { seed: 81, x: -0.28, half: 0.64, h: 0.92, lean: 0.14, count: 34, per: 8 },
   drops: [[-0.12, -0.053, 0.0027, 0.032, 5], [-0.151, -0.052, 0.0022, 0.018, 13], [-0.183, -0.071, 0.0025, 0.04, 18], [-0.132, -0.036, 0.0013, 0.004, 26], [-0.292, -0.05, 0.0017, 0.006, 34],
@@ -331,10 +341,11 @@ export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
     [-0.885, -0.058, 0.0028, 0, 240], [-0.927, -0.038, 0.0019, 0, 247], [-0.816, 0.004, 0.0027, 0, 254], [-0.805, -0.027, 0.0022, 0, 261], [-0.335, -0.086, 0.002, 0.004, 268],
     [-0.433, -0.081, 0.002, 0, 275], [-0.321, -0.043, 0.0022, 0.004, 282], [-0.368, -0.014, 0.0026, 0, 289], [-0.354, 0.025, 0.0021, 0.012, 296], [-0.32, 0.049, 0.0024, 0.012, 303],
     [-0.34, 0.051, 0.0025, 0.012, 310], [-0.889, 0.33, 0.0022, 0.004, 317],
-    ...spray(77, { x: -0.35, half: 0.85, h: 0.92, lean: 0.14, drops: 850, trickles: 12 }).filter(([x]) => x > -0.95),
-    ...spray(78, { x: -0.79, half: 0.155, h: 0.92, lean: 0.14, drops: 150, trickles: 1 }),
-    ...specks(79, { x: -0.35, half: 0.85, h: 0.92, count: 1100 }).filter(([x]) => x > -0.95),
-    ...specks(80, { x: -0.79, half: 0.155, h: 0.92, count: 200 })],
+    ...spray(77, { x: -0.35, half: 0.85, h: 0.92, lean: 0.14, drops: 500, trickles: 9 }).filter(([x]) => x > -0.95),
+    ...spray(78, { x: -0.79, half: 0.155, h: 0.92, lean: 0.14, drops: 90, trickles: 1 }),
+    ...specks(79, { x: -0.35, half: 0.85, h: 0.92, count: 620 }).filter(([x]) => x > -0.95),
+    ...specks(80, { x: -0.79, half: 0.155, h: 0.92, count: 120 }),
+    ...bunches(82, { x: -0.3, half: 0.6, y: -0.32, rise: 0.22, count: 36 })],
   bands: [[-0.19, 0.099, 0.34, 0.015, 0.7], [-0.11, 0.087, 0.3, 0.01, 0.5], [-0.27, 0.112, 0.2, 0.007, 0.35], [-0.86, 0.13, 0.12, 0.008, 0.35], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
 export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 400, dress = null }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';

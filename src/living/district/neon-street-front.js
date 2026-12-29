@@ -197,7 +197,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   // hardware shop
   sign('日昌五金', -13.03, -12.39, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09, side: [0x6f8f88, 1.0], yaw: 6, deep: 0.6 }); sign('WO KEE', -13.03, -12.39, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#1a7048', { k: 0.8, latin: true, pad: 0.08, side: [0x22704c, 0.7], yaw: 6, deep: 0.6 });
   slab(soot, -13.3, -11.7, 2.12, 2.6, 52.3, 52.58); sign('和記五金', -13.2, -11.98, 2.17, 2.52, 52.6, '#a87430', '#0d0f0c', { k: 0.7 }); sign('WO KEE', -11.92, -11.7 + 0.45, 2.24, 2.48, 52.62, '#f0c878', '#0d0f0c', { k: 0.9, latin: true });
-  sign('明珠冰室', -11.1, -9.4, 2.2, 2.62, 53.0, '#3a3c36', '#f8f4e2', { k: 1.15, halo: 0xfff0d0, ho: 0.15, pad: 0.05 });
+  sign('明珠冰室', -11.1, -9.4, 2.2, 2.62, 53.0, '#3a3c36', '#f8f4e2', { k: WALKING ? 1.15 : 2.6, halo: 0xfff0d0, ho: 0.15, pad: 0.05 });
 
   // ---------- ground floor ----------
   const mouth = glow(0x5a2e14, 0.4), cool = glow(0x16302f, 0.4), lit = glow(0xd8e8cc, 0.6), gilt = glow(0xffa048, 1.6);
@@ -209,8 +209,15 @@ export function buildFront(THREE, { group, halo, rnd }) {
   });
   foyer.color.setHex(0x2a160c); foyer.emissiveIntensity = 0.8;
   const canvas = std(0x101a20, { roughness: 0.9, emissive: 0x0b1215, emissiveIntensity: 1 });
-  for (const [x0, x1, y] of [[-23.2, -21.75, 2.1], [-21.6, -18.8, 2.08], [-13.4, -11.3, 2.02], [-11.2, -9, 2.08]]) { const a = slab(canvas, x0, x1, y - 0.025, y + 0.025, 52.4, 53.5); a.rotation.x = 0.3; slab(canvas, x0, x1, y - 0.36, y - 0.17, 53.44, 53.46); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) rod(iron, [x, y - 0.19, 53.42], [x, y - 0.55, 52.4], 0.01); }
+  for (const [x0, x1, y] of [[-23.2, -21.75, 2.1], [-21.6, -18.8, 2.08], [-13.4, WALKING ? -11.3 : -11.7, 2.02], ...(WALKING ? [[-11.2, -9, 2.08]] : [])]) { const a = slab(canvas, x0, x1, y - 0.025, y + 0.025, 52.4, 53.5); a.rotation.x = 0.3; slab(canvas, x0, x1, y - 0.36, y - 0.17, 53.44, 53.46); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) rod(iron, [x, y - 0.19, 53.42], [x, y - 0.55, 52.4], 0.01); }
   for (const [x0, x1, m] of [[-23.1, -21.8, mouth], [-21.5, -20.1, cool], [-19.9, -18.55, cool], [-18.1, -15.5, foyer], [-14.8, -13.6, cool], [-13.3, -11.8, cool], [-11.1, -9.0, mouth]]) slab(m, x0, x1, 0.1, 1.95, B + 0.02, B + 0.05);
+  if (!WALKING) { // the ice room as the film shows it from the upper deck: no awning, a lamp strip under its light box, a pale lit front with a red board
+    slab(glow(0xffe6bc, 3.6), -11.65, -9.4, 2.07, 2.13, 53.04, 53.1);
+    slab(glow(0xf0dcb4, 1.0, 0x2a2418), -11.6, -9.1, 1.2, 2.1, 52.52, 52.56);
+    for (const x of [-11.2, -10.75, -10.05, -9.45]) slab(soot, x - 0.025, x + 0.025, 1.2, 2.1, 52.56, 52.6);
+    slab(rust, -11.6, -9.1, 1.56, 1.6, 52.56, 52.62);
+    sign('奶茶', -10.68, -10.18, 1.68, 1.92, 52.66, '#ffe2c4', '#b4180a', { k: 1.7 });
+  }
   for (const x of [-23.25, -21.65, -20.0, -18.45, -15.15, -13.45, -11.5, -8.8]) slab(wallB, x - 0.15, x + 0.15, 0, 2.2, B, 52.5);
   for (const [x, y] of [[-17.85, 1.7], [-15.58, 1.7]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.15, 28), gilt); m.position.set(x, y, 52.5); parts.add(m); slab(iron, x - 0.05, x + 0.05, y - 0.15, y + 0.02, 52.5, 52.52); slab(soot, x - 0.19, x + 0.19, 0.2, 2.1, 52.3, 52.48); }
   slab(rust, -17.55, -15.85, 1.28, 1.34, 52.2, 52.5); slab(gilt, -17.4, -16.1, 1.36, 1.375, 52.46, 52.5); for (const x of [-17.3, -16.7, -16.1]) slab(rust, x - 0.03, x + 0.03, 0.1, 2.0, 52.2, 52.3); // ticket window and doors
