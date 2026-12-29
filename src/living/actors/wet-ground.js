@@ -18,7 +18,7 @@ export const WET = {
   // Where feet and wheels have worn the crossing hollow a smooth film stands, broken by the finest stones: x, z, half sizes (m), how much it shows. rest: what the road round them shows
   pools: [[14.4, 33.7, 2.4, 1.1, 1.1], [17.6, 28.8, 1.9, 0.42, 2.2], [14.81, 32.13, 0.55, 0.7, 2.6], [14.75, 33.45, 1.2, 0.62, 1.4], [16.3, 26.6, 0.4, 0.22, 2.4], [15, 26.9, 0.45, 0.25, 2.4], [16.35, 27.72, 0.6, 0.3, 3.4], [14.95, 27.5, 0.55, 0.3, 3.4], [14.2, 30.4, 1.7, 1.3, 0.7], [16.5, 34, 1, 0.3, 3.4], [14.1, 34.48, 0.62, 0.4, 2], [17.5, 28.8, 1.3, 0.5, 3.4], [15.9, 33.9, 0.75, 0.3, 3], [15.15, 28.3, 0.6, 0.3, 3.2]],
   ragged: 2.4, torn: 0.9, soft: 0.25, rest: 0.4, crisp: [0.16, 0.1], // steep and grain in the pools: light breaks into fine grain there, and washes out on the road round them
-  wind: [[0.09, 0.9, 0.3], [0.034, 0.9, 0.75]], gust: 0.32, warp: 8, calm: [7, 13, 0.4, 0.005], // ripples that the wind draws on the pools: m, direction; steepest slope; how crooked they run
+  wind: [[0.09, 0.9, 0.3], [0.034, 0.9, 0.75]], gust: 0.18, warp: 8, calm: [7, 13, 0.4, 0.005], // ripples that the wind draws on the pools: m, direction; steepest slope; how crooked they run
   still: 0.5,  fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
 };
 export const LAYER2 = [0.8, 0.6, 0.83]; // cos, sin, scale of the second layer of the tile
