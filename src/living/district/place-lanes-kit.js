@@ -266,7 +266,7 @@ export function makeKit(THREE, seed) {
   const T = {};
   for (const [k, g] of Object.entries({
     box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, WALKING ? 16 : 10), tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 5, 1, true),
-    thin: new THREE.CylinderGeometry(0.5, 0.5, 1, 3, 1, true), pin: new THREE.CylinderGeometry(0.5, 0.5, 1, 5), pea: WALKING ? new THREE.SphereGeometry(0.5, 7, 5) : new THREE.IcosahedronGeometry(0.5, 0), bead: new THREE.SphereGeometry(0.5, WALKING ? 10 : 6, WALKING ? 7 : 4),
+    thin: new THREE.CylinderGeometry(0.5, 0.5, 1, 3, 1, true), pin: new THREE.CylinderGeometry(0.5, 0.5, 1, WALKING ? 9 : 5), pea: WALKING ? new THREE.SphereGeometry(0.5, 7, 5) : new THREE.IcosahedronGeometry(0.5, 0), bead: new THREE.SphereGeometry(0.5, WALKING ? 10 : 6, WALKING ? 7 : 4),
     ball: new THREE.SphereGeometry(0.5, WALKING ? 14 : 8, WALKING ? 10 : 6), cone: new THREE.CylinderGeometry(0.12, 0.5, 1, 10, 1, true), taper: new THREE.CylinderGeometry(0.5, 0.36, 1, WALKING ? 16 : 10), ring: new THREE.TorusGeometry(0.5, 0.03, 3, 12),
   })) { const n = g.index ? g.toNonIndexed() : g; T[k] = { p: n.attributes.position.array, n: n.attributes.normal.array, uv: n.attributes.uv.array }; }
 
