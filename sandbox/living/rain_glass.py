@@ -32,18 +32,19 @@ BIG = 9.0  # radius in pixels from which Cycles has samples enough to find the s
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.6  # share of the light that thick film throws into its fan
 SMOOTH, THREAD = 0.8, 0.45  # of that, by the patches as a whole and by their threads
-VEIL = (0.08, 0.12, 0.155)  # share of the light on the pane that the condensation passes on
+VEIL = (0.14, 0.255, 0.34)  # share of the light on the pane that the condensation passes on
 GAIN = 0.85  # of the light through a drop
 HIDE = 0.45  # share of the view that the thickest condensation hides
 PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small strong light is on film
 SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
+SHEEN = (0.16, 0.23, 0.26)  # the pale crescent low in every drop, where it turns the sky to the eye: without it a drop against a dark street cannot be seen
 BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane are a little out of focus
-SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
-HALO = (0.01, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
+SOFT = (0.0009, 0.0016)  # radians: how far the wet film and the mist on it spread the view, where the pane is clearest .. where it is wettest
+HALO = (0.072, 0.018)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
-NEON = (4.4, 0.07, 160, 0.17)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends
+NEON = (55.0, 0.14, 160, 0.28, 1.7)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends; the brightest it gets
 GREY = 0.4  # how far a smear fades towards grey: the film scatters all colours alike, and a sign is whiter than its own colour
 SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
@@ -298,20 +299,24 @@ def film_material(strands):
     N = Nodes("wetGlass.film")
     film = N.attr("film")
     uv = N.uv()  # metres on the pane
-    def ripple(offset):
-        mp = N.v("MULTIPLY_ADD", uv, (24.0, 60.0, 1.0), offset)
+    def noise(size, offset):
+        mp = N.v("MULTIPLY_ADD", uv, (*size, 1.0), offset)
         n = N.nt.nodes.new("ShaderNodeTexNoise")
         n.noise_dimensions = "2D"
         n.inputs["Scale"].default_value = 1.0
         n.inputs["Detail"].default_value = 1.0
         N.nt.links.new(mp, n.inputs["Vector"])
-        return N.m("MULTIPLY", N.m("SUBTRACT", n.outputs["Fac"], 0.5), N.m("MULTIPLY", film, 0.0007))
+        return n.outputs["Fac"]
+
+    def ripple(offset):  # rain wets the whole pane a little, so nothing behind it stands quite straight
+        return N.m("MULTIPLY", N.m("SUBTRACT", noise((24.0, 60.0), offset), 0.5), N.m("MULTIPLY_ADD", film, 0.0007, 0.0022))
+    wetter = N.new("MapRange", noise((3.1, 5.3), (11.0, 4.0, 0.0)), 0.35, 0.65, *SOFT)
     dust = N.nt.nodes.new("ShaderNodeTexWhiteNoise")  # another number for every ray
     dust.noise_dimensions = "2D"
     N.nt.links.new(uv, dust.inputs["Vector"])
     some = N.nt.nodes.new("ShaderNodeSeparateColor")
     N.nt.links.new(dust.outputs["Color"], some.inputs[0])
-    far = N.m("MULTIPLY", N.m("SQRT", N.m("MULTIPLY", N.m("LOGARITHM", N.m("MAXIMUM", some.outputs[0], 1e-4), math.e), -2.0)), SOFT)  # Box and Muller: a round soft spot
+    far = N.m("MULTIPLY", N.m("SQRT", N.m("MULTIPLY", N.m("LOGARITHM", N.m("MAXIMUM", some.outputs[0], 1e-4), math.e), -2.0)), wetter)  # Box and Muller: a round soft spot
     turn = N.m("MULTIPLY", some.outputs[1], 2 * math.pi)
     bent = N.bent(N.m("ADD", ripple((0.0, 0.0, 0.0)), N.m("MULTIPLY", far, N.m("COSINE", turn))), N.m("ADD", ripple((7.3, 2.1, 0.0)), N.m("MULTIPLY", far, N.m("SINE", turn))), N.attr("clear", "Color"), N.m("MULTIPLY", film, 0.003))  # low enough to stay singular, see real_signs()
     ny, nx = strands.shape
@@ -631,7 +636,8 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
         spot = 1.5 * np.exp(-((qx - gx[:, None, None]) ** 2 + (qy - gy[:, None, None]) ** 2) / 1.2)  # 1 on average
         ph, th = 40 * rows[:, 4][:, None, None], TURN[None, None]
         ex = (r + BLUR * dist) * (1 + 0.16 * np.sin(2 * th + ph) + 0.1 * np.sin(3 * th + 1.7 * ph)) / 1.1  # dirt holds the edge back in places: no drop is round
-        sheet(x + qx * ex / np.sqrt(tall), y + qy * ex * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, 0.62 - 0.6 * smooth(0.45, 1.0, np.hypot(qx, qy)), col[:, None, None] * spot[..., None], big, True)
+        sheet(x + qx * ex / np.sqrt(tall), y + qy * ex * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, 0.62 - 0.6 * smooth(0.45, 1.0, np.hypot(qx, qy)),
+              col[:, None, None] * spot[..., None] + (smooth(0.1, 0.8, -qy) * smooth(0.25, 0.65, np.hypot(qx, qy)) * (0.25 + 0.75 * rows[:, 4][:, None, None]))[..., None] * np.array(SHEEN), big, True)
     on = run[:, 0, 0] > r[:, 0, 0]
     if on.any():
         x, y, r, run, tall = x[on], y[on], r[on], run[on], tall[on]
@@ -748,12 +754,14 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         out = np.maximum(0, np.maximum(np.abs(s[:, 0]) - w / 2, np.abs(s[:, 1]) - h / 2)) / dist  # far outside the pane: weak
         weight = S[:, 3:6].sum(1) / (1 + (out / SPREAD) ** 2) ** 1.5
         hue = np.sort(S[:, 3:6], 1)
-        pure = weight * np.clip((1 - hue[:, 1] / np.maximum(hue[:, 2], 1e-9) - 0.78) / 0.1, 0, 1)  # red, green: not the amber of the shops
+        pure = weight * np.clip((1 - hue[:, 1] / np.maximum(hue[:, 2], 1e-9) - 0.78) / 0.1, 0, 1) * (S[:, 6] > 0)  # bright red, green: not the amber of the shops, nor a dark board
         pure = np.argsort(-pure)[:min(NEON[2], np.count_nonzero(pure))]
         a = np.stack([np.clip(s[pure, 0], -w / 2, w / 2), np.full(len(pure), math.copysign(0.12, eye[2])), np.clip(s[pure, 1], -h / 2, h / 2)], 1) @ np.array(M)[:3, :3].T + np.array(M)[:3, 3]
         pure = pure[lights.clear(dg, a, S[pure, :3])]
-        off = np.hypot(P[:, None, 0] - s[None, pure, 0], P[:, None, 1] - s[None, pure, 1]) / dist
-        neon = NEON[0] * HEADROOM / (2 * math.pi * NEON[1] ** 2) * (np.exp(-off / NEON[1]) * np.maximum(0, 1 - (off / NEON[3]) ** 2) ** 2) @ (S[pure, 3:6] * (S[pure, 3:6] / hue[pure, 2:]))
+        side = P[:, None, 0] - s[None, pure, 0]  # the wind of the ride draws the wet film out to one side, as the band
+        off = np.hypot(np.where(side < 0, 2 * side, side), 2 * (P[:, None, 1] - s[None, pure, 1])) / dist
+        neon = NEON[0] * HEADROOM / (2 * math.pi * NEON[1] ** 2) * (np.exp(-off / NEON[1]) * np.maximum(0, 1 - (off / NEON[3]) ** 2) ** 2) @ (S[pure, 3:6] * (S[pure, 3:6] / hue[pure, 2:]) ** 0.75)
+        neon = neon / (1 + neon.max(1, keepdims=True) / NEON[4])
         top = np.argsort(-weight)[:SOURCES]
         S, s = S[top], s[top]
         # one look per half cubic metre of sign: a ray through the whole street costs milliseconds
@@ -780,7 +788,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     i = np.arange(nx * ny).reshape(ny, nx)
     quads = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     fill(ob, np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1), quads, P,
-         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": veil_at(h, P[:, 0], P[:, 1])[:, None] * wet * (VEIL * air + glow) + 0.5 * wet * neon},
+         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": (veil_at(h, P[:, 0], P[:, 1]) * (0.65 + 0.35 * smooth(0.18, 0.45, P[:, 1] / h + 0.5)))[:, None] * wet * (VEIL * air + glow) + 0.5 * wet * neon},
          np.stack([P[:, 0] / w + 0.5, psi_at(lean, P[:, 0], P[:, 1]) / pane["period"]], 1))
     return used
 

@@ -19,7 +19,7 @@ export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: 
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
 const NEON = 1.5; // how much of a pure red or green sign's light the wet glass spreads round it (NEON of the Blender side)
-const VEIL = [0.08, 0.12, 0.155], DIM = 0.45, HALO = 0.014, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.14, 0.255, 0.34], DIM = 0.45, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 export const RIDING = { value: false }; // the page's tram camera looks out past the passenger: through a pane this close the street came out black, so its water is left out
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
@@ -140,7 +140,7 @@ void main() {
   float film = texture2D(tFilm, vUv).r * uWet, c1 = 1.7 * vP.x + 5.0 * vP.y, c2 = 4.3 * vP.x - 3.0 * vP.y + 1.0, k = tan(uLean);
   float thread = texture2D(tStrand, vec2(vUv.x, (vP.y - k * vP.x - 0.015 * sin(c1) - 0.006 * sin(c2)) / uPeriod)).r * uWet; // psiAt
   vec2 bend = film * vec2(sin(vP.x * 210.0 + 9.0 * sin(vP.y * 23.0)), 0.5 * sin(vP.y * 160.0 + 7.0 * sin(vP.x * 31.0))) * 0.00025;
-  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), ${WALKING ? '0.1' : '0.2'} + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
+  vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), ${WALKING ? '0.1' : '1.4'} + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
   float veil = (1.0 - 0.58 * smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet${WALKING ? ' * 0.18' : ''}; // veilAt; on foot one looks in from the street, close by: hardly any
   if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * (0.35 * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb)) + ${HALO.toFixed(3)} * 4.0 * deep(dec(textureLod(tScene, uv, 5.5).rgb)));
   ${WALKING ? '' : `vec3 pure = dec(textureLod(tScene, uv, 5.0).rgb); float hi = max(pure.r, max(pure.g, pure.b)), mid = pure.r + pure.g + pure.b - hi - min(pure.r, min(pure.g, pure.b));
@@ -217,7 +217,8 @@ void main() {
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
   vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 1.7 * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
-  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
+  vec3 sheen = vec3(${WALKING ? '0.0' : '0.16, 0.23, 0.26'}) * (0.25 + 0.75 * vCatch) * smoothstep(0.1, 0.8, -vQ.y) * smoothstep(0.25, 0.65, rho); // SHEEN of the Blender side
+  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass + sheen), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
 }`.replace('GAIN', '1.0');
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and
@@ -271,7 +272,7 @@ function grab(THREE, renderer, u) {
 // towards +x, which is right when the vehicle drives towards +x).
 // dress: a stretch of pane with water put where one wants it, for a window that a shot looks through: { x, half (m along the pane), keep (share of the simulated
 // drops that stay there), drops: [x, y, radius, run in m, number], bands }. The water stays on the glass for as long as the story runs.
-export function dressed({ x, half, keep, drops: placed }, d) {
+export function dressed({ x, half, keep, drops: placed, runners: run_ }, d) {
   const w = d.tile * d.copies, seg = [], u = (v) => Math.round((((v + w / 2) % w + w) % w) * 1e4);
   for (let k = 0; k < d.copies; k++) for (let i = 0; i < d.seg.length; i += SEG) {
     const at = onPane(d, d.seg[i + 3] * 1e-4, k);
@@ -279,10 +280,45 @@ export function dressed({ x, half, keep, drops: placed }, d) {
     seg.push(d.seg[i], d.seg[i + 1], d.seg[i + 2], u(at), d.seg[i + 4], d.mirror * d.seg[i + 5], ...d.seg.slice(i + 6, i + SEG));
   }
   for (const [px, py, r, run, id] of placed) seg.push(id, 0, Math.round((d.loop + d.fade) * 100), u(px), Math.round(py * 1e4), 0, -30, Math.round(r * 1e5), Math.round(r * 1e5), Math.round(run * 1e4), 0);
+  if (run_) for (const p of runners(run_.seed, run_, d)) seg.push(p.n, Math.round(p.t * 100), Math.round(p.len * 100), u(p.x), Math.round(p.y * 1e4), Math.round(p.dx * 1e4), Math.round(p.dy * 1e4), Math.round(p.r * 1e5), Math.round(p.r * 1e5), Math.round(p.run * 1e4), 0);
   return { ...d, seg, tile: w, copies: 1, off: 0, mirror: 1 };
 }
+// Rain all over such a stretch: many fine drops of mixed sizes, mostly dull, and a few thin trickles that broke up into rows of short runs.
+export function spray(seed, { x, half, h, lean, drops, trickles }) {
+  const r = rng(seed), out = [], id = (k) => { let n = 1000 + 7 * out.length; while ((n * 0.6180339887) % 1 > k) n++; return n; }, u = () => (r() - 0.5) * (h - 0.02);
+  for (let i = 0; i < drops; i++) { const a = 0.0012 + 0.0022 * r() ** 3; out.push([x + (2 * r() - 1) * half, u(), a, a > 0.0016 && r() < 0.5 ? 0.004 + 0.012 * r() : 0, id(r() < 0.25 ? 1 : 0.3)]); } // one in four is a bright one
+  for (let i = 0; i < trickles; i++) {
+    let px = x + ((i + 0.2 + 0.6 * r()) / trickles * 2 - 1) * half, y = u();
+    for (let k = 2 + Math.floor(4 * r()); k > 0 && y < h / 2 - 0.02; k--) {
+      const run = 0.012 + 0.025 * r(); out.push([px, y, 0.0009 + 0.0009 * r(), run, id(0.4)]);
+      const up = run * (1.15 + 0.5 * r()); y += up; px += runLean(lean) * up + 0.003 * (r() - 0.5);
+    }
+  }
+  return out.map((v) => v.map(r4));
+}
 // The film's tram window, measured in its frame 592: slim drops in a row where the pane is lit from the cinema board, two broken trickles high up, one broad band.
+// And a mist of tiny specks between them, uneven and very faint: they take the colour of what is behind them and none runs.
+export function specks(seed, { x, half, h, count }) {
+  const r = rng(seed), out = [];
+  for (let i = 0, n = 500000; i < count; i++) { while ((++n * 0.6180339887) % 1 > 0.22) ; out.push([x + (2 * r() - 1) * half, (r() - 0.5) * (h - 0.02), 0.0007 + 0.0007 * r() ** 2, 0, n]); }
+  return out;
+}
+// Drops that slide down the pane while one watches, each drawing its trail: without something that moves, still water does not read as rain.
+// Each falls its own stretch again and again, `per` times in the story, so the loop closes. Pieces as in glass-sim.js.
+export function runners(seed, { x, half, h, lean, count, per }, { loop, fade }) {
+  const r = rng(seed), out = [], period = loop / per, end = loop + fade;
+  for (let i = 0, n = 700000; i < count; i++) {
+    while ((++n * 0.6180339887) % 1 < 0.8) ; // bright ones
+    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.008 + 0.1 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
+    for (let t = -phase; t < end; t += period) {
+      const from = Math.max(0, t), to = Math.min(end, t + period), u = (from - t) / period, v = (to - t) / period;
+      if (to - from >= 0.01) out.push({ n, t: from, len: to - from, x: px + dx * u, y: y - fall * u, dx: dx * (v - u), dy: -fall * (v - u), r: a, run: tail });
+    }
+  }
+  return out;
+}
 export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
+  runners: { seed: 81, x: -0.28, half: 0.64, h: 0.92, lean: 0.14, count: 34, per: 8 },
   drops: [[-0.12, -0.053, 0.0027, 0.032, 5], [-0.151, -0.052, 0.0022, 0.018, 13], [-0.183, -0.071, 0.0025, 0.04, 18], [-0.132, -0.036, 0.0013, 0.004, 26], [-0.292, -0.05, 0.0017, 0.006, 34],
     [-0.297, -0.056, 0.0012, 0, 47], [-0.262, -0.076, 0.0014, 0.005, 60], [-0.336, -0.083, 0.0013, 0.007, 68], [-0.391, -0.085, 0.0015, 0.004, 81], [-0.399, -0.087, 0.0012, 0, 89],
     [-0.026, 0.0065, 0.0013, 0.005, 4], [-0.268, 0.01, 0.0011, 0, 12], [-0.296, 0.011, 0.0011, 0.006, 25], [-0.075, -0.068, 0.0012, 0.045, 7], [-0.021, -0.078, 0.0011, 0.034, 20],
@@ -294,7 +330,11 @@ export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
     [-0.698, -0.029, 0.0021, 0.004, 205], [-0.7, -0.057, 0.0025, 0, 212], [-0.7, -0.092, 0.0028, 0, 219], [-0.624, 0.363, 0.0024, 0, 226], [-0.809, -0.11, 0.0023, 0, 233],
     [-0.885, -0.058, 0.0028, 0, 240], [-0.927, -0.038, 0.0019, 0, 247], [-0.816, 0.004, 0.0027, 0, 254], [-0.805, -0.027, 0.0022, 0, 261], [-0.335, -0.086, 0.002, 0.004, 268],
     [-0.433, -0.081, 0.002, 0, 275], [-0.321, -0.043, 0.0022, 0.004, 282], [-0.368, -0.014, 0.0026, 0, 289], [-0.354, 0.025, 0.0021, 0.012, 296], [-0.32, 0.049, 0.0024, 0.012, 303],
-    [-0.34, 0.051, 0.0025, 0.012, 310], [-0.889, 0.33, 0.0022, 0.004, 317]],
+    [-0.34, 0.051, 0.0025, 0.012, 310], [-0.889, 0.33, 0.0022, 0.004, 317],
+    ...spray(77, { x: -0.35, half: 0.85, h: 0.92, lean: 0.14, drops: 850, trickles: 12 }).filter(([x]) => x > -0.95),
+    ...spray(78, { x: -0.79, half: 0.155, h: 0.92, lean: 0.14, drops: 150, trickles: 1 }),
+    ...specks(79, { x: -0.35, half: 0.85, h: 0.92, count: 1100 }).filter(([x]) => x > -0.95),
+    ...specks(80, { x: -0.79, half: 0.155, h: 0.92, count: 200 })],
   bands: [[-0.19, 0.099, 0.34, 0.015, 0.7], [-0.11, 0.087, 0.3, 0.01, 0.5], [-0.27, 0.112, 0.2, 0.007, 0.35], [-0.86, 0.13, 0.12, 0.008, 0.35], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
 export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 400, dress = null }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';

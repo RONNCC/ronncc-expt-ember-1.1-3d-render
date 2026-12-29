@@ -25,7 +25,7 @@ function lettering(text, fg, bg, { vertical = false, tube = false, pad = 0.08, l
       c.font = latin ? `700 200px ${LATIN}` : `${tube ? 700 : 500} 200px ${CJK}`;
       const m = c.measureText(s), iw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight || 1, ih = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent || 1;
       c.save(); c.translate(x, y); c.scale(cw / iw, ch / ih); c.translate((m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-      if (tube) { c.globalAlpha = 0.25; c.fillText(s, 0, 0); c.globalAlpha = 1; c.lineWidth = 7; c.strokeText(s, 0, 0); } else c.fillText(s, 0, 0);
+      if (tube) { c.globalAlpha = 0.25; c.fillText(s, 0, 0); c.globalAlpha = 1; c.lineWidth = line; c.strokeText(s, 0, 0); } else c.fillText(s, 0, 0);
       if (thin) { c.strokeStyle = bg; c.lineWidth = thin; c.strokeText(s, 0, 0); c.strokeStyle = fg; } // the light behind eats into painted strokes
       c.restore();
     };
@@ -192,10 +192,10 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('明星', -16.97, -16.33, 1.9, 2.14, 52.74, '#ffd8a8', '#c01408', { k: 2.2 }); sign('票房', -16.31, -16.01, 1.41, 1.57, 53.2, '#fff4dc', '#14181a', { k: 1.6 });
   // red neon blade: bent tube round every stroke. For the film its board is dark: the red of the picture is the mist on the tram's wet glass (NEON in rain_glass.py)
   if (WALKING) sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff5a22', '#b81406', { vertical: true, tube: true, rail: true, k: 1.6, halo: 0xff2010, ho: 0.4, wall: B, pad: 0.13, side: [0x9a1808, 0.9], yaw: 0, edge: 0xff5a22, deep: 0.34 });
-  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff6a24', '#6a0604', { vertical: true, tube: true, rail: true, k: 1.12, wall: B, pad: 0.13, side: [0x8a1406, 0.9], yaw: 0, edge: 0xff4a18, deep: 0.34 });
+  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff7a2c', '#2e0201', { vertical: true, tube: true, rail: true, line: 5, k: 1.12, wall: B, pad: 0.13, side: [0x8a1406, 0.9], yaw: 0, edge: 0xff4a18, deep: 0.34 });
   sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06, side: [0x8a1406, 0.8], yaw: 0, deep: 0.34 });
   // hardware shop
-  sign('日昌五金', -13.03, -12.39, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09, side: [0x6f8f88, 1.0], yaw: 6, deep: 0.6 }); sign('WO KEE', -13.03, -12.39, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#12583a', { k: 0.8, latin: true, pad: 0.08, side: [0x22704c, 0.7], yaw: 6, deep: 0.6 });
+  sign('日昌五金', -13.03, -12.39, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09, side: [0x6f8f88, 1.0], yaw: 6, deep: 0.6 }); sign('WO KEE', -13.03, -12.39, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#1a7048', { k: 0.8, latin: true, pad: 0.08, side: [0x22704c, 0.7], yaw: 6, deep: 0.6 });
   slab(soot, -13.3, -11.7, 2.12, 2.6, 52.3, 52.58); sign('和記五金', -13.2, -11.98, 2.17, 2.52, 52.6, '#a87430', '#0d0f0c', { k: 0.7 }); sign('WO KEE', -11.92, -11.7 + 0.45, 2.24, 2.48, 52.62, '#f0c878', '#0d0f0c', { k: 0.9, latin: true });
   sign('明珠冰室', -11.1, -9.4, 2.2, 2.62, 53.0, '#3a3c36', '#f8f4e2', { k: 1.15, halo: 0xfff0d0, ho: 0.15, pad: 0.05 });
 
