@@ -17,6 +17,7 @@ export function makeProps(K) {
       K.box(M.matte, 0x1c150e, x, y + h / 2, z, w - 0.03, h - 0.03, d - 0.03, ry);
       for (let i = 0; i < 3; i++) K.box(M.matte, C(c).multiplyScalar(0.85 + rnd() * 0.3), x, y + h * (0.17 + i * 0.33), z, w, h * 0.24, d, ry);
       for (const e of [-1, 1]) K.box(M.matte, c, x + e * (w / 2 - 0.04) * k + (d / 2 + 0.005) * s, y + h / 2, z - e * (w / 2 - 0.04) * s + (d / 2 + 0.005) * k, 0.05, h, 0.02, ry);
+      if (WALKING) for (let i = 0; i < 4; i++) { const v = ((i + 0.5) / 4 - 0.5) * (d - 0.01), t = Math.abs(Math.sin(x * 37 + z * 91 + i * 7)); K.box(M.matte, C(c).multiplyScalar(0.8 + 0.4 * t), x + v * s, y + h - 0.006, z + v * k, w - 0.01, 0.018, d / 4 - 0.014, ry); } // a lid of four boards: from above it was a black hole
     },
     // crate of something: small balls heaped on top
     goods(x, y, z, c, w = 0.6, d = 0.42, n = 14, r = 0.055, ry = 0) {
@@ -24,7 +25,7 @@ export function makeProps(K) {
       for (let i = 0; i < n; i++) { const u = (rnd() - 0.5) * (w - 0.14), v = (rnd() - 0.5) * (d - 0.14); K.ball(M.matte, C(c).multiplyScalar(0.8 + rnd() * 0.4), x + u * Math.cos(ry) + v * Math.sin(ry), y + 0.27 + rnd() * 0.05, z - u * Math.sin(ry) + v * Math.cos(ry), r); }
     },
     sack(x, y, z, c = 0xa89a78, r = 0.24) { K.ball(M.matte, c, x, y + r * 0.85, z, r, r * 0.95, r * 0.8, rnd() * 3); K.cyl(M.matte, c, x, y + r * 1.75, z, 0.07, 0.12, rnd() * 0.3, 0, 'taper'); },
-    basket(x, y, z, r = 0.24, h = 0.28, c = 0xa08856) { K.cyl(M.matte, c, x, y + h / 2, z, r, h, 0, 0, 'taper'); K.cyl(M.matte, 0x2c2214, x, y + h - 0.005, z, r * 0.9, 0.02); K.ring(M.matte, 0xb89c66, x, y + h, z, r, 0, PI / 2); },
+    basket(x, y, z, r = 0.24, h = 0.28, c = 0xa08856) { K.cyl(M.matte, c, x, y + h / 2, z, r, h, 0, 0, 'taper'); K.cyl(M.matte, 0x2c2214, x, y + h - 0.005, z, r * 0.9, 0.02); if (WALKING) for (let i = 0; i < 13; i++) { const q = i * 2.4, R = r * 0.74 * Math.sqrt(i / 13), t = Math.abs(Math.sin(x * 53 + z * 29 + i * 5)); K.ball(M.matte, C(0x6f8a3e).multiplyScalar(0.65 + 0.6 * t), x + Math.cos(q) * R, y + h + 0.015 + (r - R) * 0.16, z + Math.sin(q) * R, r * 0.24); } K.ring(M.matte, 0xb89c66, x, y + h, z, r, 0, PI / 2); },
     bucket(x, y, z, c = 0x5c7a80) { K.cyl(M.metal, c, x, y + 0.14, z, 0.15, 0.28, 0, 0, 'taper'); K.cyl(M.metal, 0x0e1618, x, y + 0.272, z, 0.13, 0.01); },
     pot(x, y, z, r = 0.13, leaf = 0x3e6a44) { K.cyl(M.matte, 0x8a4a30, x, y + r, z, r, r * 2, 0, 0, 'taper'); K.cyl(M.matte, 0x1c140c, x, y + r * 1.9, z, r * 0.85, 0.02);
       for (let i = 0; i < 11; i++) { // blades that rise and bend over
