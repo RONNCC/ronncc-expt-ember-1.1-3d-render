@@ -193,7 +193,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
         c = mix(c, c * vec3(1.10, 0.70, 0.62), near * clamp(red * blush, 0.0, 1.0) * 0.30);
         c *= mix(1.0, 0.84 + 0.22 * m2 + 0.10 * m, near);
         float eyeD = length(vec2((ax - cA[2].x / cA[2].w) / 1.45, f.y - 0.003)); // sockets, the fold above the lid, bags of the older
-        c *= mix(vec3(1.0), vec3(0.63, 0.55, 0.55), near * head * front * (0.92 * cG(eyeD, 0.0150) + 0.30 * cG(eyeD, 0.0260) + 0.30 * age * cG(length(vec2((ax - cA[2].x / cA[2].w) / 1.7, f.y + 0.014)), 0.006)));
+        c *= mix(vec3(1.0), vec3(0.63, 0.55, 0.55), near * head * front * (0.62 * cG(eyeD, 0.0150) + 0.22 * cG(eyeD, 0.0260) + 0.30 * age * cG(length(vec2((ax - cA[2].x / cA[2].w) / 1.7, f.y + 0.014)), 0.006)));
         c *= 1.0 - near * head * front * 0.60 * cG(f.y + 0.049, 0.0042) * cG(ax - 0.004, 0.009); // under the nose
         float lines = cG(ax - 0.030 - 0.35 * (-0.045 - f.y), 0.0022) * smoothstep(-0.078, -0.066, f.y) * smoothstep(-0.040, -0.052, f.y); // from the nose to the corners of the mouth
         lines += age * (cG(fract(f.y * 105.0) - 0.5, 0.13) * smoothstep(0.030, 0.038, f.y) * smoothstep(0.075, 0.055, f.y) * smoothstep(0.045, 0.02, ax) * 0.7 + cG(fract((f.y + ax * 0.5) * 190.0) - 0.5, 0.16) * cG(length(vec2(ax - 0.056, f.y - 0.002)), 0.010));
@@ -209,7 +209,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       c *= mix(1.0, 0.56 + 0.26 * smoothstep(0.02, -0.11, f.y), head); // the canopy shades brow and eyes most, the wet street lights the chin
       cRough = mix(0.56, 0.64, cClo.z); { float in_ = smoothstep(0.015, 0.09, L); cShine = in_ * (0.35 + 0.65 * ao); cBump *= in_; } // no gleam from inside the mouth
       c *= mix(vec3(1.0), vec3(0.40, 0.35, 0.36) + ao * vec3(0.60, 0.65, 0.64), 0.9); // light bleeds warm into the hollows of skin
-    } else if (k < 1.5) { c *= 0.62 - 0.36 * smoothstep(0.000, 0.006, f.y); c *= 0.55 + 0.45 * ao; c += near * vec3(0.30, 0.33, 0.36) * cG(length(vec2(abs(f.x) - cA[2].x / cA[2].w - 0.0012 * sign(f.x), f.y - 0.0016)), 0.0009 + 0.5 * px); // one glint; // the lid's shade on the eye
+    } else if (k < 1.5) { c *= 0.62 - 0.36 * smoothstep(0.000, 0.006, f.y); c *= 0.55 + 0.45 * ao; { float g0 = 0.0008 / (0.0008 + 0.5 * px); c = min(c, vec3(0.16)); c += near * vec3(0.17, 0.185, 0.20) * g0 * g0 * cG(length(vec2(abs(f.x) - cA[2].x / cA[2].w - 0.0012 * sign(f.x), f.y - 0.0016)), 0.0008 + 0.5 * px); cRough = 0.45; cShine = 0.35; } // one glint; // the lid's shade on the eye
     } else if (k < 2.5) { // hair: strands out of a whorl at the crown, a parting, grey that comes strand by strand
       float grey = cA[1].y, brow = step(length(f - vec3(0.0, 0.02, 0.0)), 0.062); vec3 w = f - vec3(cB[2].x * 0.6, 0.0, -0.085); float a = atan(w.x, w.z), r = length(w);
       float s1 = cN3(vec3(a * 17.0, r * 9.0 + f.y * 6.0, seed)), s2 = cN3(vec3(a * 62.0 + s1 * 3.0, r * 16.0 + f.y * 12.0, seed + 7.0)), s3 = cN3(vec3(a * 190.0, r * 22.0, seed + 3.0));
