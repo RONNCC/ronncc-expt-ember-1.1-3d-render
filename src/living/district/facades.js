@@ -164,7 +164,7 @@ const CLOTHS = ['#7e3a34', '#465f74', '#b0aa9a', '#56684f', '#9a7c48', '#665062'
 let rooms = 0; // so that the rooms of two kits have different numbers
 // On foot: drawn glass, a little uneven, no two panes set quite alike, so that the street's lights break up in it differently from pane to pane.
 function oldGlass(m) {
-  if (!SHADED) return m; m.envMapIntensity = 0.55;
+  if (!SHADED) return m; m.envMapIntensity = 0.38;
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPane;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = (modelMatrix * vec4(position, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPane; float gH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

@@ -105,7 +105,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const boardSign = (cell, x, y, z, w, h, o = {}) => { K.box(o.frame ?? 0x2a1c12, x, y, z - 0.035, w + 0.07, h + 0.07, 0.07, { ry: o.ry ?? 0, fine: 0 }); K.picture(cell, x + Math.sin(o.ry ?? 0) * 0.004, y, z + 0.003, w, h, { glow: o.glow ?? 0.12, ry: o.ry ?? 0 }); };
 
   // ---------- above the shops: old plaster in place of the flat wall, a string course over the fronts ----------
-  K.region('wall'); bay(-16.8, () => { K.box(0x3c4a46, 0, 6.12, 0.2, 16.4, 7.44, 0.107, { coat: COAT.plaster }); K.box(0x7a745f, 0, 2.86, 0.3, 16.5, 0.1, 0.24, { coat: COAT.plaster }); K.box(0x4a4438, 0, 2.6, 0.13, 16.4, 0.44, 0.25, { coat: COAT.plaster }); });
+  K.region('wall'); bay(-16.8, () => { K.box(0x3c4a46, 0, 2.72, 0.2, 16.4, 0.62, 0.107, { coat: COAT.plaster }); K.box(0x7a745f, 0, 2.86, 0.3, 16.5, 0.1, 0.24, { coat: COAT.plaster }); K.box(0x4a4438, 0, 2.6, 0.13, 16.4, 0.44, 0.25, { coat: COAT.plaster }); });
   K.region('fronts');
   pier(-23.7); pier(-20.95); pier(-10.95); pier(-8.72, 0.24); pier(-16.95, 0.56, 0x6a2a20); pier(-13.45, 0.56, 0x6a2a20); pier(-24.92, 0.16);
 

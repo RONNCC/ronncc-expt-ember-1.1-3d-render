@@ -297,7 +297,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       const far = Math.max(fx - len / 2 - HERO[0], HERO[0] - fx - len / 2, 0) + Math.max(0, Math.abs(fz - HERO[1]) - 20) * 0.8;
       const back = tag === 'N' && z0 < 0, quay = WALKING && back && fx > -48 && fx < 88; // the harbour side of the north row: seen from close by only when walking
       const plain = blank || neonFront || (tag === 'S' && z0 >= 80), base = blank ? 1 : quay ? (fx > -31 && fx < 36 ? 2 : 1) : back ? 0 : neonFront ? 1 : far < (z0 >= 80 ? 8 : 15) ? 2 : far < 40 || (x0 === 74 && z0 < 0 && tag !== 'N') ? 1 : 0;
-      kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops || (quay && QUAY_SHOPS.some(([a, b]) => fx > a && fx < b)) ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail: plain ? base : Math.max(base, walked(tag, fx, fz, len)), region: quay ? 'quay' : region, calm: neonFront || (tag === 'S' && x0 === 3.6),
+      kit.front({ x: fx, z: fz, nx, nz, len, h, ground: neonFront ? 'plain' : shops || (quay && QUAY_SHOPS.some(([a, b]) => fx > a && fx < b)) ? 'shops' : 'service', blank, blade: neonFront ? false : blade, side, detail: neonFront && WALKING ? 2 : plain ? base : Math.max(base, walked(tag, fx, fz, len)), region: quay ? 'quay' : region, busy: neonFront && WALKING ? 1.7 : undefined, calm: (neonFront && !WALKING) || (tag === 'S' && x0 === 3.6),
         corner: side && shops ? [fronts.includes(nx > 0 ? 'S' : 'N') ? 3.3 : 0, fronts.includes(nx > 0 ? 'N' : 'S') ? 3.3 : 0] : null });
     }
     kit.roof(x0, x1, z0, z1, h, Math.abs(cx - HERO[0]) < 70 ? 1 : 0);
