@@ -129,6 +129,26 @@ export const PICS = {
     for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) blot(c, x * w, y * h, w * 0.2, '40,32,18', 0.7); // silvering gone at the corners
     c.strokeStyle = 'rgba(225,235,230,0.45)'; c.lineWidth = 2; c.strokeRect(5, 5, w - 10, h - 10); // bevel
   },
+  // on foot, the room behind a bead curtain: walls running back to a far one, boards, a table with its flask and cups, somebody at it, a clock, photographs
+  home: (tone) => (c, w, h) => {
+    const r = rng32(tone * 31 + 5), X = (x) => x * w, Y = (y) => y * h;
+    const poly = (col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)))); c.fill(); };
+    const oval = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(X(x), Y(y), X(rx), Y(ry), 0, 0, 7); c.fill(); };
+    const wall = ['#b98a50', '#9a9a6c', '#b07c58'][r() * 3 | 0], g = c.createLinearGradient(0, 0, 0, h);
+    c.fillStyle = wall; c.fillRect(0, 0, w, h); c.filter = 'blur(1.2px)';
+    poly('rgba(40,22,10,0.55)', [[0, 0], [0.22, 0.17], [0.22, 0.7], [0, 0.92]]); poly('rgba(40,22,10,0.35)', [[1, 0], [0.8, 0.17], [0.8, 0.7], [1, 0.92]]); poly('rgba(24,14,8,0.6)', [[0, 0], [1, 0], [0.8, 0.17], [0.22, 0.17]]);
+    poly('#4a2e1a', [[0, 0.92], [0.22, 0.7], [0.8, 0.7], [1, 0.92], [1, 1], [0, 1]]); for (let i = 0; i <= 6; i++) { c.strokeStyle = 'rgba(16,8,4,0.6)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(0.22 + i * 0.097), Y(0.7)); c.lineTo(X(-0.25 + i * 0.25), Y(1)); c.stroke(); }
+    poly('rgba(50,34,20,0.5)', [[0.22, 0.56], [0.8, 0.56], [0.8, 0.7], [0.22, 0.7]]); // dado on the far wall
+    for (let i = 0; i < 2 + (r() * 2 | 0); i++) { const x = 0.28 + i * 0.13, y = 0.29 + r() * 0.04; poly('#2c1a0e', [[x, y], [x + 0.1, y], [x + 0.1, y + 0.07], [x, y + 0.07]]); poly('#cdbd98', [[x + 0.012, y + 0.008], [x + 0.088, y + 0.008], [x + 0.088, y + 0.062], [x + 0.012, y + 0.062]]); oval(x + 0.05, y + 0.033, 0.018, 0.015, '#5a4632'); }
+    oval(0.69, 0.29, 0.065, 0.033, '#2c1a0e'); oval(0.69, 0.29, 0.05, 0.026, '#e8ddc0'); c.strokeStyle = '#2c1a0e'; c.beginPath(); c.moveTo(X(0.69), Y(0.272)); c.lineTo(X(0.69), Y(0.29)); c.lineTo(X(0.715), Y(0.296)); c.stroke();
+    poly('#3a2212', [[0.5, 0.47], [0.78, 0.47], [0.78, 0.485], [0.5, 0.485]]); for (let x = 0.52; x < 0.76; x += 0.055 + r() * 0.02) { const t = 0.02 + r() * 0.025; oval(x, 0.47 - t, 0.022, t, ['#7a4028', '#3c5a48', '#b09a68', '#4a5468'][r() * 4 | 0]); oval(x - 0.007, 0.465 - t, 0.005, t * 0.6, 'rgba(255,230,180,0.5)'); }
+    const coat = ['#3c4a58', '#5a3030', '#4a5640'][r() * 3 | 0]; oval(0.36, 0.64, 0.11, 0.11, coat); poly('#8a5c3c', [[0.34, 0.52], [0.39, 0.52], [0.39, 0.56], [0.34, 0.56]]); oval(0.365, 0.505, 0.062, 0.036, r() < 0.4 ? '#6e685e' : '#1c1612'); // back turned to the door poly('#1c1410', [[0.27, 0.68], [0.46, 0.68], [0.45, 0.84], [0.43, 0.84], [0.42, 0.72], [0.31, 0.72], [0.3, 0.84], [0.28, 0.84]]); // somebody at supper, on a stool
+    poly('#5a3418', [[0.46, 0.62], [0.78, 0.62], [0.82, 0.66], [0.43, 0.66]]); poly('#241408', [[0.47, 0.66], [0.5, 0.66], [0.49, 0.83], [0.47, 0.83]]); poly('#241408', [[0.75, 0.66], [0.78, 0.66], [0.79, 0.83], [0.77, 0.83]]);
+    oval(0.66, 0.585, 0.032, 0.04, '#8c2a20'); oval(0.652, 0.575, 0.007, 0.028, 'rgba(255,220,190,0.6)'); for (const x of [0.53, 0.59, 0.73]) oval(x, 0.622, 0.025, 0.008, '#e8e0d0'); // flask and bowls
+    c.filter = 'none'; c.strokeStyle = '#1c120a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(0.56), 0); c.lineTo(X(0.56), Y(0.13)); c.stroke();
+    blot(c, X(0.56), Y(0.15), w * 0.55, '255,222,160', 0.6); oval(0.56, 0.147, 0.03, 0.017, '#fff6dc');
+    g.addColorStop(0, 'rgba(14,8,4,0.35)'); g.addColorStop(0.3, 'rgba(14,8,4,0)'); g.addColorStop(0.7, 'rgba(14,8,4,0.05)'); g.addColorStop(1, 'rgba(14,8,4,0.55)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  },
   // goods on lit shelves: jars, tins, bottles and wrapped boxes, each round or square with its own light side, shadow and label
   shelves: (tone) => (c, w, h) => {
     const r = rng32(tone), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a87a44'); g.addColorStop(1, '#4a3019'); c.fillStyle = g; c.fillRect(0, 0, w, h);
