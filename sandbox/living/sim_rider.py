@@ -221,7 +221,7 @@ def cut_line(p):
     """Height at which the scissors went round: up at the nape, longest over and before the ear, short again beside the face."""
     ahead = (p @ H)[..., 1] / SKULL[1]
     ear = np.exp(-((ahead + 0.18) / 0.17) ** 2) * smooth(0.0, 0.03, (p @ H)[..., 0])           # tucked up over the lobe of the near ear
-    return -0.075 - 0.035 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead) + 0.045 * ear
+    return -0.082 - 0.032 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead) + 0.045 * ear
 
 
 def comb(rng):
@@ -314,6 +314,19 @@ FACE_STROKES = [  # beside the face: short wisps, the window's light goes right 
 ]
 
 
+WAVE_STROKES = [
+    [(30, 158), (62, 112), (108, 112), (148, 118), (196, 140)],
+    [(42, 122), (78, 138), (114, 108), (160, 124), (206, 186)],
+    [(20, 196), (58, 150), (98, 160), (122, 206), (150, 286)],
+    [(36, 232), (66, 194), (108, 196), (134, 250), (146, 330)],
+]
+GAP_STROKES = [  # pairs a few pixels apart: the dark between two strands
+    ([(226, 116), (284, 168), (304, 234), (314, 300), (306, 376)], [(230, 114), (288, 166), (308, 232), (318, 298), (310, 372)]),
+    ([(188, 138), (248, 190), (270, 266), (282, 344), (274, 424)], [(192, 136), (252, 188), (274, 264), (286, 342), (278, 420)]),
+    ([(264, 130), (312, 180), (324, 236), (334, 290), (330, 340)], [(268, 128), (316, 178), (328, 234), (338, 288), (334, 336)]),
+    ([(150, 170), (204, 224), (228, 300), (238, 380), (232, 450)], [(154, 168), (208, 222), (232, 298), (242, 378), (236, 446)]),
+]
+OVER_STROKES = [[(150, 300), (188, 370), (200, 420), (196, 466)], [(184, 300), (222, 368), (232, 424), (222, 462)]]
 FILL_STROKES = [  # over the crown, where the comb begins
     [(62, 122), (104, 112), (156, 118), (216, 140), (262, 190)],
     [(48, 150), (94, 134), (150, 142), (208, 170), (246, 228)],
@@ -498,6 +511,13 @@ def groom():
     sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.010, 0.016), 0.24, 7.0, 0.035, 0.94)))
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
     sets.append(("cut.halo", *halo(rng, 700)))
+    sets.append(("cut.wave", *laid(rng, WAVE_STROKES, 9000, 36, (0.0115, 0.0150), 0.40, 6.0, 0.03, 0.55)))    # long S-shaped locks: no parting
+    for k, (a, b) in enumerate(GAP_STROKES):                                                                # thin slits, each its own
+        P, R, tone = laid(rng, [a, b], 260, 6, (0.0140, 0.0165), 0.40, 6.0, 0.02, 0.0)
+        sets.append(("cut.gap%d" % k, P, R, tone * 0.05))                                                            # dark between the strands at the side
+    sets.append(("cut.rim", *halo(rng, 500)))                                                               # and more frizz round the outline
+    P, R, tone = laid(rng, OVER_STROKES, 500, 8, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
+    sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.011, 0.014), 0.35, 4.0, 0.03, 0.10)))
     even = spread(rng, 760)
@@ -701,7 +721,10 @@ def hair(col, parent):
         hc.attributes.new("tone", "FLOAT", "POINT").data.foreach_set("value", tone.astype(np.float32).ravel())
         out = unit((P @ H) / (SKULL[0] ** 2, SKULL[1] ** 2, LOW ** 2)) @ H.T
         hc.attributes.new("mass", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", out.astype(np.float32).ravel())
-        hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", np.full(n, MASS * (0.2 if name in ("cut.face", "cut.halo") else 1), np.float32))
+        side = P[:, NP // 2] + HEAD - EYE
+        side = side @ VIEW
+        side = smooth(215, 300, 640 - FOCAL * side[:, 0] / side[:, 2])
+        hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", (MASS * (0.2 if name in ("cut.face", "cut.halo", "cut.rim") else 1) * (1 - 0.65 * side)).astype(np.float32))
         mesh_object(hc.name, hc, mat, col, parent)
         total += n
     return total
