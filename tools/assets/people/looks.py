@@ -183,7 +183,7 @@ def cook(P):
     T = T if G.normals(V, T)[:, 2].mean() > 0 else T[:, ::-1]
     V, T, lin = G.hem(V, T, 0.003, 0.005)
     P.add(V, T, W, "cloth", 1, P.skirt_weights(V, a.near.take(V, a.W), 0.55 * H), far=0.4)
-    P.ring(0.625 * H, 0.022, (0.80, 0.80, 0.80), "cloth", 1, lift=0.016, out=0.003)
+    P.ring(0.625 * H, 0.022, (0.80, 0.80, 0.80), "cloth", 1, lift=0.021, out=0.004)
     P.hairdo("crop", DARK, 71, grey=0.2)
     P.hairdo("part", BLACK, 72, vol=0.8)
 
