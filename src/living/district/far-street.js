@@ -58,7 +58,8 @@ export const NEAR_WALL_GLSL = `
         vec3 tone = a < 0.55 ? vec3(1.0, 0.56, 0.24) : a < 0.9 ? vec3(0.34, 0.62, 0.62) : vec3(0.5, 0.62, 0.5);
         float e = dot(rooms, vec3(0.4)); rooms = mix(rooms, tone * min(e, 0.6) * 0.95 * dress, near_);
         c *= 1.0 - 0.38 * near_ * lamp; c *= mix(1.0, 0.72 + 0.56 * fh(vec2(id.x, seed + 4.0)), near_); c *= mix(vec3(1.0), mix(vec3(0.9, 1.06, 1.0), vec3(1.14, 0.98, 0.84), fh(id + seed + 21.0)), near_);
-        c *= 1.0 - 0.45 * near_ * smoothstep(0.35, 0.8, fn(vec2(W.x * 3.1 + seed, W.y * 0.16))) * step(f.y, 0.9); }`;
+        float drop = fn(vec2(W.x * 8.3 + seed, floor(W.y / 3.05) * 7.0)), run = smoothstep(0.55, 0.8, drop) * smoothstep(0.05, 0.75, fract(W.y / 3.05) + 0.35 * (drop - 0.6)); // rain runs from each ledge, thin, and dies out on the way down
+        c *= 1.0 - 0.34 * near_ * run; c *= mix(1.0, 0.86 + 0.28 * fn(W.xy * vec2(0.55, 0.9) + seed) + 0.1 * (fn(W.xy * 4.3) - 0.5), near_); }`;
 export const SHOP_GLSL = 'farShop(W.xy, q.x, seed)', SHUT_GLSL = '(1.0 - step(0.35, fh(id))) * C * (0.6 + 0.7 * smoothstep(0.2, 0.6, fract(W.y * 6.0)))'; // shelves in lamplight, not a sheet of light; ribs on a shutter
 
 const SHEETS = [[0.062, 0.058, 0.044], [0.036, 0.05, 0.04], [0.034, 0.047, 0.05], [0.066, 0.034, 0.024], [0.05, 0.052, 0.048], [0.058, 0.044, 0.028], [0.026, 0.04, 0.05]];
