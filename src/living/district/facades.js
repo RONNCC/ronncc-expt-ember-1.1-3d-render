@@ -107,6 +107,16 @@ function drawAtlas(c) {
   });
   const words = ['大平賣', '涼茶', '金行', '押店', '餅家', '燒臘', '酒家', '米舖', '藥行', '麵家', '修理', '鐘錶'];
   for (let i = 0; i < 12; i++) {
+    if (WALKING) { // on foot no street is papered with one bill: four ways of setting one out, on eight papers
+      const [x, y, w, h] = RECT.poster(i), paper = ['#d8c49a', '#9a2018', '#cfd6cc', '#e2c75c', '#e6e0d0', '#b8c4cc', '#d8a89a', '#2f4a42'][(i * 3 + (i >> 2)) % 8], dark = paper === '#9a2018' || paper === '#2f4a42', ink = dark ? '#f0dca0' : ['#8a1c14', '#1e1a16', '#1c3a5a'][i % 3], t = words[i], kind = (i + (i >> 2)) % 4, mid = x + w / 2;
+      c.fillStyle = paper; c.fillRect(x, y, w, h); c.fillStyle = ink; c.strokeStyle = ink;
+      if (kind === 0) { const st = (h - 50) / t.length; c.font = `700 ${Math.min(66, st * 0.9)}px ${CJK}`; [...t].forEach((ch, k) => c.fillText(ch, mid, y + 14 + st * (k + 0.5))); for (let k = 0; k < 3; k++) c.fillRect(x + 14, y + h - 28 + k * 8, w - 28 - r() * 40, 3); }
+      else if (kind === 1) { c.lineWidth = 4; c.strokeRect(x + 7, y + 7, w - 14, h - 14); c.lineWidth = 3; c.beginPath(); c.arc(mid, y + 66, 44, 0, 7); c.stroke(); c.font = `700 60px ${CJK}`; c.fillText(t[0], mid, y + 68); c.font = `700 ${Math.min(34, (w - 26) / Math.max(1, t.length - 1))}px ${CJK}`; c.fillText(t.slice(1), mid, y + 134); c.fillRect(x + 22, y + h - 20, w - 44, 4); }
+      else if (kind === 2) { c.beginPath(); c.roundRect(mid - 20, y + 46, 40, 76, 8); c.fill(); c.fillRect(mid - 8, y + 20, 16, 30); c.fillStyle = paper; c.fillRect(mid - 14, y + 70, 28, 30); c.fillStyle = dark ? '#c8503a' : '#b0261a'; c.beginPath(); c.arc(mid, y + 85, 9, 0, 7); c.fill(); c.fillStyle = ink; c.fillRect(x, y + h - 46, w, 46); c.fillStyle = paper; c.font = `700 ${Math.min(34, (w - 12) / t.length)}px ${CJK}`; c.fillText(t, mid, y + h - 22); }
+      else { c.font = `700 ${Math.min(36, (w - 14) / t.length)}px ${CJK}`; c.fillText(t, mid, y + 28); c.fillRect(x + 12, y + 50, w - 24, 2); for (let q = 0; q < 6; q++) for (let k = 0, v = y + 60; k < 9 && v < y + h - 36; k++, v += 11) if (r() < 0.85) c.fillRect(x + w - 20 - q * 19, v, 6 + r() * 5, 3 + r() * 4); c.fillStyle = 'rgba(176,38,26,0.85)'; c.fillRect(x + 14, y + h - 34, 24, 24); }
+      for (let k = 0; k < 18; k++) { c.fillStyle = `rgba(60,44,26,${r() * 0.18})`; c.fillRect(x + r() * w, y + r() * h, r() * 40, r() * 18); }
+      continue;
+    }
     const [x, y, w, h] = RECT.poster(i), dark = i % 4 === 1;
     c.fillStyle = ['#d8c49a', '#9a2018', '#cfd6cc', '#e2c75c'][i % 4]; c.fillRect(x, y, w, h);
     c.fillStyle = dark ? '#f0dca0' : '#8a1c14';
