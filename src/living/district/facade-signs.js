@@ -92,7 +92,7 @@ function drawLit(BOARDS, rngOf) {
       for (const [a, b] of [[0, 90], [w, w - 90]]) { c.fillStyle = a ? '#3d3d33' : '#4c4b3e'; c.beginPath(); c.moveTo(a, 0); c.lineTo(b, 66); c.lineTo(b, 330); c.lineTo(a, h); c.fill(); c.fillStyle = '#17352c'; c.beginPath(); c.moveTo(a, 262); c.lineTo(b, 226); c.lineTo(b, 330); c.lineTo(a, h); c.fill(); }
       c.fillStyle = '#17352c'; c.fillRect(90, 226, 300, 104); c.fillStyle = grad(0, 330, 0, h, [[0, '#3a3024'], [1, '#17130e']]); c.beginPath(); c.moveTo(90, 330); c.lineTo(390, 330); c.lineTo(w, h); c.lineTo(0, h); c.fill();
       c.fillStyle = '#04090b'; c.fillRect(116, 92, 250, 212); // the window: night outside
-      for (let k = 0; k < 34; k++) { const x = R(124, 358), y = R(110, 262), q = R(4, 15), v = ['255,40,24', '40,240,190', '255,190,110', '200,240,235'][Math.floor(r() * 4)]; c.fillStyle = glow(x, y, q, [[0, `rgba(${v},${R(0.35, 0.9)})`], [0.6, `rgba(${v},0.22)`], [1, `rgba(${v},0)`]]); c.fillRect(x - q, y - q, 2 * q, 2 * q); }
+      for (let k = 0; k < 34; k++) { const x = R(124, 358), y = R(110, 262), q = R(4, 15), v = ['255,40,24', '112,172,160', '255,190,110', '186,206,204'][Math.floor(r() * 4)]; c.fillStyle = glow(x, y, q, [[0, `rgba(${v},${R(0.25, 0.65)})`], [0.6, `rgba(${v},0.16)`], [1, `rgba(${v},0)`]]); c.fillRect(x - q, y - q, 2 * q, 2 * q); }
       c.fillStyle = '#33110d'; for (const x of [112, 196, 280, 362]) c.fillRect(x, 88, 8, 220); for (const y of [88, 132, 300]) c.fillRect(112, y, 258, 8);
       c.fillStyle = '#d8cfae'; c.fillRect(412, 128, 26, 40); c.fillStyle = '#8a1c14'; c.fillRect(414, 131, 22, 18); c.fillStyle = '#b9ad8a'; c.fillRect(28, 120, 34, 46); // calendar, licence
       c.save(); c.shadowColor = '#fff2cc'; c.shadowBlur = 26; c.fillStyle = '#fffbe8'; c.save(); c.translate(250, 38); c.rotate(-0.05); c.fillRect(-92, -4, 184, 8); c.restore(); c.restore();
@@ -124,7 +124,7 @@ function drawGlow(rngOf) {
     c.fillStyle = '#0c1518'; c.fillRect(256, 0, 256, 256); const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'rgba(90,120,135,0.55)'); g.addColorStop(0.35, 'rgba(40,56,64,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(256, 0, 256, 256);
     c.fillStyle = '#05090b'; for (let k = 0; k < 6; k++) c.fillRect(256 + k * 44, R(34, 92), R(30, 46), 256);
     c.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 26; k++) { const x = R(262, 506), y = R(60, 190), w = R(3, 13), h = w * R(1.4, 5), v = ['255,44,26', '60,240,200', '255,186,104', '196,236,230', '255,186,104'][Math.floor(r() * 5)]; c.save(); c.translate(x, y); c.scale(1, h / w); const q = c.createRadialGradient(0, 0, 0, 0, 0, w); q.addColorStop(0, `rgba(${v},${R(0.4, 0.95)})`); q.addColorStop(1, `rgba(${v},0)`); c.fillStyle = q; c.fillRect(-w, -w, 2 * w, 2 * w); c.restore(); }
+    for (let k = 0; k < 26; k++) { const x = R(262, 506), y = R(60, 190), w = R(3, 13), h = w * R(1.4, 5), v = ['255,44,26', '96,168,158', '255,186,104', '176,206,204', '255,186,104'][Math.floor(r() * 5)]; c.save(); c.translate(x, y); c.scale(1, h / w); const q = c.createRadialGradient(0, 0, 0, 0, 0, w); q.addColorStop(0, `rgba(${v},${R(0.22, 0.6)})`); q.addColorStop(1, `rgba(${v},0)`); c.fillStyle = q; c.fillRect(-w, -w, 2 * w, 2 * w); c.restore(); }
     for (let k = 0; k < 9; k++) { const x = R(240, 500); c.fillStyle = `rgba(170,200,205,${R(0.05, 0.14)})`; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + R(8, 30), 0); c.lineTo(x + R(-30, 0), 256); c.lineTo(x - R(30, 50), 256); c.fill(); }
     c.restore();
   };
