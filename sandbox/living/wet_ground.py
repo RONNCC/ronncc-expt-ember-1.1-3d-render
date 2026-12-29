@@ -14,8 +14,8 @@ import setup_scene
 import wet_sim
 
 WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.3)),
-       "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.15, "still": 0.5, "ragged": 2.4, "soft": 0.8, "rest": 0.4,
-       "pools": ((14.4, 33.7, 2.4, 1.1, 1.1), (16.6, 28.7, 2.9, 0.6, 1.9), (14.81, 32.13, 0.55, 0.7, 2.6), (14.75, 33.45, 1.2, 0.62, 3.8), (15.5, 27.3, 1.4, 0.55, 3.2), (14.2, 30.4, 1.7, 1.3, 1.2), (16.5, 33.9, 1, 0.32, 2.6), (14.1, 34.48, 0.62, 0.4, 2), (17.5, 28.8, 1.3, 0.5, 3.4), (15.8, 33.8, 0.75, 0.42, 4.2), (15.3, 28.6, 0.8, 0.35, 3.6)), "crisp": (0.4, 0.25), "wind": ((0.058, 0.9, 0.3), (0.034, 0.9, 0.75)), "gust": 0.17, "warp": 8.0,
+       "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.15, "still": 0.5, "ragged": 2.4, "soft": 0.35, "rest": 0.4,
+       "pools": ((14.4, 33.7, 2.4, 1.1, 1.1), (16.6, 28.7, 2.9, 0.6, 1.9), (14.81, 32.13, 0.55, 0.7, 2.6), (14.75, 33.45, 1.2, 0.62, 3.8), (15.5, 27.1, 1.5, 0.5, 1.8), (14.2, 30.4, 1.7, 1.3, 1.2), (16.5, 33.9, 1, 0.32, 2.6), (14.1, 34.48, 0.62, 0.4, 2), (17.5, 28.8, 1.3, 0.5, 3.4), (15.8, 33.8, 0.75, 0.42, 4.2), (15.3, 28.6, 0.8, 0.35, 3.6)), "crisp": (0.4, 0.13), "wind": ((0.058, 0.9, 0.3), (0.034, 0.9, 0.75)), "gust": 0.26, "warp": 8.0, "calm": (9.0, 18.0, 0.35, 0.03),
        "steep": 1.0, "grain": 0.9, "sharp": 0.3, "fine": 0.0006, "discs": 8}
 LAYER2 = 0.8, 0.6, 0.83
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
@@ -216,7 +216,9 @@ def _surface(kind):
                 high, near = WET["gust"] * wp * (n * 5.0 + 0.5).max(0.0), (2.0 - 3.0 / L * px).op("MINIMUM", (2.0 - 3.0 / L * px).max(0.0), 1.0)
                 v, blur = u.op("SINE", u) * high * near, high * high * (1.0 - near * near) + blur  # finer than the pixel: only a wider image
                 wx, wz = v * (kx / q) + wx, v * (kz / q) + wz
-        for s, i in zip((m[0] * steep + m[3] + wx, m[1] * steep + m[4] + wz, var + blur, film), out.inputs):
+        d, (near, far, calm, dull) = S(g, g.nodes.new("ShaderNodeCameraData").outputs["View Distance"]), WET["calm"]  # close by, the waves would stand out like a relief: a dull sheen instead
+        c = (d - near).op("DIVIDE", d - near, far - near, clamp=True) * (1.0 - calm) + calm
+        for s, i in zip(((m[0] * steep + m[3] + wx) * c, (m[1] * steep + m[4] + wz) * c, (var + blur) * c + (1.0 - c) * dull, film), out.inputs):
             g.links.new(s.sock, i)
     return build
 
