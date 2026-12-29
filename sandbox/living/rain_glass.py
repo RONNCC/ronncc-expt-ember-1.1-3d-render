@@ -24,7 +24,7 @@ import rain
 SEG, BAND = 11, 5
 STRAND = 6
 RAYS = np.array([[-0.14, 1], [-0.26, 0.9], [math.pi - 0.1, 0.2]])
-LAMPS, RAY = 6, (0.24, 0.004)  # length and half width of the longest ray, radians
+LAMPS, RAY = 6, (0.27, 0.0075)  # length and half width of the longest ray, radians
 WATER = 1.33
 TILT = (0.6428, 0.1483, 0.3, 0.6)  # as in rain-glass.js
 CARRY = 2.2  # index of the stand-in surface that sends a ray where the water does; it can turn a ray by up to acos(1 / CARRY)
@@ -32,7 +32,7 @@ BIG = 9.0  # radius in pixels from which Cycles has samples enough to find the s
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.6  # share of the light that thick film throws into its fan
 SMOOTH, THREAD = 0.8, 0.45  # of that, by the patches as a whole and by their threads
-VEIL = (0.09, 0.125, 0.15)  # share of the light on the pane that the condensation passes on
+VEIL = (0.06, 0.105, 0.15)  # share of the light on the pane that the condensation passes on
 GAIN = 0.85  # of the light through a drop
 HIDE = 0.45  # share of the view that the thickest condensation hides
 PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small strong light is on film
@@ -41,7 +41,7 @@ DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
 BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane are a little out of focus
 SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
-HALO = (0.01, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
+HALO = (0.006, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
 GREY = 0.4  # how far a smear fades towards grey: the film scatters all colours alike, and a sign is whiter than its own colour
 SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
@@ -649,7 +649,7 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
 
 def fade(a):
     """How the fan dies out with the angle from its light: most of it close by, a faint rest far out"""
-    return 0.2 * np.exp(-a / 0.1) + 0.42 * np.exp(-a / 0.55)
+    return 0.08 * np.exp(-a / 0.1) + 0.42 * np.exp(-a / 0.6)
 
 
 def glare(P, fan, eye, S, col):
@@ -698,7 +698,7 @@ def draw_rays(ob, M, pane, dg, eye, wet, lights, lamps):
     uv = np.array([[0, -1], [1, -1], [1, 1], [0, 1]], float)
     p = c[:, None] + u[:, None] * (ln[:, None] * uv[:, 0])[:, :, None] + v[:, None] * (hw * uv[:, 1])[None, :, None]
     fill(ob, np.stack([p[:, :, 0], np.full(p.shape[:2], -math.copysign(0.0008, eye[2])), p[:, :, 1]], 2).reshape(-1, 3), np.arange(4 * n * m).reshape(-1, 4),
-         np.tile(uv, (n * m, 1)), {"Col": np.repeat(e * (amt * wet)[:, None], 4, 0)})
+         np.tile(uv, (n * m, 1)), {"Col": np.repeat(e * (1.0, 0.5, 0.22) * 0.8 * (amt * wet)[:, None], 4, 0)})
 
 
 def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
