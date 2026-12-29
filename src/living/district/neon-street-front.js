@@ -115,7 +115,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const x of [-18.62, -17.31, -16.0]) slab(soot, x - 0.09, x + 0.09, 2.92, 9, 53.36, 53.47); // piers from floor to floor
   const back = 52.55; slab(soot, -18.6, -15.95, 2.92, 11, B, back);
   // the lit flat: a wide amber room with sliding doors, its pale kitchen and stair landing beside it, lamplight in the chinks of a screen
-  win(-18.02, -17.34, 4.42, 5.26, amber, { cols: 1, rows: [], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.26, pale, { cols: 2, rows: [], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.06, pale, { cols: 2, rows: [], z: back, sill: false });
+  win(-18.02, -17.34, 4.42, 5.48, amber, { cols: 1, rows: [], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.48, pale, { cols: 2, rows: [], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.4, pale, { cols: 2, rows: [], z: back, sill: false });
   slab(amber, -18.49, -18.42, 4.45, 4.98, back, back + 0.02); slab(amber, -18.17, -18.1, 4.45, 4.95, back, back + 0.02);
   // the flat below: dark but for a green lamp behind the let-down blind
   slab(teal, -18.51, -18.4, 3.0, 4.08, back, back + 0.02); win(-17.76, -17.3, 3.02, 3.72, tealDim, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.1, -16.5, 3.12, 3.9, dark, { cols: 2, z: back, sill: false }); win(-18.3, -17.55, 5.82, 6.8, pale, { cols: 3, z: back, sill: false }); win(-17.3, -16.5, 5.82, 6.8, dark, { cols: 3, z: back, sill: false });
