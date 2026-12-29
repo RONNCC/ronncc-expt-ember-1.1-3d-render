@@ -374,9 +374,9 @@ def iron(t):
 def iron_trod(t):
     """A cover that a whole crossing walks over: no rust, grit in the hollows, the raised weave (4.5 mm, ground.js cover) worn pale."""
     p = t.pos()
-    top = t.ramp(t.xyz(p)[2], 0.0098, 0.0135)
+    top = t.ramp(t.xyz(p)[1], 0.0100, 0.0132)
     grit = t.noise(p, 90.0, 3.0)
-    c = t.tint(t.mix(top, (0.030, 0.035, 0.042), (0.105, 0.120, 0.140)), t.add(0.55, t.mul(t.noise(p, 9.0, 4.0, 0.7), 0.5), t.mul(grit, 0.4)))
+    c = t.tint(t.mix(top, (0.020, 0.024, 0.030), (0.080, 0.092, 0.108)), t.add(0.55, t.mul(t.noise(p, 9.0, 4.0, 0.7), 0.5), t.mul(grit, 0.4)))
     return {"color": c, "rough": t.lerp(top, 0.5, 0.34), "metal": 0.1, "height": t.mul(grit, 0.0012)}
 
 

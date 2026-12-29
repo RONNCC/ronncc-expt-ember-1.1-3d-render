@@ -235,7 +235,7 @@ def sew_strap(me, v):
         x = bm.verts.new(hit - down * lift)
         x[seam] = dark
         return x
-    grid = [[put(p, 0.0005 if j in (0, 4) else 0.0035, 1.15 if j in (0, 4) else 0.6) for j, p in enumerate(row)] for row in rows]
+    grid = [[put(p, 0.0005 if j in (0, 4) else 0.0035, 1.15 if j in (0, 4) else 0.8) for j, p in enumerate(row)] for row in rows]
     button = [put(p, 0.005, 1.2) for p in stud]
     if all(x for row in grid for x in row) and all(button):
         for r0, r1 in zip(grid, grid[1:]):

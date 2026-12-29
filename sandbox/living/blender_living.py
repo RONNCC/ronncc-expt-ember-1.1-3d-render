@@ -736,11 +736,11 @@ def umbrella_cloth():
         cloth = tint(mat, N, p, shade)
         if red:  # fine drops standing on it, each with the sky in it
             drops = N.new("ShaderNodeTexVoronoi", voronoi_dimensions="2D")
-            N.feed(drops.inputs["Vector"], at(31.0)), N.feed(drops.inputs["Scale"], 34.0)
+            N.feed(drops.inputs["Vector"], at(31.0)), N.feed(drops.inputs["Scale"], 48.0)
             size = N.new("ShaderNodeSeparateColor")
             N.feed(size.inputs[0], drops.outputs["Color"])
-            bead = m("LESS_THAN", drops.outputs["Distance"], m("MULTIPLY", m("SUBTRACT", size.outputs[0], 0.4), 0.17))
-            look.feed(mat, "Base Color", N.v("ADD", cloth, N.v("SCALE", (0.55, 0.36, 0.33), m("MULTIPLY", bead, size.outputs[1]))))
+            bead = m("LESS_THAN", drops.outputs["Distance"], m("MULTIPLY", m("SUBTRACT", size.outputs[0], 0.35), 0.13))
+            look.feed(mat, "Base Color", N.v("ADD", cloth, N.v("SCALE", (0.50, 0.30, 0.27), m("MULTIPLY", bead, size.outputs[1]))))
         N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.66, 0.54) if red else N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
         p.inputs["Specular IOR Level"].default_value = 0.3 if dark else 0.25  # wet cloth, not lacquer
         p.inputs["Sheen Weight"].default_value, p.inputs["Sheen Roughness"].default_value = 0.35 if dark else 0.12, 0.4
