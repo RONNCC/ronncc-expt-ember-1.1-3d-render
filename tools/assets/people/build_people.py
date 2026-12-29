@@ -290,7 +290,7 @@ class Person:
 
     def top(self, col, kind="cloth", ease=0.012, arms=(0.060, 0.051, 0.038), cuff=1.0, hem=0.5, flare=0.0, waist=None, vneck=None, slack=0.06, seed=1,
             tint=1.0, near=3400, smooth=8, neck=0.02, hood=False, long_from=0.72, slope=0.55, bare_arms=False, band=None, stiff=5.0, bend=0.35, gap=0.004,
-            amp=0.0, shoulder=0.008, cinch=0.012, fall=26, cell=0.010, calm=0.9, wear=0.09, crease=0.0085):
+            amp=0.0, shoulder=0.008, cinch=0.012, fall=26, cell=0.010, calm=0.9, wear=0.09, crease=0.0085, seen=None):
         """Upper garment as one skin, then hung on the body. hem: height as a share of stature; vneck: depth (m) of an open front;
         arms: sleeve radius at the upper arm, elbow and cuff for a stature of 1.7 m; band: the hem is held (tucked in or ribbed)."""
         B, H = self.B, self.H
@@ -330,7 +330,10 @@ class Person:
             yv = n[1] - vneck
             cuts.append(np.where((V[:, 2] > n[2] - 0.0) & (V[:, 1] > yv - 0.02), np.abs(V[:, 0]) - 0.42 * (V[:, 1] - yv), 1.0))
         if bare_arms:
-            cuts.append(np.min([np.abs(B.rest["uarm" + sd][0]) - 0.004 - np.abs(V[:, 0]) for sd in "LR"], axis=0))
+            side = np.min([np.abs(B.rest["uarm" + sd][0]) - 0.004 - np.abs(V[:, 0]) for sd in "LR"], axis=0)
+            pit = B.rest["uarmL"][1] - 0.115  # below the armpit the sides stay closed: only the arm itself is cut off there
+            aw = B.arm("L", W) + B.arm("R", W)
+            cuts.append(side + ss(pit + 0.03, pit - 0.03, V[:, 1]) * (np.maximum(side, (0.3 - aw) * 0.1) - side))
         V, T = G.clip(V, T, np.min(cuts, axis=0))
         T = self.biggest(V, T)
         V, T = G.compact(V, T)
@@ -374,6 +377,9 @@ class Person:
         if band and cinch < 0:  # a shirt tucked into the trousers
             V = self.over(V, T, free=low * 1.0)
         self.lay(V, T)
+        if seen:  # under another garment nothing of the trunk below this height is kept, or its tail comes through
+            w_ = B.near.take(V, B.W)
+            V, T = G.compact(*G.clip(V, T, np.where(B.arm("L", w_) + B.arm("R", w_) > 0.4, 1.0, V[:, 1] - seen * H)))
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
         W = self.skirt_weights(V, W, 0.53 * H, 0.62 if hem < 0.45 else 0.80) if hem < 0.52 else W  # a jacket's short hem lies right on the thighs
@@ -813,8 +819,11 @@ class Person:
             g_ = 0.6 * k.get("grey", 0)
             self.hair(old, np.array(col) * (1 - g_) + 0.61 * g_, seed, near=560, full=0.86)
         V, T = HR.undercap(self, S, style, vol, near, seed)
-        if FINE > 1 or style == "thin":  # thin hair shows some scalp, but not a bald gap between two locks
-            self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.62), "hair", 0, "head", near)
+        if FINE > 1 or style in ("thin", "perm"):  # thin hair shows some scalp, but not a bald gap between two locks
+            self.add(V, T, np.array(col) * (0.55 if style != "thin" else 0.90), "hair", 0, "head", near)
+        elif style in ("part", "fringe", "crop"):  # behind the fringe one looks under the rim of the solid hair: close it with a strip
+            V, T = G.compact(*G.clip(V, T, S.uq(V)[0] - 0.42))
+            self.add(V, T, np.array(col) * 0.55, "hair", 0, "head", 105)
         V, N, U, T, C = HR.cards(self, S, style, col, seed, **k)
         W = np.zeros((len(V), len(NAMES)))
         w = ss(S.chin - 0.01, S.chin - 0.13, V[:, 1]) * (0.75 if style in ("long", "bob") else 0.15)

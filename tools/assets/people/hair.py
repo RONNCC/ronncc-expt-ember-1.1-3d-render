@@ -203,14 +203,16 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
                 u, q = S.uq(p)
                 strand(p, (0.034 + 0.02 * ss(0.5, 0.8, q)) * length * trim(u, q) * rng.uniform(0.8, 1.2), 0.015, 0.002 + 0.002 * lay, (0.005 + 0.004 * lay) * vol, 4)
         for lay in range(1 if thin else 2):
-            for p in roots(N(34 if thin else 74), 0.001, 1, lambda X, u, q: q > 0.76):
+            for p in roots(N(58 if thin else 64), 0.001, 1, lambda X, u, q: q > 0.76):
                 u, q = S.uq(p)
                 L = 0.085 if not thin else 0.06
-                strand(p, L * length * rng.uniform(0.75, 1.15), 0.017, 0.003 + 0.003 * lay, (0.010 + 0.004 * lay) * vol, 6, jit=0.14, fall=0.25)
+                front = not thin and u > 0.30  # what falls forward is cut above the brows too, and combed thinner
+                strand(p, L * length * rng.uniform(0.75, 1.15), 0.011 if front or thin else 0.017, 0.003 + 0.003 * lay, (0.010 + 0.004 * lay) * vol, 6, jit=0.14, fall=0.25,
+                       stop=P.mid[1] + ((0.021 if fringe is None else fringe) + rng.uniform(0.002, 0.016)) * k if front else None, vary=0.10 if thin else 0.20)
         if not thin:
             lo = P.mid[1] + (0.021 if fringe is None else fringe) * k
-            for p in roots(N(30), 0.0, 0.022, lambda X, u, q: (u > 0.45)):
-                strand(p, 0.075, rng.uniform(0.010, 0.017), 0.003, 0.010 * vol, 5, fall=0.5, jit=0.16, stop=lo + rng.uniform(-0.004, 0.010) * k)
+            for p in roots(N(52), 0.0, 0.022, lambda X, u, q: (u > 0.45)):  # many thin locks that stand a little off the forehead: a few wide ones look wet and stuck on
+                strand(p, 0.072, rng.uniform(0.006, 0.010), 0.004, 0.014 * vol, 5, fall=0.35, jit=0.10, stop=lo + rng.uniform(0.0, 0.012) * k, taper=0.5)
         edge(N(50), 0.028)
     elif style in ("bob", "long"):
         yend = chin + (0.02 if style == "bob" else -0.42) * hh if end is None else chin + end * hh
@@ -263,12 +265,13 @@ def cards(P, S, style, col, seed, count=1.0, vol=1.0, length=1.0, fringe=None, p
                     pts.append(c + (ax * -np.sin(tilt) + (x * np.cos(a) + y * np.sin(a)) * np.cos(tilt)) * r * (1, 1, 0.82))
                 raw(pts, None, 0.015, rng, VV, NN, UV, FF, CC, col, k, centre=c)
     elif style == "perm":
-        light = 0.72 if float(os.environ.get("PEOPLE_FINE", 1)) <= 1 else 1  # the browser's triangles
+        light = 0.64 if float(os.environ.get("PEOPLE_FINE", 1)) <= 1 else 1  # the browser's triangles
         for lay in range(3):
             for p in roots(N((100, 118, 118)[lay] * light), 0.0, 1):
                 u, q = S.uq(p)
-                L = rng.uniform(0.045, 0.075)
-                strand(p, L, 0.0105, 0.003 + 0.005 * lay * ss(0.35, 0.7, q), (0.007 + 0.006 * lay) * vol * (0.5 + 0.5 * ss(0.3, 0.6, q)), 8, jit=0.5, curl=(0.0065, rng.choice([-1, 1]) * rng.uniform(5, 8)), shade=0.88 + 0.07 * lay, taper=0.45, vary=0.08)
+                brow = ss(0.42, 0.62, u) * ss(0.60, 0.74, q)
+                L = rng.uniform(0.045, 0.075) * (1 - 0.42 * brow)  # curls stand over the forehead, they are not plastered on it
+                strand(p, L, 0.0105, 0.003 + 0.005 * lay * ss(0.35, 0.7, q), (0.007 + 0.006 * lay) * vol * (0.5 + 0.5 * ss(0.3, 0.6, q)), 8, jit=0.5, curl=(0.0065, rng.choice([-1, 1]) * rng.uniform(5, 8)), shade=0.88 + 0.07 * lay, taper=0.45, vary=0.08, stop=P.mid[1] + 0.034 * k if brow > 0.3 else None)
         edge(N(40), 0.025)
     return np.array(VV), np.array(NN), np.array(UV), G.tris(FF), np.array(CC)
 
@@ -301,7 +304,7 @@ def undercap(P, S, style, vol=1.0, near=420, seed=1):
     V, T, N = G.compact(*(lambda q: (q[0], T, q[1]))(skull(P)))
     s = S.line(V, style, seed)
     u, q = S.uq(V)
-    lift = dict(part=0.006, fringe=0.006, thin=0.0045, bob=0.008, long=0.008, pony=0.004, bun=0.004, perm=0.013, crop=0.004)[style] * vol
+    lift = dict(part=0.006, fringe=0.006, thin=0.0095, bob=0.008, long=0.008, pony=0.004, bun=0.004, perm=0.013, crop=0.004)[style] * vol
     h = 0.0012 + lift * ss(0.004, 0.035, s) * (0.4 + 0.6 * ss(0.5, 0.85, q))
     e = np.zeros(len(B.V), bool)
     e[np.unique(B.T[m[B.T].all(1)])] = True
@@ -314,6 +317,6 @@ def undercap(P, S, style, vol=1.0, near=420, seed=1):
     V = G.smooth(V, T, 3)
     for i, v in enumerate(V):  # smoothing sinks the rim on a round forehead: skin came through as a bald band behind the fringe
         _, n, d = S.near(v)
-        if d < 0.0016 and S.uq(v)[0] > 0.5:
+        if d < 0.0016 and (style == "thin" or S.uq(v)[0] > 0.5):
             V[i] = v + n * (0.0016 - d)
     return V, T
