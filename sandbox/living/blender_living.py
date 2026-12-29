@@ -646,7 +646,7 @@ def tear(mat, N, pos):
     N.feed(out.inputs["Surface"], mix.outputs[0])
 
 
-PAINT_DIRT = (0.74, 0.78, 1.05)
+PAINT_DIRT = (0.6, 0.655, 0.82)
 
 
 def tint(mat, N, p, gain):
