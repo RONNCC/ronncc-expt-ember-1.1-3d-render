@@ -18,6 +18,7 @@ export const STRAND = 6; // numbers per thread of film: psi, x, half length, hal
 export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: { value: [0.32, 0.36, 0.37] } }; // shared by every pane; lamps: glassLamps()
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
+const NEON = 1.5; // how much of a pure red or green sign's light the wet glass spreads round it (NEON of the Blender side)
 const VEIL = [0.08, 0.12, 0.155], DIM = 0.45, HALO = 0.014, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 export const RIDING = { value: false }; // the page's tram camera looks out past the passenger: through a pane this close the street came out black, so its water is left out
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
@@ -142,6 +143,8 @@ void main() {
   vec3 col = dec(textureLod(tScene, toUv(vClip + (bend.x * vCx + bend.y * vCy) * vD), ${WALKING ? '0.1' : '0.2'} + 0.5 * film).rgb); // a wet pane is never quite sharp: SOFT of the Blender side
   float veil = (1.0 - 0.58 * smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet${WALKING ? ' * 0.18' : ''}; // veilAt; on foot one looks in from the street, close by: hardly any
   if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * (0.35 * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb)) + ${HALO.toFixed(3)} * 4.0 * deep(dec(textureLod(tScene, uv, 5.5).rgb)));
+  ${WALKING ? '' : `vec3 pure = dec(textureLod(tScene, uv, 5.0).rgb); float hi = max(pure.r, max(pure.g, pure.b)), mid = pure.r + pure.g + pure.b - hi - min(pure.r, min(pure.g, pure.b));
+  col += veil * ${NEON.toFixed(1)} * pure * pow(1.0 - mid / max(hi, 0.001), 4.0);`} // signs of one pure colour: a wide soft mist
   float fan = 0.7 * max(0.0, film - 0.03) + 0.45 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
     vec2 d = normalize(vec2(1.0 - 0.075 * cos(c1) + 0.018 * cos(c2), k + 0.0255 * cos(c1) + 0.0258 * cos(c2))); // fanAt
@@ -272,7 +275,7 @@ export function dressed({ x, half, keep, drops: placed }, d) {
   const w = d.tile * d.copies, seg = [], u = (v) => Math.round((((v + w / 2) % w + w) % w) * 1e4);
   for (let k = 0; k < d.copies; k++) for (let i = 0; i < d.seg.length; i += SEG) {
     const at = onPane(d, d.seg[i + 3] * 1e-4, k);
-    if (Math.abs(at - x) < half && (d.seg[i] * 0.7548776662) % 1 >= keep) continue;
+    if (Math.abs(at - x) < half && ((d.seg[i] * 0.7548776662) % 1 >= keep || d.seg[i + 7] < 130)) continue;
     seg.push(d.seg[i], d.seg[i + 1], d.seg[i + 2], u(at), d.seg[i + 4], d.mirror * d.seg[i + 5], ...d.seg.slice(i + 6, i + SEG));
   }
   for (const [px, py, r, run, id] of placed) seg.push(id, 0, Math.round((d.loop + d.fade) * 100), u(px), Math.round(py * 1e4), 0, -30, Math.round(r * 1e5), Math.round(r * 1e5), Math.round(run * 1e4), 0);
@@ -283,8 +286,16 @@ export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
   drops: [[-0.12, -0.053, 0.0027, 0.032, 5], [-0.151, -0.052, 0.0022, 0.018, 13], [-0.183, -0.071, 0.0025, 0.04, 18], [-0.132, -0.036, 0.0013, 0.004, 26], [-0.292, -0.05, 0.0017, 0.006, 34],
     [-0.297, -0.056, 0.0012, 0, 47], [-0.262, -0.076, 0.0014, 0.005, 60], [-0.336, -0.083, 0.0013, 0.007, 68], [-0.391, -0.085, 0.0015, 0.004, 81], [-0.399, -0.087, 0.0012, 0, 89],
     [-0.026, 0.0065, 0.0013, 0.005, 4], [-0.268, 0.01, 0.0011, 0, 12], [-0.296, 0.011, 0.0011, 0.006, 25], [-0.075, -0.068, 0.0012, 0.045, 7], [-0.021, -0.078, 0.0011, 0.034, 20],
-    [0.0433, 0.241, 0.0014, 0.05, 33], [0.0345, 0.143, 0.0013, 0.03, 46], [0.037, 0.176, 0.001, 0.022, 59]],
-  bands: [[-0.17, 0.096, 0.36, 0.022, 0.85], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
+    [0.0433, 0.241, 0.0014, 0.05, 33], [0.0345, 0.143, 0.0013, 0.03, 46], [0.037, 0.176, 0.001, 0.022, 59],
+    // fine ones beside the red sign, over the shops at its right and by the stairs at its left
+    [-0.674, 0.378, 0.0022, 0, 100], [-0.674, 0.346, 0.002, 0.004, 107], [-0.678, 0.314, 0.0025, 0, 114], [-0.679, 0.28, 0.002, 0, 121], [-0.659, 0.275, 0.0024, 0, 128],
+    [-0.681, 0.247, 0.0022, 0, 135], [-0.671, 0.246, 0.002, 0, 142], [-0.68, 0.213, 0.0024, 0, 149], [-0.683, 0.183, 0.0019, 0, 156], [-0.685, 0.153, 0.0023, 0, 163],
+    [-0.666, 0.148, 0.002, 0, 170], [-0.686, 0.113, 0.002, 0, 177], [-0.69, 0.073, 0.0023, 0, 184], [-0.694, 0.038, 0.0026, 0, 191], [-0.696, 0.013, 0.002, 0, 198],
+    [-0.698, -0.029, 0.0021, 0.004, 205], [-0.7, -0.057, 0.0025, 0, 212], [-0.7, -0.092, 0.0028, 0, 219], [-0.624, 0.363, 0.0024, 0, 226], [-0.809, -0.11, 0.0023, 0, 233],
+    [-0.885, -0.058, 0.0028, 0, 240], [-0.927, -0.038, 0.0019, 0, 247], [-0.816, 0.004, 0.0027, 0, 254], [-0.805, -0.027, 0.0022, 0, 261], [-0.335, -0.086, 0.002, 0.004, 268],
+    [-0.433, -0.081, 0.002, 0, 275], [-0.321, -0.043, 0.0022, 0.004, 282], [-0.368, -0.014, 0.0026, 0, 289], [-0.354, 0.025, 0.0021, 0.012, 296], [-0.32, 0.049, 0.0024, 0.012, 303],
+    [-0.34, 0.051, 0.0025, 0.012, 310], [-0.889, 0.33, 0.0022, 0.004, 317]],
+  bands: [[-0.19, 0.099, 0.34, 0.015, 0.7], [-0.11, 0.087, 0.3, 0.01, 0.5], [-0.27, 0.112, 0.2, 0.007, 0.35], [-0.86, 0.13, 0.12, 0.008, 0.35], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
 export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 400, dress = null }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';
   if (WALKING) dress = null;
