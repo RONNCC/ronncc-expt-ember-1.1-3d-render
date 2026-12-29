@@ -173,6 +173,25 @@ class Person:
             s = np.where(arm, np.minimum(s, k), s)
         return s
 
+    def fall_straight(self, V, y0, arm):
+        """The last hand's breadth of a coat keeps the fall of the cloth above it: the simulation rolls a free hem in under itself, like a bubble."""
+        V, trunk = V.copy(), arm < 0.3
+        band = trunk & (V[:, 1] > y0 + 0.075) & (V[:, 1] < y0 + 0.125)
+        zc = (V[band, 2].max() + V[band, 2].min()) / 2
+        ang, r = np.arctan2(V[:, 0], V[:, 2] - zc), np.hypot(V[:, 0], V[:, 2] - zc)
+        nb = 40
+        k = np.floor((ang + np.pi) / (2 * np.pi) * nb).astype(int) % nb
+        R = np.array([np.median(r[band & (k == i)]) if (band & (k == i)).any() else np.nan for i in range(nb)])
+        ok = np.isfinite(R)
+        R = np.interp(np.arange(nb), np.nonzero(ok)[0], R[ok], period=nb)
+        x = (ang + np.pi) / (2 * np.pi) * nb - 0.5
+        want = np.interp(x, np.arange(nb), R, period=nb) + 0.24 * (y0 + 0.10 - V[:, 1])
+        up = np.where(trunk & (r < want), want - r, 0) * ss(0.105, 0.055, V[:, 1] - y0)
+        f = 1 + np.minimum(up, 0.09) / np.maximum(r, 1e-3)
+        V[:, 0] *= f
+        V[:, 2] = zc + (V[:, 2] - zc) * f
+        return V
+
     def skirt_weights(self, V, W, top, tail=0.62):
         """Cloth below the hips follows both legs softly through two flap bones. tail: how much of it goes with the flaps."""
         B, W = self.B, W.copy()
@@ -300,7 +319,7 @@ class Person:
         off = np.where(B.V[:, 1] > B.rest["uarmL"][1] - 0.03, np.minimum(off, shoulder), off)
         off = off * (1 - B.w("head", *["%s%s" % (q, s) for q in ("curlA", "curlB", "thumb") for s in "LR"]))
         parts = [(B.V + B.N * off[:, None], B.T)]
-        parts.append(self.lathe(long_from * H, hem * H - 0.04, ease, flare, waist))
+        parts.append(self.lathe(long_from * H, hem * H - (0.04 if hem > 0.42 else 0.11), ease, flare, waist))  # a coat is cut off well above where the closed form rounds in, or its hem is a bubble
         if cuff > 0.3:
             for s in "LR":
                 A, E, W_ = (B.rest[q + s] for q in ("uarm", "farm", "hand"))
@@ -374,6 +393,8 @@ class Person:
             still = np.maximum(still, 0.8 * ss(0.060, 0.022, self.sleeve_cut(V0, W, cuff)) * (arm > 0.6))  # a cuff holds its shape
             V = V + (V0 - V) * still[:, None]
         V = self.settle(V, T)
+        if hem < 0.42:
+            V = self.fall_straight(V, hem * H, arm)
         if amp:
             V = self.folds(V, G.normals(V, T), W, amp, seed)
         if band and cinch < 0:  # a shirt tucked into the trousers
