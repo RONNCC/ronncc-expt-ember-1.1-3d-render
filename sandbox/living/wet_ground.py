@@ -14,12 +14,12 @@ import setup_scene
 import wet_sim
 
 WET = {"tile": 16, "px": 1024, "octaves": ((8, 1), (16, 0.75), (32, 0.5), (64, 0.3), (128, 0.18), (256, 0.14), (512, 0.3)),
-       "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.15, "still": 0.5, "ragged": 2.4, "soft": 0.8, "rest": 0.4,
-       "pools": ((14.81, 32.13, 0.55, 0.7, 2.6), (15.12, 33.12, 0.5, 0.55, 2.8), (15.75, 31.2, 0.6, 0.35, 3.4), (12.7, 32.12, 0.55, 0.55, 10), (15.5, 35.4, 0.45, 0.8, 3), (14.1, 34.48, 0.62, 0.55, 2.4), (17.5, 28.6, 1.5, 1.05, 4), (16.24, 27.9, 0.7, 0.5, 4.2), (15.4, 28, 0.85, 0.6, 4.5), (14.7, 28, 0.55, 0.42, 4.5)), "crisp": (0.4, 0.25), "wind": ((0.058, 0.9, 0.3), (0.034, 0.9, 0.75)), "gust": 0.17, "warp": 8.0,
+       "level": 0.505, "edge": 0.018, "paint": 0.02, "patch": (0.44, 0.56, 3.1), "drain": (0.38, 0.66, 2.3), "bare": 0.15, "still": 0.5, "ragged": 2.4, "torn": 0.9, "soft": 0.25, "rest": 0.4,
+       "pools": ((14.4, 33.7, 2.4, 1.1, 1.1), (17.6, 28.8, 1.9, 0.6, 1.9), (14.81, 32.13, 0.55, 0.7, 2.6), (14.75, 33.45, 1.2, 0.62, 1.4), (16.3, 26.6, 0.4, 0.22, 2.4), (15, 26.9, 0.45, 0.25, 2.4), (16.35, 27.72, 0.6, 0.3, 3.4), (14.95, 27.5, 0.55, 0.3, 3.4), (14.2, 30.4, 1.7, 1.3, 0.7), (16.5, 34, 1, 0.3, 3.4), (14.1, 34.48, 0.62, 0.4, 2), (17.5, 28.8, 1.3, 0.5, 3.4), (15.9, 33.9, 0.75, 0.3, 3), (15.3, 28.6, 0.8, 0.35, 1.8)), "crisp": (0.3, 0.13), "wind": ((0.058, 0.9, 0.3), (0.034, 0.9, 0.75)), "gust": 0.32, "warp": 8.0, "calm": (7.0, 9.5, 0.35, 0.005),
        "steep": 1.0, "grain": 0.9, "sharp": 0.3, "fine": 0.0006, "discs": 8}
 LAYER2 = 0.8, 0.6, 0.83
 RAISE = {"asphalt": 0.0, "zebra": WET["paint"], "sidewalk": 0.05, "plaza": 0.05, "asphalt.patch": 0.0, "gutter": 0.0, "paint": WET["paint"], "paintYellow": WET["paint"]}
-CLOTH = 5.0  # W-ish radiance of light coming down through the wet cloth of a coloured umbrella under the crossing's lamps
+CLOTH = 2.4  # W-ish radiance of light coming down through the wet cloth of a coloured umbrella under the crossing's lamps
 
 
 def base_name(mat):
@@ -194,7 +194,7 @@ def _surface(kind):
         n = split(g, sample(g, picture("wet.low", low_places()[..., None]), y / -L + 0.31, x / L + 0.31))[0] + 0.02 - m[2]
         u = (n - lo).op("DIVIDE", n - lo, hi - lo, clamp=True)
         film = WET["bare"] + (1.0 - WET["bare"]) * (u * u * (3.0 - 2.0 * u)).max(water)
-        rag = WET["ragged"] * (split(g, sample(g, picture("wet.low", low_places()[..., None]), x / 1.7, z / 1.7))[0] - 0.5)
+        rag = WET["ragged"] * (split(g, sample(g, picture("wet.low", low_places()[..., None]), x / 1.7, z / 1.7))[0] - 0.5) + WET["torn"] * (split(g, sample(g, picture("wet.low", low_places()[..., None]), x / 0.47 + 0.3, z / 0.47 + 0.7))[0] - 0.5)
         pool = None
         for px, pz, a, b, k in WET["pools"]:
             u, v = (x - px) / a, (z - pz) / b
@@ -216,7 +216,10 @@ def _surface(kind):
                 high, near = WET["gust"] * wp * (n * 5.0 + 0.5).max(0.0), (2.0 - 3.0 / L * px).op("MINIMUM", (2.0 - 3.0 / L * px).max(0.0), 1.0)
                 v, blur = u.op("SINE", u) * high * near, high * high * (1.0 - near * near) + blur  # finer than the pixel: only a wider image
                 wx, wz = v * (kx / q) + wx, v * (kz / q) + wz
-        for s, i in zip((m[0] * steep + m[3] + wx, m[1] * steep + m[4] + wz, var + blur, film), out.inputs):
+        d, (near, far, calm, dull) = S(g, g.nodes.new("ShaderNodeCameraData").outputs["View Distance"]), WET["calm"]  # close by, the waves would stand out like a relief: a dull sheen instead
+        t = (d - near).op("DIVIDE", d - near, far - near, clamp=True)
+        c, rest = t * (1.0 - calm) + calm, (1.0 - t) * (1.0 - t)
+        for s, i in zip(((m[0] * steep + m[3] + wx) * c, (m[1] * steep + m[4] + wz) * c, (var + blur) * c + rest * rest * dull, film * c), out.inputs):
             g.links.new(s.sock, i)
     return build
 

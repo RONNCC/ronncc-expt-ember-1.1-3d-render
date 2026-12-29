@@ -45,6 +45,53 @@ export function buildBore(THREE, uT) {
   m.customProgramCacheKey = () => 'lanes.bore'; const o = new THREE.Mesh(g, m); o.name = 'lanes.bore'; o.matrixAutoUpdate = false; o.userData.moving = true; return o;
 }
 
+// The tram sheds behind the two gatehouses, one plane in each mouth that works out what an eye sees through it: a brick shed 30 m deep,
+// rails running in, three lamps, a second tram at rest beside the track. The street's own tram drives through that plane and is gone, so
+// the shed goes dark while one is near and its lamps come back when it has left.
+const SHED_GLSL = `${BORE_GLSL}
+  vec3 shedLamp(int i) { return i == 0 ? vec3(0.3, 4.5, 5.5) : i == 1 ? vec3(-1.6, 4.5, 13.0) : vec3(1.8, 4.5, 22.0); }
+  vec3 shedLight(vec3 p, vec3 n) { vec3 s = vec3(0.004, 0.006, 0.008); for (int i = 0; i < 3; i++) { vec3 l = shedLamp(i) - p; float r2 = dot(l, l); s += (i == 1 ? vec3(0.62, 0.95, 0.80) : LAMP) * max(0.12, dot(n, l) / sqrt(r2 + 0.01)) / (r2 + 1.2); } return s; }
+  vec3 shedTram(vec3 p, vec3 n, float px) { // its end: green below, cream above, dark panes, a number; its side: a row of panes
+    float u = abs(n.z) > 0.5 ? p.x + 2.75 : (p.z - 14.0) * 0.72, y = p.y; vec3 c = y < 1.75 ? vec3(0.035, 0.13, 0.085) : vec3(0.42, 0.37, 0.26); if (y < 0.55) c = vec3(0.02);
+    if (y > 2.42 && y < 2.62) c = vec3(0.035, 0.13, 0.085); c *= 0.75 + 0.5 * bN(vec2(u * 3.0, y * 1.1)); if (y > 1.68 && y < 1.74) c = vec3(0.36, 0.27, 0.10);
+    float row = y > 1.8 && y < 2.4 ? 1.0 : y > 2.85 && y < 3.55 ? 1.0 : 0.0, f = abs(n.z) > 0.5 ? abs(abs(u) - 0.45) : abs(fract(u) - 0.5); if (row > 0.5 && f < 0.36) c = vec3(0.010, 0.016, 0.018) + vec3(0.02, 0.03, 0.03) * bN(vec2(u * 2.0, y * 5.0));
+    if (abs(n.z) > 0.5) { if (length(vec2(u, y - 1.05)) < 0.13) c = vec3(0.5, 0.48, 0.4); if (abs(u) < 0.34 && abs(y - 2.72) < 0.085) c = vec3(0.30, 0.27, 0.18) * step(0.4, bN(vec2(u * 26.0, 3.0))); if (abs(y - 0.72) < 0.05) c = vec3(0.09, 0.02, 0.015); }
+    return c; }
+  vec3 shed(vec2 o, vec2 d, float dark) { // o: across and up in the mouth; d: the same per metre inwards
+    vec3 lo = vec3(-4.6, 0.02, 0.0), hi = vec3(4.6, 5.6, 30.0), c, n; float tx = abs(d.x) > 1e-5 ? ((d.x > 0.0 ? hi.x : lo.x) - o.x) / d.x : 1e4, ty = abs(d.y) > 1e-5 ? ((d.y > 0.0 ? hi.y : lo.y) - o.y) / d.y : 1e4, z = min(min(tx, ty), hi.z), px = max(fwidth(o.x), 1e-4) * (1.0 + z * 0.12); vec3 p = vec3(o + d * z, z);
+    bool hit = false; { vec3 a = vec3(-3.85, 0.0, 14.0), b = vec3(-1.65, 4.1, 23.0); float x0 = (a.x - o.x) / (abs(d.x) > 1e-5 ? d.x : 1e-5), x1 = (b.x - o.x) / (abs(d.x) > 1e-5 ? d.x : 1e-5), y1 = (b.y - o.y) / (abs(d.y) > 1e-5 ? d.y : 1e-5); // the tram at rest: a box
+      float nx = min(x0, x1), fx = max(x0, x1), ny = d.y > 0.0 ? -1e4 : y1, fy = d.y > 0.0 ? y1 : 1e4, t0 = max(max(nx, ny), a.z), t1 = min(min(fx, fy), b.z); if (t0 < t1 && t0 < z) { hit = true; z = t0; p = vec3(o + d * z, z); n = t0 == a.z ? vec3(0.0, 0.0, -1.0) : t0 == nx ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0); c = shedTram(p, n, px); } }
+    if (!hit) {
+      if (z == ty && d.y < 0.0) { n = vec3(0.0, 1.0, 0.0); float g = bN(p.xz * vec2(1.3, 0.5)), main_ = abs(abs(p.x) - 0.53), side = abs(abs(p.x + 2.75) - 0.53), rail = min(main_, side); c = vec3(0.10, 0.095, 0.085) * (0.5 + 0.8 * g) * (0.8 + 0.4 * bN(p.xz * 6.0)); // setts and oil
+        c *= 1.0 - 0.7 * smoothstep(0.55, 0.8, bN(vec2(p.x * 2.2, p.z * 0.4 + 7.0))); c = mix(c, vec3(0.32, 0.30, 0.27), (1.0 - smoothstep(0.03, 0.03 + px, rail)) * min(1.0, 0.05 / px)); c = mix(c, vec3(0.01), (1.0 - smoothstep(0.02, 0.02 + px, abs(rail - 0.06))) * 0.8 * min(1.0, 0.04 / px));
+        vec3 l = vec3(0.0); for (int i = 0; i < 3; i++) { vec3 L = shedLamp(i); float w = p.x + d.x / max(-d.y, 0.02) * L.y - L.x, h = p.z + L.y / max(-d.y, 0.02) - L.z; l += (i == 1 ? vec3(0.62, 0.95, 0.80) : LAMP) * exp(-w * w * 5.0) * exp(-abs(h) * 0.11); } c = c * shedLight(p, n) * 5.0 + l * 0.05 * smoothstep(0.3, 0.7, g); }
+      else if (z == ty) { n = vec3(0.0, -1.0, 0.0); float beam = abs(fract(p.z / 3.6) - 0.5) * 3.6; c = vec3(0.05, 0.05, 0.046) * (beam < 0.14 ? 1.7 : 0.6 + 0.4 * bN(p.xz * 2.0)) * shedLight(p, n) * 5.0; }
+      else { bool back = z >= hi.z - 0.01; n = back ? vec3(0.0, 0.0, -1.0) : vec3(-sign(p.x), 0.0, 0.0); float run = back ? p.x : p.z; vec2 u = vec2(run / 0.23 + 0.5 * mod(floor(p.y / 0.077), 2.0), p.y / 0.077), f = abs(fract(u) - 0.5); float far = smoothstep(0.03, 0.12, px), g = max(smoothstep(0.44, 0.48, f.x), smoothstep(0.38, 0.46, f.y));
+        c = vec3(0.21, 0.105, 0.07) * mix(0.7 + 0.6 * bH(floor(u)), 1.0, far); c = mix(c, vec3(0.13, 0.12, 0.10), mix(g, 0.25, far) * 0.8); if (p.y < 1.55) c = vec3(0.07, 0.115, 0.09); c *= 0.55 + 0.65 * bN(vec2(run * 0.8, p.y * 0.5)); // brick, green paint to the shoulder
+        float pier = abs(fract(run / 4.4) - 0.5) * 4.4; if (!back && pier < 0.22) c = vec3(0.17, 0.16, 0.14) * (0.8 + 0.4 * bN(vec2(run * 9.0, p.y * 2.0)));
+        if (!back) { float cell = floor(run / 4.4); if (cell == 1.0 && p.y > 0.75 && p.y < 2.1 && pier > 0.5) { float s = fract(p.y / 0.45); c = s < 0.1 ? vec3(0.12, 0.08, 0.05) : vec3(0.22, 0.17, 0.10) * bH(floor(vec2(run * 5.0, p.y / 0.45))); } // a rack of spares
+          if (cell == 2.0 && abs(p.y - 1.75) < 0.42 && pier > 0.9) c = vec3(0.40, 0.36, 0.26) * (0.4 + 0.6 * step(0.35, fract(p.y * 13.0))); } // the rota on its board
+        else if (abs(p.x - 1.9) < 0.5 && p.y < 2.15) c = vec3(0.30, 0.20, 0.10) + vec3(0.5, 0.3, 0.12) * smoothstep(0.42, 0.40, abs(p.x - 1.9)) * step(0.1, p.y); // the foreman's door, a light behind it
+        c *= shedLight(p, n) * 5.0; if (back && abs(p.x - 1.9) < 0.42 && p.y > 1.2 && p.y < 1.95) c += LAMP * 0.16; }
+    } else c *= shedLight(p, n) * 5.0;
+    for (int i = 0; i < 3; i++) { vec3 L = shedLamp(i); if (L.z > z) continue; vec2 q = o + d * L.z - L.xy; vec3 k = i == 1 ? vec3(0.62, 0.95, 0.80) : LAMP; float w = max(0.07, px * 0.7); c += k * (1.7 * exp(-dot(q, q) / (w * w)) + 0.03 * exp(-dot(q, q) * 2.5)); if (abs(q.x) < 0.24 && q.y > 0.05 && q.y < 0.05 + 0.5 * (0.24 - abs(q.x))) c = vec3(0.02, 0.05, 0.04); if (abs(q.x) < max(0.01, px * 0.4) && q.y > 0.1) c *= 0.4; }
+    c = mix(c, vec3(0.020, 0.021, 0.020), 1.0 - exp(-z / 42.0)); return c * mix(1.0, 0.07, dark); }`;
+export function buildSheds(THREE) {
+  const uD = [{ value: 0 }, { value: 0 }], out = []; let tram;
+  [[-35.955, 1], [75.955, -1]].forEach(([x, f], i) => { // f: which way the mouth looks
+    const g = new THREE.PlaneGeometry(3.6, 4.2).rotateY(f * Math.PI / 2).translate(x, 2.1, 60.6), m = new THREE.MeshBasicMaterial({ name: 'lanes.shed', color: 0xffffff }), uF = { value: f };
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uDark = uD[i]; s.uniforms.uFace = uF; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBp = (modelMatrix * vec4(position, 1.0)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vBp; uniform float uDark, uFace;${SHED_GLSL}`)
+        .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 e = vBp - cameraPosition; diffuseColor.rgb = shed(vec2(-uFace * (vBp.z - 60.6), vBp.y), vec2(-uFace * e.z, e.y) / max(-uFace * e.x, 0.02), uDark); }');
+    };
+    m.customProgramCacheKey = () => 'lanes.shed'; const o = new THREE.Mesh(g, m); o.name = 'lanes.shed'; o.matrixAutoUpdate = false; o.userData.moving = true;
+    o.onBeforeRender = (r, scene) => { tram ??= scene.getObjectByName('tram.saloon') ?? null; if (!tram) return; const d = Math.abs(tram.matrixWorld.elements[12] - x); uD[i].value = 1 - Math.min(1, Math.max(0, (d - 9) / 9)); };
+    out.push(o);
+  });
+  return out;
+}
+
 // The road before the mouth: under the arch it mirrors dark stone, not the sky, and less and less so over fourteen metres, in patches.
 export function buildApron(THREE) {
   const g = new THREE.PlaneGeometry(14, 11.4).rotateX(-Math.PI / 2).translate(-30.4, 0.032, 32), m = new THREE.MeshBasicMaterial({ name: 'lanes.apron', color: 0xffffff, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

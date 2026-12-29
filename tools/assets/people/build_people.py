@@ -345,6 +345,8 @@ class Person:
             pin = np.maximum(pin, (V[:, 2] > n[2]) * (V[:, 1] > n[1] - vneck - 0.02) * ss(0.018, 0.006, np.abs(V[:, 0]) - 0.42 * (V[:, 1] - n[1] + vneck)))
         if cuff > 0.6:
             pin = np.maximum(pin, ss(0.030, 0.016, self.sleeve_cut(V, W, cuff)) * (arm > 0.6))
+        elif cuff > 0.3 and band:  # the turned edge of a short sleeve keeps its round, or it frays into points
+            pin = np.maximum(pin, 0.9 * ss(0.034, 0.014, self.sleeve_cut(V, W, cuff)) * (arm > 0.6))
         low = (V[:, 1] < hem * H + 0.018) & (arm < 0.3)
         if band:
             V = self.snug(V, low, cinch)
@@ -700,7 +702,7 @@ class Person:
             keep |= ((V - h) @ d > -0.045) & (B.arm(s) > 0.5)
             if short:
                 a = B.rest["uarm" + s]
-                keep |= ((V - a) @ unit(E - a) > 0.06) & (B.arm(s) > 0.6)
+                keep |= ((V - a) @ unit(E - a) > 0.125 * B.H / 1.7) & (B.arm(s) > 0.6)  # no more arm in the sleeve than one sees from below: a raised arm came out through it
         if inner is not None:  # shirt or tee seen in an open neck
             m = (V[:, 1] < nk[1] + 0.012 - 0.62 * (V[:, 2] - nk[2])) & (head < 0.95) & (hands < 0.1) & (B.arm("L") + B.arm("R") < 0.5)
             col[m], kind[m] = inner, KIND["cloth"]
