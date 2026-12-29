@@ -19,7 +19,7 @@ export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: 
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
 const NEON = 1.5; // how much of a pure red or green sign's light the wet glass spreads round it (NEON of the Blender side)
-const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.092, 0.18, 0.25], DIM = 0.45, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.14, 0.255, 0.34], DIM = 0.45, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 export const RIDING = { value: false }; // the page's tram camera looks out past the passenger: through a pane this close the street came out black, so its water is left out
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
@@ -309,7 +309,7 @@ export function runners(seed, { x, half, h, lean, count, per }, { loop, fade }) 
   const r = rng(seed), out = [], period = loop / per, end = loop + fade;
   for (let i = 0, n = 700000; i < count; i++) {
     while ((++n * 0.6180339887) % 1 < 0.8) ; // bright ones
-    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0022 + 0.0016 * r(), tail = 0.018 + 0.042 * r(), phase = period * r(), dx = runLean(lean) * -fall;
+    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.008 + 0.1 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
     for (let t = -phase; t < end; t += period) {
       const from = Math.max(0, t), to = Math.min(end, t + period), u = (from - t) / period, v = (to - t) / period;
       if (to - from >= 0.01) out.push({ n, t: from, len: to - from, x: px + dx * u, y: y - fall * u, dx: dx * (v - u), dy: -fall * (v - u), r: a, run: tail });
