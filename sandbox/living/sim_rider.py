@@ -293,19 +293,19 @@ def between(d, gd, G):
 EYE = np.array([0.2600, -0.4537, 0.5660])
 VIEW = np.array([[0.99968, 0.00036, -0.02549], [-0.02549, 0.01402, -0.99958], [0.0, 0.99990, 0.01402]])  # columns: right, up, back
 FOCAL = 792.0
-STROKES = [
-    [(40, 114), (70, 90), (124, 73), (204, 82), (264, 106), (308, 130), (333, 150)],
-    [(34, 128), (66, 102), (128, 82), (200, 92), (260, 116), (306, 141), (333, 158)],
-    [(32, 142), (66, 117), (132, 92), (198, 102), (256, 126), (304, 152), (331, 176)],
-    [(36, 160), (90, 126), (150, 106), (212, 97), (264, 113), (304, 176), (316, 232), (304, 304)],
-    [(28, 186), (76, 152), (136, 128), (204, 112), (254, 134), (294, 196), (306, 284), (308, 356), (298, 414)],
-    [(26, 218), (68, 182), (124, 152), (188, 144), (236, 176), (270, 246), (284, 326), (290, 402), (274, 442)],
-    [(56, 238), (96, 198), (146, 174), (194, 190), (232, 284), (242, 360), (254, 424), (248, 480)],
-    [(86, 88), (98, 122), (130, 172), (164, 242), (188, 340), (206, 394), (214, 428)],         # stops above the lobe of the ear
-    [(98, 84), (74, 122), (84, 204), (108, 286), (120, 370), (128, 482)],
-    [(110, 82), (50, 120), (40, 210), (54, 298), (62, 380), (66, 436)],
-    [(120, 78), (32, 108), (10, 200), (8, 290), (16, 370), (32, 474)],
-    [(124, 74), (24, 98), (-8, 186), (-18, 290), (-10, 370), (4, 446)],
+STROKES = [  # long strands grown from the crown: over the top into a tuft at the upper right, and round down the back. One layer.
+    [(46, 110), (90, 84), (150, 76), (214, 86), (270, 106), (312, 128), (340, 142)],
+    [(32, 130), (74, 104), (136, 90), (206, 92), (264, 110), (308, 132), (338, 152)],
+    [(36, 140), (80, 116), (142, 104), (206, 106), (262, 128), (306, 156), (334, 178)],
+    [(48, 138), (108, 120), (180, 122), (248, 146), (298, 182), (316, 238), (304, 304)],
+    [(58, 138), (116, 132), (180, 146), (240, 180), (284, 234), (302, 302), (304, 366), (292, 414)],
+    [(66, 136), (116, 142), (168, 172), (220, 218), (260, 284), (276, 352), (280, 410), (266, 448)],
+    [(70, 134), (108, 150), (146, 190), (188, 246), (214, 318), (226, 386), (232, 440), (238, 478)],
+    [(74, 128), (94, 168), (120, 232), (148, 300), (166, 372), (178, 424), (186, 462)],
+    [(70, 118), (68, 172), (78, 252), (92, 332), (100, 412), (106, 484)],
+    [(62, 112), (42, 162), (36, 242), (40, 332), (48, 400), (62, 446)],
+    [(58, 108), (24, 144), (6, 222), (2, 312), (10, 380), (26, 476)],
+    [(56, 104), (6, 140), (-14, 220), (-16, 300), (-10, 370), (4, 440)],
 ]
 FACE_STROKES = [  # beside the face: short wisps, the window's light goes right through them
     [(296, 152), (318, 166), (334, 196), (340, 236), (337, 282), (326, 344)],
@@ -467,7 +467,7 @@ def groom():
     lift = 0.0010 + (0.002 + 0.006 * deep[:, None] + 0.0035 * rng.normal(size=N_LOCKS)[li][:, None]) * smooth(0, 0.11, s)  # further out, the more hair is under it
     top = smooth(0.35, 0.80, d[:, 2])[:, None]
     lift = lift + 0.0005 * top * smooth(0, 0.020, s) * (1 - 0.6 * smooth(0.06, 0.16, s))    # no crown point: the top is combed over it
-    lift = lift + 0.0022 * np.exp(-((1 - d @ WHORL) / 0.14))[:, None] * (1 - smooth(0.02, 0.12, s))  # under the combed layer where hair parts
+    lift = lift - 0.0004 * np.exp(-((1 - d @ WHORL) / 0.14))[:, None] * (1 - smooth(0.02, 0.12, s))  # under the combed layer where hair parts
     ahead = (P @ H)[..., 1] / SKULL[1]
     lift = lift * (1 - 0.55 * smooth(0.35, 0.85, ahead) * smooth(0.065, 0.02, P[..., 2]))   # beside the face it lies close, under the fringe
     lift = lift * (1 - 0.5 * fringe(d)[:, None] * smooth(0.2, 0.7, u))      # the fringe lies close: the combed-over lock covers it
@@ -502,17 +502,15 @@ def groom():
     a = (u * rng.uniform(0.018, 0.060, (m, 1)))[..., None]
     q, _ = shell(p[:, None] + v[:, None] * a, 0.0005 + 0.14 * a[..., 0] * rng.uniform(0.2, 1, (m, 1)))
     sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.2, m)))
-    sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.010, 0.016), 0.24, 7.0, 0.035, 0.94)))
+    sets.append(("cut.mass", *laid(rng, STROKES, 110000, 420, (0.0085, 0.0150), 0.50, 7.0, 0.035, 0.90)))
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
     sets.append(("cut.halo", *halo(rng, 700)))
     for k, (a, b) in enumerate(GAP_STROKES):                                                                # thin slits, each its own
         P, R, tone = laid(rng, [a, b], 260, 6, (0.0140, 0.0165), 0.40, 6.0, 0.02, 0.0)
         sets.append(("cut.gap%d" % k, P, R, tone * 0.05))                                                            # dark between the strands at the side
     sets.append(("cut.rim", *halo(rng, 500)))                                                               # and more frizz round the outline
-    P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
+    P, R, tone = laid(rng, OVER_STROKES, 2600, 22, (0.013, 0.018), 0.45, 8.0, 0.09, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
-    sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
-    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.011, 0.014), 0.35, 4.0, 0.03, 0.10)))
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
@@ -706,6 +704,11 @@ def hair(col, parent):
         silver = np.random.default_rng(n).uniform(size=n) < 0.02           # a few thicker white hairs: the strands one can tell apart
         tone = np.broadcast_to(tone if tone.ndim > 1 else tone[:, None], R.shape)
         R, tone = np.where(silver[:, None], 1.3, 1.0) * R, np.where(silver[:, None], np.minimum(1.0, 1.4 * tone), tone)
+        e = (P + HEAD - EYE) @ VIEW
+        ex, ey = 640 - FOCAL * e[..., 0] / e[..., 2], 320 + FOCAL * e[..., 1] / e[..., 2]
+        dim = smooth(200, 250, ex) * (1 - smooth(300, 330, ex)) * smooth(160, 250, ey)    # the side is dark; the front edge stays bright
+        tone = tone * (1 - 0.45 * dim)
+        R = R * (1 - 0.25 * smooth(200, 260, ex))                                          # and its strands finer
         hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
         hc.points.foreach_set("position", (P + HEAD).astype(np.float32).ravel())
