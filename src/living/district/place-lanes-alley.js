@@ -65,7 +65,8 @@ export function buildAlley(K, P) {
     for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) K.box(M.metal, (i + j) % 2 ? 0xa8b8b0 : 0x6c8c84, -1.2 + i * 0.3, 0.16 + j * 0.2, 0.012, 0.29, 0.19, 0.012); // tiled dado
     K.box(M.matte, 0x5a3c24, 0, 1.62, 0.03, 1.3, 0.94, 0.05); K.pic('room4', PICS.room(9), 220, 220, 0, 1.62, 0.06, 1.18, 0.82, 0, { tint: 0x9ab0b0, dim: 0.85, flat: 0x7c9494 }); // mirror
     P.shelf(0, 1.06, 0.13, 1.4, 0.22, 9); K.rod(M.metal, 0x9aa0a0, [0.8, 1.35, 0.1], [1.3, 1.35, 0.1], 0.01);
-    for (const [u, c] of [[0.92, 0xd8d4c4], [1.14, 0xa8c0c0]]) K.quad(M.cloth, c, [u - 0.1, 0.92, 0.12], [u + 0.1, 0.92, 0.12], [u + 0.1, 1.36, 0.11], [u - 0.1, 1.36, 0.11]);
+    if (WALKING) for (const [u, c, l] of [[0.93, 0x9a9484, 0.5], [1.16, 0x6f8686, 0.42]]) for (const f of [0, 1]) K.skin(M.cloth, c, 12, 8, (p, v) => { const t = f ? 1 - p : p; return [u + (t - 0.5) * (0.19 - 0.03 * v), 1.365 - v * (f ? l * 0.7 : l), (f ? 0.07 : 0.115) + 0.013 * Math.sin(t * 15 + u * 9) * (0.3 + v)]; }); // towels over the rail, in folds
+    else for (const [u, c] of [[0.92, 0xd8d4c4], [1.14, 0xa8c0c0]]) K.quad(M.cloth, c, [u - 0.1, 0.92, 0.12], [u + 0.1, 0.92, 0.12], [u + 0.1, 1.36, 0.11], [u - 0.1, 1.36, 0.11]);
     K.frame(0, 0.86, PI, () => { // chair facing the mirror
       K.cyl(M.metal, 0x9aa0a0, 0, 0.04, 0, 0.27, 0.08); K.cyl(M.metal, 0xb0b4b0, 0, 0.24, 0, 0.06, 0.34); K.box(M.matte, 0x7a2a20, 0, 0.47, 0, 0.52, 0.12, 0.5); K.box(M.matte, 0x7a2a20, 0, 0.86, -0.27, 0.48, 0.66, 0.1, 0, -0.14);
       K.box(M.matte, 0x7a2a20, 0, 1.26, -0.34, 0.26, 0.14, 0.09); for (const e of [-1, 1]) { K.box(M.metal, 0xc0c4bc, e * 0.29, 0.68, 0, 0.06, 0.05, 0.46); K.rod(M.metal, 0xc0c4bc, [e * 0.29, 0.45, 0.18], [e * 0.29, 0.68, 0.18], 0.018); } K.box(M.metal, 0x9aa0a0, 0, 0.16, 0.42, 0.4, 0.03, 0.2);
@@ -74,7 +75,14 @@ export function buildAlley(K, P) {
     K.person(0.42, 1.3, PI + 0.35, 'serve', { coat: 0xc8ccc4, pants: 0x33363c, hair: 0x4a4844 });
     K.solid(0.12, 0.8, 0.6, 0.72, 1.3);
     K.box(M.matte, 0x4a5a50, -1.35, 0.42, 0.3, 0.34, 0.05, 0.9); P.stool(-1.35, 0.35, 0.42); K.person(-1.36, 0.36, 0.35, 'sit_read', { coat: 0x4a5a6a, pants: 0x2a2a2e, hair: 0x1c1a18 }, { seat: 0.44 }); K.solid(-1.36, 0.45, 0.28, 0.42, 1.2);
-    for (const e of [-1, 1]) { const x = 1.62; K.cyl(M.metal, 0xb0b4b0, x, 1.7 + e * 0.42, 0.2, 0.1, 0.08); } K.frame(1.62, 0.2, 0, () => { for (let a = 0; a < 4; a++) K.pic('stripes', PICS.stripes, 60, 240, Math.sin(a * PI / 2) * 0.07, 1.7, Math.cos(a * PI / 2) * 0.07, 0.14, 0.78, a * PI / 2, { dim: 0.8, flat: 0xb08a88 }); }, 0); K.lamp(1.62, 1.7, 0.5, 0xffe0d0, 0.4, 2.5);
+    if (WALKING) { // on foot the pole is round: old white glass, three painted bands winding up it, brass caps with a knob, brackets to the wall
+      const x = 1.62, z = 0.2, R = 0.072, turn = 2.6, y0 = 1.32, y1 = 2.08, at = (a, y, r) => [x + Math.sin(a) * r, y, z + Math.cos(a) * r], wear = (y) => 1 - 0.03 * Math.abs(Math.sin(y * 37));
+      K.skin(M.metal, 0x8d8878, 32, 2, (u, v) => at(u * 2 * PI, y0 + v * (y1 - y0), R));
+      [[0x7a2018, 0], [0x23405a, 1 / 3], [0x7a2018, 2 / 3]].forEach(([c, q]) => K.skin(M.metal, c, 3, 90, (u, v) => { const w = 0.135, y = y0 + v * (y1 - y0); return at((q + v * turn + u * w) * 2 * PI, y, R * 1.022 + 0.0006 * wear(y)); }));
+      for (const e of [-1, 1]) { const y = e < 0 ? y0 : y1; K.cyl(M.metal, 0x7a6638, x, y, z, 0.092, 0.05); K.cyl(M.metal, 0x8c7644, x, y + e * 0.035, z, 0.078, 0.03); K.ball(M.metal, 0x8c7644, x, y + e * 0.075, z, 0.075, 0.075, 0.075); K.box(M.metal, 0x3a3e3c, x, y, 0.08, 0.05, 0.03, 0.18); K.box(M.metal, 0x3a3e3c, x, y, 0.02, 0.12, 0.14, 0.02); }
+    } else {
+      for (const e of [-1, 1]) { const x = 1.62; K.cyl(M.metal, 0xb0b4b0, x, 1.7 + e * 0.42, 0.2, 0.1, 0.08); } K.frame(1.62, 0.2, 0, () => { for (let a = 0; a < 4; a++) K.pic('stripes', PICS.stripes, 60, 240, Math.sin(a * PI / 2) * 0.07, 1.7, Math.cos(a * PI / 2) * 0.07, 0.14, 0.78, a * PI / 2, { dim: 0.8, flat: 0xb08a88 }); }, 0);
+    } K.lamp(1.62, 1.7, 0.5, 0xffe0d0, 0.4, 2.5);
     K.sign('新華理髮', { x: 0, y: 3.12, z: 0.2, w: 2.1, h: 0.5, kind: 'box', fg: '#5a1a14', bg: '#e8d8ac', light: 0.5 });
     K.wire([0, 3.0, 0], [0, 2.42, 0.95], 0, 0.008); K.bulb(0, 2.32, 0.95, { shade: 0x3c5a50, i: 1.3 }); K.pool(0, 0.03, 0.9, 3.4, 2.8, 0xffc070, 0.32); K.pool(0, 1.6, 0.03, 3.6, 2.6, 0xffc890, 0.14, 0, 0);
   });
