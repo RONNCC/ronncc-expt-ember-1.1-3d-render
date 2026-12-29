@@ -541,7 +541,7 @@ def cloth_material():
     shade = math_("MULTIPLY", ramp(wear, 0.30, 0.72, 0.62, 1.28), ramp(blot, 0.3, 0.7, 0.78, 1.15))
     shade = math_("MULTIPLY", shade, math_("SUBTRACT", 1.0, math_("MULTIPLY", hem, 0.6)))
     shade = math_("MULTIPLY", shade, ramp(edge, 0.0, 0.0022, 1.5, 1.0))        # rubbed pale at the edge
-    col = node("ShaderNodeVectorMath", {0: (0.020, 0.080, 0.080)}, operation="SCALE")
+    col = node("ShaderNodeVectorMath", {0: (0.030, 0.108, 0.125)}, operation="SCALE")
     mat.node_tree.links.new(shade, col.inputs["Scale"])
     h = math_("ADD", math_("MULTIPLY", twill, 0.00006), math_("ADD", math_("MULTIPLY", fibre, 0.00022), math_("MULTIPLY", wear, 0.0022)))
     h = math_("SUBTRACT", h, math_("MULTIPLY", hem, 0.0007))
@@ -682,8 +682,8 @@ LAMPS = [  # place, aim, size, watts, colour
     ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (1.0, 0.90, 0.79)),
     ("rider.rim", (0.40, 0.62, 0.80), (0.08, 0.02, 0.62), (0.12, 0.4), 2.0, (1.0, 0.85, 0.66)),  # the bright signs: they only graze her outline
     ("rider.sky", (0.16, 0.02, 1.12), (0.02, 0.0, 0.62), (0.5, 0.4), 2.6, (0.76, 0.82, 0.88)),  # what little of it the ceiling gives back
-    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 3.0, (0.58, 0.72, 0.86)),  # the dim car behind her
-    ("rider.seats", (0.05, -1.20, 0.25), (0.0, 0.0, 0.52), (1.6, 0.6), 2.4, (0.50, 0.64, 0.84)),  # and what its floor and seats give back from below
+    ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 4.7, (0.58, 0.72, 0.86)),  # the dim car behind her
+    ("rider.seats", (0.05, -1.20, 0.25), (0.0, 0.0, 0.52), (1.6, 0.6), 3.7, (0.50, 0.64, 0.84)),  # and what its floor and seats give back from below
     ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.18, (1.0, 0.55, 0.26)),
 ]
 
