@@ -20,33 +20,36 @@ export function survey(px, py, Z) {
 const TW = 32, TH = 58, COLS = 24, ROWS = 32;
 const WARM = [255, 200, 140], ORANGE = [255, 148, 84], WHITE = [240, 240, 232], COOL = [186, 224, 244];
 const pick = (r, set) => { let v = r; for (const [c, w] of set) { if (v < w) return c; v -= w; } return set[set.length - 1][0]; };
+// even: 1 lights a wall all over, 0 in clumps; out: share of rooms dark inside a lit run
 const STYLES = {
-  flats: { wall: [13, 17, 21], lit: 0.42, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.4], [ORANGE, 0.12], [WHITE, 0.36], [COOL, 0.12]] },
-  homes: { wall: [15, 19, 24], lit: 0.28, run: 1, w: [0.1, 0.8], h: [0.2, 0.84], mix: [[WARM, 0.2], [ORANGE, 0.05], [WHITE, 0.45], [COOL, 0.3]] },   // hillside flats, read through the mist
-  bands: { wall: [14, 17, 21], lit: 0.5, run: 2, w: [0.08, 0.8], h: [0.34, 0.74], mix: [[WARM, 0.28], [ORANGE, 0.18], [WHITE, 0.36], [COOL, 0.18]] },
-  glass: { wall: [16, 25, 32], lit: 0.42, run: 3, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
-  crown: { wall: [34, 54, 66], lit: 0.72, run: 2, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
-  shops: { wall: [15, 16, 18], lit: 0.58, run: 3, w: [0.06, 0.86], h: [0.22, 0.8], mix: [[WARM, 0.3], [ORANGE, 0.16], [WHITE, 0.34], [COOL, 0.2]] },
+  flats: { wall: [13, 17, 21], lit: 0.66, even: 0.45, run: 1, w: [0.2, 0.62], h: [0.3, 0.72], mix: [[WARM, 0.42], [ORANGE, 0.2], [WHITE, 0.27], [COOL, 0.11]] },
+  homes: { wall: [15, 19, 24], lit: 0.4, even: 0.3, run: 1, w: [0.1, 0.8], h: [0.2, 0.84], mix: [[WARM, 0.2], [ORANGE, 0.05], [WHITE, 0.45], [COOL, 0.3]] },   // hillside flats, read through the mist
+  bands: { wall: [14, 17, 21], lit: 0.72, even: 0.4, run: 2, w: [0.08, 0.8], h: [0.34, 0.74], mix: [[WARM, 0.34], [ORANGE, 0.26], [WHITE, 0.26], [COOL, 0.14]] },
+  glass: { wall: [16, 25, 32], lit: 0.6, even: 0.4, run: 3, w: [0.04, 0.9], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
+  crown: { wall: [34, 54, 66], lit: 0.95, even: 0.9, out: 0.16, run: 2, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
+  shops: { wall: [15, 16, 18], lit: 0.75, even: 0.4, run: 3, w: [0.06, 0.86], h: [0.22, 0.8], mix: [[WARM, 0.3], [ORANGE, 0.16], [WHITE, 0.34], [COOL, 0.2]] },
 };
 function facadeTex(THREE, rng, st) {
   const cw = 16, ch = 16, W = COLS * cw, H = ROWS * ch, px = new Uint8Array(W * H * 4);
   // Offices light by the floor and homes by the cluster: some rows are lit from end to end, some are dark, and the
   // rest follow a slow patchiness, so a far tower reads as bright storeys and clumps and not as even dots.
-  const seed = Math.floor(rng() * 997);
+  // Inside a lit run every room is its own: some dark, each with its own strength, now and then another colour. That
+  // has its own random stream, so the buildings placed after the textures stay where they are.
+  const seed = Math.floor(rng() * 997), room = rng32(seed + 40961);
   for (let r = 0; r < ROWS; r++) {
     const kind = rng(), full = kind < 0.13, dark = kind > 0.74, tone = pick(rng(), st.mix);
     let left = 0, on = false, col = WARM, gain = 1;
     for (let c = 0; c < COLS; c++) {
       if (left-- <= 0) {
-        const clump = Math.min(2.4, Math.max(0.08, 1 + (fbm(c * 0.19, r * 0.14, seed, 3) - 0.5) * 7));
-        on = rng() < (full ? 0.95 : dark ? 0.04 : st.lit * clump); left = Math.floor(rng() * st.run);
+        const clump = Math.min(2.4, Math.max(0.08, 1 + (fbm(c * 0.19, r * 0.14, seed, 3) - 0.5) * 7 * (1 - st.even)));
+        on = rng() < (full ? 0.95 : dark ? 0.04 + 0.7 * st.even * st.lit : st.lit * clump); left = Math.floor(rng() * st.run);
         col = full ? tone : pick(rng(), st.mix); gain = full ? 0.55 + 0.2 * rng() : 0.3 + 0.7 * rng() ** 1.5;
       }
-      const g = gain * (0.75 + 0.25 * rng());
+      const own = room(), hue = room(), out = own < (st.out ?? 0.3), tint = hue < 0.3 ? pick(room(), st.mix) : col, g = gain * (0.75 + 0.25 * rng()) * (0.55 + 0.75 * own);
       for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
         const u = (x + 0.5) / cw, v = (y + 0.5) / ch, p = ((r * ch + y) * W + c * cw + x) * 4;
         const win = u > st.w[0] && u < st.w[1] && v > st.h[0] && v < st.h[1];
-        for (let k = 0; k < 3; k++) px[p + k] = win && on ? Math.max(st.wall[k], col[k] * g) : win ? st.wall[k] * 0.7 : st.wall[k];
+        for (let k = 0; k < 3; k++) px[p + k] = win && on && !out ? Math.min(255, Math.max(st.wall[k], tint[k] * g)) : win ? st.wall[k] * 0.7 : st.wall[k];
         px[p + 3] = 255;
       }
     }

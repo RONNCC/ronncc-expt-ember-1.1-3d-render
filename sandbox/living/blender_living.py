@@ -397,6 +397,22 @@ def mist_group(a):
         N.feed(sv["A_Color"], color)
         sv["B_Color"].default_value = (*a["veil"], 1)
         color, fac = sv["Result_Color"], nf
+    if a["shore"]:  # the wet air a lit city stands in: thin over its first row, thicker with every street behind it,
+        s = a["shore"]                      # in patches that lie low between the houses
+        deep = m("SUBTRACT", 1.0, m("EXPONENT", m("DIVIDE", m("MAXIMUM", m("SUBTRACT", p.outputs["Y"], s["from"]), 0.0), -s["depth"])))
+        c3 = N.new("ShaderNodeCombineXYZ")
+        for i, k in enumerate((0.014, 0.006, 0.030)):
+            N.feed(c3.inputs[i], m("MULTIPLY", p.outputs["XYZ"[i]], k))
+        patch = N.ramp(N.noise(c3.outputs[0], 1.0, 3.0), 0.36, 0.64, 1 - s["patches"], 1.0)
+        low = m("EXPONENT", m("DIVIDE", hp, -s["height"]))
+        k = m("MULTIPLY", m("MULTIPLY", deep, patch), m("MULTIPLY", low, s["amount"]), clamp=True)
+        veil = N.new("ShaderNodeMix", data_type="RGBA")
+        sv = {x.identifier: x for x in (*veil.inputs, *veil.outputs)}
+        nf = m("SUBTRACT", m("ADD", fac, k), m("MULTIPLY", fac, k))
+        N.feed(sv["Factor_Float"], m("DIVIDE", k, m("MAXIMUM", nf, 1e-4), clamp=True))
+        N.feed(sv["A_Color"], color)
+        sv["B_Color"].default_value = (*s["color"], 1)
+        color, fac = sv["Result_Color"], nf
     out = N.new("NodeGroupOutput")
     N.feed(out.inputs["Fac"], fac)
     N.feed(out.inputs["Color"], color)
@@ -407,7 +423,25 @@ MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shaft
         "street": 55.0, "streetPow": 1.6, "streetHeight": 18.0, "streetFrom": [0.0, 20.0],  # three z: from the quay to the first houses
         "streetAir": [0.022, 0.046, 0.050], "streetFar": [0.046, 0.059, 0.084], "streetTurn": [20.0, 90.0],
         "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0],
-        "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147]}
+        "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147],
+        "shore": None}  # {"from": metres north, "depth", "height": metres, "patches": 0..1, "amount": 0..1, "color": [r, g, b]}
+
+
+def city_lights(gains):
+    """Brightness of the far city's lights in this shot: {"windows": gain, "tallest": gain, "lamps": gain, "edges": gain}."""
+    kinds = {"tallest": ("city.crown",), "windows": ("city.flats", "city.homes", "city.bands", "city.glass", "city.crown", "city.shops", "city.shopfront"),
+             "lamps": ("city.light.white", "city.light.amber", "city.light.red"), "edges": ("city.light.cool", "city.light.trim")}
+    done = 0
+    for mat in bpy.data.materials:
+        gain = next((gains[k] for k, names in kinds.items() if k in gains and mat.name.startswith(names)), None)
+        if gain is None or not mat.use_nodes:
+            continue
+        for n in mat.node_tree.nodes:
+            sock = n.inputs.get("Emission Strength") or (n.inputs.get("Strength") if n.type == "EMISSION" else None)
+            if sock is not None and not sock.is_linked:
+                sock.default_value *= gain
+                done += 1
+    return done
 
 
 def point_lamps(scene):
@@ -514,12 +548,12 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     tl = m("MAXIMUM", m("SQRT", m("ADD", m("MULTIPLY", tx, tx), m("MULTIPLY", ty, ty))), 1.0)
     rx, ry = m("SUBTRACT", p.outputs["X"], a.outputs["X"]), m("SUBTRACT", p.outputs["Y"], a.outputs["Y"])
     toward = m("DIVIDE", m("ADD", m("MULTIPLY", rx, tx), m("MULTIPLY", ry, ty)), tl)          # metres toward the eye
-    along = m("ADD", m("MULTIPLY", rx, h.outputs["X"]), m("MULTIPLY", ry, h.outputs["Y"]))   # metres along the hull
-    near = m("MULTIPLY", N.ramp(toward, 3.0, 8.0), m("SUBTRACT", 1.0, N.ramp(toward, 10.0, 34.0)))
-    across = m("SUBTRACT", 1.0, N.ramp(m("ABSOLUTE", along), 9.0, 19.0))
-    amp = m("MULTIPLY", m("MULTIPLY", near, across), N.ramp(facets, 0.40, 0.68))
+    aside = m("DIVIDE", m("SUBTRACT", m("MULTIPLY", ry, tx), m("MULTIPLY", rx, ty)), tl)     # metres left or right of her as seen
+    near = m("MULTIPLY", N.ramp(toward, 3.0, 9.0), m("SUBTRACT", 1.0, m("MULTIPLY", N.ramp(toward, 12.0, 52.0), 0.95)))
+    across = m("SUBTRACT", 1.0, N.ramp(m("ABSOLUTE", aside), 7.0, 17.0))
+    amp = m("MULTIPLY", m("MULTIPLY", near, across), N.ramp(facets, 0.38, 0.66))
     sc = N.new("ShaderNodeVectorMath", operation="SCALE")
-    sc.inputs[0].default_value = (0.11, 0.095, 0.07)
+    sc.inputs[0].default_value = (0.14, 0.136, 0.088)
     N.feed(sc.inputs["Scale"], amp)
     return sc.outputs[0], a, h
 
@@ -529,6 +563,8 @@ def atmosphere(cfg, scene):
     a = cfg.get("atmosphere")
     if not a:
         return rep
+    if a.get("city"):
+        rep["cityLights"] = city_lights(a["city"])
     if a.get("mist") is not None:  # replaces the page's linear fog: set "fog": null beside it
         group = mist_group({**MIST, **a["mist"]})
         rep["misted"] = sum(bool(setup_scene.add_fog(mat, group)) for mat in bpy.data.materials

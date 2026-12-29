@@ -9,6 +9,7 @@ import bpy
 
 X0, X1, Y0, Y1 = -760.0, 760.0, 34.0, 442.0   # harbour.js water, in Blender axes (x, -z)
 TILE, RES = 89.0, 16                          # metres per ocean tile; the FFT is RES * RES points a side
+PACE = 1.8                                    # these short waves run faster than the modifier's own clock
 CALM = 130.0                                  # the lee of the sea wall: full waves would wash over the pier decks
 
 
@@ -73,7 +74,7 @@ def waves(cfg, ob):
     mod.damping = 0.5
     mod.random_seed = 17
     for f in cfg.get("renderFrames") or range(cfg["frame0"], cfg["frame1"] + 1):
-        mod.time = f / cfg["fps"]
+        mod.time = PACE * f / cfg["fps"]
         mod.keyframe_insert("time", frame=f)
     # calm toward the quay: a vertex group cannot weight the modifier, so a geometry node scales z after it
     tree = bpy.data.node_groups.new("Ember3dLee", "GeometryNodeTree")
@@ -101,6 +102,50 @@ def waves(cfg, ob):
     ob.modifiers.new("Lee", "NODES").node_group = tree
 
 
+def ripples(cfg, mat):
+    """The fine ripples are a texture that would stay put under the moving waves: let it run before the wind, and lay a
+    second, larger set over it that comes from the side, so no patch of dark water keeps its pattern."""
+    nt = mat.node_tree
+    bump = next((n for n in nt.nodes if n.type == "NORMAL_MAP"), None)
+    if bump is None or not bump.inputs["Color"].is_linked:
+        return 0
+    tex = bump.inputs["Color"].links[0].from_node
+    while tex.type != "TEX_IMAGE":
+        up = next((i.links[0].from_node for i in tex.inputs if i.is_linked), None)
+        if up is None:
+            return 0
+        tex = up
+    new, link = nt.nodes.new, nt.links.new
+    src = tex.inputs["Vector"].links[0].from_socket if tex.inputs["Vector"].is_linked else new("ShaderNodeTexCoord").outputs["UV"]
+    target = bump.inputs["Color"].links[0].from_socket
+    dests = [bump.inputs["Color"]]
+
+    def drift(turn, scale, speed):
+        n = new("ShaderNodeMapping")
+        link(src, n.inputs["Vector"])
+        n.inputs["Rotation"].default_value = (0, 0, turn)
+        n.inputs["Scale"].default_value = (scale, scale, 1)
+        for f in cfg.get("renderFrames") or range(cfg["frame0"], cfg["frame1"] + 1):
+            n.inputs["Location"].default_value = (speed[0] * f / cfg["fps"], speed[1] * f / cfg["fps"], 0)
+            n.inputs["Location"].keyframe_insert("default_value", frame=f)
+        return n.outputs[0]
+
+    second = new("ShaderNodeTexImage")
+    second.image, second.interpolation, second.extension = tex.image, tex.interpolation, tex.extension
+    link(drift(0.5, 0.63, (0.030, 0.034)), second.inputs["Vector"])   # tiles a second; a tile is 63 x 51 m
+    link(drift(0.0, 1.0, (-0.012, 0.040)), tex.inputs["Vector"])
+    both = new("ShaderNodeMix")
+    both.data_type = "RGBA"
+    sock = {x.identifier: x for x in (*both.inputs, *both.outputs)}
+    sock["Factor_Float"].default_value = 0.5
+    link(target, sock["A_Color"])
+    link(second.outputs["Color"], sock["B_Color"])
+    for d in dests:
+        link(sock["Result_Color"], d)
+    bump.inputs["Strength"].default_value *= 1.4   # two sets averaged are flatter than one
+    return 2
+
+
 def apply(cfg, scene):
     ob = bpy.data.objects.get("harbour.water")
     if ob is None or not ob.material_slots:
@@ -114,7 +159,7 @@ def apply(cfg, scene):
             o.hide_viewport = True
             o.animation_data_clear()
             flat += 1
-    return {"verts": verts, "wakePlanesHidden": flat}
+    return {"verts": verts, "wakePlanesHidden": flat, "ripples": ripples(cfg, ob.material_slots[0].material)}
 
 
 def foam(cfg, scene, N, pos, at, ahead, time_):
@@ -170,6 +215,11 @@ def foam(cfg, scene, N, pos, at, ahead, time_):
     body = m("ADD", m("MULTIPLY", clots, 0.65), m("MULTIPLY", lace, 0.35))
     white = m("MULTIPLY", N.ramp(m("ADD", body, m("MULTIPLY", amount, 0.42)), 0.60, 0.95), N.ramp(amount, 0.03, 0.4))
     milky = m("MULTIPLY", amount, m("ADD", 0.3, m("MULTIPLY", clots, 0.7)))   # churned water under the foam
+    # the ripples hide most of it: from the shore the wake is level flecks on the wave faces turned this way, not a sheet
+    faces = N.ramp(noise(pos.outputs["X"], pos.outputs["Y"], 0.16, 0.62, 1.0, 3.0), 0.46, 0.64)
+    left = m("ADD", 0.10, m("MULTIPLY", faces, 0.62))
+    left = m("ADD", left, m("MULTIPLY", hull_fit, m("SUBTRACT", 0.8, left)))      # along her sides it stays white
+    white, milky = m("MULTIPLY", white, left), m("MULTIPLY", milky, left)
     # small sharp glints: single wave faces catching the sky, short level dashes
     tip = noise(pos.outputs["X"], pos.outputs["Y"], 0.3, 0.9, 1.0, 1.0)
     patch = noise(pos.outputs["X"], pos.outputs["Y"], 0.03, 0.07, 1.0, 2.0)
