@@ -294,9 +294,9 @@ EYE = np.array([0.2600, -0.4537, 0.5660])
 VIEW = np.array([[0.99968, 0.00036, -0.02549], [-0.02549, 0.01402, -0.99958], [0.0, 0.99990, 0.01402]])  # columns: right, up, back
 FOCAL = 792.0
 STROKES = [
-    [(52, 96), (124, 73), (204, 82), (264, 106), (308, 130), (333, 150)],
-    [(60, 100), (128, 82), (200, 92), (260, 116), (306, 141), (333, 158)],
-    [(66, 104), (132, 92), (198, 102), (256, 126), (304, 152), (331, 176)],
+    [(30, 156), (68, 104), (124, 73), (204, 82), (264, 106), (308, 130), (333, 150)],
+    [(32, 176), (66, 118), (128, 82), (200, 92), (260, 116), (306, 141), (333, 158)],
+    [(34, 196), (64, 136), (132, 92), (198, 102), (256, 126), (304, 152), (331, 176)],
     [(38, 152), (90, 122), (150, 102), (212, 100), (264, 124), (304, 176), (316, 232), (304, 304)],
     [(28, 184), (76, 150), (136, 124), (204, 116), (254, 148), (292, 212), (306, 284), (308, 356), (298, 414)],
     [(26, 218), (68, 182), (124, 152), (188, 144), (236, 176), (270, 246), (284, 326), (290, 402), (274, 442)],
@@ -454,8 +454,8 @@ def groom():
     s = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
     lift = 0.0010 + (0.002 + 0.006 * deep[:, None] + 0.0035 * rng.normal(size=N_LOCKS)[li][:, None]) * smooth(0, 0.11, s)  # further out, the more hair is under it
     top = smooth(0.35, 0.80, d[:, 2])[:, None]
-    lift = lift + 0.002 * top * smooth(0, 0.020, s) * (1 - 0.6 * smooth(0.06, 0.16, s))    # the crown stands up from the root
-    lift = lift + 0.005 * np.exp(-((1 - d @ WHORL) / 0.14))[:, None] * (1 - smooth(0.02, 0.12, s))  # and has no hollow where hair parts
+    lift = lift + 0.0005 * top * smooth(0, 0.020, s) * (1 - 0.6 * smooth(0.06, 0.16, s))    # no crown point: the top is combed over it
+    lift = lift - 0.0008 * np.exp(-((1 - d @ WHORL) / 0.14))[:, None] * (1 - smooth(0.02, 0.12, s))  # under the combed layer where hair parts
     ahead = (P @ H)[..., 1] / SKULL[1]
     lift = lift * (1 - 0.55 * smooth(0.35, 0.85, ahead) * smooth(0.065, 0.02, P[..., 2]))   # beside the face it lies close, under the fringe
     lift = lift * (1 - 0.5 * fringe(d)[:, None] * smooth(0.2, 0.7, u))      # the fringe lies close: the combed-over lock covers it
@@ -490,7 +490,7 @@ def groom():
     a = (u * rng.uniform(0.012, 0.045, (m, 1)))[..., None]
     q, _ = shell(p[:, None] + v[:, None] * a, 0.0005 + 0.14 * a[..., 0] * rng.uniform(0.2, 1, (m, 1)))
     sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.2, m)))
-    sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.009, 0.015), 0.24, 8.0, 0.035, 0.94)))
+    sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.010, 0.016), 0.24, 7.0, 0.035, 0.94)))
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
     sets.append(("cut.halo", *halo(rng, 700)))
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.011, 0.014), 0.35, 4.0, 0.03, 0.10)))
