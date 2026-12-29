@@ -386,7 +386,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under, locks=0, la
         lc = np.sort(np.interp((np.arange(locks) + rng.uniform(0.1, 0.9, locks)) / locks, edge, np.arange(len(strokes))))
         k = np.clip(np.searchsorted((lc[1:] + lc[:-1]) / 2, v + rng.normal(0, 0.03, n)), 0, locks - 1)
         back = smooth(7.0, 9.5, lc)
-        end = end - ((0.02 + 0.17 * back) * rng.uniform(0, 1, locks) ** 1.3)[k][:, None]
+        end = end - ((0.02 + 0.30 * back) * rng.uniform(0, 1, locks) ** 1.1)[k][:, None]
         upper = (rng.uniform(size=n) < layers * smooth(2.5, 4.5, v))[:, None]
         over = upper * rng.uniform(0.5, 1, (n, 1))
         end = np.where(upper, rng.uniform(0.50, 0.92, locks)[k][:, None] + rng.normal(0, 0.025, (n, 1)), end)
@@ -444,6 +444,22 @@ def halo(rng, n):
     return P, RADIUS * 0.55 * rng.uniform(0.7, 1.2, (n, 1)) * (1 - 0.7 * u ** 2), rng.uniform(0.3, 0.7, n)
 
 
+LOCK_STROKES = [[(112, 232), (146, 296), (164, 356), (166, 404)], [(132, 228), (172, 290), (196, 350), (200, 396)], [(152, 224), (196, 284), (222, 340), (238, 384)]]
+
+
+def fray(rng, n):
+    """Loose hairs that leave the front edge, each its own way."""
+    u = np.linspace(0, 1, NP)[None]
+    y = rng.uniform(165, 350, n)[:, None]
+    base = np.stack([np.interp(y, [150, 200, 290, 340, 360], [322, 330, 338, 322, 310]) + rng.normal(0, 5, (n, 1)), y], -1)
+    way = unit(np.stack([rng.uniform(0.1, 1.0, n), rng.uniform(0.0, 1.3, n)], -1))[:, None]
+    long = 5 + np.minimum(rng.exponential(9.0, (n, 1)), 26)
+    side = np.stack([-way[..., 1], way[..., 0]], -1)
+    px = base + way * (long * u)[..., None] + side * (rng.normal(0, 4.0, (n, 1)) * np.sin(rng.uniform(1.5, 5, (n, 1)) * u) * u)[..., None]
+    P = onto_head(px, np.full((n, NP), 0.012)) + np.array([0, 1.0, 0]) * rng.uniform(-0.012, 0.012, (n, 1))[..., None]
+    return P, RADIUS * 0.6 * rng.uniform(0.7, 1.3, (n, 1)) * (1 - 0.7 * u ** 2), rng.uniform(0.55, 0.95, n)
+
+
 def groom():
     """All strands: list of (points (n, NP, 3), radius (n, NP), tone (n,)), and evenly spread locks for the browser's copy."""
     rng = np.random.default_rng(592)
@@ -482,7 +498,7 @@ def groom():
     az = az + wild * rng.uniform(0.002, 0.013, (n, 1)) * u ** 1.6
     ax = ax + wild * rng.normal(0, 0.012, (n, 1)) * u ** 1.4
     Q = Q + S * ax[..., None] + N * az[..., None]
-    cut = (rng.uniform(0.86, 1.0, (n, 1)) - 0.13 * rng.uniform(0, 1, N_LOCKS)[li][:, None] ** 2) * u * (NP - 1)   # and every lock: the edge is broken
+    cut = (rng.uniform(0.86, 1.0, (n, 1)) - 0.24 * rng.uniform(0, 1, N_LOCKS)[li][:, None] ** 2) * u * (NP - 1)   # and every lock: the edge is broken
     i0 = np.minimum(cut.astype(int), NP - 2)
     k = (cut - i0)[..., None]
     Q = np.take_along_axis(Q, i0[..., None], 1) * (1 - k) + np.take_along_axis(Q, i0[..., None] + 1, 1) * k
@@ -502,9 +518,11 @@ def groom():
     q, _ = shell(p[:, None] + v[:, None] * a, 0.0005 + 0.14 * a[..., 0] * rng.uniform(0.2, 1, (m, 1)))
     sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.2, m)))
     sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.009, 0.015), 0.10, 9.0, 0.035, 0.80, 46, 0.40, 1.25)))
-    sets.append(("cut.loose", *laid(rng, STROKES[:11], 3000, 130, (0.0140, 0.0180), 0.55, 13.0, 0.06, 0.85, thick=1.4)))   # loose waves on top, each its own way
+    sets.append(("cut.loose", *laid(rng, STROKES[:11], 3000, 130, (0.0100, 0.0145), 0.55, 13.0, 0.06, 0.85, thick=1.4)))   # loose waves on top, each its own way
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 4200, 40, (0.003, 0.012), 0.50, 6.0, 0.20, 0.05)))
     sets.append(("cut.halo", *halo(rng, 1500)))
+    sets.append(("cut.lock", *laid(rng, LOCK_STROKES, 5000, 40, (0.010, 0.015), 0.30, 3.0, 0.03, 0.80, thick=1.2)))   # over the ear
+    sets.append(("cut.fray", *fray(rng, 900)))
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
@@ -541,17 +559,18 @@ def hair_material():
     tone = node("ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]
     ramp = node("ShaderNodeValToRGB", {0: tone})
     ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.105, 0.130, 0.155, 1), (0.68, 0.76, 0.80, 1)
+    color = node("ShaderNodeVectorMath", {0: ramp.outputs[0], 1: node("ShaderNodeAttribute", attribute_name="paint").outputs["Vector"]}, operation="MULTIPLY").outputs[0]
     b = node("ShaderNodeBsdfHairPrincipled", model="CHIANG", parametrization="COLOR")
     b.inputs["Roughness"].default_value = 0.55
     b.inputs["Radial Roughness"].default_value = 0.75
     b.inputs["Coat"].default_value = 0.0
     b.inputs["Random Roughness"].default_value = 0.2
     nt = mat.node_tree
-    nt.links.new(ramp.outputs[0], b.inputs["Color"])
+    nt.links.new(color, b.inputs["Color"])
     # The film shot has two bounces, and fine hair needs dozens: light that goes on through the hair is made up for here. Half of a
     # strand's shade is that of the whole mass at its place, and a strand lets half of the light on to the ones behind it.
     mass = node("ShaderNodeVectorTransform", {0: node("ShaderNodeAttribute", attribute_name="mass").outputs["Vector"]}, vector_type="NORMAL", convert_from="OBJECT", convert_to="WORLD")
-    soft = node("ShaderNodeBsdfDiffuse", {"Color": node("ShaderNodeVectorMath", {0: ramp.outputs[0], 1: (0.62, 0.62, 0.62)}, operation="MULTIPLY").outputs[0], "Normal": mass.outputs[0]})
+    soft = node("ShaderNodeBsdfDiffuse", {"Color": node("ShaderNodeVectorMath", {0: color, 1: (0.62, 0.62, 0.62)}, operation="MULTIPLY").outputs[0], "Normal": mass.outputs[0]})
     both = node("ShaderNodeMixShader", {0: node("ShaderNodeAttribute", attribute_name="soft").outputs["Fac"], 1: b.outputs[0], 2: soft.outputs[0]})
     ray = node("ShaderNodeLightPath").outputs["Is Shadow Ray"]
     through = node("ShaderNodeMath", {0: ray, 1: node("ShaderNodeAttribute", attribute_name="through").outputs["Fac"]}, operation="MULTIPLY").outputs[0]
@@ -689,6 +708,40 @@ def jacket(col, parent):
     return secs
 
 
+def pixel(P):
+    """Where a point of the head (from HEAD) falls in the shot's picture, 1280 x 640."""
+    e = (P + HEAD - EYE) @ VIEW
+    return np.stack([640 - FOCAL * e[..., 0] / e[..., 2], 320 + FOCAL * e[..., 1] / e[..., 2]], -1)
+
+
+def trim(P):
+    """The top lies closer than it grows: highest left of the middle, sloping down to a small overhang at the front."""
+    q = P @ H
+    r = np.maximum(np.linalg.norm(q / np.where(q[..., 2:] > 0, SKULL[2], LOW) * (SKULL[2] / np.array([SKULL[0], SKULL[1], SKULL[2]])), axis=-1), 1e-6)
+    lift = (r - 1) * SKULL.mean()
+    x = pixel(P)[..., 0]
+    cap = 0.0185 - 0.0075 * smooth(80, 190, x)
+    over = np.maximum(lift - cap, 0) * 0.75 * smooth(0.02, 0.06, q[..., 2])
+    return P * (1 - over / np.maximum(r * SKULL.mean(), 1e-6))[..., None]
+
+
+def paint(P):
+    """Light and dark as the eye sees them there: a grey crown over a blue-black back, a dark sweep down the side, and a
+    pale warm edge at the front."""
+    px = pixel(P)
+    x, y = px[..., 0], px[..., 1]
+    back = smooth(-55, 55, y - np.interp(x, [0, 90, 150, 230, 285, 330], [215, 225, 240, 262, 310, 372]))
+    path = np.array([[170, 128], [222, 188], [262, 246], [290, 306], [302, 370]], float)
+    a, ab = path[:-1], np.diff(path, axis=0)
+    t = np.clip(((px[..., None, :] - a) * ab).sum(-1) / (ab ** 2).sum(-1), 0, 1)
+    d = np.linalg.norm(px[..., None, :] - a - ab * t[..., None], axis=-1).min(-1)
+    sweep = np.exp(-(d / 15.0) ** 2) * smooth(110, 230, y)
+    edge = smooth(-10, 12, x - np.interp(y, [150, 200, 290, 340], [318, 306, 320, 312])) * smooth(150, 180, y) * smooth(360, 320, y)
+    shade = (1 - 0.58 * back) * (1 - 0.48 * sweep) * (1 - edge) + edge * 1.22
+    warm = edge[..., None] * np.array([0.06, -0.02, -0.14])
+    return np.clip(shade[..., None] * (1 + warm), 0, 1.6)
+
+
 def hair(col, parent):
     sets, _ = groom()
     mat = hair_material()
@@ -698,12 +751,14 @@ def hair(col, parent):
         silver = np.random.default_rng(n).uniform(size=n) < 0.02           # a few thicker white hairs: the strands one can tell apart
         tone = np.broadcast_to(tone if tone.ndim > 1 else tone[:, None], R.shape)
         R, tone = np.where(silver[:, None], 1.3, 1.0) * R, np.where(silver[:, None], np.minimum(1.0, 1.4 * tone), tone)
+        P = trim(P)
         hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
         hc.points.foreach_set("position", (P + HEAD).astype(np.float32).ravel())
         rad = hc.attributes.get("radius") or hc.attributes.new("radius", "FLOAT", "POINT")
         rad.data.foreach_set("value", R.astype(np.float32).ravel())
         hc.attributes.new("tone", "FLOAT", "POINT").data.foreach_set("value", tone.astype(np.float32).ravel())
+        hc.attributes.new("paint", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", paint(P).astype(np.float32).ravel())
         out = unit((P @ H) / (SKULL[0] ** 2, SKULL[1] ** 2, LOW ** 2)) @ H.T
         hc.attributes.new("mass", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", out.astype(np.float32).ravel())
         eye = (P + HEAD - EYE) @ VIEW
