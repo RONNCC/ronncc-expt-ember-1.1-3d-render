@@ -7,7 +7,9 @@ export const PEELED = `
   { vec2 q = vec2(vWp.x + vWp.z, vWp.y); float a = vn(q * vec2(0.8, 0.65) + 40.0) * 0.55 + vn(q * 3.1 + 7.0) * 0.3 + vn(q * 11.0) * 0.15;
     float side = 1.0 - smoothstep(0.3, 0.7, abs(normalize(cross(dFdx(vWp), dFdy(vWp))).y)), low = 1.0 - smoothstep(0.6, 3.2, vWp.y), t = 0.672 - 0.072 * low;
     float off = smoothstep(t, t + 0.012, a) * side, rim = smoothstep(t - 0.03, t, a) * (1.0 - off) * side;
-    diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.35 * rim), vec3(0.215, 0.205, 0.185) * (0.55 + 0.7 * vn(q * 17.0)), off);
+    diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.35 * rim), vec3(0.46, 0.44, 0.40) * (0.62 + 0.5 * vn(q * 17.0) + 0.25 * vn(q * 2.3)), off); // the grey render under the paint, and where that has come off too, bricks
+    { float deep = smoothstep(t + 0.055, t + 0.064, a) * side; vec2 b = vec2(q.x / 0.225 + 0.5 * mod(floor(q.y / 0.075), 2.0), q.y / 0.075), f = abs(fract(b) - 0.5), w = fwidth(b); float joint = max(smoothstep(0.455 - w.x, 0.47, f.x), smoothstep(0.38 - w.y, 0.44, f.y));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.44, 0.23, 0.16) * (0.55 + 0.8 * vn(floor(b) * 1.7 + 3.0)), vec3(0.33, 0.31, 0.27), joint), deep) * (1.0 - 0.45 * smoothstep(t + 0.035, t + 0.055, a) * (1.0 - deep) * side); }
     float drop = min(abs(vWp.y - 7.5), abs(vWp.y - 4.35)), led = (1.0 - smoothstep(0.0, 1.5, min(max(7.55 - vWp.y, 0.0) + step(7.6, vWp.y) * 9.0, max(4.35 - vWp.y, 0.0) + step(4.4, vWp.y) * 9.0))) * smoothstep(0.35, 0.75, vn(vec2(q.x * 3.7, 2.0)) * 0.7 + vn(vec2(q.x * 11.0, 5.0)) * 0.3) * side;
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.36, 0.28), led * 0.8); }`;
 
