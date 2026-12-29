@@ -188,6 +188,8 @@ NP = 14
 N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
+WAVE = 0.0018, 0.034  # metres: how far a lock swings to the side, and the length of one wave
+RIM = 0.12  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
@@ -564,7 +566,9 @@ def hair_material():
     both = node("ShaderNodeMixShader", {0: node("ShaderNodeAttribute", attribute_name="soft").outputs["Fac"], 1: b.outputs[0], 2: soft.outputs[0]})
     ray = node("ShaderNodeLightPath").outputs["Is Shadow Ray"]
     through = node("ShaderNodeMath", {0: ray, 1: THROUGH}, operation="MULTIPLY").outputs[0]
-    surface(node("ShaderNodeMixShader", {0: through, 1: both.outputs[0], 2: node("ShaderNodeBsdfTransparent").outputs[0]}).outputs[0])
+    shade = node("ShaderNodeMixShader", {0: through, 1: both.outputs[0], 2: node("ShaderNodeBsdfTransparent").outputs[0]})
+    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.80, 0.56, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
+    surface(node("ShaderNodeAddShader", {0: shade.outputs[0], 1: lamp.outputs[0]}).outputs[0])
     return mat
 
 
@@ -704,6 +708,12 @@ def hair(col, parent):
     total = 0
     for name, P, R, tone in sets:
         n = len(P)
+        if name.startswith("cut."):                                         # neighbouring strands wave together
+            way = unit(np.gradient(P, axis=1))
+            sideways = unit(np.cross(unit((P @ H) / (SKULL[0] ** 2, SKULL[1] ** 2, LOW ** 2)) @ H.T, way))
+            run = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
+            phase = (P[:, NP // 2] @ np.array([70.0, 45.0, 30.0]))[:, None]
+            P = P + sideways * (WAVE[0] * np.sin(2 * math.pi * run / WAVE[1] + phase) * smooth(0, 0.02, run))[..., None]
         silver = np.random.default_rng(n).uniform(size=n) < 0.02           # a few thicker white hairs: the strands one can tell apart
         tone = np.broadcast_to(tone if tone.ndim > 1 else tone[:, None], R.shape)
         R, tone = np.where(silver[:, None], 1.3, 1.0) * R, np.where(silver[:, None], np.minimum(1.0, 1.4 * tone), tone)
@@ -721,12 +731,17 @@ def hair(col, parent):
         R = R * np.where(dark | (front[:, NP // 2:NP // 2 + 1] < 0.5), 1.0, thin)
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
+        caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
+        edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
+        crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
+        glow = RIM * np.where(caught, np.maximum(edge, 0.6 * crest), 0.0)
         hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
         hc.points.foreach_set("position", (P + HEAD).astype(np.float32).ravel())
         rad = hc.attributes.get("radius") or hc.attributes.new("radius", "FLOAT", "POINT")
         rad.data.foreach_set("value", R.astype(np.float32).ravel())
         hc.attributes.new("tone", "FLOAT", "POINT").data.foreach_set("value", tone.astype(np.float32).ravel())
+        hc.attributes.new("glow", "FLOAT", "POINT").data.foreach_set("value", np.broadcast_to(glow, R.shape).astype(np.float32).ravel())
         out = unit((P @ H) / (SKULL[0] ** 2, SKULL[1] ** 2, LOW ** 2)) @ H.T
         hc.attributes.new("mass", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", out.astype(np.float32).ravel())
         side = P[:, NP // 2] + HEAD - EYE
