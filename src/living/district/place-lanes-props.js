@@ -11,6 +11,12 @@ export function makeProps(K) {
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const WOOD = [0x6e5638, 0x5a4630, 0x7c6242, 0x4c3c2a], BAMBOO = 0x9a8450, IRON = 0x24282a, TIN = 0x6c7672;
 
+  // On foot what stands on a shelf is a tin or a packet: a lid with a rim, a paper band with a darker device on it, turned a little. No chances of its own.
+  function tin(x, y, z, c, w, h, d) {
+    const f = (k) => { const v = Math.sin(x * 91.3 + y * 57.1 + z * 33.7 + k * 12.9) * 43758.5453; return v - Math.floor(v); }, paper = [0xb8a678, 0xa8542c, 0x8f9a86, 0xc0ac84, 0x6c2a22][Math.floor(f(1) * 5)], ink = [0x3a1a12, 0x1e3a38, 0x2a2a40][Math.floor(f(2) * 3)], r = w * 0.46;
+    if (f(3) < 0.55) { K.cyl(M.metal, c, x, y + h / 2, z, r, h); for (const q of [0.02, 0.98]) K.cyl(M.metal, 0x8a7c58, x, y + h * q, z, r * 1.04, 0.008); K.cyl(M.matte, paper, x, y + h * 0.48, z, r * 1.015, h * 0.5); K.cyl(M.matte, ink, x, y + h * 0.48, z + r * 0.12, r * 0.92, h * 0.24); K.cyl(M.metal, 0x8a7c58, x, y + h + 0.004, z, r * 0.8, 0.012); return; }
+    const a = (f(4) - 0.5) * 0.3; K.frame(x, z, a, () => { K.box(M.matte, c, 0, h / 2, 0, w, h, d); K.box(M.matte, paper, 0, h * 0.5, 0, w * 1.02, h * 0.42, d * 1.02); K.box(M.matte, ink, 0, h * 0.5, 0, w * 0.5, h * 0.24, d * 1.035); K.box(M.matte, 0x2a2018, 0, h * 0.86, 0, w * 1.015, 0.004, d * 1.015); }, y);
+  }
   const P = {
     crate(x, y, z, w = 0.6, h = 0.34, d = 0.42, ry = 0) {
       const c = pick(WOOD), s = Math.sin(ry), k = Math.cos(ry);
@@ -56,7 +62,7 @@ export function makeProps(K) {
     bowl(x, y, z, c = 0xd8d4c4, r = 0.075) { K.cyl(M.metal, c, x, y + 0.03, z, r, 0.06, 0, 0, 'bowl'); K.cyl(M.matte, 0xb08040, x, y + 0.053, z, r * 0.955, 0.004, 0, 0, 'disc'); },
     bottle(x, y, z, c = 0x2c5a3a, h = 0.24) { K.cyl(M.metal, c, x, y + h * 0.33, z, 0.035, h * 0.66, 0, 0, 'tube'); K.cyl(M.metal, c, x, y + h * 0.8, z, 0.014, h * 0.4, 0, 0, 'tube'); },
     // tins and bottles in a row on a shelf
-    shelf(x, y, z, w, d = 0.2, n = 8, board = 0x4a3826) { K.box(M.matte, board, x, y, z, w, 0.03, d); for (let i = 0; i < n; i++) { const u = x - w / 2 + w * (i + 0.5) / n, k = rnd(); if (k < 0.35) P.bottle(u, y + 0.015, z, pick([0x2c5a3a, 0x7a4a20, 0x8a9a90]), 0.18 + rnd() * 0.1); else K.box(M.matte, pick([0x8c2f22, 0x2f5a48, 0xc8a860, 0x3a4a6a, 0xd8c8a0]), u, y + 0.075, z, Math.min(0.12, w / n * 0.8), 0.12 + rnd() * 0.05, d * 0.6); } },
+    shelf(x, y, z, w, d = 0.2, n = 8, board = 0x4a3826) { K.box(M.matte, board, x, y, z, w, 0.03, d); for (let i = 0; i < n; i++) { const u = x - w / 2 + w * (i + 0.5) / n, k = rnd(); if (k < 0.35) P.bottle(u, y + 0.015, z, pick([0x2c5a3a, 0x7a4a20, 0x8a9a90]), 0.18 + rnd() * 0.1); else { const c = pick([0x8c2f22, 0x2f5a48, 0xc8a860, 0x3a4a6a, 0xd8c8a0]), W = Math.min(0.12, w / n * 0.8), h = 0.12 + rnd() * 0.05; if (WALKING) tin(u, y + 0.015, z, c, W, h, d * 0.6); else K.box(M.matte, c, u, y + 0.075, z, W, h, d * 0.6); } } },
     ac(x, y, z, drip = true) { // condenser on brackets, its fan and its drip
       K.box(M.metal, 0x8a918a, x, y, z + 0.2, 0.78, 0.52, 0.32); K.cyl(M.matte, 0x121616, x - 0.12, y, z + 0.365, 0.2, 0.012, PI / 2); K.ring(M.metal, 0x5c645e, x - 0.12, y, z + 0.372, 0.2); K.ring(M.metal, 0x5c645e, x - 0.12, y, z + 0.372, 0.1);
       for (let i = 0; i < 5; i++) K.box(M.matte, 0x2a302e, x + 0.28, y - 0.18 + i * 0.09, z + 0.362, 0.14, 0.02, 0.01);
@@ -128,7 +134,11 @@ export function makeProps(K) {
       for (const e of [-1, 1]) { K.rod(M.matte, IRON, [x + e * (w / 2 - 0.15), y, z], [x + e * (w / 2 - 0.15), y - d * slope - 0.03, z + d], 0.02); K.rod(M.matte, IRON, [x + e * (w / 2 - 0.15), y - 0.7, z], [x + e * (w / 2 - 0.15), y - d * slope * 0.8, z + d * 0.8], 0.016); }
       for (let i = 0; i < 3; i++) K.drip(x + (rnd() - 0.5) * w * 0.9, y - d * slope - 0.03, z + d);
     },
-    canvasRoof(x, y, z, w, d, c1, c2, drop = 0.35) { const n = Math.max(3, Math.round(w / 0.36)); for (let i = 0; i < n; i++) { const a = x - w / 2 + i * w / n, b = a + w / n, c = i % 2 ? c1 : c2; K.quad(M.cloth, c, [a, y - drop, z + d], [b, y - drop, z + d], [b, y, z], [a, y, z]); K.quad(M.cloth, c, [a, y - drop - 0.2, z + d + 0.01], [b, y - drop - 0.2, z + d + 0.01], [b, y - drop, z + d], [a, y - drop, z + d]); } },
+    canvasRoof(x, y, z, w, d, c1, c2, drop = 0.35) { const n = Math.max(3, Math.round(w / 0.36)); if (WALKING) { // canvas hangs a little between the poles and between its seams, has been out in years of rain, and ends in a scalloped edge
+      const N = Math.max(3, Math.round(w / 0.24)), h = (X, V) => { const q = Math.sin(X * 12.7 + z * 7.3) * Math.sin(V * 9.1 + X * 3.9 + y) + 0.5 * Math.sin(X * 31 + V * 17); return 0.76 + 0.14 * q; };
+      for (let i = 0; i < N; i++) { const a = x - w / 2 + i * w / N, b = a + w / N, c = i % 2 ? c1 : c2, sag = (X) => 0.05 * Math.sin(Math.PI * (X - x + w / 2) / w);
+        K.skin(M.cloth, c, 2, 6, (u, v) => { const X = a + (b - a) * u; return [X, y - drop * (1 - v) - (0.035 + sag(X)) * Math.sin(Math.PI * v) - 0.008 * Math.sin(Math.PI * u), z + d * (1 - v)]; }, (u, v) => h(a + (b - a) * u, v) * (0.72 + 0.28 * Math.min(1, 0.3 + v * 1.6)));
+        K.skin(M.cloth, c, 4, 2, (u, v) => { const X = a + (b - a) * u, t = 1 - v; return [X, y - drop - t * (0.13 + 0.055 * Math.sin(Math.PI * u)), z + d + 0.012 + t * 0.018 * Math.sin(X * 23)]; }, (u, v) => h(a + (b - a) * u, 2) * (0.62 + 0.3 * v)); } return; } for (let i = 0; i < n; i++) { const a = x - w / 2 + i * w / n, b = a + w / n, c = i % 2 ? c1 : c2; K.quad(M.cloth, c, [a, y - drop, z + d], [b, y - drop, z + d], [b, y, z], [a, y, z]); K.quad(M.cloth, c, [a, y - drop - 0.2, z + d + 0.01], [b, y - drop - 0.2, z + d + 0.01], [b, y - drop, z + d], [a, y - drop, z + d]); } },
     bicycle(x, z, ry = 0, c = 0x1e3230) { K.frame(x, z, ry, () => {
       for (const e of [-0.52, 0.52]) { K.ring(M.metal, 0x14181a, e, 0.33, 0, 0.32); for (let i = 0; i < 4; i++) { const a = i * PI / 4; K.rod(M.metal, 0x8a9090, [e + Math.cos(a) * 0.31, 0.33 + Math.sin(a) * 0.31, 0], [e - Math.cos(a) * 0.31, 0.33 - Math.sin(a) * 0.31, 0], 0.004); } }
       const F = [[-0.52, 0.33, 0], [-0.1, 0.3, 0], [-0.2, 0.82, 0], [0.4, 0.8, 0], [0.52, 0.33, 0]];

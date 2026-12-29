@@ -64,7 +64,7 @@ export function buildAlley(K, P) {
     P.tinRoof(0, 2.75, 0, 3.0, 1.35, 0x5e7068);
     for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) K.box(M.metal, (i + j) % 2 ? 0xa8b8b0 : 0x6c8c84, -1.2 + i * 0.3, 0.16 + j * 0.2, 0.012, 0.29, 0.19, 0.012); // tiled dado
     K.box(M.matte, 0x5a3c24, 0, 1.62, 0.03, 1.3, 0.94, 0.05); K.pic('room4', PICS.room(9), 220, 220, 0, 1.62, 0.06, 1.18, 0.82, 0, { tint: 0x9ab0b0, dim: 0.85, flat: 0x7c9494 }); // mirror
-    P.shelf(0, 1.06, 0.13, 1.4, 0.22, 9); K.rod(M.metal, 0x9aa0a0, [0.8, 1.35, 0.1], [1.3, 1.35, 0.1], 0.01);
+    P.shelf(0, 1.06, 0.13, 1.4, 0.22, 9); K.rod(M.metal, WALKING ? 0x8c7644 : 0x9aa0a0, [WALKING ? 0.76 : 0.8, 1.35, 0.1], [WALKING ? 1.34 : 1.3, 1.35, 0.1], WALKING ? 0.012 : 0.01); if (WALKING) for (const u of [0.79, 1.31]) { K.rod(M.metal, 0x8c7644, [u, 1.35, 0], [u, 1.35, 0.1], 0.01); K.cyl(M.metal, 0x7a6638, u, 1.35, 0.012, 0.035, 0.012, PI / 2); K.ball(M.metal, 0x8c7644, u + (u < 1 ? -0.035 : 0.035), 1.35, 0.1, 0.034, 0.034, 0.034); }
     if (WALKING) for (const [u, c, l] of [[0.93, 0x9a9484, 0.5], [1.16, 0x6f8686, 0.42]]) for (const f of [0, 1]) K.skin(M.cloth, c, 12, 8, (p, v) => { const t = f ? 1 - p : p; return [u + (t - 0.5) * (0.19 - 0.03 * v), 1.365 - v * (f ? l * 0.7 : l), (f ? 0.07 : 0.115) + 0.013 * Math.sin(t * 15 + u * 9) * (0.3 + v)]; }); // towels over the rail, in folds
     else for (const [u, c] of [[0.92, 0xd8d4c4], [1.14, 0xa8c0c0]]) K.quad(M.cloth, c, [u - 0.1, 0.92, 0.12], [u + 0.1, 0.92, 0.12], [u + 0.1, 1.36, 0.11], [u - 0.1, 1.36, 0.11]);
     K.frame(0, 0.86, PI, () => { // chair facing the mirror
@@ -84,7 +84,7 @@ export function buildAlley(K, P) {
       for (const e of [-1, 1]) { const x = 1.62; K.cyl(M.metal, 0xb0b4b0, x, 1.7 + e * 0.42, 0.2, 0.1, 0.08); } K.frame(1.62, 0.2, 0, () => { for (let a = 0; a < 4; a++) K.pic('stripes', PICS.stripes, 60, 240, Math.sin(a * PI / 2) * 0.07, 1.7, Math.cos(a * PI / 2) * 0.07, 0.14, 0.78, a * PI / 2, { dim: 0.8, flat: 0xb08a88 }); }, 0);
     } K.lamp(1.62, 1.7, 0.5, 0xffe0d0, 0.4, 2.5);
     K.sign('新華理髮', { x: 0, y: 3.12, z: 0.2, w: 2.1, h: 0.5, kind: 'box', fg: '#5a1a14', bg: '#e8d8ac', light: 0.5 });
-    K.wire([0, 3.0, 0], [0, 2.42, 0.95], 0, 0.008); K.bulb(0, 2.32, 0.95, { shade: 0x3c5a50, i: 1.3 }); K.pool(0, 0.03, 0.9, 3.4, 2.8, 0xffc070, 0.32); K.pool(0, 1.6, 0.03, 3.6, 2.6, 0xffc890, 0.14, 0, 0);
+    K.wire([0, 3.0, 0], [0, 2.42, 0.95], 0, 0.008); K.bulb(0, 2.32, 0.95, { shade: 0x3c5a50, i: WALKING ? 0.5 : 1.3 }); K.pool(0, 0.03, 0.9, 3.4, 2.8, 0xffc070, 0.32); K.pool(0, 1.6, 0.03, 3.6, 2.6, 0xffc890, WALKING ? 0.05 : 0.14, 0, 0);
   });
 
   // ---- the shoe mender under his board ----
@@ -127,7 +127,7 @@ export function buildAlley(K, P) {
     for (const a of [-1, 1]) for (const b of [-1, 1]) K.rod(M.matte, 0x6a4830, [x + a * 0.76, 0.8, z + b * 0.3], [x + a * 0.76, 2.05, z + b * 0.3], 0.018);
     K.frame(x, z, 0, () => { P.canvasRoof(0, 2.3, -0.02, 1.9, 0.6, 0xa8402c, 0xd8ccb0, 0.22); K.frame(0, 0, PI, () => P.canvasRoof(0, 2.3, -0.02, 1.9, 0.42, 0xa8402c, 0xd8ccb0, 0.2), 0); }, 0);
     K.sign('麵', { x: x - 0.55, y: 1.78, z: z + 0.36, w: 0.36, h: 0.36, kind: 'box', fg: '#7e1d18', bg: '#f0dca8', d: 0.05, light: 0.4 });
-    K.bulb(x + 0.1, 1.86, z + 0.05, { i: 1.4 }); K.pool(x, 0.03, z + 0.5, 3.4, 2.8, 0xffb860, 0.34); K.pool(x, 1.5, 0.03, 3.2, 2.6, 0xffc080, 0.14, 0, 0);
+    K.bulb(x + 0.1, 1.86, z + 0.05, { i: WALKING ? 0.8 : 1.4 }); K.pool(x, 0.03, z + 0.5, 3.4, 2.8, 0xffb860, 0.34); K.pool(x, 1.5, 0.03, 3.2, 2.6, 0xffc080, 0.14, 0, 0);
     K.person(x + 1.06, z - 0.1, -PI / 2, 'cook', { coat: 0xd0ccbc, pants: 0x34363a, hair: 0x1c1a1a });
     K.person(x - 0.42, 1.3, PI + 0.1, 'stand', { coat: 0x546a66, pants: 0x2a2c30, hair: 0x1a1816 });
     K.solid(x + 0.18, 0.52, 1.12, 0.52, 1.3); K.solid(x - 0.42, 1.28, 0.2, 0.18, 1.5);
