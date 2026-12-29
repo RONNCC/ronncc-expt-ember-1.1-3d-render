@@ -65,7 +65,12 @@ const STALLS = {
     }
     for (let k = 0; k < Math.floor(w / 0.5); k++) { // lengths hanging from the back rail
       const x = -w / 2 + 0.35 + k * 0.5, col = CLOTHS[(k * 3 + i) % CLOTHS.length], drop = 1.35 + K.jit(0.2);
-      K.cloth(col, (u, v) => [x + (u - 0.5) * 0.42, 2.5 - v * drop, 1.95 + Math.sin(u * 14 + k) * 0.045 * (0.3 + v)], 8, 3);
+      if (!WALKING) K.cloth(col, (u, v) => [x + (u - 0.5) * 0.42, 2.5 - v * drop, 1.95 + Math.sin(u * 14 + k) * 0.045 * (0.3 + v)], 8, 3);
+      else { // on foot: each length gathered where it hangs, falling in deep folds that open towards a hem that is not level, some striped, stirred a little
+        const q = k * 2.3 + i * 1.7, wide = 0.4 + 0.07 * Math.sin(q), sway = 0.035 * Math.sin(q * 1.9);
+        K.cloth(col, (u, v) => { const open = 0.62 + 0.38 * Math.min(1, v * 1.8); return [x + (u - 0.5) * wide * open + sway * v * v + 0.012 * Math.sin(v * 9 + q) * v, 2.5 - v * drop * (1 - 0.07 * Math.sin(u * 4.3 + q) ** 2), 1.95 + (Math.sin(u * 17 + q + v * 1.6) * 0.055 + Math.sin(u * 7 - q) * 0.025) * (0.35 + 0.65 * v)]; }, 22, 9, k % 3 === 1 ? { stripe: CLOTHS[(k * 5 + i + 4) % CLOTHS.length] } : undefined);
+        K.box(0x5a3c24, x, 2.51, 1.95, wide * 0.66, 0.035, 0.07);
+      }
     }
     for (let k = 0; k < 3; k++) shirt(K, -w / 2 + 0.5 + k * (w - 1) / 2, 2.16, 0.0, K.pick(SHIRTS), 0.1);
     cards(K, TAGS, -w / 2 + 0.5, 1.0, -0.02);
@@ -162,7 +167,12 @@ const STALLS = {
 function shirt(K, x, y, z, col, ry = 0) {
   K.at(x, y, z, ry, () => {
     K.rod(0x7a6a50, [-0.2, -0.03, 0], [0, 0.04, 0], 0.008, { seg: 3 }); K.rod(0x7a6a50, [0.2, -0.03, 0], [0, 0.04, 0], 0.008, { seg: 3 });
-    K.cloth(col, (u, v) => [(u - 0.5) * (v < 0.4 ? 0.78 - v * 0.7 : 0.46), -0.02 - v * 0.62 - Math.abs(u - 0.5) * (v < 0.4 ? 0.22 : 0), Math.sin(u * 9) * 0.02], 6, 4);
+    if (!WALKING) K.cloth(col, (u, v) => [(u - 0.5) * (v < 0.4 ? 0.78 - v * 0.7 : 0.46), -0.02 - v * 0.62 - Math.abs(u - 0.5) * (v < 0.4 ? 0.22 : 0), Math.sin(u * 9) * 0.02], 6, 4);
+    else { // on foot it hangs as a shirt does: sleeves dropping in a slope to their ends, waist drawn in a little, creases down the body and a hem that waves
+      const q = x * 7.3 + z * 3.1;
+      for (const f of [1, -1]) K.cloth(col, (u, v) => { const t = f > 0 ? u : 1 - u, a = (t - 0.5) * 2, arm = Math.max(0, 1 - v / 0.34), half = 0.215 + 0.17 * Math.min(1, arm * 1.7) - 0.018 * Math.sin(Math.PI * Math.max(0, v - 0.34) / 0.66), out = Math.max(0, Math.abs(a) * half - 0.2);
+        return [a * half, -0.015 - v * 0.63 - out * 0.75 - 0.05 * (1 - Math.abs(a)) * Math.max(0, 0.1 - v) * 6 + 0.012 * Math.sin(u * 8 + q) * v * v, f * (0.008 + 0.022 * Math.sqrt(Math.max(0, 1 - a * a))) + 0.02 * Math.sin(t * 13 + q + v * 2.4) * v]; }, 18, 14);
+    }
   });
 }
 function pinwheel(K, x, y, z, col, r) {

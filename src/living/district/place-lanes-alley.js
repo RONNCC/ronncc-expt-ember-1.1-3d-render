@@ -17,7 +17,7 @@ export function buildAlley(K, P) {
     const s = Math.sign(Math.sin(ry)), H = 3.36, DADO = 1.18, DOOR = 2.27;
     const skin = (c, z0, z1, y0, y1) => { if (z0 - z1 > 0.02) K.sheet(M.plaster, c, x, SW + (y0 + y1) / 2, (z0 + z1) / 2, z0 - z1, y1 - y0, ry, 0, 0.4); };
     for (let i = 0; i + 1 < fronts.length; i++) {
-      const [z0, wall, dado] = fronts[i], z1 = fronts[i + 1][0], cut = holes.filter(([z]) => z < z0 && z > z1).sort((a, b) => b[0] - a[0]);
+      const [z0, lime, dado] = fronts[i], wall = WALKING ? C(lime).multiplyScalar(0.78) : lime, z1 = fronts[i + 1][0], cut = holes.filter(([z]) => z < z0 && z > z1).sort((a, b) => b[0] - a[0]);
       let z = z0; for (const [hz, hw] of [...cut, [null, 0]]) { const e = hz === null ? z1 : hz + hw / 2; skin(dado, z, e, 0, DADO); if (z - e > 0.02) K.sheet(M.plaster, 0x2c332e, x + s * 0.004, SW + DADO, (z + e) / 2, z - e, 0.035, ry, 0, 0.4); skin(wall, z, e, DADO, hz === null && !cut.length ? H : DOOR); if (hz !== null) z = hz - hw / 2; }
       if (cut.length) skin(wall, z0, z1, DOOR, H);
       if (i) for (let k = 0; k < 8; k++) K.box(M.stone, C(0x7a786c).multiplyScalar(0.9 + 0.2 * rnd()), x + s * 0.03, SW + 0.21 + k * 0.42, z0, 0.1, 0.42, k % 2 ? 0.2 : 0.23);           // party wall
@@ -63,13 +63,16 @@ export function buildAlley(K, P) {
   east(15, () => {
     P.tinRoof(0, 2.75, 0, 3.0, 1.35, 0x5e7068);
     for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) K.box(M.metal, (i + j) % 2 ? 0xa8b8b0 : 0x6c8c84, -1.2 + i * 0.3, 0.16 + j * 0.2, 0.012, 0.29, 0.19, 0.012); // tiled dado
-    K.box(M.matte, 0x5a3c24, 0, 1.62, 0.03, 1.3, 0.94, 0.05); K.pic('room4', PICS.room(9), 220, 220, 0, 1.62, 0.06, 1.18, 0.82, 0, { tint: 0x9ab0b0, dim: 0.85, flat: 0x7c9494 }); // mirror
+    K.box(M.matte, 0x5a3c24, 0, 1.62, 0.03, 1.3, 0.94, 0.05); if (WALKING) K.pic('mirror', PICS.mirror, 320, 220, 0, 1.62, 0.06, 1.18, 0.82, 0, { tint: 0xc8d4d0, dim: 0.8, flat: 0x6c7c74 }); else K.pic('room4', PICS.room(9), 220, 220, 0, 1.62, 0.06, 1.18, 0.82, 0, { tint: 0x9ab0b0, dim: 0.85, flat: 0x7c9494 }); // mirror
     P.shelf(0, 1.06, 0.13, 1.4, 0.22, 9); K.rod(M.metal, WALKING ? 0x8c7644 : 0x9aa0a0, [WALKING ? 0.76 : 0.8, 1.35, 0.1], [WALKING ? 1.34 : 1.3, 1.35, 0.1], WALKING ? 0.012 : 0.01); if (WALKING) for (const u of [0.79, 1.31]) { K.rod(M.metal, 0x8c7644, [u, 1.35, 0], [u, 1.35, 0.1], 0.01); K.cyl(M.metal, 0x7a6638, u, 1.35, 0.012, 0.035, 0.012, PI / 2); K.ball(M.metal, 0x8c7644, u + (u < 1 ? -0.035 : 0.035), 1.35, 0.1, 0.034, 0.034, 0.034); }
     if (WALKING) for (const [u, c, l] of [[0.93, 0x9a9484, 0.5], [1.16, 0x6f8686, 0.42]]) for (const f of [0, 1]) K.skin(M.cloth, c, 12, 8, (p, v) => { const t = f ? 1 - p : p; return [u + (t - 0.5) * (0.19 - 0.03 * v), 1.365 - v * (f ? l * 0.7 : l), (f ? 0.07 : 0.115) + 0.013 * Math.sin(t * 15 + u * 9) * (0.3 + v)]; }); // towels over the rail, in folds
     else for (const [u, c] of [[0.92, 0xd8d4c4], [1.14, 0xa8c0c0]]) K.quad(M.cloth, c, [u - 0.1, 0.92, 0.12], [u + 0.1, 0.92, 0.12], [u + 0.1, 1.36, 0.11], [u - 0.1, 1.36, 0.11]);
     K.frame(0, 0.86, PI, () => { // chair facing the mirror
-      K.cyl(M.metal, 0x9aa0a0, 0, 0.04, 0, 0.27, 0.08); K.cyl(M.metal, 0xb0b4b0, 0, 0.24, 0, 0.06, 0.34); K.box(M.matte, 0x7a2a20, 0, 0.47, 0, 0.52, 0.12, 0.5); K.box(M.matte, 0x7a2a20, 0, 0.86, -0.27, 0.48, 0.66, 0.1, 0, -0.14);
-      K.box(M.matte, 0x7a2a20, 0, 1.26, -0.34, 0.26, 0.14, 0.09); for (const e of [-1, 1]) { K.box(M.metal, 0xc0c4bc, e * 0.29, 0.68, 0, 0.06, 0.05, 0.46); K.rod(M.metal, 0xc0c4bc, [e * 0.29, 0.45, 0.18], [e * 0.29, 0.68, 0.18], 0.018); } K.box(M.metal, 0x9aa0a0, 0, 0.16, 0.42, 0.4, 0.03, 0.2);
+      K.cyl(M.metal, 0x9aa0a0, 0, 0.04, 0, 0.27, 0.08); K.cyl(M.metal, 0xb0b4b0, 0, 0.24, 0, 0.06, 0.34); K.box(M.matte, 0x7a2a20, 0, 0.47, 0, 0.52, 0.12, 0.5); if (WALKING) { // a padded back with a rounded top and a rolled headrest on two pins
+        for (const f of [0, 1]) K.skin(M.matte, 0x7a2a20, 16, 10, (p, v) => { const a = (f ? 1 - p : p) * 2 - 1, pad = 0.008 + 0.045 * Math.sqrt(Math.max(0, 1 - a * a)) * Math.sin(Math.PI * (0.08 + 0.84 * v)); return [a * 0.24 * (1 - 0.12 * v * v), 0.53 + v * 0.66 - 0.08 * v * a ** 4, -0.27 - 0.09 * v + (f ? pad : -pad)]; });
+        for (const e of [-0.07, 0.07]) K.rod(M.metal, 0xc0c4bc, [e, 1.17, -0.355], [e, 1.27, -0.365], 0.008); K.ball(M.matte, 0x7a2a20, 0, 1.29, -0.365, 0.14, 0.06, 0.05);
+      } else { K.box(M.matte, 0x7a2a20, 0, 0.86, -0.27, 0.48, 0.66, 0.1, 0, -0.14); K.box(M.matte, 0x7a2a20, 0, 1.26, -0.34, 0.26, 0.14, 0.09); }
+      for (const e of [-1, 1]) { K.box(M.metal, 0xc0c4bc, e * 0.29, 0.68, 0, 0.06, 0.05, 0.46); K.rod(M.metal, 0xc0c4bc, [e * 0.29, 0.45, 0.18], [e * 0.29, 0.68, 0.18], 0.018); } K.box(M.metal, 0x9aa0a0, 0, 0.16, 0.42, 0.4, 0.03, 0.2);
     }, 0);
     K.person(0, 0.9, PI, 'sit', { coat: 0xd8d4c8, pants: 0x2c3036, hair: 0x1a1614 }, { seat: 0.53 });
     K.person(0.42, 1.3, PI + 0.35, 'serve', { coat: 0xc8ccc4, pants: 0x33363c, hair: 0x4a4844 });
@@ -91,13 +94,21 @@ export function buildAlley(K, P) {
   east(10.9, () => {
     K.box(M.matte, 0x55422c, 0, 1.55, 0.05, 1.5, 1.0, 0.06);
     for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { const x = -0.62 + i * 0.25, y = 1.9 - j * 0.33; K.box(M.matte, [0x2a1a12, 0x5a3420, 0x14120f, 0x7a5a3a][(i * 2 + j) % 4], x, y, 0.14, 0.085, 0.24, 0.07); K.box(M.matte, 0x14100c, x, y - 0.1, 0.17, 0.09, 0.05, 0.12); }
+    if (WALKING) for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { // on foot: each hole holds somebody's job beside the first thing in it, with its paper ticket
+      const x = -0.535 + i * 0.25, y = 1.9 - j * 0.33 - 0.075, kind = (i * 5 + j * 3) % 4, z = 0.14;
+      if (kind === 0) { K.cyl(M.metal, 0x8c7644, x, y + 0.055, z, 0.055, 0.04, PI / 2); K.cyl(M.matte, 0xd8d0b8, x, y + 0.055, z + 0.021, 0.043, 0.004, PI / 2); K.box(M.matte, 0x1c1a16, x, y + 0.07, z + 0.025, 0.005, 0.032, 0.002); K.box(M.matte, 0x1c1a16, x + 0.011, y + 0.055, z + 0.025, 0.024, 0.005, 0.002); } // a clock
+      else if (kind === 1) { K.box(M.matte, 0x6c3a22, x, y + 0.05, z, 0.11, 0.1, 0.07); K.box(M.matte, 0xb8a878, x - 0.018, y + 0.055, z + 0.037, 0.055, 0.065, 0.004); for (const q of [0.03, 0.07]) K.cyl(M.metal, 0x22201c, x + 0.033, y + q, z + 0.038, 0.011, 0.008, PI / 2); } // a radio
+      else if (kind === 2) { K.cyl(M.metal, 0x8a9090, x, y + 0.045, z, 0.042, 0.09); K.ball(M.metal, 0x9aa09c, x, y + 0.095, z, 0.03, 0.018, 0.03); K.rod(M.metal, 0x8a9090, [x + 0.035, y + 0.04, z], [x + 0.07, y + 0.085, z], 0.008); } // a kettle
+      else { K.box(M.matte, 0x9a7c50, x, y + 0.055, z, 0.09, 0.11, 0.06, 0.25); K.box(M.matte, 0x8a6c44, x, y + 0.115, z, 0.07, 0.014, 0.05, 0.25); } // a parcel
+      K.box(M.matte, 0xd8ccaa, x - 0.035 + 0.02 * ((i + j) % 3), y - 0.045, z + 0.085, 0.03, 0.045, 0.002);
+    }
     K.sign('修理', { x: -0.98, y: 1.7, z: 0.1, w: 0.36, h: 0.8, fg: '#f2d492', bg: '#7e1d18', d: 0.04 });
     P.crate(0.72, 0, 0.42, 0.5, 0.4, 0.4); K.cyl(M.metal, 0x5a5c5c, 0.68, 0.5, 0.42, 0.03, 0.2); K.box(M.metal, 0x6a6c6a, 0.68, 0.61, 0.42, 0.09, 0.03, 0.24); P.bottle(0.86, 0.4, 0.3, 0x7a4a20, 0.16); P.basket(-0.62, 0, 0.3, 0.2, 0.2);
     for (let i = 0; i < 4; i++) K.box(M.matte, [0x2a1a12, 0x5a3420, 0x14120f, 0x3c2c20][i], 0.3 + i * 0.16, 0.05, 1.02 + (i % 2) * 0.06, 0.09, 0.08, 0.26, 0.3);
     P.stool(0.12, 0.5, 0.34, 0x5a4630); K.person(0.12, 0.5, 0.15, 'mend', { coat: 0x5a5548, pants: 0x2c2a28, hair: 0x9a9890, h: 0.95 }, { seat: 0.36 });
     P.stool(-0.55, 1.0, 0.4); K.person(-0.55, 1.0, 1.9, 'sit_talk', { coat: 0x6a4a50, pants: 0x3a3438, hair: 0x18141a, h: 0.94 }, { seat: 0.42 });
     K.solid(0.08, 0.6, 0.85, 0.58, 1.1);
-    K.rod(M.metal, 0x22282a, [0.1, 2.35, 0], [0.1, 2.35, 0.55], 0.014); K.bulb(0.1, 2.2, 0.55, { shade: 0x2f4a42, i: 1.0 }); K.pool(0.1, 0.03, 0.7, 2.4, 2.0, 0xffb860, 0.3); K.pool(0.1, 1.5, 0.09, 2.6, 2.0, 0xffc080, 0.12, 0, 0);
+    K.rod(M.metal, 0x22282a, [0.1, 2.35, 0], [0.1, 2.35, 0.55], 0.014); K.bulb(0.1, 2.2, 0.55, { shade: 0x2f4a42, i: WALKING ? 0.55 : 1.0 }); K.pool(0.1, 0.03, 0.7, 2.4, 2.0, 0xffb860, 0.3); K.pool(0.1, 1.5, 0.09, 2.6, 2.0, 0xffc080, WALKING ? 0.045 : 0.12, 0, 0);
   });
 
   east(12.75, () => { P.recess(0, 0.84, 2.15, 0x5a2e24); K.sign('陳', { x: -0.6, y: 1.75, z: 0.03, w: 0.18, h: 0.22, fg: '#f0d890', bg: '#7e1d18', d: 0.02 }); });
@@ -127,7 +138,7 @@ export function buildAlley(K, P) {
     for (const a of [-1, 1]) for (const b of [-1, 1]) K.rod(M.matte, 0x6a4830, [x + a * 0.76, 0.8, z + b * 0.3], [x + a * 0.76, 2.05, z + b * 0.3], 0.018);
     K.frame(x, z, 0, () => { P.canvasRoof(0, 2.3, -0.02, 1.9, 0.6, 0xa8402c, 0xd8ccb0, 0.22); K.frame(0, 0, PI, () => P.canvasRoof(0, 2.3, -0.02, 1.9, 0.42, 0xa8402c, 0xd8ccb0, 0.2), 0); }, 0);
     K.sign('麵', { x: x - 0.55, y: 1.78, z: z + 0.36, w: 0.36, h: 0.36, kind: 'box', fg: '#7e1d18', bg: '#f0dca8', d: 0.05, light: 0.4 });
-    K.bulb(x + 0.1, 1.86, z + 0.05, { i: WALKING ? 0.8 : 1.4 }); K.pool(x, 0.03, z + 0.5, 3.4, 2.8, 0xffb860, 0.34); K.pool(x, 1.5, 0.03, 3.2, 2.6, 0xffc080, 0.14, 0, 0);
+    K.bulb(x + 0.1, 1.86, z + 0.05, { i: WALKING ? 0.5 : 1.4 }); K.pool(x, 0.03, z + 0.5, 3.4, 2.8, 0xffb860, 0.34); K.pool(x, 1.5, 0.03, 3.2, 2.6, 0xffc080, WALKING ? 0.04 : 0.14, 0, 0);
     K.person(x + 1.06, z - 0.1, -PI / 2, 'cook', { coat: 0xd0ccbc, pants: 0x34363a, hair: 0x1c1a1a });
     K.person(x - 0.42, 1.3, PI + 0.1, 'stand', { coat: 0x546a66, pants: 0x2a2c30, hair: 0x1a1816 });
     K.solid(x + 0.18, 0.52, 1.12, 0.52, 1.3); K.solid(x - 0.42, 1.28, 0.2, 0.18, 1.5);
