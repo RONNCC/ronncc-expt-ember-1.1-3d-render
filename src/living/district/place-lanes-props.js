@@ -24,6 +24,12 @@ export function makeProps(K) {
       P.crate(x, y, z, w, 0.26, d, ry);
       for (let i = 0; i < n; i++) { const u = (rnd() - 0.5) * (w - 0.14), v = (rnd() - 0.5) * (d - 0.14); K.ball(M.matte, C(c).multiplyScalar(0.8 + rnd() * 0.4), x + u * Math.cos(ry) + v * Math.sin(ry), y + 0.27 + rnd() * 0.05, z - u * Math.sin(ry) + v * Math.cos(ry), r); }
     },
+    // a full sack lying down: slumped, its mouth tied at one end. Draws no chances
+    lying(x, y, z, L, R, c, ry = 0) {
+      const k = x * 7.1 + z * 3.3 + y * 5, cs = Math.cos(ry), sn = Math.sin(ry);
+      K.skin(M.cloth, c, 18, 14, (u, v) => { const a = -u * PI * 2, t = -Math.cos(Math.min(1, Math.max(0, v)) * PI), e = Math.min(0.9995, Math.abs(t)), q = R * (1 - e ** 5) ** 0.5 * (e > 0.86 && t > 0 ? 0.6 : 1) + (t > 0 ? 0.05 : 0.012) * R, w = 1 + 0.05 * Math.sin(a * 3 + t * 5 + k) + 0.03 * Math.sin(a * 9 + k) * e * e;
+        const X = t * L / 2 + 0.03 * Math.sin(a * 2 + k), Y = Math.max(-0.62, Math.sin(a) * w) * q * 0.82 + R * 0.5 - 0.05 * R * Math.cos(t * 3), Z = Math.cos(a) * w * q * 1.12; return [x + X * cs + Z * sn, y + Y, z - X * sn + Z * cs]; }, (u, v) => 0.86 + 0.16 * Math.sin(u * 31 + v * 17 + k) * Math.abs(v * 2 - 1));
+    },
     // a stall shut for the night: a box of boards, the goods left on it under a tarpaulin that hangs in folds, a rope about it. Draws no chances
     covered(x, z, w, d, c, nu = 56) {
       const h = 0.95, k = x * 5.3 + z * 2.9, se = (q) => Math.sign(q) * Math.abs(q) ** 0.3, rim = (a, g) => [x + (w / 2 + g) * se(Math.cos(a)), z + (d / 2 + g) * se(Math.sin(a))], fold = (a) => Math.sin(a * 13 + k + 2 * Math.sin(a * 3 + k));
