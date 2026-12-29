@@ -283,11 +283,11 @@ export function createGround(THREE, { seed = 1723 } = {}) {
       mtx(x0 + (x1 - x0) * (i + 0.5) / n, 0.0035, z0 + (z1 - z0) * (i + 0.5) / n, a + (r() < 0.5 ? Math.PI : 0), len / n));
   }
   const lift = (a, y, b) => (u, h, v) => [a + u, y + h, b + v];
-  const cover = (x, z, R, y, ry, trod = false) => many(trod ? 'manhole.trod' : 'manhole', trod ? 'ironTrod' : 'iron', (m) => { // round iron cover, 0.6 m: frame ring, joint, plate with raised studs
+  const cover = (x, z, R, y, ry, trod = false) => many(trod ? 'manhole.trod' : 'manhole', trod ? 'ironTrod' : 'iron', (m) => { // round iron cover, 0.6 m: frame ring, joint, plate with raised studs; the trodden one, seen from above only, without its bevels
     const R = 0.3, N = 24, at = (q, a, h) => [q * Math.cos(a), h, -q * Math.sin(a)];
     const ring = (q0, h0, q1, h1) => { for (let i = 0; i < N; i++) { const a = (i / N) * 2 * Math.PI, b = ((i + 1) / N) * 2 * Math.PI; m.quad(at(q0, a, h0), at(q0, b, h0), at(q1, b, h1), at(q1, a, h1)); } };
-    ring(R + 0.05, 0.003, R + 0.045, 0.011); ring(R + 0.045, 0.011, R + 0.007, 0.011); ring(R + 0.007, 0.011, R + 0.004, 0.0065); ring(R + 0.004, 0.0065, R, 0.0065); ring(R, 0.0065, R - 0.004, 0.009);
-    ring(R - 0.004, 0.009, 0.0001, 0.009); ring(R * 0.93, 0.009, R * 0.915, 0.0135); ring(R * 0.915, 0.0135, R * 0.87, 0.0135); ring(R * 0.87, 0.0135, R * 0.855, 0.009);
+    if (!trod) ring(R + 0.05, 0.003, R + 0.045, 0.011); ring(R + 0.045, 0.011, R + 0.007, 0.011); ring(R + 0.007, 0.011, R + 0.004, 0.0065); ring(R + 0.004, 0.0065, R, 0.0065); ring(R, 0.0065, R - 0.004, 0.009);
+    ring(R - 0.004, 0.009, 0.0001, 0.009); if (!trod) ring(R * 0.93, 0.009, R * 0.915, 0.0135); ring(R * 0.915, 0.0135, R * 0.87, 0.0135); if (!trod) ring(R * 0.87, 0.0135, R * 0.855, 0.009);
     const s = R / 5.4; // studs in basket weave
     for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
       if (Math.hypot(i, j) * s > R * 0.8) continue;
