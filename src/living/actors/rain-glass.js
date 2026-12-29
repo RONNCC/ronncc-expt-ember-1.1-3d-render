@@ -272,7 +272,7 @@ function grab(THREE, renderer, u) {
 // towards +x, which is right when the vehicle drives towards +x).
 // dress: a stretch of pane with water put where one wants it, for a window that a shot looks through: { x, half (m along the pane), keep (share of the simulated
 // drops that stay there), drops: [x, y, radius, run in m, number], bands }. The water stays on the glass for as long as the story runs.
-export function dressed({ x, half, keep, drops: placed }, d) {
+export function dressed({ x, half, keep, drops: placed, runners: run_ }, d) {
   const w = d.tile * d.copies, seg = [], u = (v) => Math.round((((v + w / 2) % w + w) % w) * 1e4);
   for (let k = 0; k < d.copies; k++) for (let i = 0; i < d.seg.length; i += SEG) {
     const at = onPane(d, d.seg[i + 3] * 1e-4, k);
@@ -280,6 +280,7 @@ export function dressed({ x, half, keep, drops: placed }, d) {
     seg.push(d.seg[i], d.seg[i + 1], d.seg[i + 2], u(at), d.seg[i + 4], d.mirror * d.seg[i + 5], ...d.seg.slice(i + 6, i + SEG));
   }
   for (const [px, py, r, run, id] of placed) seg.push(id, 0, Math.round((d.loop + d.fade) * 100), u(px), Math.round(py * 1e4), 0, -30, Math.round(r * 1e5), Math.round(r * 1e5), Math.round(run * 1e4), 0);
+  if (run_) for (const p of runners(run_.seed, run_, d)) seg.push(p.n, Math.round(p.t * 100), Math.round(p.len * 100), u(p.x), Math.round(p.y * 1e4), Math.round(p.dx * 1e4), Math.round(p.dy * 1e4), Math.round(p.r * 1e5), Math.round(p.r * 1e5), Math.round(p.run * 1e4), 0);
   return { ...d, seg, tile: w, copies: 1, off: 0, mirror: 1 };
 }
 // Rain all over such a stretch: many fine drops of mixed sizes, mostly dull, and a few thin trickles that broke up into rows of short runs.
@@ -302,7 +303,22 @@ export function specks(seed, { x, half, h, count }) {
   for (let i = 0, n = 500000; i < count; i++) { while ((++n * 0.6180339887) % 1 > 0.22) ; out.push([x + (2 * r() - 1) * half, (r() - 0.5) * (h - 0.02), 0.0007 + 0.0007 * r() ** 2, 0, n]); }
   return out;
 }
+// Drops that slide down the pane while one watches, each drawing its trail: without something that moves, still water does not read as rain.
+// Each falls its own stretch again and again, `per` times in the story, so the loop closes. Pieces as in glass-sim.js.
+export function runners(seed, { x, half, h, lean, count, per }, { loop, fade }) {
+  const r = rng(seed), out = [], period = loop / per, end = loop + fade;
+  for (let i = 0, n = 700000; i < count; i++) {
+    while ((++n * 0.6180339887) % 1 < 0.8) ; // bright ones
+    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0022 + 0.0016 * r(), tail = 0.03 + 0.06 * r(), phase = period * r(), dx = runLean(lean) * -fall;
+    for (let t = -phase; t < end; t += period) {
+      const from = Math.max(0, t), to = Math.min(end, t + period), u = (from - t) / period, v = (to - t) / period;
+      if (to - from >= 0.01) out.push({ n, t: from, len: to - from, x: px + dx * u, y: y - fall * u, dx: dx * (v - u), dy: -fall * (v - u), r: a, run: tail });
+    }
+  }
+  return out;
+}
 export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.25,
+  runners: { seed: 81, x: -0.28, half: 0.64, h: 0.92, lean: 0.14, count: 34, per: 8 },
   drops: [[-0.12, -0.053, 0.0027, 0.032, 5], [-0.151, -0.052, 0.0022, 0.018, 13], [-0.183, -0.071, 0.0025, 0.04, 18], [-0.132, -0.036, 0.0013, 0.004, 26], [-0.292, -0.05, 0.0017, 0.006, 34],
     [-0.297, -0.056, 0.0012, 0, 47], [-0.262, -0.076, 0.0014, 0.005, 60], [-0.336, -0.083, 0.0013, 0.007, 68], [-0.391, -0.085, 0.0015, 0.004, 81], [-0.399, -0.087, 0.0012, 0, 89],
     [-0.026, 0.0065, 0.0013, 0.005, 4], [-0.268, 0.01, 0.0011, 0, 12], [-0.296, 0.011, 0.0011, 0.006, 25], [-0.075, -0.068, 0.0012, 0.045, 7], [-0.021, -0.078, 0.0011, 0.034, 20],
