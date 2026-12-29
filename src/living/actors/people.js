@@ -16,7 +16,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import SHAPE from './umbrella-shape.js';
 import { WALKING } from '../district/walking.js';
-import { wear, dressGeometry, sinkScalp, person as traits, SLOT } from './people-cloth.js';
+import { wear, dressGeometry, shadeUnderHair, sinkScalp, person as traits, SLOT } from './people-cloth.js';
 
 const TAU = Math.PI * 2, NEAR_DIST = 13;
 const { sin, cos, sqrt, max, min, atan2, abs, exp, floor, PI } = Math;
@@ -126,6 +126,7 @@ function clothOf(pack, name, src) {
   const body = pack.geo[name].userData.clothed ??= dressGeometry(pack, name, pack.looks[name.replace(/_(near|far)$/, '')]), n = src.attributes.position.count;
   if (body.count === n) return body;
   const a = new Uint8Array(4 * n); a.set(body.array); for (let i = body.count; i < n; i++) { a[4 * i] = 215; if (src.userData.edge) a[4 * i + 1] = Math.round(255 * (1 - src.userData.edge[i])); } // the edge ends in single locks
+  shadeUnderHair(a, body.count, src, pack.looks[name.replace(/_(near|far)$/, '')], pack.index);
   return new THREE.BufferAttribute(a, 4, true);
 }
 

@@ -69,6 +69,16 @@ export function dressGeometry(pack, name, look) {
   return new pack.BufferAttribute(out, 4, true);
 }
 
+// A fringe shades the forehead: without this the skin in its gaps was brighter than the face below. a: the shade bytes of a body with its haircut, own: how many are the body's.
+export function shadeUnderHair(a, own, g, look, I) {
+  const P = g.attributes.position.array, uv = g.attributes.uv.array, n = P.length / 3, hd = look.rest[I.head], k = look.height / 1.7, hair = [], kind = (i) => Math.round(uv[2 * i] * 15.94);
+  const high = (i) => P[3 * i + 1] > hd[1] + 0.02 * k && P[3 * i + 2] > hd[2];
+  for (let i = own; i < n; i++) if (kind(i) === 2 && high(i)) hair.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]);
+  for (let i = 0; i < n; i++) if (kind(i) === 0 && high(i)) {
+    let s = 0; for (let j = 0; j < hair.length; j += 3) { const d = (P[3 * i] - hair[j]) ** 2 + (P[3 * i + 1] - hair[j + 1]) ** 2 + (P[3 * i + 2] - hair[j + 2]) ** 2; if (d < 0.0016) s += Math.exp(-d / 0.00022); }
+    a[4 * i] *= 1 - 0.55 * min(1, s / 2.2); }
+}
+
 // The scalp is painted like the hair on it. Where it came through the cap it made black holes in brown hair and brown ones in white: it sinks a little.
 export function sinkScalp(g, look, I) {
   const P = g.attributes.position.array, uv = g.attributes.uv.array, base = g.userData.base, n = P.length / 3, hd = look.rest[I.head], k = look.height / 1.7, lum = (i) => base[3 * i] + base[3 * i + 1] + base[3 * i + 2], skin = (i) => uv[2 * i] * 15.94 < 0.5;
