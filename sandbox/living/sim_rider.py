@@ -221,7 +221,7 @@ def cut_line(p):
     """Height at which the scissors went round: up at the nape, longest over and before the ear, short again beside the face."""
     ahead = (p @ H)[..., 1] / SKULL[1]
     ear = np.exp(-((ahead + 0.18) / 0.17) ** 2) * smooth(0.0, 0.03, (p @ H)[..., 0])           # tucked up over the lobe of the near ear
-    return -0.082 - 0.032 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead) + 0.045 * ear
+    return -0.089 - 0.028 * smooth(-0.55, 0.10, ahead) + 0.080 * smooth(0.45, 0.85, ahead) + 0.045 * ear
 
 
 def comb(rng):
@@ -314,12 +314,6 @@ FACE_STROKES = [  # beside the face: short wisps, the window's light goes right 
 ]
 
 
-WAVE_STROKES = [
-    [(30, 158), (62, 112), (108, 112), (148, 118), (196, 140)],
-    [(42, 122), (78, 138), (114, 108), (160, 124), (206, 186)],
-    [(20, 196), (58, 150), (98, 160), (122, 206), (150, 286)],
-    [(36, 232), (66, 194), (108, 196), (134, 250), (146, 330)],
-]
 GAP_STROKES = [  # pairs a few pixels apart: the dark between two strands
     ([(226, 116), (284, 168), (304, 234), (314, 300), (306, 376)], [(230, 114), (288, 166), (308, 232), (318, 298), (310, 372)]),
     ([(188, 138), (248, 190), (270, 266), (282, 344), (274, 424)], [(192, 136), (252, 188), (274, 264), (286, 342), (278, 420)]),
@@ -511,12 +505,11 @@ def groom():
     sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.010, 0.016), 0.24, 7.0, 0.035, 0.94)))
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
     sets.append(("cut.halo", *halo(rng, 700)))
-    sets.append(("cut.wave", *laid(rng, WAVE_STROKES, 9000, 36, (0.0115, 0.0150), 0.40, 6.0, 0.03, 0.55)))    # long S-shaped locks: no parting
     for k, (a, b) in enumerate(GAP_STROKES):                                                                # thin slits, each its own
         P, R, tone = laid(rng, [a, b], 260, 6, (0.0140, 0.0165), 0.40, 6.0, 0.02, 0.0)
         sets.append(("cut.gap%d" % k, P, R, tone * 0.05))                                                            # dark between the strands at the side
     sets.append(("cut.rim", *halo(rng, 500)))                                                               # and more frizz round the outline
-    P, R, tone = laid(rng, OVER_STROKES, 500, 8, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
+    P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.011, 0.014), 0.35, 4.0, 0.03, 0.10)))
