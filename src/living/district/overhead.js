@@ -4,12 +4,12 @@
 // glow softly so that they do not burn out in the picture.
 import { WALKING } from './walking.js';
 
-const AMBER = [1, 0.52, 0.14], PINK = [1, 0.17, 0.12], COOL = [0.36, 0.76, 1];
+const AMBER = [1, 0.52, 0.14], PINK = [1, 0.17, 0.12], COOL = WALKING ? [0.36, 0.76, 1] : [0.25, 0.67, 1];
 const down = (x, y, z, r, half, c, k) => ({ p: [x, y, z], n: [0, -1, 0], r, t: [half, 0], e: c.map((v) => v * k) });
 // Places measured in the reference film: seen from 18, 22 and 27 m up its two bright patches lie where a warm sign 8 m up at z 27 and the pale strip of
 // lit cloud between the roofs, 40 m up over the middle of the road, have their mirror images. On foot the strip would be in every puddle: there it is a tube bar.
 export const OVERHEAD = WALKING ? [down(19.7, 8, 25.4, 0.7, 1.5, AMBER, 48), down(16.8, 8, 25.1, 0.6, 0.2, PINK, 34), down(16.9, 12.5, 33.1, 0.9, 0.9, COOL, 28)]
-  : [down(16.9, 8, 26.9, 0.4, 2.6, [1, 0.45, 0.09], 48), down(15.8, 8, 25.1, 0.4, 1.4, [1, 0.24, 0.24], 12), down(20.4, 8, 26.6, 0.45, 1.1, [1, 0.3, 0.33], 34), down(15.5, 40, 35.9, 0.75, 4.5, COOL, 330)];
+  : [down(16.9, 8, 26.9, 0.4, 2.6, [1, 0.45, 0.09], 48), down(15.8, 8, 25.1, 0.4, 1.4, [1, 0.24, 0.24], 12), down(20.4, 8, 26.6, 0.45, 1.1, [1, 0.3, 0.33], 34), down(15.5, 40, 35.9, 0.75, 4.5, COOL, 400)];
 
 export function buildOverhead(THREE) {
   const group = new THREE.Group(); group.name = 'overhead';

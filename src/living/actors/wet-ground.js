@@ -16,9 +16,9 @@ export const WET = {
   drain: [0.38, 0.66, 2.3], bare: 0.15,                          // high places have shed their film: map from, to, m; share of the image that is left there
   steep: 1, grain: 0.9,                                        // the unevenness that is seen, exaggerated; share of the finest stones' spread that the film leaves: light breaks into dabs and does not wash out
   // Where feet and wheels have worn the crossing hollow a smooth film stands, broken by the finest stones: x, z, half sizes (m), how much it shows. rest: what the road round them shows
-  pools: [[14.4, 33.7, 2.4, 1.1, 1.1], [16.6, 28.7, 2.9, 0.6, 1.9], [14.81, 32.13, 0.55, 0.7, 2.6], [14.75, 33.45, 1.2, 0.62, 3.8], [15.5, 27.1, 1.5, 0.5, 1.8], [14.2, 30.4, 1.7, 1.3, 1.2], [16.5, 33.9, 1, 0.32, 2.6], [14.1, 34.48, 0.62, 0.4, 2], [17.5, 28.8, 1.3, 0.5, 3.4], [15.8, 33.8, 0.75, 0.42, 4.2], [15.3, 28.6, 0.8, 0.35, 3.6]],
-  ragged: 2.4, soft: 0.35, rest: 0.4, crisp: [0.4, 0.13], // steep and grain in the pools: light breaks into fine grain there, and washes out on the road round them
-  wind: [[0.058, 0.9, 0.3], [0.034, 0.9, 0.75]], gust: 0.26, warp: 8, calm: [9, 18, 0.35, 0.03], // ripples that the wind draws on the pools: m, direction; steepest slope; how crooked they run
+  pools: [[14.4, 33.7, 2.4, 1.1, 1.1], [16.6, 28.7, 2.9, 0.6, 1.9], [14.81, 32.13, 0.55, 0.7, 2.6], [14.75, 33.45, 1.2, 0.62, 3.8], [16.3, 26.6, 0.4, 0.22, 2.4], [15, 26.9, 0.45, 0.25, 2.4], [16.35, 27.72, 0.6, 0.3, 3.4], [14.95, 27.5, 0.55, 0.3, 3.4], [14.2, 30.4, 1.7, 1.3, 1.2], [16.5, 33.9, 1, 0.32, 2.6], [14.1, 34.48, 0.62, 0.4, 2], [17.5, 28.8, 1.3, 0.5, 3.4], [15.8, 33.8, 0.75, 0.42, 4.2], [15.3, 28.6, 0.8, 0.35, 3.6]],
+  ragged: 2.4, torn: 0.9, soft: 0.25, rest: 0.4, crisp: [0.4, 0.13], // steep and grain in the pools: light breaks into fine grain there, and washes out on the road round them
+  wind: [[0.058, 0.9, 0.3], [0.034, 0.9, 0.75]], gust: 0.26, warp: 8, calm: [7, 9.5, 0.35, 0.012], // ripples that the wind draws on the pools: m, direction; steepest slope; how crooked they run
   still: 0.5,  fine: 0.0006,                                     // share of the stones' slopes that deep water shows; variance everywhere
 };
 export const LAYER2 = [0.8, 0.6, 0.83]; // cos, sin, scale of the second layer of the tile
@@ -38,13 +38,13 @@ vec2 wetSurface(vec2 p, float water) {
   vec2 r = mix(texture2D(uWaves, a).rg, turn * texture2D(uWaves, b).rg, w) * ${WAVE_RANGE.toFixed(1)} - ${WAVE_RANGE.toFixed(1)} * 0.50196;
   float stones = max(s.z - dot(s.xy, s.xy), 0.0) * still;
   wetFilm = mix(${WET.bare}, 1.0, max(water, smoothstep(${WET.drain[0]}, ${WET.drain[1]}, lowAt(p.yx / ${WET.drain[2]} + 0.31) + 0.02 - s.z))); // where stones stand bare first
-  float pool = 0.0, rag = ${WET.ragged.toFixed(2)} * (lowAt(p / 1.7) - 0.5);
+  float pool = 0.0, rag = ${WET.ragged.toFixed(2)} * (lowAt(p / 1.7) - 0.5) + ${WET.torn.toFixed(2)} * (lowAt(p / 0.47 + vec2(0.3, 0.7)) - 0.5);
   ${WET.pools.map(([x, z, a, b, k]) => `pool = max(pool, ${k.toFixed(2)} * smoothstep(0.0, ${WET.soft.toFixed(2)}, 1.0 - length((p - vec2(${x.toFixed(2)}, ${z.toFixed(2)})) / vec2(${a.toFixed(2)}, ${b.toFixed(2)})) + rag));`).join('\n  ')}
   wetFilm = max(wetFilm * ${WET.rest.toFixed(2)}, pool); pool = min(pool, 1.0);
   float ruf[2]; ruf[0] = lowAt(p / 1.3 + vec2(0.21, 0.4)) - 0.5; ruf[1] = lowAt(p / 1.9 + vec2(0.63, 0.7)) - 0.5; vec2 wind = vec2(0.0); float blur = 0.0, high, near, px = max(length(dFdx(p)), length(dFdy(p))); // ripples finer than the pixel only widen the image
   ${WET.wind.map(([l, x, z], i) => { const q = Math.hypot(x, z), k = `vec2(${(x / q).toFixed(4)}, ${(z / q).toFixed(4)})`, w = 2 * Math.PI; return `high = ${WET.gust.toFixed(3)} * pool * max(0.0, ruf[${i}] * 5.0 + 0.5); near = clamp(2.0 - ${(3 / l).toFixed(3)} * px, 0.0, 1.0); blur += high * high * (1.0 - near * near); wind += ${k} * (high * near * sin(${w.toFixed(5)} * (dot(p, ${k}) / ${l} + ${WET.warp.toFixed(1)} * ruf[${i}]) - ${(w / l * 0.25).toFixed(4)} * uNow));`; }).join('\n  ')}
   wetVar = stones * mix(${WET.grain.toFixed(2)}, ${WET.crisp[1].toFixed(2)}, pool) + ${WET.fine} + blur;
-  float calm = mix(${WET.calm[2]}, 1.0, clamp((length(cameraPosition - vec3(p.x, 0.0, p.y)) - ${WET.calm[0].toFixed(1)}) / ${(WET.calm[1] - WET.calm[0]).toFixed(1)}, 0.0, 1.0)); wetVar = wetVar * calm + (1.0 - calm) * ${WET.calm[3]}; // close by, the waves would stand out like a relief: a dull sheen instead
+  float far = clamp((length(cameraPosition - vec3(p.x, 0.0, p.y)) - ${WET.calm[0].toFixed(1)}) / ${(WET.calm[1] - WET.calm[0]).toFixed(1)}, 0.0, 1.0), calm = mix(${WET.calm[2]}, 1.0, far); wetVar = wetVar * calm + pow(1.0 - far, 4.0) * ${WET.calm[3]}; wetFilm *= sqrt(calm); // close by, the waves would stand out like a relief: a dull sheen instead
   return calm * (s.xy * still * mix(${WET.steep.toFixed(2)}, ${WET.crisp[0].toFixed(2)}, pool) + r + wind);
 }
 vec2 rippleAt(vec2 p) { return wetSurface(p, 1.0); } // for the rings of rain-splash.js, which are drawn on standing water
