@@ -85,7 +85,7 @@ void main() { vP = position.xz; float h = ${HIGH}; vA = at; vT = tint * h * mix(
 float nh( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 43.7 ); }
 float nn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( nh( i ), nh( i + vec2( 1.0, 0.0 ) ), f.x ), mix( nh( i + vec2( 0.0, 1.0 ) ), nh( i + 1.0 ), f.x ), f.y ); }
 void main() { // bright under the lamp and thinning out all the way, broken by the wet and the worn places of the road: no disc
-	float n = 0.6 * nn( vP * 0.42 ) + 0.4 * nn( vP * 1.7 + 7.0 ), r = min( length( vA ) * ( 0.86 + 0.32 * nn( vP * 0.21 + 3.0 ) ), 1.0 ), g = ( 1.0 - r ) * ( 1.0 - r ) / ( 1.0 + 2.6 * r ) * ( 0.62 + 0.76 * n ), f = pow( g, 1.1 ); gl_FragColor = vec4( vT * 1.25 * f * f, 1.0 ); // squared: the picture's own curve lifts faint light, and a pool that ends evenly in light ends in an edge on the screen
+	float n = 0.6 * nn( vP * 0.42 ) + 0.4 * nn( vP * 1.7 + 7.0 ), r = min( length( vA ) * ( 0.86 + 0.32 * nn( vP * 0.21 + 3.0 ) ), 1.0 ), g = ( 1.0 - r ) * ( 1.0 - r ) / ( 1.0 + 2.6 * r ) * ( 0.62 + 0.76 * n ), up = smoothstep( 20.0, 38.0, cameraPosition.y ), f = mix( pow( g, 1.1 ), 0.84 * ( 1.0 - r * r ) * ( 1.0 - r * r ) * exp( - 1.2 * r * r ) * ( 0.62 + 0.76 * n ), up ); /* from high above the wide foot of the light is all one sees of it */ gl_FragColor = vec4( vT * mix( 1.25, 0.62, up ) * f * f, 1.0 ); // squared: the picture's own curve lifts faint light, and a pool that ends evenly in light ends in an edge on the screen
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }));

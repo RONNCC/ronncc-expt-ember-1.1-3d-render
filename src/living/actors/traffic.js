@@ -7,7 +7,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { carGreen } from './signals.js';
 import { WALKING, SHADED } from '../district/walking.js';
-import { createWetGlass, glassClock } from './rain-glass.js';
+import { createWetGlass, FILM_PANE, glassClock } from './rain-glass.js';
 import { paintUnder } from '../walk-merge.js';
 import { JACKET, LOCKS } from './window-rider.data.js';
 
@@ -1114,7 +1114,7 @@ export function createView(THREE, district, meta) {
         const openView = sd < 0 && h > 0.9; // the window the opening shot looks through: dark frames, no transom
         const upper = y > 2.7; // real see-through room (the opening_tram camera sits in it): no fake panels
         const p = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.24, h), tGlass); p.position.set(0, y, sd * (W / 2 + 0.01)); if (sd < 0) p.rotation.y = Math.PI; if (!openView) g.add(p); // the viewed window is wound down: rain film only
-        { const wet = createWetGlass(THREE, { w: L - 0.24, h, seed: 20 + sd + (upper ? 0 : 5), lean: -0.14 * sd, front: !upper }); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
+        { const wet = createWetGlass(THREE, { w: L - 0.24, h, seed: 20 + sd + (upper ? 0 : 5), lean: -0.14 * sd, front: !upper, dress: openView ? FILM_PANE : null }); wet.position.set(0, y, sd * (W / 2 + 0.018)); wet.rotation.y = p.rotation.y; g.add(wet); }
         // recessed dark window sill/lintel + horizontal hopper transom bar
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y - h / 2 - 0.01, sd * (W / 2 + 0.025));
         box(g, L - 0.22, 0.045, 0.06, darkTrim, 0, y + h / 2 + 0.01, sd * (W / 2 + 0.025));
