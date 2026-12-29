@@ -176,10 +176,10 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('明星', -16.97, -16.33, 1.9, 2.14, 52.74, '#ffd8a8', '#c01408', { k: 2.2 }); sign('票房', -16.31, -16.01, 1.41, 1.57, 53.2, '#fff4dc', '#14181a', { k: 1.6 });
   // red neon blade: bent tube round every stroke. For the film its board is dark: the red of the picture is the mist on the tram's wet glass (NEON in rain_glass.py)
   if (WALKING) sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff5a22', '#b81406', { vertical: true, tube: true, rail: true, k: 1.6, halo: 0xff2010, ho: 0.4, wall: B, pad: 0.13 });
-  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff6a24', '#6a0604', { vertical: true, tube: true, rail: true, k: 1.12, wall: B, pad: 0.13 });
+  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff7a2c', '#3c0402', { vertical: true, tube: true, rail: true, k: 1.12, wall: B, pad: 0.13 });
   sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06 });
   // hardware shop
-  sign('日昌五金', -12.98, -12.44, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09 }); sign('WO KEE', -12.98, -12.44, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#12583a', { k: 0.8, latin: true, pad: 0.08 });
+  sign('日昌五金', -12.98, -12.44, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09 }); sign('WO KEE', -12.98, -12.44, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#1a7048', { k: 0.8, latin: true, pad: 0.08 });
   slab(soot, -13.3, -11.7, 2.12, 2.6, 52.3, 52.58); sign('和記五金', -13.2, -11.98, 2.17, 2.52, 52.6, '#a87430', '#0d0f0c', { k: 0.7 }); sign('WO KEE', -11.92, -11.7 + 0.45, 2.24, 2.48, 52.62, '#f0c878', '#0d0f0c', { k: 0.9, latin: true });
   sign('明珠冰室', -11.1, -9.4, 2.2, 2.62, 53.0, '#3a3c36', '#f8f4e2', { k: 1.15, halo: 0xfff0d0, ho: 0.15, pad: 0.05 });
 

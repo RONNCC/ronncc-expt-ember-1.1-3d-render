@@ -43,7 +43,7 @@ BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane 
 SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
 HALO = (0.01, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
-NEON = (4.4, 0.07, 160, 0.17)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends
+NEON = (58.0, 0.14, 160, 0.28, 1.7)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends; the brightest it gets
 GREY = 0.4  # how far a smear fades towards grey: the film scatters all colours alike, and a sign is whiter than its own colour
 SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
@@ -752,8 +752,9 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         pure = np.argsort(-pure)[:min(NEON[2], np.count_nonzero(pure))]
         a = np.stack([np.clip(s[pure, 0], -w / 2, w / 2), np.full(len(pure), math.copysign(0.12, eye[2])), np.clip(s[pure, 1], -h / 2, h / 2)], 1) @ np.array(M)[:3, :3].T + np.array(M)[:3, 3]
         pure = pure[lights.clear(dg, a, S[pure, :3])]
-        off = np.hypot(P[:, None, 0] - s[None, pure, 0], P[:, None, 1] - s[None, pure, 1]) / dist
-        neon = NEON[0] * HEADROOM / (2 * math.pi * NEON[1] ** 2) * (np.exp(-off / NEON[1]) * np.maximum(0, 1 - (off / NEON[3]) ** 2) ** 2) @ (S[pure, 3:6] * (S[pure, 3:6] / hue[pure, 2:]))
+        off = np.hypot(P[:, None, 0] - s[None, pure, 0], 2 * (P[:, None, 1] - s[None, pure, 1])) / dist  # rubbed sideways, as the band
+        neon = NEON[0] * HEADROOM / (2 * math.pi * NEON[1] ** 2) * (np.exp(-off / NEON[1]) * np.maximum(0, 1 - (off / NEON[3]) ** 2) ** 2) @ (S[pure, 3:6] * (S[pure, 3:6] / hue[pure, 2:]) ** 0.75)
+        neon = neon / (1 + neon.max(1, keepdims=True) / NEON[4])
         top = np.argsort(-weight)[:SOURCES]
         S, s = S[top], s[top]
         # one look per half cubic metre of sign: a ray through the whole street costs milliseconds
