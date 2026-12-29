@@ -173,7 +173,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('明星', -16.97, -16.33, 1.9, 2.14, 52.74, '#ffd8a8', '#c01408', { k: 2.2 }); sign('票房', -16.31, -16.01, 1.41, 1.57, 53.2, '#fff4dc', '#14181a', { k: 1.6 });
   // red neon blade: bent tube round every stroke
   sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff7428', '#a60e08', { vertical: true, tube: true, rail: true, k: 1.1, wall: B, pad: 0.13 });
-  bloom(-14.42, 4.87, 53.4, 5.4, 6.4, 0xff1c08, 1.35); // its red on the wet air behind it: in front it would burn the panel pink
+  bloom(-14.42, 4.87, 53.12, 5.2, 6.2, 0xff2008, 1.0); bloom(-14.42, 4.87, 53.66, 2.9, 5, 0xff2606, 0.5); // its red on the wet air: wide behind the neighbours' signs, so that they stay white, and close round its own face
   sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06 });
   // hardware shop
   sign('日昌五金', -12.98, -12.44, 3.33, 5.72, 53.2, '#33443e', '#e6f6ee', { vertical: true, k: 1.0, shade: 0.12, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09 }); sign('WO KEE', -12.98, -12.44, 2.96, 3.27, 53.2, '#b8f0cc', '#0e3324', { k: 0.8, latin: true, pad: 0.08 });
