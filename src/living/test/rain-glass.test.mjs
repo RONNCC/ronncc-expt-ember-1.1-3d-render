@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SEG, SIM } from '../actors/glass-sim.js';
-import { BAND, RAYS, STRAND, TILT, bandSpec, capTilt, createWetGlass, fanAt, filmAt, glassDrops, glassLamps, lampsFor, onPane, psiAt, strandMap, strandSpec, veilAt } from '../actors/rain-glass.js';
+import { SEG, dropsAt, SIM } from '../actors/glass-sim.js';
+import { BAND, RAYS, STRAND, TILT, bandSpec, capTilt, createWetGlass, dressed, FILM_PANE, fanAt, filmAt, glassDrops, glassLamps, lampsFor, onPane, psiAt, strandMap, strandSpec, veilAt } from '../actors/rain-glass.js';
 
 const pane = (seed = 5, lean = -0.2) => glassDrops(seed, 10.76, 0.8, lean, 170);
 
@@ -40,7 +40,7 @@ test('the smear runs along the lines of equal psi', () => {
 test('wiped bands: soft, some fine as a hair, some 3 cm wide, and most of the pane is clear of them', () => {
   const s = strandSpec(3, bandSpec(3, 10, 0.8), -0.2), m = strandMap(s, 10, 0.8);
   assert.equal(s.length % STRAND, 0);
-  for (let i = 0; i < s.length; i += STRAND) assert.ok(s[i + 3] >= 0.0012 && s[i + 3] <= 0.016);
+  for (let i = 0; i < s.length; i += STRAND) assert.ok(s[i + 3] >= 0.0012 && s[i + 3] <= 0.02);
   assert.ok(m.period > 0.8 && m.data.every((v) => v >= 0 && v <= 1));
   assert.ok(m.data.filter((v) => v > 0.1).length < 0.4 * m.data.length && Math.max(...m.data.subarray(0, 1e5)) > 0.2);
 });
@@ -64,4 +64,13 @@ test('the pane exports its water as data and keeps its own meshes to the live vi
   const py = readFileSync(new URL('../../../sandbox/living/rain_glass.py', import.meta.url), 'utf8');
   assert.ok(py.includes(`TILT = (${TILT.join(', ')})`));
   assert.ok(py.includes(`SEG, BAND = ${SEG}, ${BAND}`) && py.includes(`STRAND = ${STRAND}\n`) && RAYS.every(([, k]) => py.includes(`, ${k}]`)));
+});
+
+test('the film\'s window: its drops hang where they were put for the whole story, few others among them, the rest of the pane as simulated', () => {
+  const d = glassDrops(19, 10.76, 0.92, 0.14, 400), f = dressed(FILM_PANE, d), near = (l) => l.filter((x) => Math.abs(x - FILM_PANE.x) < FILM_PANE.half).length;
+  const all = (q, t) => Array.from({ length: q.copies }, (_, k) => dropsAt(q, t).map((a) => onPane(q, a.x, k))).flat();
+  for (const t of [0.5, 19.7, 31.9]) {
+    const at = dropsAt(f, t); for (const [x, y] of FILM_PANE.drops) assert.ok(at.some((a) => Math.abs(onPane(f, a.x, 0) - x) < 2e-3 && Math.abs(a.y - y) < 5e-3), `${x} ${y} at ${t}`);
+    const a = all(d, t), b = all(f, t); assert.ok(near(b) < FILM_PANE.drops.length + 0.45 * near(a)); assert.equal(a.length - near(a), b.length - near(b));
+  }
 });

@@ -25,7 +25,7 @@ export const SIM = {
   tension: 0.072, weight: 9810, viscosity: 1e-3, // N/m, N/m3, Pa s
   drag: 1 / 260, top: 0.22, kinetic: 0.72,     // speed per (force / viscosity x radius); m/s; pinning of a drop on the move against one at rest
   rain: 1.05e3, size: [1e-3, 4.5e-3], carried: 3e-3, // 1/m, m: raindrop diameters; those much smaller than `carried` follow the air
-  dry: 1.4e-8, least: 0.9e-3, fine: 1.6e-3,   // m2/s, m: too small to see; and on a pane with few, soft drops
+  dry: 1.4e-8, least: 0.9e-3, fine: 1.5e-3,   // m2/s, m: too small to see; and on a pane with few, soft drops
   run: [0.018, 0.06], recede: 0.0003,          // m: how long a run holds together; m/s: how quickly it dries up behind a drop that has stopped
 };
 export const SEG = 11; // numbers per piece: drop, start, length (10 ms), x, y, dx, dy (0.1 mm), radius at start and end (0.01 mm), run (0.1 mm), its change (0.1 mm/s)
@@ -94,8 +94,8 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, fine = fals
     link(i); open(i, t); wake(touch(i, t, 0.92), t);
   };
   const land = (t, age) => {
-    let D; do D = (fine ? 2 * S.size[0] : S.size[0]) - Math.log(1 - r()) / S.rain; while (D > S.size[1] || r() > D * D / (D * D + S.carried ** 2));
-    const x = r() * W, y = (r() - 0.5) * (h - 0.01), vol = Math.PI / 6 * D ** 3, wet = greasy(x, y), hit = 0.4 + 1.2 * gust(x, y);
+    let D; do D = (fine ? (r() < 0.5 ? 2.8 : 1.4) * S.size[0] : S.size[0]) - Math.log(1 - r()) / S.rain; while (D > S.size[1] || r() > D * D / (D * D + S.carried ** 2));
+    const x = r() * W, y = (r() ** (fine ? 1.4 : 1) - 0.5) * (h - 0.01), vol = Math.PI / 6 * D ** 3, wet = greasy(x, y), hit = 0.4 + 1.2 * gust(x, y);
     const a = Math.sqrt(Math.max(0, (vol / CAP) ** (2 / 3) - S.dry * age));
     if (a < least || r() * 1.6 > hit) return;
     book.landed += CAP * a ** 3;
@@ -106,8 +106,8 @@ export function simulateGlass(seed, w, h, lean = 0.2, density = 170, fine = fals
       if (b < least || Math.abs(yy) > h / 2 - 0.004) continue;
       rest -= CAP * b ** 3; add(x + far * Math.cos(q) + back * far, yy, b, t);
     }
-    // a drop that strikes an upright pane slides a little before its edge holds, and leaves a trickle above it
-    add(x, y, (rest / CAP) ** (1 / 3), t, fine && r() < 0.85 ? 0.008 + 0.026 * r() ** 1.5 : 0);
+    // (on a pane with few drops more stand low, where the water runs together) a drop that strikes an upright pane slides a little before its edge holds, and leaves a trickle above it
+    add(x, y, (rest / CAP) ** (1 / 3), t, fine && r() < 0.6 ? 0.008 + 0.026 * r() ** 1.5 : 0);
   };
   const rate = density * W * h * 0.022; // tries a second: a drop stands about 40 s, and most tries miss
   for (let i = Math.round(rate * 60); i > 0; i--) land(-S.warm, 110 * r() ** 1.5);

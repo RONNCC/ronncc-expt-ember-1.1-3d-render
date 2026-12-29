@@ -23,22 +23,23 @@ import rain
 
 SEG, BAND = 11, 5
 STRAND = 6
-RAYS = np.array([[0.02, 1], [math.pi + 0.05, 1], [math.pi - 0.13, 0.7], [math.pi + 0.25, 0.5], [-0.19, 0.5], [1.05, 0.35], [math.pi + 0.95, 0.35], [-0.9, 0.25]])
-LAMPS, RAY = 6, (0.17, 0.0024)  # length and half width of the longest ray, radians
+RAYS = np.array([[-0.14, 1], [-0.26, 0.9], [math.pi - 0.1, 0.2]])
+LAMPS, RAY = 6, (0.24, 0.004)  # length and half width of the longest ray, radians
 WATER = 1.33
 TILT = (0.6428, 0.1483, 0.3, 0.6)  # as in rain-glass.js
 CARRY = 2.2  # index of the stand-in surface that sends a ray where the water does; it can turn a ray by up to acos(1 / CARRY)
 BIG = 9.0  # radius in pixels from which Cycles has samples enough to find the signs in a drop
 FAR = 5.0  # m: beads on a pane further off than this are too small to see
 SCATTER = 0.6  # share of the light that thick film throws into its fan
-SMOOTH, THREAD = 0.6, 0.75  # of that, by the patches as a whole and by their threads
-VEIL = (0.15, 0.2, 0.24)  # share of the light on the pane that the condensation passes on
+SMOOTH, THREAD = 0.8, 0.45  # of that, by the patches as a whole and by their threads
+VEIL = (0.09, 0.125, 0.15)  # share of the light on the pane that the condensation passes on
 GAIN = 0.85  # of the light through a drop
 HIDE = 0.45  # share of the view that the thickest condensation hides
 PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small strong light is on film
 SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
+BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane are a little out of focus
 SOFT = 0.0007  # radians: how far the wet film and the mist on it spread the view
 HALO = (0.01, 0.014)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
@@ -70,7 +71,7 @@ def drops_at(d, t):
     x, y, run = (g[:, 3] + g[:, 5] * u) * 1e-4, (g[:, 4] + g[:, 6] * u) * 1e-4, np.maximum(0, g[:, 9] + g[:, 10] * s) * 1e-4
     x = np.mod(d["mirror"] * x + d["off"], d["tile"])
     odd = np.modf(g[:, 0] * 0.6180339887)[0]  # no two lie quite alike: most are dull, a few flash. By the drop's number, so it keeps it
-    return np.concatenate([np.stack([x + (c - d["copies"] / 2) * d["tile"], y, r, run, 0.6 + 1.2 * odd ** 2], 1) for c in range(int(d["copies"]))])
+    return np.concatenate([np.stack([x + (c - d["copies"] / 2) * d["tile"], y, r, run, 0.35 + 1.6 * odd ** 2], 1) for c in range(int(d["copies"]))])
 
 
 def psi_at(lean, x, y):
@@ -589,7 +590,7 @@ def glints(P, catch, dist, s, c):
         k = (k * c.sum(1)) ** 2 + 1e-12
         at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
     grey = col.mean(1, keepdims=True)
-    return np.minimum(0.8 * catch[:, None] * (col + (grey - col) * PALE), 1.25), at
+    return np.minimum(0.95 * catch[:, None] * (col + (grey - col) * PALE), 1.25), at
 
 
 TURN = np.linspace(0, 2 * math.pi, 11)[:-1]
@@ -627,14 +628,16 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
         lift = r / TILT[0] * (np.sqrt(1 - (TILT[0] * RINGS[:, None]) ** 2) - math.sqrt(1 - TILT[0] ** 2))
         k = TILT[0] - TILT[1] * hang * qy  # capTilt
         spot = 1.5 * np.exp(-((qx - gx[:, None, None]) ** 2 + (qy - gy[:, None, None]) ** 2) / 1.2)  # 1 on average
-        sheet(x + qx * r / np.sqrt(tall), y + qy * r * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, 0.75 - 0.65 * smooth(0.7, 1.0, np.hypot(qx, qy)), col[:, None, None] * spot[..., None], big, True)
+        ph, th = 40 * rows[:, 4][:, None, None], TURN[None, None]
+        ex = (r + BLUR * dist) * (1 + 0.16 * np.sin(2 * th + ph) + 0.1 * np.sin(3 * th + 1.7 * ph)) / 1.1  # dirt holds the edge back in places: no drop is round
+        sheet(x + qx * ex / np.sqrt(tall), y + qy * ex * tall, np.broadcast_to(lift, qx.shape), qx * k, qy * k, 0.62 - 0.6 * smooth(0.45, 1.0, np.hypot(qx, qy)), col[:, None, None] * spot[..., None], big, True)
     on = run[:, 0, 0] > r[:, 0, 0]
     if on.any():
         x, y, r, run, tall = x[on], y[on], r[on], run[on], tall[on]
         up, across = np.linspace(0, 1, 11)[:, None] ** 1.3, np.array([-1.0, -0.5, 0, 0.5, 1])[None]
         top = 0.8 * r * tall
         dy = top + (run - top + r) * up
-        half = r * (0.35 + 0.65 * np.exp(-dy / r)) * (1 - 0.5 * up)  # the drop is drawn out into its run
+        half = (r + 0.5 * BLUR * dist) * (0.35 + 0.65 * np.exp(-dy / r)) * (1 - 0.5 * up)  # the drop is drawn out into its run
         px = x + half * across - 0.45 * lean * dy
         tx = np.broadcast_to(TILT[3] * across, px.shape)
         sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), np.broadcast_to(0.8 * (1 - 0.8 * up), px.shape), np.broadcast_to(0.75 * col[on][:, None, None], (*px.shape, 3)), big[on], False)  # a run draws the same lights out to a line
@@ -646,7 +649,7 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
 
 def fade(a):
     """How the fan dies out with the angle from its light: most of it close by, a faint rest far out"""
-    return 0.42 * np.exp(-a / 0.08) + 0.32 * np.exp(-a / 0.36)
+    return 0.2 * np.exp(-a / 0.1) + 0.42 * np.exp(-a / 0.55)
 
 
 def glare(P, fan, eye, S, col):
