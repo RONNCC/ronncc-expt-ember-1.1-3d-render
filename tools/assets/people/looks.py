@@ -116,7 +116,7 @@ def elder(P):
     P.skin((0.74, 0.61, 0.53), brow_w=1.2, lip=(0.60, 0.40, 0.36), inner=(0.72, 0.73, 0.74), brow=(0.50, 0.49, 0.47), open_neck=0.03, age=1.0, line="thin", under=(0.60, 0.55, 0.52), dense=0.85)
     P.trousers(W, cut=(0.080, 0.070, 0.062), seed=31, under=0.490, slack=0.08)
     P.shoes((0.09, 0.08, 0.08), "leather", "oxford", (0.10, 0.09, 0.09))
-    P.top((0.70, 0.72, 0.74), ease=0.008, shoulder=0.004, arms=(0.050, 0.041, 0.031), hem=0.545, seed=33, near=2000, neck=0.03, tint=0, cuff=0.98, slack=0.05, stiff=3, bend=0.06, smooth=5, cell=0.0085, gap=0.003, band=True, cinch=0.002, seen=0.70)
+    P.top((0.70, 0.72, 0.74), ease=0.008, shoulder=0.004, arms=(0.050, 0.041, 0.031), hem=0.545, seed=33, near=2000, neck=0.03, tint=0, cuff=0.98, slack=0.05, stiff=3, bend=0.06, smooth=5, cell=0.0085, gap=0.003, band=True, cinch=0.002, seen=0.60)
     P.top(W, "quilt", ease=0.015, shoulder=0.010, cuff=0.10, hem=0.485, seed=35, near=2000, neck=0.026, vneck=0.05, bare_arms=True, slack=0.015, stiff=14, bend=9, gap=0.006, smooth=8, flare=0.03)
     n, H = P.B.rest["neck"], P.H
     P.neck_ring([(0.002, -0.045), (0.004, 0.027), (0.009, 0.031), (0.015, 0.027), (0.018, -0.045)], 0.30, W, "quilt")
