@@ -188,7 +188,8 @@ NP = 14
 N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
-WAVE = 0.0018, 0.034  # metres: how far a lock swings to the side, and the length of one wave
+STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
+WAVE = 0.0034, 0.046  # metres: how far a lock swings to the side, and the length of one wave
 RIM = 0.12  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
@@ -424,12 +425,15 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     lift = rise[0] + (rise[1] - rise[0]) * deep * smooth(0, 0.35, u) + fly * rng.uniform(0, 0.006, (n, 1)) * u ** 2
     lift = lift + 0.0035 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go))   # soft hills and hollows
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
+    stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
+    lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
     P = off_neck(P, 0.0015 + 0.35 * lift)
     R = RADIUS * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.75 * u ** 3) * np.where(fly, 0.7, 1)
     tone = np.clip(0.62 + rng.normal(0, 0.14, clumps)[c] + rng.normal(0, 0.11, n), 0, 1)[:, None]
+    tone = np.clip(tone + STRIPE[0] * stripe, 0, 1)
     return P, R, tone * (1 - under * smooth(150, 285, px[..., 1]))   # darker underneath, toward the nape
 
 
@@ -750,6 +754,8 @@ def hair(col, parent):
         soft = np.broadcast_to((MASS * (0.2 if name in ("cut.face", "cut.halo", "cut.rim") else 1) * (1 - 0.9 * side)), (n,)).copy()
         fm = front[:, NP // 2]
         soft = np.where(dark[:, 0] & (fm > 0.5), 0.97, soft + fm * np.maximum(0, 0.1 - soft))
+        if name in ("cut.mass", "cut.fill"):                                   # a strand's gloss ignores its colour: a dark lock is dull
+            soft = np.where(tone[:, NP // 2] < 0.40, np.maximum(soft, 0.92), soft)
         hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", soft.astype(np.float32))
         mesh_object(hc.name, hc, mat, col, parent)
         total += n
