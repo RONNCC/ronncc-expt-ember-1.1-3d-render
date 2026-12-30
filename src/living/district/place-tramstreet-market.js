@@ -316,6 +316,14 @@ function dapaidong(K, side, name) {
     for (let k = 0; k < 3; k++) for (let j = 0; j < 6; j++) K.cyl(0xe0dcc8, 0.15 + k * 0.2, 0.9 + j * 0.03, 0.13, 0.08, 0.05, 0.045, { m: 'gloss', open: j < 5 });
     K.at(1.12, 0.88, 0.36, 0, () => { // roast case
       K.box(0xffe0a8, 0, 0.36, 0.22, 0.5, 0.72, 0.02, { m: 'glow', glow: 0.55 }); for (const e of [-1, 1]) for (const f of [-1, 1]) K.rod(STEEL, [e * 0.26, 0, f * 0.22], [e * 0.26, 0.76, f * 0.22], 0.014); K.box(STEEL, 0, 0.77, 0, 0.56, 0.03, 0.48, { m: 'gloss' }); K.rod(STEEL, [-0.25, 0.7, 0], [0.25, 0.7, 0], 0.01);
+      if (WALKING) for (let k = 0; k < 3; k++) { // roast geese hung by the neck: a glazed pear of a body, wings folded to it, the legs short
+        const x = -0.16 + k * 0.16, y = 0.22 + (k % 2) * 0.025, skin = [0x74280a, 0x822e0c, 0x6a2208][k];
+        K.lathe(skin, x, y, 0, [[0, 0], [0.036, 0.012], [0.064, 0.055], [0.071, 0.115], [0.06, 0.185], [0.038, 0.245], [0.019, 0.29], [0.014, 0.32]], { m: 'gloss', seg: 14 });
+        for (const e of [-1, 1]) { K.ball(0x571a06, x + e * 0.058, y + 0.14, -0.012, 0.018, 0.078, 0.036, { m: 'gloss', rz: e * 0.14 }); K.rod(0x6a2208, [x + e * 0.028, y + 0.05, -0.044], [x + e * 0.05, y - 0.012, -0.05], 0.013); K.ball(0x3e1204, x + e * 0.053, y - 0.022, -0.05, 0.011, 0.015, 0.011); }
+        K.ball(0xa4521a, x - 0.01, y + 0.11, -0.052, 0.028, 0.06, 0.022, { m: 'gloss' }); // where the skin blistered gold
+        K.rod(0x7a2a0a, [x, y + 0.31, 0], [x + 0.016, y + 0.37, 0], 0.014); K.rod(0x7a2a0a, [x + 0.016, y + 0.37, 0], [x, 0.69, 0], 0.012);
+        K.ball(0x6a2208, x + 0.022, y + 0.34, -0.028, 0.018, 0.022, 0.018, { m: 'gloss' }); K.rod(0x8a5a18, [x + 0.026, y + 0.332, -0.04], [x + 0.038, y + 0.3, -0.052], 0.007);
+      } else
       for (let k = 0; k < 3; k++) { const x = -0.16 + k * 0.16; K.ball(0x9a4a1c, x, 0.4, 0, 0.075, 0.15, 0.07, { m: 'gloss', coat: 10, seg: WALKING ? 12 : 8 }); K.rod(0x8a4018, [x, 0.52, 0], [x, 0.68, 0], 0.02); K.ball(0x8a4018, x, 0.28, 0.02, 0.05, 0.07, 0.05, { m: 'gloss' }); }
       K.box(0xcfe0dc, 0, 0.38, -0.22, 0.52, 0.72, 0.01, { m: 'glass', fine: 0 }); K.light(0, 0.4, -0.4, { color: 0xffc070, i: 0.3, r: 2.5 });
     });
