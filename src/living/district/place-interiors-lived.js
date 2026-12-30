@@ -62,19 +62,23 @@ export function foggyMirror(THREE, R) {
       void main() {
         vec2 q = vU * vec2(${w.toFixed(3)}, ${h.toFixed(3)}); vec3 wob = vec3(0.0, fb(q * 2.0) - 0.5, fb(q * 2.0 + 9.0) - 0.5) * 0.035;
         vec3 v = normalize(vP - cameraPosition), r = reflect(v, normalize(vec3(-1.0, 0.0, 0.0) + wob)), inv = 1.0 / (r + vec3(1e-5));
-        vec3 a = (lo - vP) * inv, b = (hi - vP) * inv, f = max(a, b); float t = min(f.x, min(f.y, f.z)); vec3 p = vP + r * t - lo; float s = 0.05 + 0.018 * t;
+        vec3 a = (lo - vP) * inv, b = (hi - vP) * inv, f = max(a, b); float t = min(f.x, min(f.y, f.z)); vec3 p = vP + r * t - lo; float s = 0.014 + 0.008 * t;
         float wall = band(p.y, 1.3, 3.0, s); vec3 c = mix(vec3(0.17, 0.18, 0.11), vec3(0.42, 0.31, 0.17), wall); // dado, distemper
         c = mix(c, vec3(0.46, 0.35, 0.20), smoothstep(${(R.h - 0.5).toFixed(2)}, ${R.h.toFixed(2)}, p.y)); c = mix(c, vec3(0.10, 0.10, 0.065), 1.0 - smoothstep(0.0, 0.5, p.y));
         float glass = band(p.y, 0.8, 2.55, s) * (t == f.z && r.z > 0.0 ? 0.0 : 1.0), al = t == f.x ? p.z : p.x, bars = smoothstep(0.42 - s * 0.6, 0.5, abs(fract(al / 0.93) - 0.5));
-        c = mix(c, mix(vec3(0.030, 0.042, 0.050) + vec3(0.22, 0.12, 0.045) * smoothstep(0.62, 0.95, n2(vec2(al * 2.0, 3.0))) * band(p.y, 0.8, 1.8, 0.3), vec3(0.045, 0.10, 0.07), bars), glass);
+        // the night through the panes: lit fronts across the road, a red sign and a teal one, a transom under the eaves
+        vec3 night = vec3(0.030, 0.042, 0.050) + vec3(0.42, 0.22, 0.075) * smoothstep(0.55, 0.85, n2(vec2(al * 2.0, floor(p.y * 2.6)))) * band(p.y, 0.95, 1.75, 0.12)
+          + vec3(0.85, 0.11, 0.05) * smoothstep(0.66, 0.86, n2(vec2(al * 1.7, 7.0))) * band(p.y, 1.82, 2.3, 0.06 + s) + vec3(0.06, 0.55, 0.38) * smoothstep(0.66, 0.86, n2(vec2(al * 1.3 + 5.0, 11.0))) * band(p.y, 1.55, 2.02, 0.06 + s);
+        bars = max(bars, max(band(p.y, 2.32, 2.39, s), 1.0 - smoothstep(0.86, 0.9, p.y)));
+        c = mix(c, mix(night, vec3(0.045, 0.10, 0.07), bars), glass);
         if (t == f.z && r.z > 0.0) c = mix(c, vec3(0.20, 0.12, 0.06) * (0.6 + 0.8 * n2(vec2(p.x * 7.0, p.y * 4.0))), band(p.y, 1.3, 2.0, s) * step(p.x, 4.3));
         for (int i = 0; i < 8; i++) { float e = float(i); vec3 o = lo + vec3(1.3 + mod(e * 2.37, 5.2), 1.2, e < 5.0 ? 0.8 : 3.6); float d = dot(o - vP, r); if (d < 0.5) continue; vec3 k = vP + r * d - o; float soft = 0.05 + 0.012 * d, sh = length(k.xz);
           c = mix(c, mix(vec3(0.05, 0.075, 0.085), vec3(0.24, 0.20, 0.14), h2(vec2(e, 2.0))), (1.0 - smoothstep(0.17, 0.17 + 2.0 * soft, sh)) * (1.0 - smoothstep(-0.12, 0.0 + soft, k.y))); c = mix(c, mix(vec3(0.24, 0.14, 0.08), vec3(0.025), smoothstep(0.02, 0.10, k.y - 0.03)), 1.0 - smoothstep(0.07, 0.09 + 2.0 * soft, length(k - vec3(0.0, 0.06, 0.0)))); }
         float mist = 0.0; for (int i = 0; i < ${GLOBES.length}; i++) { vec3 o = globes[i] - vP; float d = dot(o, r); if (d > 0.0) { float e = length(o - r * d); c += vec3(1.7, 1.15, 0.58) * (1.0 - smoothstep(0.08, 0.17, e)) + vec3(0.55, 0.33, 0.14) * exp(-e * e * 9.0) * 0.45; mist += exp(-e * 2.0) * 0.12; } }
         // steam on the glass, thicker low down and wiped once with a sleeve; the silver behind it going at the edges
         float edge = min(min(q.x, ${w.toFixed(3)} - q.x), min(q.y, ${h.toFixed(3)} - q.y)), wipe = band(q.y + 0.16 * sin(q.x * 1.7 + 1.0), 0.42, 0.74, 0.07) * band(q.x, 0.9, 2.5, 0.25);
-        float fog = clamp(0.20 + 0.30 * (1.0 - q.y / ${h.toFixed(3)}) + 0.5 * (fb(q * 3.0) - 0.5) + 0.2 * smoothstep(0.25, 0.0, edge) - 0.22 * wipe, 0.05, 0.7), run = smoothstep(0.80, 0.9, n2(vec2(q.x * 34.0, q.y * 0.9))) * (1.0 - 0.5 * wipe);
-        c = mix(c * vec3(0.72, 0.69, 0.59), vec3(0.20, 0.165, 0.115) + mist * 0.8, fog * (1.0 - 0.6 * run));
+        float fog = clamp(0.04 + 0.26 * (1.0 - q.y / ${h.toFixed(3)}) + 0.32 * (fb(q * 3.0) - 0.5) + 0.2 * smoothstep(0.25, 0.0, edge) - 0.22 * wipe, 0.02, 0.5), run = smoothstep(0.80, 0.9, n2(vec2(q.x * 34.0, q.y * 0.9))) * (1.0 - 0.5 * wipe);
+        c = mix(c * vec3(0.72, 0.69, 0.59), vec3(0.17, 0.14, 0.095) + mist * 0.45, fog * (1.0 - 0.6 * run));
         float gone = smoothstep(0.0, 0.05, fb(q * 14.0) - 0.56 - edge * 4.0) ; c = mix(c, vec3(0.055, 0.045, 0.032), gone * 0.85); c *= 1.0 - 0.25 * smoothstep(0.62, 0.7, n2(q * 60.0)) * smoothstep(0.5, 0.0, edge * 2.0);
         float line = 1.0 - smoothstep(0.004, 0.0055, abs(edge - 0.07)); c = mix(c, vec3(0.42, 0.28, 0.10), line * 0.8);
         for (int i = 1; i < 3; i++) { float x = abs(q.x - ${(w / 3).toFixed(4)} * float(i)); c *= 1.0 - 0.8 * (1.0 - smoothstep(0.001, 0.0035, x)); c += 0.10 * (1.0 - smoothstep(0.0, 0.004, abs(x - 0.007))); } // three sheets butted together
