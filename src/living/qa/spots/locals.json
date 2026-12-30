@@ -1,6 +1,6 @@
 {
   "query": "locals=row",
-  "t": 12,
+  "t": 12.5,
   "spots": [
     { "name": "talkers", "pos": [-24.6, 66.9], "look": [-25.2, 1.15, 69.2] },
     { "name": "smoke-sit", "pos": [-16.0, 66.9], "look": [-16.0, 1.0, 69.2] },
