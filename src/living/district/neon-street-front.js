@@ -259,20 +259,25 @@ export function buildFront(THREE, { group, halo, rnd }) {
   { const q = dome.attributes.position; for (let i = 0; i < q.count; i++) { const v = i % (ribs * 2 + 1) % 2, t = Math.floor(i / (ribs * 2 + 1)) / 5; if (v) { q.setY(i, q.getY(i) + 0.05 * t * t); q.setX(i, q.getX(i) * (1 - 0.06 * t)); q.setZ(i, q.getZ(i) * (1 - 0.06 * t)); } } dome.computeVertexNormals(); }
   const put = (geo, mat, x, y, z, s = [1, 1, 1], ry = 0, tilt = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); m.rotation.set(tilt, ry, tilt * 0.7); parts.add(m); };
   const some = (list) => list[Math.floor(rnd() * list.length)], vest = glow(0x1f6a3c, 0.09, 0x08140c), spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
+  // the film's passers-by read small from the upper deck, with the lit fronts between them and here and there a coat or a bag
+  // with some colour in it
+  const S = 0.78, hues = [[0x4a2218, 0x160806], [0x6a7272, 0x10181a], [0x1c3a44, 0x0a1a20], [0x4a4230, 0x14120a]].map(([c, e]) => std(c, { roughness: 1, metalness: 0, emissive: e, emissiveIntensity: 1 }));
+  let who = 0;
   // knots of people: middle, how many, how many of them under an umbrella
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
-    const x = cx + (i - (n - 1) / 2) * 0.34 + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = 1.02 + rnd() * 0.2, wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = cx < -20 && !i ? vest : some(coats), step = 0.05 + rnd() * 0.09;
-    for (const e of [-1, 1]) put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
+    const x = cx + (i - (n - 1) / 2) * 0.34 + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = (1.02 + rnd() * 0.2) * S, wide = (0.95 + rnd() * 0.3) * 0.86, turn = rnd() * 3, dim = some(coats), step = 0.05 + rnd() * 0.09;
+    const c = cx < -20 && !i ? vest : ++who % 5 === 2 ? hues[Math.floor(who / 5) % hues.length] : dim;
+    for (const e of [-1, 1]) put(leg, coats[1], x + e * 0.05, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
     put(figure, c, x, 0.15, z, [wide, h, wide * 0.72], turn, (rnd() - 0.5) * 0.14);
     for (const e of [-1, 1]) rod(c, [x + e * 0.17 * wide, 0.15 + 1.05 * h, z], [x + e * (0.2 + rnd() * 0.06), 0.15 + (0.62 + rnd() * 0.14) * h, z + 0.04 + rnd() * 0.16], 0.035); // arms
-    if (rnd() < 0.5) slab(some(coats), x + 0.16, x + 0.36, 0.15 + 0.34, 0.15 + 0.62, z - 0.05, z + 0.06); // a bag
-    if (i < wet) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [1, 0.5, 1], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
+    if (rnd() < 0.5) { const b = some(coats); slab(who % 7 === 3 ? hues[1] : b, x + 0.13, x + 0.28, 0.15 + 0.3, 0.15 + 0.5, z - 0.04, z + 0.05); } // a bag
+    if (i < wet) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [0.74, 0.4, 0.74], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
   }
 
   // umbrellas held up in front of the lit entrance: few, whole, each clear of the next
   const night = std(0x05080c, { roughness: 1, side: THREE.DoubleSide, emissive: 0x060b11, emissiveIntensity: 1 });
-  for (const [x, y, z, w, t] of [[-19.35, 1.5, 54.0, 1.15, 0.08], [-17.95, 1.62, 54.0, 1.1, -0.1], [-16.5, 1.68, 54.0, 1.15, 0.1], [-15.2, 1.52, 54.1, 1.0, -0.06]]) { put(dome, night, x, y, z, [w, 0.66, w], x, t); rod(black, [x, y - 0.6, z], [x, y + 0.34, z], 0.009); }
+  for (const [x, y, z, w, t] of [[-19.35, 1.5, 54.0, 1.15, 0.08], [-17.95, 1.62, 54.0, 1.1, -0.1], [-16.5, 1.68, 54.0, 1.15, 0.1], [-15.2, 1.52, 54.1, 1.0, -0.06]]) { put(dome, night, x, y - 0.34, z, [w * 0.7, 0.46, w * 0.7], x, t); rod(black, [x, y - 0.9, z], [x, y - 0.1, z], 0.009); }
 
   // ---------- street lamp and wires ----------
   const LX = -17.5, LZ = 54, bronze = std(0x3a2414, { roughness: 0.45, metalness: 0.3, emissive: 0x4a2410, emissiveIntensity: 1 });
