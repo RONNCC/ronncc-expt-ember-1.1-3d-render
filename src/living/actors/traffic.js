@@ -1137,7 +1137,9 @@ export function createView(THREE, district, meta) {
           const x = -L / 2 + 0.2 + i * (L - 0.4) / 10 + (openView ? 0.56 : 0);
           if (openView) { // a slim dark post
             if (i === 10) continue;
-            box(g, 0.022, h + 0.04, 0.04, woodDark, x, y, sd * (W / 2 + 0.012));
+            // the two on either side of the film's view are set as its frame 592 has them: the near one broad, the far one raked a little
+            const [dx, w, rake] = i === 5 ? [-0.031, 0.032, 0.049] : i === 4 ? [0.004, 0.066, 0] : [0, 0.022, 0];
+            box(g, w, h + 0.04, 0.04, woodDark, x + dx, y, sd * (W / 2 + 0.012)).rotation.z = rake;
           } else box(g, 0.09, h + 0.04, 0.08, cream, x, y, sd * (W / 2 + 0.015));
         }
         if (openView) { // sash head and sill rail, seen from inside
