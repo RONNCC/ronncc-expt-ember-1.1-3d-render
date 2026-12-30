@@ -37,7 +37,7 @@ function lettering(text, fg, bg, { vertical = false, tube = false, pad = 0.08, l
 
 // What a window at night shows from the street: a room whose lamp hangs high, so the light falls off downwards and to one side, curtains
 // drawn part of the way, and the dark of furniture along the sill. One picture for all the panes of a window.
-function room(hex, { curtain = 0.5, lamp = 0.35, low = 0.3 } = {}) {
+function room(hex, { curtain = 0.5, lamp = 0.35, low = 0.3, door = 0, shelf = 0, shade = 0 } = {}) {
   return (c, w, h) => {
     c.fillStyle = hex; c.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x++) { // folds
@@ -47,6 +47,30 @@ function room(hex, { curtain = 0.5, lamp = 0.35, low = 0.3 } = {}) {
     const g = c.createRadialGradient(w * lamp, h * 0.22, 0, w * lamp, h * 0.22, h * 1.05);
     g.addColorStop(0, 'rgba(0,4,6,0)'); g.addColorStop(0.35, 'rgba(0,4,6,0.22)'); g.addColorStop(1, 'rgba(0,4,6,0.78)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.fillStyle = 'rgba(0,4,6,0.55)'; c.fillRect(w * 0.08, h * (1 - low), w * 0.34, h * low); c.fillRect(w * 0.6, h * (1 - low * 0.6), w * 0.4, h * low * 0.6); c.fillRect(w * 0.46, h * (1 - low * 1.25), w * 0.09, h);
+    if (door) { c.fillStyle = 'rgba(30,8,0,0.5)'; c.fillRect(w * door, h * 0.3, w * 0.2, h * 0.7); c.fillStyle = 'rgba(255,214,150,0.28)'; c.fillRect(w * (door + 0.035), h * 0.34, w * 0.13, h * 0.2); } // a door to the next room, its fanlight lit
+    if (shelf) { c.fillStyle = 'rgba(24,10,4,0.6)'; for (const y of [0.34, 0.52]) { c.fillRect(w * shelf, h * y, w * 0.28, h * 0.025); for (let i = 0; i < 5; i++) c.fillRect(w * (shelf + 0.015 + i * 0.052), h * (y - 0.05 - 0.028 * ((i * 7 + y * 50) % 3)), w * 0.034, h * (0.05 + 0.028 * ((i * 7 + y * 50) % 3))); } }
+    if (shade) { // a lamp hung low enough to be seen: its shade dark against its own light
+      const q = c.createRadialGradient(w * shade, h * 0.2, 0, w * shade, h * 0.2, h * 0.34); q.addColorStop(0, 'rgba(255,240,200,0.85)'); q.addColorStop(1, 'rgba(255,220,160,0)'); c.fillStyle = q; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(36,14,4,0.8)'; c.fillRect(w * shade - 1, 0, 2, h * 0.13); c.fillRect(w * (shade - 0.07), h * 0.13, w * 0.14, h * 0.05);
+    }
+  };
+}
+
+// Frosted panes with the light of a room behind: brightest off centre, dim toward the frame, and the soft shapes of what stands
+// against the glass. A dark window gives back a little of the sky, more at the top.
+function frost(hex, { at = [0.45, 0.45], things = [[0.24, 0.8, 0.3], [0.62, 0.72, 0.12], [0.86, 0.3, 0.24]] } = {}) {
+  return (c, w, h) => {
+    c.fillStyle = hex; c.fillRect(0, 0, w, h);
+    let g = c.createRadialGradient(w * at[0], h * at[1], 0, w * at[0], h * at[1], w * 0.7);
+    g.addColorStop(0, 'rgba(190,255,245,0.3)'); g.addColorStop(0.45, 'rgba(0,30,30,0)'); g.addColorStop(1, 'rgba(0,14,18,0.62)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (const [x, y, r] of things) { g = c.createRadialGradient(w * x, h * y, 0, w * x, h * y, w * r); g.addColorStop(0, 'rgba(0,22,24,0.45)'); g.addColorStop(0.6, 'rgba(0,22,24,0.22)'); g.addColorStop(1, 'rgba(0,22,24,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,22,24,0.12)'; c.fillRect(w * (x - r * 0.4), h * y, w * r * 0.8, h * (1 - y)); }
+  };
+}
+function sky(hex) {
+  return (c, w, h) => {
+    c.fillStyle = '#05090b'; c.fillRect(0, 0, w, h);
+    const g = c.createLinearGradient(0, 0, w * 0.35, h); g.addColorStop(0, hex); g.addColorStop(0.55, '#0a1216'); g.addColorStop(1, '#05090b'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(150,190,200,0.07)'; c.fillRect(w * 0.56, 0, w * 0.09, h); c.fillRect(w * 0.7, 0, w * 0.03, h); c.fillStyle = 'rgba(0,2,3,0.5)'; c.fillRect(w * 0.1, h * 0.08, w * 0.3, h * 0.92); // a streak of glint, a curtain half drawn
   };
 }
 
@@ -64,8 +88,9 @@ export function buildFront(THREE, { group, halo, rnd }) {
   const pipe = (mat, x, y0, y1, z, r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, 10), mat); m.position.set(x, (y0 + y1) / 2, z); parts.add(m); };
 
   const wallA = std(0x141d20, { emissive: 0x03080b, emissiveIntensity: 1 }), wallB = std(0x10181b, { emissive: 0x03070a, emissiveIntensity: 1 }), trim = std(0x192327), soot = std(0x080d10), iron = std(0x0b1012, { roughness: 0.55, metalness: 0.3 }), rust = std(0x2e1d14, { roughness: 0.7 }), cloths = [0x46555a, 0x5a3b30, 0x33454e, 0x5d5a50].map((c) => std(c));
-  const lived = (name, hex, k, how) => { const m = textMat(THREE, `neonStreet.room.${name}`, 128, 128, parseInt(hex.slice(1), 16), true, room(hex, how)); m.color.setHex(0x0a0a0a); m.emissiveIntensity = k; m.userData.room = true; return m; };
-  const teal = glow(0x4a8f8a, 0.42), tealShade = glow(0x376f70, 0.4), tealDim = glow(0x2a6462, 0.36), orange = lived('orange', '#d8702a', 1.6, { curtain: 0.3, lamp: 0.6 }), amber = lived('amber', '#ea8634', 0.8, { curtain: 0.5, lamp: 0.55, low: 0.2 }), pale = lived('pale', '#bccac0', 1.05, { curtain: 0.35 }), dark = std(0x070c0e, { roughness: 0.25 });
+  const lived = (name, hex, k, how, paint = room) => { const m = textMat(THREE, `neonStreet.room.${name}`, 128, 128, parseInt(hex.slice(1), 16), true, paint(hex, how ?? undefined)); m.color.setHex(0x0a0a0a); m.emissiveIntensity = k; m.userData.room = true; return m; };
+  const teal = glow(0x4a8f8a, 0.42), tealShade = glow(0x376f70, 0.4), tealDim = glow(0x2a6462, 0.36), orange = lived('orange', '#d8702a', 1.6, { curtain: 0.3, lamp: 0.6 }), amber = lived('amber', '#ea8634', 0.95, { curtain: 0.4, lamp: 0.55, low: 0.2, door: 0.14, shelf: 0.56, shade: 0.46 }), pale = lived('pale', '#bccac0', 1.35, { curtain: 0.35, shelf: 0.14, door: 0.6 }), dark = lived('night', '#1d3038', 0.55, null, sky);
+  const frosted = lived('frost', '#4fa09a', 0.82, null, frost), kitchen = lived('kitchen', '#c9b27a', 0.9, { curtain: 0.2, lamp: 0.7, shelf: 0.1, shade: 0.72, low: 0.4 });
   const haze = glow(0x566c80, 0.62), hazeHi = glow(0x8a9fb2, 0.85), hazeLo = glow(0x34485a, 0.5), tubes = glow(0xffa040, 2.2), bulb = glow(0xffb050, 3);
   const F = 52.9, B = 52.12; // face of the upper floors over the pavement, and of the wall behind
 
@@ -94,11 +119,19 @@ export function buildFront(THREE, { group, halo, rnd }) {
     if (sill) slab(trim, x0 - 0.1, x1 + 0.1, y0 - 0.1, y0 - 0.05, z, z + 0.12);
   };
   const cooler = (x, y, z = F) => { slab(cloths[2], x - 0.21, x + 0.21, y - 0.13, y + 0.13, z, z + 0.27); for (let i = 0; i < 5; i++) slab(iron, x - 0.18, x + 0.18, y - 0.1 + i * 0.045, y - 0.085 + i * 0.045, z + 0.27, z + 0.28); rod(iron, [x - 0.17, y - 0.13, z + 0.22], [x - 0.17, y - 0.34, z], 0.01); rod(iron, [x + 0.17, y - 0.13, z + 0.22], [x + 0.17, y - 0.34, z], 0.01); };
-  win(-21.62, -20.36, 4.98, 5.98, teal, { cols: 3, rows: [0.24, 0.66] }); win(-23.75, -22.85, 5.2, 6.05, pale, { cols: 3, rows: [], blind: 0.8 });
+  win(-21.62, -20.36, 4.98, 5.98, frosted, { cols: 4, rows: [0.24] }); for (const [i, q] of [[0, 0.66], [2, 0.71], [3, 0.64]]) slab(iron, -21.62 + i * 0.315, -21.305 + i * 0.315, 5.98 - q - 0.012, 5.98 - q + 0.012, F + 0.02, F + 0.055); slab(soot, -21.75, -20.23, 6.06, 6.14, F, F + 0.2); slab(trim, -21.75, -20.23, 6.135, 6.155, F, F + 0.205); win(-23.75, -22.85, 5.2, 6.05, pale, { cols: 3, rows: [], blind: 0.8 });
   win(-23.7, -22.75, 3.35, 4.1, orange, { cols: 3, rows: [0.5], blind: 1 }); win(-21.75, -20.6, 3.3, 4.08, dark, { cols: 3, rows: [0.3] }); win(-25.9, -24.8, 5.0, 6.0, tealDim, { cols: 3 });
   win(-21.9, -20.5, 6.7, 7.5, dark, { cols: 4 }); win(-24, -22.8, 6.8, 7.5, tealDim, { cols: 3 });
   win(-19.95, -19.3, 3.1, 4.14, orange, { cols: 3, rows: [0.72], blind: 0.45 }); win(-19.8, -19.0, 5.0, 5.95, dark, { cols: 3 }); win(-18.98, -18.7, 3.1, 4.07, tealDim, { cols: 1, rows: [0.3, 0.7] });
   cooler(-22.05, 3.05); cooler(-20.35, 4.72); cooler(-19.4, 4.7); cooler(-24.1, 4.75);
+
+  // ---------- what people keep outside: a ledge under the big window with its pots, washing on the pipe ----------
+  const leaf = std(0x1d3a24, { emissive: 0x081408, emissiveIntensity: 1 }), clay = std(0x6a3420, { emissive: 0x1a0c06, emissiveIntensity: 1 }), ledge = std(0x34474a, { emissive: 0x182629, emissiveIntensity: 1 });
+  const ball = new THREE.SphereGeometry(1, 7, 5), pot = (x, y, z, q) => { slab(clay, x - 0.06 * q, x + 0.06 * q, y, y + 0.11 * q, z - 0.06, z + 0.06); for (const [dx, dy, r] of [[-0.05, 0.17, 0.07], [0.04, 0.2, 0.08], [0.01, 0.13, 0.06]]) { const m = new THREE.Mesh(ball, leaf); m.position.set(x + dx * q, y + dy * q, z); m.scale.set(r * q, r * q * 0.85, r * q); parts.add(m); } };
+  slab(wallA, -21.8, -20.12, 4.56, 4.7, F, F + 0.17); slab(ledge, -21.8, -20.12, 4.68, 4.7, F + 0.17, F + 0.185);
+  for (const [x, q] of [[-21.68, 1.1], [-21.47, 0.8], [-20.4, 1.25]]) pot(x, 4.7, F + 0.11, q);
+  for (const [x, w, drop, m] of [[-21.25, 0.22, 0.34, 3], [-20.96, 0.14, 0.26, 0], [-20.76, 0.24, 0.4, 2], [-20.45, 0.12, 0.2, 1]]) slab(cloths[m], x, x + w, 4.5 - drop, 4.5, F + 0.19, F + 0.2);
+  rod(iron, [-21.35, 4.51, F + 0.2], [-20.28, 4.49, F + 0.2], 0.009);
 
   // ---------- loggias: rooms set back behind iron balconies, one over the other ----------
   const black = std(0x05080a, { roughness: 0.7 }); // railings against lit rooms
@@ -106,7 +139,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
     slab(black, x0, x1, y + h - 0.02, y + h + 0.02, z - 0.02, z + 0.02); slab(black, x0, x1, y + 0.06, y + 0.085, z - 0.01, z + 0.01); slab(black, x0, x1, y + h * 0.78, y + h * 0.78 + 0.018, z - 0.01, z + 0.01);
     for (let x = x0; x <= x1 + 1e-6; x += step) slab(black, x - bar, x + bar, y, y + h, z - 0.008, z + 0.008);
   };
-  const edge = std(0x0e1315), arris = std(0x39464a, { emissive: 0x141c1f, emissiveIntensity: 1 }); // the floor's concrete edge, in its own shadow; only its upper corner catches the signs
+  const edge = std(0x0e1315), arris = std(0x4d6266, { emissive: 0x22333a, emissiveIntensity: 1 }); // the floor's concrete edge, in its own shadow; only its upper corner catches the signs
   const deck = (x0, x1, y, z = 53.5, h = 0.48, thick = 0.27) => {
     slab(soot, x0, x1, y - thick, y, B, z); slab(edge, x0 - 0.02, x1 + 0.02, y - thick + 0.05, y, z, z + 0.05); slab(arris, x0 - 0.02, x1 + 0.02, y - 0.022, y, z, z + 0.055); rail(x0, x1, y, z, h, 0.1, 0.013);
     for (const x of [x0, x1]) { slab(iron, x - 0.015, x + 0.015, y + h - 0.02, y + h + 0.02, F, z); for (let q = F; q < z; q += 0.1) slab(iron, x - 0.008, x + 0.008, y, y + h, q - 0.008, q + 0.008); }
@@ -115,13 +148,16 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const x of [-18.62, -17.31, -16.0]) slab(soot, x - 0.09, x + 0.09, 2.92, 9, 53.36, 53.47); // piers from floor to floor
   const back = 52.55; slab(soot, -18.6, -15.95, 2.92, 11, B, back);
   // the lit flat: a wide amber room with sliding doors, its pale kitchen and stair landing beside it, lamplight in the chinks of a screen
-  win(-18.02, -17.34, 4.42, 5.48, amber, { cols: 1, rows: [], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.48, pale, { cols: 2, rows: [], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.4, pale, { cols: 2, rows: [], z: back, sill: false });
+  win(-18.02, -17.34, 4.42, 5.48, amber, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.48, pale, { cols: 2, rows: [0.34, 0.66], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.4, kitchen, { cols: 2, rows: [0.4], z: back, sill: false });
   slab(amber, -18.49, -18.42, 4.45, 4.98, back, back + 0.02); slab(amber, -18.17, -18.1, 4.45, 4.95, back, back + 0.02);
+  pot(-18.2, 5.8, 53.52, 1); pot(-18.0, 5.8, 53.52, 0.75); pot(-16.3, 4.4, 53.52, 0.9);
+  const flag = glow(0x8a1a12, 0.5, 0x200604); // a string of little red pennants at the right
+  rod(iron, [-16.3, 3.95, 53.42], [-15.6, 3.7, 53.42], 0.006); for (let i = 0; i < 6; i++) { const x = -16.24 + i * 0.11, y = 3.93 - i * 0.039; slab(flag, x - 0.022, x + 0.022, y - 0.09, y, 53.415, 53.425); }
   // over the lit flat, as the film has it: a shallow concrete hood whose underside catches the signs, a cooler under its left
   // end, and cables sagging from post to post
   const hood = std(0x3a4a46, { emissive: 0x2a3a35, emissiveIntensity: 1 });
-  slab(hood, -18.55, -16.0, 5.2, 5.44, back, 52.96); slab(arris, -18.55, -16.0, 5.2, 5.222, 52.96, 52.975);
-  cooler(-18.33, 5.35, 52.96);
+  slab(hood, -18.55, -16.0, 5.36, 5.54, back, 52.96); slab(arris, -18.55, -16.0, 5.36, 5.382, 52.96, 52.975);
+  cooler(-18.33, 5.44, 52.96);
   const cable = (a, b, sag, r = 0.009) => { // a hanging line in six straight lengths
     const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
     for (let i = 0; i < 6; i++) rod(black, at(i / 6), at((i + 1) / 6), r);
@@ -129,7 +165,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   cable([-18.6, 5.5, 53.57], [-17.31, 5.42, 53.57], 0.2); cable([-17.31, 5.42, 53.57], [-16.0, 5.56, 53.57], 0.16); cable([-18.6, 5.3, 53.58], [-16.0, 5.14, 53.58], 0.12, 0.006);
   cable([-18.6, 6.1, 53.59], [-16.0, 4.7, 53.59], 0.22, 0.007); cable([-18.6, 4.12, 53.6], [-16.0, 4.2, 53.6], 0.2);
   // the flat below: dark but for a green lamp behind the let-down blind
-  slab(teal, -18.51, -18.4, 3.0, 4.08, back, back + 0.02); win(-17.76, -17.3, 3.02, 3.72, tealDim, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.1, -16.5, 3.12, 3.9, dark, { cols: 2, z: back, sill: false }); win(-18.3, -17.55, 5.82, 6.8, pale, { cols: 3, z: back, sill: false }); win(-17.3, -16.5, 5.82, 6.8, dark, { cols: 3, z: back, sill: false });
+  slab(teal, -18.51, -18.4, 3.0, 4.08, back, back + 0.02); win(-17.76, -17.3, 3.02, 3.72, frosted, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.1, -16.5, 3.12, 3.9, dark, { cols: 2, z: back, sill: false }); win(-18.3, -17.55, 5.82, 6.8, pale, { cols: 3, z: back, sill: false }); win(-17.3, -16.5, 5.82, 6.8, dark, { cols: 3, z: back, sill: false });
   const cloth = std(0x6a3e30, { emissive: 0x3a1a10, emissiveIntensity: 0.9 }); slab(cloth, -18.52, -17.78, 3.68, 3.99, 53.58, 53.6); slab(cloth, -18.52, -17.78, 3.97, 4.0, 53.45, 53.6); for (let x = -18.5; x < -17.8; x += 0.09) slab(cloth, x, x + 0.045, 3.66, 3.98, 53.6, 53.612); // a canvas blind let down over the railing
   rail(-20.0, -19.25, 3.06, 53.2, 0.45, 0.1, 0.013); slab(soot, -20.0, -19.25, 2.98, 3.06, F, 53.24); // window box of iron at the next house
   for (const [y, xs] of [[5.62, [-18.3, -18.12, -17.9, -16.7, -16.5]], [7.1, [-18, -17.6, -17.4]]]) { slab(iron, -18.5, -16.2, y - 0.006, y + 0.006, 53.3, 53.31); xs.forEach((x, i) => slab(cloths[(i * 3 + Math.round(y)) % 4], x, x + 0.13, y - 0.24 - 0.05 * (i % 2), y, 53.3, 53.312)); } // washing
