@@ -191,7 +191,10 @@ export function buildFront(THREE, { group, halo, rnd }) {
   cooler(-14.0, 3.4, B);
   // the next house: its pale side and front catch the same light
   slab(haze, -11.76, -11.72, 2.92, 11, B, F - 0.1);
-  win(-11.5, -10.55, 4.25, 5.15, haze, { cols: 3, rows: [0.35], z: F - 0.1 }); win(-11.5, -10.55, 5.75, 6.7, haze, { cols: 3, z: F - 0.1 }); win(-10.2, -9.2, 4.25, 5.15, haze, { cols: 3, z: F - 0.1 }); win(-10.2, -9.2, 5.75, 6.7, hazeHi, { cols: 3, z: F - 0.1 }); win(-11.4, -10.95, 3.15, 3.7, pale, { cols: 2, z: F - 0.1 }); win(-10.6, -9.4, 3.1, 3.75, tealDim, { cols: 4, z: F - 0.1 });
+  const misted = lived('misted', '#66809a', 0.82, { at: [0.6, 0.35], things: [[0.2, 0.75, 0.34], [0.8, 0.6, 0.16]] }, frost);
+  win(-11.5, -10.55, 4.25, 5.15, misted, { cols: 3, rows: [0.35], z: F - 0.1 }); win(-11.5, -10.55, 5.75, 6.7, misted, { cols: 3, z: F - 0.1 });
+  cooler(-11.25, 4.0, F - 0.1); rod(iron, [-11.86, 4.14, 53.39], [-11.15, 5.06, 53.39], 0.022); // a stair's brace up the corner balcony
+  for (const [a, b] of [[[-14.0, 5.62, 53.45], [-10.4, 5.3, 53.45]], [[-14.0, 4.42, 53.46], [-10.4, 4.95, 53.46]]]) { const m = a.map((v, i) => (v + b[i]) / 2); m[1] -= 0.16; rod(black, a, m, 0.01); rod(black, m, b, 0.01); } win(-10.2, -9.2, 4.25, 5.15, haze, { cols: 3, z: F - 0.1 }); win(-10.2, -9.2, 5.75, 6.7, hazeHi, { cols: 3, z: F - 0.1 }); win(-11.4, -10.95, 3.15, 3.7, pale, { cols: 2, z: F - 0.1 }); win(-10.6, -9.4, 3.1, 3.75, tealDim, { cols: 4, z: F - 0.1 });
   for (const y of [4.05, 5.55, 7.05]) { slab(soot, -11.7, -8.7, y - 0.08, y, F - 0.1, 53.35); rail(-11.7, -8.7, y, 53.33, 0.45, 0.12); slab(iron, -11.72, -11.69, y + 0.43, y + 0.47, F - 0.1, 53.35); }
   const wet = glow(0xcfdde4, 0.9); // the iron edges of its corner balcony, wet and lit from the street
   for (const y of [4.14, 5.1]) { slab(wet, -11.9, -10.95, y - 0.011, y + 0.011, 53.38, 53.41); rod(wet, [-11.9, y, 53.4], [-11.75, y, F - 0.1], 0.008); slab(black, -11.88, -10.95, y - 0.07, y - 0.012, F - 0.1, 53.4); }
