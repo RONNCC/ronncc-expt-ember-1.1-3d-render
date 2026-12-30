@@ -824,6 +824,7 @@ def hair(col, parent):
         soft = np.where(dark[:, 0] & (fm > 0.5), 0.97, soft + fm * np.maximum(0, 0.1 - soft))
         if name in ("cut.mass", "cut.fill"):                                   # a strand's gloss ignores its colour: a dark lock is dull
             soft = np.where(tone[:, NP // 2] < 0.40, np.maximum(soft, 0.92), soft)
+        soft = np.maximum(soft, 0.85)
         hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", soft.astype(np.float32))
         mesh_object(hc.name, hc, mat, col, parent)
         total += n
