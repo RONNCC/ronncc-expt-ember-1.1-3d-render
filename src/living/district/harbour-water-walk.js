@@ -105,6 +105,8 @@ export function walkWater(THREE, { time, shoreZ, shore }) {
         if (vW.x > -41.0 && vW.x < -29.0 && vW.z > -130.0) { vec2 c = vec2(min(abs(vW.x + 38.4), abs(vW.x + 31.6)), mod(vW.z + 130.0, 6.0) - 3.0); lap += smoothstep(0.16 + 0.16 * breath, 0.0, length(c) - 0.3) * 0.8; }
         foam = min(foam + lap, 1.0);
         outgoingLight = deep + mir * F * (1.0 - 0.6 * max(foam, churn)) + glit * (0.05 + F) * 1.6 + vec3(0.032, 0.040, 0.044) * ring.z * (0.42 + 0.45 * quay) + foam * (vec3(0.040, 0.050, 0.052) + glit * 0.25 + vec3(0.06, 0.05, 0.034) * quay) + churn * (vec3(0.075, 0.088, 0.092) + glit * 0.4 + vec3(0.10, 0.075, 0.045) * exp(-length(vW.xz - uShip.xy) / 30.0));
+        // far out the water takes the haze the sky has at the horizon: without it the sea ended in a hard black line, like the edge of a tank
+        outgoingLight = mix(outgoingLight, vec3(0.072, 0.100, 0.118), smoothstep(18.0, 150.0, D) * (0.75 - 0.5 * north));
       }
       #include <opaque_fragment>`);
   };

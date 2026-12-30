@@ -24,7 +24,9 @@ export function buildAbove(THREE, houses, { seed = 1723 } = {}) {
     for (let k = 0, n = 2 + Math.floor(w * d / 60); k < n; k++) { const a = 1 + rng() * 2.4, b = 0.8 + rng() * 3, x = x0 + a + 0.4 + rng() * (w - 2 * a - 0.8), z = z0 + b + 0.4 + rng() * Math.max(0, d - 2 * b - 0.8), e = y + 0.012 + k * 0.0015; quad([x - a, e, z + b], [x + a, e, z + b], [x + a, e, z - b], [x - a, e, z - b], hex(pick(DECK), 0.8 + 0.4 * rng())); }
     for (let k = 0, n = 1 + Math.floor(w * d / 90); k < n; k++) { // standing rain: the sky lies in it
       const r = 0.6 + rng() * 1.3, x = x0 + r + 0.5 + rng() * Math.max(0, w - 2 * r - 1), z = z0 + r + 0.5 + rng() * Math.max(0, d - 2 * r - 1), p = Array.from({ length: 12 }, (_, i) => { const a = -i * Math.PI / 6, q = r * (0.62 + 0.38 * rng()); return [x + q * 1.25 * Math.cos(a), y + 0.045, z + q * Math.sin(a)]; });
-      for (let i = 0; i < 12; i++) { const a = p[i], b = p[(i + 1) % 12]; for (const v of [[x, y + 0.045, z], a, b]) { P.push(...v); N.push(0, 1, 0); C.push(0.13, 0.18, 0.225); } } }
+      // the water darkens toward its edge into wet concrete: one flat pale shape looked like spilt paint from above
+      const mid = [x, y + 0.045, z], tri = (...v) => { for (const [q, c] of v) { P.push(...q); N.push(0, 1, 0); C.push(...c); } }, deep = [0.078, 0.11, 0.14], near = [0.06, 0.083, 0.103], rim = [0.034, 0.043, 0.05], inner = p.map((v) => [x + (v[0] - x) * 0.72, v[1], z + (v[2] - z) * 0.72]);
+      for (let i = 0; i < 12; i++) { const j = (i + 1) % 12; tri([mid, deep], [inner[i], near], [inner[j], near]); tri([inner[i], near], [p[i], rim], [p[j], rim]); tri([inner[i], near], [p[j], rim], [inner[j], near]); } }
     const ends = [[z0, 1], [z1, -1]], used = [];
     for (const [ze, s] of ends) for (let x = x0 + 0.6; x < x1 - 2.6;) { // along the two parapets, where the stair heads are not
       const t = rng(), room = x1 - x - 0.5;
