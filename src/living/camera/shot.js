@@ -3,7 +3,7 @@
 // Shot JSON: {name, t0, t1, fps, res:[w,h], keys:[{t, pos:[x,y,z], target:[x,y,z], fov}], interp:'catmull'|'linear',
 //             follow?:{actorId, lookOffset?, offset?, track?, window?}, dof?:{focusDist?, fstop}}
 // follow (actor state comes from a TapeReader-like object: reader.at(t) -> Map(id -> {pos, quat, a})):
-//   target = lerp(key target, smoothed actor pos + lookOffset, key.followWeight splined, default 1)
+//   target = lerp(key target, smoothed actor pos + lookOffset, key.followWeight splined, default 1) + key.nudge ([x,y,z], splined)
 //            (keys' target used alone where the actor is absent)
 //   offset given -> keys' pos are relative to the actor: pos = smoothed actor + offset + keyPos
 //   otherwise    -> keys' pos are absolute, plus track * (smoothed(t) - smoothed(t0)) of the actor's drift (track 0..1, default 0)
@@ -66,6 +66,10 @@ export function evalShot(shot, t, reader = null) {
       const lo = f.lookOffset || [0, 0, 0];
       const w = spline(keys.map((k) => ({ t: k.t, w: k.followWeight ?? 1 })), t, 'w', interp)[0];
       target = lerp3(target, [actor[0] + lo[0], actor[1] + lo[1], actor[2] + lo[2]], w);
+      if (keys.some((k) => k.nudge)) { // a small turn of the camera on top of the follow: metres at the target, keyed like the rest
+        const d = spline(keys.map((k) => ({ t: k.t, d: k.nudge ?? [0, 0, 0] })), t, 'd', interp);
+        target = [target[0] + d[0], target[1] + d[1], target[2] + d[2]];
+      }
       if (f.offset) {
         pos = [actor[0] + f.offset[0] + pos[0], actor[1] + f.offset[1] + pos[1], actor[2] + f.offset[2] + pos[2]];
       } else if (f.track) {
