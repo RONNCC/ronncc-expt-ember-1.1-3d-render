@@ -119,7 +119,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   slab(amber, -18.49, -18.42, 4.45, 4.98, back, back + 0.02); slab(amber, -18.17, -18.1, 4.45, 4.95, back, back + 0.02);
   // over the lit flat, as the film has it: a shallow concrete hood whose underside catches the signs, a cooler under its left
   // end, and cables sagging from post to post
-  const hood = std(0x2c3b39, { emissive: 0x17221f, emissiveIntensity: 1 });
+  const hood = std(0x3a4a46, { emissive: 0x2a3a35, emissiveIntensity: 1 });
   slab(hood, -18.55, -16.0, 5.2, 5.44, back, 52.96); slab(arris, -18.55, -16.0, 5.2, 5.222, 52.96, 52.975);
   cooler(-18.33, 5.35, 52.96);
   const cable = (a, b, sag, r = 0.009) => { // a hanging line in six straight lengths
