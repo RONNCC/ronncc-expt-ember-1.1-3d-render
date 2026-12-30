@@ -776,6 +776,8 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
         seen = np.zeros(len(share), bool)
         seen[ask] = lights.clear(dg, a, S[first[ask], :3])
         ok = seen[cell]
+        near_ = (S[:, 0] > -20.2) & (S[:, 0] < -19.0) & (-S[:, 1] > 52.9) & (-S[:, 1] < 54.0) & (S[:, 2] > 3.0) & (S[:, 2] < 7.6)
+        print("GLASSDBG", ob.name, len(S), "grocer n", int(near_.sum()), "light %.5f" % S[near_, 3:6].sum(), "seen %.5f" % S[near_ & ok, 3:6].sum(), "all seen %.5f" % S[ok, 3:6].sum(), "pane x %.3f..%.3f y %.3f..%.3f" % ((s[near_, 0].min(), s[near_, 0].max(), s[near_, 1].min(), s[near_, 1].max()) if near_.any() else (0, 0, 0, 0)))
         if ok.any():
             s, c = s[ok], S[ok, 3:6]
             used = s, c * S[ok, 6:]
