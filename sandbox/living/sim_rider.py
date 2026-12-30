@@ -298,8 +298,8 @@ EYE = np.array([0.2600, -0.4537, 0.5660])
 VIEW = np.array([[0.99968, 0.00036, -0.02549], [-0.02549, 0.01402, -0.99958], [0.0, 0.99990, 0.01402]])  # columns: right, up, back
 FOCAL = 792.0
 STROKES = [
-    [(40, 114), (90, 90), (170, 88), (250, 102), (310, 132), (346, 160)],
-    [(34, 132), (90, 102), (170, 102), (248, 122), (304, 152), (338, 172)],
+    [(40, 114), (84, 82), (156, 76), (250, 98), (310, 132), (346, 160)],
+    [(34, 132), (80, 94), (160, 92), (248, 118), (304, 152), (338, 172)],
     [(30, 152), (84, 120), (164, 118), (236, 144), (292, 180), (330, 202)],
     [(28, 176), (78, 142), (150, 138), (224, 168), (280, 214), (316, 262), (324, 306)],
     [(26, 204), (68, 168), (134, 164), (206, 200), (260, 254), (296, 316), (306, 376), (300, 418)],
@@ -520,7 +520,7 @@ def groom():
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
-    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 3000, 40, (0.012, 0.03), 0.35, 4.0, 0.03, 0.10)))
+    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 3000, 40, (0.012, 0.03), 0.55, 4.0, 0.14, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
     even = spread(rng, 760)
@@ -574,7 +574,7 @@ def hair_material():
     ray = node("ShaderNodeLightPath").outputs["Is Shadow Ray"]
     through = node("ShaderNodeMath", {0: ray, 1: THROUGH}, operation="MULTIPLY").outputs[0]
     shade = node("ShaderNodeMixShader", {0: through, 1: both.outputs[0], 2: node("ShaderNodeBsdfTransparent").outputs[0]})
-    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.74, 0.36, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
+    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.78, 0.56, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
     surface(node("ShaderNodeAddShader", {0: shade.outputs[0], 1: lamp.outputs[0]}).outputs[0])
     return mat
 
@@ -796,7 +796,7 @@ def hair(col, parent):
         dark = down < share
         tone = tone * np.where(dark, 1 - front * (1 - deep), 1 + front * 0.18)
         R = R * np.where(dark | (front[:, NP // 2:NP // 2 + 1] < 0.5), 1.0, thin)
-        tone = tone * (1 - 0.25 * smooth(245, 285, ex) * smooth(165, 215, ey))           # the side in the film is greyer than lit
+        tone = tone * (1 - 0.05 * smooth(245, 285, ex) * smooth(165, 215, ey))           # the side in the film is greyer than lit
         tone = tone * (1 - 0.65 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
