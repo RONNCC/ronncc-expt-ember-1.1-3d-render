@@ -800,6 +800,8 @@ def hair(col, parent):
         tone = tone * (1 - 0.65 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
+        near = lambda x, y, w, h: np.exp(-(((ex - x) / w) ** 2 + ((ey - y) / h) ** 2))  # noqa: E731
+        tone = np.clip(tone * (1 + 1.0 * near(185, 125, 50, 28)) * (1 - 0.14 * near(285, 162, 48, 45)), 0, 1)   # the film's light lies mid-crown, not on the front
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
