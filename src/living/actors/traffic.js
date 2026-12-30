@@ -1044,34 +1044,44 @@ export function createView(THREE, district, meta) {
       const n = q.attributes.normal, base = new THREE.Color(hex), col = new Float32Array(n.count * 3);
       for (let i = 0; i < n.count; i++) {
         nv.fromBufferAttribute(n, i).normalize();
-        const d = 0.16 + 1.0 * Math.max(0, nv.dot(key)), r = 0.55 * Math.max(0, nv.dot(rim));
+        const d = 0.14 + 0.72 * Math.max(0, nv.dot(key)), r = 0.5 * Math.max(0, nv.dot(rim));
         col.set([base.r * (d + r) + r * 0.08, base.g * (d * 0.93 + r * 0.6) + r * 0.04, base.b * (d * 0.82 + r * 0.3)], i * 3);
       }
       q.setAttribute('color', new THREE.BufferAttribute(col, 3));
       return q;
     };
-    const torsoGeo = new THREE.CylinderGeometry(0.095, 0.14, 0.22, 14);
+    // people seen waist up behind a tram's glass: sloped shoulders, a small head turned its own way, no bright colours
+    const torsoGeo = new THREE.LatheGeometry([[0.11, -0.03], [0.118, 0.05], [0.138, 0.11], [0.134, 0.134], [0.108, 0.158], [0.064, 0.176], [0.04, 0.198], [0, 0.202]].map(([r, h]) => new THREE.Vector2(r, h)), 18); // one line from hip to neck
     const ballGeo = new THREE.SphereGeometry(1, 16, 12);
     const hairGeo = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
-    const COATS = [0x3f6fb5, 0xb8443a, 0x4f8a5b, 0x8a55a8, 0xd29a35, 0x3d8f96, 0xc9c2b4];
-    const SKINS = [0xf0b98c, 0xd99a6c, 0xffcba4];
-    const HAIRS = [0x2a1a12, 0x6e3218, 0x17141a, 0x8a8580];
+    const brimGeo = new THREE.CylinderGeometry(1, 1, 1, 16);
+    const sheetGeo = new THREE.BoxGeometry(2, 2, 2);
+    const COATS = [0x273a52, 0x50302a, 0x2e4234, 0x3a3042, 0x6a5a40, 0x274044, 0x77746a, 0x22262a];
+    const SKINS = [0xb98a6c, 0x9a6e52, 0xc69a7e];
+    const HAIRS = [0x17100c, 0x2c1c14, 0x100e12, 0x6a6660];
     let paxN = 0;
     // (x, y, z) is the base of the shoulders, facing ry; k is size, lean is head offset,
     // flat squashes front-to-back for the shallow rear alcove
     const passenger = (x, y, z, ry, k, lean, long, tone, flat = 1) => {
       const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.y = ry; p.scale.set(k, k, k * flat); g.add(p);
       const n = paxN++, coat = COATS[(n * 3 + tone) % COATS.length], skin = SKINS[(n + tone) % 3], hairC = HAIRS[(n * 3 + 1) % 4];
-      const add = (geo, hex, shape, px, py, pz) => { const m = new THREE.Mesh(lump(geo, hex, shape), paxMat); m.position.set(px, py, pz); p.add(m); };
-      add(torsoGeo, coat, [1, 1, 0.66], 0, 0.09, 0);
-      add(ballGeo, coat, [0.142, 0.07, 0.085], 0, 0.17, 0); // shoulders
-      for (const sx of [-1, 1]) add(ballGeo, coat, [0.04, 0.12, 0.05, 0, sx * 0.22], sx * 0.135, 0.075, 0.015); // arms
-      add(ballGeo, skin, [0.034, 0.05, 0.034], lean * 0.5, 0.235, 0.008); // neck
-      const hx = lean, hy = 0.325;
-      add(ballGeo, skin, [0.076, 0.088, 0.076], hx, hy, 0.012);
-      add(hairGeo, hairC, [0.088, 0.096, 0.088, -0.62], hx, hy + 0.01, 0.004);
-      if (long) for (const sx of [-1, 1]) add(ballGeo, hairC, [0.034, 0.09, 0.055], hx + sx * 0.07, hy - 0.03, -0.01);
-      for (const sx of [-1, 1]) add(ballGeo, 0x140c08, [0.0095, 0.012, 0.006], hx + sx * 0.028, hy - 0.004, 0.087); // eyes
+      let at = p;
+      const add = (geo, hex, shape, px, py, pz) => { const m = new THREE.Mesh(lump(geo, hex, shape), paxMat); m.position.set(px, py, pz); at.add(m); };
+      add(torsoGeo, coat, [1, 1, 0.58], 0, 0, 0);
+      for (const sx of [-1, 1]) add(ballGeo, coat, [0.034, 0.09, 0.046, 0, sx * 0.16], sx * 0.126, 0.042, 0.022); // arms
+      add(ballGeo, 0xa8a498, [0.036, 0.02, 0.036], 0, 0.2, 0.012); // shirt collar
+      add(ballGeo, skin, [0.027, 0.05, 0.027], lean * 0.5, 0.232, 0.008); // neck
+      const head = new THREE.Group(); head.position.set(lean, 0.308, 0.012); head.rotation.set(0.08 - ((n * 5) % 3) * 0.07, ((n * 7) % 5 - 2) * 0.3, lean * 2); p.add(head); at = head;
+      add(ballGeo, skin, [0.06, 0.077, 0.066], 0, 0, 0);
+      add(ballGeo, skin, [0.009, 0.017, 0.012], 0, -0.008, 0.064); // nose
+      for (const sx of [-1, 1]) add(ballGeo, skin, [0.008, 0.018, 0.01], sx * 0.059, -0.004, -0.004); // ears
+      for (const sx of [-1, 1]) add(ballGeo, 0x4a3026, [0.012, 0.0045, 0.004], sx * 0.022, 0.006, 0.063); // the shade of the eyes
+      add(hairGeo, hairC, [0.068, 0.084, 0.074, -0.6], 0, 0.006, -0.003);
+      add(ballGeo, hairC, [0.06, 0.062, 0.05], 0, 0.008, -0.022); // back of the head
+      if (long) for (const sx of [-1, 1]) add(ballGeo, hairC, [0.026, 0.085, 0.046], sx * 0.056, -0.034, -0.016);
+      if (n % 4 === 1 && !long) { const felt = COATS[(n * 5 + 3) % COATS.length]; add(brimGeo, felt, [0.084, 0.007, 0.088, -0.08], 0, 0.052, 0); add(hairGeo, felt, [0.064, 0.072, 0.068], 0, 0.052, -0.002); } // a hat
+      at = p;
+      if (n % 5 === 2) add(sheetGeo, 0x9a968a, [0.08, 0.052, 0.003, -0.35], 0.012, 0.072, 0.11); // a newspaper held up
     };
     // painted saloon interior (ceiling and lamps, far-side windows, seat backs) for depth
     const saloonTex = (() => {
