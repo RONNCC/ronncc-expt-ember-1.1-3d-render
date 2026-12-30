@@ -100,7 +100,7 @@ export function createLocalPeople(pack, { max: room = 16 } = {}) {
     }
   }
   function make(q) {
-    const w = planned[q.i] ?? dress(q), L = pack.looks[w.look], cut = L.hairs ? floor(q.r1 * 97) % L.hairs : 0, p = createPerson(pack, { look: w.look, hair: cut, face: floor(q.r1 * 31) % (L.faces ?? 1), seed: q.r1, coat: w.coat, legs: w.legs, name: `local_${q.i}` });
+    const w = planned[q.i] ?? dress(q), L = pack.looks[w.look], cut = L.hairs ? floor(q.r1 * 97) % L.hairs : 0, p = createPerson(pack, { look: w.look, hair: cut, face: floor(q.r1 * 31) % (L.faces ?? 1), seed: q.r1, coat: w.coat, legs: w.legs, bag: !q.seated, name: `local_${q.i}` });
     p.wet(q.umbrella >= 0 ? 0.25 : w.look === 'raincoat' ? 0.7 : q.act === 'stroll' || q.act === 'carry' || q.act === 'push_cart' ? 0.5 : 0);
     const mk = q.warm ? q.warm.join() : ''; if (!materials.has(mk)) materials.set(mk, localMaterial(pack, q.warm));
     p.mesh.material = materials.get(mk); p.mesh.castShadow = p.mesh.receiveShadow = true;
