@@ -1050,7 +1050,7 @@ export function createView(THREE, district, meta) {
       return q;
     };
     // people seen waist up behind a tram's glass: sloped shoulders, a small head turned its own way, no bright colours
-    const torsoGeo = new THREE.CylinderGeometry(0.058, 0.138, 0.23, 14);
+    const torsoGeo = new THREE.LatheGeometry([[0.11, -0.03], [0.118, 0.05], [0.138, 0.11], [0.134, 0.134], [0.108, 0.158], [0.064, 0.176], [0.04, 0.198], [0, 0.202]].map(([r, h]) => new THREE.Vector2(r, h)), 18); // one line from hip to neck
     const ballGeo = new THREE.SphereGeometry(1, 16, 12);
     const hairGeo = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
     const brimGeo = new THREE.CylinderGeometry(1, 1, 1, 16);
@@ -1066,9 +1066,8 @@ export function createView(THREE, district, meta) {
       const n = paxN++, coat = COATS[(n * 3 + tone) % COATS.length], skin = SKINS[(n + tone) % 3], hairC = HAIRS[(n * 3 + 1) % 4];
       let at = p;
       const add = (geo, hex, shape, px, py, pz) => { const m = new THREE.Mesh(lump(geo, hex, shape), paxMat); m.position.set(px, py, pz); at.add(m); };
-      add(torsoGeo, coat, [1, 1, 0.64], 0, 0.085, 0);
-      add(ballGeo, coat, [0.142, 0.052, 0.08], 0, 0.128, 0); // shoulders, sloping into the neck
-      for (const sx of [-1, 1]) add(ballGeo, coat, [0.036, 0.12, 0.048, 0, sx * 0.2], sx * 0.132, 0.06, 0.012); // arms
+      add(torsoGeo, coat, [1, 1, 0.58], 0, 0, 0);
+      for (const sx of [-1, 1]) add(ballGeo, coat, [0.034, 0.09, 0.046, 0, sx * 0.16], sx * 0.126, 0.042, 0.022); // arms
       add(ballGeo, 0xa8a498, [0.036, 0.02, 0.036], 0, 0.2, 0.012); // shirt collar
       add(ballGeo, skin, [0.027, 0.05, 0.027], lean * 0.5, 0.232, 0.008); // neck
       const head = new THREE.Group(); head.position.set(lean, 0.308, 0.012); head.rotation.set(0.08 - ((n * 5) % 3) * 0.07, ((n * 7) % 5 - 2) * 0.3, lean * 2); p.add(head); at = head;
