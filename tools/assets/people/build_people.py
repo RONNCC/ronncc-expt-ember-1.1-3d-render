@@ -407,7 +407,7 @@ class Person:
         self.lay(V, T)
         if seen:  # under another garment nothing of the trunk below this height is kept, or its tail comes through
             w_ = B.near.take(V, B.W)
-            V, T = G.compact(*G.clip(V, T, np.where(B.arm("L", w_) + B.arm("R", w_) > 0.4, 1.0, V[:, 1] - seen * H)))
+            V, T = G.compact(*G.clip(V, T, np.maximum(V[:, 1] - seen * H, np.minimum(np.abs(V[:, 0]) - abs(B.rest["uarmL"][0]) - 0.012, (B.arm("L", w_) + B.arm("R", w_) - 0.4) * 0.1))))  # only the sleeves reach lower, with an even edge: a ragged one fanned out under a lifted arm
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
         W = self.skirt_weights(V, W, 0.53 * H, 0.62 if hem < 0.45 else 0.80) if hem < 0.52 else W  # a jacket's short hem lies right on the thighs
