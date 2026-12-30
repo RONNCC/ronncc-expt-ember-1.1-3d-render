@@ -595,6 +595,7 @@ def cloth_material():
     shade = math_("MULTIPLY", ramp(wear, 0.30, 0.72, 0.62, 1.28), ramp(blot, 0.3, 0.7, 0.78, 1.15))
     shade = math_("MULTIPLY", shade, math_("SUBTRACT", 1.0, math_("MULTIPLY", hem, 0.6)))
     shade = math_("MULTIPLY", shade, ramp(edge, 0.0, 0.0022, 1.5, 1.0))        # rubbed pale at the edge
+    shade = math_("MULTIPLY", shade, math_("SUBTRACT", 1.0, node("ShaderNodeAttribute", attribute_name="dark").outputs["Fac"]))
     col = node("ShaderNodeVectorMath", {0: (0.033, 0.094, 0.107)}, operation="SCALE")
     mat.node_tree.links.new(shade, col.inputs["Scale"])
     h = math_("ADD", math_("MULTIPLY", twill, 0.00006), math_("ADD", math_("MULTIPLY", fibre, 0.00022), math_("MULTIPLY", wear, 0.0022)))
@@ -684,9 +685,69 @@ def head(col, parent):
     mesh_object("rider.glasses", cu, wire, col, parent)
 
 
+# The cloth settles smoother than the film's coat: its collar stands up unevenly and higher on the right, a raised fold runs
+# down from the neck to the right shoulder and a soft crease lies across. These are pressed into the settled cloth, drawn where
+# the shot's camera sees them: points are pixels of its frame 592 (1280x640, 400 rows down), measured on the film.
+FOLDS = [  # points, half width in pixels, height towards the camera in metres, darkening
+    ([(214, 92), (240, 122), (272, 150), (334, 175), (424, 177)], 6.0, 0.0065, -0.20),
+    ([(216, 108), (250, 138), (282, 165), (340, 189), (420, 193)], 7.0, -0.0028, 0.14),
+    ([(22, 124), (100, 133), (170, 156), (222, 166)], 9.0, -0.0050, 0.38),
+    ([(40, 106), (130, 112), (196, 134)], 9.0, 0.0030, -0.10),
+]
+COLLAR = [(0, -0.002), (60, 0.002), (115, -0.001), (175, -0.001), (212, -0.006), (240, 0.001), (262, 0.008), (292, 0.018), (318, 0.019), (350, 0.004), (400, 0.0)]
+
+
+def seen(Q):
+    """Where the shot's camera sees points of the rider's space, and how deep."""
+    d = Q[..., 1] + 0.44
+    return np.stack([166.4 + 792 * Q[..., 0] / d, 99.2 - 792 * (Q[..., 2] - 0.475) / d], -1), d
+
+
+FINE = 3  # the cloth's grid cut this much finer before the folds are pressed in: its own is too coarse to hold a crisp one
+
+
+def finer(a, axis):
+    """A grid with FINE - 1 new points between neighbours along one axis, on the smooth curve a subdivision would give."""
+    a = np.moveaxis(np.asarray(a, float), axis, 0)
+    p = np.concatenate([2 * a[:1] - a[1:2], a, 2 * a[-1:] - a[-2:-1]])
+    out = []
+    for i in range(len(a) - 1):
+        p0, p1, p2, p3 = p[i:i + 4]
+        for t in np.arange(FINE) / FINE:
+            out.append(((1 - t) ** 3 * p0 + (3 * t ** 3 - 6 * t * t + 4) * p1 + (-3 * t ** 3 + 3 * t * t + 3 * t + 1) * p2 + t ** 3 * p3) / 6)
+    out.append(a[-1])
+    return np.moveaxis(np.array(out), 0, axis)
+
+
+def press(Q):
+    """The settled coat with its folds, and how dark each point lies. Q is cut FINE."""
+    uv, _ = seen(Q)
+    near = 1 - smooth(0.0, 0.04, Q[..., 1])                       # only the half of the coat that the camera sees
+    Q, dark = Q.copy(), np.zeros(Q.shape[:2])
+    for pts, width, high, shade in FOLDS:
+        far, along_ = np.full(Q.shape[:2], 1e9), np.zeros(Q.shape[:2])
+        done, total = 0.0, sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+        for a, b in zip(pts, pts[1:]):
+            a, b = np.array(a, float), np.array(b, float)
+            t = np.clip((uv - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+            d = np.linalg.norm(uv - a - t[..., None] * (b - a), axis=-1)
+            along_ = np.where(d < far, (done + t * np.linalg.norm(b - a)) / total, along_)
+            far = np.minimum(far, d)
+            done += np.linalg.norm(b - a)
+        k = np.exp(-(far / width) ** 2) * np.minimum(1, 4 * np.minimum(along_, 1 - along_) + 0.25) * near
+        Q[..., 1] -= high * k   # straight at the camera, so the collar and the coat under it move as one and never cross
+        dark += shade * k
+    j = np.arange(Q.shape[1])
+    rim = np.exp(-((j / FINE - (N_COAT + 4)) / 3.0) ** 2)[None]           # the rows round the top of the collar's stand
+    Q[..., 2] += np.interp(uv[..., 0], *zip(*COLLAR)) * rim * near
+    return Q, dark
+
+
 def jacket(col, parent):
     Q, th, secs = solve_jacket()
-    Q = Q @ turn(BODY).T
+    Q = finer(finer(Q @ turn(BODY).T, 0), 1)
+    th = finer(th, 0)
+    Q, dark = press(Q)
     me = grid_mesh("rider.jacket", Q, False)
     nu, nv = Q.shape[:2]
     across = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q[NTH // 2], axis=0), axis=1))])
@@ -699,11 +760,10 @@ def jacket(col, parent):
     tail = np.concatenate([np.cumsum(np.linalg.norm(np.diff(Q[:, ::-1], axis=1), axis=2), axis=1), np.full((nu, 1), 1.0)], 1)[:, ::-1]
     tail = np.concatenate([tail[:, 1:], np.zeros((nu, 1))], 1)
     ends = np.minimum(np.arange(nu), np.arange(nu)[::-1])[:, None] * np.linalg.norm(np.diff(Q, axis=0), axis=2).mean(0)[None]
-    e = np.where(np.arange(nv)[None] >= N_COAT + 7, np.minimum(tail, ends), 1.0)
+    e = np.where(np.arange(nv)[None] >= (N_COAT + 7) * FINE, np.minimum(tail, ends), 1.0)
     me.attributes.new("edge", "FLOAT", "POINT").data.foreach_set("value", e.astype(np.float32).ravel())
+    me.attributes.new("dark", "FLOAT", "POINT").data.foreach_set("value", dark.astype(np.float32).ravel())
     ob = mesh_object("rider.jacket", me, cloth_material(), col, parent)
-    s = ob.modifiers.new("smooth", "SUBSURF")
-    s.levels = s.render_levels = 1
     t = ob.modifiers.new("thick", "SOLIDIFY")
     t.thickness, t.offset = 0.0026, 0
     return secs
@@ -862,7 +922,7 @@ def export(path):
     Q = Q @ turn(BODY).T
     iu = np.unique(np.round(np.linspace(0, NTH - 1, 56)).astype(int))
     iv = np.unique(np.concatenate([np.arange(0, N_COAT, 2), np.arange(N_COAT - 1, Q.shape[1], 2), [Q.shape[1] - 1]]))
-    J = Q[iu][:, iv]
+    J = press(finer(finer(Q, 0), 1))[0][iu * FINE][:, iv * FINE]
     _, (locks, layer) = groom()
     locks = locks[:, [0, 2, 4, 6, 8, 10, 12, 13]] + HEAD
     three = lambda P: np.round(np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1) * 20000).astype("<i2")  # noqa: E731
