@@ -508,6 +508,20 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const bulb = (x, y, z, drop = 0.35, haloSize = 0.9, shade = true) => { B.bar(M.matte, 0x0c0e0f, [x, y, z], [x, y + drop, z], 0.008); if (shade) B.add('cone', M.metal, 0x2f5f4e, x, y + 0.1, z, 0.34, 0.14, 0.34); lamp(x, y, z, 0.055, 0xffd694, 3); halo(x, y, z, haloSize); };
   const lampPost = (x, z, h, y = SW) => { B.coated(COAT.iron, () => { post(M.metal, 0x3f5a50, x, y, y + h, z, 0.05); post(M.metal, 0x3f5a50, x, y, y + 0.5, z, 0.09); B.add('cone', M.metal, 0x2f4a42, x, y + h + 0.06, z, 0.46, 0.14, 0.46); }); lamp(x, y + h - 0.13, z, 0.12, 0xffd694, 2.4, 0, 9); shine(x, y + h - 0.13, z, 5.5, 8.5, 0xffb868, 0); halo(x, y + h - 0.14, z, 1.0, 0xffc27a, 0.35); block(x, z, 0.1, 0.1, h); };
 
+  // On foot: the back of a stall or a paper stand was one blank board. It gets battens, a tin eave, the serving hatch with the lamp seen through its bars,
+  // bills, a pipe and what hangs on nails. z: the face of the back wall, what is added stands out towards -z.
+  function stallBack(w, z, i, board) {
+    for (let x = -w / 2 + 0.12; x <= w / 2 - 0.1; x += (w - 0.24) / Math.round(w / 0.34)) box(M.matte, 0x16241f, x, 1.2, z - 0.012, 0.035, 2.3, 0.02); for (const y of [0.3, 1.02, 2.22]) box(M.matte, C.woodDark, 0, y, z - 0.03, w + 0.02, 0.09, 0.035);
+    box(M.metal, 0x59666a, 0, 2.36, z - 0.2, w + 0.3, 0.035, 0.45, 0, -0.32);
+    const hx = -w / 2 + 0.62 + (i % 2) * 0.2; B.add('box', M.glow, 0xffb060, hx, 1.62, z - 0.034, 0.62, 0.44, 0.012, 0, 0, 0, 0.42); for (let k = -2; k <= 2; k++) box(M.metal, C.iron, hx + k * 0.12, 1.62, z - 0.055, 0.018, 0.46, 0.018); for (const y of [1.38, 1.86]) box(M.matte, C.woodDark, hx, y, z - 0.055, 0.72, 0.05, 0.05); box(M.matte, C.wood, hx, 1.34, z - 0.1, 0.76, 0.035, 0.14);
+    for (let k = 0; k < 2 + (i % 2); k++) B.add('tub', M.matte, [0xd8d4c4, 0x8a4a22, 0x4a6a3a][k], hx - 0.22 + k * 0.2, 1.42, z - 0.1, 0.11, 0.12, 0.11);
+    pane(`poster${i % 2}`, w / 2 - 0.52, 1.42, z - 0.045, 0.46, 0.66, Math.PI, 0.55); pane(board, 0.14, 1.93, z - 0.045, board === 'papers' ? 0.78 : 1.25, 0.24, Math.PI, 0.5);
+    for (let k = 0; k < 3; k++) { const x = 0.0 + k * 0.2; B.bar(M.matte, 0x0c0e0f, [x, 1.66, z - 0.05], [x, 1.46 - k * 0.04, z - 0.07], 0.006); B.add(k === 1 ? 'tub' : 'ball', M.metal, [0x9aa2a4, 0x8a7a48, 0x3a4648][k], x, 1.34 - k * 0.04, z - 0.09, 0.19, k === 1 ? 0.2 : 0.09, 0.1); }
+    B.bar(M.metal, 0x4a5a54, [w / 2 - 0.09, 0.1, z - 0.07], [w / 2 - 0.09, 2.3, z - 0.07], 0.028);
+    crate(-w / 2 + 0.45, 0, z - 0.22, 0.52, 0.34, 0.36, 0.06); if (i !== 1) crate(-w / 2 + 0.48, 0.34, z - 0.22, 0.44, 0.28, 0.32, -0.1); basket(w / 2 - 0.45, 0, z - 0.24, 0.19, 0.3, 0x5f7a3c);
+    bulb(hx + 0.55, 2.0, z - 0.2, 0.3, 0.8);
+  }
+
   // ================= cooked-food stalls: backs to the road, tables on the promenade =================
   const PAINT = [0x2f6b55, 0x35606b, 0x3f6a48];
   function stall(x, i, sign) { // local +z is the serving side (north)
@@ -537,6 +551,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       // behind the stall: buckets, washing basin, charcoal, gas drum
       B.add('tub', M.metal, 0x7a8486, -1.1, 0.16, -1.35, 0.7, 0.3, 0.7); B.add('tub', M.matte, 0x8a3a2a, -0.35, 0.16, -1.3, 0.36, 0.32, 0.36); for (let q = 0; q < 4; q++) B.add('tub', M.matte, 0xd8d4c4, -1.1 + (q % 2) * 0.16, 0.2 + q * 0.03, -1.35, 0.17, 0.06, 0.17); stool(-1.65, -1.55, 0);
       crate(1.0, 0, -1.25, 0.7, 0.4, 0.5, 0.1); basket(0.35, 0, -1.3, 0.22, 0.3, 0x5f7a3c);
+      if (WALKING) stallBack(w, -0.9, i, sign); // the road walks past it
       block(0, -0.1, w / 2 + 0.05, 1.0, 2.4); block(-0.7, -1.4, 0.75, 0.35, 0.5); block(0.75, -1.3, 0.7, 0.3, 0.5);
       person(0.35, -0.12, 0, i === 2 ? 'serve' : 'cook', { look: { coat: [0xd8d4c4, 0x8a97a0, 0x3a4f5a][i], pants: 0x23262a, hat: i === 0 ? 0xd8d4c4 : undefined } });
     });
@@ -584,6 +599,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     person(x - 0.72, z, Math.PI / 2, 'play_board', { y: SW, look: { coat: 0x7c8078, pants: 0x25282c } }); person(x + 0.72, z, -Math.PI / 2, 'play_board', { y: SW, look: { coat: 0x33424a, pants: 0x1c2024 } });
   }
   B.at(-12.2, SW, -27.6, Math.PI, () => { // paper stand, open to the walk (north)
+    if (WALKING) stallBack(2.1, -0.65, 3, 'papers');
     box(M.plank, 0x35606b, 0, 1.15, -0.62, 2.1, 2.3, 0.06); for (const s of [-1, 1]) box(M.plank, 0x35606b, s * 1.05, 1.15, 0, 0.06, 2.3, 1.3); box(M.metal, 0x59666a, 0, 2.36, 0.15, 2.5, 0.06, 1.9, 0, 0.08); box(M.plank, 0x35606b, 0, 0.42, 0.5, 2.1, 0.84, 0.3); box(M.matte, C.wood, 0, 0.86, 0.62, 2.16, 0.05, 0.62);
     pane('papers', 0, 2.12, 0.82, 1.3, 0.4, 0, 0.85); box(M.matte, 0x140f0b, 0, 2.12, 0.79, 1.4, 0.46, 0.04);
     for (let i = 0; i < 9; i++) box(M.matte, [0xc8c2ae, 0xb9a26a, 0x9a4a34, 0x5a7a86][i % 4], -0.9 + (i % 5) * 0.42, 0.9 + ((i / 5) | 0) * 0.02, 0.5 + ((i / 5) | 0) * 0.3, 0.34, 0.05, 0.26, (rnd() - 0.5) * 0.2);
