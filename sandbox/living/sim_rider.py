@@ -774,6 +774,8 @@ def hair(col, parent):
     mat = hair_material()
     total = 0
     for name, P, R, tone in sets:
+        if name != "cut.mass":
+            continue
         n = len(P)
         if name.startswith("cut."):                                         # neighbouring strands wave together
             way = unit(np.gradient(P, axis=1))
