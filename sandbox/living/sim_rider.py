@@ -190,7 +190,7 @@ RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0028, 0.046  # metres: how far a lock swings to the side, and the length of one wave
-RIM = 0.28  # warm light that the lamps outside leave along the lit edge and the crest
+RIM = 0.14  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
@@ -737,6 +737,7 @@ def hair(col, parent):
         tone = tone * np.where(dark, 1 - front * (1 - deep), 1 + front * 0.18)
         R = R * np.where(dark | (front[:, NP // 2:NP // 2 + 1] < 0.5), 1.0, thin)
         tone = tone * (1 - 0.25 * smooth(245, 285, ex) * smooth(165, 215, ey))           # the side in the film is greyer than lit
+        tone = tone * (1 - 0.25 * smooth(150, 230, ex) * (1 - smooth(140, 185, ey)))           # the film's crest is grey, not white
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
