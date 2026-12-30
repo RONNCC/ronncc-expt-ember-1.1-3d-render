@@ -16,7 +16,7 @@ function tramChars(c, x, y, s, fg) {
 }
 const STOPS = [['WEST POINT', '海景'], ['MARKET', '街'], ['WING KEE', '永記鐘錶'], ['THEATRE', '明樓'], ['EAST QUAY', '香海']];
 function routeBoard(c, w, h) { // an invented line: five stops on a green rule, this one ringed
-  c.fillStyle = '#e8dfc2'; c.fillRect(0, 0, w, h); c.fillStyle = '#23523f'; c.fillRect(0, 0, w, h * 0.2); tramChars(c, w * 0.12, h * 0.1, h * 0.13, '#f0e6c4');
+  c.fillStyle = WALKING ? '#b4ab8e' : '#e8dfc2'; c.fillRect(0, 0, w, h); c.fillStyle = '#23523f'; c.fillRect(0, 0, w, h * 0.2); tramChars(c, w * 0.12, h * 0.1, h * 0.13, '#f0e6c4');
   c.fillStyle = '#f0e6c4'; c.font = `700 ${h * 0.09}px Georgia,serif`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('TRAM  ROUTE 7', w * 0.36, h * 0.105);
   c.strokeStyle = '#23523f'; c.lineWidth = h * 0.03; c.beginPath(); c.moveTo(w * 0.09, h * 0.42); c.lineTo(w * 0.91, h * 0.42); c.stroke();
   STOPS.forEach(([en, zh], i) => {
@@ -49,7 +49,7 @@ export function buildStop(K) {
       const x = -hw + (b + 0.5) * W / 3, bw = W / 3 - 0.16;
       K.box(0x3a5a4c, x, 0.42, D, bw, 0.6, 0.05); for (let k = 1; k < 6; k++) K.box(0x274238, x - bw / 2 + k * bw / 6, 0.42, D - 0.03, 0.015, 0.58, 0.01, { fine: 0 });
       K.box(GREEN, x, 0.76, D, bw, 0.06, 0.08); K.box(GREEN, x, 2.16, D, bw, 0.06, 0.08); K.box(0x9fc0bc, x, 1.46, D, bw, 1.34, 0.012, { m: 'glass', fine: 0 }); K.collide(x, 1.0, D, bw / 2, 1.0, 0.06);
-      if (b === 1) { const uv = K.cell('route', 768, 384, routeBoard); K.box(0x1c2422, x, 1.5, D - 0.01, 2.02, 1.06, 0.05); K.picture(uv, x, 1.5, D - 0.045, 1.94, 0.98, { ry: Math.PI, glow: 0.42 }); K.picture(uv, x, 1.5, D + 0.025, 1.94, 0.98, { glow: 0.2 }); }
+      if (b === 1) { const uv = K.cell('route', 768, 384, routeBoard); K.box(0x1c2422, x, 1.5, D - 0.01, 2.02, 1.06, 0.05); K.picture(uv, x, 1.5, D - 0.045, 1.94, 0.98, { ry: Math.PI, glow: WALKING ? 0.14 : 0.42 }); K.picture(uv, x, 1.5, D + 0.025, 1.94, 0.98, { glow: WALKING ? 0.08 : 0.2 }); }
       else for (const e of [0, 1]) { const k = b === 0 ? e : 2 - e, uv = K.cell(`poster${k}`, 192, 288, poster(k)); K.picture(uv, x - 0.55 + e * 1.1, 1.48, D - 0.02, 0.78, 1.16, { ry: Math.PI, glow: 0.22 }); K.picture(uv, x - 0.55 + e * 1.1, 1.48, D + 0.02, 0.78, 1.16, { glow: 0.1 }); }
     }
     for (const [x, w] of [[-2.55, 2.2], [2.55, 2.2]]) { for (let k = 0; k < 3; k++) K.box(WOOD, x, 0.45, D - 0.24 - k * 0.13, w, 0.035, 0.11); for (let k = 0; k < 2; k++) K.box(WOOD, x, 0.68 + k * 0.15, D - 0.1, w, 0.1, 0.03); for (const e of [-0.9, 0.9]) { K.rod(IRON, [x + e, 0, D - 0.5], [x + e, 0.44, D - 0.5], 0.02); K.rod(IRON, [x + e, 0, D - 0.12], [x + e, 0.85, D - 0.1], 0.02); } K.collide(x, 0.25, D - 0.34, w / 2, 0.25, 0.2); }
