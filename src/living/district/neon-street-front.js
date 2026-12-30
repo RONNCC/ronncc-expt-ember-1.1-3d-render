@@ -262,23 +262,19 @@ export function buildFront(THREE, { group, halo, rnd }) {
   // knots of people: middle, how many, how many of them under an umbrella
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
     if (!WALKING && i === 2) continue; // the film's street from the upper deck is thinly peopled, with wet paving between them
+    const small = WALKING ? 1 : 0.6; // film: umbrellas half hidden the whole street from the upper deck
     const x = cx + (i - (n - 1) / 2) * (WALKING ? 0.34 : 0.5) + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = 1.02 + rnd() * 0.2, wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = cx < -20 && !i ? vest : some(coats), step = 0.05 + rnd() * 0.09;
     for (const e of [-1, 1]) put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
     put(figure, c, x, 0.15, z, [wide, h, wide * 0.72], turn, (rnd() - 0.5) * 0.14);
     for (const e of [-1, 1]) rod(c, [x + e * 0.17 * wide, 0.15 + 1.05 * h, z], [x + e * (0.2 + rnd() * 0.06), 0.15 + (0.62 + rnd() * 0.14) * h, z + 0.04 + rnd() * 0.16], 0.035); // arms
     if (rnd() < 0.5) slab(some(coats), x + 0.16, x + 0.36, 0.15 + 0.34, 0.15 + 0.62, z - 0.05, z + 0.06); // a bag
-    if (i < wet && (WALKING || i === 0)) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [1, 0.5, 1], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
+    if (i < wet && (WALKING || i === 0)) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [small, 0.5 * small, small], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
-  }
-
-  if (!WALKING) { // wet paving under them: broken pools that hold the blue of the sky and the warmth of the doors
-    const sky = glow(0x1d4a55, 0.55, 0x081014), door = glow(0x8a5220, 0.6, 0x100a06);
-    for (let i = 0; i < 90; i++) { const x = -23 + rnd() * 15, z = 52.9 + rnd() * 2.6, w = 0.25 + rnd() * 0.7, warm = rnd() < 0.2; slab(warm ? door : sky, x, x + (warm ? w * 0.4 : w), 0.155, 0.16, z, z + 0.03 + rnd() * 0.09); }
   }
 
   // umbrellas held up in front of the lit entrance: few, whole, each clear of the next
   const night = std(0x05080c, { roughness: 1, side: THREE.DoubleSide, emissive: 0x060b11, emissiveIntensity: 1 });
-  for (const [x, y, z, w, t] of [[-19.35, 1.5, 54.0, 1.15, 0.08], [-17.95, 1.62, 54.0, 1.1, -0.1], [-16.5, 1.68, 54.0, 1.15, 0.1], [-15.2, 1.52, 54.1, 1.0, -0.06]]) { put(dome, night, x, y, z, [w, 0.66, w], x, t); rod(black, [x, y - 0.6, z], [x, y + 0.34, z], 0.009); }
+  for (const [x, y, z, w, t] of [[-19.35, 1.5, 54.0, 1.15, 0.08], [-17.95, 1.62, 54.0, 1.1, -0.1], [-16.5, 1.68, 54.0, 1.15, 0.1], [-15.2, 1.52, 54.1, 1.0, -0.06]]) { const q = WALKING ? 1 : 0.62; put(dome, night, x, y, z, [w * q, 0.66 * q, w * q], x, t); rod(black, [x, y - 0.6, z], [x, y + 0.34, z], 0.009); }
 
   // ---------- street lamp and wires ----------
   const LX = -17.5, LZ = 54, bronze = std(0x3a2414, { roughness: 0.45, metalness: 0.3, emissive: 0x4a2410, emissiveIntensity: 1 });
