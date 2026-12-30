@@ -65,7 +65,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
 
   const wallA = std(0x141d20, { emissive: 0x03080b, emissiveIntensity: 1 }), wallB = std(0x10181b, { emissive: 0x03070a, emissiveIntensity: 1 }), trim = std(0x192327), soot = std(0x080d10), iron = std(0x0b1012, { roughness: 0.55, metalness: 0.3 }), rust = std(0x2e1d14, { roughness: 0.7 }), cloths = [0x46555a, 0x5a3b30, 0x33454e, 0x5d5a50].map((c) => std(c));
   const lived = (name, hex, k, how) => { const m = textMat(THREE, `neonStreet.room.${name}`, 128, 128, parseInt(hex.slice(1), 16), true, room(hex, how)); m.color.setHex(0x0a0a0a); m.emissiveIntensity = k; m.userData.room = true; return m; };
-  const teal = glow(0x4a8f8a, 0.42), tealShade = glow(0x376f70, 0.4), tealDim = glow(0x2a6462, 0.36), orange = lived('orange', '#d8702a', 1.6, { curtain: 0.3, lamp: 0.6 }), amber = lived('amber', '#ea8634', 1.5, { curtain: 0.5, lamp: 0.55, low: 0.2 }), pale = lived('pale', '#bccac0', 1.05, { curtain: 0.35 }), dark = std(0x070c0e, { roughness: 0.25 });
+  const teal = glow(0x4a8f8a, 0.42), tealShade = glow(0x376f70, 0.4), tealDim = glow(0x2a6462, 0.36), orange = lived('orange', '#d8702a', 1.6, { curtain: 0.3, lamp: 0.6 }), amber = lived('amber', '#ea8634', 0.8, { curtain: 0.5, lamp: 0.55, low: 0.2 }), pale = lived('pale', '#bccac0', 1.05, { curtain: 0.35 }), dark = std(0x070c0e, { roughness: 0.25 });
   const haze = glow(0x566c80, 0.62), hazeHi = glow(0x8a9fb2, 0.85), hazeLo = glow(0x34485a, 0.5), tubes = glow(0xffa040, 2.2), bulb = glow(0xffb050, 3);
   const F = 52.9, B = 52.12; // face of the upper floors over the pavement, and of the wall behind
 
@@ -117,9 +117,20 @@ export function buildFront(THREE, { group, halo, rnd }) {
   // the lit flat: a wide amber room with sliding doors, its pale kitchen and stair landing beside it, lamplight in the chinks of a screen
   win(-18.02, -17.34, 4.42, 5.48, amber, { cols: 1, rows: [], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.48, pale, { cols: 2, rows: [], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.4, pale, { cols: 2, rows: [], z: back, sill: false });
   slab(amber, -18.49, -18.42, 4.45, 4.98, back, back + 0.02); slab(amber, -18.17, -18.1, 4.45, 4.95, back, back + 0.02);
+  // over the lit flat, as the film has it: a shallow concrete hood whose underside catches the signs, a cooler under its left
+  // end, and cables sagging from post to post
+  const hood = std(0x3a4a46, { emissive: 0x2a3a35, emissiveIntensity: 1 });
+  slab(hood, -18.55, -16.0, 5.2, 5.44, back, 52.96); slab(arris, -18.55, -16.0, 5.2, 5.222, 52.96, 52.975);
+  cooler(-18.33, 5.35, 52.96);
+  const cable = (a, b, sag, r = 0.009) => { // a hanging line in six straight lengths
+    const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
+    for (let i = 0; i < 6; i++) rod(black, at(i / 6), at((i + 1) / 6), r);
+  };
+  cable([-18.6, 5.5, 53.57], [-17.31, 5.42, 53.57], 0.2); cable([-17.31, 5.42, 53.57], [-16.0, 5.56, 53.57], 0.16); cable([-18.6, 5.3, 53.58], [-16.0, 5.14, 53.58], 0.12, 0.006);
+  cable([-18.6, 6.1, 53.59], [-16.0, 4.7, 53.59], 0.22, 0.007); cable([-18.6, 4.12, 53.6], [-16.0, 4.2, 53.6], 0.2);
   // the flat below: dark but for a green lamp behind the let-down blind
   slab(teal, -18.51, -18.4, 3.0, 4.08, back, back + 0.02); win(-17.76, -17.3, 3.02, 3.72, tealDim, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.1, -16.5, 3.12, 3.9, dark, { cols: 2, z: back, sill: false }); win(-18.3, -17.55, 5.82, 6.8, pale, { cols: 3, z: back, sill: false }); win(-17.3, -16.5, 5.82, 6.8, dark, { cols: 3, z: back, sill: false });
-  const cloth = std(0x5e3d30, { emissive: 0x2a150e, emissiveIntensity: 0.8 }); slab(cloth, -18.52, -17.78, 3.68, 3.99, 53.58, 53.6); slab(cloth, -18.52, -17.78, 3.97, 4.0, 53.45, 53.6); for (let x = -18.5; x < -17.8; x += 0.09) slab(cloth, x, x + 0.045, 3.66, 3.98, 53.6, 53.612); // a canvas blind let down over the railing
+  const cloth = std(0x6a3e30, { emissive: 0x3a1a10, emissiveIntensity: 0.9 }); slab(cloth, -18.52, -17.78, 3.68, 3.99, 53.58, 53.6); slab(cloth, -18.52, -17.78, 3.97, 4.0, 53.45, 53.6); for (let x = -18.5; x < -17.8; x += 0.09) slab(cloth, x, x + 0.045, 3.66, 3.98, 53.6, 53.612); // a canvas blind let down over the railing
   rail(-20.0, -19.25, 3.06, 53.2, 0.45, 0.1, 0.013); slab(soot, -20.0, -19.25, 2.98, 3.06, F, 53.24); // window box of iron at the next house
   for (const [y, xs] of [[5.62, [-18.3, -18.12, -17.9, -16.7, -16.5]], [7.1, [-18, -17.6, -17.4]]]) { slab(iron, -18.5, -16.2, y - 0.006, y + 0.006, 53.3, 53.31); xs.forEach((x, i) => slab(cloths[(i * 3 + Math.round(y)) % 4], x, x + 0.13, y - 0.24 - 0.05 * (i % 2), y, 53.3, 53.312)); } // washing
   for (const [x, y] of [[-18.2, 5.74], [-17.8, 5.74], [-16.4, 4.4], [-17.0, 3.0]]) { slab(rust, x, x + 0.14, y, y + 0.12, 53.3, 53.42); for (let i = 0; i < 9; i++) rod(cloths[0], [x + 0.07, y + 0.1, 53.36], [x + 0.07 + (rnd() - 0.5) * 0.3, y + 0.2 + rnd() * 0.25, 53.36 + (rnd() - 0.5) * 0.2], 0.012); } // potted plants
