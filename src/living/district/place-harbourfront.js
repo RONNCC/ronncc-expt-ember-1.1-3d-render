@@ -349,7 +349,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     c.strokeStyle = '#1a1612'; c.fillStyle = '#1a1612';
     for (let i = 0; i < 60; i++) { const a = i * Math.PI / 30, r0 = i % 5 ? 0.42 : 0.36; c.lineWidth = i % 5 ? 2 : 8; c.beginPath(); c.moveTo(w / 2 + Math.sin(a) * w * r0, w / 2 - Math.cos(a) * w * r0); c.lineTo(w / 2 + Math.sin(a) * w * 0.44, w / 2 - Math.cos(a) * w * 0.44); c.stroke(); }
     const hand = (a, l, lw) => { c.lineWidth = lw; c.beginPath(); c.moveTo(w / 2 - Math.sin(a) * 14, w / 2 + Math.cos(a) * 14); c.lineTo(w / 2 + Math.sin(a) * l * w, w / 2 - Math.cos(a) * l * w); c.stroke(); };
-    hand((9 + 40 / 60) * Math.PI / 6, 0.23, 13); hand(40 * Math.PI / 30, 0.36, 8); // twenty to ten
+    hand((9 + 40 / 60) * Math.PI / 6, 0.23, WALKING ? 20 : 13); hand(40 * Math.PI / 30, 0.36, WALKING ? 13 : 8); // twenty to ten
   });
   region('fares', 300, 380, (c, w, h) => {
     c.fillStyle = '#1c2a26'; c.fillRect(0, 0, w, h); c.fillStyle = CREAM; c.textAlign = 'center'; c.font = '700 44px "WingKeeSign","PingFang HK","Noto Sans CJK HK",sans-serif'; c.fillText('船期 TIMES', w / 2, 56);
@@ -655,8 +655,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     box(M.matte, 0x59605a, -26, 8.3, -40, 22.8, 0.08, 10); for (let i = 0; i < 12; i++) for (const s of [-1, 1]) box(M.wall, 0xcfc8ac, -37 + i * 2, 8.05, -40 + s * 5, 0.16, 0.6, 0.16);
     box(M.wall, wallC, -26, 10.8, -38, 4, 6.0, 4); box(M.wall, 0xcfc8ac, -26, 13.85, -38, 4.6, 0.26, 4.6); box(M.wall, 0xcfc8ac, -26, 10.2, -38, 4.3, 0.2, 4.3); for (const s of [-1, 1]) for (const k of [-1, 1]) box(M.wall, 0xcfc8ac, -26 + s * 1.9, 10.8, -38 + k * 1.9, 0.36, 6, 0.36);
     B.add('roof4', M.metal, 0x3c5a50, -26, 14.85, -38, 4.4, 1.7, 4.4); post(M.metal, C.iron, -26, 15.6, 18.4, -38, 0.04);
-    for (const [x, z, ry] of [[-26, -35.94, 0], [-23.94, -38, Math.PI / 2], [-28.06, -38, -Math.PI / 2], [-26, -40.06, Math.PI]]) { pane('clock', x, 12.1, z, 2.3, 2.3, ry, 1.15); }
-    halo(-26, 12.1, -35.6, 3.2, 0xffe2a8, 0.18); halo(-23.6, 12.1, -38, 3.2, 0xffe2a8, 0.18);
+    for (const [x, z, ry] of [[-26, -35.94, 0], [-23.94, -38, Math.PI / 2], [-28.06, -38, -Math.PI / 2], [-26, -40.06, Math.PI]]) { pane('clock', x, 12.1, z, 2.3, 2.3, ry, WALKING ? 0.3 : 1.15); } // on foot the hands and marks must read
+    halo(-26, 12.1, -35.6, 3.2, 0xffe2a8, WALKING ? 0.0 : 0.18); halo(-23.6, 12.1, -38, 3.2, 0xffe2a8, WALKING ? 0.0 : 0.18);
     // turnstiles either side of the open middle gate
     if (WALKING) dressPierHall({ B, M, box, pane, post, trim, C, SW }); else for (const [a, n] of [[-29.45, 3], [-24.45, 3]]) for (let i = 0; i < n; i++) { const x = a + i * 0.95; box(M.metal, trim, x, SW + 0.5, -37.2, 0.26, 1.0, 1.1); box(M.metal, 0x9aa2a4, x, SW + 1.02, -37.2, 0.3, 0.05, 1.16); if (i < n - 1) for (let k = 0; k < 3; k++) { const q = k * 2.09 + 0.5; B.bar(M.metal, 0x9aa2a4, [x + 0.15, SW + 0.86, -37.2], [x + 0.72, SW + 0.86 + Math.cos(q) * 0.25, -37.2 + Math.sin(q) * 0.34], 0.018); } }
     block(-28.58, -37.2, 1.32, 0.58, 1.1); block(-23.32, -37.2, 1.28, 0.58, 1.1);
