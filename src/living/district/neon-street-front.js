@@ -175,7 +175,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   const fwd = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), -Math.cos(YAW) * Math.cos(PITCH)), right = new THREE.Vector3(Math.cos(YAW), 0, Math.sin(YAW)), up = new THREE.Vector3().crossVectors(right, fwd);
   const onPlane = ([u, v], z) => { const d = fwd.clone().addScaledVector(right, (u - 640) / FOCAL).addScaledVector(up, (320 - v) / FOCAL); return new THREE.Vector3(...EYE).addScaledVector(d, (z - EYE[2]) / d.z); };
   const sheet = (mat, [a, b, c, d]) => { // a surface between four points in space, TL TR BL BR
-    const g = new THREE.PlaneGeometry(1, 1, 1, 12), q = g.attributes.position, uv = g.attributes.uv;
+    const g = new THREE.PlaneGeometry(1, 1, 1, 3), q = g.attributes.position, uv = g.attributes.uv; // few rows: the glass takes its light from the brightest samples of 0.05 m2, and a finely cut face gives only small ones
     for (let i = 0; i < q.count; i++) { const t = 1 - uv.getY(i), l = a.clone().lerp(c, t), r = b.clone().lerp(d, t); l.lerp(r, uv.getX(i)); q.setXYZ(i, l.x, l.y, l.z); }
     g.computeVertexNormals(); return new THREE.Mesh(g, mat);
   };
@@ -210,8 +210,8 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('廣發辦館', -21.5, -18.98, 2.25, 2.83, 52.6, '#b88434', '#0b0f0d', { k: 0.55 }); sign('KWONG FAT', -18.93, -18.06, 2.34, 2.72, 52.6, '#ffc860', '#0b0f0d', { k: 1.3, latin: true, pad: 0.02 });
   sign('明興金行', -25.4, -23.3, 2.25, 2.8, 52.6, '#ff9a4a', '#2a0b06', { k: 0.9 }); sign('KING SHING', -23.2, -21.75, 2.32, 2.72, 52.6, '#ffc070', '#3a0f08', { k: 1.2, latin: true, pad: 0.05 });
   // white blade of the grocer, hung from the first loggia post
-  sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.14, wall: F, pad: 0.07, side: [0x5f9a88, 0.55], yaw: 15 });
-  sign('KWONG FAT', -19.7, -19.22, 3.23, 3.6, 53.6, '#a8f4d8', '#0c3f34', { k: 0.8, latin: true, pad: 0.06, side: [0x1f6a54, 0.5], yaw: 15 });
+  sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.14, wall: F, pad: 0.07, side: [0x5f9a88, 0.55], yaw: 15, film: { quad: [[604, -70], [652, -92], [604, 282], [653, 274]], side: [0x4a8a74, 0.8], rim: [0x8fe8cc, 1.1], deep: [13, 5] } });
+  sign('KWONG FAT', -19.7, -19.22, 3.23, 3.6, 53.6, '#a8f4d8', '#0c3f34', { k: 0.8, latin: true, pad: 0.06, side: [0x1f6a54, 0.5], yaw: 15, film: { quad: [[604, 283], [653, 275], [603, 331], [654, 327]], side: [0x4a8a74, 0.8], rim: [0x8fe8cc, 1.3], deep: [13, 3] } });
   // picture house: cream light box with bulbs along its lower edge, tubes down both sides of the door
   sign('星輝戲院', -18.0, -16.0, 2.3, 2.78, 52.97, '#5e3822', '#ffe4b8', { k: 2.5, thin: 5, halo: 0xffa850, ho: 0.14, pad: 0.1 }); sign('CINEMA', -16.0, -14.85, 2.3, 2.78, 52.97, '#5a321a', '#ffe4b8', { k: 2.5, latin: true, tall: 0.46, pad: 0.15 });
   slab(iron, -18.0, -14.85, 2.2, 2.3, 52.15, 52.96); const lampGlass = new THREE.SphereGeometry(0.03, 8, 6); for (let x = -17.92; x < -14.9; x += 0.15) { const m = new THREE.Mesh(lampGlass, bulb); m.position.set(x, 2.215, 52.99); parts.add(m); }
