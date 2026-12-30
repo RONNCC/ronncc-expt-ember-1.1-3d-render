@@ -319,6 +319,7 @@ FACE_STROKES = [  # beside the face: short wisps, the window's light goes right 
 
 
 GAP_STROKES = [  # pairs a few pixels apart: the dark between two strands
+    ([(214, 146), (264, 150), (298, 168), (314, 196), (318, 232)], [(212, 152), (262, 158), (294, 176), (308, 202), (312, 238)]),   # under the forelock
     ([(226, 116), (284, 168), (304, 234), (314, 300), (306, 376)], [(230, 114), (288, 166), (308, 232), (318, 298), (310, 372)]),
     ([(188, 138), (248, 190), (270, 266), (282, 344), (274, 424)], [(192, 136), (252, 188), (274, 264), (286, 342), (278, 420)]),
     ([(264, 130), (312, 180), (324, 236), (334, 290), (330, 340)], [(268, 128), (316, 178), (328, 234), (338, 288), (334, 336)]),
@@ -520,7 +521,7 @@ def groom():
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
-    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 8000, 40, (0.012, 0.024), 0.35, 4.0, 0.03, 0.10)))
+    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 8000, 40, (0.014, 0.044), 0.35, 4.0, 0.03, 0.0)))   # the forelock stands out from the head
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
     even = spread(rng, 760)
@@ -743,6 +744,9 @@ def hair(col, parent):
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
         glow = RIM * np.where(caught, np.maximum(edge, 0.6 * crest), 0.0)
+        if name == "cut.fore":                                                # the lamps catch the forelock along its whole run
+            tone = np.clip(tone * 1.35, 0, 1)
+            glow = np.maximum(glow, 0.28 * np.where(caught, smooth(200, 260, ex), 0.0))
         hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
         hc.points.foreach_set("position", (P + HEAD).astype(np.float32).ravel())
