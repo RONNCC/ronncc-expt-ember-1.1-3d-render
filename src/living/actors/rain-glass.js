@@ -144,8 +144,10 @@ void main() {
   float veil = (1.0 - 0.58 * smoothstep(0.05, 0.8, vP.y / uH + 0.5)) * (0.85 + 0.15 * sin(2.3 * vP.x + 4.0 * vP.y) * sin(5.1 * vP.x - 7.0 * vP.y)) * uWet${WALKING ? ' * 0.18' : ''}; // veilAt; on foot one looks in from the street, close by: hardly any
   float low = 0.42 + 0.78 * smoothstep(0.18, 0.55, vP.y / uH + 0.5); // less of it low down, as on the Blender side
   if (veil > 0.0) col = col * (1.0 - ${DIM} * veil) + veil * low * (0.35 * vec3(${VEIL.map((v) => v.toFixed(3))}) * (uSky + 3.0 * dec(textureLod(tScene, mix(uv, vec2(0.5), 0.3), 7.0).rgb)) + ${HALO.toFixed(3)} * 4.0 * deep(dec(textureLod(tScene, uv, 5.5).rgb)));
-  ${WALKING ? '' : `vec3 pure = dec(textureLod(tScene, uv, 5.0).rgb); float hi = max(pure.r, max(pure.g, pure.b)), mid = pure.r + pure.g + pure.b - hi - min(pure.r, min(pure.g, pure.b));
-  col += veil * ${NEON.toFixed(1)} * pure * pow(1.0 - mid / max(hi, 0.001), 4.0);`} // signs of one pure colour: a wide soft mist
+  ${WALKING ? '' : `float bloom = smoothstep(0.74, 0.82, -vP.x); // the pane past the post: the film's signs bloom warm on it
+  if (veil > 0.0) col += veil * low * ${(HALO * 3.2).toFixed(4)} * bloom * deep(dec(textureLod(tScene, uv, 5.5).rgb));
+  vec3 pure = dec(textureLod(tScene, uv, 5.0).rgb); float hi = max(pure.r, max(pure.g, pure.b)), mid = pure.r + pure.g + pure.b - hi - min(pure.r, min(pure.g, pure.b));
+  col += veil * ${NEON.toFixed(1)} * (1.0 + 1.2 * bloom) * pure * pow(1.0 - mid / max(hi, 0.001), 4.0);`} // signs of one pure colour: a wide soft mist
   float fan = 0.7 * max(0.0, film - 0.03) + 0.45 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
     vec2 d = normalize(vec2(1.0 - 0.075 * cos(c1) + 0.018 * cos(c2), k + 0.0255 * cos(c1) + 0.0258 * cos(c2))); // fanAt
