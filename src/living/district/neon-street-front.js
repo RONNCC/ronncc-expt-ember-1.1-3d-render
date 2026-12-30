@@ -175,7 +175,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   const fwd = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), -Math.cos(YAW) * Math.cos(PITCH)), right = new THREE.Vector3(Math.cos(YAW), 0, Math.sin(YAW)), up = new THREE.Vector3().crossVectors(right, fwd);
   const onPlane = ([u, v], z) => { const d = fwd.clone().addScaledVector(right, (u - 640) / FOCAL).addScaledVector(up, (320 - v) / FOCAL); return new THREE.Vector3(...EYE).addScaledVector(d, (z - EYE[2]) / d.z); };
   const sheet = (mat, [a, b, c, d]) => { // a surface between four points in space, TL TR BL BR
-    const g = new THREE.PlaneGeometry(1, 1, 1, 12), q = g.attributes.position, uv = g.attributes.uv;
+    const g = new THREE.PlaneGeometry(1, 1, 1, 3), q = g.attributes.position, uv = g.attributes.uv; // few rows: the glass takes its light from the brightest samples of 0.05 m2, and a finely cut face gives only small ones
     for (let i = 0; i < q.count; i++) { const t = 1 - uv.getY(i), l = a.clone().lerp(c, t), r = b.clone().lerp(d, t); l.lerp(r, uv.getX(i)); q.setXYZ(i, l.x, l.y, l.z); }
     g.computeVertexNormals(); return new THREE.Mesh(g, mat);
   };
@@ -210,8 +210,8 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('廣發辦館', -21.5, -18.98, 2.25, 2.83, 52.6, '#b88434', '#0b0f0d', { k: 0.55 }); sign('KWONG FAT', -18.93, -18.06, 2.34, 2.72, 52.6, '#ffc860', '#0b0f0d', { k: 1.3, latin: true, pad: 0.02 });
   sign('明興金行', -25.4, -23.3, 2.25, 2.8, 52.6, '#ff9a4a', '#2a0b06', { k: 0.9 }); sign('KING SHING', -23.2, -21.75, 2.32, 2.72, 52.6, '#ffc070', '#3a0f08', { k: 1.2, latin: true, pad: 0.05 });
   // white blade of the grocer, hung from the first loggia post
-  sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.14, wall: F, pad: 0.07, side: [0x5f9a88, 0.55], yaw: 15 });
-  sign('KWONG FAT', -19.7, -19.22, 3.23, 3.6, 53.6, '#a8f4d8', '#0c3f34', { k: 0.8, latin: true, pad: 0.06, side: [0x1f6a54, 0.5], yaw: 15 });
+  sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.14, wall: F, pad: 0.07, side: [0x5f9a88, 0.55], yaw: 15, film: { quad: [[604, -70], [652, -92], [604, 282], [653, 274]], side: [0x4a8a74, 0.8], rim: [0x8fe8cc, 1.1], deep: [13, 5] } });
+  sign('KWONG FAT', -19.7, -19.22, 3.23, 3.6, 53.6, '#a8f4d8', '#0c3f34', { k: 0.8, latin: true, pad: 0.06, side: [0x1f6a54, 0.5], yaw: 15, film: { quad: [[604, 283], [653, 275], [603, 331], [654, 327]], side: [0x4a8a74, 0.8], rim: [0x8fe8cc, 1.3], deep: [13, 3] } });
   // picture house: cream light box with bulbs along its lower edge, tubes down both sides of the door
   sign('星輝戲院', -18.0, -16.0, 2.3, 2.78, 52.97, '#5e3822', '#ffe4b8', { k: 2.5, thin: 5, halo: 0xffa850, ho: 0.14, pad: 0.1 }); sign('CINEMA', -16.0, -14.85, 2.3, 2.78, 52.97, '#5a321a', '#ffe4b8', { k: 2.5, latin: true, tall: 0.46, pad: 0.15 });
   slab(iron, -18.0, -14.85, 2.2, 2.3, 52.15, 52.96); const lampGlass = new THREE.SphereGeometry(0.03, 8, 6); for (let x = -17.92; x < -14.9; x += 0.15) { const m = new THREE.Mesh(lampGlass, bulb); m.position.set(x, 2.215, 52.99); parts.add(m); }
@@ -220,7 +220,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('明星', -16.97, -16.33, 1.9, 2.14, 52.74, '#ffd8a8', '#c01408', { k: 2.2 }); sign('票房', -16.31, -16.01, 1.41, 1.57, 53.2, '#fff4dc', '#14181a', { k: 1.6 });
   // red neon blade: bent tube round every stroke. For the film its board is dark: the red of the picture is the mist on the tram's wet glass (NEON in rain_glass.py)
   if (WALKING) sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff5a22', '#b81406', { vertical: true, tube: true, rail: true, k: 1.6, halo: 0xff2010, ho: 0.4, wall: B, pad: 0.13, side: [0x9a1808, 0.9], yaw: 0, edge: 0xff5a22, deep: 0.34 });
-  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff7a2c', '#2e0201', { vertical: true, tube: true, rail: true, line: 5, k: 1.12, wall: B, pad: 0.13, side: [0x8a1406, 0.9], yaw: 0, edge: 0xff4a18, deep: 0.34, film: { quad: [[1022, -10], [1116, -36], [1031, 347], [1125, 342]], side: [0x7a1206, 0.7], rim: [0xff6030, 1.8], deep: [12, 4] } });
+  else sign('星輝戲院', -15.13, -13.72, 3.02, 6.72, 53.6, '#ff2420', '#480204', { vertical: true, tube: true, rail: true, line: 7, k: 1.05, wall: B, pad: 0.13, side: [0x8a1406, 0.9], yaw: 0, edge: 0xff4a18, deep: 0.34, film: { quad: [[1022, -10], [1116, -36], [1031, 347], [1125, 342]], side: [0x7a1206, 0.7], rim: [0xff6030, 1.8], deep: [12, 4] } });
   sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06, side: [0x8a1406, 0.8], yaw: 0, deep: 0.34, film: { quad: [[1031, 348], [1125, 343], [1031, 374], [1125, 368]], side: [0x7a1206, 0.7], rim: [0xff6030, 1.2], deep: [12, 3] } });
   // hardware shop
   sign('日昌五金', -13.03, -12.39, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09, side: [0x6f8f88, 1.0], yaw: 6, deep: 0.6, film: { quad: [[1134, 122], [1165, 117], [1141, 317], [1171, 312]], side: [0x86aaa2, 1.1], rim: [0xd8f4e8, 0.9], deep: [13, 4] } }); sign('WO KEE', -13.03, -12.39, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#1a7048', { k: 0.8, latin: true, pad: 0.08, side: [0x22704c, 0.7], yaw: 6, deep: 0.6, film: { quad: [[1141, 318], [1171, 313], [1142, 346], [1173, 342]], side: [0x86aaa2, 1.1], rim: [0x8fd8b0, 1.0], deep: [13, 3] } });
@@ -261,18 +261,20 @@ export function buildFront(THREE, { group, halo, rnd }) {
   const some = (list) => list[Math.floor(rnd() * list.length)], vest = glow(0x1f6a3c, 0.09, 0x08140c), spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
   // knots of people: middle, how many, how many of them under an umbrella
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
-    const x = cx + (i - (n - 1) / 2) * 0.34 + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = 1.02 + rnd() * 0.2, wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = cx < -20 && !i ? vest : some(coats), step = 0.05 + rnd() * 0.09;
+    if (!WALKING && i === 2) continue; // the film's street from the upper deck is thinly peopled, with wet paving between them
+    const small = WALKING ? 1 : 0.6; // film: umbrellas half hidden the whole street from the upper deck
+    const x = cx + (i - (n - 1) / 2) * (WALKING ? 0.34 : 0.5) + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = 1.02 + rnd() * 0.2, wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = cx < -20 && !i ? vest : some(coats), step = 0.05 + rnd() * 0.09;
     for (const e of [-1, 1]) put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
     put(figure, c, x, 0.15, z, [wide, h, wide * 0.72], turn, (rnd() - 0.5) * 0.14);
     for (const e of [-1, 1]) rod(c, [x + e * 0.17 * wide, 0.15 + 1.05 * h, z], [x + e * (0.2 + rnd() * 0.06), 0.15 + (0.62 + rnd() * 0.14) * h, z + 0.04 + rnd() * 0.16], 0.035); // arms
     if (rnd() < 0.5) slab(some(coats), x + 0.16, x + 0.36, 0.15 + 0.34, 0.15 + 0.62, z - 0.05, z + 0.06); // a bag
-    if (i < wet) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [1, 0.5, 1], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
+    if (i < wet && (WALKING || i === 0)) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [small, 0.5 * small, small], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
   }
 
   // umbrellas held up in front of the lit entrance: few, whole, each clear of the next
   const night = std(0x05080c, { roughness: 1, side: THREE.DoubleSide, emissive: 0x060b11, emissiveIntensity: 1 });
-  for (const [x, y, z, w, t] of [[-19.35, 1.5, 54.0, 1.15, 0.08], [-17.95, 1.62, 54.0, 1.1, -0.1], [-16.5, 1.68, 54.0, 1.15, 0.1], [-15.2, 1.52, 54.1, 1.0, -0.06]]) { put(dome, night, x, y, z, [w, 0.66, w], x, t); rod(black, [x, y - 0.6, z], [x, y + 0.34, z], 0.009); }
+  for (const [x, y, z, w, t] of [[-19.35, 1.5, 54.0, 1.15, 0.08], [-17.95, 1.62, 54.0, 1.1, -0.1], [-16.5, 1.68, 54.0, 1.15, 0.1], [-15.2, 1.52, 54.1, 1.0, -0.06]]) { const q = WALKING ? 1 : 0.62; put(dome, night, x, y, z, [w * q, 0.66 * q, w * q], x, t); rod(black, [x, y - 0.6, z], [x, y + 0.34, z], 0.009); }
 
   // ---------- street lamp and wires ----------
   const LX = -17.5, LZ = 54, bronze = std(0x3a2414, { roughness: 0.45, metalness: 0.3, emissive: 0x4a2410, emissiveIntensity: 1 });

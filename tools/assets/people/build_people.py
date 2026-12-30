@@ -336,7 +336,8 @@ class Person:
         V = G.smooth(V, T, smooth)
         W = B.near.take(V, B.W)
         onarm = B.arm("L", W) + B.arm("R", W) > 0.4
-        cuts = [self.sleeve_cut(V, W, cuff), np.where(onarm, 1.0, V[:, 1] - hem * H)]
+        cuts = [np.ones(len(V)) if bare_arms else self.sleeve_cut(V, W, cuff),  # a waistcoat's armhole is its own cut below: a sleeve's cut tore it open under the arm
+                np.where(onarm, 1.0, V[:, 1] - hem * H)]
         if hood:
             ey, _ = B.eye("l")
             face = np.sqrt((V[:, 0] / 0.070) ** 2 + ((V[:, 1] - ey[1] + 0.022) / 0.102) ** 2)
@@ -351,8 +352,12 @@ class Person:
         if bare_arms:
             side = np.min([np.abs(B.rest["uarm" + sd][0]) - 0.004 - np.abs(V[:, 0]) for sd in "LR"], axis=0)
             pit = B.rest["uarmL"][1] - 0.115  # below the armpit the sides stay closed: only the arm itself is cut off there
-            aw = B.arm("L", W) + B.arm("R", W)
-            cuts.append(side + ss(pit + 0.03, pit - 0.03, V[:, 1]) * (np.maximum(side, (0.3 - aw) * 0.1) - side))
+            off_arm = []  # how far outside the arm itself (by distance: by bone weight the whole side under the arm went with it)
+            for sd in "LR":
+                a_, e_ = B.rest["uarm" + sd], B.rest["farm" + sd]
+                t = np.clip((V - a_) @ (e_ - a_) / ((e_ - a_) @ (e_ - a_)), 0, 1)
+                off_arm.append(np.linalg.norm(V - a_ - t[:, None] * (e_ - a_), axis=1) - 0.066 * H / 1.7)
+            cuts.append(side + ss(pit + 0.03, pit - 0.03, V[:, 1]) * (np.maximum(side, np.min(off_arm, axis=0)) - side))
         V, T = G.clip(V, T, np.min(cuts, axis=0))
         T = self.biggest(V, T)
         V, T = G.compact(V, T)
@@ -402,7 +407,7 @@ class Person:
         self.lay(V, T)
         if seen:  # under another garment nothing of the trunk below this height is kept, or its tail comes through
             w_ = B.near.take(V, B.W)
-            V, T = G.compact(*G.clip(V, T, np.where(B.arm("L", w_) + B.arm("R", w_) > 0.4, 1.0, V[:, 1] - seen * H)))
+            V, T = G.compact(*G.clip(V, T, np.maximum(V[:, 1] - seen * H, np.minimum(np.abs(V[:, 0]) - abs(B.rest["uarmL"][0]) - 0.012, (B.arm("L", w_) + B.arm("R", w_) - 0.4) * 0.1))))  # only the sleeves reach lower, with an even edge: a ragged one fanned out under a lifted arm
         V, T, lin = G.hem(V, T)
         W = B.near.take(V, B.W)
         W = self.skirt_weights(V, W, 0.53 * H, 0.62 if hem < 0.45 else 0.80) if hem < 0.52 else W  # a jacket's short hem lies right on the thighs
@@ -413,6 +418,14 @@ class Person:
             for q in ("thigh", "shin"):
                 for sd in "LR":
                     W[:, J[q + sd]] *= 1 - held
+        if bare_arms or seen:  # a waistcoat, and the shirt's side under it, stay on the chest when the arm lifts: alike, so neither comes through the other
+            y = B.rest["uarmL"][1]
+            sx = abs(B.rest["uarmL"][0])  # the arms hang outward of the shoulders: what is inside is the body's side, not a sleeve
+            stay = ss(y - 0.02, y - 0.11, V[:, 1]) * (ss(sx + 0.025, sx - 0.01, np.abs(V[:, 0])) if seen else 1)
+            for i, n in enumerate(NAMES):
+                if n.startswith(("uarm", "farm", "hand")):
+                    W[:, J["chest"]] += W[:, i] * stay
+                    W[:, i] *= 1 - stay
         if hood:
             up = ss(B.rest["neck"][1] + 0.01, B.rest["head"][1] + 0.03, V[:, 1])
             W *= (1 - up)[:, None]

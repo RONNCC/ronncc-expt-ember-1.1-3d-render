@@ -840,7 +840,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       if (D > 0) for (let q = 0; q < len / 2.2; q++) streak((r() - 0.5) * len * 0.95, y0 - 0.04, between(0.4, 1.2), between(0.5, 1.6));
     }
     D = full; wq(-len / 2, len / 2, G + n * fh, h);
-    if (D > 0) for (let i = 1; i < bays; i++) if (r() < 0.6) services(-len / 2 + i * bw, h, st, fh, ground === 'shops' || o.over ? G + 0.15 : 0.2);
+    const wing = WALKING ? o.wing : null; // [u0, u1]: a stretch of a plain front that has shops, where no other frontage stands
+    if (D > 0) for (let i = 1; i < bays; i++) if (r() < 0.6) { const u = -len / 2 + i * bw; services(u, h, st, fh, ground === 'shops' || o.over || (wing && u > wing[0] - 0.3 && u < wing[1] + 0.3) ? G + 0.15 : 0.2); }
     if (D > 1) cables(len - 0.4, G - 0.12, 4, 0.16);
     if (WALKING && D > 0) aside(0, 7, () => { D = 1; // on foot: a drain in every gap, wires stapled from floor to floor and slung from house to house
       for (let i = 0; i <= bays; i++) { const u = Math.max(-len / 2 + 0.14, Math.min(len / 2 - 0.14, -len / 2 + i * bw + (i && i < bays ? between(-0.12, 0.12) : 0))), rad = between(0.036, 0.055), c = jit(pick(['#6a4a34', '#7c7a70', '#4c5a50', '#8a8676']), 0.2), top = G + n * fh, stop = r() < 0.7 ? top : G + fh * Math.max(1, Math.floor(r() * n)); pipe(u, G + 0.1, stop, rad, 0.1, c, fh); streak(u, stop - 0.2, 0.5, between(1.5, 4)); if (stop < top) tube(M.metal, [[u, stop, 0.1], [u + 0.04, stop + 0.1, 0.08], [u + 0.3, stop + 0.16, 0.05]], rad, 5, c); for (let k = 0; k < Math.min(3, n); k++) if (r() < 0.4) { const s = r() < 0.5 ? -1 : 1, v = G + k * fh + between(0.4, 0.9); tube(M.metal, [[u + s * between(0.35, 0.6), v + 0.22, 0.03], [u + s * 0.12, v + 0.12, 0.08], [u, v, 0.1]], rad * 0.7, 4, c); } }
@@ -850,7 +851,11 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
     });
     parapet(len, h, st);
     // ground floor
-    if (ground === 'shops') groundShops(len, G, st, o, wq); else if (ground === 'service') groundService(len, G, st, wq, wall); else if (ground !== 'none') { wq(-len / 2, len / 2, 0, 1.2); wq(-len / 2, len / 2, 1.2, G);
+    if (ground === 'shops') groundShops(len, G, st, o, wq); else if (ground === 'service') groundService(len, G, st, wq, wall);
+    else if (wing) { // the rest stays wall; the shops are set out as on any front, about their own middle
+      const [a, b] = wing, m = (a + b) / 2, was = site; for (const [p, q] of [[-len / 2, a], [b, len / 2]]) { wq(p, q, 0, 1.2); wq(p, q, 1.2, G); }
+      W.frame(site = { x: x + m * nz, z: z - m * nx, nx, nz }); groundShops(b - a, G, st, o, wq); W.frame(site = was);
+    } else if (ground !== 'none') { wq(-len / 2, len / 2, 0, 1.2); wq(-len / 2, len / 2, 1.2, G);
       if (WALKING && full > 0) aside(0, 5, () => { // a wall that has been mended, painted over and rained on
         for (let k = 0; k < len * 0.9; k++) { const u = (r() - 0.5) * (len - 1.6), q = pick([0.6, 0.72, 1.3, 1.5]); patch(wall, u, between(0.5, G - 0.4), 0.003 + (k % 5) * 0.0004, between(0.3, 0.8), between(0.15, 0.5), tint.map((v) => v * q)); }
         for (let k = 0; k < len * 0.16; k++) patch(M.wall.render, (r() - 0.5) * (len - 2), between(0.7, G - 0.6), 0.0065, between(0.25, 0.6), between(0.2, 0.5), C('#8a8474').map((v) => v * 0.5));

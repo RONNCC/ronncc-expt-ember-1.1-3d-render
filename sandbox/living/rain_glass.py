@@ -44,7 +44,7 @@ BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane 
 SOFT = (0.0009, 0.0016)  # radians: how far the wet film and the mist on it spread the view, where the pane is clearest .. where it is wettest
 HALO = (0.072, 0.018)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
-NEON = (55.0, 0.14, 160, 0.28, 1.7)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends; the brightest it gets
+NEON = (26.0, 0.14, 160, 0.28, 1.7)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends; the brightest it gets
 GREY = 0.4  # how far a smear fades towards grey: the film scatters all colours alike, and a sign is whiter than its own colour
 SPREAD, NARROW = 0.55, 0.02  # radians: how far off the pane a light still counts, half width of the fan near it
 SOURCES = 400  # brightest surface samples per pane and frame
@@ -741,7 +741,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     film = film_at(pane["bands"], lean, P[:, 0], P[:, 1]) * wet
     e = np.array(cam.matrix_world.translation)
     S = lights.at(dg, e)
-    col, air, glow, neon = np.zeros((len(P), 3)), np.tile(sky, (len(P), 1)), 0.0, 0.0
+    col, air, glow, neon = np.zeros((len(P), 3)), np.tile(sky, (len(P), 1)), 0.0, np.zeros((len(P), 3))
     used = none
     if len(S):
         Mi = np.array(M.inverted())
@@ -788,7 +788,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     i = np.arange(nx * ny).reshape(ny, nx)
     quads = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     fill(ob, np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1), quads, P,
-         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": (veil_at(h, P[:, 0], P[:, 1]) * (0.62 + 0.38 * smooth(0.18, 0.45, P[:, 1] / h + 0.5)))[:, None] * wet * (VEIL * air + glow) + 0.5 * wet * neon},
+         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": (veil_at(h, P[:, 0], P[:, 1]) * (0.42 + 0.78 * smooth(0.18, 0.55, P[:, 1] / h + 0.5)))[:, None] * wet * (VEIL * air + glow) + 0.5 * wet * neon},
          np.stack([P[:, 0] / w + 0.5, psi_at(lean, P[:, 0], P[:, 1]) / pane["period"]], 1))
     return used
 
