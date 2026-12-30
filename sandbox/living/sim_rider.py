@@ -423,7 +423,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     px = px + side * own[..., None]
     deep = np.clip(0.6 * rng.uniform(0, 1, (n, 1)) + 0.4 * rng.uniform(0, 1, m)[tuft][:, None], 0, 1)
     lift = rise[0] + (rise[1] - rise[0]) * deep * smooth(0, 0.35, u) + fly * rng.uniform(0, 0.006, (n, 1)) * u ** 2
-    lift = lift + 0.0035 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go))   # soft hills and hollows
+    lift = lift + 0.0 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go))   # soft hills and hollows
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
     lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
