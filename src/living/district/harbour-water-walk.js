@@ -34,7 +34,7 @@ export function walkWater(THREE, { time, shoreZ, shore }) {
       vec2 dn(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); float a = wh(i), b = wh(i + vec2(1.0, 0.0)), c = wh(i + vec2(0.0, 1.0)); return 6.0 * f * (1.0 - f) * (vec2(b - a, c - a) + (a - b - c + wh(i + 1.0)) * u.yx); } // slope of the noise
       vec2 chop(vec2 p, float foot) { // short waves, five sizes that cross one another, each a little longer than wide; those finer than a pixel are left out
         vec2 o = vec2(0.0); float a = 0.35, len = 0.62, k = 0.085; // lying across the view from the quay, much longer than deep
-        for (int i = 0; i < 5; i++) { float c = cos(a), n = sin(a), w = 1.0 - smoothstep(0.3, 0.95, foot / len); if (w <= 0.0) break; mat2 R = mat2(c, n, -n, c); vec2 q = p * R * vec2(0.26, 1.0) / len; o += k * w * (R * (dn(q + vec2(float(i) * 7.3, uT * 0.75 / sqrt(len))) * vec2(0.26, 1.0))); a = -a * 0.8 + 0.07 * float(i); len *= 0.56; k *= 1.10; }
+        for (int i = 0; i < 5; i++) { float c = cos(a), n = sin(a), w = 1.0 - smoothstep(0.3, 0.95, foot / len); if (w <= 0.0) break; mat2 R = mat2(c, n, -n, c); vec2 q = p * R * vec2(0.5, 1.0) / len; o += k * w * (R * (dn(q + vec2(float(i) * 7.3, uT * 0.75 / sqrt(len))) * vec2(0.5, 1.0))); a = -a * 0.8 + 0.07 * float(i); len *= 0.56; k *= 1.10; }
         return o; }
       vec3 rings(vec2 p, float cell, float seed) { // xy: slope, z: how much of a crest
         vec3 o = vec3(0.0); vec2 q = p / cell, b = floor(q);

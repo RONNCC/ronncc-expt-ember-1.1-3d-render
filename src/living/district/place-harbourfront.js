@@ -775,6 +775,18 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
       box(M.metal, c, 1.35, 1.62, 0, 1.25, 1.35, 1.9); box(M.metal, c, 1.3, 2.36, 0, 1.35, 0.14, 1.96); box(M.metal, 0x18242a, 1.985, 1.95, 0, 0.03, 0.5, 1.6); for (const s of [-1, 1]) box(M.metal, 0x18242a, 1.4, 1.95, s * 0.96, 0.8, 0.5, 0.03);
       box(M.metal, c, 2.55, 1.28, 0, 1.2, 0.72, 1.2); B.add('cylF', M.metal, c, 2.55, 1.62, 0, 1.2, 1.2, 0.3, 0, 0, Math.PI / 2); for (const s of [-1, 1]) { box(M.metal, c, 2.2, 1.02, s * 0.84, 1.5, 0.12, 0.46); B.add('ball', M.metal, 0xb8b498, 3.05, 1.24, s * 0.72, 0.18, 0.3, 0.3); } for (let k = 0; k < 6; k++) box(M.metal, 0x7a8082, 3.17, 1.25, -0.4 + k * 0.16, 0.03, 0.6, 0.04); box(M.metal, 0x7a8082, 3.25, 0.7, 0, 0.1, 0.16, 2.0);
       B.at(-1.2, 1.06, 0, 0, () => { for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) crate(-1.1 + i * 1.05, 0, -0.45 + j * 0.9, 0.95, 0.62, 0.8, 0, i === j ? C.wood : C.woodPale); sack(-0.6, 0.62, 0.1, 0.4); sack(0.3, 0.62, -0.2, 1.2); });
+      if (WALKING) { // seen at arm's length: glass in its frames, door lines and handles, the firm's name, mirrors, wipers, boards and stanchions on the bed
+        for (const s of [-1, 1]) { const Z = s * 0.978;
+          for (const [y, h] of [[1.68, 0.035], [2.215, 0.035]]) box(M.metal, c, 1.4, y, Z, 0.86, h, 0.02); for (const x of [0.99, 1.52, 1.81]) box(M.metal, c, x, 1.95, Z, 0.035, 0.54, 0.02);
+          for (const [x, w] of [[1.2, 0.055], [1.29, 0.014]]) B.add('box', M.metal, 0x2c4048, x, 1.95, s * 0.979, w, 0.4, 0.004, 0, 0, -0.55); // the sky in the glass
+          for (const x of [0.86, 1.94]) box(M.matte, 0x101314, x, 1.6, s * 0.956, 0.015, 1.2, 0.006); box(M.matte, 0x101314, 1.4, 1.0, s * 0.956, 1.1, 0.015, 0.006); box(M.metal, 0xb8b498, 1.02, 1.55, s * 0.968, 0.14, 0.03, 0.025);
+          pane('godown', 1.42, 1.34, s * 0.958, 0.84, 0.23, s > 0 ? 0 : Math.PI, 0.45);
+          B.bar(M.metal, C.iron, [1.96, 1.78, s * 0.95], [2.14, 1.95, s * 1.16], 0.014); box(M.metal, C.iron, 2.14, 2.02, s * 1.16, 0.05, 0.24, 0.15);
+          for (const y of [1.17, 1.33, 1.49]) box(M.matte, 0x14181a, -1.15, y, s * 1.062, 3.7, 0.014, 0.005); for (let k = 0; k < 5; k++) box(M.metal, C.iron, -2.95 + k * 0.9, 1.32, s * 1.07, 0.05, 0.62, 0.025);
+          B.bar(M.metal, C.iron, [2.015, 1.73, s * 0.5], [2.02, 2.05, s * 0.16], 0.01); }
+        box(M.metal, c, 2.006, 1.95, 0, 0.02, 0.54, 0.06); for (const y of [1.69, 2.21]) box(M.metal, c, 2.006, y, 0, 0.02, 0.035, 1.64); B.add('box', M.metal, 0x2c4048, 2.004, 1.95, 0.45, 0.004, 0.4, 0.06, 0, 0.5, 0);
+        box(M.matte, 0xd8d2b8, 3.31, 0.72, 0, 0.012, 0.12, 0.42);
+      }
       block(0, 0, 3.3, 1.08, 2.4);
     });
     lorry(-33, -14.3, 0, 0x3f5a50); lorry(-51, -15.2, 0.2, 0x5a4634); lorry(93, -14.6, Math.PI, 0x43545c);
