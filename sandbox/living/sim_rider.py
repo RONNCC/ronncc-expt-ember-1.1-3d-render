@@ -325,6 +325,7 @@ GAP_STROKES = [  # pairs a few pixels apart: the dark between two strands
     ([(150, 170), (204, 224), (228, 300), (238, 380), (232, 450)], [(154, 168), (208, 222), (232, 298), (242, 378), (236, 446)]),
 ]
 EAR_STROKES = [[(140, 318), (170, 378), (186, 430), (190, 478)], [(172, 308), (208, 374), (224, 424), (222, 476)]]   # down over the ear, as in the film
+NAPE_STROKES = [[(30, 330), (36, 402), (50, 458), (66, 512)], [(92, 340), (100, 408), (112, 458), (128, 508)], [(140, 350), (150, 410), (160, 452), (168, 490)]]   # in wisps over the collar
 OVER_STROKES = [[(150, 300), (188, 370), (200, 420), (196, 466)], [(184, 300), (222, 368), (232, 424), (222, 462)]]
 FILL_STROKES = [  # over the crown, where the comb begins
     [(62, 122), (104, 112), (156, 118), (216, 140), (262, 190)],
@@ -523,6 +524,8 @@ def groom():
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 3000, 40, (0.012, 0.03), 0.35, 4.0, 0.03, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
+    P, R, tone = laid(rng, NAPE_STROKES, 5000, 24, (0.008, 0.016), 0.7, 5.0, 0.06, 0.0)
+    sets.append(("cut.napewisps", P, R, tone * 0.3))
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
