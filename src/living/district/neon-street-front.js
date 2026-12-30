@@ -262,15 +262,16 @@ export function buildFront(THREE, { group, halo, rnd }) {
   // the film's passers-by read small from the upper deck, with the lit fronts between them and here and there a coat or a bag
   // with some colour in it
   const S = 0.78, hues = [[0x4a2218, 0x160806], [0x6a7272, 0x10181a], [0x1c3a44, 0x0a1a20], [0x4a4230, 0x14120a]].map(([c, e]) => std(c, { roughness: 1, metalness: 0, emissive: e, emissiveIntensity: 1 }));
+  const jacket = glow(0x3a9a58, 0.2, 0x0c2414), white = glow(0xbcc8c4, 0.22, 0x202624); // a green work jacket and a white bag catch the eye
   let who = 0;
   // knots of people: middle, how many, how many of them under an umbrella
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
     const x = cx + (i - (n - 1) / 2) * 0.34 + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = (1.02 + rnd() * 0.2) * S, wide = (0.95 + rnd() * 0.3) * 0.86, turn = rnd() * 3, dim = some(coats), step = 0.05 + rnd() * 0.09;
-    const c = cx < -20 && !i ? vest : ++who % 5 === 2 ? hues[Math.floor(who / 5) % hues.length] : dim;
+    const c = cx < -20 && !i ? vest : ++who % 5 === 2 ? hues[Math.floor(who / 5) % hues.length] : who % 13 === 9 ? jacket : dim;
     for (const e of [-1, 1]) put(leg, coats[1], x + e * 0.05, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
     put(figure, c, x, 0.15, z, [wide, h, wide * 0.72], turn, (rnd() - 0.5) * 0.14);
     for (const e of [-1, 1]) rod(c, [x + e * 0.17 * wide, 0.15 + 1.05 * h, z], [x + e * (0.2 + rnd() * 0.06), 0.15 + (0.62 + rnd() * 0.14) * h, z + 0.04 + rnd() * 0.16], 0.035); // arms
-    if (rnd() < 0.5) { const b = some(coats); slab(who % 7 === 3 ? hues[1] : b, x + 0.13, x + 0.28, 0.15 + 0.3, 0.15 + 0.5, z - 0.04, z + 0.05); } // a bag
+    if (rnd() < 0.5) { const b = some(coats); slab(who % 7 === 3 ? white : b, x + 0.13, x + 0.28, 0.15 + 0.3, 0.15 + 0.5, z - 0.04, z + 0.05); } // a bag
     if (i < wet) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [0.74, 0.4, 0.74], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
   }
