@@ -114,7 +114,16 @@ const STALLS = {
     K.rod(WOOD, [-w / 2, 2.12, -0.12], [w / 2, 2.12, -0.12], 0.015);
     for (let k = 0; k < Math.floor(w / 0.26); k++) { // goldfish in tied bags on a pole
       const x = -w / 2 + 0.2 + k * 0.26, y = 1.93 - (k % 2) * 0.09; K.rod(0xc9c2ac, [x, y + 0.06, -0.12], [x, 2.12, -0.12], 0.006, { seg: 3 });
-      K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.078, 0.098, 0.078, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); K.ball(0xe07a2c, x + 0.02, y - 0.05, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
+      if (WALKING) { // seen from close by: a bag round at the bottom, drawn to a neck with red string, the water level in it
+        K.lathe(0x7fc4c0, x, y - 0.035, -0.12, [[0, -0.092], [0.046, -0.086], [0.07, -0.06], [0.072, -0.026], [0.056, 0.02], [0.034, 0.058], [0.016, 0.084], [0.01, 0.1]], { m: 'glass', seg: 16 });
+        K.lathe(0xd6ece8, x, y - 0.035, -0.12, [[0.009, 0.092], [0.016, 0.108], [0.034, 0.13]], { m: 'gloss', seg: 9 }); // the frill over the tie
+        K.lathe(0x3f8f92, x, y - 0.035, -0.12, [[0, -0.084], [0.042, -0.079], [0.063, -0.055], [0.065, -0.026], [0.056, -0.004], [0, -0.004]], { glow: 0.35, seg: 16 });
+        K.ball(0xb8321e, x, y + 0.058, -0.12, 0.017, 0.008, 0.017);
+        for (const [dx, dz, dy] of [[-0.066, 0, -0.05], [0.066, 0, -0.05], [-0.028, -0.062, -0.042], [0.032, -0.062, -0.047]]) K.rod(0xbfe0dc, [x + dx * 0.12, y + 0.062, -0.12 + dz * 0.12], [x + dx, y + dy, -0.12 + dz], 0.0022, { seg: 3 }); // creases drawn up into the tie
+      } else { K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.078, 0.098, 0.078, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); }
+      const fy = WALKING ? y - 0.068 : y - 0.05; // well under the water line
+      K.ball(0xe07a2c, x + 0.02, fy, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
+      if (WALKING) K.ball(0xf0903c, x - 0.012, fy, -0.187, 0.011, 0.017, 0.004, { glow: 0.7 });
     }
     for (const x of [-w / 2 - 0.25, w / 2 + 0.22]) { if (WALKING) K.apart(() => bucket(K, x, 0.3)); else { K.cyl(0x4a7a86, x, 0.2, 0.3, 0.2, 0.16, 0.36, { m: 'gloss' }); K.cyl(0x16292c, x, 0.37, 0.3, 0.18, 0.18, 0.01, { m: 'gloss' }); } K.collide(x, 0.2, 0.3, 0.18, 0.2, 0.18); }
     if (WALKING) { K.apart(() => { K.who('stand', w / 2 + 0.34, 0.95, Math.PI - 0.5, look(0x3c5560, 0x2a3238)); K.light(w / 2 + 0.1, 1.95, 0.3, { color: 0xffc890, i: 0.8, r: 3 }); }); } else seller(K, w / 2 - 0.7, 1.45, 'stand', 0x3c5560);
