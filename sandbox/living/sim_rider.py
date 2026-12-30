@@ -332,8 +332,8 @@ FILL_STROKES = [  # over the crown, where the comb begins
     [(40, 184), (86, 158), (140, 164), (192, 200), (222, 262)],
 ]
 FORE_STROKES = [  # the forelock's own strands, rising into the tip at the front
-    [(196, 112), (248, 104), (302, 122), (342, 150)],
-    [(204, 130), (254, 124), (298, 142), (328, 178)],
+    [(112, 92), (178, 80), (252, 90), (308, 120), (344, 154)],   # one long sweep from the crown into the tip
+    [(128, 108), (196, 96), (262, 110), (306, 142), (330, 182)],
     [(218, 146), (262, 142), (296, 162), (316, 204)],
 ]
 
@@ -520,7 +520,7 @@ def groom():
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
-    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 8000, 40, (0.012, 0.024), 0.35, 4.0, 0.03, 0.10)))
+    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 11000, 40, (0.012, 0.03), 0.35, 4.0, 0.03, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
     even = spread(rng, 760)
