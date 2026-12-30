@@ -325,10 +325,10 @@ GAP_STROKES = [  # pairs a few pixels apart: the dark between two strands
 ]
 EAR_STROKES = [[(140, 318), (170, 378), (186, 430), (190, 478)], [(172, 308), (208, 374), (224, 424), (222, 476)]]   # down over the ear, as in the film
 OVER_STROKES = [[(150, 300), (188, 370), (200, 420), (196, 466)], [(184, 300), (222, 368), (232, 424), (222, 462)]]
-FILL_STROKES = [  # over the crown, where the comb begins
-    [(62, 122), (104, 112), (156, 118), (216, 140), (262, 190)],
-    [(48, 150), (94, 134), (150, 142), (208, 170), (246, 228)],
-    [(40, 184), (86, 158), (140, 164), (192, 200), (222, 262)],
+FILL_STROKES = [  # over the crown, where the comb begins: they run the way the locks above them do
+    [(62, 122), (104, 126), (158, 154), (214, 202), (254, 256)],
+    [(48, 150), (92, 158), (142, 192), (192, 248), (224, 312)],
+    [(40, 184), (80, 196), (126, 234), (168, 296), (196, 362)],
 ]
 FORE_STROKES = [  # the forelock's own strands, rising into the tip at the front
     [(112, 92), (178, 80), (252, 90), (308, 120), (344, 154)],   # one long sweep from the crown into the tip
@@ -831,7 +831,7 @@ def hair(col, parent):
 
 
 LAMPS = [  # place, aim, size, watts, colour
-    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (1.0, 0.90, 0.79)),
+    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (0.88, 0.92, 0.86)),
     ("rider.rim", (0.40, 0.62, 0.80), (0.08, 0.02, 0.62), (0.12, 0.4), 2.0, (1.0, 0.85, 0.66)),  # the bright signs: they only graze her outline
     ("rider.sky", (0.16, 0.02, 1.12), (0.02, 0.0, 0.62), (0.5, 0.4), 3.2, (0.76, 0.82, 0.88)),  # what little of it the ceiling gives back
     ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 4.7, (0.66, 0.72, 0.79)),  # the dim car behind her
