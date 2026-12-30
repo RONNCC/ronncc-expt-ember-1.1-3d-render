@@ -781,9 +781,9 @@ def hair(col, parent):
             run = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
             phase = (P[:, NP // 2] @ np.array([70.0, 45.0, 30.0]))[:, None]
             P = P + sideways * (WAVE[0] * np.sin(2 * math.pi * run / WAVE[1] + phase) * smooth(0, 0.02, run))[..., None]
-        silver = np.random.default_rng(n).uniform(size=n) < 0.07           # a few thicker white hairs: the strands one can tell apart
+        silver = np.random.default_rng(n).uniform(size=n) < 0.025           # a few thicker white hairs: the strands one can tell apart
         tone = np.broadcast_to(tone if tone.ndim > 1 else tone[:, None], R.shape)
-        R, tone = np.where(silver[:, None], 1.7, 1.0) * R, np.where(silver[:, None], np.minimum(1.0, 1.4 * tone), tone)
+        R, tone = np.where(silver[:, None], 1.35, 1.0) * R, np.where(silver[:, None], np.minimum(1.0, 1.4 * tone), tone)
         e = (P + HEAD - EYE) @ VIEW
         ex, ey = 640 - FOCAL * e[..., 0] / e[..., 2], 320 + FOCAL * e[..., 1] / e[..., 2]
         share, deep, thin, over, wide = LOCKS
@@ -805,7 +805,7 @@ def hair(col, parent):
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
         glow = RIM * np.where(caught, np.maximum(edge, 0.6 * crest), 0.0)
         if name == "cut.fore":                                                # fewer, thicker hairs, light and grey by turns, so each one reads
-            R = R * 1.8
+            R = R * 1.35
             tone = np.clip(tone * np.where(np.random.default_rng(7).uniform(size=(n, 1)) < 0.4, 0.35, 1.25), 0, 1)
         hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
