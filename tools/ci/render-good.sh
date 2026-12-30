@@ -31,6 +31,7 @@ for job in "$@"; do
     SHOTS_DIR=$shots "$C/py/bin/python" tools/local/render.py "$R" "$W/glb/$shot.glb" "$shot" "$f" "$W/$view$f.mp4" > "$W/log" 2>&1 \
       || { tail -c 4000 "$W/log"; exit 1; }
     echo "$view $f: $(grep -o 'RENDERED.*' "$W/log")"
+    grep GLASSDBG "$W/log" || true
     for p in "$W/$view${f}_frames"/f*.png; do mv "$p" "$out/${view}_$(basename "$p")"; done
   done
 done
