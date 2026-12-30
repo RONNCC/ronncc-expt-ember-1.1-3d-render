@@ -831,7 +831,7 @@ def hair(col, parent):
 
 
 LAMPS = [  # place, aim, size, watts, colour
-    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (1.0, 0.90, 0.79)),
+    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (0.88, 0.92, 0.86)),
     ("rider.rim", (0.40, 0.62, 0.80), (0.08, 0.02, 0.62), (0.12, 0.4), 2.0, (1.0, 0.85, 0.66)),  # the bright signs: they only graze her outline
     ("rider.sky", (0.16, 0.02, 1.12), (0.02, 0.0, 0.62), (0.5, 0.4), 3.2, (0.76, 0.82, 0.88)),  # what little of it the ceiling gives back
     ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 4.7, (0.66, 0.72, 0.79)),  # the dim car behind her
