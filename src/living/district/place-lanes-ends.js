@@ -92,6 +92,14 @@ export function buildEnds(K, P) {
     for (const [a, b] of [[21.8, 22.5], [25.4, 26.3], [37.7, 38.6], [41.5, 42.2]]) { slab(M.plaster, W, X, 80.5, 0, 5.2, a, b); slab(M.stone, 0x86826f, X - 0.1, X, 0, 0.9, a, b); block(X, 80.5, a, b, 5); }
     slab(M.stone, 0x77746a, X - 0.15, 80.5, 4.7, 5.5, 21.8, 42.2);                                          // the beam that carries it
     slab(M.stone, 0x77746a, X, 80.5, 3.15, 4.72, 22.4, 25.5); slab(M.stone, 0x77746a, X, 80.5, 3.15, 4.72, 38.5, 41.6);
+    if (WALKING) { // its underside, seen from the road below: cross beams, two runs of pipe and caged lamps, where it was one black ceiling
+      for (let x = 76.3; x < 89; x += 1.55) { const y = x < 80.4 ? 4.7 : 5.18; slab(M.stone, 0x99958a, x - 0.11, x + 0.11, y - 0.2, y + 0.02, 22.5, 41.5); }
+      for (const [z, c] of [[25.9, 0x6a7a70], [37.9, 0x7a6450]]) { K.rod(M.metal, c, [76, 4.42, z], [80.3, 4.42, z], 0.07); K.rod(M.metal, c, [80.3, 4.9, z], [89, 4.9, z], 0.07); K.rod(M.metal, c, [80.3, 4.42, z], [80.3, 4.9, z], 0.07); }
+      for (const [x, y] of [[77.85, 4.7], [84.05, 5.18]]) for (const z of [27.4, 32, 36.6]) {
+        K.box(M.metal, 0x2a3230, x, y - 0.04, z, 0.34, 0.08, 0.62); K.box(M.glow, C(0xffd090).multiplyScalar(1.25), x, y - 0.11, z, 0.2, 0.06, 0.46); for (const e of [-0.16, 0, 0.16]) K.box(M.metal, 0x1c2020, x, y - 0.15, z + e, 0.24, 0.02, 0.02);
+        K.lamp(x, y - 0.55, z, 0xffc070, 1.1, 3.8); K.halo(x, y - 0.16, z, 1.1, 0xffc070, 0.28); K.pool(x, y - 0.215, z, 2.6, 3.4, 0xffb868, 0.16, 0, PI / 2); // and what it throws back up at the beams
+      }
+    }
     if (!WALKING) { // on foot crossing.js builds four houses of the facade kit here
     slab(M.plaster, W, X + 0.05, 90, 5.5, 18.5, 21.9, 42.1); slab(M.stone, 0x6a6a60, X - 0.4, 90, 18.5, 18.9, 21.6, 42.4);
     for (const y of [8.6, 11.7, 14.8]) slab(M.stone, 0x7a776a, X - 0.08, X + 0.1, y - 0.07, y + 0.07, 21.9, 42.1);

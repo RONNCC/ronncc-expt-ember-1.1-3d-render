@@ -81,7 +81,7 @@ function drawLit(BOARDS, rngOf) {
         c.fillStyle = rim; c.fillRect(0, 0, w, h);
         [...text].forEach((_, k) => { const y = 20 + step * (k + 0.5); c.save(); c.translate(w / 2, y); c.scale(1, step / w); c.fillStyle = glow(0, 0, w * 0.72, [[0, mid], [0.55, mid], [1, `${mid}00`]]); c.fillRect(-w / 2, -w * 0.72, w, w * 1.44); c.restore(); });
         c.save(); c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 10; c.globalAlpha = 0.6; c.lineWidth = 3; if (!BULBS.has(i)) c.strokeRect(6, 6, w - 12, h - 12); c.restore();
-        [...text].forEach((ch, k) => { const y = 20 + step * (k + 0.5); c.save(); c.font = `700 ${px}px ${CJK}`; c.fillStyle = c.strokeStyle = c.shadowColor = col; c.globalAlpha = 0.2; c.fillText(ch, w / 2, y); for (const [b, a] of [[px * 0.2, 0.3], [px * 0.07, 0.5]]) { c.shadowBlur = b; c.globalAlpha = a; c.lineWidth = px * 0.03; c.strokeText(ch, w / 2, y); } c.shadowBlur = 0; c.globalAlpha = 0.7; c.lineWidth = px * 0.016; c.strokeStyle = '#ffe2c6'; c.strokeText(ch, w / 2, y); c.restore(); }); english(); // the white gas, for eyes too far off to see the tube
+        [...text].forEach((ch, k) => { const y = 20 + step * (k + 0.5); c.save(); c.font = `700 ${px}px ${CJK}`; c.fillStyle = c.strokeStyle = c.shadowColor = col; c.globalAlpha = 0.2; c.fillText(ch, w / 2, y); for (const [b, a] of [[px * 0.2, 0.3], [px * 0.07, 0.5]]) { c.shadowBlur = b; c.globalAlpha = a; c.lineWidth = px * 0.03; c.strokeText(ch, w / 2, y); } c.shadowBlur = 0; const pale = parseInt(col.slice(3, 5), 16) > 140; c.globalAlpha = pale ? 0.95 : 0.7; c.lineWidth = px * (pale ? 0.042 : 0.016); c.strokeStyle = pale ? '#f2fff8' : '#ffe2c6'; c.strokeText(ch, w / 2, y); c.restore(); }); english(); // the white gas, for eyes too far off to see the tube
         for (let k = 1; k < 4; k++) { c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(0, (h * k) / 4, w, 2); } drips(w, h, 26, 0.3, '20,6,4');
       } else { // light box
         c.fillStyle = rim; c.fillRect(0, 0, w, h); c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = col; if (ENGLISH[i]) c.fillRect(8, 550, w - 16, h - 558); c.font = `700 ${px}px ${CJK}`; [...text].forEach((ch, k) => c.fillText(ch, w / 2, 20 + step * (k + 0.5))); english();
@@ -174,8 +174,10 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     }
   }
   // face of a hanging sign: picture, and the light it gives. x: +1 or -1, the side it looks to
+  // Teal, cyan and amber tubes are far brighter to the eye than red ones: at the same strength their large signs burnt into a solid bar with no characters.
+  function dim(i) { const [r, g, b] = C(HANG[i][1]); return HANG[i][2] ? Math.max(0.4, Math.min(1, 0.22 / (0.2126 * r + 0.7152 * g + 0.0722 * b))) : 1; }
   function blade(i, u, y, d0, d1, h, big) {
-    const [, col, mid] = HANG[i], c = mid ? C(col) : WHITE, w = d1 - d0, m = big ? 2.5 : mid ? 0.95 : 0.7, k = big ? 1 : 0.8, at = [u, y, (d0 + d1) / 2], Z = [0, 0, 1], Y = [0, 1, 0];
+    const [, col, mid] = HANG[i], c = mid ? scale(C(col), dim(i)) : WHITE, w = d1 - d0, m = big ? 2.5 : mid ? 0.95 : 0.7, k = big ? 1 : 0.8, at = [u, y, (d0 + d1) / 2], Z = [0, 0, 1], Y = [0, 1, 0];
     halo(at, Z, Y, w, h, big ? 0.36 : 0.2, scale(c, big ? (mid ? 0.12 : 0.07) : mid ? 0.24 : 0.11)); halo(at, Z, Y, w, h, m, scale(c, k * (big ? (mid ? 0.04 : 0.02) : mid ? 0.034 : 0.022))); // in its own plane, seen from both sides
     if (big) { halo(at, Z, Y, w, h, 1.0, scale(c, mid ? 0.055 : 0.028)); card([u, y, 0.03], [3.6, 0, 0], [0, h * 0.6 + 1.7, 0], scale(c, mid ? 0.15 : 0.07));} // on the wall over three storeys; the pavement under it mirrors it already (actors/wet-ground-walk.js), and a card there on top of a shop's own burnt it white
     else card([u, y, 0.03], [mid ? 2.0 : 1.5, 0, 0], [0, h * 0.62 + 0.9, 0], scale(c, mid ? 0.075 : 0.045));
@@ -193,7 +195,7 @@ export function litSigns(THREE, { W, M, rngOf, BOARDS }) {
     if (bigNear(x, z, nx, h < 2 ? 4 : 8)) return null;
     return h > 3 ? { i, y: y - h * 0.12, w: w * 0.78, h: h * 0.76 } : { i, y, w, h };
   }
-  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i, big) => (HANG[i][2] ? (big ? 1.7 : 0.95) : big ? 2.7 : 1.15);
+  const bladeUV = (i) => uvs(LIT.blade(i), S, S, 1), bladeTone = (i, big) => (HANG[i][2] ? (big ? 1.7 * dim(i) : 0.95) : big ? 2.7 : 1.15);
   // the street on a pane between a and b (u, d), from y0 to y1
   function pane(a, b, y0, y1, k = 0.16) { const s = hash(a[0], y0) * 0.24, t = Math.min(0.26, Math.abs(b[0] - a[0]) * 0.12 + 0.05), U = 0.505 + s, V = [0.02 + (y0 - 0.16) / 3, 0.02 + (y1 - 0.16) / 3]; quad(M.wash, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [k, k, k], { uv: [[U, V[0]], [U + t, V[0]], [U + t, V[1]], [U, V[1]]] }); }
   const crowds = (u) => { const { x, z, nx, nz } = W.getFrame(), X = x + u * nz, Z = z - u * nx; return Math.abs(nx) < 0.5 && BIG.some(([a, b]) => Math.abs(b - Z) < 1.8 && Math.abs(a - X) < 6.5); }; // also from a balcony that stands out from the wall, and some way along it: one looks at a sign from the side
