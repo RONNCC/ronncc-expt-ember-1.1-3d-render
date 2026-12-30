@@ -83,12 +83,15 @@ export const PASSES = {
   // One point that remembers how far off the middle of the view is (as 1/m); it moves there bit by bit, all on the card.
   focus: `uniform sampler2D tDepth; uniform float uEase; ${METRES}
     void main() {
-      float s = 0.0, n = 0.0;
+      float s = 0.0, n = 0.0, a = 0.0, m = 0.0;
       for ( int i = -2; i <= 2; i ++ ) for ( int j = -2; j <= 2; j ++ ) {
         float w = 1.0 / ( 1.0 + float( i * i + j * j ) );
-        s += w / metres( texture2D( tDepth, vec2( 0.5 ) + vec2( float( i ) * 0.022, float( j ) * 0.035 ) ).r ); n += w;
+        float d = metres( texture2D( tDepth, vec2( 0.5 ) + vec2( float( i ) * 0.022, float( j ) * 0.035 ) ).r ), q = w * smoothstep( ${FOCUS.soft[0].toFixed(2)}, ${FOCUS.soft[1].toFixed(2)}, d );
+        a += w / d; m += w; s += q / d; n += q;
       }
-      gl_FragColor = vec4( clamp( s / n, ${(1 / FOCUS.far).toFixed(4)}, ${(1 / FOCUS.near).toFixed(4)} ), 0.0, 0.0, uEase );
+      // What is right at the nose (a post one walks past) does not pull the eye off the street, unless it fills the middle.
+      float f = mix( a / m, s / max( n, 1e-4 ), smoothstep( 0.2, 0.45, n / m ) );
+      gl_FragColor = vec4( clamp( f, ${(1 / FOCUS.far).toFixed(4)}, ${(1 / FOCUS.near).toFixed(4)} ), 0.0, 0.0, uEase );
     }`,
   // Half size: the picture, and in alpha how far out of focus each point is (0..1 of the limit).
   half: `uniform sampler2D tScene, tDepth, tFocus; uniform vec2 uStep; uniform float uFocusOn; ${METRES}
