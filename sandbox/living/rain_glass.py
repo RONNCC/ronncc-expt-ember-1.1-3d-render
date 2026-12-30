@@ -596,7 +596,7 @@ def glints(P, catch, dist, s, c):
         k = (k * c.sum(1)) ** 2 + 1e-12
         at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
     grey = col.mean(1, keepdims=True)
-    return np.minimum(0.95 * catch[:, None] * (col + (grey - col) * PALE), 1.25), at
+    return np.minimum(0.62 * catch[:, None] * (col + (grey - col) * PALE), 0.8), at  # any brighter and the drops near lamps stand out as white beads, unlike the film's
 
 
 TURN = np.linspace(0, 2 * math.pi, 11)[:-1]
