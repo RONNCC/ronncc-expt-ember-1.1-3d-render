@@ -8,13 +8,14 @@ import { signFont, WALKING } from './walking.js';
 
 const S = 2048, G = 512;
 export const LIT = {
-  board: (i) => [(i % 3) * 682, Math.floor(i / 3) * 128, 682, 128], painted: (i) => [(i % 6) * 341, 768 + Math.floor(i / 6) * 64, 341, 64],
+  board: (i) => [(i % 4) * 512, Math.floor(i / 4) * 128, 512, 128], painted: (i) => [(i % 8) * 256, 768 + Math.floor(i / 8) * 64, 256, 64],
   blade: (i) => (i < 12 ? [i * 170, 964, 160, 640] : [(i - 12) * 170, 1612, 160, 426]),
   mirror: [520, 1612, 480, 426], picture: (i) => [1012 + i * 170, 1612, 160, 213], notice: (i) => [1012 + i * 256, 1834, 250, 204],
 };
-// a second name for some of the trades in BOARDS, so that a long street does not say the same thing over and over: [number in BOARDS, name, Latin line].
+// a second name for each trade in BOARDS, so that a long street does not say the same thing over and over: [number in BOARDS, name, Latin line].
 // Only characters the sign font already holds (assets/fonts/make-subset.sh). Each takes a cell after the BOARDS ones, lit and coloured as its trade's first.
-const SECOND = [[1, '順發米舖', 'SHUN FAT RICE'], [2, '金記紙鋪', 'KAM KEE PAPER'], [3, '良華綢緞', 'LEUNG WAH SILK'], [4, '泰昌染房', 'TAI CHEONG DYERS'], [5, '江記麵家', 'KONG KEE NOODLES'], [7, '萬安藥房', 'MAN ON DISPENSARY']];
+const SECOND = [[0, '永發茶行', 'WING FAT TEA'], [1, '順發米舖', 'SHUN FAT RICE'], [2, '金記紙鋪', 'KAM KEE PAPER'], [3, '良華綢緞', 'LEUNG WAH SILK'], [4, '泰昌染房', 'TAI CHEONG DYERS'], [5, '江記麵家', 'KONG KEE NOODLES'],
+  [6, '良友理髮', 'LEUNG YAU BARBER'], [7, '萬安藥房', 'MAN ON DISPENSARY'], [8, '大安電器', 'TAI ON ELECTRIC'], [9, '廣昌五金', 'KWONG CHEONG METALS'], [10, '良記五金', 'LEUNG KEE METALS'], [11, '金華茶樓', 'KAM WAH TEA HOUSE']];
 // how each name of BOARDS (facades.js) is lit: [kind, ground, ink, colour it throws on wall and road]
 const WHITE = [0.72, 0.92, 0.86], CREAM = '#ffe9bd';
 export const STYLE = [
