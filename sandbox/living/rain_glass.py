@@ -39,8 +39,8 @@ PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small 
 SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
-SHEEN = (0.3, 0.42, 0.48)  # the pale crescent low in every drop, where it turns the sky to the eye: without it a drop against a dark street cannot be seen
-BLUR = 0.001  # radians: the lens looks at the street, so the drops on the pane are a little out of focus
+SHEEN = (0.19, 0.27, 0.31)  # the pale crescent low in every drop, where it turns the sky to the eye: without it a drop against a dark street cannot be seen
+BLUR = 0.0017  # radians: the lens looks at the street, so the drops on the pane are a little out of focus
 SOFT = (0.0009, 0.0016)  # radians: how far the wet film and the mist on it spread the view, where the pane is clearest .. where it is wettest
 HALO = (0.072, 0.018)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
@@ -647,7 +647,7 @@ def draw_beads(ob, rows, pane, side, dist, focal, lights):
         half = (r + 0.5 * BLUR * dist) * (0.35 + 0.65 * np.exp(-dy / r)) * (1 - 0.5 * up)  # the drop is drawn out into its run
         px = x + half * across - 0.45 * lean * dy
         tx = np.broadcast_to(TILT[3] * across, px.shape)
-        sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), np.broadcast_to(0.8 * (1 - 0.8 * up), px.shape), np.broadcast_to(0.75 * col[on][:, None, None], (*px.shape, 3)), big[on], False)  # a run draws the same lights out to a line
+        sheet(px, np.broadcast_to(y + dy, px.shape), 0.3 * half * (1 - across ** 2), tx, np.zeros_like(px), np.broadcast_to(0.55 * (1 - 0.8 * up), px.shape), np.broadcast_to(0.5 * col[on][:, None, None], (*px.shape, 3)), big[on], False)  # a run draws the same lights out to a line
     if V:
         fill(ob, np.concatenate(V), np.concatenate(Q), np.zeros((base, 2)), {"tilt": np.concatenate(T), "fade": np.concatenate(F)[:, 0], "big": np.concatenate(F)[:, 1], "Glint": np.concatenate(G)})
     else:

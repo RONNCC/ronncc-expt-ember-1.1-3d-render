@@ -218,8 +218,8 @@ void main() {
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
   vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 1.7 * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
-  vec3 sheen = vec3(${WALKING ? '0.0' : '0.3, 0.42, 0.48'}) * (0.25 + 0.75 * vCatch) * smoothstep(0.1, 0.8, -vQ.y) * smoothstep(0.25, 0.65, rho); // SHEEN of the Blender side
-  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass + sheen), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
+  vec3 sheen = vec3(${WALKING ? '0.0' : '0.19, 0.27, 0.31'}) * (0.25 + 0.75 * vCatch) * smoothstep(0.1, 0.8, -vQ.y) * smoothstep(0.25, 0.65, rho); // SHEEN of the Blender side
+  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass + sheen), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.55 * (1.0 - 0.8 * up)));
 }`.replace('GAIN', '1.0');
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and
@@ -310,7 +310,7 @@ export function runners(seed, { x, half, h, lean, count, per }, { loop, fade }) 
   const r = rng(seed), out = [], period = loop / per, end = loop + fade;
   for (let i = 0, n = 700000; i < count; i++) {
     while ((++n * 0.6180339887) % 1 < 0.8) ; // bright ones
-    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.008 + 0.1 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
+    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.006 + 0.05 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
     for (let t = -phase; t < end; t += period) {
       const from = Math.max(0, t), to = Math.min(end, t + period), u = (from - t) / period, v = (to - t) / period;
       if (to - from >= 0.01) out.push({ n, t: from, len: to - from, x: px + dx * u, y: y - fall * u, dx: dx * (v - u), dy: -fall * (v - u), r: a, run: tail });
