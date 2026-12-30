@@ -286,7 +286,8 @@ export function buildFront(THREE, { group, halo, rnd }) {
     c.fillStyle = '#4a2010'; c.fillRect(82, 20, 90, 172); c.fillStyle = '#90481e'; c.fillRect(88, 28, 36, 80); c.fillRect(130, 28, 36, 80);
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, 'rgba(6,3,2,0.25)'); g.addColorStop(1, 'rgba(4,4,5,0.7)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
   });
-  foyer.color.setHex(0x2a160c); foyer.emissiveIntensity = 0.8;
+  foyer.color.setHex(0x40200c); foyer.emissiveIntensity = 1.25; // the film's entrance glows orange
+  if (!WALKING) sign('查詢', -15.9, -15.48, 1.24, 1.47, 52.6, '#eafff0', '#12452e', { k: 1.7, pad: 0.04 }); // the small enquiries board by the doors
   const canvas = std(0x101a20, { roughness: 0.9, emissive: 0x0b1215, emissiveIntensity: 1 });
   for (const [x0, x1, y] of [[-23.2, -21.75, 2.1], [-21.6, -18.8, 2.08], [-13.4, WALKING ? -11.3 : -11.7, 2.02], ...(WALKING ? [[-11.2, -9, 2.08]] : [])]) { const a = slab(canvas, x0, x1, y - 0.025, y + 0.025, 52.4, 53.5); a.rotation.x = 0.3; slab(canvas, x0, x1, y - 0.36, y - 0.17, 53.44, 53.46); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) rod(iron, [x, y - 0.19, 53.42], [x, y - 0.55, 52.4], 0.01); }
   for (const [x0, x1, m] of [[-23.1, -21.8, mouth], [-21.5, -20.1, cool], [-19.9, -18.55, cool], [-18.1, -15.5, foyer], [-14.8, -13.6, cool], [-13.3, -11.8, cool], [-11.1, -9.0, mouth]]) slab(m, x0, x1, 0.1, 1.95, B + 0.02, B + 0.05);
