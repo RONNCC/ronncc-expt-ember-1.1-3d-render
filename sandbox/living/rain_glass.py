@@ -36,10 +36,10 @@ VEIL = (0.15, 0.27, 0.355)  # share of the light on the pane that the condensati
 GAIN = 0.85  # of the light through a drop
 HIDE = 0.31  # share of the view that the thickest condensation hides
 PALE = 0.55  # the bright spot in a drop is burnt towards white, as every small strong light is on film
-SIGN = 8.0  # how much brighter than painted the signs are that a drop shows
+SIGN = 5.0  # how much brighter than painted the signs are that a drop shows
 DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks .. is as bright as signs are
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
-SHEEN = (0.19, 0.27, 0.31)  # the pale crescent low in every drop, where it turns the sky to the eye: without it a drop against a dark street cannot be seen
+SHEEN = (0.13, 0.185, 0.21)  # the pale crescent low in every drop, where it turns the sky to the eye: without it a drop against a dark street cannot be seen
 BLUR = 0.0017  # radians: the lens looks at the street, so the drops on the pane are a little out of focus
 SOFT = (0.0009, 0.0016)  # radians: how far the wet film and the mist on it spread the view, where the pane is clearest .. where it is wettest
 HALO = (0.072, 0.018)  # share of a sign's light that the mist spreads round it, and how far (radians)
@@ -596,7 +596,7 @@ def glints(P, catch, dist, s, c):
         k = (k * c.sum(1)) ** 2 + 1e-12
         at = -((a / (ang[..., None] + 1e-9) * rho[..., None]) * k[..., None]).sum(1) / k.sum(1)[:, None]
     grey = col.mean(1, keepdims=True)
-    return np.minimum(0.95 * catch[:, None] * (col + (grey - col) * PALE), 1.25), at
+    return np.minimum(0.62 * catch[:, None] * (col + (grey - col) * PALE), 0.8), at  # any brighter and the drops near lamps stand out as white beads, unlike the film's
 
 
 TURN = np.linspace(0, 2 * math.pi, 11)[:-1]
