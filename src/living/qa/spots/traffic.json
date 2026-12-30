@@ -1,4 +1,4 @@
-{ "t": 40, "spots": [
+{ "t": 40.5, "spots": [
   { "name": "harbour front west", "pos": [38, -24], "look": [0, 1.5, -26] },
   { "name": "harbour front east", "pos": [44, -26], "look": [78, 1.5, -28] },
   { "name": "waterfront road", "pos": [48, -14], "look": [70, 1.2, -15] },
