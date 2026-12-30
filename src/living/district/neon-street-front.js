@@ -109,14 +109,16 @@ export function buildFront(THREE, { group, halo, rnd }) {
   rod(rust, [-22.3, 4.62, F + 0.07], [-20.2, 4.55, F + 0.07], 0.018); rod(iron, [-24.4, 6.4, F + 0.05], [-18.6, 6.32, F + 0.05], 0.01); rod(iron, [-22.3, 3.3, F + 0.05], [-18.6, 3.22, F + 0.05], 0.012);
 
   // ---------- windows: steel casements with uneven panes, some with blinds or a curtain ----------
+  const wetEdge = std(0x6d8a8c, { emissive: 0x2a4246, emissiveIntensity: 1 }); // wet paint on the side of a frame that faces the signs
   const win = (x0, x1, y0, y1, mat, { cols = 3, rows = [0.36], z = F, blind = 0, open = -1, sill = true } = {}) => {
     slab(iron, x0 - 0.05, x1 + 0.05, y0 - 0.05, y1 + 0.05, z - 0.02, z + 0.02);
+    slab(wetEdge, x1 + 0.05, x1 + 0.072, y0 - 0.05, y1 + 0.072, z - 0.02, z + 0.045); slab(wetEdge, x0 - 0.05, x1 + 0.072, y1 + 0.05, y1 + 0.072, z - 0.02, z + 0.045);
     const w = (x1 - x0) / cols;
     if (mat.userData.room) slab(mat, x0, x1, y0, y1, z + 0.005, z + 0.03);
     for (let i = 0; i < cols; i++) { if (!mat.userData.room || i === open) for (let j = 0; j <= rows.length; j++) slab(i === open ? dark : mat === teal && (i * 2 + j) % 3 === 1 ? tealShade : mat, x0 + w * i, x0 + w * (i + 1), y1 - (y1 - y0) * (rows[j] ?? 1), y1 - (y1 - y0) * (j ? rows[j - 1] : 0), z + 0.005, z + (i === open ? 0.034 : 0.03)); if (i) slab(iron, x0 + w * i - 0.016, x0 + w * i + 0.016, y0, y1, z + 0.02, z + 0.06); }
     for (const q of rows) slab(iron, x0, x1, y1 - (y1 - y0) * q - 0.014, y1 - (y1 - y0) * q + 0.014, z + 0.02, z + 0.055);
     if (blind) for (let y = y1; y > y1 - (y1 - y0) * blind; y -= 0.045) slab(iron, x0, x1, y - 0.007, y + 0.007, z + 0.03, z + 0.045);
-    if (sill) slab(trim, x0 - 0.1, x1 + 0.1, y0 - 0.1, y0 - 0.05, z, z + 0.12);
+    if (sill) { slab(trim, x0 - 0.1, x1 + 0.1, y0 - 0.1, y0 - 0.05, z, z + 0.12); slab(wetEdge, x0 - 0.1, x1 + 0.1, y0 - 0.064, y0 - 0.05, z + 0.12, z + 0.132); }
   };
   const cooler = (x, y, z = F) => { slab(cloths[2], x - 0.21, x + 0.21, y - 0.13, y + 0.13, z, z + 0.27); for (let i = 0; i < 5; i++) slab(iron, x - 0.18, x + 0.18, y - 0.1 + i * 0.045, y - 0.085 + i * 0.045, z + 0.27, z + 0.28); rod(iron, [x - 0.17, y - 0.13, z + 0.22], [x - 0.17, y - 0.34, z], 0.01); rod(iron, [x + 0.17, y - 0.13, z + 0.22], [x + 0.17, y - 0.34, z], 0.01); };
   win(-21.62, -20.36, 4.98, 5.98, frosted, { cols: 4, rows: [0.24] }); for (const [i, q] of [[0, 0.66], [2, 0.71], [3, 0.64]]) slab(iron, -21.62 + i * 0.315, -21.305 + i * 0.315, 5.98 - q - 0.012, 5.98 - q + 0.012, F + 0.02, F + 0.055); slab(soot, -21.75, -20.23, 6.06, 6.14, F, F + 0.2); slab(trim, -21.75, -20.23, 6.135, 6.155, F, F + 0.205); win(-23.75, -22.85, 5.2, 6.05, pale, { cols: 3, rows: [], blind: 0.8 });
@@ -127,10 +129,11 @@ export function buildFront(THREE, { group, halo, rnd }) {
 
   // ---------- what people keep outside: a ledge under the big window with its pots, washing on the pipe ----------
   const leaf = std(0x1d3a24, { emissive: 0x081408, emissiveIntensity: 1 }), clay = std(0x6a3420, { emissive: 0x1a0c06, emissiveIntensity: 1 }), ledge = std(0x34474a, { emissive: 0x182629, emissiveIntensity: 1 });
+  const linen = [0x9aa8a4, 0x8a5a48, 0x5a7a86, 0xa89c7a].map((c) => std(c, { emissive: c, emissiveIntensity: 0.07 }));
   const ball = new THREE.SphereGeometry(1, 7, 5), pot = (x, y, z, q) => { slab(clay, x - 0.06 * q, x + 0.06 * q, y, y + 0.11 * q, z - 0.06, z + 0.06); for (const [dx, dy, r] of [[-0.05, 0.17, 0.07], [0.04, 0.2, 0.08], [0.01, 0.13, 0.06]]) { const m = new THREE.Mesh(ball, leaf); m.position.set(x + dx * q, y + dy * q, z); m.scale.set(r * q, r * q * 0.85, r * q); parts.add(m); } };
   slab(wallA, -21.8, -20.12, 4.56, 4.7, F, F + 0.17); slab(ledge, -21.8, -20.12, 4.68, 4.7, F + 0.17, F + 0.185);
   for (const [x, q] of [[-21.68, 1.1], [-21.47, 0.8], [-20.4, 1.25]]) pot(x, 4.7, F + 0.11, q);
-  for (const [x, w, drop, m] of [[-21.25, 0.22, 0.34, 3], [-20.96, 0.14, 0.26, 0], [-20.76, 0.24, 0.4, 2], [-20.45, 0.12, 0.2, 1]]) slab(cloths[m], x, x + w, 4.5 - drop, 4.5, F + 0.19, F + 0.2);
+  for (const [x, w, drop, m] of [[-21.25, 0.22, 0.34, 3], [-20.96, 0.14, 0.26, 0], [-20.76, 0.24, 0.4, 2], [-20.45, 0.12, 0.2, 1]]) slab(linen[m], x, x + w, 4.5 - drop, 4.5, F + 0.19, F + 0.2);
   rod(iron, [-21.35, 4.51, F + 0.2], [-20.28, 4.49, F + 0.2], 0.009);
 
   // ---------- loggias: rooms set back behind iron balconies, one over the other ----------
@@ -145,7 +148,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
     for (const x of [x0, x1]) { slab(iron, x - 0.015, x + 0.015, y + h - 0.02, y + h + 0.02, F, z); for (let q = F; q < z; q += 0.1) slab(iron, x - 0.008, x + 0.008, y, y + h, q - 0.008, q + 0.008); }
   };
   deck(-18.55, -16.0, 3.0, 53.5, 0.48, 0.1); for (const y of [4.4, 5.8, 7.2]) deck(-18.55, -16.0, y);
-  for (const x of [-18.62, -17.31, -16.0]) slab(soot, x - 0.09, x + 0.09, 2.92, 9, 53.36, 53.47); // piers from floor to floor
+  for (const x of [-18.62, -17.31, -16.0]) { slab(soot, x - 0.09, x + 0.09, 2.92, 9, 53.36, 53.47); slab(arris, x + 0.07, x + 0.09, 2.92, 9, 53.47, 53.48); } // piers from floor to floor, lit down one edge
   const back = 52.55; slab(soot, -18.6, -15.95, 2.92, 11, B, back);
   // the lit flat: a wide amber room with sliding doors, its pale kitchen and stair landing beside it, lamplight in the chinks of a screen
   win(-18.02, -17.34, 4.42, 5.48, amber, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.48, pale, { cols: 2, rows: [0.34, 0.66], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.4, kitchen, { cols: 2, rows: [0.4], z: back, sill: false });
