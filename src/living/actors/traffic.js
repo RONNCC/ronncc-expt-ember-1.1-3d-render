@@ -1027,6 +1027,7 @@ export function createView(THREE, district, meta) {
     const warmA = lit(0xffc880, 0.6), warmB = lit(0xffab5a, 0.45), warmC = lit(0xffe2ac, 0.85);
     const warmMats = [warmA, warmB, warmC];
     const woodDark = std(0x141a18, { roughness: 0.45, metalness: 0.2 });
+    const coolPost = std(0x101c1f, { roughness: 0.28, metalness: 0.45, emissive: 0x04090a, emissiveIntensity: 1 }); // the post beside her head, cold from the street
     // interior depth: one dark warm gradient pane over the lit saloon, opaque at the sill and
     // fading to nothing at the top of the glass, so each window falls off smoothly instead of
     // being one emissive panel (one material for every window, no extra lights)
@@ -1138,8 +1139,8 @@ export function createView(THREE, district, meta) {
           if (openView) { // a slim dark post
             if (i === 10) continue;
             // the two on either side of the film's view are set as its frame 592 has them: the near one broad, the far one raked a little
-            const [dx, w, rake] = i === 5 ? [-0.031, 0.032, 0.049] : i === 4 ? [0.004, 0.066, 0] : [0, 0.022, 0];
-            box(g, w, h + 0.04, 0.04, woodDark, x + dx, y, sd * (W / 2 + 0.012)).rotation.z = rake;
+            const [dx, w, rake] = i === 5 ? [-0.022, 0.027, 0.049] : i === 4 ? [0.004, 0.066, 0] : [0, 0.022, 0];
+            box(g, w, h + 0.04, 0.04, i === 4 ? coolPost : woodDark, x + dx, y, sd * (W / 2 + 0.012)).rotation.z = rake;
           } else box(g, 0.09, h + 0.04, 0.08, cream, x, y, sd * (W / 2 + 0.015));
         }
         if (openView) { // sash head and sill rail, seen from inside
