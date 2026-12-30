@@ -542,7 +542,8 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       box(M.matte, 0x140f0b, 0, 2.2, 0.86, 2.75, 0.56, 0.05); pane(sign, 0, 2.2, 0.892, 2.6, 0.5, 0, 0.9);
       for (let k = 0; k < 4; k++) pane(`menu${(k + i) % 4}`, -1.45 + k * 0.2, 1.62, 0.84, 0.17, 0.6, 0, 0.7);
       // back shelves: bowls, jars, bottles, a lit back wall
-      B.add('box', M.glow, 0xffb466, 0, 1.55, -0.79, w - 0.2, 1.35, 0.02, 0, 0, 0, 0.3);
+      B.add('box', M.glow, 0xffb466, 0, 1.55, -0.79, w - 0.2, 1.35, 0.02, 0, 0, 0, WALKING ? 0.13 : 0.3);
+      if (WALKING) { for (const y of [1.15, 1.55, 1.92]) box(M.matte, 0x6a4526, 0, y - 0.055, -0.775, w - 0.2, 0.09, 0.004); for (let k = 0; k <= 10; k++) box(M.matte, 0x6a4526, -(w - 0.2) / 2 + k * (w - 0.2) / 10, 1.55, -0.775, 0.012, 1.35, 0.003); } // on foot: boards with a shadow under each shelf, not one lit sheet
       for (const y of [1.15, 1.55, 1.92]) { box(M.matte, C.woodDark, 0, y, -0.66, w - 0.12, 0.03, 0.26);
         for (let k = 0; k < 11; k++) { const bx = -1.45 + k * 0.29 + rnd() * 0.05, t = rnd(); if (t < 0.4) for (let q = 0; q < 3; q++) B.add('tub', M.matte, 0xd8d4c4, bx, y + 0.05 + q * 0.04, -0.66, 0.15, 0.06, 0.15); else if (t < 0.75) { B.add('cyl', M.metal, [0x8a4a22, 0x4a6a3a, 0xa8863a][k % 3], bx, y + 0.12, -0.66, 0.12, 0.2, 0.12); B.add('cyl', M.matte, 0x9a2f20, bx, y + 0.23, -0.66, 0.11, 0.03, 0.11); } else { B.add('cyl', M.metal, 0x2f5a3c, bx, y + 0.1, -0.66, 0.07, 0.2, 0.07); B.add('cyl', M.metal, 0x2f5a3c, bx, y + 0.24, -0.66, 0.03, 0.1, 0.03); } } }
       // counter top: stove and wok, pots, chopping board, bowls
