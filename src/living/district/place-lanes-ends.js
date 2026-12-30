@@ -100,6 +100,14 @@ export function buildEnds(K, P) {
         K.lamp(x, y - 0.55, z, 0xffc070, 1.1, 3.8); K.halo(x, y - 0.16, z, 1.1, 0xffc070, 0.28); K.pool(x, y - 0.215, z, 2.6, 3.4, 0xffb868, 0.16, 0, PI / 2); // and what it throws back up at the beams
       }
     }
+    if (WALKING) { // the piers that carry it: posted bills, a down pipe, a banded foot, where each was one bare slab
+      for (const [z, ry, n] of [[26.3, 0, 0], [37.7, PI, 4]]) { const out = ry ? -1 : 1;
+        for (const [dx, y, w, h, i, rz] of [[0.75, 1.75, 0.5, 0.75, 0, 0.02], [1.32, 1.68, 0.5, 0.75, 1, -0.03], [1.9, 1.8, 0.46, 0.7, 2, 0.015], [3.15, 1.6, 0.52, 0.78, 3, -0.02], [3.3, 2.45, 0.4, 0.55, 5, 0.04], [1.05, 2.5, 0.36, 0.34, 9, -0.1]]) K.frame(76 + dx, z, ry, () => K.bill(i < 8 ? (i + n) % 8 : i, 0, y, 0.012, w, h, rz, i === 1 ? 0.04 : 0), 0);
+        K.rod(M.metal, 0x46524e, [78.6, 0, z + out * 0.09], [78.6, 4.7, z + out * 0.09], 0.065); for (const y of [0.9, 2.2, 3.5]) slab(M.metal, 0x2a302e, 78.5, 78.7, y, y + 0.07, z + (out > 0 ? 0 : -0.17), z + (out > 0 ? 0.17 : 0));
+      }
+      for (const [a, b] of [[21.8, 22.5], [25.4, 26.3], [37.7, 38.6], [41.5, 42.2]]) { for (let k = 0; k < 6; k++) slab(M.matte, k % 2 ? 0x1c1f20 : 0xa8903c, X - 0.13, X - 0.1, k * 0.15, (k + 1) * 0.15, a + 0.04, b - 0.04);
+        K.frame(X - 0.01, (a + b) / 2, -PI / 2, () => K.bill(a % 3 | 0, 0, 1.85, 0.012, Math.min(0.5, b - a - 0.14), 0.72, 0.02), 0); }
+    }
     if (!WALKING) { // on foot crossing.js builds four houses of the facade kit here
     slab(M.plaster, W, X + 0.05, 90, 5.5, 18.5, 21.9, 42.1); slab(M.stone, 0x6a6a60, X - 0.4, 90, 18.5, 18.9, 21.6, 42.4);
     for (const y of [8.6, 11.7, 14.8]) slab(M.stone, 0x7a776a, X - 0.08, X + 0.1, y - 0.07, y + 0.07, 21.9, 42.1);
