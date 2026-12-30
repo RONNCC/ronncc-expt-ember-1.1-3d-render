@@ -92,14 +92,15 @@ function peopleMaterial() {
 }
 
 // One geometry for a body, one of its haircuts and one of its faces (built once, shared by everyone who has the same).
-function shape(pack, look, hair, face) {
-  const key = `${look}_near|${hair}|${face}`;
+function shape(pack, look, hair, face, bag = true) {
+  const key = `${look}_near|${hair}|${face}${bag ? '' : '|nobag'}`;
   if (pack.shapes.has(key)) return pack.shapes.get(key);
   const parts = [pack.geo[`${look}_near`], pack.geo[`${look}_h${hair}`]].filter(Boolean), g = new THREE.BufferGeometry();
   const N = parts.reduce((q, a) => q + a.attributes.position.count, 0);
   const join = (get, k, T = Float32Array) => { const o = new T(N * k); let at = 0; for (const a of parts) { const v = get(a); o.set(v, at); at += v.length; } return o; };
   for (const [k, w, T] of [['position', 3], ['normal', 3], ['uv', 2], ['uv1', 2], ['skinIndex', 4, Uint16Array], ['skinWeight', 4]]) g.setAttribute(k, new THREE.BufferAttribute(join((a) => a.attributes[k].array, w, T), w));
-  let off = 0; const ix = []; for (const a of parts) { for (const i of a.index.array) ix.push(i + off); off += a.attributes.position.count; }
+  let off = 0; let ix = []; for (const a of parts) { for (const i of a.index.array) ix.push(i + off); off += a.attributes.position.count; }
+  if (!bag) ix = withoutBag(ix, g, pack);
   g.setIndex(new THREE.BufferAttribute(Uint16Array.from(ix), 1));
   g.userData.base = join((a) => a.userData.base, 3);
   if (WALKING && parts[1]?.userData.crease) g.userData.edge = join((a) => a.userData.crease ?? new Float32Array(a.attributes.position.count).fill(1), 1); // a haircut: how near its edge
@@ -119,6 +120,16 @@ function shape(pack, look, hair, face) {
   if (WALKING && parts[1]) sinkScalp(g, pack.looks[look], pack.index);
   pack.shapes.set(key, g);
   return g;
+}
+
+// A shoulder bag is leather that hangs from the hips and a collar bone only (build_people.py, shoulder_bag): held out stiff in the air
+// beside someone on a seat, so whoever sits has put it down.
+function withoutBag(ix, g, pack) {
+  const uv = g.attributes.uv.array, J = g.attributes.skinIndex.array, W = g.attributes.skinWeight, held = new Set(['hips', 'clavL', 'clavR'].map((b) => pack.index[b]));
+  const bag = (i) => { if (Math.round(uv[2 * i] * 16) !== 7) return false; for (let k = 0; k < 4; k++) if (W.getComponent(i, k) > 0.001 && !held.has(J[4 * i + k])) return false; return true; };
+  const out = [];
+  for (let t = 0; t < ix.length; t += 3) if (!(bag(ix[t]) && bag(ix[t + 1]) && bag(ix[t + 2]))) out.push(ix[t], ix[t + 1], ix[t + 2]);
+  return out;
 }
 
 // The walk's soft shade and folds (people-cloth.js), worked out once per body; a haircut hangs free, so it is simply open to the light.
@@ -152,7 +163,7 @@ function tinted(pack, name, coat, legs, src = pack.geo[name], variant = '', skin
   return g;
 }
 
-export function createPerson(pack, { look = 'office', seed = 0.5, coat = 0x3a4656, legs = 0x24272e, hair = 0, face = 0, skin = 0xffffff, hairTint = 0xffffff, dry = false, name = `person_${look}` } = {}) {
+export function createPerson(pack, { look = 'office', seed = 0.5, coat = 0x3a4656, legs = 0x24272e, hair = 0, face = 0, skin = 0xffffff, hairTint = 0xffffff, dry = false, bag = true, name = `person_${look}` } = {}) {
   const L = pack.looks[look], n = pack.names.length, I = pack.index;
   const group = new THREE.Group(); group.name = name;
   const rest = L.rest.map((r) => new THREE.Vector3(...r));
@@ -162,7 +173,7 @@ export function createPerson(pack, { look = 'office', seed = 0.5, coat = 0x3a465
     b.position.copy(rest[i]); if (p >= 0) { b.position.sub(rest[p]); bones[p].add(b); } else group.add(b);
   });
   const cut = L.hairs ? hair % L.hairs : 0, fc = face % (L.faces ?? 1);
-  const near = tinted(pack, `${look}_near`, coat, legs, shape(pack, look, cut, fc), `|${cut}|${fc}`, skin, hairTint, dry), far = tinted(pack, `${look}_far`, coat, legs, pack.geo[`${look}_far`], '', skin, hairTint, dry);
+  const near = tinted(pack, `${look}_near`, coat, legs, shape(pack, look, cut, fc, bag), `|${cut}|${fc}${bag ? '' : '|nobag'}`, skin, hairTint, dry), far = tinted(pack, `${look}_far`, coat, legs, pack.geo[`${look}_far`], '', skin, hairTint, dry);
   const mesh = new THREE.SkinnedMesh(near, pack.material);
   mesh.name = `${name}_mesh`;
   mesh.frustumCulled = false; // culled as a whole by whoever owns the group
