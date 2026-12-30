@@ -691,7 +691,7 @@ FOLDS = [  # points, half width in pixels, height towards the camera in metres, 
     ([(22, 124), (100, 133), (170, 156), (222, 166)], 9.0, -0.0050, 0.38),
     ([(40, 106), (130, 112), (196, 134)], 9.0, 0.0030, -0.10),
 ]
-RIM = [(0, -0.002), (60, 0.002), (115, -0.001), (175, -0.001), (212, -0.006), (240, 0.001), (262, 0.008), (292, 0.018), (318, 0.019), (350, 0.004), (400, 0.0)]
+COLLAR = [(0, -0.002), (60, 0.002), (115, -0.001), (175, -0.001), (212, -0.006), (240, 0.001), (262, 0.008), (292, 0.018), (318, 0.019), (350, 0.004), (400, 0.0)]
 
 
 def seen(Q):
@@ -736,7 +736,7 @@ def press(Q):
         dark += shade * k
     j = np.arange(Q.shape[1])
     rim = np.exp(-((j / FINE - (N_COAT + 4)) / 3.0) ** 2)[None]           # the rows round the top of the collar's stand
-    Q[..., 2] += np.interp(uv[..., 0], *zip(*RIM)) * rim * near
+    Q[..., 2] += np.interp(uv[..., 0], *zip(*COLLAR)) * rim * near
     return Q, dark
 
 
