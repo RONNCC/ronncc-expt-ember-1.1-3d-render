@@ -148,7 +148,7 @@ export function createKit(THREE, { seed = 1723, name = 'place', atlasSize: ATLAS
         for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = (i * (nv + 1) + j) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       } else for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      const band = q.stripe ? (i) => (Math.floor(i / ((nv + 1) * 2)) % 2 ? q.stripe : color) : color;
+      const band = q.shade ? (i) => q.shade(uv[i * 2], uv[i * 2 + 1]) : q.stripe ? (i) => (Math.floor(i / ((nv + 1) * 2)) % 2 ? q.stripe : color) : color; // shade(u, v): a colour of its own at every point
       const id = new THREE.Matrix4(), run = (f) => { let l = 0, a = f(0); for (let i = 1; i <= 6; i++) { const b = f(i / 6); l += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); a = b; } return l; }, L = [run((t) => fn(t, 0.5)), run((t) => fn(0.5, t)), 1];
       g.setIndex(idx); g.computeVertexNormals(); push(g, band, id, { coat: COAT.cloth, ...q }, 'cloth', ...L);
       g.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); push(g, band, id, { coat: COAT.cloth, ...q }, 'cloth', ...L);
