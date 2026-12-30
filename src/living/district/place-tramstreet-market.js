@@ -114,7 +114,13 @@ const STALLS = {
     K.rod(WOOD, [-w / 2, 2.12, -0.12], [w / 2, 2.12, -0.12], 0.015);
     for (let k = 0; k < Math.floor(w / 0.26); k++) { // goldfish in tied bags on a pole
       const x = -w / 2 + 0.2 + k * 0.26, y = 1.93 - (k % 2) * 0.09; K.rod(0xc9c2ac, [x, y + 0.06, -0.12], [x, 2.12, -0.12], 0.006, { seg: 3 });
-      K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.078, 0.098, 0.078, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); K.ball(0xe07a2c, x + 0.02, y - 0.05, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
+      if (WALKING) { // seen from close by: a bag round at the bottom, drawn to a neck with red string, the water level in it
+        K.lathe(0x7fc4c0, x, y - 0.035, -0.12, [[0, -0.09], [0.05, -0.084], [0.074, -0.052], [0.077, -0.012], [0.062, 0.032], [0.032, 0.068], [0.012, 0.086], [0.022, 0.106], [0.036, 0.12]], { m: 'glass', seg: 16 });
+        K.lathe(0x3f8f92, x, y - 0.035, -0.12, [[0, -0.082], [0.045, -0.077], [0.066, -0.048], [0.069, -0.012], [0.058, 0.014], [0, 0.014]], { glow: 0.35, seg: 16 });
+        K.ball(0xb8321e, x, y + 0.052, -0.12, 0.018, 0.009, 0.018);
+      } else { K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.078, 0.098, 0.078, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); }
+      K.ball(0xe07a2c, x + 0.02, y - 0.05, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
+      if (WALKING) K.ball(0xf0903c, x - 0.012, y - 0.05, -0.187, 0.011, 0.017, 0.004, { glow: 0.7 });
     }
     for (const x of [-w / 2 - 0.25, w / 2 + 0.22]) { if (WALKING) K.apart(() => bucket(K, x, 0.3)); else { K.cyl(0x4a7a86, x, 0.2, 0.3, 0.2, 0.16, 0.36, { m: 'gloss' }); K.cyl(0x16292c, x, 0.37, 0.3, 0.18, 0.18, 0.01, { m: 'gloss' }); } K.collide(x, 0.2, 0.3, 0.18, 0.2, 0.18); }
     if (WALKING) { K.apart(() => { K.who('stand', w / 2 + 0.34, 0.95, Math.PI - 0.5, look(0x3c5560, 0x2a3238)); K.light(w / 2 + 0.1, 1.95, 0.3, { color: 0xffc890, i: 0.8, r: 3 }); }); } else seller(K, w / 2 - 0.7, 1.45, 'stand', 0x3c5560);
