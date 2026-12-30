@@ -686,8 +686,8 @@ def head(col, parent):
 # down from the neck to the right shoulder and a soft crease lies across. These are pressed into the settled cloth, drawn where
 # the shot's camera sees them: points are pixels of its frame 592 (1280x640, 400 rows down), measured on the film.
 FOLDS = [  # points, half width in pixels, height towards the camera in metres, darkening
-    ([(232, 112), (268, 146), (334, 174), (412, 176)], 7.0, 0.0080, -0.22),
-    ([(246, 132), (282, 164), (340, 190), (400, 194)], 8.0, -0.0035, 0.22),
+    ([(214, 92), (240, 122), (272, 150), (334, 175), (424, 177)], 6.0, 0.0065, -0.20),
+    ([(216, 108), (250, 138), (282, 165), (340, 189), (420, 193)], 7.0, -0.0028, 0.14),
     ([(22, 124), (100, 133), (170, 156), (222, 166)], 9.0, -0.0050, 0.38),
     ([(40, 106), (130, 112), (196, 134)], 9.0, 0.0030, -0.10),
 ]
