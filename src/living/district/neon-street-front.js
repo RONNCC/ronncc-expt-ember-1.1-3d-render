@@ -89,7 +89,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
 
   const wallA = std(0x141d20, { emissive: 0x03080b, emissiveIntensity: 1 }), wallB = std(0x10181b, { emissive: 0x03070a, emissiveIntensity: 1 }), trim = std(0x192327), soot = std(0x080d10), iron = std(0x0b1012, { roughness: 0.55, metalness: 0.3 }), rust = std(0x2e1d14, { roughness: 0.7 }), cloths = [0x46555a, 0x5a3b30, 0x33454e, 0x5d5a50].map((c) => std(c));
   const lived = (name, hex, k, how, paint = room) => { const m = textMat(THREE, `neonStreet.room.${name}`, 128, 128, parseInt(hex.slice(1), 16), true, paint(hex, how ?? undefined)); m.color.setHex(0x0a0a0a); m.emissiveIntensity = k; m.userData.room = true; return m; };
-  const teal = glow(0x4a8f8a, 0.42), tealShade = glow(0x376f70, 0.4), tealDim = glow(0x2a6462, 0.36), orange = lived('orange', '#d8702a', 1.6, { curtain: 0.3, lamp: 0.6 }), amber = lived('amber', '#ea8634', 0.95, { curtain: 0.4, lamp: 0.55, low: 0.2, door: 0.14, shelf: 0.56, shade: 0.46 }), pale = lived('pale', '#bccac0', 1.35, { curtain: 0.35, shelf: 0.14, door: 0.6 }), dark = lived('night', '#1d3038', 0.55, null, sky);
+  const teal = glow(0x4a8f8a, 0.42), tealShade = glow(0x376f70, 0.4), tealDim = glow(0x2a6462, 0.36), orange = lived('orange', '#d8702a', 1.6, { curtain: 0.3, lamp: 0.6 }), amber = lived('amber', '#e47c2e', 0.8, { curtain: 0.4, lamp: 0.55, low: 0.2, door: 0.14, shelf: 0.56, shade: 0.46 }), pale = lived('pale', '#bccac0', 1.35, { curtain: 0.35, shelf: 0.14, door: 0.6 }), dark = lived('night', '#1d3038', 0.55, null, sky);
   const frosted = lived('frost', '#4fa09a', 0.82, null, frost), kitchen = lived('kitchen', '#c9b27a', 0.9, { curtain: 0.2, lamp: 0.7, shelf: 0.1, shade: 0.72, low: 0.4 });
   const haze = glow(0x566c80, 0.62), hazeHi = glow(0x8a9fb2, 0.85), hazeLo = glow(0x34485a, 0.5), tubes = glow(0xffa040, 2.2), bulb = glow(0xffb050, 3);
   const F = 52.9, B = 52.12; // face of the upper floors over the pavement, and of the wall behind
@@ -123,7 +123,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   win(-23.7, -22.75, 3.35, 4.1, orange, { cols: 3, rows: [0.5], blind: 1 }); win(-21.75, -20.6, 3.3, 4.08, dark, { cols: 3, rows: [0.3] }); win(-25.9, -24.8, 5.0, 6.0, tealDim, { cols: 3 });
   win(-21.9, -20.5, 6.7, 7.5, dark, { cols: 4 }); win(-24, -22.8, 6.8, 7.5, tealDim, { cols: 3 });
   win(-19.95, -19.3, 3.1, 4.14, orange, { cols: 3, rows: [0.72], blind: 0.45 }); win(-19.8, -19.0, 5.0, 5.95, dark, { cols: 3 }); win(-18.98, -18.7, 3.1, 4.07, tealDim, { cols: 1, rows: [0.3, 0.7] });
-  cooler(-22.05, 3.05); cooler(-20.35, 4.72); cooler(-19.4, 4.7); cooler(-24.1, 4.75);
+  cooler(-22.05, 3.05); cooler(-21.36, 3.13); cooler(-20.35, 4.72); cooler(-19.4, 4.7); cooler(-24.1, 4.75);
 
   // ---------- what people keep outside: a ledge under the big window with its pots, washing on the pipe ----------
   const leaf = std(0x1d3a24, { emissive: 0x081408, emissiveIntensity: 1 }), clay = std(0x6a3420, { emissive: 0x1a0c06, emissiveIntensity: 1 }), ledge = std(0x34474a, { emissive: 0x182629, emissiveIntensity: 1 });
@@ -149,6 +149,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   const back = 52.55; slab(soot, -18.6, -15.95, 2.92, 11, B, back);
   // the lit flat: a wide amber room with sliding doors, its pale kitchen and stair landing beside it, lamplight in the chinks of a screen
   win(-18.02, -17.34, 4.42, 5.48, amber, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.48, pale, { cols: 2, rows: [0.34, 0.66], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.4, kitchen, { cols: 2, rows: [0.4], z: back, sill: false });
+  slab(iron, -17.058, -17.012, 4.42, 5.48, back + 0.03, back + 0.07); slab(iron, -17.24, -16.83, 5.11, 5.15, back + 0.03, back + 0.07); // the pale window's heavier frame
   slab(amber, -18.49, -18.42, 4.45, 4.98, back, back + 0.02); slab(amber, -18.17, -18.1, 4.45, 4.95, back, back + 0.02);
   pot(-18.2, 5.8, 53.52, 1); pot(-18.0, 5.8, 53.52, 0.75); pot(-16.3, 4.4, 53.52, 0.9);
   const flag = glow(0x8a1a12, 0.5, 0x200604); // a string of little red pennants at the right
