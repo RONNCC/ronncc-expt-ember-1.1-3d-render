@@ -741,7 +741,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     film = film_at(pane["bands"], lean, P[:, 0], P[:, 1]) * wet
     e = np.array(cam.matrix_world.translation)
     S = lights.at(dg, e)
-    col, air, glow, neon = np.zeros((len(P), 3)), np.tile(sky, (len(P), 1)), 0.0, 0.0
+    col, air, glow, neon = np.zeros((len(P), 3)), np.tile(sky, (len(P), 1)), 0.0, np.zeros((len(P), 3))
     used = none
     if len(S):
         Mi = np.array(M.inverted())
@@ -788,7 +788,7 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     i = np.arange(nx * ny).reshape(ny, nx)
     quads = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     fill(ob, np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1), quads, P,
-         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": (veil_at(h, P[:, 0], P[:, 1]) * (0.62 + 0.38 * smooth(0.18, 0.45, P[:, 1] / h + 0.5)))[:, None] * wet * (VEIL * air + glow) + 0.5 * wet * neon},
+         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": (veil_at(h, P[:, 0], P[:, 1]) * (0.42 + 0.78 * smooth(0.18, 0.55, P[:, 1] / h + 0.5)))[:, None] * wet * (VEIL * air + glow) + 0.5 * wet * (neon + 0.28 * (np.mean(neon, axis=-1, keepdims=True) - neon))},  # the red mist greys a little as it spreads
          np.stack([P[:, 0] / w + 0.5, psi_at(lean, P[:, 0], P[:, 1]) / pane["period"]], 1))
     return used
 
