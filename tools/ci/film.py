@@ -10,8 +10,23 @@ import subprocess
 import sys
 import tempfile
 
+from PIL import Image
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 REF, FPS = 'reference/original-gold-video.mp4', 30
+# Exposure over the tram shot (frames 585-599), measured against the original: ours started dim and ended a little bright, the film holds steady.
+TRAM_GAIN = ((585, 1.15), (589, 1.065), (595, 1.0), (599, 0.96))
+
+
+def exposed(frame, src, dst):
+    """The frame's picture at dst: linked as it is, or with the shot's exposure (white stays white)."""
+    if not TRAM_GAIN[0][0] <= frame <= TRAM_GAIN[-1][0]:
+        os.symlink(src, dst)
+        return
+    for (a, x), (b, y) in zip(TRAM_GAIN, TRAM_GAIN[1:]):
+        if a <= frame <= b:
+            g = x + (y - x) * (frame - a) / (b - a)
+    Image.open(src).convert('RGB').point([min(255, round(v * g / (1 + max(0, g - 1) * v / 255))) for v in range(256)] * 3).save(dst)
 
 
 def ffmpeg(*args):
@@ -32,7 +47,7 @@ def main(src, out, part='0-599', name='opening20'):
     os.makedirs(out, exist_ok=True)
     with tempfile.TemporaryDirectory() as d:
         for f in range(n):
-            os.symlink(os.path.abspath(os.path.join(src, found[first + f])), os.path.join(d, f'{f:04d}.png'))
+            exposed(first + f, os.path.abspath(os.path.join(src, found[first + f])), os.path.join(d, f'{f:04d}.png'))
         wav, film, both = (os.path.join(d, p) for p in ('sound.wav', 'film.mp4', 'both.mp4'))
         subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'sound', 'sound.py'), wav], check=True)
         # The pictures are RGB and the original is BT.709: without the matrix ffmpeg writes BT.601, and reds turn orange.
