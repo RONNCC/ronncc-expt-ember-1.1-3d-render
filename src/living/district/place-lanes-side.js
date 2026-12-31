@@ -105,7 +105,13 @@ export function buildSide(K, P) {
     booth(4.0, 1.15, 0x3a4c58, 0xffd8a0, 1.2);
     K.pic('shelves0', PICS.shelves(40), 200, 200, -1.0, 1.6, 0.1, 1.9, 2.0, 0, { lit: false, flat: 0xa08858 }); K.pic('shelves3', PICS.shelves(43), 200, 200, 1.0, 1.6, 0.1, 1.9, 2.0, 0, { lit: false, flat: 0xa08858 });
     K.box(M.matte, 0x4a3826, 0.5, 0.42, 0.92, 2.4, 0.84, 0.36); K.box(M.matte, 0x7a6240, 0.5, 0.86, 0.9, 2.5, 0.04, 0.46);
-    for (let i = 0; i < 11; i++) for (let j = 0; j < 2; j++) { const n = 1 + (rnd() * 4 | 0); K.box(M.matte, [0xd8d0b8, 0x8c3a30, 0x3a5a7a, 0x3c6a58, 0xc8a860][(i * 3 + j) % 5], -0.6 + i * 0.22, 0.88 + n * 0.018, 0.8 + j * 0.2, 0.17, n * 0.036, 0.15, rnd() * 0.2 - 0.1); }
+    for (let i = 0; i < 11; i++) for (let j = 0; j < 2; j++) { const n = 1 + (rnd() * 4 | 0), x = -0.6 + i * 0.22, z = 0.8 + j * 0.2, ry = rnd() * 0.2 - 0.1, q = (i * 3 + j) % 5;
+      if (!WALKING) { K.box(M.matte, [0xd8d0b8, 0x8c3a30, 0x3a5a7a, 0x3c6a58, 0xc8a860][q], x, 0.88 + n * 0.018, z, 0.17, n * 0.036, 0.15, ry); continue; }
+      const name = ['香茶', '米餅', '大藥', '金記', '涼茶'][(q + j * 2) % 5], uv = K.atlas.cell(`packet${name}`, 116, 52, (c, w, h) => { c.fillStyle = '#ded4ba'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8c2a1c'; c.lineWidth = 3; c.strokeRect(4, 4, w - 8, h - 8); c.fillStyle = '#8c2a1c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 32px "WingKeeSign",serif'; c.fillText(name, w / 2, h / 2 + 1); });
+      for (let k = 0; k < n; k++) { const a = ry + (k % 2 ? 0.07 : -0.05) * (k > 0), y = 0.88 + k * 0.036 + 0.017; // on foot: packets one on another, each in its paper with the maker's label (as one block they read as toy bricks)
+        K.box(M.matte, [0xc8bea4, 0x8a4034, 0x4c6476, 0x48624e, 0xb29450][q], x, y, z, 0.17, 0.032, 0.15, a);
+        K.plane(M.paint, 0xc8c0ac, x + Math.sin(a) * 0.0765, y, z + Math.cos(a) * 0.0765, 0.085, 0.026, a, 0, uv);
+        if (k === n - 1) K.plane(M.paint, 0xc8c0ac, x, y + 0.017, z, 0.13, 0.085, a, -PI / 2, uv); } }
     for (let i = 0; i < 6; i++) P.lantern(-1.7 + i * 0.66, 2.36 - (i % 2) * 0.12, 1.1, [0xe8a048, 0xd86a40, 0xc8c070, 0xe89050, 0x7ab8a0, 0xe0a860][i], 0.14, i % 2 ? 0.7 : 1);
     K.frame(-1.35, 0.95, 0, () => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) K.pic(`poster${(i + j) % 4}`, PICS.poster((i + j) % 4), 180, 252, -0.42 + i * 0.28, 0.4 + j * 0.36, 0.06 - j * 0.05, 0.25, 0.32, 0, { lit: false, flat: 0xb8a888 }); K.box(M.matte, 0x5a4630, 0, 0.95, -0.12, 1.2, 1.6, 0.04, 0, -0.1); }, 0);
     K.person(0.7, 0.5, 0, 'serve', { coat: 0x6a7a88, pants: 0x34343a, hair: 0x1c181a, h: 0.94 });
