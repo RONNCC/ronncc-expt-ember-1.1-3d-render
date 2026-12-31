@@ -11,6 +11,7 @@ import { makeKit, PICS, SW } from './place-lanes-kit.js';
 import { makeProps } from './place-lanes-props.js';
 import { WALKING } from './walking.js';
 import { plantShape } from './plants-walk.js';
+import { walkCover } from './place-tramstreet-market.js';
 
 const PI = Math.PI, WARM = 0xffc078, FAM = '"WingKeeSign","Noto Sans CJK TC",Arial,sans-serif';
 
@@ -53,6 +54,7 @@ const ART = {
   tin: (c, w, h) => { c.fillStyle = '#c8a03c'; c.fillRect(0, 0, w, h); c.fillStyle = '#8c2a1c'; c.beginPath(); c.arc(w / 2, h * 0.44, w * 0.36, 0, 7); c.fill(); put(c, '油', w / 2, h * 0.45, w * 0.44, '#f4e4b0'); c.fillStyle = '#3a2a14'; c.fillRect(w * 0.12, h * 0.83, w * 0.76, h * 0.07); },
   slate: (lines) => (c, w, h) => { c.fillStyle = '#1c2a26'; c.fillRect(0, 0, w, h); lines.forEach((s, i) => put(c, s, w / 2, h * (0.16 + i * 0.72 / Math.max(1, lines.length - 1)), Math.min(h * 0.17, w * 0.8 / s.length), i ? '#e8e0c8' : '#f0c860')); },
 };
+const coverArt = (k) => (WALKING ? (c, w, h) => walkCover(c, w, h, k) : ART.cover(k));
 
 export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const group = new THREE.Group(); group.name = 'place.mainroad';
@@ -165,11 +167,11 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   });
   N(-14.3, () => { // news stand: counter of papers, magazines on a line, the seller behind
     booth(2.7, 1.06, 0x30493f, { back: null, i: 0.9 });
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) { const k = (r * 3 + i * 5) % 6; K.pic(`mr.cover${k}`, ART.cover(k), 96, 128, -1.13 + i * 0.323, 1.1 + r * 0.47, 0.135, 0.29, 0.41, 0, { lit: false, flat: 0xa06a50 }); }
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) { const k = WALKING ? (r * 8 + i * 5) % 12 : (r * 3 + i * 5) % 6; K.pic(`mr.cover${k}`, coverArt(k), 96, 128, -1.13 + i * 0.323, 1.1 + r * 0.47, 0.135, 0.29, 0.41, 0, { lit: false, dim: WALKING ? 0.62 : 1, flat: 0xa06a50 }); }
     K.box(M.matte, 0x3a2c1c, 0, 0.36, 0.8, 2.6, 0.72, 0.5); K.box(M.matte, 0x5c4a30, 0, 0.75, 0.82, 2.66, 0.05, 0.56);
     for (let i = 0; i < 4; i++) K.box(M.matte, 0x2c5a4a, -0.98 + i * 0.655, 0.36, 1.055, 0.6, 0.6, 0.012);
     for (let i = 0; i < 7; i++) { const u = -1.1 + i * 0.367, h = 0.05 + rnd() * 0.12; K.box(M.matte, 0xc4bea8, u, 0.775 + h / 2, 0.84, 0.31, h, 0.42); flat('mr.paper', ART.paper, 150, 210, u, 0.778 + h, 0.84, 0.31, 0.42); }
-    K.rod(M.matte, 0x14100c, [-1.32, 2.28, 1.03], [1.32, 2.28, 1.03], 0.006); for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) { const k = (i * 2 + 1) % 6; K.pic(`mr.cover${k}`, ART.cover(k), 96, 128, -1.15 + i * 0.329, 2.08, 1.03, 0.27, 0.37, 0, { lit: false, flat: 0xa06a50 }); }
+    K.rod(M.matte, 0x14100c, [-1.32, 2.28, 1.03], [1.32, 2.28, 1.03], 0.006); for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) { const k = WALKING ? (i * 5 + 3) % 12 : (i * 2 + 1) % 6; K.pic(`mr.cover${k}`, coverArt(k), 96, 128, -1.15 + i * 0.329, 2.08, 1.03, 0.27, 0.37, 0, { lit: false, dim: WALKING ? 0.62 : 1, flat: 0xa06a50 }); }
     K.sign('NEWS  日報', { x: 0, y: 2.62, z: 1.12, w: 2.5, h: 0.3, kind: 'box', fg: '#f0e2b8', bg: '#245040', d: 0.08, light: 0.2 });
     for (const u of [-0.62, 0.62]) bulb(u, 2.32, 0.7, { i: 1.1, shade: 0x2c5a4a, halo: 0.7 });
     K.person(0.05, 0.36, 0.1, 'stand', { sex: 'm', wear: 'shirt', coat: 0x7a8490, pants: 0x34383c, hair: 0x9a968c, apron: 0x3c4a44, prop: 'none' }, { table: 0.86 }); K.person(1.95, 0.75, -0.5, 'phone', { sex: 'm', coat: 0x8c8468, pants: 0x3a3630, wear: 'jacket' });
