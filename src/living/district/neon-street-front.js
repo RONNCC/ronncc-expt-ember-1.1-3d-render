@@ -351,6 +351,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   { const q = dome.attributes.position; for (let i = 0; i < q.count; i++) { const v = i % (ribs * 2 + 1) % 2, t = Math.floor(i / (ribs * 2 + 1)) / 5; if (v) { q.setY(i, q.getY(i) + 0.05 * t * t); q.setX(i, q.getX(i) * (1 - 0.06 * t)); q.setZ(i, q.getZ(i) * (1 - 0.06 * t)); } } dome.computeVertexNormals(); }
   const dome2 = new THREE.SphereGeometry(0.45, 10, 3, 0, Math.PI * 2, 0, 1.2);
   const put = (geo, mat, x, y, z, s = [1, 1, 1], ry = 0, tilt = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); m.rotation.set(tilt, ry, tilt * 0.7); parts.add(m); };
+  const carrier = [glow(0xb8c4bc, 0.5), glow(0xc0a888, 0.4)];
   const some = (list) => list[Math.floor(rnd() * list.length)], spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
   // knots of people: middle, how many, how many of them under an umbrella
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
@@ -368,6 +369,10 @@ export function buildFront(THREE, { group, halo, rnd }) {
     if (!WALKING && i !== 0 && (i === 1 || (cx < -17 && i === 3))) { // the film's crowd is mostly under umbrellas: a second, plainer one in each knot (no rnd() here, so everyone stands where they stood)
       const y = 0.15 + 1.42 * h + 0.08 + 0.06 * Math.sin(x * 7), k = 0.98 + 0.14 * Math.sin(x * 3); // clear of the head, so the cloth reads against the street
       put(dome2, silk[Math.abs(Math.round(x * 2)) % 4], x - 0.05, y - 0.1, z + 0.08, [k, 0.5 * k, k], x, 0.18 * Math.sin(x * 5)); rod(iron, [x - 0.02, 0.15 + 0.9 * h, z + 0.12], [x - 0.05, y + 0.14, z + 0.08], 0.008);
+    }
+    if (!WALKING && (i + Math.round(-cx * 3)) % 2 === 0) { // white carrier bags and parcels in the hand: what reads of a wet crowd from upstairs
+      const bx = x + (walks ? way * 0.2 : 0.24), by = 0.15 + (0.34 + 0.12 * Math.abs(Math.sin(x * 9))) * h;
+      slab(carrier[i % 2], bx - 0.09, bx + 0.09, by, by + 0.24, z + 0.2, z + 0.28); rod(iron, [bx, by + 0.24, z + 0.24], [bx - 0.02, by + 0.36, z + 0.18], 0.008);
     }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
   }
