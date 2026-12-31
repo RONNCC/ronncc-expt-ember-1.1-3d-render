@@ -100,7 +100,7 @@ const STALLS = {
   tea(K, w) {
     frame(K, w, { canopy: [0x3f6b52, 0x3f6b52], sign: ['涼茶', '#1f3a2a', '#e6d9ae'], lit: true, back: 0x2a3a30, apron: 0x3c2c20 });
     const urn = [[0.0, 0], [0.24, 0.0], [0.3, 0.1], [0.31, 0.32], [0.24, 0.46], [0.13, 0.52], [0.12, 0.56], [0.17, 0.58], [0.08, 0.68], [0.03, 0.72], [0.045, 0.77], [0, 0.8]];
-    for (const [x, s] of [[-w / 2 + 0.55, 1.15], [w / 2 - 0.55, 1.0]]) { K.lathe(0xb87d3a, x, 0.81, 0.55, urn, { s, m: 'gloss', seg: 16, glow: 0.04 }); K.rod(0xc99a4c, [x, 0.92, 0.24], [x, 0.92, 0.14], 0.02); K.steam(x, 0.81 + 0.8 * s, 0.55, 5, 0.3, 0.9, 0.09); }
+    for (const [x, s] of [[-w / 2 + 0.55, 1.15], [w / 2 - 0.55, 1.0]]) { K.lathe(WALKING ? 0x9a5a20 : 0xb87d3a, x, 0.81, 0.55, urn, { s, m: 'gloss', seg: WALKING ? 32 : 16, glow: 0.04 }); if (WALKING) K.apart(() => urnDress(K, x, s)); K.rod(0xc99a4c, [x, 0.92, 0.24], [x, 0.92, 0.14], 0.02); K.steam(x, 0.81 + 0.8 * s, 0.55, 5, 0.3, 0.9, 0.09); }
     for (let r = 0; r < 2; r++) for (let k = 0; k < 7; k++) { const x = -0.6 + k * 0.2, z = 0.16 + r * 0.24; if (Math.abs(x) > w / 2 - 0.85) continue; K.cyl(0xe4dcc4, x, 0.845, z, 0.07, 0.045, 0.075, { m: 'gloss' }); K.cyl(0x3a2414, x, 0.884, z, 0.062, 0.062, 0.004); if (r) K.box(0x9fb3a6, x, 0.893, z, 0.13, 0.008, 0.13, { fine: 0 }); }
     for (let r = 0; r < 2; r++) for (let k = 0; k < Math.floor((w - 0.5) / 0.24); k++) { // jars of roots and flowers on the back shelf
       const x = -w / 2 + 0.36 + k * 0.24, y = 1.1 + r * 0.42; K.cyl(K.pick([0x8a5a2c, 0xc79a48, 0x5e6e3c, 0x6e3a22, 0xb8a878]), x, y + 0.12, 1.85, 0.085, 0.085, 0.22, { m: 'gloss' }); K.cyl(0x3a2a1c, x, y + 0.25, 1.85, 0.06, 0.06, 0.04);
@@ -254,6 +254,18 @@ function radio(K, x, y, z, col, k) {
   for (let j = 0; j < 5; j++) K.box(0x5a4a30, x - w * 0.16, y + h * (0.26 + j * 0.12), z - 0.108, w * 0.48, 0.008, 0.004, { fine: 0 });
   K.box(0xffc870, x + w * 0.29, y + h * 0.66, z - 0.104, w * 0.26, h * 0.26, 0.006, { m: 'glow', glow: 1.0, fine: 0 }); K.rod(0xb03020, [x + w * 0.3, y + h * 0.55, z - 0.109], [x + w * 0.3, y + h * 0.77, z - 0.109], 0.004, { seg: 3 });
   for (const e of [0.22, 0.36]) K.cyl(0x2a2018, x + w * e, y + h * 0.24, z - 0.11, 0.022, 0.022, 0.03, { rx: Math.PI / 2, seg: 8 });
+  if (WALKING) K.apart(() => { // the back, seen by someone on the seller's side: a fibre board with vent slots, screws and the mains lead
+    K.box(0x8a7048, x, y + h * 0.5, z + 0.102, w * 0.86, h * 0.8, 0.006, { fine: 0 });
+    for (let j = 0; j < 4; j++) for (const e of [-1, 1]) K.box(0x1e160e, x + e * w * 0.19, y + h * (0.46 + j * 0.1), z + 0.106, w * 0.28, 0.009, 0.004, { fine: 0 });
+    for (const e of [-1, 1]) for (const f of [0.18, 0.82]) K.ball(0x6a6c68, x + e * w * 0.39, y + h * f, z + 0.107, 0.007, 0.007, 0.004);
+    K.box(0x2a2018, x + w * 0.2, y + h * 0.24, z + 0.107, w * 0.16, h * 0.12, 0.006, { fine: 0 });
+    K.rod(0x141210, [x + w * 0.2, y + h * 0.24, z + 0.11], [x + w * 0.24, y + 0.008, z + 0.15], 0.006); K.rod(0x141210, [x + w * 0.24, y + 0.008, z + 0.15], [x - w * 0.1, y + 0.008, z + 0.17], 0.006);
+  });
+}
+function urnDress(K, x, s) { // a herbal tea urn close by: brass bands round it, its name on red paper and a brass tap
+  for (const [h, r] of [[0.085, 0.297], [0.43, 0.262], [0.56, 0.125]]) K.ring(0xc8a050, x, 0.81 + h * s, 0.55, r * s, 0.009, { rx: Math.PI / 2, m: 'gloss', seg: 32 });
+  K.picture(K.cell('urnName', 64, 112, text('涼茶', '#f2dc9c', '#8e2618', { vertical: true })), x, 0.81 + 0.245 * s, 0.55 - 0.313 * s - 0.004, 0.12 * s, 0.2 * s, { ry: Math.PI, glow: 0.12 });
+  K.cyl(0xc8a050, x, 0.92, 0.2, 0.026, 0.026, 0.03, { rx: Math.PI / 2, m: 'gloss' }); K.box(0x2a1a10, x, 0.955, 0.19, 0.06, 0.016, 0.016); K.rod(0xc8a050, [x, 0.92, 0.15], [x, 0.89, 0.145], 0.01);
 }
 // What one sees through the glass on foot, whichever side one stands: lit water, darker below, gravel and stones, weed, bubbles, dim fish
 function waterPicture(c, W, H, n) {
