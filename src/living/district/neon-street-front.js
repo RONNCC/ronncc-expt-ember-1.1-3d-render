@@ -163,7 +163,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const x of [-18.62, -17.31, -16.0]) { slab(soot, x - 0.09, x + 0.09, 2.92, 9, 53.36, 53.47); slab(arris, x + 0.07, x + 0.09, 2.92, 9, 53.47, 53.48); } // piers from floor to floor, lit down one edge
   const back = 52.55; slab(soot, -18.6, -15.95, 2.92, 11, B, back);
   // the lit flat: a wide amber room with sliding doors, its pale kitchen and stair landing beside it, lamplight in the chinks of a screen
-  win(-18.02, -17.34, 4.42, 5.48, amber, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.48, pale, { cols: 2, rows: [0.34, 0.66], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.4, kitchen, { cols: 2, rows: [0.4], z: back, sill: false });
+  win(-18.02, -17.34, 4.42, 5.48, amber, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.24, -16.83, 4.42, 5.48, lived('paleDoor', '#aebcb4', 0.9, { curtain: 0.35, shelf: 0.14, door: 0.6 }), { cols: 2, rows: [0.34, 0.66], z: back, sill: false }); win(-16.57, -16.03, 4.42, 5.4, kitchen, { cols: 2, rows: [0.4], z: back, sill: false });
   slab(iron, -17.058, -17.012, 4.42, 5.48, back + 0.03, back + 0.07); slab(iron, -17.24, -16.83, 5.11, 5.15, back + 0.03, back + 0.07); // the pale window's heavier frame
   slab(amber, -18.49, -18.42, 4.45, 4.98, back, back + 0.02); slab(amber, -18.17, -18.1, 4.45, 4.95, back, back + 0.02);
   pot(-18.2, 5.8, 53.52, 1); pot(-18.0, 5.8, 53.52, 0.75); pot(-16.3, 4.4, 53.52, 0.9);
