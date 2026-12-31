@@ -180,6 +180,14 @@ export function buildFront(THREE, { group, halo, rnd }) {
   };
   cable([-18.6, 5.5, 53.57], [-17.31, 5.42, 53.57], 0.2); cable([-17.31, 5.42, 53.57], [-16.0, 5.56, 53.57], 0.16); cable([-18.6, 5.3, 53.58], [-16.0, 5.14, 53.58], 0.12, 0.006);
   cable([-18.6, 6.1, 53.59], [-16.0, 4.7, 53.59], 0.22, 0.007); cable([-18.6, 4.12, 53.6], [-16.0, 4.2, 53.6], 0.2);
+  // what the film's tenants have put out on the lit balcony: a cooler over the amber door, things drying and stacked on the
+  // right-hand rail, a lamp, a pipe down the middle and more wire than anyone planned
+  slab(black, -18.3, -17.9, 5.28, 5.6, 52.97, 53.2); for (let i = 0; i < 4; i++) slab(arris, -18.27, -17.93, 5.33 + i * 0.066, 5.34 + i * 0.066, 53.2, 53.205); rod(black, [-18.02, 5.28, 53.1], [-17.95, 4.98, 53.5], 0.008);
+  for (const [x0, x1, y0, y1, c] of [[-17.2, -17.04, 4.94, 5.04, 0], [-17.02, -16.93, 4.94, 5.12, 3], [-16.9, -16.7, 4.93, 4.99, 1]]) slab(linen[c], x0, x1, y0, y1, 53.46, 53.53);
+  rod(iron, [-17.28, 4.95, 53.54], [-16.62, 4.99, 53.54], 0.008);
+  const pin = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), bulb); pin.position.set(-16.62, 5.15, 53.1); parts.add(pin); slab(glow(0xff3020, 1.6), -16.13, -16.09, 3.83, 3.87, 53.4, 53.42);
+  rod(black, [-18.55, 5.42, 53.55], [-17.27, 5.33, 53.56], 0.011); rod(black, [-17.27, 5.33, 53.56], [-16.02, 5.02, 53.56], 0.007); rod(rust, [-16.12, 2.95, 53.5], [-16.12, 7.2, 53.5], 0.022); rod(black, [-17.55, 5.36, 53.0], [-17.5, 4.5, 52.6], 0.007);
+
   // the flat below: dark but for a green lamp behind the let-down blind
   slab(teal, -18.51, -18.4, 3.0, 4.08, back, back + 0.02); win(-17.76, -17.3, 3.02, 3.72, frosted, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.1, -16.5, 3.12, 3.9, dark, { cols: 2, z: back, sill: false }); win(-18.3, -17.55, 5.82, 6.8, pale, { cols: 3, z: back, sill: false }); win(-17.3, -16.5, 5.82, 6.8, dark, { cols: 3, z: back, sill: false });
   const cloth = std(0x6a3e30, { emissive: 0x3a1a10, emissiveIntensity: 0.9 }); slab(cloth, -18.52, -17.78, 3.68, 3.99, 53.58, 53.6); slab(cloth, -18.52, -17.78, 3.97, 4.0, 53.45, 53.6); for (let x = -18.5; x < -17.8; x += 0.09) slab(cloth, x, x + 0.045, 3.66, 3.98, 53.6, 53.612); // a canvas blind let down over the railing
@@ -211,6 +219,12 @@ export function buildFront(THREE, { group, halo, rnd }) {
   cooler(-11.25, 4.0, F - 0.1); rod(iron, [-11.86, 4.14, 53.39], [-11.15, 5.06, 53.39], 0.022); // a stair's brace up the corner balcony
   for (const [a, b] of [[[-14.0, 5.62, 53.45], [-10.4, 5.3, 53.45]], [[-14.0, 4.42, 53.46], [-10.4, 4.95, 53.46]]]) { const m = a.map((v, i) => (v + b[i]) / 2); m[1] -= 0.16; rod(black, a, m, 0.01); rod(black, m, b, 0.01); } win(-10.2, -9.2, 4.25, 5.15, haze, { cols: 3, z: F - 0.1 }); win(-10.2, -9.2, 5.75, 6.7, hazeHi, { cols: 3, z: F - 0.1 }); win(-11.4, -10.95, 3.15, 3.7, pale, { cols: 2, z: F - 0.1 }); win(-10.6, -9.4, 3.1, 3.75, tealDim, { cols: 4, z: F - 0.1 });
   for (const y of [4.05, 5.55, 7.05]) { slab(soot, -11.7, -8.7, y - 0.08, y, F - 0.1, 53.35); rail(-11.7, -8.7, y, 53.33, 0.45, 0.12); slab(iron, -11.72, -11.69, y + 0.43, y + 0.47, F - 0.1, 53.35); }
+  // the same beyond the post: a stair climbing across the grey panes of the gap, drain pipes, coolers, poles of washing
+  for (const [y0, y1, x0, x1] of [[4.02, 5.16, -13.3, -12.05], [5.16, 6.47, -12.05, -13.3]]) { for (const dy of [0, 0.34]) rod(black, [x0, y0 + dy, 52.62], [x1, y1 + dy, 52.62], 0.022); for (let k = 0.15; k < 1; k += 0.17) { const x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k; rod(black, [x, y, 52.62], [x, y + 0.34, 52.62], 0.008); } }
+  for (const x of [-12.55, -11.95]) pipe(iron, x, 2.95, 9, 52.6, 0.028); pipe(rust, -10.42, 2.95, 9, F - 0.04, 0.035);
+  for (const [x, y] of [[-12.9, 4.55], [-10.95, 5.6], [-10.2, 4.1]]) cooler(x, y, x < -11.9 ? 52.55 : F - 0.1);
+  for (const [x, y, n] of [[-11.55, 5.98, 3], [-10.3, 4.5, 4], [-9.7, 6.0, 3]]) { rod(iron, [x, y, F - 0.1], [x + 0.55, y + 0.1, 53.52], 0.008); for (let i = 0; i < n; i++) { const t = (i + 0.7) / (n + 0.6); slab(cloths[(i + n) % 4], x + 0.55 * t, x + 0.55 * t + 0.09, y + 0.1 * t - 0.2 - 0.04 * (i % 2), y + 0.1 * t, F - 0.1 + (53.52 - F + 0.1) * t, F - 0.09 + (53.52 - F + 0.1) * t); } }
+  rod(black, [-13.4, 6.9, 53.4], [-9.0, 4.7, 53.5], 0.009); rod(black, [-13.4, 3.6, 53.42], [-9.0, 3.95, 53.5], 0.008); rod(black, [-12.7, 8, 53.3], [-11.9, 2.9, 53.45], 0.006);
   const wet = glow(0xcfdde4, 0.9); // the iron edges of its corner balcony, wet and lit from the street
   for (const y of [4.14, 5.1]) { slab(wet, -11.9, -10.95, y - 0.011, y + 0.011, 53.38, 53.41); rod(wet, [-11.9, y, 53.4], [-11.75, y, F - 0.1], 0.008); slab(black, -11.88, -10.95, y - 0.07, y - 0.012, F - 0.1, 53.4); }
   rail(-11.88, -10.95, 4.14, 53.37, 0.5, 0.1, 0.011); for (const x of [-11.88, -11.42, -10.97]) slab(black, x - 0.018, x + 0.018, 4.14, 5.1, 53.35, 53.39); rod(black, [-10.97, 5.1, 53.37], [-11.2, 4.64, 53.37], 0.016); rod(black, [-10.97, 4.1, 53.37], [-11.2, 3.75, F - 0.1], 0.016);
