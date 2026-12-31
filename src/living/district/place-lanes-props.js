@@ -53,8 +53,15 @@ export function makeProps(K) {
       for (let i = 0; i < 11; i++) { // blades that rise and bend over
         const a = i * 2.4 + rnd(), l = r * (2.2 + rnd() * 1.8), b = r * (0.16 + rnd() * 0.1), lean = 0.25 + rnd() * 0.5, col = C(leaf).multiplyScalar(0.55 + rnd() * 0.7), sx = -Math.sin(a) * b, sz = Math.cos(a) * b;
         const at = (u) => [x + Math.cos(a) * l * lean * u * u, y + r * 1.85 + l * (u - 0.32 * u * u * lean * 1.6), z + Math.sin(a) * l * lean * u * u], p0 = at(0), p1 = at(0.55), p2 = at(1), e = (p, k) => [p[0] + sx * k, p[1], p[2] + sz * k];
-        K.quad(M.cloth, col, e(p0, 0.5), e(p0, -0.5), e(p1, -1), e(p1, 1)); K.quad(M.cloth, col, e(p1, 1), e(p1, -1), e(p2, -0.08), e(p2, 0.08));
+        if (!WALKING) { K.quad(M.cloth, col, e(p0, 0.5), e(p0, -0.5), e(p1, -1), e(p1, 1)); K.quad(M.cloth, col, e(p1, 1), e(p1, -1), e(p2, -0.08), e(p2, 0.08)); continue; }
+        for (const [turn, long, wide, fall, tone] of [[0, 1, 0.62, 1, 0.8], [0.9, 0.7, 0.5, 2.2, 0.62], [-1.1, 0.82, 0.45, 1.5, 0.95]]) { // on foot: a thick clump of thinner blades, each folded along its rib
+          const d = a + turn, L = l * long, B0 = b * wide, Sx = -Math.sin(d) * B0, Sz = Math.cos(d) * B0, k = Math.min(0.95, lean * fall);
+          const q = (u, s, lift = 0) => [x + Math.cos(d) * L * k * u * u + Sx * s, y + r * 1.85 + L * (u - 0.45 * u * u * k * 1.5) + lift, z + Math.sin(d) * L * k * u * u + Sz * s];
+          const us = [0, 0.3, 0.55, 0.8, 1], ws = [0.45, 0.9, 1, 0.65, 0.04];
+          for (let j = 0; j < 4; j++) for (const side of [1, -1]) { const u = us[j], v = us[j + 1], m = col.clone().multiplyScalar(tone * (side > 0 ? 1.12 : 0.78) * (0.7 + 0.3 * v)); K.quad(M.cloth, m, q(u, 0, -B0 * 0.3), q(u, side * ws[j]), q(v, side * ws[j + 1]), q(v, 0, -B0 * 0.3)); }
+        }
       }
+      if (WALKING) { K.ring(M.matte, 0x9a5638, x, y + r * 1.96, z, r, 0, Math.PI / 2); K.cyl(M.matte, 0x6e3c28, x, y + 0.012, z, r * 1.05, 0.024); } // a lip and a saucer
     },
     stool(x, z, h = 0.44, c = 0x7a3a28, r = 0.15) { K.cyl(M.matte, c, x, h - 0.02, z, r, 0.04); for (let i = 0; i < 3; i++) { const a = i * 2.09 + x; K.rod(M.matte, c, [x + Math.cos(a) * r * 0.6, h - 0.04, z + Math.sin(a) * r * 0.6], [x + Math.cos(a) * r, 0, z + Math.sin(a) * r], 0.016); } },
     bench(x, z, w = 0.9, h = 0.42, ry = 0, c = 0x5a4630) { K.box(M.matte, c, x, h, z, w, 0.05, 0.24, ry); for (const e of [-1, 1]) K.box(M.matte, c, x + e * (w / 2 - 0.1) * Math.cos(ry), h / 2, z - e * (w / 2 - 0.1) * Math.sin(ry), 0.05, h, 0.2, ry); },
@@ -94,7 +101,11 @@ export function makeProps(K) {
       K.pic(`room${id}`, (WALKING ? PICS.home : PICS.room)(id + 3), 180, 360, x, h / 2 + 0.12, z + 0.03 - deep, w, h, 0, { dim: WALKING ? 0.5 : 0.9, flat: 0xd89850 });
       if (!deep) { for (const e of [-1, 1]) K.box(M.matte, 0x4a5a50, x + e * (w / 2 + 0.06), h / 2 + 0.12, z + 0.09, 0.12, h + 0.12, 0.18); K.box(M.matte, 0x4a5a50, x, h + 0.2, z + 0.09, w + 0.24, 0.14, 0.18); }
       K.box(M.stone, 0xa8a496, x, 0.06, z + 0.22, w + 0.3, 0.12, 0.44);
-      if (bead) for (let i = 0; i < 9; i++) K.rod(M.matte, pick([0x8c4a30, 0x2f5a48, 0xc8a860]), [x - w / 2 + (i + 0.5) * w / 9, h + 0.1, z + 0.12], [x - w / 2 + (i + 0.5) * w / 9, h * (0.42 + 0.1 * Math.sin(i * 1.7)), z + 0.12], 0.012);
+      if (bead && WALKING) { K.box(M.matte, 0x3c2c1c, x, h + 0.11, z + 0.12, w, 0.035, 0.03); // strings of small beads off a rail, not nine bars
+        for (let i = 0; i < 9; i++) { const col = pick([0x8c4a30, 0x2f5a48, 0xc8a860]); for (const half of [0, 1]) { const u = x - w / 2 + (i + 0.27 + 0.46 * half) * w / 9, end = h * (0.42 + 0.1 * Math.sin((i + half / 2) * 1.7)), n = Math.floor((h + 0.08 - end) / 0.052);
+          K.box(M.matte, 0x2a2218, u, (h + 0.09 + end) / 2, z + 0.12, 0.003, h + 0.09 - end, 0.003);
+          for (let k = 0; k < n; k++) K.box(M.matte, C((k + i * 2 + half * 3) % 7 < 2 ? 0xa89c7c : col).multiplyScalar(0.55), u, end + k * 0.052, z + 0.12, 0.011, 0.024, 0.011, 0.78); } } }
+      else if (bead) for (let i = 0; i < 9; i++) K.rod(M.matte, pick([0x8c4a30, 0x2f5a48, 0xc8a860]), [x - w / 2 + (i + 0.5) * w / 9, h + 0.1, z + 0.12], [x - w / 2 + (i + 0.5) * w / 9, h * (0.42 + 0.1 * Math.sin(i * 1.7)), z + 0.12], 0.012);
       else { K.box(M.matte, 0x3c4c44, x + w + 0.12, h / 2 + 0.12, z + 0.2, w, h, 0.05, -0.14); for (const k of [0.28, 0.72]) K.box(M.matte, 0x2e3a34, x + w + 0.12, h * k + 0.12, z + 0.23, w * 0.66, h * 0.32, 0.02, -0.14); K.ball(M.metal, 0xb89858, x + w * 1.45 + 0.1, h * 0.5, z + 0.3, 0.03); // leaf folded back on the wall
         if (WALKING) K.frame(x + w + 0.12, z + 0.2, -0.14, () => { for (const e of [-1, 1]) K.box(M.matte, 0x4a5c52, e * (w / 2 - 0.05), h / 2 + 0.12, 0.03, 0.1, h, 0.02); for (const [y, t] of [[0.09, 0.18], [0.5, 0.14], [0.96, 0.1]]) K.box(M.matte, 0x4a5c52, 0, h * y + 0.12, 0.03, w - 0.18, t, 0.018); for (const k of [0.28, 0.72]) K.box(M.matte, 0x40524a, 0, h * k + 0.12, 0.044, w * 0.48, h * 0.24, 0.012); K.box(M.metal, 0xb09050, w * 0.4, h * 0.5, 0.043, 0.05, 0.19, 0.006); K.box(M.metal, 0xb09050, 0, h * 0.5 + 0.12, 0.043, 0.22, 0.05, 0.006); K.stain(0, 0.62, 0.05, w * 0.8, 0.5, 0.7, 0.4); }, 0); }
       K.pool(x, 0.03, z + 1.1, w * 2.4, 2.8, c, 0.34); K.pool(x, h * 0.6, z + 0.03, w * 3.2, h * 1.7, c, WALKING ? 0.05 : 0.1, 0, 0);
