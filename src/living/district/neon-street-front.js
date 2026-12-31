@@ -130,7 +130,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
 
   // ---------- what people keep outside: a ledge under the big window with its pots, washing on the pipe ----------
   const leaf = std(0x1d3a24, { emissive: 0x081408, emissiveIntensity: 1 }), clay = std(0x6a3420, { emissive: 0x1a0c06, emissiveIntensity: 1 }), ledge = std(0x34474a, { emissive: 0x182629, emissiveIntensity: 1 });
-  const linen = [0x56605e, 0x4e342a, 0x33464e, 0x5c5644].map((c) => std(c, { emissive: c, emissiveIntensity: 0.05 })); // in shadow: the film has nothing bright on this wall
+  const linen = (WALKING ? [0x56605e, 0x4e342a, 0x33464e, 0x5c5644] : [0x2c3230, 0x2a1d17, 0x1b252a, 0x302d23]).map((c) => std(c, { emissive: c, emissiveIntensity: 0.05 })); // in shadow: the film has nothing bright on this wall
   const ball = new THREE.SphereGeometry(1, 7, 5), pot = (x, y, z, q) => { slab(clay, x - 0.06 * q, x + 0.06 * q, y, y + 0.11 * q, z - 0.06, z + 0.06); for (const [dx, dy, r] of [[-0.05, 0.17, 0.07], [0.04, 0.2, 0.08], [0.01, 0.13, 0.06]]) { const m = new THREE.Mesh(ball, leaf); m.position.set(x + dx * q, y + dy * q, z); m.scale.set(r * q, r * q * 0.85, r * q); parts.add(m); } };
   slab(wallA, -21.8, -20.12, 4.56, 4.7, F, F + 0.17); slab(ledge, -21.8, -20.12, 4.68, 4.7, F + 0.17, F + 0.185);
   for (const [x, q] of [[-21.68, 1.1], [-21.47, 0.8], [-20.4, 1.25]]) pot(x, 4.7, F + 0.11, q);
