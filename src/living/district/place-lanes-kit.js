@@ -304,6 +304,7 @@ export function makeKit(THREE, seed) {
     metal: std('metal', { roughness: 0.38, metalness: 0.35 }),
     cloth: std('cloth', { side: THREE.DoubleSide, roughness: 0.95 }),
     net: std('net', { side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false }),
+    pane: std('pane', { side: THREE.DoubleSide, transparent: true, opacity: 0.16, depthWrite: false, roughness: 0.15 }), // on foot: window glass one looks through
     plaster: wallMaterial(std('plaster', {}), 'wall', maps),
     stone: wallMaterial(std('stone', { map: canvasTex(THREE, 512, 512, drawStone, true) }), 'stone', maps),
     bills: wallMaterial(std('bills', { map: billsTexture(THREE), alphaTest: HEADLESS ? 0 : 0.5, side: THREE.DoubleSide }), 'paper', maps),
