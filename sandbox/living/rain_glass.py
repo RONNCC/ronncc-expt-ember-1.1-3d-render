@@ -789,10 +789,10 @@ def draw_film(ob, M, pane, scene, dg, cam, eye, wet, lights, sky):
     quads = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
     bloom = smooth(0.53, 0.6, -P[:, 0])[:, None]  # the window past the post (at -0.54 on the pane): the film's signs bloom warm on it
     lit = np.full((len(P), 3), (0.007, 0.014, 0.014))  # past the post the film's window hangs in a lit mist: cool by the flats, warm by the signs, little over the street
-    for lo, hi, c in ((-0.36, -0.24, (0.065, 0.045, 0.021)), (-0.24, -0.08, (0.075, 0.024, 0.011)), (-0.08, 0.22, (0.015, 0.01, 0.023))):
+    for lo, hi, c in ((-0.36, -0.24, (0.065, 0.045, 0.021)), (-0.24, -0.08, (0.075, 0.024, 0.011)), (-0.08, 0.22, (0.0, 0.006, 0.023))):
         lit += (np.array(c) - lit) * smooth(lo, hi, P[:, 1])[:, None]
     fill(ob, np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1), quads, P,
-         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": (veil_at(h, P[:, 0], P[:, 1]) * (0.42 + 0.78 * smooth(0.18, 0.55, P[:, 1] / h + 0.5)))[:, None] * wet * (VEIL * air + glow * (1 + 0.8 * bloom)) + 0.5 * wet * neon + wet * bloom * lit},
+         {"film": film, "wet": np.full(len(P), wet), "clear": 1 - HIDE * veil_at(h, P[:, 0], P[:, 1]) * wet, "Col": col, "Veil": (veil_at(h, P[:, 0], P[:, 1]) * (0.42 + 0.78 * smooth(0.18, 0.55, P[:, 1] / h + 0.5)))[:, None] * wet * (VEIL * air + glow * (1 + 0.8 * bloom)) + 0.5 * wet * neon + wet * bloom * (0.35 + 0.65 * smooth(0.6, 0.66, -P[:, 0]))[:, None] * lit},  # thinner over the red sign, whose strokes stay sharp
          np.stack([P[:, 0] / w + 0.5, psi_at(lean, P[:, 0], P[:, 1]) / pane["period"]], 1))
     return used
 
