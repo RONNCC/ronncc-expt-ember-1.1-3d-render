@@ -147,7 +147,7 @@ void main() {
   ${WALKING ? '' : `float bloom = smoothstep(0.53, 0.6, -vP.x); // the window past the post: the film's signs bloom warm on it
   if (veil > 0.0) col += veil * low * ${(HALO * 3.2).toFixed(4)} * bloom * deep(dec(textureLod(tScene, uv, 5.5).rgb));
   vec3 pure = dec(textureLod(tScene, uv, 5.0).rgb); float hi = max(pure.r, max(pure.g, pure.b)), mid = pure.r + pure.g + pure.b - hi - min(pure.r, min(pure.g, pure.b));
-  col += veil * ${NEON.toFixed(1)} * (1.0 + 1.2 * bloom) * pure * pow(1.0 - mid / max(hi, 0.001), 4.0);`} // signs of one pure colour: a wide soft mist
+  col += veil * ${NEON.toFixed(1)} * (1.0 + 0.7 * bloom) * pure * pow(1.0 - mid / max(hi, 0.001), 4.0);`} // signs of one pure colour: a wide soft mist
   float fan = 0.7 * max(0.0, film - 0.03) + 0.45 * thread;
   if (fan > 0.01) { // the clear parts cost four lookups
     vec2 d = normalize(vec2(1.0 - 0.075 * cos(c1) + 0.018 * cos(c2), k + 0.0255 * cos(c1) + 0.0258 * cos(c2))); // fanAt
