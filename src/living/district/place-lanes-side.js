@@ -6,6 +6,12 @@ import { PICS, SW } from './place-lanes-kit.js';
 import { WALKING } from './walking.js';
 
 const PI = Math.PI;
+const frontPage = (k) => (c, w, h) => { // a folded paper as it lies on the table: masthead, a heading, a picture, columns
+  c.fillStyle = '#ddd5c0'; c.fillRect(0, 0, w, h); c.fillStyle = '#1c1812'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 22px "WingKeeSign",serif'; c.fillText(['香江報', '新晚報', '星島報'][k], w / 2, 14); c.fillRect(6, 27, w - 12, 2);
+  c.fillRect(8, 33, w - 16 - k * 30, 9); const px = [w - 72, 10, w / 2 - 30][k]; c.fillStyle = '#6a655a'; c.fillRect(px, 48, 62, 40); c.fillStyle = '#a49e8e'; c.fillRect(px + 8, 66, 20, 22); c.fillRect(px + 34, 56, 18, 32);
+  c.fillStyle = '#4a443a'; for (let x = 10; x < w - 14; x += 24) for (let y = 48, n = 0; y < h - 8; y += 6, n++) if (!(x + 18 > px && x < px + 62 && y < 90)) c.fillRect(x, y, 14 + ((n * 7 + x) % 5), 2.4);
+  c.fillStyle = 'rgba(70,48,24,0.14)'; c.fillRect(0, h / 2 - 1, w, 2);
+};
 export function buildSide(K, P) {
   const { M, rnd, C } = K;
   const west = (z, fn) => K.frame(54.16, z, PI / 2, fn), east = (z, fn) => K.frame(73.84, z, -PI / 2, fn);
@@ -112,7 +118,7 @@ export function buildSide(K, P) {
 
   // ---- north ends: small trades on the ground ----
   west(-7.6, () => { P.goods(-0.9, 0, 0.4, 0xd88430, 0.7, 0.5, 18); P.goods(-0.1, 0, 0.42, 0x8aa040, 0.7, 0.5, 18, 0.06); P.goods(0.7, 0, 0.4, 0xb03a2c, 0.7, 0.5, 18, 0.05); P.goods(-0.5, 0.26, 0.2, 0xc8b050, 0.6, 0.4, 12); P.stormLamp(0.3, 0.27, 0.24, 0xffc070); P.stool(1.45, 0.5, 0.36); K.person(1.45, 0.5, 0.2, 'sit', { coat: 0x5a6a5c, pants: 0x2a2a2c, hair: 0x5a5856, hat: 0xb09a60, h: 0.93 }, { seat: 0.38 }); K.solid(0.2, 0.42, 1.55, 0.36, 1); K.pool(0, 0.02, 0.8, 3, 2.4, 0xffb868, 0.25); });
-  east(-5.6, () => { P.litDoor(-1.6, 0, { id: 0, bead: true, w: 0.9 }); K.box(M.matte, 0x5a4630, 0.4, 0.5, 0.45, 1.3, 0.06, 0.6); for (const e of [-1, 1]) K.box(M.matte, 0x4a3826, 0.4 + e * 0.58, 0.25, 0.45, 0.05, 0.5, 0.5); for (let i = 0; i < 12; i++) K.box(M.matte, [0xc8c4b0, 0xb0ac98, 0xd8d0b8][i % 3], -0.1 + (i % 4) * 0.33, 0.55 + (i % 3) * 0.012, 0.28 + (i % 3) * 0.17, 0.28, 0.03, 0.15); K.bulb(0.4, 1.9, 0.5, { i: 1.1, shade: 0x2c4a58 }); K.rod(M.matte, 0x4a3826, [1.0, 0, 0.2], [1.0, 1.95, 0.2], 0.02); K.rod(M.matte, 0x4a3826, [1.0, 1.95, 0.2], [0.4, 2.0, 0.5], 0.014); P.stool(0.4, 0.05, 0.4); K.person(0.5, 0.1, 0, 'sit_read', { coat: 0x4a4e58, pants: 0x2a2a2c, hair: 0x8a8886 }, { seat: 0.42 }); K.solid(0.4, 0.4, 0.7, 0.42, 1); K.solid(-1.6, 0.22, 0.6, 0.22, 0.13); K.pool(0.4, 0.02, 0.8, 2.6, 2.4, 0xffc070, 0.26); });
+  east(-5.6, () => { P.litDoor(-1.6, 0, { id: 0, bead: true, w: 0.9 }); K.box(M.matte, 0x5a4630, 0.4, 0.5, 0.45, 1.3, 0.06, 0.6); for (const e of [-1, 1]) K.box(M.matte, 0x4a3826, 0.4 + e * 0.58, 0.25, 0.45, 0.05, 0.5, 0.5); for (let i = 0; i < 12; i++) K.box(M.matte, [0xc8c4b0, 0xb0ac98, 0xd8d0b8][i % 3], -0.1 + (i % 4) * 0.33, 0.55 + (i % 3) * 0.012, 0.28 + (i % 3) * 0.17, 0.28, 0.03, 0.15); if (WALKING) for (let i = 0; i < 12; i++) { const uv = K.atlas.cell(`fold${i % 3}`, 196, 104, frontPage(i % 3)); K.plane(M.paint, uv ? 0xd8d0bc : 0xc8c0a8, -0.1 + (i % 4) * 0.33, 0.5665 + (i % 3) * 0.012, 0.28 + (i % 3) * 0.17, 0.27, 0.143, 0, -PI / 2, uv); } /* each bundle shows its front page */ K.bulb(0.4, 1.9, 0.5, { i: 1.1, shade: 0x2c4a58 }); K.rod(M.matte, 0x4a3826, [1.0, 0, 0.2], [1.0, 1.95, 0.2], 0.02); K.rod(M.matte, 0x4a3826, [1.0, 1.95, 0.2], [0.4, 2.0, 0.5], 0.014); P.stool(0.4, 0.05, 0.4); K.person(0.5, 0.1, 0, 'sit_read', { coat: 0x4a4e58, pants: 0x2a2a2c, hair: 0x8a8886 }, { seat: 0.42 }); K.solid(0.4, 0.4, 0.7, 0.42, 1); K.solid(-1.6, 0.22, 0.6, 0.22, 0.13); K.pool(0.4, 0.02, 0.8, 2.6, 2.4, 0xffc070, 0.26); });
 
   // ---- along the kerbs: bicycles, a handcart, a hydrant; at least 1.8 m left beside them ----
   for (const [x, z, ry, c] of [[57.45, 6.1, PI / 2 + 0.1, 0x1e3230], [57.4, 4.3, PI / 2 - 0.08, 0x3a2420], [57.42, -5.6, PI / 2, 0x26302a], [70.62, 5.2, PI / 2 + 0.06, 0x2a3440], [70.6, 3.6, PI / 2 - 0.1, 0x3a2c1c], [70.6, -7.6, PI / 2, 0x1e2a30]]) { P.bicycle(x, z, ry, c); K.solid(0, 0, 0, 0); K.colliders.pop(); K.colliders.push({ type: 'box', center: [x, SW + 0.5, z], half: [0.26, 0.5, 0.85], rotY: 0 }); }
