@@ -401,8 +401,13 @@ function paper(THREE) { // open newspaper, 0.6 x 0.4, fold on the y axis, print 
 }
 
 // name -> geometry maker. One draw call each, and only when somebody uses it.
+const ball = (THREE) => { // radius 1 about the origin: fruit and leaves in a basket
+  const m = new Mesher(), R = 7, N = 10;
+  m.grid(R, N, (r, k) => { const f = ((r + 1) / (R + 1) - 0.5) * Math.PI, a = (k / N) * Math.PI * 2; return [Math.cos(f) * Math.sin(a), Math.sin(f), Math.cos(f) * Math.cos(a)]; }, { capA: [0, -1, 0], capB: [0, 1, 0] });
+  return m.build(THREE);
+};
 export const PARTS = {
   head, hairShort, hairBun, hairBob, cap, straw, torso, singlet, pelvis, hem, skirt, skirtSit, panel, thigh, shin, calf, shoe, farm, sleeve,
   handL: (T) => hand(T, false, false), handR: (T) => hand(T, false, true), gripL: (T) => hand(T, true, false), gripR: (T) => hand(T, true, true),
-  box, cyl, bowl, canopy, paper,
+  box, cyl, bowl, canopy, paper, ball,
 };
