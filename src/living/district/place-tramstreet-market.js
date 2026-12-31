@@ -208,7 +208,13 @@ const STALLS = {
     for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor((w - 0.2) / 0.27); k++) cover(K, -w / 2 + 0.24 + k * 0.27, 0.83 + r * 0.03, 0.17 + r * 0.31, 0.24, 0.29, (k * 5 + r * 3 + i) % 12, { rx: -Math.PI / 2 + 0.12, ry: Math.PI });
     for (let r = 0; r < 2; r++) for (let k = 0; k < Math.floor((w - 0.2) / 0.3); k++) cover(K, -w / 2 + 0.26 + k * 0.3, 1.95 - r * 0.38, -0.02, 0.24, 0.31, (k * 7 + r * 5 + i + 2) % 12, { ry: Math.PI + K.jit(0.12) });
     for (const y of [2.12, 1.74]) K.rod(0x8a8470, [-w / 2, y, 0], [w / 2, y, 0], 0.006, { seg: 3 });
-    for (let k = 0; k < 4; k++) K.box(PAPER, -w / 2 + 0.4 + k * 0.42, 0.12, -0.28, 0.34, 0.24 - (k % 2) * 0.08, 0.26); // tied bundles in front
+    for (let k = 0; k < 4; k++) { const x = -w / 2 + 0.4 + k * 0.42, h = 0.24 - (k % 2) * 0.08; K.box(WALKING ? 0xa89f88 : PAPER, x, WALKING ? h / 2 : 0.12, -0.28, 0.34, h, 0.26); // tied bundles in front
+      if (WALKING) K.apart(() => { // on foot: the top copy's front shows, the folded edges, and the string that ties each bundle
+        cover(K, x, h + 0.003, -0.28, 0.31, 0.23, (k * 5 + i + 1) % 12, { rx: -Math.PI / 2, ry: Math.PI });
+        for (let y = 0.016; y < h - 0.006; y += 0.017) K.box(0x5a5344, x, y, -0.4115, 0.33, 0.0035, 0.002, { fine: 0 });
+        for (const e of [-0.08, 0.08]) { K.box(0x6a4a26, x + e, h + 0.006, -0.28, 0.008, 0.004, 0.268, { fine: 0 }); K.box(0x6a4a26, x + e, h / 2, -0.414, 0.008, h, 0.004, { fine: 0 }); }
+        K.box(0x6a4a26, x, h + 0.007, -0.28, 0.348, 0.004, 0.008, { fine: 0 }); K.ball(0x6a4a26, x - 0.08, h + 0.012, -0.28, 0.011, 0.007, 0.011);
+      }); }
     seller(K, 0.5, 1.45, 'phone', 0x4c5458, { hair: 0xa0a09a });
   },
 };
