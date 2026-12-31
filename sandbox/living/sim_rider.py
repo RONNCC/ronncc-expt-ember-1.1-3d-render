@@ -190,7 +190,7 @@ RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
-RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
+RIM = 0.2  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
@@ -427,7 +427,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
     lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
-    lift = lift + 0.011 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
+    lift = lift + 0.016 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
@@ -797,12 +797,12 @@ def hair(col, parent):
         tone = tone * np.where(dark, 1 - front * (1 - deep), 1 + front * 0.18)
         R = R * np.where(dark | (front[:, NP // 2:NP // 2 + 1] < 0.5), 1.0, thin)
         tone = tone * (1 - 0.05 * smooth(245, 285, ex) * smooth(165, 215, ey))           # the side in the film is greyer than lit
-        tone = tone * (1 - 0.2 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
+        tone = tone * (1 - 0.5 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
         tone = tone * (1 - 0.3 * np.exp(-(((ex - 278) / 42) ** 2 + ((ey - 150) / 60) ** 2)))   # the film's front is grey, not white
         tone = tone * (1 - 0.45 * np.exp(-(((ex - 70) / 85) ** 2 + ((ey - 170) / 80) ** 2)))   # the film's crown is in shade on this side
-        tone = tone * 0.86
+        tone = np.clip(tone * 1 * (1 + 0.9 * np.exp(-(((ex - 240) / 55) ** 2 + ((ey - 235) / 75) ** 2))) * (1 - 0.4 * np.exp(-(((ex - 300) / 38) ** 2 + ((ey - 165) / 48) ** 2))), 0, 1)   # the film's side is lit through, its forelock grey
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
