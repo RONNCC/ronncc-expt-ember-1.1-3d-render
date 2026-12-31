@@ -320,22 +320,35 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (let i = 0; i < 60; i++) { const x = -23 + rnd() * 14; if (x > -18.3 && x < -15.2) continue; const w = 0.08 + rnd() * 0.16, y = 0.15 + Math.floor(rnd() * 4) * 0.36; slab(cloths[i % 4], x, x + w, y, y + 0.1 + rnd() * 0.2, 52.2, 52.3 + rnd() * 0.3); } // goods on shelves and crates
 
   // ---------- the crowd: coats, heads and umbrella tops running into one another, dark against the lights behind them ----------
-  const coats = [0x05080a, 0x070a0c, 0x080706, 0x050b0b, 0x0a0807].map((c) => std(c, { roughness: 1, metalness: 0, emissive: 0x0b1114, emissiveIntensity: 1 })), silk = [0x0a1118, 0x0c151c, 0x0b1016, 0x0a141a].map((c, i) => std(c, { roughness: 0.6, metalness: 0, side: THREE.DoubleSide, emissive: [0x0a1016, 0x121b22, 0x0c1218, 0x182229][i], emissiveIntensity: 1 })); // the wet air in front of them lifts their black to blue
+  // Coats with the street's light painted on them: shoulders catch the signs, one edge the teal and one the lamps of the entrance,
+  // the rest falls away to the dark. One flat colour, however right, reads as a cut-out.
+  const coat = (name, body, top, warm, cool) => { const m = textMat(THREE, `neonStreet.coat.${name}`, 64, 64, 0x0a0a0a, true, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#141414'); g.addColorStop(0.12, '#07090a'); g.addColorStop(0.36, '#0a0c0e'); g.addColorStop(0.42, top); g.addColorStop(0.62, body); g.addColorStop(1, '#05080a'); /* the lathe's top third is the head: dark hair */ c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (const [u, col] of [[0.23, warm], [0.77, cool]]) for (const [wide, a] of [[0.11, 0.35], [0.05, 0.8]]) { const r = c.createLinearGradient(0, h * 0.4, 0, h); r.addColorStop(0, col); r.addColorStop(1, '#05080a'); c.globalAlpha = a; c.fillStyle = r; c.fillRect(w * (u - wide / 2), h * 0.4, w * wide, h); c.globalAlpha = a * 0.5; c.fillStyle = col; c.fillRect(w * (u - wide / 2), h * 0.17, w * wide, h * 0.17); } // and a touch on each cheek
+    c.globalAlpha = 0.8; c.fillStyle = '#05080a'; c.fillRect(0, h * 0.45, w * 0.015, h); c.fillRect(w * 0.985, h * 0.45, w * 0.015, h); c.globalAlpha = 1; // where the coat closes
+  }); m.color.setHex(0x0a0a0a); m.roughness = 1; m.emissiveIntensity = 1; return m; };
+  const coats = [coat('ink', '#0f171b', '#222e32', '#4a2c18', '#24444a'), coat('slate', '#17242a', '#304448', '#5a3820', '#2e5660'), coat('olive', '#191f17', '#30382a', '#5c3c1c', '#2a4c46'), coat('rust', '#1f1613', '#3c2c24', '#6a3c1c', '#284048'), coat('navy', '#141b25', '#273346', '#4e3020', '#2c4a60')], orderly = coat('vest', '#0e2418', '#1d4430', '#4a4418', '#2a6450');
+  const silk = [0x0a1118, 0x0c151c, 0x0b1016, 0x0a141a].map((c, i) => std(c, { roughness: 0.6, metalness: 0, side: THREE.DoubleSide, emissive: [0x0a1016, 0x121b22, 0x0c1218, 0x182229][i], emissiveIntensity: 1 }));
   const figure = new THREE.LatheGeometry([[0.1, 0.3], [0.17, 0.42], [0.18, 0.62], [0.155, 0.78], [0.2, 0.98], [0.19, 1.08], [0.08, 1.15], [0.055, 1.18], [0.095, 1.25], [0.098, 1.33], [0.05, 1.41], [0, 1.42]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
   const leg = new THREE.CylinderGeometry(0.075, 0.05, 1, 7), ribs = 8, dome = new THREE.SphereGeometry(0.45, ribs * 2, 5, 0, Math.PI * 2, 0, 1.2); // cloth drawn tight between the ribs: its edge hangs in scallops
   { const q = dome.attributes.position; for (let i = 0; i < q.count; i++) { const v = i % (ribs * 2 + 1) % 2, t = Math.floor(i / (ribs * 2 + 1)) / 5; if (v) { q.setY(i, q.getY(i) + 0.05 * t * t); q.setX(i, q.getX(i) * (1 - 0.06 * t)); q.setZ(i, q.getZ(i) * (1 - 0.06 * t)); } } dome.computeVertexNormals(); }
+  const dome2 = new THREE.SphereGeometry(0.45, 10, 3, 0, Math.PI * 2, 0, 1.2);
   const put = (geo, mat, x, y, z, s = [1, 1, 1], ry = 0, tilt = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); m.rotation.set(tilt, ry, tilt * 0.7); parts.add(m); };
-  const some = (list) => list[Math.floor(rnd() * list.length)], vest = glow(0x1f6a3c, 0.09, 0x08140c), spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
+  const some = (list) => list[Math.floor(rnd() * list.length)], spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
   // knots of people: middle, how many, how many of them under an umbrella
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
     if (!WALKING && i === 2) continue; // the film's street from the upper deck is thinly peopled, with wet paving between them
     const small = WALKING ? 1 : 0.6; // film: umbrellas half hidden the whole street from the upper deck
-    const x = cx + (i - (n - 1) / 2) * (WALKING ? 0.34 : 0.5) + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = 1.02 + rnd() * 0.2, wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = cx < -20 && !i ? vest : some(coats), step = 0.05 + rnd() * 0.09;
+    const x = cx + (i - (n - 1) / 2) * (WALKING ? 0.34 : 0.5) + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = 1.02 + rnd() * 0.2, wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = cx < -20 && !i ? orderly : some(coats), step = 0.05 + rnd() * 0.09;
     for (const e of [-1, 1]) put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
-    put(figure, c, x, 0.15, z, [wide, h, wide * 0.72], turn, (rnd() - 0.5) * 0.14);
+    put(figure, c, x, 0.15, z, [wide, h, wide * 0.72], (turn - 1.5) * 0.25, (rnd() - 0.5) * 0.14); // near square to the window, so the lit edges fall at its sides
     for (const e of [-1, 1]) rod(c, [x + e * 0.17 * wide, 0.15 + 1.05 * h, z], [x + e * (0.2 + rnd() * 0.06), 0.15 + (0.62 + rnd() * 0.14) * h, z + 0.04 + rnd() * 0.16], 0.035); // arms
     if (rnd() < 0.5) slab(some(coats), x + 0.16, x + 0.36, 0.15 + 0.34, 0.15 + 0.62, z - 0.05, z + 0.06); // a bag
     if (i < wet && (WALKING || i === 0)) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [small, 0.5 * small, small], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
+    if (!WALKING && i !== 0 && (i === 1 || (cx < -17 && i === 3))) { // the film's crowd is mostly under umbrellas: a second, plainer one in each knot (no rnd() here, so everyone stands where they stood)
+      const y = 0.15 + 1.42 * h + 0.13 + 0.05 * Math.sin(x * 7), k = 0.88 + 0.12 * Math.sin(x * 3); // clear of the head, so the cloth reads against the street
+      put(dome2, silk[Math.abs(Math.round(x * 2)) % 4], x - 0.05, y - 0.1, z + 0.08, [k, 0.5 * k, k], x, 0.18 * Math.sin(x * 5)); rod(iron, [x - 0.02, 0.15 + 0.9 * h, z + 0.12], [x - 0.05, y + 0.14, z + 0.08], 0.008);
+    }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
   }
 
