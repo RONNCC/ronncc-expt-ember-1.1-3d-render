@@ -818,6 +818,10 @@ def hair(col, parent):
         if name in ("cut.halo", "cut.rim"):                                  # loose ends stood off the front like the teeth of a comb
             R = R * (1 - 0.9 * np.exp(-(((ex - 342) / 44) ** 2 + ((ey - 155) / 42) ** 2)))
         tone = tone * (1 - 0.3 * np.exp(-(((ex - 292) / 55) ** 2 + ((ey - 140) / 40) ** 2)))   # the film's swept tip is grey, not white
+        if name in ("cut.mass", "cut.fill", "cut.sweep", "cut.fore"):       # flow lines across the crown, as in the film
+            mx, my = ex[:, NP // 2:NP // 2 + 1], ey[:, NP // 2:NP // 2 + 1]
+            line = np.sin(2 * math.pi * (my - 0.42 * mx - 14 * np.sin(mx / 55.0)) / 11)
+            tone = np.clip(tone * (1 + 0.25 * line * (1 - smooth(200, 280, my))), 0, 1)
         if name == "cut.sweep":
             R, tone = R * 1.25, np.clip(tone * np.where(np.random.default_rng(11).uniform(size=(n, 1)) < 0.5, 0.55, 1.2), 0, 1)
         if name == "cut.fore":                                                # fewer, thicker hairs, light and grey by turns, so each one reads
