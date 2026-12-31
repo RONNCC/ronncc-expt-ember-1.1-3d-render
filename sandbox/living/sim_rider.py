@@ -335,6 +335,10 @@ SWEEP_STROKES = [  # the fine bright strands that run from the crown down into t
     [(118, 116), (188, 128), (246, 154), (292, 186), (312, 216)],
     [(146, 138), (216, 162), (264, 200), (292, 240), (304, 276)],
 ]
+TIP_STROKES = [  # the forelock ends in a point that stands clear of the head
+    [(236, 100), (288, 116), (326, 136), (358, 152)],
+    [(252, 122), (296, 134), (330, 148), (358, 153)],
+]
 FORE_STROKES = [  # the forelock's own strands, rising into the tip at the front
     [(112, 92), (178, 80), (252, 90), (308, 120), (344, 154)],   # one long sweep from the crown into the tip
     [(128, 108), (196, 96), (262, 110), (306, 142), (330, 182)],
@@ -526,6 +530,7 @@ def groom():
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
     sets.append(("cut.sweep", *laid(rng, SWEEP_STROKES, 1800, 36, (0.0165, 0.021), 0.55, 2.5, 0.05, 0.0)))
+    sets.append(("cut.tip", *laid(rng, TIP_STROKES, 500, 6, (0.019, 0.026), 0.3, 1.5, 0.04, 0.0)))
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 3000, 40, (0.012, 0.03), 0.55, 4.0, 0.14, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
@@ -566,10 +571,10 @@ def hair_material():
     ramp = node("ShaderNodeValToRGB", {0: tone})
     ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.110, 0.140, 0.172, 1), (0.60, 0.68, 0.72, 1)
     b = node("ShaderNodeBsdfHairPrincipled", model="CHIANG", parametrization="COLOR")
-    b.inputs["Roughness"].default_value = 0.55
-    b.inputs["Radial Roughness"].default_value = 0.75
+    b.inputs["Roughness"].default_value = 0.7
+    b.inputs["Radial Roughness"].default_value = 0.88
     b.inputs["Coat"].default_value = 0.0
-    b.inputs["Random Roughness"].default_value = 0.2
+    b.inputs["Random Roughness"].default_value = 0.1
     nt = mat.node_tree
     nt.links.new(ramp.outputs[0], b.inputs["Color"])
     # The film shot has two bounces, and fine hair needs dozens: light that goes on through the hair is made up for here. Half of a
@@ -809,6 +814,7 @@ def hair(col, parent):
         tone = tone * (1 - 0.3 * np.exp(-(((ex - 278) / 42) ** 2 + ((ey - 150) / 60) ** 2)))   # the film's front is grey, not white
         tone = tone * (1 - 0.45 * np.exp(-(((ex - 70) / 85) ** 2 + ((ey - 170) / 80) ** 2)))   # the film's crown is in shade on this side
         tone = tone * 0.86
+        tone = tone * (1 - 0.35 * np.exp(-(((ex - 298) / 36) ** 2 + ((ey - 172) / 40) ** 2)))   # the film's forelock is grey below its tip
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
