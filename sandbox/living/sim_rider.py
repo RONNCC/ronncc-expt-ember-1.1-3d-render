@@ -335,10 +335,10 @@ SWEEP_STROKES = [  # the fine bright strands that run from the crown down into t
     [(118, 116), (188, 128), (246, 154), (292, 186), (312, 216)],
     [(146, 138), (216, 162), (264, 200), (292, 240), (304, 276)],
 ]
-FORE_STROKES = [  # the forelock's own strands, rising into the tip at the front
-    [(112, 92), (178, 80), (252, 90), (308, 120), (344, 154)],   # one long sweep from the crown into the tip
-    [(128, 108), (196, 96), (262, 110), (306, 142), (330, 182)],
-    [(218, 146), (262, 142), (296, 162), (316, 204)],
+FORE_STROKES = [  # the forelock's own strands, drawn together into one swept tip
+    [(112, 92), (178, 82), (252, 93), (306, 123), (347, 154)],   # one long sweep from the crown into the tip
+    [(128, 108), (196, 99), (262, 113), (308, 137), (345, 156)],
+    [(172, 122), (240, 126), (292, 141), (340, 160)],
 ]
 
 
@@ -432,7 +432,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
     lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
-    lift = lift + 0.011 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
+    lift = lift + 0.006 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
@@ -526,7 +526,7 @@ def groom():
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
     sets.append(("cut.sweep", *laid(rng, SWEEP_STROKES, 1800, 36, (0.0165, 0.021), 0.55, 2.5, 0.05, 0.0)))
-    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 3000, 40, (0.012, 0.03), 0.55, 4.0, 0.14, 0.10)))
+    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.012, 0.020), 0.16, 1.6, 0.02, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
     even = spread(rng, 760)
@@ -786,7 +786,9 @@ def hair(col, parent):
             sideways = unit(np.cross(unit((P @ H) / (SKULL[0] ** 2, SKULL[1] ** 2, LOW ** 2)) @ H.T, way))
             run = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
             phase = (P[:, NP // 2] @ np.array([70.0, 45.0, 30.0]))[:, None]
-            P = P + sideways * (WAVE[0] * np.sin(2 * math.pi * run / WAVE[1] + phase) * smooth(0, 0.02, run))[..., None]
+            q = (P + HEAD - EYE) @ VIEW
+            tip = np.exp(-(((640 - FOCAL * q[..., 0] / q[..., 2] - 330) / 40) ** 2 + ((320 + FOCAL * q[..., 1] / q[..., 2] - 155) / 34) ** 2))
+            P = P + sideways * (WAVE[0] * np.sin(2 * math.pi * run / WAVE[1] + phase) * smooth(0, 0.02, run) * (1 - 0.85 * tip))[..., None]
         silver = np.random.default_rng(n).uniform(size=n) < 0.07           # a few thicker white hairs: the strands one can tell apart
         tone = np.broadcast_to(tone if tone.ndim > 1 else tone[:, None], R.shape)
         R, tone = np.where(silver[:, None], 1.7, 1.0) * R, np.where(silver[:, None], np.minimum(1.0, 1.4 * tone), tone)
@@ -816,6 +818,8 @@ def hair(col, parent):
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
         glow = RIM * np.where(caught, np.maximum(edge, 0.6 * crest), 0.0)
+        if name in ("cut.halo", "cut.rim"):
+            R = R * (1 - 0.9 * np.exp(-(((ex - 342) / 44) ** 2 + ((ey - 155) / 42) ** 2)))
         if name == "cut.sweep":
             R, tone = R * 1.25, np.clip(tone * np.where(np.random.default_rng(11).uniform(size=(n, 1)) < 0.5, 0.55, 1.2), 0, 1)
         if name == "cut.fore":                                                # fewer, thicker hairs, light and grey by turns, so each one reads
