@@ -87,7 +87,8 @@ const STALLS = {
     for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor((w - 0.3) / 0.21); k++) {
       const x = -w / 2 + 0.24 + k * 0.21 + K.jit(0.03), z = 0.14 + r * 0.28, y = 0.805 + r * 0.07, c = K.pick(col), kind = Math.floor(K.rnd() * 5);
       if (r) K.box(DARK, x, y - 0.03, z, 0.21, 0.07, 0.26, { fine: 0, vary: 0 });
-      if (kind === 0) { K.box(c, x, y + 0.08, z, 0.09, 0.1, 0.07); K.box(STEEL, x, y + 0.17, z, 0.07, 0.07, 0.06); for (const e of [-1, 1]) { K.box(STEEL, x + e * 0.065, y + 0.08, z, 0.025, 0.1, 0.03); K.box(0x3a3f44, x + e * 0.025, y + 0.015, z, 0.035, 0.04, 0.06); } } // tin robot
+      if (WALKING) { K.apart(() => toy(K, kind, x, y, z, c)); for (let n = [6, 6, 1, 3, 2][kind]; n > 0; n--) K.rnd(); } // close by the plain shapes read as blocks; as many chances are drawn, so nothing else moves
+      else if (kind === 0) { K.box(c, x, y + 0.08, z, 0.09, 0.1, 0.07); K.box(STEEL, x, y + 0.17, z, 0.07, 0.07, 0.06); for (const e of [-1, 1]) { K.box(STEEL, x + e * 0.065, y + 0.08, z, 0.025, 0.1, 0.03); K.box(0x3a3f44, x + e * 0.025, y + 0.015, z, 0.035, 0.04, 0.06); } } // tin robot
       else if (kind === 1) { K.box(c, x, y + 0.055, z, 0.1, 0.05, 0.17, { m: 'gloss' }); K.box(CREAM, x, y + 0.1, z + 0.01, 0.085, 0.05, 0.08); for (const e of [-1, 1]) for (const f of [-1, 1]) K.cyl(0x16191b, x + e * 0.05, y + 0.025, z + f * 0.05, 0.024, 0.024, 0.02, { rz: Math.PI / 2, seg: 5 }); } // tin car
       else if (kind === 2) K.ball(c, x, y + 0.075, z, 0.075, 0.075, 0.075, { m: 'gloss' });
       else if (kind === 3) { K.cyl(c, x, y + 0.07, z, 0.03, 0.07, 0.14); K.ball(0xe0b894, x, y + 0.17, z, 0.04); K.ball(0x1c1612, x, y + 0.185, z + 0.008, 0.043, 0.036, 0.043); } // doll
@@ -233,6 +234,32 @@ function shirt(K, x, y, z, col, ry = 0) {
     });
     if (WALKING) { K.rnd(); K.rnd(); } // as many of the street's own chances as before, so nothing further along changes
   });
+}
+function toy(K, kind, x, y, z, c) { // one toy on the stall, facing the buyer (-z)
+  const face = (hy, fz, gap = 0.014) => { for (const e of [-1, 1]) K.ball(0x14100c, x + e * gap, hy, fz, 0.0065); };
+  if (kind === 0) { // tin robot
+    K.box(c, x, y + 0.092, z, 0.082, 0.082, 0.055, { m: 'gloss' }); K.box(CREAM, x, y + 0.1, z - 0.029, 0.05, 0.036, 0.004); K.ball(0xb02a20, x - 0.012, y + 0.1, z - 0.033, 0.007); K.ball(0x14100c, x + 0.012, y + 0.1, z - 0.033, 0.007);
+    K.cyl(STEEL, x, y + 0.141, z, 0.012, 0.012, 0.016); K.box(STEEL, x, y + 0.176, z, 0.062, 0.054, 0.052, { m: 'gloss' }); for (const e of [-1, 1]) { K.ball(0xffd070, x + e * 0.015, y + 0.183, z - 0.027, 0.0085, 0.0085, 0.005); K.cyl(0xb02a20, x + e * 0.034, y + 0.176, z, 0.01, 0.01, 0.008, { rz: Math.PI / 2 }); }
+    K.box(0x2a2e32, x, y + 0.161, z - 0.027, 0.03, 0.006, 0.003); K.rod(STEEL, [x, y + 0.2, z], [x, y + 0.232, z], 0.003); K.ball(0xb02a20, x, y + 0.234, z, 0.009);
+    for (const e of [-1, 1]) { K.rod(STEEL, [x + e * 0.045, y + 0.122, z], [x + e * 0.068, y + 0.064, z - 0.014], 0.01); K.ball(0x3a3f44, x + e * 0.068, y + 0.06, z - 0.016, 0.014);
+      K.cyl(STEEL, x + e * 0.022, y + 0.033, z, 0.013, 0.013, 0.038); K.box(0x3a3f44, x + e * 0.022, y + 0.008, z - 0.008, 0.032, 0.016, 0.05); }
+  } else if (kind === 1) { // tin saloon car
+    K.box(c, x, y + 0.052, z, 0.088, 0.038, 0.128, { m: 'gloss' }); for (const e of [-1, 1]) K.cyl(c, x, y + 0.052, z + e * 0.064, 0.019, 0.019, 0.088, { rz: Math.PI / 2, m: 'gloss' });
+    K.box(CREAM, x, y + 0.092, z + 0.012, 0.074, 0.042, 0.07, { m: 'gloss' }); K.box(c, x, y + 0.116, z + 0.012, 0.078, 0.008, 0.076, { m: 'gloss' }); K.box(0x1a2630, x, y + 0.093, z - 0.0245, 0.062, 0.028, 0.004, { m: 'gloss' });
+    for (const e of [-1, 1]) { for (const f of [-0.017, 0.018]) K.box(0x1a2630, x + e * 0.0378, y + 0.093, z + 0.012 + f, 0.003, 0.028, 0.028, { m: 'gloss' }); K.ball(0xf4e8c0, x + e * 0.028, y + 0.055, z - 0.081, 0.009);
+      for (const f of [-1, 1]) { K.cyl(0x16191b, x + e * 0.047, y + 0.027, z + f * 0.05, 0.027, 0.027, 0.018, { rz: Math.PI / 2, seg: 12 }); K.cyl(STEEL, x + e * 0.057, y + 0.027, z + f * 0.05, 0.011, 0.011, 0.004, { rz: Math.PI / 2 }); } }
+  } else if (kind === 2) { // painted rubber ball
+    K.ball(c, x, y + 0.074, z, 0.073, 0.073, 0.073, { m: 'gloss', seg: 16 }); K.ring(CREAM, x, y + 0.074, z, 0.072, 0.006, { rx: Math.PI / 2 + 0.3, seg: 22 }); for (const e of [-1, 1]) K.cyl(0xb02a20, x, y + 0.074 + e * 0.052, z, 0.053, 0.053, 0.009, { seg: 16, open: true });
+  } else if (kind === 3) { // cloth doll
+    K.lathe(c, x, y, z, [[0.052, 0], [0.046, 0.022], [0.024, 0.08], [0.02, 0.115], [0.026, 0.13], [0.004, 0.14]], { seg: 14 });
+    for (const e of [-1, 1]) { K.rod(c, [x + e * 0.02, y + 0.118, z], [x + e * 0.052, y + 0.074, z - 0.008], 0.008); K.ball(0xe0b894, x + e * 0.055, y + 0.07, z - 0.009, 0.01); }
+    K.ball(0xe0b894, x, y + 0.168, z, 0.036, 0.036, 0.036, { seg: 12 }); K.ball(0x1c1612, x, y + 0.181, z + 0.009, 0.041, 0.035, 0.04, { seg: 12 }); for (const e of [-1, 1]) K.ball(0x1c1612, x + e * 0.033, y + 0.165, z + 0.008, 0.015);
+    face(y + 0.168, z - 0.034); K.box(0xb02a20, x, y + 0.152, z - 0.033, 0.012, 0.005, 0.004); K.ball(0xb02a20, x + 0.022, y + 0.208, z, 0.014, 0.01, 0.01);
+  } else { // toy drum with cords and sticks
+    K.cyl(c, x, y + 0.055, z, 0.064, 0.064, 0.09, { m: 'gloss', seg: 18 }); K.cyl(0xece2c4, x, y + 0.102, z, 0.063, 0.063, 0.004, { seg: 18 }); for (const e of [0.014, 0.098]) K.ring(0xb02a20, x, y + e, z, 0.066, 0.007, { rx: Math.PI / 2, seg: 22 });
+    for (let a = 0; a < 10; a++) { const p = (q, h) => [x + Math.cos(q) * 0.067, y + h, z + Math.sin(q) * 0.067]; K.rod(CREAM, p(a * 0.628, a % 2 ? 0.018 : 0.094), p((a + 1) * 0.628, a % 2 ? 0.094 : 0.018), 0.0028); }
+    for (const e of [-1, 1]) { K.rod(0xc9a46a, [x - 0.06 * e, y + 0.11, z - 0.03], [x + 0.045 * e, y + 0.114, z + 0.035], 0.005); K.ball(0xc9a46a, x + 0.045 * e, y + 0.114, z + 0.035, 0.01); }
+  }
 }
 function pinwheel(K, x, y, z, col, r) {
   K.rod(0xb9a57c, [x, 0.8, z], [x, y, z], 0.008, { seg: 3 });
