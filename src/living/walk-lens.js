@@ -83,12 +83,19 @@ export const PASSES = {
   // One point that remembers how far off the middle of the view is (as 1/m); it moves there bit by bit, all on the card.
   focus: `uniform sampler2D tDepth; uniform float uEase; ${METRES}
     void main() {
-      float s = 0.0, n = 0.0;
+      float s = 0.0, n = 0.0, a = 0.0, m = 0.0, v[25], w[25];
       for ( int i = -2; i <= 2; i ++ ) for ( int j = -2; j <= 2; j ++ ) {
-        float w = 1.0 / ( 1.0 + float( i * i + j * j ) );
-        s += w / metres( texture2D( tDepth, vec2( 0.5 ) + vec2( float( i ) * 0.022, float( j ) * 0.035 ) ).r ); n += w;
+        int k = ( i + 2 ) * 5 + j + 2;
+        w[k] = 1.0 / ( 1.0 + float( i * i + j * j ) );
+        float d = metres( texture2D( tDepth, vec2( 0.5 ) + vec2( float( i ) * 0.022, float( j ) * 0.035 ) ).r ), q = w[k] * smoothstep( ${FOCUS.soft[0].toFixed(2)}, ${FOCUS.soft[1].toFixed(2)}, d );
+        v[k] = 1.0 / d; a += w[k] * v[k]; m += w[k]; s += q * v[k]; n += q;
       }
-      gl_FragColor = vec4( clamp( s / n, ${(1 / FOCUS.far).toFixed(4)}, ${(1 / FOCUS.near).toFixed(4)} ), 0.0, 0.0, uEase );
+      // What is right at the nose (a post one walks past) does not pull the eye off the street, unless it fills the middle.
+      float f = mix( a / m, s / max( n, 1e-4 ), smoothstep( 0.2, 0.45, n / m ) ), t = 0.0, u = 0.0;
+      // Nor does someone or something off to one side: with enough of the middle farther off, the eye rests there (what is nearer stays sharp anyway).
+      for ( int k = 0; k < 25; k ++ ) if ( v[k] <= f ) { t += w[k] * v[k]; u += w[k]; }
+      f = mix( f, t / max( u, 1e-4 ), smoothstep( 0.25, 0.45, u / m ) );
+      gl_FragColor = vec4( clamp( f, ${(1 / FOCUS.far).toFixed(4)}, ${(1 / FOCUS.near).toFixed(4)} ), 0.0, 0.0, uEase );
     }`,
   // Half size: the picture, and in alpha how far out of focus each point is (0..1 of the limit).
   half: `uniform sampler2D tScene, tDepth, tFocus; uniform vec2 uStep; uniform float uFocusOn; ${METRES}

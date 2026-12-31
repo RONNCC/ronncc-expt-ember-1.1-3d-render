@@ -23,7 +23,11 @@ function frame(K, w, { canopy = [0x4a7466, 0xcfc3a4], sign, lit = false, depth =
   const roof = (u, v) => [(u - 0.5) * (w + 0.36), h + 0.03 + 0.42 * v - Math.sin(v * Math.PI) * (0.07 + sag) - Math.abs(Math.sin(u * Math.PI * 2)) * 0.03 * Math.sin(v * Math.PI), -0.62 + v * (depth + 0.72)];
   K.cloth(canopy[0], roof, n, 3, { stripe: canopy[1], glow: 0.03 });
   K.cloth(canopy[0], (u, v) => [(u - 0.5) * (w + 0.36), h + 0.03 - v * (0.2 + 0.05 * Math.sin(u * n * Math.PI) ** 2), -0.62 - 0.02 * v], n, 1, { stripe: canopy[1], glow: 0.03 }); // valance
-  if (back !== null && WALKING) K.cloth(new K.THREE.Color(back).multiplyScalar(2.1).getHex(), (u, v) => { const f = 1 - v, q = Math.sin(u * w * 7 + 1.3 * Math.sin(u * w * 2.1)) * (0.025 + 0.075 * f) + 0.04 * Math.sin(u * w * 1.7 + 2) * f; return [(u - 0.5) * (w - 0.1) * (1 + 0.012 * Math.sin(v * 9)), 0.08 + 0.05 * Math.sin(u * w * 5) ** 2 + v * (h + 0.25 - 0.03 * Math.abs(Math.sin(u * w * 3.1))), depth - 0.06 + 0.07 * f + q + 0.05 * f]; }, Math.round(w * 12), 7); // hung from the pole, in folds to the ground
+  if (back !== null && WALKING) { // hung from the pole, in folds to the ground, each part as light as the way it turns, or it was one flat brown sheet; a wet dark hem and a turned top
+    const base = new K.THREE.Color(back).multiplyScalar(2.1), tone = new K.THREE.Color(), turn = (u) => u * w * 7 + 1.3 * Math.sin(u * w * 2.1);
+    const shade = (u, v) => tone.copy(base).multiplyScalar((1 + 0.5 * Math.cos(turn(u))) * (v < 0.01 ? 0.5 : v > 0.99 ? 1.45 : 1)).getHex();
+    K.cloth(base.getHex(), (u, v) => { const f = 1 - v, q = Math.sin(turn(u)) * (0.025 + 0.075 * f) + 0.04 * Math.sin(u * w * 1.7 + 2) * f; return [(u - 0.5) * (w - 0.1) * (1 + 0.012 * Math.sin(v * 9)), 0.08 + 0.05 * Math.sin(u * w * 5) ** 2 + v * (h + 0.25 - 0.03 * Math.abs(Math.sin(u * w * 3.1))), depth - 0.06 + 0.07 * f + q + 0.05 * f]; }, Math.round(w * 16), 14, { shade });
+  }
   else if (back !== null) K.cloth(back, (u, v) => [(u - 0.5) * (w - 0.1) , 0.1 + v * (h + 0.25), depth - 0.12 + Math.sin(u * 17) * 0.03], 8, 3);
   if (table) {
     K.box(WOOD, 0, 0.78, table / 2, w - 0.16, 0.05, table);
@@ -114,7 +118,16 @@ const STALLS = {
     K.rod(WOOD, [-w / 2, 2.12, -0.12], [w / 2, 2.12, -0.12], 0.015);
     for (let k = 0; k < Math.floor(w / 0.26); k++) { // goldfish in tied bags on a pole
       const x = -w / 2 + 0.2 + k * 0.26, y = 1.93 - (k % 2) * 0.09; K.rod(0xc9c2ac, [x, y + 0.06, -0.12], [x, 2.12, -0.12], 0.006, { seg: 3 });
-      K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.078, 0.098, 0.078, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); K.ball(0xe07a2c, x + 0.02, y - 0.05, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
+      if (WALKING) { // seen from close by: a bag round at the bottom, drawn to a neck with red string, the water level in it
+        K.lathe(0x7fc4c0, x, y - 0.035, -0.12, [[0, -0.092], [0.046, -0.086], [0.07, -0.06], [0.072, -0.026], [0.056, 0.02], [0.034, 0.058], [0.016, 0.084], [0.01, 0.1]], { m: 'glass', seg: 16 });
+        K.lathe(0xd6ece8, x, y - 0.035, -0.12, [[0.009, 0.092], [0.016, 0.108], [0.034, 0.13]], { m: 'gloss', seg: 9 }); // the frill over the tie
+        K.lathe(0x3f8f92, x, y - 0.035, -0.12, [[0, -0.084], [0.042, -0.079], [0.063, -0.055], [0.065, -0.026], [0.056, -0.004], [0, -0.004]], { glow: 0.35, seg: 16 });
+        K.ball(0xb8321e, x, y + 0.058, -0.12, 0.017, 0.008, 0.017);
+        for (const [dx, dz, dy] of [[-0.066, 0, -0.05], [0.066, 0, -0.05], [-0.028, -0.062, -0.042], [0.032, -0.062, -0.047]]) K.rod(0xbfe0dc, [x + dx * 0.12, y + 0.062, -0.12 + dz * 0.12], [x + dx, y + dy, -0.12 + dz], 0.0022, { seg: 3 }); // creases drawn up into the tie
+      } else { K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.078, 0.098, 0.078, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); }
+      const fy = WALKING ? y - 0.068 : y - 0.05; // well under the water line
+      K.ball(0xe07a2c, x + 0.02, fy, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
+      if (WALKING) K.ball(0xf0903c, x - 0.012, fy, -0.187, 0.011, 0.017, 0.004, { glow: 0.7 });
     }
     for (const x of [-w / 2 - 0.25, w / 2 + 0.22]) { if (WALKING) K.apart(() => bucket(K, x, 0.3)); else { K.cyl(0x4a7a86, x, 0.2, 0.3, 0.2, 0.16, 0.36, { m: 'gloss' }); K.cyl(0x16292c, x, 0.37, 0.3, 0.18, 0.18, 0.01, { m: 'gloss' }); } K.collide(x, 0.2, 0.3, 0.18, 0.2, 0.18); }
     if (WALKING) { K.apart(() => { K.who('stand', w / 2 + 0.34, 0.95, Math.PI - 0.5, look(0x3c5560, 0x2a3238)); K.light(w / 2 + 0.1, 1.95, 0.3, { color: 0xffc890, i: 0.8, r: 3 }); }); } else seller(K, w / 2 - 0.7, 1.45, 'stand', 0x3c5560);
@@ -299,7 +312,8 @@ function dapaidong(K, side, name) {
       for (const y of [0.16, 0.68]) for (let k = 0; k < 14; k++) K.ball(0xc0a050, -1.2 + k * 0.185, y, 0.002, 0.012, 0.012, 0.008, { m: 'gloss', seg: 5 }); K.box(0x4a3a26, 0, 0.74, 0.0, 2.72, 0.07, 0.05); K.box(0x4a3a26, 0, 0.09, 0.0, 2.72, 0.09, 0.05);
       K.picture(K.cell('suppermenu', 420, 96, (c, W, H) => { c.fillStyle = '#7a2418'; c.fillRect(0, 0, W, H); c.strokeStyle = '#e4c890'; c.lineWidth = 4; c.strokeRect(6, 6, W - 12, H - 12); c.fillStyle = '#f2e0b0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 40px "WingKeeSign","Noto Sans CJK HK",sans-serif'; ['牛 麵', '雲吞麵', '滑蛋飯'].forEach((q, i) => c.fillText(q, 76 + i * 134, 38)); c.font = '700 22px "WingKeeSign","Noto Sans CJK HK",sans-serif'; ['五毫', '四毫', '二毫'].forEach((q, i) => c.fillText(q, 76 + i * 134, 74)); c.fillStyle = 'rgba(30,14,8,0.35)'; for (let k = 0; k < 40; k++) c.fillRect((k * 97) % W, (k * 53) % H, 2 + (k % 5) * 3, 2 + (k % 3)); }), -0.45, 0.43, 0.0, 1.5, 0.36, { ry: Math.PI, glow: 0.05 });
       K.rod(IRON, [-1.35, 1.72, 0.12], [1.3, 1.72, 0.12], 0.012); for (let k = 0; k < 5; k++) { const x = -0.32 + k * 0.11, l = 0.24 + (k % 3) * 0.04; K.rod(STEEL, [x, 1.71, 0.12], [x, 1.71 - l, 0.12], 0.006); if (k % 2) K.ball(0xb0b4b0, x, 1.71 - l - 0.02, 0.12, 0.045, 0.025, 0.045, { m: 'gloss' }); else K.cyl(0xb98e52, x, 1.71 - l - 0.03, 0.12, 0.05, 0.03, 0.07, { open: true }); }
-      K.cloth(0xc8c0aa, (u, v) => [-1.24 + u * (0.2 - 0.05 * Math.sin(v * 3)) + 0.012 * Math.sin(v * 7), 1.73 - v * (0.36 + 0.05 * Math.sin(u * 5)), 0.1 + 0.03 * Math.sin(u * 14) * (0.3 + v)], 10, 5); K.cyl(0x8a6236, 0.42, 0.92, 0.34, 0.13, 0.13, 0.08, { seg: 16 }); K.box(0x9aa0a0, 0.44, 0.97, 0.32, 0.17, 0.008, 0.08, { ry: 0.5, m: 'gloss' }); K.rod(0x3a2414, [0.53, 0.972, 0.27], [0.62, 0.972, 0.21], 0.012);
+      const towel = (from, to, dz) => (u, v0) => { const v = from + (to - from) * v0; return [-1.22 + u * (0.16 - 0.03 * Math.sin(v * 3)) + 0.01 * Math.sin(v * 7), 1.73 - v * (0.3 + 0.03 * Math.sin(u * 5)), 0.1 + dz + 0.028 * Math.sin(u * 13) * (0.3 + v)]; };
+      K.cloth(0x8c8778, towel(0, 1, 0), 10, 8, { shade: (u, v) => { const k = 0.72 + 0.14 * (1 + Math.sin(u * 13 + 1.2)) + (v < 0.12 ? 0.1 : 0); return (Math.min(255, Math.round(0x8c * k)) << 16) | (Math.min(255, Math.round(0x87 * k)) << 8) | Math.min(255, Math.round(0x78 * k)); } }); for (const dz of [-0.004, 0.004]) for (const f of [0.74, 0.84]) K.cloth(0x7a3228, towel(f, f + 0.045, dz), 10, 1) /* two red stripes: a towel, not a torn sheet */; K.cyl(0x8a6236, 0.42, 0.92, 0.34, 0.13, 0.13, 0.08, { seg: 16 }); K.box(0x9aa0a0, 0.44, 0.97, 0.32, 0.17, 0.008, 0.08, { ry: 0.5, m: 'gloss' }); K.rod(0x3a2414, [0.53, 0.972, 0.27], [0.62, 0.972, 0.21], 0.012);
       for (let k = 0; k < 9; k++) K.ball([0x4f7a34, 0x6a8f48, 0xc8d0a0][k % 3], 0.36 + (k % 3) * 0.04 + K.jit(0.02), 0.985 + K.jit(0.008), 0.36 + ((k / 3) | 0) * 0.03, 0.026, 0.012, 0.018, { seg: 6 }); for (const [x, c] of [[-0.24, 0x3a2016], [-0.12, 0x7a2a18]]) { K.cyl(0x8a5a34, x, 0.93, 0.14, 0.05, 0.04, 0.1, { m: 'gloss' }); K.cyl(c, x, 0.982, 0.14, 0.044, 0.044, 0.004); }
       for (const [x, r, h] of [[-1.05, 0.21, 0.36], [-0.55, 0.24, 0.42]]) { for (const y of [0.05, h - 0.03]) K.ring(0xb8bcb8, x, 0.88 + y, 0.5, r + 0.004, 0.009, { rx: Math.PI / 2, seg: 18 }); for (const e of [-1, 1]) K.ring(IRON, x + e * (r + 0.02), 0.88 + h * 0.72, 0.5, 0.035, 0.007, { seg: 8 }); }
     });
@@ -307,6 +321,14 @@ function dapaidong(K, side, name) {
     for (let k = 0; k < 3; k++) for (let j = 0; j < 6; j++) K.cyl(0xe0dcc8, 0.15 + k * 0.2, 0.9 + j * 0.03, 0.13, 0.08, 0.05, 0.045, { m: 'gloss', open: j < 5 });
     K.at(1.12, 0.88, 0.36, 0, () => { // roast case
       K.box(0xffe0a8, 0, 0.36, 0.22, 0.5, 0.72, 0.02, { m: 'glow', glow: 0.55 }); for (const e of [-1, 1]) for (const f of [-1, 1]) K.rod(STEEL, [e * 0.26, 0, f * 0.22], [e * 0.26, 0.76, f * 0.22], 0.014); K.box(STEEL, 0, 0.77, 0, 0.56, 0.03, 0.48, { m: 'gloss' }); K.rod(STEEL, [-0.25, 0.7, 0], [0.25, 0.7, 0], 0.01);
+      if (WALKING) for (let k = 0; k < 3; k++) { // roast geese hung by the neck: a glazed pear of a body, wings folded to it, the legs short
+        const x = -0.16 + k * 0.16, y = 0.22 + (k % 2) * 0.025, skin = [0x74280a, 0x822e0c, 0x6a2208][k];
+        K.lathe(skin, x, y, 0, [[0, 0], [0.036, 0.012], [0.064, 0.055], [0.071, 0.115], [0.06, 0.185], [0.038, 0.245], [0.019, 0.29], [0.014, 0.32]], { m: 'gloss', seg: 14 });
+        for (const e of [-1, 1]) { K.ball(0x571a06, x + e * 0.058, y + 0.14, -0.012, 0.018, 0.078, 0.036, { m: 'gloss', rz: e * 0.14 }); K.rod(0x6a2208, [x + e * 0.028, y + 0.05, -0.044], [x + e * 0.05, y - 0.012, -0.05], 0.013); K.ball(0x3e1204, x + e * 0.053, y - 0.022, -0.05, 0.011, 0.015, 0.011); }
+        K.ball(0xa4521a, x - 0.01, y + 0.11, -0.052, 0.028, 0.06, 0.022, { m: 'gloss' }); // where the skin blistered gold
+        K.rod(0x7a2a0a, [x, y + 0.31, 0], [x + 0.016, y + 0.37, 0], 0.014); K.rod(0x7a2a0a, [x + 0.016, y + 0.37, 0], [x, 0.69, 0], 0.012);
+        K.ball(0x6a2208, x + 0.022, y + 0.34, -0.028, 0.018, 0.022, 0.018, { m: 'gloss' }); K.rod(0x8a5a18, [x + 0.026, y + 0.332, -0.04], [x + 0.038, y + 0.3, -0.052], 0.007);
+      } else
       for (let k = 0; k < 3; k++) { const x = -0.16 + k * 0.16; K.ball(0x9a4a1c, x, 0.4, 0, 0.075, 0.15, 0.07, { m: 'gloss', coat: 10, seg: WALKING ? 12 : 8 }); K.rod(0x8a4018, [x, 0.52, 0], [x, 0.68, 0], 0.02); K.ball(0x8a4018, x, 0.28, 0.02, 0.05, 0.07, 0.05, { m: 'gloss' }); }
       K.box(0xcfe0dc, 0, 0.38, -0.22, 0.52, 0.72, 0.01, { m: 'glass', fine: 0 }); K.light(0, 0.4, -0.4, { color: 0xffc070, i: 0.3, r: 2.5 });
     });

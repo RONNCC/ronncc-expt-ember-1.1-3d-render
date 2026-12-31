@@ -19,7 +19,7 @@ export const glassClock = { t: { value: 0 }, wet: { value: 1 }, lamps: [], sky: 
 // Rays of a small light: angle from the smear, strength. Most lie near the smear, as most of the ridges are the runs'.
 export const RAYS = [[-0.14, 1], [-0.26, 0.9], [Math.PI - 0.1, 0.2]];
 const NEON = 0.8; // how much of a pure red or green sign's light the wet glass spreads round it (NEON of the Blender side)
-const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.175, 0.31, 0.405], DIM = 0.31, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
+const VEIL = WALKING ? [0.08, 0.12, 0.155] : [0.15, 0.27, 0.355], DIM = 0.31, HALO = WALKING ? 0.014 : 0.024, BURN = 0.6; // share of the light that the mist passes on; how much of the view it hides; share of a sign's light it spreads round it; the brightest a smear gets
 export const RIDING = { value: false }; // the page's tram camera looks out past the passenger: through a pane this close the street came out black, so its water is left out
 export const NEAR = [9, 15]; // m: on foot, from where to where the water on a pane fades
 const LAMPS = 6; // lamps that get rays
@@ -219,9 +219,9 @@ void main() {
   vec2 uv = toUv(vClip - (lens.x * vCx + lens.y * vCy) * k * vD);
   uv = 1.0 - abs(1.0 - mod(uv, 2.0)); // light from outside the frame: the frame folded over stands in for it
   float lod = min(6.0, log2(max(1.0, k * 0.4 * vD / vR * (rho < 1.0 ? 0.6 : 0.3))));
-  vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = 1.7 * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
-  vec3 sheen = vec3(${WALKING ? '0.0' : '0.3, 0.42, 0.48'}) * (0.25 + 0.75 * vCatch) * smoothstep(0.1, 0.8, -vQ.y) * smoothstep(0.25, 0.65, rho); // SHEEN of the Blender side
-  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass + sheen), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.8 * (1.0 - 0.8 * up)));
+  vec3 seen = dec(textureLod(tScene, uv, lod).rgb), lit = ${WALKING ? '1.7' : '1.15'} * vCatch * max(vec3(0.0), deep(seen) - 0.25); // real signs are far brighter than the white of the frame: SIGN
+  vec3 sheen = vec3(${WALKING ? '0.0' : '0.13, 0.185, 0.21'}) * (0.25 + 0.75 * vCatch) * smoothstep(0.1, 0.8, -vQ.y) * smoothstep(0.25, 0.65, rho); // SHEEN of the Blender side
+  gl_FragColor = vec4(enc((GAIN * seen + lit) * pass + sheen), vFade * (rho < 1.0 ? 0.62 - 0.6 * smoothstep(0.45, 1.0, rho) : 0.55 * (1.0 - 0.8 * up)));
 }`.replace('GAIN', '1.0');
 
 // The small strong lights of the fixed world, [{p, e}]: `poles` (positions of lamp heads merged into bigger meshes) and
@@ -312,7 +312,7 @@ export function runners(seed, { x, half, h, lean, count, per }, { loop, fade }) 
   const r = rng(seed), out = [], period = loop / per, end = loop + fade;
   for (let i = 0, n = 700000; i < count; i++) {
     while ((++n * 0.6180339887) % 1 < 0.8) ; // bright ones
-    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.008 + 0.1 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
+    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.006 + 0.05 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
     for (let t = -phase; t < end; t += period) {
       const from = Math.max(0, t), to = Math.min(end, t + period), u = (from - t) / period, v = (to - t) / period;
       if (to - from >= 0.01) out.push({ n, t: from, len: to - from, x: px + dx * u, y: y - fall * u, dx: dx * (v - u), dy: -fall * (v - u), r: a, run: tail });

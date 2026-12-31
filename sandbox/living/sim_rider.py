@@ -190,7 +190,7 @@ RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0028, 0.046  # metres: how far a lock swings to the side, and the length of one wave
-RIM = 0.28  # warm light that the lamps outside leave along the lit edge and the crest
+RIM = 0.2  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
@@ -298,14 +298,14 @@ EYE = np.array([0.2600, -0.4537, 0.5660])
 VIEW = np.array([[0.99968, 0.00036, -0.02549], [-0.02549, 0.01402, -0.99958], [0.0, 0.99990, 0.01402]])  # columns: right, up, back
 FOCAL = 792.0
 STROKES = [
-    [(40, 114), (70, 90), (124, 73), (204, 82), (264, 106), (308, 130), (333, 150)],
-    [(34, 128), (66, 102), (128, 82), (200, 92), (260, 116), (306, 141), (333, 158)],
-    [(32, 142), (66, 117), (132, 92), (198, 102), (256, 126), (304, 152), (331, 176)],
-    [(36, 160), (90, 126), (150, 106), (212, 97), (264, 113), (304, 176), (316, 232), (304, 304)],
-    [(28, 186), (76, 152), (136, 128), (204, 112), (254, 134), (294, 196), (306, 284), (308, 356), (298, 414)],
-    [(26, 218), (68, 182), (124, 152), (188, 144), (236, 176), (270, 246), (284, 326), (290, 402), (274, 442)],
-    [(56, 238), (96, 198), (146, 174), (194, 190), (232, 284), (242, 360), (254, 424), (248, 480)],
-    [(86, 88), (98, 122), (130, 172), (164, 242), (188, 340), (206, 394), (214, 428)],         # stops above the lobe of the ear
+    [(40, 114), (84, 82), (156, 76), (250, 98), (310, 132), (346, 160)],
+    [(34, 132), (80, 94), (160, 92), (248, 118), (304, 152), (338, 172)],
+    [(30, 152), (84, 120), (164, 118), (236, 144), (292, 180), (330, 202)],
+    [(28, 176), (78, 142), (150, 138), (224, 168), (280, 214), (316, 262), (324, 306)],
+    [(26, 204), (68, 168), (134, 164), (206, 200), (260, 254), (296, 316), (306, 376), (300, 418)],
+    [(24, 236), (62, 200), (120, 194), (184, 232), (234, 294), (266, 366), (278, 432)],
+    [(40, 272), (80, 236), (128, 232), (176, 272), (214, 340), (236, 414), (244, 478)],
+    [(72, 100), (92, 148), (124, 198), (160, 262), (188, 340), (206, 394), (214, 428)],
     [(98, 84), (74, 122), (84, 204), (108, 286), (120, 370), (128, 482)],
     [(110, 82), (50, 120), (40, 210), (54, 298), (62, 380), (66, 436)],
     [(120, 78), (32, 108), (10, 200), (8, 290), (16, 370), (32, 474)],
@@ -319,10 +319,9 @@ FACE_STROKES = [  # beside the face: short wisps, the window's light goes right 
 
 
 GAP_STROKES = [  # pairs a few pixels apart: the dark between two strands
-    ([(226, 116), (284, 168), (304, 234), (314, 300), (306, 376)], [(230, 114), (288, 166), (308, 232), (318, 298), (310, 372)]),
-    ([(188, 138), (248, 190), (270, 266), (282, 344), (274, 424)], [(192, 136), (252, 188), (274, 264), (286, 342), (278, 420)]),
-    ([(264, 130), (312, 180), (324, 236), (334, 290), (330, 340)], [(268, 128), (316, 178), (328, 234), (338, 288), (334, 336)]),
-    ([(150, 170), (204, 224), (228, 300), (238, 380), (232, 450)], [(154, 168), (208, 222), (232, 298), (242, 378), (236, 446)]),
+    ([(224, 176), (272, 220), (302, 272), (314, 320)], [(222, 180), (268, 224), (298, 276), (310, 324)]),
+    ([(180, 206), (234, 260), (262, 320), (276, 390)], [(178, 210), (230, 264), (258, 324), (272, 394)]),
+    ([(128, 222), (180, 272), (214, 344), (232, 430)], [(124, 224), (176, 276), (210, 348), (228, 434)]),
 ]
 EAR_STROKES = [[(140, 318), (170, 378), (186, 430), (190, 478)], [(172, 308), (208, 374), (224, 424), (222, 476)]]   # down over the ear, as in the film
 OVER_STROKES = [[(150, 300), (188, 370), (200, 420), (196, 466)], [(184, 300), (222, 368), (232, 424), (222, 462)]]
@@ -332,8 +331,8 @@ FILL_STROKES = [  # over the crown, where the comb begins
     [(40, 184), (86, 158), (140, 164), (192, 200), (222, 262)],
 ]
 FORE_STROKES = [  # the forelock's own strands, rising into the tip at the front
-    [(196, 112), (248, 104), (302, 122), (342, 150)],
-    [(204, 130), (254, 124), (298, 142), (328, 178)],
+    [(112, 92), (178, 80), (252, 90), (308, 120), (344, 154)],   # one long sweep from the crown into the tip
+    [(128, 108), (196, 96), (262, 110), (306, 142), (330, 182)],
     [(218, 146), (262, 142), (296, 162), (316, 204)],
 ]
 
@@ -424,10 +423,11 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     px = px + side * own[..., None]
     deep = np.clip(0.6 * rng.uniform(0, 1, (n, 1)) + 0.4 * rng.uniform(0, 1, m)[tuft][:, None], 0, 1)
     lift = rise[0] + (rise[1] - rise[0]) * deep * smooth(0, 0.35, u) + fly * rng.uniform(0, 0.006, (n, 1)) * u ** 2
-    lift = lift + 0.0035 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go))   # soft hills and hollows
+    lift = lift + 0.0035 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go)) * (1 - np.exp(-(((px - [65, 190]) / [45, 75]) ** 2).sum(-1)))   # soft hills and hollows, none on the crown's left, where they drew a square
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
     lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
+    lift = lift + 0.016 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
@@ -520,7 +520,7 @@ def groom():
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
-    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 8000, 40, (0.012, 0.024), 0.35, 4.0, 0.03, 0.10)))
+    sets.append(("cut.fore", *laid(rng, FORE_STROKES, 3000, 40, (0.012, 0.03), 0.55, 4.0, 0.14, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
     even = spread(rng, 760)
@@ -574,7 +574,7 @@ def hair_material():
     ray = node("ShaderNodeLightPath").outputs["Is Shadow Ray"]
     through = node("ShaderNodeMath", {0: ray, 1: THROUGH}, operation="MULTIPLY").outputs[0]
     shade = node("ShaderNodeMixShader", {0: through, 1: both.outputs[0], 2: node("ShaderNodeBsdfTransparent").outputs[0]})
-    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.80, 0.56, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
+    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.78, 0.56, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
     surface(node("ShaderNodeAddShader", {0: shade.outputs[0], 1: lamp.outputs[0]}).outputs[0])
     return mat
 
@@ -595,6 +595,7 @@ def cloth_material():
     shade = math_("MULTIPLY", ramp(wear, 0.30, 0.72, 0.62, 1.28), ramp(blot, 0.3, 0.7, 0.78, 1.15))
     shade = math_("MULTIPLY", shade, math_("SUBTRACT", 1.0, math_("MULTIPLY", hem, 0.6)))
     shade = math_("MULTIPLY", shade, ramp(edge, 0.0, 0.0022, 1.5, 1.0))        # rubbed pale at the edge
+    shade = math_("MULTIPLY", shade, math_("SUBTRACT", 1.0, node("ShaderNodeAttribute", attribute_name="dark").outputs["Fac"]))
     col = node("ShaderNodeVectorMath", {0: (0.033, 0.094, 0.107)}, operation="SCALE")
     mat.node_tree.links.new(shade, col.inputs["Scale"])
     h = math_("ADD", math_("MULTIPLY", twill, 0.00006), math_("ADD", math_("MULTIPLY", fibre, 0.00022), math_("MULTIPLY", wear, 0.0022)))
@@ -684,9 +685,69 @@ def head(col, parent):
     mesh_object("rider.glasses", cu, wire, col, parent)
 
 
+# The cloth settles smoother than the film's coat: its collar stands up unevenly and higher on the right, a raised fold runs
+# down from the neck to the right shoulder and a soft crease lies across. These are pressed into the settled cloth, drawn where
+# the shot's camera sees them: points are pixels of its frame 592 (1280x640, 400 rows down), measured on the film.
+FOLDS = [  # points, half width in pixels, height towards the camera in metres, darkening
+    ([(214, 92), (240, 122), (272, 150), (334, 175), (424, 177)], 6.0, 0.0065, -0.20),
+    ([(216, 108), (250, 138), (282, 165), (340, 189), (420, 193)], 7.0, -0.0028, 0.14),
+    ([(22, 124), (100, 133), (170, 156), (222, 166)], 9.0, -0.0050, 0.38),
+    ([(40, 106), (130, 112), (196, 134)], 9.0, 0.0030, -0.10),
+]
+COLLAR = [(0, -0.002), (60, 0.002), (115, -0.001), (175, -0.001), (212, -0.006), (240, 0.001), (262, 0.008), (292, 0.018), (318, 0.019), (350, 0.004), (400, 0.0)]
+
+
+def seen(Q):
+    """Where the shot's camera sees points of the rider's space, and how deep."""
+    d = Q[..., 1] + 0.44
+    return np.stack([166.4 + 792 * Q[..., 0] / d, 99.2 - 792 * (Q[..., 2] - 0.475) / d], -1), d
+
+
+FINE = 3  # the cloth's grid cut this much finer before the folds are pressed in: its own is too coarse to hold a crisp one
+
+
+def finer(a, axis):
+    """A grid with FINE - 1 new points between neighbours along one axis, on the smooth curve a subdivision would give."""
+    a = np.moveaxis(np.asarray(a, float), axis, 0)
+    p = np.concatenate([2 * a[:1] - a[1:2], a, 2 * a[-1:] - a[-2:-1]])
+    out = []
+    for i in range(len(a) - 1):
+        p0, p1, p2, p3 = p[i:i + 4]
+        for t in np.arange(FINE) / FINE:
+            out.append(((1 - t) ** 3 * p0 + (3 * t ** 3 - 6 * t * t + 4) * p1 + (-3 * t ** 3 + 3 * t * t + 3 * t + 1) * p2 + t ** 3 * p3) / 6)
+    out.append(a[-1])
+    return np.moveaxis(np.array(out), 0, axis)
+
+
+def press(Q):
+    """The settled coat with its folds, and how dark each point lies. Q is cut FINE."""
+    uv, _ = seen(Q)
+    near = 1 - smooth(0.0, 0.04, Q[..., 1])                       # only the half of the coat that the camera sees
+    Q, dark = Q.copy(), np.zeros(Q.shape[:2])
+    for pts, width, high, shade in FOLDS:
+        far, along_ = np.full(Q.shape[:2], 1e9), np.zeros(Q.shape[:2])
+        done, total = 0.0, sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+        for a, b in zip(pts, pts[1:]):
+            a, b = np.array(a, float), np.array(b, float)
+            t = np.clip((uv - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+            d = np.linalg.norm(uv - a - t[..., None] * (b - a), axis=-1)
+            along_ = np.where(d < far, (done + t * np.linalg.norm(b - a)) / total, along_)
+            far = np.minimum(far, d)
+            done += np.linalg.norm(b - a)
+        k = np.exp(-(far / width) ** 2) * np.minimum(1, 4 * np.minimum(along_, 1 - along_) + 0.25) * near
+        Q[..., 1] -= high * k   # straight at the camera, so the collar and the coat under it move as one and never cross
+        dark += shade * k
+    j = np.arange(Q.shape[1])
+    rim = np.exp(-((j / FINE - (N_COAT + 4)) / 3.0) ** 2)[None]           # the rows round the top of the collar's stand
+    Q[..., 2] += np.interp(uv[..., 0], *zip(*COLLAR)) * rim * near
+    return Q, dark
+
+
 def jacket(col, parent):
     Q, th, secs = solve_jacket()
-    Q = Q @ turn(BODY).T
+    Q = finer(finer(Q @ turn(BODY).T, 0), 1)
+    th = finer(th, 0)
+    Q, dark = press(Q)
     me = grid_mesh("rider.jacket", Q, False)
     nu, nv = Q.shape[:2]
     across = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q[NTH // 2], axis=0), axis=1))])
@@ -699,11 +760,10 @@ def jacket(col, parent):
     tail = np.concatenate([np.cumsum(np.linalg.norm(np.diff(Q[:, ::-1], axis=1), axis=2), axis=1), np.full((nu, 1), 1.0)], 1)[:, ::-1]
     tail = np.concatenate([tail[:, 1:], np.zeros((nu, 1))], 1)
     ends = np.minimum(np.arange(nu), np.arange(nu)[::-1])[:, None] * np.linalg.norm(np.diff(Q, axis=0), axis=2).mean(0)[None]
-    e = np.where(np.arange(nv)[None] >= N_COAT + 7, np.minimum(tail, ends), 1.0)
+    e = np.where(np.arange(nv)[None] >= (N_COAT + 7) * FINE, np.minimum(tail, ends), 1.0)
     me.attributes.new("edge", "FLOAT", "POINT").data.foreach_set("value", e.astype(np.float32).ravel())
+    me.attributes.new("dark", "FLOAT", "POINT").data.foreach_set("value", dark.astype(np.float32).ravel())
     ob = mesh_object("rider.jacket", me, cloth_material(), col, parent)
-    s = ob.modifiers.new("smooth", "SUBSURF")
-    s.levels = s.render_levels = 1
     t = ob.modifiers.new("thick", "SOLIDIFY")
     t.thickness, t.offset = 0.0026, 0
     return secs
@@ -736,13 +796,17 @@ def hair(col, parent):
         dark = down < share
         tone = tone * np.where(dark, 1 - front * (1 - deep), 1 + front * 0.18)
         R = R * np.where(dark | (front[:, NP // 2:NP // 2 + 1] < 0.5), 1.0, thin)
-        tone = tone * (1 - 0.25 * smooth(245, 285, ex) * smooth(165, 215, ey))           # the side in the film is greyer than lit
+        tone = tone * (1 - 0.05 * smooth(245, 285, ex) * smooth(165, 215, ey))           # the side in the film is greyer than lit
+        tone = tone * (1 - 0.65 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
         glow = RIM * np.where(caught, np.maximum(edge, 0.6 * crest), 0.0)
+        if name == "cut.fore":                                                # fewer, thicker hairs, light and grey by turns, so each one reads
+            R = R * 1.8
+            tone = np.clip(tone * np.where(np.random.default_rng(7).uniform(size=(n, 1)) < 0.4, 0.35, 1.25), 0, 1)
         hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
         hc.points.foreach_set("position", (P + HEAD).astype(np.float32).ravel())
@@ -767,7 +831,7 @@ def hair(col, parent):
 
 
 LAMPS = [  # place, aim, size, watts, colour
-    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (1.0, 0.90, 0.79)),
+    ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (0.88, 0.92, 0.86)),
     ("rider.rim", (0.40, 0.62, 0.80), (0.08, 0.02, 0.62), (0.12, 0.4), 2.0, (1.0, 0.85, 0.66)),  # the bright signs: they only graze her outline
     ("rider.sky", (0.16, 0.02, 1.12), (0.02, 0.0, 0.62), (0.5, 0.4), 3.2, (0.76, 0.82, 0.88)),  # what little of it the ceiling gives back
     ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 4.7, (0.66, 0.72, 0.79)),  # the dim car behind her
@@ -859,7 +923,7 @@ def export(path):
     Q = Q @ turn(BODY).T
     iu = np.unique(np.round(np.linspace(0, NTH - 1, 56)).astype(int))
     iv = np.unique(np.concatenate([np.arange(0, N_COAT, 2), np.arange(N_COAT - 1, Q.shape[1], 2), [Q.shape[1] - 1]]))
-    J = Q[iu][:, iv]
+    J = press(finer(finer(Q, 0), 1))[0][iu * FINE][:, iv * FINE]
     _, (locks, layer) = groom()
     locks = locks[:, [0, 2, 4, 6, 8, 10, 12, 13]] + HEAD
     three = lambda P: np.round(np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1) * 20000).astype("<i2")  # noqa: E731
