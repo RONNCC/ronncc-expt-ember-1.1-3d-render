@@ -281,10 +281,10 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       if (r() < 0.35) for (let k = 0; k < 4; k++) bx(u1 - 0.2 - k * 0.1, y - 0.05, mid - 0.1, 0.07, 0.7, 0.4, pick(CLOTHS)); // coats on a rail
       if (r() < 0.22) { // somebody home, with the lamp behind them: dark against the room, with shoulders, arms and hair
         const pu = u + (r() - 0.5) * w * 0.5, pd = mid - 0.1, sk = C('#8a5c44').map((v) => v * 0.45), co = jit(pick(CLOTHS)).map((v) => v * 0.34), hair = C('#120f0d'), grey = r() >= 0.5;
-        lathe(M.room, pu, y0, pd, [[0.17, 0.55], [0.17, 0.95], [0.2, 1.24], [0.19, 1.34], [0.09, 1.41], [0.05, 1.43], [0.048, 1.5]], 8, co, sh);
+        lathe(M.room, pu, y0, pd, [[0.17, 0.55], [0.17, 0.95], [0.21, 1.3], [0.05, 1.47]], 6, co, sh);
         for (const s of [-1, 1]) box(M.room, pu + s * 0.225, y0 + 1.04, pd, 0.075, 0.6, 0.1, co, { sh });
-        lathe(M.room, pu, y0 + 1.6, pd, [[0.02, -0.12], [0.075, -0.07], [0.095, 0.02], [0.07, 0.1], [0.01, 0.13]], 8, sk, sh);
-        lathe(M.room, pu, y0 + 1.6, pd - 0.012, [[0.1, -0.02], [0.103, 0.06], [0.07, 0.125], [0.01, 0.15]], 8, grey ? C('#3c3a38') : hair, sh);
+        lathe(M.room, pu, y0 + 1.6, pd, [[0.02, -0.14], [0.085, -0.06], [0.09, 0.05], [0.01, 0.13]], 6, sk, sh);
+        lathe(M.room, pu, y0 + 1.6, pd - 0.012, [[0.1, -0.01], [0.095, 0.09], [0.01, 0.15]], 6, grey ? C('#3c3a38') : hair, sh);
       }
     }
     return sh;
