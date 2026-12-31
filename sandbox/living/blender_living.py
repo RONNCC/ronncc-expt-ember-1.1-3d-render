@@ -181,6 +181,8 @@ def apply_living(cfg, scene):
             cam.data.keyframe_insert("lens", frame=f0 + i)
         rep["fov"] = [cc["fovTrack"][0], cc["fovTrack"][-1]]
     dof = cc.get("dof")
+    if dof and cfg.get("depthOfField"):  # the Blender picture's own focus; a free camera, which has none, keeps everything sharp
+        dof = {"fstop": cfg["depthOfField"]["fstop"], "focusTrack": [cfg["depthOfField"]["focusDist"]] * (cfg["frame1"] - f0 + 1)}
     if dof:
         cam.data.dof.use_dof = True
         cam.data.dof.aperture_fstop = dof["fstop"]
