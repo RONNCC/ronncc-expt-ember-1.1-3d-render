@@ -560,10 +560,10 @@ def hair_material():
     ramp = node("ShaderNodeValToRGB", {0: tone})
     ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.110, 0.140, 0.172, 1), (0.60, 0.68, 0.72, 1)
     b = node("ShaderNodeBsdfHairPrincipled", model="CHIANG", parametrization="COLOR")
-    b.inputs["Roughness"].default_value = 0.55
-    b.inputs["Radial Roughness"].default_value = 0.75
+    b.inputs["Roughness"].default_value = 0.8
+    b.inputs["Radial Roughness"].default_value = 0.95
     b.inputs["Coat"].default_value = 0.0
-    b.inputs["Random Roughness"].default_value = 0.2
+    b.inputs["Random Roughness"].default_value = 0.0
     nt = mat.node_tree
     nt.links.new(ramp.outputs[0], b.inputs["Color"])
     # The film shot has two bounces, and fine hair needs dozens: light that goes on through the hair is made up for here. Half of a
