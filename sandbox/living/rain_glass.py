@@ -41,7 +41,7 @@ DIM = (0.25, 0.8)  # what is painted no brighter than this is as dim as it looks
 HEADROOM = 4.0  # the world paints its signs about as bright as the white of the picture; real ones are far brighter
 SHEEN = (0.13, 0.185, 0.21)  # the pale crescent low in every drop, where it turns the sky to the eye: without it a drop against a dark street cannot be seen
 BLUR = 0.0017  # radians: the lens looks at the street, so the drops on the pane are a little out of focus
-SOFT = (0.0015, 0.0023)  # radians: how far the wet film and the mist on it spread the view, where the pane is clearest .. where it is wettest
+SOFT = (0.0009, 0.0016)  # radians: how far the wet film and the mist on it spread the view, where the pane is clearest .. where it is wettest
 HALO = (0.072, 0.018)  # share of a sign's light that the mist spreads round it, and how far (radians)
 BURN = 0.6  # the brightest that a smear can get: more light makes it wider, not white
 NEON = (26.0, 0.14, 160, 0.28, 1.7)  # the same for signs of one pure colour, which are far brighter to the eye than the picture shows: a wide soft mist; how many samples of them; where it ends; the brightest it gets
@@ -311,6 +311,10 @@ def film_material(strands):
     def ripple(offset):  # rain wets the whole pane a little, so nothing behind it stands quite straight
         return N.m("MULTIPLY", N.m("SUBTRACT", noise((24.0, 60.0), offset), 0.5), N.m("MULTIPLY_ADD", film, 0.0007, 0.0022))
     wetter = N.new("MapRange", noise((3.1, 5.3), (11.0, 4.0, 0.0)), 0.35, 0.65, *SOFT)
+    y = N.nt.nodes.new("ShaderNodeSeparateXYZ")
+    N.nt.links.new(uv, y.inputs[0])
+    # the film's signs read sharper than what is above and below them: the street under them most of all
+    wetter = N.m("MULTIPLY", wetter, N.m("ADD", N.new("MapRange", y.outputs[1], -0.26, -0.18, 1.9, 1.0), N.new("MapRange", y.outputs[1], -0.08, -0.02, 0.0, 0.35)))
     dust = N.nt.nodes.new("ShaderNodeTexWhiteNoise")  # another number for every ray
     dust.noise_dimensions = "2D"
     N.nt.links.new(uv, dust.inputs["Vector"])
