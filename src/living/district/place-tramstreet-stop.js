@@ -25,7 +25,47 @@ function routeBoard(c, w, h) { // an invented line: five stops on a green rule, 
   });
   c.fillStyle = 'rgba(38,34,28,0.75)'; for (let r = 0; r < 5; r++) for (let k = 0; k < 11; k++) c.fillRect(w * (0.07 + k * 0.08), h * (0.72 + r * 0.05), w * 0.05, h * 0.016); // timetable
 }
+function litho(k, c, w, h) { // on foot the three bills are read from an arm's length: drawn as printed lithographs, not as icons
+  const fill = (col, f) => { c.fillStyle = col; c.beginPath(); f(); c.fill(); }, oval = (col, x, y, rx, ry, a = 0) => fill(col, () => c.ellipse(x, y, rx, ry, a, 0, 6.3)), grad = (y0, y1, ...s) => { const g = c.createLinearGradient(0, y0, 0, y1); s.forEach((col, i) => g.addColorStop(i / (s.length - 1), col)); return g; };
+  const title = (zh, en, ink, paper) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${zh.length > 2 ? 36 : 46}px "WingKeeSign",sans-serif`; c.fillStyle = ink; c.fillText(zh, w / 2, 33); c.fillStyle = paper; c.fillRect(8, h - 40, w - 16, 32); c.fillStyle = ink; c.font = '700 13px Georgia,serif'; c.fillText(en, w / 2, h - 23); };
+  c.fillStyle = '#e6d8b0'; c.fillRect(0, 0, w, h);
+  if (k === 0) { // a bottle of tonic against a burst of light, leaves and roots at its foot
+    c.fillStyle = '#c99a3c'; c.fillRect(8, 8, w - 16, h - 16); for (let i = 0; i < 24; i += 2) fill('#dcb45a', () => { const a = i * Math.PI / 12, b = a + Math.PI / 12; c.moveTo(96, 150); c.lineTo(96 + Math.cos(a) * 130, 150 + Math.sin(a) * 130); c.lineTo(96 + Math.cos(b) * 130, 150 + Math.sin(b) * 130); });
+    oval('rgba(90,40,16,0.35)', 100, 232, 58, 9);
+    fill(grad(70, 232, '#6a2c16', '#8a3c18', '#4a1c0e'), () => { c.moveTo(84, 82); c.lineTo(108, 82); c.lineTo(108, 108); c.bezierCurveTo(112, 124, 134, 128, 134, 150); c.lineTo(134, 222); c.quadraticCurveTo(134, 232, 122, 232); c.lineTo(70, 232); c.quadraticCurveTo(58, 232, 58, 222); c.lineTo(58, 150); c.bezierCurveTo(58, 128, 80, 124, 84, 108); });
+    c.fillStyle = '#d9c38c'; c.fillRect(85, 66, 22, 17); c.fillStyle = '#7a2a1c'; c.fillRect(81, 80, 30, 7); c.fillStyle = 'rgba(255,225,170,0.45)'; c.fillRect(66, 148, 7, 76); c.fillRect(88, 90, 4, 18);
+    c.fillStyle = '#f0e4c0'; c.fillRect(64, 154, 64, 62); c.strokeStyle = '#7a2a1c'; c.lineWidth = 2; c.strokeRect(68, 158, 56, 54); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#7a2a1c'; c.font = '700 26px "WingKeeSign",sans-serif'; c.fillText('金', 96, 178); c.font = '700 10px Georgia,serif'; c.fillText('TONIC', 96, 201);
+    for (const [x, y, a] of [[40, 228, -0.5], [34, 212, -1.1], [152, 228, 0.5], [158, 212, 1.1], [52, 240, 0.1], [140, 240, -0.1]]) { oval('#2f5c34', x, y, 17, 6, a); c.strokeStyle = '#8fb06a'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 14 * Math.cos(a), y - 14 * Math.sin(a)); c.lineTo(x + 14 * Math.cos(a), y + 14 * Math.sin(a)); c.stroke(); }
+    title('大新藥行', 'GOLDEN TONIC', '#5a1c10', '#f0e4c0');
+  } else if (k === 1) { // a film: two people at a harbour rail under a great moon
+    c.fillStyle = grad(8, 248, '#13233a', '#24506a', '#c8784a'); c.fillRect(8, 8, w - 16, h - 16);
+    for (let i = 0; i < 40; i++) oval('rgba(250,236,200,0.7)', 14 + (i * 67) % 166, 56 + (i * 29) % 80, 0.9, 0.9);
+    oval('rgba(246,214,150,0.25)', 104, 126, 64, 64); oval('#f4dca4', 104, 126, 52, 52); oval('rgba(196,160,110,0.45)', 86, 108, 11, 8, 0.4); oval('rgba(196,160,110,0.35)', 122, 140, 14, 10, -0.3);
+    fill('#16262e', () => { c.moveTo(8, 186); for (const [x, y] of [[30, 170], [52, 178], [78, 164], [108, 182], [140, 168], [166, 180], [184, 172]]) c.lineTo(x, y); c.lineTo(184, 196); c.lineTo(8, 196); });
+    c.fillStyle = '#1c3440'; c.fillRect(8, 190, w - 16, 42); c.fillStyle = 'rgba(244,220,164,0.6)'; for (let i = 0; i < 9; i++) c.fillRect(104 - 26 + i * 2.4 + (i % 2) * 8, 193 + i * 4.2, 46 - i * 4, 1.8);
+    const ink = '#0d1014'; // the couple, seen from behind
+    oval(ink, 70, 142, 10, 12); oval(ink, 70, 133, 16, 3.5); fill(ink, () => { c.moveTo(61, 132); c.quadraticCurveTo(70, 118, 80, 132); }); fill(ink, () => { c.moveTo(62, 153); c.bezierCurveTo(46, 160, 46, 186, 50, 232); c.lineTo(86, 232); c.bezierCurveTo(90, 190, 90, 160, 78, 153); });
+    oval(ink, 100, 156, 9, 11); oval(ink, 104, 152, 11, 10); oval(ink, 109, 163, 6, 6); fill(ink, () => { c.moveTo(95, 166); c.bezierCurveTo(86, 172, 90, 186, 94, 194); c.bezierCurveTo(86, 206, 88, 220, 90, 232); c.lineTo(118, 232); c.bezierCurveTo(118, 214, 122, 204, 112, 193); c.bezierCurveTo(116, 184, 118, 172, 105, 166); });
+    c.strokeStyle = '#0a0d10'; c.lineWidth = 4; c.beginPath(); c.moveTo(8, 208); c.lineTo(w - 8, 208); c.stroke(); c.lineWidth = 3; for (let x = 20; x < w - 8; x += 30) { c.beginPath(); c.moveTo(x, 208); c.lineTo(x, 234); c.stroke(); }
+    title('金樓', 'MOON OVER THE BAY', '#f4dca4', '#10161c');
+  } else { // the ferry: two decks, a funnel and its smoke, the hills behind
+    c.fillStyle = grad(8, 170, '#8fb4b0', '#d8d6b4', '#e8c890'); c.fillRect(8, 8, w - 16, h - 16); oval('#d8683a', 150, 82, 16, 16);
+    for (const [y, col, pts] of [[0, '#7c9890', [[8, 150], [40, 112], [68, 138], [104, 104], [142, 142], [184, 118]]], [0, '#54766e', [[8, 160], [30, 142], [70, 164], [126, 136], [160, 158], [184, 148]]]]) fill(col, () => { c.moveTo(8, 176); for (const [x, q] of pts) c.lineTo(x, q + y); c.lineTo(184, 176); });
+    c.fillStyle = grad(172, 248, '#3f6e74', '#1f444e'); c.fillRect(8, 172, w - 16, 76);
+    for (let i = 0; i < 44; i++) { c.strokeStyle = i % 3 ? 'rgba(232,214,170,0.55)' : 'rgba(16,36,44,0.6)'; c.lineWidth = 1.6; const x = 14 + (i * 53) % 156, y = 196 + (i * 17) % 50; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 5, y - 3, x + 11 + (i % 4) * 2, y); c.stroke(); }
+    for (const [x, y, r] of [[100, 98, 9], [112, 86, 11], [128, 78, 13], [146, 64, 10]]) oval('rgba(240,232,210,0.75)', x, y, r, r * 0.75);
+    fill('#1c2c30', () => { c.moveTo(84, 108); c.lineTo(102, 108); c.lineTo(104, 134); c.lineTo(82, 134); }); c.fillStyle = '#b8402a'; c.fillRect(83, 116, 20, 8);
+    fill('#f0e8d0', () => { c.moveTo(34, 134); c.lineTo(158, 134); c.lineTo(166, 152); c.lineTo(26, 152); }); fill('#e8e0c4', () => { c.moveTo(24, 154); c.lineTo(170, 154); c.lineTo(172, 172); c.lineTo(20, 172); });
+    c.fillStyle = '#2c4a44'; c.fillRect(24, 131, 142, 4); c.fillRect(20, 151, 154, 4); for (let i = 0; i < 11; i++) c.fillRect(40 + i * 10.6, 139, 6, 9); for (let i = 0; i < 12; i++) c.fillRect(30 + i * 11.4, 158, 7, 10);
+    fill('#2f5a48', () => { c.moveTo(10, 172); c.lineTo(182, 172); c.quadraticCurveTo(172, 192, 148, 194); c.lineTo(44, 194); c.quadraticCurveTo(18, 190, 10, 172); }); c.fillStyle = '#b8402a'; c.fillRect(26, 188, 140, 4);
+    c.fillStyle = 'rgba(240,236,220,0.7)'; for (let i = 0; i < 6; i++) c.fillRect(20 + i * 30, 195 + (i % 2) * 3, 20, 2.2);
+    title('海記', 'HARBOUR FERRIES', '#12343a', '#f0e8d0');
+  }
+  c.strokeStyle = '#3a2a18'; c.lineWidth = 2; c.strokeRect(8, 8, w - 16, h - 16);
+  for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(70,48,24,${0.04 + ((i * 7) % 10) / 90})`; c.fillRect((i * 83) % 190, (i * 131) % 285, 2 + (i * 13) % 11, 1 + (i * 5) % 3); } // foxing
+}
 const poster = (k) => (c, w, h) => { // invented posters: a tonic, a film, a ferry
+  if (WALKING) { litho(k, c, w, h); return; }
   const [bg, a, b] = [['#d8b25a', '#7a2a1c', '#f4e8c4'], ['#243a4c', '#e09a50', '#f0e4c8'], ['#b8c8b4', '#2c5a58', '#c05a38']][k];
   c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = a;
   if (k === 0) { c.fillRect(w * 0.36, h * 0.34, w * 0.28, h * 0.4); c.fillRect(w * 0.44, h * 0.24, w * 0.12, h * 0.12); c.fillStyle = b; c.fillRect(w * 0.38, h * 0.46, w * 0.24, h * 0.14); }
