@@ -56,7 +56,14 @@ export function buildSide(K, P) {
     P.stockpot(-1.2, 0.94, 0.88, 0.22, 0xa0a49c, 8); P.stockpot(-0.65, 0.94, 0.88, 0.18, 0x8a7458, 6);
     K.box(M.matte, 0x5a3a24, 1.05, 1.02, 0.9, 1.1, 0.12, 0.4); for (const e of [0.5, 1.6]) K.box(M.metal, 0x8a7850, e, 1.45, 0.9, 0.03, 0.8, 0.4); K.box(M.metal, 0x8a7850, 1.05, 1.86, 0.9, 1.14, 0.05, 0.42);
     K.rod(M.metal, 0xb0b4b0, [0.5, 1.76, 0.92], [1.6, 1.76, 0.92], 0.012);
-    for (let i = 0; i < 4; i++) { const u = 0.66 + i * 0.26; K.ball(M.metal, 0x9a4a1c, u, 1.5, 0.92, 0.085, 0.14, 0.09); K.rod(M.metal, 0xa85a24, [u, 1.62, 0.92], [u, 1.76, 0.92], 0.022); } // roast ducks
+    if (WALKING) for (let i = 0; i < 4; i++) { // roast ducks hung by the neck: a glazed pear of a body, wings folded to it, legs short, the head hooked over
+      const u = 0.66 + i * 0.26, y = 1.35 + (i % 2) * 0.025, skin = [0x74280a, 0x862f0c, 0x6a2208, 0x7e2c0a][i];
+      K.turned(M.metal, skin, u, y, 0.92, [[0, 0], [0.044, 0.014], [0.078, 0.066], [0.087, 0.136], [0.072, 0.218], [0.044, 0.29], [0.023, 0.34], [0.017, 0.376]], { seg: 16, soft: true });
+      for (const e of [-1, 1]) { K.ball(M.metal, 0x571a06, u + e * 0.072, y + 0.165, 0.932, 0.022, 0.092, 0.044); K.rod(M.metal, 0x6a2208, [u + e * 0.032, y + 0.058, 0.975], [u + e * 0.058, y - 0.016, 0.982], 0.015); K.ball(M.metal, 0x3e1204, u + e * 0.062, y - 0.028, 0.982, 0.013, 0.018, 0.013); }
+      K.ball(M.metal, 0xa4521a, u - 0.012, y + 0.13, 0.983, 0.034, 0.07, 0.026); // where the skin blistered gold
+      K.rod(M.metal, 0x7a2a0a, [u, y + 0.364, 0.92], [u + 0.022, y + 0.43, 0.92], 0.016); K.rod(M.metal, 0x7a2a0a, [u + 0.022, y + 0.43, 0.92], [u, 1.76, 0.92], 0.012);
+      K.ball(M.metal, 0x6a2208, u + 0.03, y + 0.4, 0.95, 0.021, 0.026, 0.021); K.rod(M.metal, 0x9a6a1c, [u + 0.036, y + 0.392, 0.965], [u + 0.05, y + 0.352, 0.98], 0.008);
+    } else for (let i = 0; i < 4; i++) { const u = 0.66 + i * 0.26; K.ball(M.metal, 0x9a4a1c, u, 1.5, 0.92, 0.085, 0.14, 0.09); K.rod(M.metal, 0xa85a24, [u, 1.62, 0.92], [u, 1.76, 0.92], 0.022); } // roast ducks
     K.lamp(1.05, 1.75, 1.05, 0xffa850, 0.9, 1.8); K.box(M.glow, C(0xffd090).multiplyScalar(1.5), 1.05, 1.82, 0.98, 0.9, 0.02, 0.03);
     for (let i = 0; i < 5; i++) K.cyl(M.metal, 0xd8d4c4, 0.15, 0.97 + i * 0.045, 0.95, 0.085, 0.04, 0, 0, 'taper');
     for (let i = 0; i < 6; i++) K.quad(M.cloth, 0xe0cc90, [-0.2 + i * 0.07, 1.55, 0.86], [-0.15 + i * 0.07, 1.55, 0.86], [-0.15 + i * 0.07, 1.95, 0.86], [-0.2 + i * 0.07, 1.95, 0.86]);
