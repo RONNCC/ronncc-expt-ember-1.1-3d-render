@@ -22,7 +22,7 @@ export const BORE_GLSL = `
       c = mix(c, vec3(0.42, 0.40, 0.33), clamp(mark, 0.0, 1.0) * 0.55 * min(1.0, 0.09 / w)); if (abs(lane) > 5.05) c = vec3(0.11, 0.105, 0.09) * (0.7 + 0.5 * bN(vec2(tr * 3.0, p.x * 9.0)));
       c *= LAMP * bLit(vec3(p, tr), vec3(0.0, 1.0, 0.0)) * 4.2; vec2 up = vec2(d.x, -d.y); float jog = (bN(vec2(p.x * 7.0, tr * 1.3)) - 0.5) * 0.35, th = bLining(vec2(p.x + jog, 0.02), up); // the lamps again, drawn out on the wet
       float fres = 0.05 + 0.5 * pow(1.0 - min(1.0, abs(d.y) / sqrt(1.0 + dot(d, d))), 5.0); c += LAMP * fres * mix(0.35, 1.0, wet) * (1.5 * bTube(vec2(p.x + jog, 0.02) + up * th, tr + th, 0.9) + 0.07);
-      float inn = 1.0 - smoothstep(0.2, 3.2, tr + 2.6 * (bN(vec2(p.x * 0.8, tr * 0.6)) - 0.5) + 0.7 * (bN(vec2(p.x * 4.0, tr * 3.0)) - 0.5)); c = mix(c, vec3(0.016, 0.022, 0.026) * (0.7 + 0.6 * bN(vec2(p.x * 6.0, 40.0 - tr * 5.0))) + LAMP * (0.003 + 0.014 * bN(vec2(p.x * 1.7, tr * 0.25 + 3.0))) + c * 0.12, inn); // rain blown and carried in: as wet and dark as the road before it (buildApron)
+      float inn = 1.0 - smoothstep(0.2, 3.2, tr + 2.6 * (bN(vec2(p.x * 0.8, tr * 0.6)) - 0.5) + 0.7 * (bN(vec2(p.x * 4.0, tr * 3.0)) - 0.5)); c = mix(c, vec3(0.010, 0.012, 0.013) * (0.9 + 0.2 * bN(vec2(p.x * 6.0, 40.0 - tr * 5.0))) + LAMP * (0.003 + 0.010 * bN(vec2(p.x * 1.7, tr * 0.25 + 3.0))) + c * 0.45, inn * 0.85); // rain blown and carried in: as wet and dark as the road before it (buildApron)
     } else { vec2 p = o + d * tw; bool vault = p.y > 3.0; vec2 n = vault ? -normalize(vec2(p.x / 31.4, (p.y - 3.0) / 5.3)) : vec2(-sign(p.x), 0.0); float run = vault ? 3.0 + 4.6 * (1.0 - abs(p.x) / 5.6) + (p.y - 3.0) : p.y; vec2 q = vec2(tw, run);
       float seam = 1.0 - smoothstep(0.03, 0.03 + px * 1.5 + 0.02, abs(fract(q.x / 3.5) - 0.5) * 3.5), stain = bN(vec2(q.x * 0.9, q.y * 0.35)) * 0.6 + bN(vec2(q.x * 3.7, q.y * 0.6)) * 0.4;
       if (run < 2.45) { vec2 u = vec2(q.x / 0.3 + 0.5 * mod(floor(q.y / 0.15), 2.0), q.y / 0.15), f = abs(fract(u) - 0.5), id = floor(u); float far = smoothstep(0.03, 0.12, px), g = max(smoothstep(0.455, 0.485, f.x), smoothstep(0.42, 0.47, f.y)); // tiles, a green band along the top, soot along the foot
@@ -100,7 +100,7 @@ export function buildApron(THREE) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vBp;${BORE_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 p = vec2(vBp.z - 32.0, vBp.x + 37.4); float n = bN(vec2(p.x * 0.45, p.y * 0.3)) * 0.6 + bN(vec2(p.x * 1.9, p.y * 1.1)) * 0.28 + bN(vec2(p.x * 7.0, p.y * 4.0)) * 0.12, out1 = p.y / 14.0;
-        diffuseColor.rgb = vec3(0.014, 0.019, 0.022) * (0.7 + 0.6 * bN(vec2(p.x * 6.0, 40.0 + p.y * 5.0))) + LAMP * (0.003 + 0.014 * bN(vec2(p.x * 1.7, 3.0 - p.y * 0.25)));
+        diffuseColor.rgb = vec3(0.013, 0.014, 0.015) * (0.85 + 0.3 * bN(vec2(p.x * 6.0, 40.0 + p.y * 5.0))) + LAMP * (0.003 + 0.014 * bN(vec2(p.x * 1.7, 3.0 - p.y * 0.25)));
         diffuseColor.a = 0.92 * (1.0 - smoothstep(0.2, 0.95, out1 + (n - 0.5) * 0.8)) * (1.0 - smoothstep(0.7, 1.0, out1)) * smoothstep(0.0, 0.5, 5.7 - abs(p.x)); }`);
   };
   m.customProgramCacheKey = () => 'lanes.apron'; const o = new THREE.Mesh(g, m); o.name = 'lanes.apron'; o.renderOrder = 1; o.matrixAutoUpdate = false; o.userData.passThrough = true; return o;
