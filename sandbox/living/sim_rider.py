@@ -787,6 +787,7 @@ def hair(col, parent):
             run = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1)
             phase = (P[:, NP // 2] @ np.array([70.0, 45.0, 30.0]))[:, None]
             P = P + sideways * (WAVE[0] * np.sin(2 * math.pi * run / WAVE[1] + phase) * smooth(0, 0.02, run))[..., None]
+        R = R * 1.8
         silver = np.random.default_rng(n).uniform(size=n) < 0.07           # a few thicker white hairs: the strands one can tell apart
         tone = np.broadcast_to(tone if tone.ndim > 1 else tone[:, None], R.shape)
         R, tone = np.where(silver[:, None], 1.7, 1.0) * R, np.where(silver[:, None], np.minimum(1.0, 1.4 * tone), tone)
