@@ -93,7 +93,18 @@ export function buildAlley(K, P) {
   // ---- the shoe mender under his board ----
   east(10.9, () => {
     K.box(M.matte, 0x55422c, 0, 1.55, 0.05, 1.5, 1.0, 0.06);
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { const x = -0.62 + i * 0.25, y = 1.9 - j * 0.33; K.box(M.matte, [0x2a1a12, 0x5a3420, 0x14120f, 0x7a5a3a][(i * 2 + j) % 4], x, y, 0.14, 0.085, 0.24, 0.07); K.box(M.matte, 0x14100c, x, y - 0.1, 0.17, 0.09, 0.05, 0.12); }
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { const x = -0.62 + i * 0.25, y = 1.9 - j * 0.33; if (WALKING) continue; K.box(M.matte, [0x2a1a12, 0x5a3420, 0x14120f, 0x7a5a3a][(i * 2 + j) % 4], x, y, 0.14, 0.085, 0.24, 0.07); K.box(M.matte, 0x14100c, x, y - 0.1, 0.17, 0.09, 0.05, 0.12); }
+    if (WALKING) { // on foot: real pigeonholes, and in each a polished shoe seen from the side (as blocks they read as nothing)
+      for (let j = 0; j < 3; j++) K.box(M.matte, 0x6e5434, 0, 1.815 - j * 0.33, 0.14, 1.5, 0.02, 0.14);
+      for (let i = 0; i < 7; i++) K.box(M.matte, 0x4a3820, Math.min(0.745, -0.725 + i * 0.25), 1.55, 0.13, 0.014, 1.0, 0.12);
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { const x = -0.652 + i * 0.25, y = 1.825 - j * 0.33, c = [0x3a1e10, 0x7a3e1c, 0x24201e, 0x8a6034][(i * 2 + j) % 4];
+        for (const [dx, z] of (i + j * 2) % 3 === 0 ? [[0.012, 0.112], [-0.004, 0.172]] : [[0, 0.155]]) { const u = x + dx;
+          K.box(M.matte, 0x9a7a4c, u - 0.008, y + 0.007, z, 0.118, 0.012, 0.05); K.box(M.matte, 0x2a1c10, u + 0.036, y + 0.004, z, 0.036, 0.018, 0.052);
+          K.ball(M.metal, c, u - 0.036, y + 0.027, z, 0.034, 0.02, 0.027); K.ball(M.metal, c, u - 0.008, y + 0.034, z, 0.036, 0.027, 0.028); K.ball(M.metal, c, u + 0.031, y + 0.043, z, 0.03, 0.036, 0.029);
+          K.ball(M.matte, 0x0c0806, u + 0.03, y + 0.074, z, 0.022, 0.007, 0.021); for (const e of [-0.012, 0.002]) K.rod(M.matte, 0xc8b890, [u + e - 0.006, y + 0.055, z + 0.018], [u + e + 0.006, y + 0.066, z + 0.012], 0.003);
+        }
+      }
+    }
     if (WALKING) for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { // on foot: each hole holds somebody's job beside the first thing in it, with its paper ticket
       const x = -0.535 + i * 0.25, y = 1.9 - j * 0.33 - 0.075, kind = (i * 5 + j * 3) % 4, z = 0.14;
       if (kind === 0) { K.cyl(M.metal, 0x8c7644, x, y + 0.055, z, 0.055, 0.04, PI / 2); K.cyl(M.matte, 0xd8d0b8, x, y + 0.055, z + 0.021, 0.043, 0.004, PI / 2); K.box(M.matte, 0x1c1a16, x, y + 0.07, z + 0.025, 0.005, 0.032, 0.002); K.box(M.matte, 0x1c1a16, x + 0.011, y + 0.055, z + 0.025, 0.024, 0.005, 0.002); } // a clock
