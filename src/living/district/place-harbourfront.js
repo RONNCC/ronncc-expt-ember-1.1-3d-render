@@ -605,6 +605,12 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   }
   B.at(-12.2, SW, -27.6, Math.PI, () => { // paper stand, open to the walk (north)
     if (WALKING) stallBack(2.1, -0.65, 3, 'papers');
+    if (WALKING) for (const s of [-1, 1]) { const X = (d) => s * (1.08 + d), ry = s * Math.PI / 2; // and its two sides, which the walk passes too: framing, bills, magazines pegged on wires
+      for (const z of [-0.6, -0.17, 0.22, 0.61]) box(M.matte, 0x16241f, X(0.01), 1.15, z, 0.022, 2.28, 0.04); for (const y of [0.3, 1.0, 2.2]) box(M.matte, C.woodDark, X(0.028), y, 0, 0.03, 0.085, 1.32);
+      pane(`poster${s > 0 ? 1 : 0}`, X(0.046), 1.55, -0.33, 0.44, 0.64, ry, 0.4); pane(`poster${s > 0 ? 0 : 1}`, X(0.05), 0.66, 0.3, 0.34, 0.48, ry, 0.34);
+      for (const [y, n] of [[1.93, 0], [1.56, 1], [1.22, 2]]) { if (y === 1.93 && s > 0) continue; B.bar(M.matte, 0x0c0e0f, [X(0.052), y, -0.02], [X(0.052), y, 0.6], 0.004);
+        for (let k = 0; k < 3; k++) { const z = 0.08 + k * 0.21, j = (k * 3 + n * 2 + (s > 0 ? 1 : 0)) % 5, h = 0.25 + (j % 3) * 0.02; box(M.matte, [0xb9a26a, 0x9a4a34, 0x5a7a86, 0xc8c2ae, 0x6a7a4a][j], X(0.056), y - h / 2 - 0.004, z, 0.008, h, 0.17, 0, (j - 2) * 0.012); box(M.matte, [0x241a12, 0xd8d0bc, 0xd8d0bc, 0x6a2a1c, 0xd0c49c][j], X(0.062), y - 0.06, z, 0.004, 0.05, 0.14); box(M.matte, C.woodPale, X(0.064), y, z, 0.012, 0.045, 0.016); } }
+      B.bar(M.metal, 0x4a5a54, [X(0.04), 0.05, -0.56], [X(0.04), 2.3, -0.56], 0.024); }
     box(M.plank, 0x35606b, 0, 1.15, -0.62, 2.1, 2.3, 0.06); for (const s of [-1, 1]) box(M.plank, 0x35606b, s * 1.05, 1.15, 0, 0.06, 2.3, 1.3); box(M.metal, 0x59666a, 0, 2.36, 0.15, 2.5, 0.06, 1.9, 0, 0.08); box(M.plank, 0x35606b, 0, 0.42, 0.5, 2.1, 0.84, 0.3); box(M.matte, C.wood, 0, 0.86, 0.62, 2.16, 0.05, 0.62);
     pane('papers', 0, 2.12, 0.82, 1.3, 0.4, 0, 0.85); box(M.matte, 0x140f0b, 0, 2.12, 0.79, 1.4, 0.46, 0.04);
     for (let i = 0; i < 9; i++) box(M.matte, [0xc8c2ae, 0xb9a26a, 0x9a4a34, 0x5a7a86][i % 4], -0.9 + (i % 5) * 0.42, 0.9 + ((i / 5) | 0) * 0.02, 0.5 + ((i / 5) | 0) * 0.3, 0.34, 0.05, 0.26, (rnd() - 0.5) * 0.2);
