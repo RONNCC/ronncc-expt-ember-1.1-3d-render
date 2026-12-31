@@ -190,7 +190,7 @@ RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
-RIM = 0.2  # warm light that the lamps outside leave along the lit edge and the crest
+RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
@@ -427,7 +427,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
     lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
-    lift = lift + 0.016 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
+    lift = lift + 0.011 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
@@ -574,7 +574,7 @@ def hair_material():
     ray = node("ShaderNodeLightPath").outputs["Is Shadow Ray"]
     through = node("ShaderNodeMath", {0: ray, 1: THROUGH}, operation="MULTIPLY").outputs[0]
     shade = node("ShaderNodeMixShader", {0: through, 1: both.outputs[0], 2: node("ShaderNodeBsdfTransparent").outputs[0]})
-    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.78, 0.56, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
+    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.68, 0.36, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
     surface(node("ShaderNodeAddShader", {0: shade.outputs[0], 1: lamp.outputs[0]}).outputs[0])
     return mat
 
@@ -797,10 +797,11 @@ def hair(col, parent):
         tone = tone * np.where(dark, 1 - front * (1 - deep), 1 + front * 0.18)
         R = R * np.where(dark | (front[:, NP // 2:NP // 2 + 1] < 0.5), 1.0, thin)
         tone = tone * (1 - 0.05 * smooth(245, 285, ex) * smooth(165, 215, ey))           # the side in the film is greyer than lit
-        tone = tone * (1 - 0.65 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
+        tone = tone * (1 - 0.2 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
         tone = tone * (1 - 0.3 * np.exp(-(((ex - 278) / 42) ** 2 + ((ey - 150) / 60) ** 2)))   # the film's front is grey, not white
+        tone = tone * (1 - 0.45 * np.exp(-(((ex - 70) / 85) ** 2 + ((ey - 170) / 80) ** 2)))   # the film's crown is in shade on this side
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
@@ -836,7 +837,7 @@ def hair(col, parent):
 LAMPS = [  # place, aim, size, watts, colour
     ("rider.window", (0.60, 0.43, 0.74), (0.06, 0.04, 0.60), (0.1, 0.5), 2.35, (0.88, 0.92, 0.86)),
     ("rider.rim", (0.40, 0.62, 0.80), (0.08, 0.02, 0.62), (0.12, 0.4), 2.0, (1.0, 0.85, 0.66)),  # the bright signs: they only graze her outline
-    ("rider.sky", (0.16, 0.02, 1.12), (0.02, 0.0, 0.62), (0.5, 0.4), 3.2, (0.76, 0.82, 0.88)),  # what little of it the ceiling gives back
+    ("rider.sky", (0.16, 0.02, 1.12), (0.02, 0.0, 0.62), (0.5, 0.4), 2.3, (0.76, 0.82, 0.88)),  # what little of it the ceiling gives back
     ("rider.saloon", (-0.35, -1.30, 1.00), (0.0, 0.0, 0.56), (1.2, 0.8), 4.7, (0.66, 0.72, 0.79)),  # the dim car behind her
     ("rider.seats", (0.05, -1.20, 0.25), (0.0, 0.0, 0.52), (1.6, 0.6), 3.7, (0.56, 0.64, 0.78)),  # and what its floor and seats give back from below
     ("rider.shops", (0.55, 0.40, 0.42), (0.03, -0.02, 0.48), (0.3, 0.1), 0.18, (1.0, 0.55, 0.26)),
