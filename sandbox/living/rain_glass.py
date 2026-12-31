@@ -313,8 +313,8 @@ def film_material(strands):
     wetter = N.new("MapRange", noise((3.1, 5.3), (11.0, 4.0, 0.0)), 0.35, 0.65, *SOFT)
     y = N.nt.nodes.new("ShaderNodeSeparateXYZ")
     N.nt.links.new(uv, y.inputs[0])
-    # the film's signs read sharper than what is above and below them: the street under them most of all
-    wetter = N.m("MULTIPLY", wetter, N.m("ADD", N.new("MapRange", y.outputs[1], -0.26, -0.18, 1.9, 1.0), N.new("MapRange", y.outputs[1], -0.08, -0.02, 0.0, 0.35)))
+    # the film's signs read a little sharper than what is above and below them: the street under them is softest
+    wetter = N.m("MULTIPLY", wetter, N.m("ADD", N.new("MapRange", y.outputs[1], -0.26, -0.18, 1.9, 1.25), N.new("MapRange", y.outputs[1], -0.08, -0.02, 0.0, 0.1)))
     dust = N.nt.nodes.new("ShaderNodeTexWhiteNoise")  # another number for every ray
     dust.noise_dimensions = "2D"
     N.nt.links.new(uv, dust.inputs["Vector"])
