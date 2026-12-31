@@ -187,7 +187,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const [x0, x1, y0, y1, c] of [[-17.2, -17.02, 4.93, 5.07, 0], [-16.99, -16.9, 4.93, 5.17, 1], [-16.86, -16.62, 4.93, 5.02, 2], [-16.82, -16.74, 5.02, 5.09, 0]]) slab(enamel[c], x0, x1, y0, y1, 53.54, 53.57);
   for (const [x0, x1, k] of [[-18.3, -17.95, 0.3], [-17.95, -17.55, 0.22], [-17.55, -17.2, 0.12]]) slab(glow(0x9a5220, k), x0, x1, 5.385, 5.53, 52.961, 52.968); // the amber room lights the underside of the hood over its own door
   rod(iron, [-17.28, 4.95, 53.54], [-16.62, 4.99, 53.54], 0.008);
-  const pin = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), bulb); pin.position.set(-16.62, 5.15, 53.56); parts.add(pin); slab(glow(0xff3020, 1.6), -16.13, -16.09, 3.83, 3.87, 53.4, 53.42);
+  slab(glow(0xff3020, 1.6), -16.13, -16.09, 3.83, 3.87, 53.4, 53.42);
   rod(black, [-18.55, 5.42, 53.55], [-17.27, 5.33, 53.56], 0.011); rod(black, [-17.27, 5.33, 53.56], [-16.02, 5.02, 53.56], 0.007); rod(rust, [-16.12, 2.95, 53.5], [-16.12, 7.2, 53.5], 0.022); rod(black, [-17.55, 5.36, 53.0], [-17.5, 4.5, 52.6], 0.007);
 
   // the flat below: dark but for a green lamp behind the let-down blind
@@ -351,7 +351,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   { const q = dome.attributes.position; for (let i = 0; i < q.count; i++) { const v = i % (ribs * 2 + 1) % 2, t = Math.floor(i / (ribs * 2 + 1)) / 5; if (v) { q.setY(i, q.getY(i) + 0.05 * t * t); q.setX(i, q.getX(i) * (1 - 0.06 * t)); q.setZ(i, q.getZ(i) * (1 - 0.06 * t)); } } dome.computeVertexNormals(); }
   const dome2 = new THREE.SphereGeometry(0.45, 10, 3, 0, Math.PI * 2, 0, 1.2);
   const put = (geo, mat, x, y, z, s = [1, 1, 1], ry = 0, tilt = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); m.rotation.set(tilt, ry, tilt * 0.7); parts.add(m); };
-  const carrier = [glow(0xb8c4bc, 0.5), glow(0xc0a888, 0.4)];
+  const carrier = [glow(0x9aa8a0, 0.22), glow(0xa08868, 0.2)], pouch = new THREE.LatheGeometry([[0, -1], [0.8, -0.95], [1, -0.55], [0.86, 0.35], [0.55, 0.8], [0, 0.85]].map(([x, y]) => new THREE.Vector2(x, y)), 7);
   const some = (list) => list[Math.floor(rnd() * list.length)], spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
   // knots of people: middle, how many, how many of them under an umbrella
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
@@ -363,16 +363,17 @@ export function buildFront(THREE, { group, halo, rnd }) {
     for (const e of [-1, 1]) if (walks) rod(coats[1], [x, 0.15 + 0.42 * h, z + e * 0.05], [x + e * (0.11 + step), 0.15, z + e * 0.05], 0.05); else put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
     const sway = (rnd() - 0.5) * 0.14;
     put(figure, c, x, 0.15, z, walks ? [wide * 0.64, h, wide * 0.95] : [wide, h, wide * 0.72], walks ? 0 : (turn - 1.5) * 0.25, walks ? -way * 0.12 : sway); // near square to the window, so the lit edges fall at its sides
-    for (const e of [-1, 1]) { const [a, b, d] = [rnd(), rnd(), rnd()], side = walks ? 0.03 : 0.17 * wide; rod(c, [x + e * side, 0.15 + 1.05 * h, z + (walks ? e * 0.15 : 0)], [walks ? x + e * way * (0.11 + a * 0.08) : x + e * (0.2 + a * 0.06), 0.15 + (0.62 + b * 0.14) * h, z + (walks ? e * 0.17 : 0.04 + d * 0.16)], 0.035); } // arms, swinging for those who walk
+    let hand;
+    for (const e of [-1, 1]) { const [a, b, d] = [rnd(), rnd(), rnd()], side = walks ? 0.03 : 0.17 * wide; hand = [walks ? x + e * way * (0.11 + a * 0.08) : x + e * (0.2 + a * 0.06), 0.15 + (0.62 + b * 0.14) * h, z + (walks ? e * 0.17 : 0.04 + d * 0.16)]; rod(c, [x + e * side, 0.15 + 1.05 * h, z + (walks ? e * 0.15 : 0)], hand, 0.035); } // arms, swinging for those who walk
     if (rnd() < 0.5) slab(some(coats), x + 0.16, x + 0.36, 0.15 + 0.34, 0.15 + 0.62, z - 0.05, z + 0.06); // a bag
     if (i < wet && (WALKING || i === 0)) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [small, 0.5 * small, small], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
     if (!WALKING && i !== 0 && (i === 1 || (cx < -17 && i === 3))) { // the film's crowd is mostly under umbrellas: a second, plainer one in each knot (no rnd() here, so everyone stands where they stood)
       const y = 0.15 + 1.42 * h + 0.08 + 0.06 * Math.sin(x * 7), k = 0.98 + 0.14 * Math.sin(x * 3); // clear of the head, so the cloth reads against the street
       put(dome2, silk[Math.abs(Math.round(x * 2)) % 4], x - 0.05, y - 0.1, z + 0.08, [k, 0.5 * k, k], x, 0.18 * Math.sin(x * 5)); rod(iron, [x - 0.02, 0.15 + 0.9 * h, z + 0.12], [x - 0.05, y + 0.14, z + 0.08], 0.008);
     }
-    if (!WALKING && (i + Math.round(-cx * 3)) % 2 === 0) { // white carrier bags and parcels in the hand: what reads of a wet crowd from upstairs
-      const bx = x + (walks ? way * 0.2 : 0.24), by = 0.15 + (0.34 + 0.12 * Math.abs(Math.sin(x * 9))) * h;
-      slab(carrier[i % 2], bx - 0.09, bx + 0.09, by, by + 0.24, z + 0.2, z + 0.28); rod(iron, [bx, by + 0.24, z + 0.24], [bx - 0.02, by + 0.36, z + 0.18], 0.008);
+    if (!WALKING && (i + Math.round(-cx * 3)) % 2 === 0) { // carrier bags hanging from the hand: a soft pouch, only a little paler than the coats
+      const [hx, hy, hz] = hand, by = hy - 0.17;
+      put(pouch, carrier[i % 2], hx, by, hz + 0.02, [0.085, 0.11, 0.06]); for (const e of [-1, 1]) rod(iron, [hx + e * 0.045, by + 0.09, hz + 0.02], [hx, hy, hz], 0.007);
     }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
   }
