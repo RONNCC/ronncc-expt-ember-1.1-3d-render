@@ -279,7 +279,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       if (r() < 0.6) { bx(u + w * 0.2, y + 0.25, d1 + 0.12, 0.7, 0.03, 0.2, '#5a422c'); for (let k = 0; k < 5; k++) bx(u + w * 0.2 - 0.28 + k * 0.13, y + 0.36, d1 + 0.12, 0.05 + r() * 0.05, 0.12 + r() * 0.12, 0.1, pick(CLOTHS)); }
       if (r() < 0.6) bx(u + (r() - 0.3) * w * 0.6, y + 0.35 + r() * 0.2, d1 + 0.02, 0.32, 0.42, 0.02, pick(['#c23a2a', '#e6dcc0', '#3d5a52']));
       if (r() < 0.35) for (let k = 0; k < 4; k++) bx(u1 - 0.2 - k * 0.1, y - 0.05, mid - 0.1, 0.07, 0.7, 0.4, pick(CLOTHS)); // coats on a rail
-      if (r() < 0.22) { const pu = u + (r() - 0.5) * w * 0.5, pd = mid - 0.1, sk = C('#8a5c44'), co = jit(pick(CLOTHS)); lathe(M.room, pu, y0, pd, [[0.2, 0.55], [0.24, 1.0], [0.21, 1.28], [0.07, 1.36], [0.065, 1.42]], 8, co, sh); lathe(M.room, pu, y0 + 1.52, pd, [[0.02, -0.12], [0.09, -0.06], [0.105, 0.03], [0.07, 0.12], [0.01, 0.15]], 8, r() < 0.5 ? C('#1a1512') : sk, sh); } // somebody home
+      if (r() < 0.22) { // somebody home, with the lamp behind them: dark against the room, with shoulders, arms and hair
+        const pu = u + (r() - 0.5) * w * 0.5, pd = mid - 0.1, sk = C('#8a5c44').map((v) => v * 0.45), co = jit(pick(CLOTHS)).map((v) => v * 0.34), hair = C('#120f0d'), grey = r() >= 0.5;
+        lathe(M.room, pu, y0, pd, [[0.17, 0.55], [0.17, 0.95], [0.2, 1.24], [0.19, 1.34], [0.09, 1.41], [0.05, 1.43], [0.048, 1.5]], 8, co, sh);
+        for (const s of [-1, 1]) box(M.room, pu + s * 0.225, y0 + 1.04, pd, 0.075, 0.6, 0.1, co, { sh });
+        lathe(M.room, pu, y0 + 1.6, pd, [[0.02, -0.12], [0.075, -0.07], [0.095, 0.02], [0.07, 0.1], [0.01, 0.13]], 8, sk, sh);
+        lathe(M.room, pu, y0 + 1.6, pd - 0.012, [[0.1, -0.02], [0.103, 0.06], [0.07, 0.125], [0.01, 0.15]], 8, grey ? C('#3c3a38') : hair, sh);
+      }
     }
     return sh;
   }
