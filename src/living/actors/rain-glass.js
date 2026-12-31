@@ -289,7 +289,7 @@ export function dressed({ x, half, keep, drops: placed, runners: run_ }, d) {
 // Rain all over such a stretch: many fine drops of mixed sizes, mostly dull, and a few thin trickles that broke up into rows of short runs.
 export function spray(seed, { x, half, h, lean, drops, trickles }) {
   const r = rng(seed), out = [], id = (k) => { let n = 1000 + 7 * out.length; while ((n * 0.6180339887) % 1 > k) n++; return n; }, u = () => (r() - 0.5) * (h - 0.02);
-  for (let i = 0; i < drops; i++) { const a = 0.0012 + 0.0022 * r() ** 3; out.push([x + (2 * r() - 1) * half, u(), a, a > 0.0016 && r() < 0.5 ? 0.004 + 0.012 * r() : 0, id(r() < 0.25 ? 1 : 0.3)]); } // one in four is a bright one
+  for (let i = 0; i < drops; i++) { const a = 0.0012 + 0.0022 * r() ** 3; out.push([x + (2 * r() - 1) * half, u(), a, a > 0.0016 && r() < 0.5 ? 0.008 + 0.024 * r() : 0, id(r() < 0.25 ? 1 : 0.3)]); } // one in four is a bright one
   for (let i = 0; i < trickles; i++) {
     let px = x + ((i + 0.2 + 0.6 * r()) / trickles * 2 - 1) * half, y = u();
     for (let k = 2 + Math.floor(4 * r()); k > 0 && y < h / 2 - 0.02; k--) {
@@ -312,7 +312,7 @@ export function runners(seed, { x, half, h, lean, count, per }, { loop, fade }) 
   const r = rng(seed), out = [], period = loop / per, end = loop + fade;
   for (let i = 0, n = 700000; i < count; i++) {
     while ((++n * 0.6180339887) % 1 < 0.8) ; // bright ones
-    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.006 + 0.05 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
+    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.012 + 0.075 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
     for (let t = -phase; t < end; t += period) {
       const from = Math.max(0, t), to = Math.min(end, t + period), u = (from - t) / period, v = (to - t) / period;
       if (to - from >= 0.01) out.push({ n, t: from, len: to - from, x: px + dx * u, y: y - fall * u, dx: dx * (v - u), dy: -fall * (v - u), r: a, run: tail });
