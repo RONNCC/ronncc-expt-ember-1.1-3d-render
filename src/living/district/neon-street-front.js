@@ -182,10 +182,12 @@ export function buildFront(THREE, { group, halo, rnd }) {
   cable([-18.6, 6.1, 53.59], [-16.0, 4.7, 53.59], 0.22, 0.007); cable([-18.6, 4.12, 53.6], [-16.0, 4.2, 53.6], 0.2);
   // what the film's tenants have put out on the lit balcony: a cooler over the amber door, things drying and stacked on the
   // right-hand rail, a lamp, a pipe down the middle and more wire than anyone planned
-  slab(black, -18.3, -17.9, 5.28, 5.6, 52.97, 53.2); for (let i = 0; i < 4; i++) slab(arris, -18.27, -17.93, 5.33 + i * 0.066, 5.34 + i * 0.066, 53.2, 53.205); rod(black, [-18.02, 5.28, 53.1], [-17.95, 4.98, 53.5], 0.008);
-  for (const [x0, x1, y0, y1, c] of [[-17.2, -17.04, 4.94, 5.04, 0], [-17.02, -16.93, 4.94, 5.12, 3], [-16.9, -16.7, 4.93, 4.99, 1]]) slab(linen[c], x0, x1, y0, y1, 53.46, 53.53);
+  slab(black, -18.3, -17.9, 5.26, 5.6, 52.97, 53.2); slab(wetEdge, -18.3, -17.9, 5.585, 5.6, 53.2, 53.205); for (let i = 0; i < 4; i++) slab(arris, -18.27, -17.93, 5.31 + i * 0.066, 5.325 + i * 0.066, 53.2, 53.205); rod(black, [-18.02, 5.28, 53.1], [-17.95, 4.98, 53.5], 0.008);
+  const enamel = [glow(0xaebcb4, 0.75), glow(0xc8a878, 0.55), glow(0x8a5a40, 0.5)]; // pale enamel and paper, which the room behind and the signs pick out
+  for (const [x0, x1, y0, y1, c] of [[-17.2, -17.02, 4.93, 5.07, 0], [-16.99, -16.9, 4.93, 5.17, 1], [-16.86, -16.62, 4.93, 5.02, 2], [-16.82, -16.74, 5.02, 5.09, 0]]) slab(enamel[c], x0, x1, y0, y1, 53.54, 53.57);
+  for (const [x0, x1, k] of [[-18.3, -17.95, 0.3], [-17.95, -17.55, 0.22], [-17.55, -17.2, 0.12]]) slab(glow(0x9a5220, k), x0, x1, 5.385, 5.53, 52.961, 52.968); // the amber room lights the underside of the hood over its own door
   rod(iron, [-17.28, 4.95, 53.54], [-16.62, 4.99, 53.54], 0.008);
-  const pin = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), bulb); pin.position.set(-16.62, 5.15, 53.1); parts.add(pin); slab(glow(0xff3020, 1.6), -16.13, -16.09, 3.83, 3.87, 53.4, 53.42);
+  const pin = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), bulb); pin.position.set(-16.62, 5.15, 53.56); parts.add(pin); slab(glow(0xff3020, 1.6), -16.13, -16.09, 3.83, 3.87, 53.4, 53.42);
   rod(black, [-18.55, 5.42, 53.55], [-17.27, 5.33, 53.56], 0.011); rod(black, [-17.27, 5.33, 53.56], [-16.02, 5.02, 53.56], 0.007); rod(rust, [-16.12, 2.95, 53.5], [-16.12, 7.2, 53.5], 0.022); rod(black, [-17.55, 5.36, 53.0], [-17.5, 4.5, 52.6], 0.007);
 
   // the flat below: dark but for a green lamp behind the let-down blind
