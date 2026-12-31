@@ -1266,9 +1266,9 @@ export function createView(THREE, district, meta) {
     const amberTram = new THREE.MeshStandardMaterial({ color: 0x3a2004, emissive: 0xffa030, emissiveIntensity: 0.8 });
     for (const dz of [-0.9, 0.9]) {
       box(g, 0.06, 0.4, 0.3, darkTrim, rx - 0.08, 1.35, dz); // lamp housing
-      const bl = new THREE.Mesh(new THREE.CircleGeometry(0.13, 10), brakeMat); bl.position.set(rx - 0.115, 1.42, dz); bl.rotation.y = -Math.PI / 2; g.add(bl);
+      const bl = new THREE.Mesh(new THREE.CircleGeometry(0.13, WALKING ? 36 : 10), brakeMat); bl.position.set(rx - 0.115, 1.42, dz); bl.rotation.y = -Math.PI / 2; g.add(bl);
       const tl = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 10), tailLensMat); tl.position.set(rx - 0.11, 1.25, dz); g.add(tl); // domed tail lens (lens geometry)
-      const am = new THREE.Mesh(new THREE.CircleGeometry(0.035, 8), amberTram); am.position.set(rx - 0.095, 1.12, dz); am.rotation.y = -Math.PI / 2; g.add(am); // indicator
+      const am = new THREE.Mesh(new THREE.CircleGeometry(0.035, WALKING ? 24 : 8), amberTram); am.position.set(rx - 0.095, 1.12, dz); am.rotation.y = -Math.PI / 2; g.add(am); // indicator
     }
     box(g, 0.03, 0.15, 0.44, cream, rx - 0.12, 1.02, 0); // number plate
     // lower panel under the lamps: door leaves, hinge blocks, vent slats and the coupler,
