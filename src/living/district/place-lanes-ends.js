@@ -56,7 +56,7 @@ export function buildEnds(K, P) {
     // road bore: painted distance, lit lining. On foot: tunnel-walk.js, and so the leaves on the terrace; the chances drawn for the plain ones are still drawn
     if (!SHADED) K.frame(-37.4, 32, PI / 2, () => K.pic('tunnel', PICS.tunnel, 640, 330, 0, 2.7, 0, 11.4, 5.5, 0, { flat: 0x3a342a }), 0);
     for (const z of [26.42, 37.58]) { K.frame(X - 1, z, z < 32 ? 0 : PI, () => { K.sheet(M.stone, 0xc0bcae, 0, 1.6, 0.0, 2.2, 3.2, 0, 0, 0.5); K.box(M.glow, C(0xffc070).multiplyScalar(1.4), 0.2, 2.75, 0.08, 0.5, 0.1, 0.08); K.lamp(0.2, 2.7, 0.5, 0xffb860, 1.2, 4); K.streak(0.2, 2.7, 0.1, 0xffb060, 0.4, 0.6); }, 0); }
-    K.lamp(X + 0.6, 4.6, 32, 0xffc080, 0.9, 6); K.lamp(X - 1, 4.2, 29, 0xffb060, 1.0, 5); K.lamp(X - 1, 4.2, 35, 0xffb060, 1.0, 5); K.pool(-33.6, 0.02, 32, 5, 13, 0xffb060, SHADED ? 0.1 : 0.22);
+    K.lamp(X + 0.6, 4.6, 32, 0xffc080, 0.9, 6); K.lamp(X - 1, 4.2, 29, 0xffb060, 1.0, 5); K.lamp(X - 1, 4.2, 35, 0xffb060, 1.0, 5); K.pool(-33.6, 0.02, 32, 5, 13, 0xffb060, SHADED ? 0.035 : 0.22);
     // name, height bar, three lane lamps
     K.frame(X, 32, PI / 2, () => {
       K.sign('HILL ROAD TUNNEL', { x: 0, y: 7.45, z: 0.1, w: 6.4, h: 0.72, fg: '#efe6cc', bg: '#24443c' }); K.sign('南華', { x: -4.2, y: 7.45, z: 0.1, w: 1.5, h: 0.72, fg: '#efe6cc', bg: '#24443c' }); K.sign('南華', { x: 4.2, y: 7.45, z: 0.1, w: 1.5, h: 0.72, fg: '#efe6cc', bg: '#24443c' });
