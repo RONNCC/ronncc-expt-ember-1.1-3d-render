@@ -118,6 +118,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const steamers = (x, z, n, r = 0.27, y = 0) => { // bamboo steamers: a hoop, a groove, a hoop; a woven lid on top
     for (let i = 0; i < n; i++) { const e = (rnd() - 0.5) * 0.03, c = V(0xb0935a, 0.75 + rnd() * 0.4); turn(M.matte, c, x + e, y + i * 0.125, z + e, [[r, 0], [r, 0.06], [r * 0.955, 0.065], [r * 0.955, 0.08], [r, 0.085], [r, 0.115], [r * 0.9, 0.125]], 20); K.box(M.matte, 0x5c4826, x + e + r * Math.sin(i * 1.3), y + i * 0.125 + 0.05, z + e + r * Math.cos(i * 1.3), 0.06, 0.1, 0.012, i * 1.3); }
     turn(M.matte, 0xc0a468, x, y + n * 0.125, z, [[r, 0], [r, 0.03], [r * 0.8, 0.055], [r * 0.3, 0.075], [0.03, 0.08], [0.03, 0.11], [0.0001, 0.11]], 20);
+    if (WALKING) { const H = (q) => y + n * 0.125 + (q > 0.8 ? 0.03 + (1 - q) * 0.125 : q > 0.3 ? 0.055 + (0.8 - q) * 0.04 : 0.075) + 0.002; // on foot the lid shows its weave: split bamboo laid across, held by hoops
+      for (const q of [0.93, 0.66, 0.42]) for (let k = 0; k < 24; k++) { const a = (k / 24) * PI * 2, b = ((k + 1) / 24) * PI * 2; K.rod(M.matte, 0x7a5c30, [x + Math.sin(a) * r * q, H(q), z + Math.cos(a) * r * q], [x + Math.sin(b) * r * q, H(q), z + Math.cos(b) * r * q], 0.0045); }
+      for (let k = 0; k < 16; k++) { const a = (k / 16) * PI * 2, p = [0.14, 0.3, 0.55, 0.8, 0.93].map((q) => [x + Math.sin(a) * r * q, H(q), z + Math.cos(a) * r * q]); for (let j = 1; j < p.length; j++) K.rod(M.matte, k % 2 ? 0x8a6c3a : 0xa88a50, p[j - 1], p[j], 0.0035); } }
   };
   const heap = (x, y, z, c, w, d, r = 0.066) => { // produce heaped in a tray, highest in the middle
     P.crate(x, y, z, w, 0.16, d);
