@@ -13,7 +13,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const K = makeKit(THREE, seed + 40), P = makeProps(K);
   buildAlley(K, P); K.poolGain = 0.7; buildSide(K, P); K.poolGain = 1.15; buildEnds(K, P);
   // on foot the walker is stopped short of the tunnel's one plane: past it there is no tunnel, only the open town under a black lid (cars still come through)
-  if (WALKING) group.userData.shells = [[-40.5, -36.4, 26.4, 37.6], [-36.5, -34.4, 58.8, 62.4], [74.4, 76.5, 58.8, 62.4]]; // the last two: short of the tram sheds' one-plane views (tunnel-walk.js)
+  if (WALKING) group.userData.shells = [[-40.5, -36.4, 26.4, 37.6], [-36.5, -34.4, 58.8, 62.4], [74.4, 76.5, 58.8, 62.4], ...K.shells]; // then: short of the tram sheds' one-plane views (tunnel-walk.js)
   K.flush(group, 'lanes'); if (WALKING) group.add(buildTerrace(THREE)); if (SHADED) group.add(buildBore(THREE, K.uT), buildApron(THREE), ...buildSheds(THREE));
   for (const l of K.lights) group.add(l);
   return {

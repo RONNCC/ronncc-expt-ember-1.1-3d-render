@@ -328,7 +328,7 @@ export function makeKit(THREE, seed) {
   const base = new THREE.Matrix4(), stack = [];
   const o = new THREE.Object3D(), m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3(), q0 = new THREE.Vector3(), q1 = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
-  const colliders = [], locals = [], walkRects = [], lamps = [], haloes = [], streaks = [], puffs = [], drips = [], stains = [], bares = [];
+  const colliders = [], shells = [], locals = [], walkRects = [], lamps = [], haloes = [], streaks = [], puffs = [], drips = [], stains = [], bares = [];
 
   function emit(tpl, mat, color, uvRect) {
     m4.multiplyMatrices(base, o.matrix); n3.getNormalMatrix(m4);
@@ -346,7 +346,7 @@ export function makeKit(THREE, seed) {
 
   const K = {
     poolGain: 0.42, // how much of a pool() shows: low where the ground is ours and carries the baked light itself
-    THREE, M, rnd, C, uT, lights, colliders, locals, walkRects, lamps, atlas,
+    THREE, M, rnd, C, uT, lights, colliders, shells, locals, walkRects, lamps, atlas,
     // run fn in a frame whose origin is (x, y, z) and whose +z points along yaw ry
     frame(x, z, ry, fn, y = SW) { stack.push(base.clone()); base.multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)); fn(); base.copy(stack.pop()); },
     dangle(y, fn) { return this.hung(y, fn, 2); }, // the same for a thing that keeps its shape, like a paper lantern
@@ -455,6 +455,8 @@ export function makeKit(THREE, seed) {
       if (shade) K.cyl(M.cloth, shade, x, y + 0.07, z, 0.2, 0.16, 0, 0, 'cone');
       K.lamp(x, y, z, c, i, range); K.halo(x, y, z, halo, c, 0.42); K.streak(x, y, z, c, 0.22, 0.6);
     },
+    // a full-height box that stops the walker (camera/solids.js reads userData.shells), in the current frame
+    shell(x, z, hx, hz) { K.solid(x, z, hx, hz); const { center: c, half: h } = colliders.pop(); shells.push([c[0] - h[0], c[0] + h[0], c[2] - h[2], c[2] + h[2]]); },
     // solid for the walker, in the current frame
     solid(x, z, hx, hz, h = 1, y = 0) { // quarter turns are baked in, so rotY stays 0
       const p = world(x, y + h / 2, z), turned = Math.abs(Math.sin(yawNow())) > 0.5;
