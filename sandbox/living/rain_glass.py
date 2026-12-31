@@ -311,6 +311,10 @@ def film_material(strands):
     def ripple(offset):  # rain wets the whole pane a little, so nothing behind it stands quite straight
         return N.m("MULTIPLY", N.m("SUBTRACT", noise((24.0, 60.0), offset), 0.5), N.m("MULTIPLY_ADD", film, 0.0007, 0.0022))
     wetter = N.new("MapRange", noise((3.1, 5.3), (11.0, 4.0, 0.0)), 0.35, 0.65, *SOFT)
+    y = N.nt.nodes.new("ShaderNodeSeparateXYZ")
+    N.nt.links.new(uv, y.inputs[0])
+    # the film's signs read sharper than what is above and below them: the street under them most of all
+    wetter = N.m("MULTIPLY", wetter, N.m("ADD", N.new("MapRange", y.outputs[1], -0.26, -0.18, 1.9, 1.0), N.new("MapRange", y.outputs[1], -0.08, -0.02, 0.0, 0.35)))
     dust = N.nt.nodes.new("ShaderNodeTexWhiteNoise")  # another number for every ray
     dust.noise_dimensions = "2D"
     N.nt.links.new(uv, dust.inputs["Vector"])
