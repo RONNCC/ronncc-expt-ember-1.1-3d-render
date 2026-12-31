@@ -191,7 +191,7 @@ LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones,
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
 RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
-MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
+MASS, THROUGH = 0.8, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
 def scalp_roots(rng, n, low=-0.60):
