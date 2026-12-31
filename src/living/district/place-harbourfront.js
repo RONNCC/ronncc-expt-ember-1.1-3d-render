@@ -595,7 +595,15 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       if (i < 2) { B.add('cylF', M.metal, 0x1c1f20, 0.35, 1.0, 0.5, 0.52, 0.14, 0.52); B.add('ring', M.glow, 0xff7a2a, 0.35, 1.07, 0.5, 0.4, 0.4, 0.3, 0, Math.PI / 2, 0, 1.6); B.add('tub', M.metal, 0x23282a, 0.35, 1.12, 0.5, 0.66, 0.15, 0.66); puffs.push([...B.world(0.35, 1.25, 0.5), 0.9, 1]); }
       B.add('cylF', M.metal, 0x9aa2a4, 1.15, 1.1, 0.5, 0.46, 0.34, 0.46); B.add('cylF', M.metal, 0xaab2b4, 1.15, 1.28, 0.5, 0.48, 0.03, 0.48); puffs.push([...B.world(1.15, 1.35, 0.5), 0.6, 0.7]);
       for (let k = 0; k < 3; k++) for (let q = 0; q < 5; q++) B.add('tub', M.matte, 0xd8d4c4, -0.45 - k * 0.24, 0.98 + q * 0.035, 0.55, 0.17, 0.06, 0.17);
-      if (i === 1) for (let k = 0; k < 5; k++) { B.bar(M.metal, 0x777, [-1.3 + k * 0.28, 1.95, 0.72], [-1.3 + k * 0.28, 1.8, 0.72], 0.008); B.add('ball', M.metal, [0x8a3a18, 0x9a4a1c, 0x7a2c14][k % 3], -1.3 + k * 0.28, 1.64, 0.72, 0.17, 0.36, 0.13); }
+      if (i === 1 && !WALKING) for (let k = 0; k < 5; k++) { B.bar(M.metal, 0x777, [-1.3 + k * 0.28, 1.95, 0.72], [-1.3 + k * 0.28, 1.8, 0.72], 0.008); B.add('ball', M.metal, [0x8a3a18, 0x9a4a1c, 0x7a2c14][k % 3], -1.3 + k * 0.28, 1.64, 0.72, 0.17, 0.36, 0.13); }
+      if (i === 1 && WALKING) for (let k = 0; k < 5; k++) { // roast ducks hung by the neck: a glazed pear of a body, wings folded to it, legs short, the head hooked over (as eggs they read as gourds)
+        const u = -1.3 + k * 0.28, y = 1.45 + (k % 2) * 0.02;
+        turned(M.metal, [0x74280a, 0x862f0c, 0x6a2208][k % 3], u, y, 0.72, [[0, 0], [0.043, 0.014], [0.076, 0.062], [0.085, 0.128], [0.07, 0.204], [0.043, 0.27], [0.022, 0.318], [0.016, 0.352]], 0);
+        for (const e of [-1, 1]) { B.add('ball', M.metal, 0x571a06, u + e * 0.07, y + 0.155, 0.732, 0.042, 0.17, 0.084); B.bar(M.metal, 0x6a2208, [u + e * 0.031, y + 0.052, 0.772], [u + e * 0.056, y - 0.016, 0.778], 0.014); B.add('ball', M.metal, 0x3e1204, u + e * 0.059, y - 0.027, 0.778, 0.026, 0.034, 0.026); }
+        B.add('ball', M.metal, 0xa4521a, u - 0.012, y + 0.12, 0.779, 0.064, 0.13, 0.05);
+        B.bar(M.metal, 0x7a2a0a, [u, y + 0.34, 0.72], [u + 0.022, y + 0.405, 0.72], 0.015); B.bar(M.metal, 0x7a2a0a, [u + 0.022, y + 0.405, 0.72], [u, y + 0.44, 0.72], 0.012);
+        B.add('ball', M.metal, 0x6a2208, u + 0.03, y + 0.378, 0.748, 0.04, 0.048, 0.04); B.bar(M.metal, 0x9a6a1c, [u + 0.036, y + 0.37, 0.762], [u + 0.05, y + 0.332, 0.778], 0.007);
+        B.bar(M.metal, 0x777777, [u, 1.95, 0.72], [u, y + 0.43, 0.72], 0.006); }
       if (i === 2) for (let k = 0; k < 2; k++) { B.add('ball', M.metal, 0xb08a3c, 0.1 + k * 0.6, 1.22, 0.5, 0.46, 0.5, 0.46); B.add('cone', M.metal, 0xb08a3c, 0.1 + k * 0.6, 1.52, 0.5, 0.2, 0.18, 0.2); puffs.push([...B.world(0.1 + k * 0.6, 1.6, 0.5), 0.5, 0.5]); }
       for (const s of [-0.95, 0.15, 1.15]) bulb(s, 1.98, 0.3, 0.45, 1.1); bulb(0, 1.95, 2.2, 0.3, 1.0);
       // behind the stall: buckets, washing basin, charcoal, gas drum
