@@ -810,14 +810,18 @@ def hair(col, parent):
         tone = tone * (1 - 0.45 * np.exp(-(((ex - 70) / 85) ** 2 + ((ey - 170) / 80) ** 2)))   # the film's crown is in shade on this side
         tone = tone * 0.86
         forelock = np.exp(-(((ex - 298) / 36) ** 2 + ((ey - 172) / 42) ** 2))       # below its tip the film's forelock is grey, not white
-        tone = tone * (1 - 0.2 * forelock)
+        tone = tone * (1 - 0.04 * forelock)
         tone = np.clip(tone * (1 + 0.1 * np.exp(-(((ex - 232) / 55) ** 2 + ((ey - 255) / 70) ** 2))), 0, 1)   # the film's side is lit through
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
         glow = RIM * 0.35 * np.maximum(edge, 0.6 * crest)                  # a little on every hair: a few bright ones glitter as she moves
         if name in ("cut.halo", "cut.rim"):                                  # loose ends stood off the front like the teeth of a comb
             R = R * (1 - 0.9 * np.exp(-(((ex - 342) / 44) ** 2 + ((ey - 155) / 42) ** 2)))
-        tone = tone * (1 - 0.3 * np.exp(-(((ex - 292) / 55) ** 2 + ((ey - 140) / 40) ** 2)))   # the film's swept tip is grey, not white
+        tone = tone * (1 - 0.3 * np.exp(-(((ex - 286) / 52) ** 2 + ((ey - 134) / 34) ** 2)))   # the film's swept tip is grey, not white
+        if name in ("cut.mass", "cut.fill", "cut.sweep", "cut.fore"):       # flow lines across the crown, as in the film
+            mx, my = ex[:, NP // 2:NP // 2 + 1], ey[:, NP // 2:NP // 2 + 1]
+            line = np.sin(2 * math.pi * (my - 0.42 * mx - 14 * np.sin(mx / 55.0)) / 15)
+            tone = np.clip(tone * (1 + 0.45 * line * (1 - smooth(200, 280, my))), 0, 1)
         if name == "cut.sweep":
             R, tone = R * 1.25, np.clip(tone * np.where(np.random.default_rng(11).uniform(size=(n, 1)) < 0.5, 0.55, 1.2), 0, 1)
         if name == "cut.fore":                                                # fewer, thicker hairs, light and grey by turns, so each one reads
@@ -842,9 +846,9 @@ def hair(col, parent):
         soft = np.where(dark[:, 0] & (fm > 0.5), 0.97, soft + fm * np.maximum(0, 0.1 - soft))
         if name in ("cut.mass", "cut.fill"):                                   # a strand's gloss ignores its colour: a dark lock is dull
             soft = np.where(tone[:, NP // 2] < 0.40, np.maximum(soft, 0.92), soft)
-        soft = soft + (0.7 - soft) * forelock[:, NP // 2]
+        soft = soft + (0.62 - soft) * forelock[:, NP // 2]
         # hairs combed one way shine as one band, whatever their colour: the film's swept tip is dull
-        soft = soft + np.maximum(0.92 - soft, 0) * np.exp(-(((ex - 285) / 55) ** 2 + ((ey - 140) / 40) ** 2))[:, NP // 2]
+        soft = soft + np.maximum(0.92 - soft, 0) * np.exp(-(((ex - 280) / 52) ** 2 + ((ey - 134) / 34) ** 2))[:, NP // 2]
         hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", soft.astype(np.float32))
         mesh_object(hc.name, hc, mat, col, parent)
         total += n
