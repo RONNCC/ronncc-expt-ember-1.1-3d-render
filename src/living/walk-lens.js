@@ -27,12 +27,13 @@ export function installTone(THREE) {
 }
 
 // ------------------------------------------------------------------------------------------------ focus
-export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2], air: [0.0034, 18, 75] }; // m, m, 1/s, picture heights x m, picture heights; air: the wet air alone softens what is far, up to so much, from .. to m
+export const FOCUS = { near: 1.1, far: 14, ease: 3.5, blur: 0.013, most: 0.0085, soft: [0.5, 1.2], nose: [0.3, 0.75], air: [0.0034, 18, 75] }; // m, m, 1/s, picture heights x m, picture heights; air: the wet air alone softens what is far, up to so much, from .. to m
 export const SHARP = { value: 0 }; // 1: nothing goes soft ("Look around": one zooms in there to see how a thing is made, and the film's cameras come closer than an eye can focus)
 // Radius of the blur of a thing at d metres with the eye set to s metres, in picture heights: a real lens, up to a limit.
-// In front of the focus only what is right at the nose goes soft (all of it at soft[0] metres, nothing beyond soft[1]): the people one meets stay sharp.
+// In front of the focus only what is right at the nose goes soft (all of it at nose[0] metres, nothing beyond nose[1]): the people one meets stay sharp, faces too.
+// (soft[] is only about what may pull the focus: nearer things than that do not.)
 export const blurAt = (d, s) => {
-  const e = 1 / Math.min(FOCUS.far, Math.max(FOCUS.near, s)) - 1 / d, u = Math.min(1, Math.max(0, (d - FOCUS.soft[0]) / (FOCUS.soft[1] - FOCUS.soft[0])));
+  const e = 1 / Math.min(FOCUS.far, Math.max(FOCUS.near, s)) - 1 / d, u = Math.min(1, Math.max(0, (d - FOCUS.nose[0]) / (FOCUS.nose[1] - FOCUS.nose[0])));
   return Math.min(FOCUS.most, FOCUS.blur * Math.abs(e) * (e < 0 ? 1 - u * u * (3 - 2 * u) : 1));
 };
 
@@ -102,7 +103,7 @@ export const PASSES = {
     void main() {
       float z = min( min( texture2D( tDepth, vUv + uStep * vec2( -0.5, -0.5 ) ).r, texture2D( tDepth, vUv + uStep * vec2( 0.5, -0.5 ) ).r ), min( texture2D( tDepth, vUv + uStep * vec2( -0.5, 0.5 ) ).r, texture2D( tDepth, vUv + uStep * 0.5 ).r ) );
       float d = metres( z ), e = texture2D( tFocus, vec2( 0.5 ) ).r - 1.0 / d;
-      float c = ${FOCUS.blur.toFixed(4)} * ( e < 0.0 ? -e * ( 1.0 - smoothstep( ${FOCUS.soft[0].toFixed(2)}, ${FOCUS.soft[1].toFixed(2)}, d ) ) : e );
+      float c = ${FOCUS.blur.toFixed(4)} * ( e < 0.0 ? -e * ( 1.0 - smoothstep( ${FOCUS.nose[0].toFixed(2)}, ${FOCUS.nose[1].toFixed(2)}, d ) ) : e );
       c = max( c, ${FOCUS.air[0].toFixed(4)} * smoothstep( ${FOCUS.air[1].toFixed(1)}, ${FOCUS.air[2].toFixed(1)}, d ) );
       gl_FragColor = vec4( texture2D( tScene, vUv ).rgb, uFocusOn * min( c / ${FOCUS.most.toFixed(4)}, 1.0 ) );
     }`,

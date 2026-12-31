@@ -130,7 +130,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
 
   // ---------- what people keep outside: a ledge under the big window with its pots, washing on the pipe ----------
   const leaf = std(0x1d3a24, { emissive: 0x081408, emissiveIntensity: 1 }), clay = std(0x6a3420, { emissive: 0x1a0c06, emissiveIntensity: 1 }), ledge = std(0x34474a, { emissive: 0x182629, emissiveIntensity: 1 });
-  const linen = [0x56605e, 0x4e342a, 0x33464e, 0x5c5644].map((c) => std(c, { emissive: c, emissiveIntensity: 0.05 })); // in shadow: the film has nothing bright on this wall
+  const linen = (WALKING ? [0x56605e, 0x4e342a, 0x33464e, 0x5c5644] : [0x2c3230, 0x2a1d17, 0x1b252a, 0x302d23]).map((c) => std(c, { emissive: c, emissiveIntensity: 0.05 })); // in shadow: the film has nothing bright on this wall
   const ball = new THREE.SphereGeometry(1, 7, 5), pot = (x, y, z, q) => { slab(clay, x - 0.06 * q, x + 0.06 * q, y, y + 0.11 * q, z - 0.06, z + 0.06); for (const [dx, dy, r] of [[-0.05, 0.17, 0.07], [0.04, 0.2, 0.08], [0.01, 0.13, 0.06]]) { const m = new THREE.Mesh(ball, leaf); m.position.set(x + dx * q, y + dy * q, z); m.scale.set(r * q, r * q * 0.85, r * q); parts.add(m); } };
   slab(wallA, -21.8, -20.12, 4.56, 4.7, F, F + 0.17); slab(ledge, -21.8, -20.12, 4.68, 4.7, F + 0.17, F + 0.185);
   for (const [x, q] of [[-21.68, 1.1], [-21.47, 0.8], [-20.4, 1.25]]) pot(x, 4.7, F + 0.11, q);
@@ -187,7 +187,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const [x0, x1, y0, y1, c] of [[-17.2, -17.02, 4.93, 5.07, 0], [-16.99, -16.9, 4.93, 5.17, 1], [-16.86, -16.62, 4.93, 5.02, 2], [-16.82, -16.74, 5.02, 5.09, 0]]) slab(enamel[c], x0, x1, y0, y1, 53.54, 53.57);
   for (const [x0, x1, k] of [[-18.3, -17.95, 0.3], [-17.95, -17.55, 0.22], [-17.55, -17.2, 0.12]]) slab(glow(0x9a5220, k), x0, x1, 5.385, 5.53, 52.961, 52.968); // the amber room lights the underside of the hood over its own door
   rod(iron, [-17.28, 4.95, 53.54], [-16.62, 4.99, 53.54], 0.008);
-  const pin = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), bulb); pin.position.set(-16.62, 5.15, 53.56); parts.add(pin); slab(glow(0xff3020, 1.6), -16.13, -16.09, 3.83, 3.87, 53.4, 53.42);
+  slab(glow(0xff3020, 1.6), -16.13, -16.09, 3.83, 3.87, 53.4, 53.42);
   rod(black, [-18.55, 5.42, 53.55], [-17.27, 5.33, 53.56], 0.011); rod(black, [-17.27, 5.33, 53.56], [-16.02, 5.02, 53.56], 0.007); rod(rust, [-16.12, 2.95, 53.5], [-16.12, 7.2, 53.5], 0.022); rod(black, [-17.55, 5.36, 53.0], [-17.5, 4.5, 52.6], 0.007);
 
   // the flat below: dark but for a green lamp behind the let-down blind
@@ -290,13 +290,13 @@ export function buildFront(THREE, { group, halo, rnd }) {
   };
   // grocer: gilt characters on one long dark board, plain English beside them
   slab(soot, -21.62, -18.03, 2.2, 2.88, 52.3, 52.58);
-  sign('廣發辦館', -21.5, -18.98, 2.25, 2.83, 52.6, '#b88434', '#0b0f0d', { k: 0.55 }); sign('KWONG FAT', -18.93, -18.06, 2.34, 2.72, 52.6, '#ffc860', '#0b0f0d', { k: 1.3, latin: true, pad: 0.02 });
+  sign('廣發辦館', -21.5, -18.98, 2.25, 2.83, 52.6, '#b88434', WALKING ? '#0b0f0d' : '#2a2816', { k: 0.55 }); sign('KWONG FAT', -18.93, -18.06, 2.34, 2.72, 52.6, '#ffc860', WALKING ? '#0b0f0d' : '#1c1c10', { k: 1.3, latin: true, pad: 0.02 });
   sign('明興金行', -25.4, -23.3, 2.25, 2.8, 52.6, '#ff9a4a', '#2a0b06', { k: 0.9 }); sign('KING SHING', -23.2, -21.75, 2.32, 2.72, 52.6, '#ffc070', '#3a0f08', { k: 1.2, latin: true, pad: 0.05 });
   // white blade of the grocer, hung from the first loggia post
   sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.14, wall: F, pad: 0.07, side: [0x5f9a88, 0.55], yaw: 15, film: { quad: [[604, -70], [652, -92], [604, 282], [653, 274]], side: [0x4a8a74, 0.8], rim: [0x8fe8cc, 1.1], deep: [13, 5] } });
   sign('KWONG FAT', -19.7, -19.22, 3.23, 3.6, 53.6, '#a8f4d8', '#0c3f34', { k: 0.8, latin: true, pad: 0.06, side: [0x1f6a54, 0.5], yaw: 15, film: { quad: [[604, 283], [653, 275], [603, 331], [654, 327]], side: [0x4a8a74, 0.8], rim: [0x8fe8cc, 1.3], deep: [13, 3] } });
   // picture house: cream light box with bulbs along its lower edge, tubes down both sides of the door
-  sign('星輝戲院', -18.0, -16.0, 2.3, 2.78, 52.97, '#5e3822', '#ffe4b8', { k: 2.5, thin: 5, halo: 0xffa850, ho: 0.14, pad: 0.1 }); sign('CINEMA', -16.0, -14.85, 2.3, 2.78, 52.97, '#5a321a', '#ffe4b8', { k: 2.5, latin: true, tall: 0.46, pad: 0.15 });
+  sign('星輝戲院', -18.0, -16.0, 2.3, 2.78, 52.97, WALKING ? '#5e3822' : '#2e1000', '#ffe4b8', { k: 2.5, thin: WALKING ? 5 : 0, halo: 0xffa850, ho: 0.14, pad: 0.1 }); sign('CINEMA', -16.0, -14.85, 2.3, 2.78, 52.97, WALKING ? '#5a321a' : '#2e1000', '#ffe4b8', { k: 2.5, latin: true, tall: 0.46, pad: 0.15 });
   slab(iron, -18.0, -14.85, 2.2, 2.3, 52.15, 52.96); const lampGlass = new THREE.SphereGeometry(0.03, 8, 6); for (let x = -17.92; x < -14.9; x += 0.15) { const m = new THREE.Mesh(lampGlass, bulb); m.position.set(x, 2.215, 52.99); parts.add(m); }
   bloom(-16.4, 2.2, 53.05, 4.2, 0.8, 0xff9a40, 0.14);
   for (const [x, a] of [[-18.27, 0.9], [-15.35, 1.0]]) { slab(tubes, x - 0.028, x + 0.028, a, 1.42, 52.68, 52.72); slab(tubes, x - 0.028, x + 0.028, 1.5, 2.12, 52.68, 52.72); slab(iron, x - 0.07, x + 0.07, 0, 2.2, 52.4, 52.67); }
@@ -307,7 +307,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   sign('CINEMA', -15.05, -13.78, 2.72, 3.0, 53.6, '#ffffff', '#3a0603', { k: 1.2, latin: true, pad: 0.06, side: [0x8a1406, 0.8], yaw: 0, deep: 0.34, film: { quad: [[1031, 348], [1125, 343], [1031, 374], [1125, 368]], side: [0x7a1206, 0.7], rim: [0xff6030, 1.2], deep: [12, 3] } });
   // hardware shop
   sign('和記五金', -13.03, -12.39, 3.33, 5.72, 53.2, '#1c2624', '#f6faf4', { vertical: true, k: 3.0, shade: 0.04, halo: 0xd8fff0, ho: 0.1, wall: B, pad: 0.09, side: [0x6f8f88, 1.0], yaw: 6, deep: 0.6, film: { quad: [[1134, 122], [1165, 117], [1141, 317], [1171, 312]], side: [0x86aaa2, 1.1], rim: [0xd8f4e8, 0.9], deep: [13, 4] } }); sign('WO KEE', -13.03, -12.39, 2.96, 3.27, 53.2, '#b8f0cc', WALKING ? '#0e3324' : '#1a7048', { k: 0.8, latin: true, pad: 0.08, side: [0x22704c, 0.7], yaw: 6, deep: 0.6, film: { quad: [[1141, 318], [1171, 313], [1142, 346], [1173, 342]], side: [0x86aaa2, 1.1], rim: [0x8fd8b0, 1.0], deep: [13, 3] } });
-  slab(soot, -13.3, -11.7, 2.12, 2.6, 52.3, 52.58); sign('和記五金', -13.2, -11.98, 2.17, 2.52, 52.6, '#a87430', '#0d0f0c', { k: 0.7 }); sign('WO KEE', -11.92, -11.7 + 0.45, 2.24, 2.48, 52.62, '#f0c878', '#0d0f0c', { k: 0.9, latin: true });
+  slab(soot, -13.3, -11.7, 2.12, 2.6, 52.3, 52.58); sign('和記五金', -13.2, -11.98, 2.17, 2.52, 52.6, '#a87430', '#0d0f0c', { k: 0.7 }); sign('WO KEE', -11.95, -11.18, 2.19, 2.51, 52.62, '#f8d488', '#0d0f0c', { k: 1.4, latin: true, pad: 0.02, tall: 0.76 });
   sign('明珠冰室', -11.1, -9.4, 2.2, 2.62, 53.0, '#3a3c36', '#f8f4e2', { k: WALKING ? 1.15 : 2.6, halo: 0xfff0d0, ho: 0.15, pad: 0.05 });
 
   // ---------- ground floor ----------
@@ -320,12 +320,12 @@ export function buildFront(THREE, { group, halo, rnd }) {
   });
   foyer.color.setHex(0x40200c); foyer.emissiveIntensity = 1.25; // the film's entrance glows orange
   if (!WALKING) sign('查詢', -15.9, -15.48, 1.24, 1.47, 52.6, '#eafff0', '#12452e', { k: 1.7, pad: 0.04 }); // the small enquiries board by the doors
-  const canvas = std(0x101a20, { roughness: 0.9, emissive: 0x0b1215, emissiveIntensity: 1 });
+  const canvas = std(0x101a20, { roughness: 0.9, emissive: WALKING ? 0x0b1215 : 0x132428, emissiveIntensity: 1 });
   for (const [x0, x1, y] of [[-23.2, -21.75, 2.1], [-21.6, -18.8, 2.08], [-13.4, WALKING ? -11.3 : -11.7, 2.02], ...(WALKING ? [[-11.2, -9, 2.08]] : [])]) { const a = slab(canvas, x0, x1, y - 0.025, y + 0.025, 52.4, 53.5); a.rotation.x = 0.3; slab(canvas, x0, x1, y - 0.36, y - 0.17, 53.44, 53.46); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) rod(iron, [x, y - 0.19, 53.42], [x, y - 0.55, 52.4], 0.01); }
   for (const [x0, x1, m] of [[-23.1, -21.8, mouth], [-21.5, -20.1, cool], [-19.9, -18.55, cool], [-18.1, -15.5, foyer], [-14.8, -13.6, cool], [-13.3, -11.8, cool], [-11.1, -9.0, mouth]]) slab(m, x0, x1, 0.1, 1.95, B + 0.02, B + 0.05);
   if (!WALKING) { // the ice room as the film shows it from the upper deck: no awning, a lamp strip under its light box, a pale lit front with a red board
-    slab(glow(0xffe6bc, 3.6), -11.65, -9.4, 2.07, 2.13, 53.04, 53.1);
-    slab(glow(0xf0dcb4, 1.0, 0x2a2418), -11.6, -9.1, 1.2, 2.1, 52.52, 52.56);
+    slab(glow(0xffdca4, 3.6), -11.65, -9.4, 2.07, 2.13, 53.04, 53.1);
+    slab(glow(0xf6c87e, 1.25, 0x2a2014), -11.6, -9.1, 1.2, 2.1, 52.52, 52.56);
     for (const x of [-11.2, -10.75, -10.05, -9.45]) slab(soot, x - 0.025, x + 0.025, 1.2, 2.1, 52.56, 52.6);
     slab(rust, -11.6, -9.1, 1.56, 1.6, 52.56, 52.62);
     sign('奶茶', -10.68, -10.18, 1.68, 1.92, 52.66, '#ffe2c4', '#b4180a', { k: 1.7 });
@@ -351,6 +351,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   { const q = dome.attributes.position; for (let i = 0; i < q.count; i++) { const v = i % (ribs * 2 + 1) % 2, t = Math.floor(i / (ribs * 2 + 1)) / 5; if (v) { q.setY(i, q.getY(i) + 0.05 * t * t); q.setX(i, q.getX(i) * (1 - 0.06 * t)); q.setZ(i, q.getZ(i) * (1 - 0.06 * t)); } } dome.computeVertexNormals(); }
   const dome2 = new THREE.SphereGeometry(0.45, 10, 3, 0, Math.PI * 2, 0, 1.2);
   const put = (geo, mat, x, y, z, s = [1, 1, 1], ry = 0, tilt = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); m.rotation.set(tilt, ry, tilt * 0.7); parts.add(m); };
+  const carrier = [glow(0x9aa8a0, 0.22), glow(0xa08868, 0.2)], pouch = new THREE.LatheGeometry([[0, -1], [0.8, -0.95], [1, -0.55], [0.86, 0.35], [0.55, 0.8], [0, 0.85]].map(([x, y]) => new THREE.Vector2(x, y)), 7);
   const some = (list) => list[Math.floor(rnd() * list.length)], spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
   // knots of people: middle, how many, how many of them under an umbrella
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
@@ -362,12 +363,17 @@ export function buildFront(THREE, { group, halo, rnd }) {
     for (const e of [-1, 1]) if (walks) rod(coats[1], [x, 0.15 + 0.42 * h, z + e * 0.05], [x + e * (0.11 + step), 0.15, z + e * 0.05], 0.05); else put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
     const sway = (rnd() - 0.5) * 0.14;
     put(figure, c, x, 0.15, z, walks ? [wide * 0.64, h, wide * 0.95] : [wide, h, wide * 0.72], walks ? 0 : (turn - 1.5) * 0.25, walks ? -way * 0.12 : sway); // near square to the window, so the lit edges fall at its sides
-    for (const e of [-1, 1]) { const [a, b, d] = [rnd(), rnd(), rnd()], side = walks ? 0.03 : 0.17 * wide; rod(c, [x + e * side, 0.15 + 1.05 * h, z + (walks ? e * 0.15 : 0)], [walks ? x + e * way * (0.11 + a * 0.08) : x + e * (0.2 + a * 0.06), 0.15 + (0.62 + b * 0.14) * h, z + (walks ? e * 0.17 : 0.04 + d * 0.16)], 0.035); } // arms, swinging for those who walk
+    let hand;
+    for (const e of [-1, 1]) { const [a, b, d] = [rnd(), rnd(), rnd()], side = walks ? 0.03 : 0.17 * wide; hand = [walks ? x + e * way * (0.11 + a * 0.08) : x + e * (0.2 + a * 0.06), 0.15 + (0.62 + b * 0.14) * h, z + (walks ? e * 0.17 : 0.04 + d * 0.16)]; rod(c, [x + e * side, 0.15 + 1.05 * h, z + (walks ? e * 0.15 : 0)], hand, 0.035); } // arms, swinging for those who walk
     if (rnd() < 0.5) slab(some(coats), x + 0.16, x + 0.36, 0.15 + 0.34, 0.15 + 0.62, z - 0.05, z + 0.06); // a bag
     if (i < wet && (WALKING || i === 0)) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [small, 0.5 * small, small], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
     if (!WALKING && i !== 0 && (i === 1 || (cx < -17 && i === 3))) { // the film's crowd is mostly under umbrellas: a second, plainer one in each knot (no rnd() here, so everyone stands where they stood)
       const y = 0.15 + 1.42 * h + 0.08 + 0.06 * Math.sin(x * 7), k = 0.98 + 0.14 * Math.sin(x * 3); // clear of the head, so the cloth reads against the street
       put(dome2, silk[Math.abs(Math.round(x * 2)) % 4], x - 0.05, y - 0.1, z + 0.08, [k, 0.5 * k, k], x, 0.18 * Math.sin(x * 5)); rod(iron, [x - 0.02, 0.15 + 0.9 * h, z + 0.12], [x - 0.05, y + 0.14, z + 0.08], 0.008);
+    }
+    if (!WALKING && (i + Math.round(-cx * 3)) % 2 === 0) { // carrier bags hanging from the hand: a soft pouch, only a little paler than the coats
+      const [hx, hy, hz] = hand, by = hy - 0.17;
+      put(pouch, carrier[i % 2], hx, by, hz + 0.02, [0.085, 0.11, 0.06]); for (const e of [-1, 1]) rod(iron, [hx + e * 0.045, by + 0.09, hz + 0.02], [hx, hy, hz], 0.007);
     }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
   }

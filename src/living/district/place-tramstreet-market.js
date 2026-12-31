@@ -87,7 +87,8 @@ const STALLS = {
     for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor((w - 0.3) / 0.21); k++) {
       const x = -w / 2 + 0.24 + k * 0.21 + K.jit(0.03), z = 0.14 + r * 0.28, y = 0.805 + r * 0.07, c = K.pick(col), kind = Math.floor(K.rnd() * 5);
       if (r) K.box(DARK, x, y - 0.03, z, 0.21, 0.07, 0.26, { fine: 0, vary: 0 });
-      if (kind === 0) { K.box(c, x, y + 0.08, z, 0.09, 0.1, 0.07); K.box(STEEL, x, y + 0.17, z, 0.07, 0.07, 0.06); for (const e of [-1, 1]) { K.box(STEEL, x + e * 0.065, y + 0.08, z, 0.025, 0.1, 0.03); K.box(0x3a3f44, x + e * 0.025, y + 0.015, z, 0.035, 0.04, 0.06); } } // tin robot
+      if (WALKING) { K.apart(() => toy(K, kind, x, y, z, c)); for (let n = [6, 6, 1, 3, 2][kind]; n > 0; n--) K.rnd(); } // close by the plain shapes read as blocks; as many chances are drawn, so nothing else moves
+      else if (kind === 0) { K.box(c, x, y + 0.08, z, 0.09, 0.1, 0.07); K.box(STEEL, x, y + 0.17, z, 0.07, 0.07, 0.06); for (const e of [-1, 1]) { K.box(STEEL, x + e * 0.065, y + 0.08, z, 0.025, 0.1, 0.03); K.box(0x3a3f44, x + e * 0.025, y + 0.015, z, 0.035, 0.04, 0.06); } } // tin robot
       else if (kind === 1) { K.box(c, x, y + 0.055, z, 0.1, 0.05, 0.17, { m: 'gloss' }); K.box(CREAM, x, y + 0.1, z + 0.01, 0.085, 0.05, 0.08); for (const e of [-1, 1]) for (const f of [-1, 1]) K.cyl(0x16191b, x + e * 0.05, y + 0.025, z + f * 0.05, 0.024, 0.024, 0.02, { rz: Math.PI / 2, seg: 5 }); } // tin car
       else if (kind === 2) K.ball(c, x, y + 0.075, z, 0.075, 0.075, 0.075, { m: 'gloss' });
       else if (kind === 3) { K.cyl(c, x, y + 0.07, z, 0.03, 0.07, 0.14); K.ball(0xe0b894, x, y + 0.17, z, 0.04); K.ball(0x1c1612, x, y + 0.185, z + 0.008, 0.043, 0.036, 0.043); } // doll
@@ -100,7 +101,7 @@ const STALLS = {
   tea(K, w) {
     frame(K, w, { canopy: [0x3f6b52, 0x3f6b52], sign: ['涼茶', '#1f3a2a', '#e6d9ae'], lit: true, back: 0x2a3a30, apron: 0x3c2c20 });
     const urn = [[0.0, 0], [0.24, 0.0], [0.3, 0.1], [0.31, 0.32], [0.24, 0.46], [0.13, 0.52], [0.12, 0.56], [0.17, 0.58], [0.08, 0.68], [0.03, 0.72], [0.045, 0.77], [0, 0.8]];
-    for (const [x, s] of [[-w / 2 + 0.55, 1.15], [w / 2 - 0.55, 1.0]]) { K.lathe(0xb87d3a, x, 0.81, 0.55, urn, { s, m: 'gloss', seg: 16, glow: 0.04 }); K.rod(0xc99a4c, [x, 0.92, 0.24], [x, 0.92, 0.14], 0.02); K.steam(x, 0.81 + 0.8 * s, 0.55, 5, 0.3, 0.9, 0.09); }
+    for (const [x, s] of [[-w / 2 + 0.55, 1.15], [w / 2 - 0.55, 1.0]]) { K.lathe(WALKING ? 0x9a5a20 : 0xb87d3a, x, 0.81, 0.55, urn, { s, m: 'gloss', seg: WALKING ? 32 : 16, glow: 0.04 }); if (WALKING) K.apart(() => urnDress(K, x, s)); K.rod(0xc99a4c, [x, 0.92, 0.24], [x, 0.92, 0.14], 0.02); K.steam(x, 0.81 + 0.8 * s, 0.55, 5, 0.3, 0.9, 0.09); }
     for (let r = 0; r < 2; r++) for (let k = 0; k < 7; k++) { const x = -0.6 + k * 0.2, z = 0.16 + r * 0.24; if (Math.abs(x) > w / 2 - 0.85) continue; K.cyl(0xe4dcc4, x, 0.845, z, 0.07, 0.045, 0.075, { m: 'gloss' }); K.cyl(0x3a2414, x, 0.884, z, 0.062, 0.062, 0.004); if (r) K.box(0x9fb3a6, x, 0.893, z, 0.13, 0.008, 0.13, { fine: 0 }); }
     for (let r = 0; r < 2; r++) for (let k = 0; k < Math.floor((w - 0.5) / 0.24); k++) { // jars of roots and flowers on the back shelf
       const x = -w / 2 + 0.36 + k * 0.24, y = 1.1 + r * 0.42; K.cyl(K.pick([0x8a5a2c, 0xc79a48, 0x5e6e3c, 0x6e3a22, 0xb8a878]), x, y + 0.12, 1.85, 0.085, 0.085, 0.22, { m: 'gloss' }); K.cyl(0x3a2a1c, x, y + 0.25, 1.85, 0.06, 0.06, 0.04);
@@ -193,7 +194,7 @@ const STALLS = {
         for (let j = 0; j < n; j++) K.cyl(col, x, 0.84 + j * 0.035, z, 0.1, 0.055, 0.05, { m: 'gloss', seg: 7, open: j < n - 1 });
     }
     K.rod(WOOD, [-w / 2, 2.05, 0], [w / 2, 2.05, 0], 0.015);
-    for (let k = 0; k < Math.floor(w / 0.42); k++) { const x = -w / 2 + 0.3 + k * 0.42; if (k % 3) { const col = K.pick([0x8fa4a8, 0xb9b28c, 0x6f8f8a]); if (WALKING) K.rnd(); if (WALKING) K.apart(() => { K.lathe(col, x, 1.82, 0.03, [[0.001, 0.004], [0.095, 0], [0.108, 0.012], [0.155, 0.062], [0.176, 0.07], [0.176, 0.082], [0.152, 0.076], [0.1, 0.024], [0.001, 0.022]], { rx: -Math.PI / 2, m: 'gloss', seg: 28 }); K.lathe(0x24445e, x, 1.82, 0.03, [[0.172, 0.079], [0.181, 0.078], [0.172, 0.086]], { rx: -Math.PI / 2, m: 'gloss', seg: 28 }); for (let q = 0; q < 6; q++) K.ball(0x9a3424, x + Math.cos(q * 1.047) * 0.028, 1.82 + Math.sin(q * 1.047) * 0.028, 0.006, 0.017, 0.017, 0.004); K.ball(0xc89a3a, x, 1.82, 0.004, 0.012, 0.012, 0.005); K.rod(0x8a8470, [x, 1.99, 0.02], [x, 2.05, 0], 0.004); }); // enamel basins hung mouth outwards, a flower painted in each
+    for (let k = 0; k < Math.floor(w / 0.42); k++) { const x = -w / 2 + 0.3 + k * 0.42; if (k % 3) { const col = K.pick([0x8fa4a8, 0xb9b28c, 0x6f8f8a]); if (WALKING) K.rnd(); if (WALKING) K.apart(() => { K.lathe(col, x, 1.82, 0.03, [[0.001, 0.004], [0.095, 0], [0.108, 0.012], [0.155, 0.062], [0.176, 0.07], [0.176, 0.082], [0.152, 0.076], [0.1, 0.024], [0.001, 0.022]], { rx: -Math.PI / 2, m: 'gloss', seg: 28 }); K.lathe(0x24445e, x, 1.82, 0.03, [[0.172, 0.079], [0.181, 0.078], [0.172, 0.086]], { rx: -Math.PI / 2, m: 'gloss', seg: 28 }); for (let q = 0; q < 6; q++) K.ball(0x9a3424, x + Math.cos(q * 1.047) * 0.028, 1.82 + Math.sin(q * 1.047) * 0.028, 0.006, 0.017, 0.017, 0.004); K.ball(0xc89a3a, x, 1.82, 0.004, 0.012, 0.012, 0.005); K.rod(0x8a8470, [x, 1.99, 0.02], [x, 2.05, 0], 0.004); K.ring(0x56646a, x, 1.82, 0.035, 0.092, 0.007, { seg: 28 }); K.ring(0x24445e, x, 1.82, -0.022, 0.146, 0.006, { seg: 32 }); K.ring(0x24445e, x, 1.82, -0.049, 0.174, 0.006, { seg: 32 }); K.ball(0x8a2a20, x, 1.82, 0.03, 0.022, 0.016, 0.004); }); // enamel basins hung mouth outwards, a flower painted in each; from the seller's side a foot ring, painted bands and the maker's mark
       else K.cyl(col, x, 1.82, -0.02, 0.17, 0.12, 0.09, { rx: Math.PI / 2, m: 'gloss', seg: 12 }); } else if (WALKING) { K.rnd(); K.rnd(); K.apart(() => { // an aluminium kettle: flat bottom, shoulder, lid and knob, a spout, the bail over the rail
         K.lathe(0x9aa2a6, x, 1.69, 0, [[0.001, 0], [0.098, 0], [0.114, 0.018], [0.116, 0.085], [0.098, 0.135], [0.062, 0.158], [0.058, 0.168], [0.03, 0.182], [0.001, 0.186]], { m: 'gloss', seg: 28 });
         K.ring(0x747c80, x, 1.777, 0, 0.117, 0.004, { rx: Math.PI / 2, seg: 28 }); K.ball(0x1c1a18, x, 1.89, 0, 0.022, 0.018, 0.022);
@@ -234,6 +235,32 @@ function shirt(K, x, y, z, col, ry = 0) {
     if (WALKING) { K.rnd(); K.rnd(); } // as many of the street's own chances as before, so nothing further along changes
   });
 }
+function toy(K, kind, x, y, z, c) { // one toy on the stall, facing the buyer (-z)
+  const face = (hy, fz, gap = 0.014) => { for (const e of [-1, 1]) K.ball(0x14100c, x + e * gap, hy, fz, 0.0065); };
+  if (kind === 0) { // tin robot
+    K.box(c, x, y + 0.092, z, 0.082, 0.082, 0.055, { m: 'gloss' }); K.box(CREAM, x, y + 0.1, z - 0.029, 0.05, 0.036, 0.004); K.ball(0xb02a20, x - 0.012, y + 0.1, z - 0.033, 0.007); K.ball(0x14100c, x + 0.012, y + 0.1, z - 0.033, 0.007);
+    K.cyl(STEEL, x, y + 0.141, z, 0.012, 0.012, 0.016); K.box(STEEL, x, y + 0.176, z, 0.062, 0.054, 0.052, { m: 'gloss' }); for (const e of [-1, 1]) { K.ball(0xffd070, x + e * 0.015, y + 0.183, z - 0.027, 0.0085, 0.0085, 0.005); K.cyl(0xb02a20, x + e * 0.034, y + 0.176, z, 0.01, 0.01, 0.008, { rz: Math.PI / 2 }); }
+    K.box(0x2a2e32, x, y + 0.161, z - 0.027, 0.03, 0.006, 0.003); K.rod(STEEL, [x, y + 0.2, z], [x, y + 0.232, z], 0.003); K.ball(0xb02a20, x, y + 0.234, z, 0.009);
+    for (const e of [-1, 1]) { K.rod(STEEL, [x + e * 0.045, y + 0.122, z], [x + e * 0.068, y + 0.064, z - 0.014], 0.01); K.ball(0x3a3f44, x + e * 0.068, y + 0.06, z - 0.016, 0.014);
+      K.cyl(STEEL, x + e * 0.022, y + 0.033, z, 0.013, 0.013, 0.038); K.box(0x3a3f44, x + e * 0.022, y + 0.008, z - 0.008, 0.032, 0.016, 0.05); }
+  } else if (kind === 1) { // tin saloon car
+    K.box(c, x, y + 0.052, z, 0.088, 0.038, 0.128, { m: 'gloss' }); for (const e of [-1, 1]) K.cyl(c, x, y + 0.052, z + e * 0.064, 0.019, 0.019, 0.088, { rz: Math.PI / 2, m: 'gloss' });
+    K.box(CREAM, x, y + 0.092, z + 0.012, 0.074, 0.042, 0.07, { m: 'gloss' }); K.box(c, x, y + 0.116, z + 0.012, 0.078, 0.008, 0.076, { m: 'gloss' }); K.box(0x1a2630, x, y + 0.093, z - 0.0245, 0.062, 0.028, 0.004, { m: 'gloss' });
+    for (const e of [-1, 1]) { for (const f of [-0.017, 0.018]) K.box(0x1a2630, x + e * 0.0378, y + 0.093, z + 0.012 + f, 0.003, 0.028, 0.028, { m: 'gloss' }); K.ball(0xf4e8c0, x + e * 0.028, y + 0.055, z - 0.081, 0.009);
+      for (const f of [-1, 1]) { K.cyl(0x16191b, x + e * 0.047, y + 0.027, z + f * 0.05, 0.027, 0.027, 0.018, { rz: Math.PI / 2, seg: 12 }); K.cyl(STEEL, x + e * 0.057, y + 0.027, z + f * 0.05, 0.011, 0.011, 0.004, { rz: Math.PI / 2 }); } }
+  } else if (kind === 2) { // painted rubber ball
+    K.ball(c, x, y + 0.074, z, 0.073, 0.073, 0.073, { m: 'gloss', seg: 16 }); K.ring(CREAM, x, y + 0.074, z, 0.072, 0.006, { rx: Math.PI / 2 + 0.3, seg: 22 }); for (const e of [-1, 1]) K.cyl(0xb02a20, x, y + 0.074 + e * 0.052, z, 0.053, 0.053, 0.009, { seg: 16, open: true });
+  } else if (kind === 3) { // cloth doll
+    K.lathe(c, x, y, z, [[0.052, 0], [0.046, 0.022], [0.024, 0.08], [0.02, 0.115], [0.026, 0.13], [0.004, 0.14]], { seg: 14 });
+    for (const e of [-1, 1]) { K.rod(c, [x + e * 0.02, y + 0.118, z], [x + e * 0.052, y + 0.074, z - 0.008], 0.008); K.ball(0xe0b894, x + e * 0.055, y + 0.07, z - 0.009, 0.01); }
+    K.ball(0xe0b894, x, y + 0.168, z, 0.036, 0.036, 0.036, { seg: 12 }); K.ball(0x1c1612, x, y + 0.181, z + 0.009, 0.041, 0.035, 0.04, { seg: 12 }); for (const e of [-1, 1]) K.ball(0x1c1612, x + e * 0.033, y + 0.165, z + 0.008, 0.015);
+    face(y + 0.168, z - 0.034); K.box(0xb02a20, x, y + 0.152, z - 0.033, 0.012, 0.005, 0.004); K.ball(0xb02a20, x + 0.022, y + 0.208, z, 0.014, 0.01, 0.01);
+  } else { // toy drum with cords and sticks
+    K.cyl(c, x, y + 0.055, z, 0.064, 0.064, 0.09, { m: 'gloss', seg: 18 }); K.cyl(0xece2c4, x, y + 0.102, z, 0.063, 0.063, 0.004, { seg: 18 }); for (const e of [0.014, 0.098]) K.ring(0xb02a20, x, y + e, z, 0.066, 0.007, { rx: Math.PI / 2, seg: 22 });
+    for (let a = 0; a < 10; a++) { const p = (q, h) => [x + Math.cos(q) * 0.067, y + h, z + Math.sin(q) * 0.067]; K.rod(CREAM, p(a * 0.628, a % 2 ? 0.018 : 0.094), p((a + 1) * 0.628, a % 2 ? 0.094 : 0.018), 0.0028); }
+    for (const e of [-1, 1]) { K.rod(0xc9a46a, [x - 0.06 * e, y + 0.11, z - 0.03], [x + 0.045 * e, y + 0.114, z + 0.035], 0.005); K.ball(0xc9a46a, x + 0.045 * e, y + 0.114, z + 0.035, 0.01); }
+  }
+}
 function pinwheel(K, x, y, z, col, r) {
   K.rod(0xb9a57c, [x, 0.8, z], [x, y, z], 0.008, { seg: 3 });
   for (let a = 0; a < 6; a++) { const t = a / 6 * Math.PI * 2 + x; K.cloth(a % 2 ? CREAM : col, (u, v) => [x + Math.cos(t + u * 0.9) * r * v, y + Math.sin(t + u * 0.9) * r * v, z - 0.02 - 0.04 * u * v], 1, 1); }
@@ -254,6 +281,18 @@ function radio(K, x, y, z, col, k) {
   for (let j = 0; j < 5; j++) K.box(0x5a4a30, x - w * 0.16, y + h * (0.26 + j * 0.12), z - 0.108, w * 0.48, 0.008, 0.004, { fine: 0 });
   K.box(0xffc870, x + w * 0.29, y + h * 0.66, z - 0.104, w * 0.26, h * 0.26, 0.006, { m: 'glow', glow: 1.0, fine: 0 }); K.rod(0xb03020, [x + w * 0.3, y + h * 0.55, z - 0.109], [x + w * 0.3, y + h * 0.77, z - 0.109], 0.004, { seg: 3 });
   for (const e of [0.22, 0.36]) K.cyl(0x2a2018, x + w * e, y + h * 0.24, z - 0.11, 0.022, 0.022, 0.03, { rx: Math.PI / 2, seg: 8 });
+  if (WALKING) K.apart(() => { // the back, seen by someone on the seller's side: a fibre board with vent slots, screws and the mains lead
+    K.box(0x8a7048, x, y + h * 0.5, z + 0.102, w * 0.86, h * 0.8, 0.006, { fine: 0 });
+    for (let j = 0; j < 4; j++) for (const e of [-1, 1]) K.box(0x1e160e, x + e * w * 0.19, y + h * (0.46 + j * 0.1), z + 0.106, w * 0.28, 0.009, 0.004, { fine: 0 });
+    for (const e of [-1, 1]) for (const f of [0.18, 0.82]) K.ball(0x6a6c68, x + e * w * 0.39, y + h * f, z + 0.107, 0.007, 0.007, 0.004);
+    K.box(0x2a2018, x + w * 0.2, y + h * 0.24, z + 0.107, w * 0.16, h * 0.12, 0.006, { fine: 0 });
+    K.rod(0x141210, [x + w * 0.2, y + h * 0.24, z + 0.11], [x + w * 0.24, y + 0.008, z + 0.15], 0.006); K.rod(0x141210, [x + w * 0.24, y + 0.008, z + 0.15], [x - w * 0.1, y + 0.008, z + 0.17], 0.006);
+  });
+}
+function urnDress(K, x, s) { // a herbal tea urn close by: brass bands round it, its name on red paper and a brass tap
+  for (const [h, r] of [[0.085, 0.297], [0.43, 0.262], [0.56, 0.125]]) K.ring(0xc8a050, x, 0.81 + h * s, 0.55, r * s, 0.009, { rx: Math.PI / 2, m: 'gloss', seg: 32 });
+  K.picture(K.cell('urnName', 64, 112, text('涼茶', '#f2dc9c', '#8e2618', { vertical: true })), x, 0.81 + 0.245 * s, 0.55 - 0.313 * s - 0.004, 0.12 * s, 0.2 * s, { ry: Math.PI, glow: 0.12 });
+  K.cyl(0xc8a050, x, 0.92, 0.2, 0.026, 0.026, 0.03, { rx: Math.PI / 2, m: 'gloss' }); K.box(0x2a1a10, x, 0.955, 0.19, 0.06, 0.016, 0.016); K.rod(0xc8a050, [x, 0.92, 0.15], [x, 0.89, 0.145], 0.01);
 }
 // What one sees through the glass on foot, whichever side one stands: lit water, darker below, gravel and stones, weed, bubbles, dim fish
 function waterPicture(c, W, H, n) {

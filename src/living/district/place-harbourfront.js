@@ -758,11 +758,17 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
   shrub(41.8, -26.4, 0.7); shrub(49.5, -26.4, 0.7); shrub(57.2, -26.4, 0.7);
   person(47.0, -33.2, Math.PI, 'fish', { y: SW, look: { coat: 0x5a6258, pants: 0x25282c, hat: 0xb09a62 } }); person(49.4, -33.2, Math.PI + 0.1, 'fish', { y: SW, look: { coat: 0x3a4a58, pants: 0x20242a } });
   basket(47.8, SW, -32.6, 0.24, 0.3, 0x9fb0b4); B.add('tub', M.metal, 0x6a7476, 48.6, SW + 0.16, -32.3, 0.36, 0.32, 0.36); basket(50.4, SW, -32.7, 0.22, 0.28); crate(46.1, SW, -32.6, 0.5, 0.35, 0.4, 0.3);
+  const paperShade = (x, z) => { // seen from under it on foot: an oil-paper umbrella, its sheet sagging between sixteen bamboo ribs (a solid cone's floor read as a wooden disc)
+    const N = 16, R = 1.25, at = (u, w, drop = 0) => { const a = u * 2 * Math.PI, sag = Math.abs(Math.sin(Math.PI * N * u)), r = R * w * (1 - 0.025 * sag * w); return [x + Math.cos(a) * r, 2.5 - 0.31 * w ** 1.15 - 0.035 * sag * w * w - drop, z + Math.sin(a) * r]; };
+    for (const flip of [false, true]) B.skin(M.matte, 0x8c4a30, 96, 7, (u, w) => at(u, 0.015 + 0.985 * Math.min(1, Math.max(0, w))), { flip, shade: (u, w) => (w > 0.8 && w < 0.92 ? 0.55 : 1) * (Math.floor(u * N) % 2 ? 0.9 : 1) });
+    for (let i = 0; i < N; i++) { const u = i / N; for (let j = 0; j < 4; j++) B.bar(M.matte, 0xb89058, at(u, j / 4 + 0.015, 0.014), at(u, (j + 1) / 4, 0.014), 0.008); B.bar(M.matte, 0x8a6a40, [x, 2.06, z], at(u, 0.55, 0.018), 0.006); }
+    B.add('cylF', M.matte, 0x5a3a20, x, 2.06, z, 0.09, 0.08, 0.09); B.add('ball', M.matte, 0x3a2414, x, 2.52, z, 0.07, 0.09, 0.07);
+  };
   B.at(51.6, SW, -27.6, Math.PI, () => { // hot chestnut barrow, umbrella below the shot's line
     box(M.plank, 0x35606b, 0, 0.62, 0, 1.5, 0.5, 0.8); box(M.matte, C.wood, 0, 0.89, 0, 1.6, 0.05, 0.9); for (const s of [-1, 1]) wheel(s * 0.5, 0.36, -0.46, 0.36); for (const s of [-1, 1]) B.bar(M.matte, C.wood, [-0.75, 0.6, s * 0.3], [-1.5, 0.74, s * 0.3], 0.03); for (const s of [-1, 1]) post(M.matte, C.wood, 0.6 * s, 0, 0.4, 0.34, 0.03);
     B.add('tub', M.metal, 0x23282a, 0.3, 0.99, 0, 0.66, 0.18, 0.66); B.add('disc', M.matte, 0x3a2416, 0.3, 1.03, 0, 0.6, 0.6, 1, 0, -Math.PI / 2); for (let i = 0; i < 10; i++) B.add('ballS', M.matte, 0x6a3a1c, 0.3 + (rnd() - 0.5) * 0.4, 1.05, (rnd() - 0.5) * 0.4, 0.07, 0.05, 0.07); B.add('cylF', M.glow, 0xff6a22, 0.3, 0.89, 0.405, 0.3, 0.06, 0.02, 0, 0, 0, 1.2);
     for (let i = 0; i < 4; i++) B.add('cone', M.matte, 0xc8bc96, -0.35 + (i % 2) * 0.16, 1.0, -0.15 + ((i / 2) | 0) * 0.22, 0.12, 0.2, 0.12, 0, Math.PI); pane('menu3', -0.62, 1.2, 0.42, 0.17, 0.6, 0, 0.7);
-    post(M.matte, C.woodPale, -0.1, 0.5, 2.44, -0.1, 0.025); B.add('cone', M.matte, 0x8a7a4a, -0.1, 2.3, -0.1, 2.5, 0.38, 2.5); B.add('cone', M.matte, 0x4a4a34, -0.1, 2.28, -0.1, 2.3, 0.3, 2.3); bulb(0.1, 1.75, 0.25, 0.4, 1.4, false);
+    post(M.matte, C.woodPale, -0.1, 0.5, 2.44, -0.1, 0.025); if (WALKING) paperShade(-0.1, -0.1); else { B.add('cone', M.matte, 0x8a7a4a, -0.1, 2.3, -0.1, 2.5, 0.38, 2.5); B.add('cone', M.matte, 0x4a4a34, -0.1, 2.28, -0.1, 2.3, 0.3, 2.3); } bulb(0.1, 1.75, 0.25, 0.4, 1.4, false);
     block(0, 0, 0.8, 0.5, 1); puffs.push([...B.world(0.3, 1.1, 0), 0.5, 0.8]); person(0.15, -0.75, 0, 'serve', { look: { coat: 0x5a5648, pants: 0x23262a, hat: 0xb09a62 } });
   });
   pool(51.6, -28.4, 3.6, 2.6, 0.36); person(51.9, -29.2, 0.1, 'stand', { y: SW, look: { coat: 0x46606a, pants: 0x25282c } }); person(51.2, -29.0, 0.4, 'stand', { y: SW, h: 0.7, look: { coat: 0xa8884a, pants: 0x2a3440 } });
