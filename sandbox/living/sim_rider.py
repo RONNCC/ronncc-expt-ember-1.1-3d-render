@@ -566,10 +566,10 @@ def hair_material():
     ramp = node("ShaderNodeValToRGB", {0: tone})
     ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.110, 0.140, 0.172, 1), (0.60, 0.68, 0.72, 1)
     b = node("ShaderNodeBsdfHairPrincipled", model="CHIANG", parametrization="COLOR")
-    b.inputs["Roughness"].default_value = 0.7
-    b.inputs["Radial Roughness"].default_value = 0.88
+    b.inputs["Roughness"].default_value = 0.625
+    b.inputs["Radial Roughness"].default_value = 0.815
     b.inputs["Coat"].default_value = 0.0
-    b.inputs["Random Roughness"].default_value = 0.1
+    b.inputs["Random Roughness"].default_value = 0.15
     nt = mat.node_tree
     nt.links.new(ramp.outputs[0], b.inputs["Color"])
     # The film shot has two bounces, and fine hair needs dozens: light that goes on through the hair is made up for here. Half of a
@@ -811,7 +811,7 @@ def hair(col, parent):
         tone = tone * 0.86
         forelock = np.exp(-(((ex - 298) / 36) ** 2 + ((ey - 172) / 42) ** 2))       # below its tip the film's forelock is grey, not white
         tone = tone * (1 - 0.2 * forelock)
-        tone = np.clip(tone * (1 + 0.3 * np.exp(-(((ex - 232) / 55) ** 2 + ((ey - 255) / 70) ** 2))), 0, 1)   # the film's side is lit through
+        tone = np.clip(tone * (1 + 0.1 * np.exp(-(((ex - 232) / 55) ** 2 + ((ey - 255) / 70) ** 2))), 0, 1)   # the film's side is lit through
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
