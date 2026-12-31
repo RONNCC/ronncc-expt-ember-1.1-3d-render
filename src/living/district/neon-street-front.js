@@ -321,7 +321,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
 
   // ---------- the crowd: coats, heads and umbrella tops running into one another, dark against the lights behind them ----------
   // coats the signs light a little, each its own colour, so the street reads as people and not as cut-outs; the wet air in front lifts them further
-  const cloth4 = (e) => std(0x070a0c, { roughness: 1, metalness: 0, emissive: e, emissiveIntensity: 1 }), coats = [0x0b1114, 0x1b3034, 0x232c1c, 0x34221a, 0x1c2840, 0x0e181c].map(cloth4), skin = [0x4a2c20, 0x342018, 0x0e0c0c].map(cloth4), bags = [coats[0], coats[1], coats[3], cloth4(0x6a7472)];
+  const cloth4 = (e) => std(0x070a0c, { roughness: 1, metalness: 0, emissive: e, emissiveIntensity: 1 }), coats = [0x0b1114, 0x14242a, 0x192018, 0x231914, 0x141d2a, 0x0e181c].map(cloth4), skin = [0x1e140f, 0x140f0d, 0x0e0c0c].map(cloth4), bags = [coats[0], coats[1], coats[3], cloth4(0x525c5a)];
   const silk = [0x0a1118, 0x0c151c, 0x0b1016, 0x0a141a].map((c, i) => std(c, { roughness: 0.6, metalness: 0, side: THREE.DoubleSide, emissive: [0x0e1c20, 0x1c3830, 0x101a26, 0x26343c][i], emissiveIntensity: 1 }));
   const figure = new THREE.LatheGeometry([[0.1, 0.3], [0.17, 0.42], [0.18, 0.62], [0.155, 0.78], [0.2, 0.98], [0.19, 1.08], [0.08, 1.15], [0.055, 1.18]].map(([x, y]) => new THREE.Vector2(x, y)), 10), noddle = new THREE.LatheGeometry([[0.055, 1.18], [0.095, 1.25], [0.098, 1.33], [0.05, 1.41], [0, 1.42]].map(([x, y]) => new THREE.Vector2(x, y)), 10); // the head, apart so that a face can catch the light
   const leg = new THREE.CylinderGeometry(0.075, 0.05, 1, 7), ribs = 8, dome = new THREE.SphereGeometry(0.45, ribs * 2, 5, 0, Math.PI * 2, 0, 1.2); // cloth drawn tight between the ribs: its edge hangs in scallops
