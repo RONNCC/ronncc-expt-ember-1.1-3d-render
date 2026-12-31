@@ -1,4 +1,5 @@
 import { COAT } from './place-coats.js';
+import { WALKING } from './walking.js';
 // Walking only: what fills and wears the promenade. Everything goes into the place's own batches (no draw call of its own);
 // solids get colliders, and the way from the alley to the pier (test/place-harbourfront.test.mjs) keeps its 2 m.
 
@@ -93,12 +94,19 @@ export function dressQuay({ sacks, lampPost, B, M, rnd, C, SW, box, post, pane, 
     lampPost(-22.7, -82.6, 2.9); shine(-26, 3, -86, 1.5, 8, 0xffc78c, 0); } // and one for the open head of the landing stage
 
   // ---------- rickshaw rank in the forecourt ----------
+  const cushion = (cx, cy, sx, sy, sz, rz) => { const sp = (v, e) => Math.sign(v) * Math.abs(v) ** e, C1 = Math.cos(rz), S1 = Math.sin(rz); // a stuffed seat cover in canvas
+    B.skin(M.matte, 0xb4a986, 24, 10, (u, w) => { const th = u * 2 * Math.PI, ph = (Math.min(1, Math.max(0, w)) - 0.5) * Math.PI, k = sp(Math.cos(ph), 0.35), x = sx / 2 * k * sp(Math.cos(th), 0.3), y = sy / 2 * sp(Math.sin(ph), 0.55); return [cx + x * C1 - y * S1, cy + x * S1 + y * C1, sz / 2 * k * sp(Math.sin(th), 0.3)]; }, { coat: COAT.cloth, su: 1.6, sv: 0.5, flip: true }); };
   const rickshaw = (x, z, ry, hood) => B.at(x, SW, z, ry, () => { // shafts toward +x, resting on the ground
     for (const s of [-1, 1]) { wheel(0, 0.5, s * 0.46, 0.5, 0, 12); bar(M.matte, 0x6a1f16, [-0.35, 0.62, s * 0.34], [0.55, 0.5, s * 0.34], 0.025); bar(M.matte, 0x6a1f16, [0.55, 0.5, s * 0.34], [1.75, 0.07, s * 0.27], 0.022); } bar(M.matte, 0x6a1f16, [1.68, 0.09, -0.29], [1.68, 0.09, 0.29], 0.02);
-    box(M.metal, 0x7a2418, -0.05, 0.62, 0, 0.62, 0.3, 0.66, 0, 0, -0.1); box(M.metal, 0x7a2418, 0.42, 0.44, 0, 0.42, 0.04, 0.6, 0, 0, -0.12); box(M.matte, 0xc0b896, -0.02, 0.81, 0, 0.5, 0.09, 0.6, 0, 0, -0.1); box(M.matte, 0xc0b896, -0.32, 1.06, 0, 0.08, 0.48, 0.6, 0, 0, 0.22); for (const s of [-1, 1]) box(M.metal, 0x7a2418, -0.06, 0.92, s * 0.34, 0.5, 0.06, 0.05, 0, 0, -0.1);
+    box(M.metal, 0x7a2418, -0.05, 0.62, 0, 0.62, 0.3, 0.66, 0, 0, -0.1); box(M.metal, 0x7a2418, 0.42, 0.44, 0, 0.42, 0.04, 0.6, 0, 0, -0.12); if (WALKING) { cushion(-0.02, 0.81, 0.5, 0.11, 0.6, -0.1); cushion(-0.315, 1.06, 0.11, 0.48, 0.6, 0.22); for (const y of [0.98, 1.14]) for (const z of [-0.16, 0, 0.16]) B.add('ball', M.matte, 0x6a1f16, -0.258 - (y - 1.06) * 0.22, y, z, 0.026, 0.026, 0.026); } else { box(M.matte, 0xc0b896, -0.02, 0.81, 0, 0.5, 0.09, 0.6, 0, 0, -0.1); box(M.matte, 0xc0b896, -0.32, 1.06, 0, 0.08, 0.48, 0.6, 0, 0, 0.22); } for (const s of [-1, 1]) box(M.metal, 0x7a2418, -0.06, 0.92, s * 0.34, 0.5, 0.06, 0.05, 0, 0, -0.1);
     const ribs = hood ? 5 : 3, P = (i, z0) => { const a = hood ? 2.9 - i * 0.52 : 3.05 - i * 0.14; return [-0.22 + Math.cos(a) * 0.72, 0.98 + Math.sin(a) * 0.78, z0]; };
     for (let i = 0; i < ribs; i++) { bar(M.matte, 0x2a1a12, P(i, -0.35), P(i, 0.35), 0.013); for (const s of [-0.35, 0.35]) bar(M.matte, 0x2a1a12, [-0.22, 0.98, s], P(i, s), 0.01);
-      if (i) { const a = P(i - 1, -0.36), b = P(i - 1, 0.36), c = P(i, 0.36), d = P(i, -0.36); B.tris(M.matte, 0x23423a, [a, b, c, a, c, d, a, c, b, a, d, c]); for (const s of [-0.36, 0.36]) B.tris(M.matte, 0x1d3830, [[-0.22, 0.98, s], P(i - 1, s), P(i, s), [-0.22, 0.98, s], P(i, s), P(i - 1, s)]); } }
+      if (i && !WALKING) { const a = P(i - 1, -0.36), b = P(i - 1, 0.36), c = P(i, 0.36), d = P(i, -0.36); B.tris(M.matte, 0x23423a, [a, b, c, a, c, d, a, c, b, a, d, c]); for (const s of [-0.36, 0.36]) B.tris(M.matte, 0x1d3830, [[-0.22, 0.98, s], P(i - 1, s), P(i, s), [-0.22, 0.98, s], P(i, s), P(i - 1, s)]); } }
+    if (WALKING) { // on foot: one canvas hood that bellies between its ribs, not flat angular panels
+      const a0 = hood ? 2.9 : 3.05, a1 = a0 - (ribs - 1) * (hood ? 0.52 : 0.14), at = (w, k, z) => { const w1 = Math.min(1, Math.max(0, w)), a = a0 + (a1 - a0) * w1, r = k * (1 - 0.09 * Math.abs(Math.sin(Math.PI * w1 * (ribs - 1)))); return [-0.22 + Math.cos(a) * 0.72 * r, 0.98 + Math.sin(a) * 0.78 * r, z]; };
+      for (const flip of [false, true]) { B.skin(M.matte, 0x23423a, 6, (ribs - 1) * 6, (u, w) => at(w, 1 + 0.035 * (1 - (2 * u - 1) ** 2), (u - 0.5) * 0.73), { coat: COAT.cloth, su: 0.73, sv: 1.2, flip });
+        for (const s of [-0.365, 0.365]) B.skin(M.matte, 0x1d3830, 2, (ribs - 1) * 6, (u, w) => at(w, 0.05 + 0.95 * u, s), { coat: COAT.cloth, su: 0.7, sv: 1.2, flip }); }
+      for (let i = 0; i < ribs; i++) { const w = i / (ribs - 1), row = [-1, -0.5, 0, 0.5, 1].map((v) => at(w, 1.012 + 0.035 * (1 - v * v), v * 0.368)); for (let j = 1; j < 5; j++) bar(M.matte, 0x4a6a58, row[j - 1], row[j], 0.009); } } // a sewn welt over every rib, so it reads as a folding hood
     B.add('cyl', M.metal, 0xb08a4a, 0.3, 0.72, 0.4, 0.09, 0.14, 0.09); block(0.5, 0, 1.3, 0.5, 1.3);
   });
   rickshaw(-12.5, -21.3, 1.5, true); rickshaw(-11.1, -21.3, 1.58, false); rickshaw(-9.7, -21.3, 1.55, true);
