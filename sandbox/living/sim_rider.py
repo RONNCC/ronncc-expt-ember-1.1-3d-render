@@ -190,7 +190,7 @@ RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
-RIM = 0.2  # warm light that the lamps outside leave along the lit edge and the crest
+RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
@@ -574,7 +574,7 @@ def hair_material():
     ray = node("ShaderNodeLightPath").outputs["Is Shadow Ray"]
     through = node("ShaderNodeMath", {0: ray, 1: THROUGH}, operation="MULTIPLY").outputs[0]
     shade = node("ShaderNodeMixShader", {0: through, 1: both.outputs[0], 2: node("ShaderNodeBsdfTransparent").outputs[0]})
-    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.78, 0.56, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
+    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.68, 0.36, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
     surface(node("ShaderNodeAddShader", {0: shade.outputs[0], 1: lamp.outputs[0]}).outputs[0])
     return mat
 
