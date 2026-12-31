@@ -106,6 +106,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const [x, y0, y1, r] of [[-20.2, 2.9, 11, 0.045], [-19.12, 4.45, 11, 0.03], [-22.3, 2.9, 11, 0.04], [-24.4, 2.9, 11, 0.045], [-18.5, 2.9, 11, 0.03]]) {
     pipe(rust, x, y0, y1, F + 0.08, r); for (let y = y0 + 0.4; y < y1; y += 1.1) slab(iron, x - r - 0.02, x + r + 0.02, y, y + 0.04, F, F + 0.13);
   }
+  slab(std(0x2a0e0a, { emissive: 0x6a2014, emissiveIntensity: 0.7 }), -20.185, -20.16, 3.12, 4.18, F + 0.12, F + 0.13); // the pipe beside the lit door catches it red, as in the film
   rod(rust, [-22.3, 4.62, F + 0.07], [-20.2, 4.55, F + 0.07], 0.018); rod(iron, [-24.4, 6.4, F + 0.05], [-18.6, 6.32, F + 0.05], 0.01); rod(iron, [-22.3, 3.3, F + 0.05], [-18.6, 3.22, F + 0.05], 0.012);
 
   // ---------- windows: steel casements with uneven panes, some with blinds or a curtain ----------
@@ -129,7 +130,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
 
   // ---------- what people keep outside: a ledge under the big window with its pots, washing on the pipe ----------
   const leaf = std(0x1d3a24, { emissive: 0x081408, emissiveIntensity: 1 }), clay = std(0x6a3420, { emissive: 0x1a0c06, emissiveIntensity: 1 }), ledge = std(0x34474a, { emissive: 0x182629, emissiveIntensity: 1 });
-  const linen = [0x9aa8a4, 0x8a5a48, 0x5a7a86, 0xa89c7a].map((c) => std(c, { emissive: c, emissiveIntensity: 0.07 }));
+  const linen = [0x56605e, 0x4e342a, 0x33464e, 0x5c5644].map((c) => std(c, { emissive: c, emissiveIntensity: 0.05 })); // in shadow: the film has nothing bright on this wall
   const ball = new THREE.SphereGeometry(1, 7, 5), pot = (x, y, z, q) => { slab(clay, x - 0.06 * q, x + 0.06 * q, y, y + 0.11 * q, z - 0.06, z + 0.06); for (const [dx, dy, r] of [[-0.05, 0.17, 0.07], [0.04, 0.2, 0.08], [0.01, 0.13, 0.06]]) { const m = new THREE.Mesh(ball, leaf); m.position.set(x + dx * q, y + dy * q, z); m.scale.set(r * q, r * q * 0.85, r * q); parts.add(m); } };
   slab(wallA, -21.8, -20.12, 4.56, 4.7, F, F + 0.17); slab(ledge, -21.8, -20.12, 4.68, 4.7, F + 0.17, F + 0.185);
   for (const [x, q] of [[-21.68, 1.1], [-21.47, 0.8], [-20.4, 1.25]]) pot(x, 4.7, F + 0.11, q);
