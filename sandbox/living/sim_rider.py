@@ -188,8 +188,8 @@ NP = 14
 N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
-STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
-WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
+STRIPE = 0.3, 1.5, 0.0013  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
+WAVE = 0.0040, 0.050  # metres: how far a lock swings to the side, and the length of one wave
 RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
@@ -520,7 +520,7 @@ def groom():
     sets.append(("cut.halo", *halo(rng, 1200)))
     for k, (a, b) in enumerate(GAP_STROKES):                                                                # thin slits, each its own
         P, R, tone = laid(rng, [a, b], 260, 6, (0.0185, 0.0205), 0.45, 6.5, 0.03, 0.0)    # over the mass, or they are buried
-        sets.append(("cut.gap%d" % k, P, R, tone * 0.05))                                                            # dark between the strands at the side
+        sets.append(("cut.gap%d" % k, P, R, tone * 0.45))                                                            # dark between the strands at the side
     sets.append(("cut.rim", *halo(rng, 500)))                                                               # and more frizz round the outline
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
