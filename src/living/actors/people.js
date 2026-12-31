@@ -70,7 +70,7 @@ function peopleMaterial() {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vKind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = uv.x * 15.94;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vKind;').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       { float k = floor(vKind + 0.5);
-        roughnessFactor = k < 0.5 ? 0.52 : k < 1.5 ? 0.08 : k < 2.5 ? 0.42 : k == 6.0 ? 0.36 : k == 7.0 ? 0.30 : k == 9.0 ? 0.35 : 0.78; }`);
+        roughnessFactor = k < 0.5 ? 0.52 : k < 1.5 ? 0.08 : k < 2.5 ? 0.42 : k == 6.0 ? 0.56 : k == 7.0 ? 0.30 : k == 9.0 ? 0.35 : 0.78; }`);
     if (WALKING) wear(s); // folds, strands, faces: seen from close by
     // a hair card is cut into strands: thin at the hairline and the tips, dense between
     s.vertexShader = s.vertexShader.replace('varying float vKind;', 'varying float vKind;\nattribute vec2 uv1;\nvarying vec2 vStrand;').replace('vKind = uv.x * 15.94;', 'vKind = uv.x * 15.94; vStrand = uv1;');
