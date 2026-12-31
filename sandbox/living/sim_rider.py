@@ -189,7 +189,7 @@ N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
-WAVE = 0.0028, 0.046  # metres: how far a lock swings to the side, and the length of one wave
+WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
 RIM = 0.2  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
@@ -433,7 +433,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
     P = off_neck(P, 0.0015 + 0.35 * lift)
     R = RADIUS * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.75 * u ** 3) * np.where(fly, 0.7, 1)
-    tone = np.clip(0.62 + rng.normal(0, 0.14, clumps)[c] + rng.normal(0, 0.11, n), 0, 1)[:, None]
+    tone = np.clip(0.60 + rng.normal(0, 0.24, clumps)[c] + rng.normal(0, 0.11, n), 0, 1)[:, None]
     tone = np.clip(tone + STRIPE[0] * stripe, 0, 1)
     return P, R, tone * (1 - under * smooth(150, 285, px[..., 1]))   # darker underneath, toward the nape
 
