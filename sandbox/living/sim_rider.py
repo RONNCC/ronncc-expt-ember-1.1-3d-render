@@ -512,11 +512,11 @@ def groom():
     sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.2, m)))
     sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.010, 0.016), 0.24, 4, 0.035, 0.72)))
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
-    sets.append(("cut.halo", *halo(rng, 1200)))
+    sets.append(("cut.halo", *halo(rng, 2600)))
     for k, (a, b) in enumerate(GAP_STROKES):                                                                # thin slits, each its own
         P, R, tone = laid(rng, [a, b], 260, 6, (0.0185, 0.0205), 0.45, 6.5, 0.03, 0.0)    # over the mass, or they are buried
         sets.append(("cut.gap%d" % k, P, R, tone * 0.05))                                                            # dark between the strands at the side
-    sets.append(("cut.rim", *halo(rng, 500)))                                                               # and more frizz round the outline
+    sets.append(("cut.rim", *halo(rng, 1600)))                                                               # and more frizz round the outline
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
