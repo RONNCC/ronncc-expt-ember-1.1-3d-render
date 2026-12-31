@@ -1206,7 +1206,7 @@ export function createView(THREE, district, meta) {
     }
     for (const y of [2.05, 3.35]) { const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), cabGlass); cab.position.set(L / 2 + 0.08, y, 0); cab.rotation.y = Math.PI / 2; g.add(cab); } // front cab glazing
     for (const dz of [-0.75, 0.75]) {
-      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.14, 12), headMat); hl.position.set(L / 2 + 0.09, 1.3, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
+      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.14, WALKING ? 36 : 12), headMat); hl.position.set(L / 2 + 0.09, 1.3, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
     }
     const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0806, emissive: 0xff1a10, emissiveIntensity: 0.4 });
     // Rear end (-x face; the m2_tram_tele camera follows it): band wrap, framed two-deck

@@ -75,6 +75,10 @@ function riders(K, pack) {
 // ---------- bodywork ----------
 function body(K) {
   const cream = { glow: 0.05, vary: 0.02 }, g = { glow: 0.07, vary: 0.03, m: 'gloss' };
+  for (const z of [-0.75, 0.75]) { const X = L / 2 + 0.092, face = { ry: Math.PI / 2, seg: 32, fine: 0 }; // a headlamp was a flat lit disc: a deep bright bezel on a green cup, rings pressed in the lens, a peak over it
+    K.ring(GREEN, X, 1.3, z, 0.182, 0.026, { ...face, glow: 0.07, m: 'gloss' }); K.ring(0xc8ccc8, X + 0.02, 1.3, z, 0.147, 0.017, { ...face, glow: 0.18, m: 'gloss' });
+    for (const [r, t] of [[0.098, 0.004], [0.052, 0.0035]]) K.ring(0x9a8c6c, X + 0.004, 1.3, z, r, t, { ...face, glow: 0.3 });
+    for (let k = -5; k <= 5; k++) { const a = Math.PI / 2 + k * 0.2, b = a + 0.2; if (k < 5) K.rod(GREEN, [X + 0.05, 1.3 + Math.sin(a) * 0.19, z + Math.cos(a) * 0.19], [X + 0.05, 1.3 + Math.sin(b) * 0.19, z + Math.cos(b) * 0.19], 0.018, { seg: 5, glow: 0.07, m: 'gloss' }); } }
   for (const s of [-1, 1]) {
     const z = s * (W / 2 - 0.02), door = s < 0;
     // low side panels between and beside the trucks' arches, a cream line along the foot
