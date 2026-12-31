@@ -279,7 +279,13 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       if (r() < 0.6) { bx(u + w * 0.2, y + 0.25, d1 + 0.12, 0.7, 0.03, 0.2, '#5a422c'); for (let k = 0; k < 5; k++) bx(u + w * 0.2 - 0.28 + k * 0.13, y + 0.36, d1 + 0.12, 0.05 + r() * 0.05, 0.12 + r() * 0.12, 0.1, pick(CLOTHS)); }
       if (r() < 0.6) bx(u + (r() - 0.3) * w * 0.6, y + 0.35 + r() * 0.2, d1 + 0.02, 0.32, 0.42, 0.02, pick(['#c23a2a', '#e6dcc0', '#3d5a52']));
       if (r() < 0.35) for (let k = 0; k < 4; k++) bx(u1 - 0.2 - k * 0.1, y - 0.05, mid - 0.1, 0.07, 0.7, 0.4, pick(CLOTHS)); // coats on a rail
-      if (r() < 0.22) { const pu = u + (r() - 0.5) * w * 0.5, pd = mid - 0.1, sk = C('#8a5c44'), co = jit(pick(CLOTHS)); lathe(M.room, pu, y0, pd, [[0.2, 0.55], [0.24, 1.0], [0.21, 1.28], [0.07, 1.36], [0.065, 1.42]], 8, co, sh); lathe(M.room, pu, y0 + 1.52, pd, [[0.02, -0.12], [0.09, -0.06], [0.105, 0.03], [0.07, 0.12], [0.01, 0.15]], 8, r() < 0.5 ? C('#1a1512') : sk, sh); } // somebody home
+      if (r() < 0.22) { // somebody home, with the lamp behind them: dark against the room, with shoulders, arms and hair
+        const pu = u + (r() - 0.5) * w * 0.5, pd = mid - 0.1, sk = C('#8a5c44').map((v) => v * 0.45), co = jit(pick(CLOTHS)).map((v) => v * 0.34), hair = C('#120f0d'), grey = r() >= 0.5;
+        lathe(M.room, pu, y0, pd, [[0.17, 0.55], [0.17, 0.95], [0.21, 1.3], [0.05, 1.47]], 6, co, sh);
+        for (const s of [-1, 1]) box(M.room, pu + s * 0.225, y0 + 1.04, pd, 0.075, 0.6, 0.1, co, { sh });
+        lathe(M.room, pu, y0 + 1.6, pd, [[0.02, -0.14], [0.085, -0.06], [0.09, 0.05], [0.01, 0.13]], 6, sk, sh);
+        lathe(M.room, pu, y0 + 1.6, pd - 0.012, [[0.1, -0.01], [0.095, 0.09], [0.01, 0.15]], 6, grey ? C('#3c3a38') : hair, sh);
+      }
     }
     return sh;
   }
@@ -341,14 +347,14 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
       const tight = rec < 0.1 ? 0 : 0.22, k = between(0.24, 0.44) * (o.closed ? 0.7 : 1), c = jit(pick(PALE), 0.12).map((e, i) => e * glow[i] * k);
       tubeRoom(L - tight, R + tight, B, T, z, Math.min(near - 0.1, between(1.7, 2.6)), glow, k, { tight }); const what = r();
       if (what < 0.3) blind(L, R, T - h * between(0.25, 0.6), T, z + 0.012, c); else if (what < 0.62) { curtain(L, L + w * between(0.14, 0.32), B, T, z, c, null, 0.8); if (r() < 0.5) curtain(R - w * between(0.12, 0.3), R, B, T, z, c, null, 0.8); }
-      if (r() < 0.3) person(L + w * between(0.3, 0.7), B, z - 0.35, h, glow.map((e) => e * 0.06));
+      if (r() < 0.3) person(L + w * between(0.3, 0.7), B, z - 0.35, h, glow.map((e) => e * 0.018));
       return null;
     }
     if (v < 0.33 && !shut) { // one looks in: the lamp, the wardrobe, a curtain pushed aside
       const kind = glow[0] === 1 ? 'warm' : 'cool', sh = flat(u, y, w, h, rec + 0.05, kind, near, rec < 0.1), bright = 0.4;
       if (D < 2) { const x = L + w * between(0.25, 0.75), v0 = T - h * 0.16; if (kind === 'warm') { box(M.room, x, (T + v0) / 2, z - 0.4, 0.015, T - v0 + 0.2, 0.01, [0.02, 0.02, 0.02], { only: 'f' }); lathe(M.lamp, x, v0, z - 0.4, [[0.13, -0.05], [0.05, 0.06], [0.01, 0.08]], 6, [1, 0.62, 0.28]); } }
       const c = jit(pick(CLOTHS), 0.25).map((e, i) => (e * 0.8 + 0.12) * glow[i]); if (r() < 0.75) curtain(L, L + w * between(0.14, 0.34), B, T, z - 0.03, c, sh, bright); if (r() < 0.6) curtain(R - w * between(0.12, 0.3), R, B, T, z - 0.03, c, sh, bright);
-      if (r() < 0.45) person(L + w * between(0.3, 0.7), B, z - 0.06, h, [0.035, 0.026, 0.02]);
+      if (r() < 0.45) person(L + w * between(0.3, 0.7), B, z - 0.06, h, [0.007, 0.005, 0.004]);
       return sh;
     }
     if (v < 0.46) { // closed: a curtain or a blind with the lamp behind it, now and then somebody's shadow on it
