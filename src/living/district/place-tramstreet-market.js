@@ -198,11 +198,22 @@ function shirt(K, x, y, z, col, ry = 0) {
   K.at(x, y, z, ry, () => {
     K.rod(0x7a6a50, [-0.2, -0.03, 0], [0, 0.04, 0], 0.008, { seg: 3 }); K.rod(0x7a6a50, [0.2, -0.03, 0], [0, 0.04, 0], 0.008, { seg: 3 });
     if (!WALKING) K.cloth(col, (u, v) => [(u - 0.5) * (v < 0.4 ? 0.78 - v * 0.7 : 0.46), -0.02 - v * 0.62 - Math.abs(u - 0.5) * (v < 0.4 ? 0.22 : 0), Math.sin(u * 9) * 0.02], 6, 4);
-    else { // on foot it hangs as a shirt does: sleeves dropping in a slope to their ends, waist drawn in a little, creases down the body and a hem that waves
-      const q = x * 7.3 + z * 3.1;
-      for (const f of [1, -1]) K.cloth(col, (u, v) => { const t = f > 0 ? u : 1 - u, a = (t - 0.5) * 2, arm = Math.max(0, 1 - v / 0.34), half = 0.215 + 0.17 * Math.min(1, arm * 1.7) - 0.018 * Math.sin(Math.PI * Math.max(0, v - 0.34) / 0.66), out = Math.max(0, Math.abs(a) * half - 0.2);
-        return [a * half, -0.015 - v * 0.63 - out * 0.75 - 0.05 * (1 - Math.abs(a)) * Math.max(0, 0.1 - v) * 6 + 0.012 * Math.sin(u * 8 + q) * v * v, f * (0.008 + 0.022 * Math.sqrt(Math.max(0, 1 - a * a))) + 0.02 * Math.sin(t * 13 + q + v * 2.4) * v]; }, 18, 14);
-    }
+    else K.apart(() => { // on foot it hangs as a shirt does: body with folds, two sleeves hanging free, collar, button band and pocket
+      const q = x * 7.3 + z * 3.1, shade = (k) => new K.THREE.Color(col).multiplyScalar(k).getHex();
+      const face = (u, v, f) => { const a = (u - 0.5) * 2, half = 0.205 - 0.02 * Math.sin(Math.PI * Math.max(0, v - 0.3) / 0.7); // u across, v down
+        return [a * half, -0.015 - v * 0.64 - Math.abs(a) ** 2 * 0.07 * Math.max(0, 1 - v * 4) + 0.014 * Math.sin(u * 8 + q) * v * v, f * (0.01 + 0.024 * Math.sqrt(Math.max(0, 1 - a * a))) + (0.03 * Math.sin(u * 14 + q + v * 2.4) + 0.012 * Math.sin(u * 31 - v * 5)) * v]; };
+      for (const f of [1, -1]) {
+        K.cloth(col, (u, v) => face(f > 0 ? u : 1 - u, v, f), 26, 14);
+        const on = (u, v, lift = 0.004) => { const p = face(u, v, f); return [p[0], p[1], p[2] + f * lift]; };
+        K.cloth(shade(0.82), (u, v) => on(0.465 + 0.07 * (f > 0 ? u : 1 - u), 0.06 + v * 0.9), 2, 12); // button band
+        for (let k = 0; k < 5; k++) K.ball(0xe8e4d4, ...on(0.5, 0.13 + k * 0.17, 0.008), 0.008, 0.008, 0.004, { fine: 0 });
+        for (const e of [-1, 1]) K.cloth(shade(1.18), (u, v) => { const t = (f * e > 0 ? u : 1 - u); return [e * (0.008 + 0.085 * t), 0.002 - 0.02 * t - v * (0.085 - 0.06 * t), f * (0.042 - 0.012 * t) + f * 0.008 * v]; }, 3, 2); // collar points
+        if (f > 0) K.cloth(shade(0.9), (u, v) => on(0.62 + 0.2 * u, 0.2 + v * (0.14 + 0.03 * Math.sin(u * Math.PI)), 0.006), 4, 2);
+      }
+      for (const e of [-1, 1]) for (const f of [1, -1]) K.cloth(shade(0.94), (u, v) => { const t = f * e > 0 ? u : 1 - u, w = 0.11 - 0.045 * v, cx = e * (0.175 + 0.075 * Math.min(1, v * 2.2) + 0.02 * v); // a sleeve: off the shoulder, then straight down, narrowing to the cuff
+        return [cx + e * (t - 0.5) * w, -0.035 - v * 0.46 - (t - 0.5) * 0.04, f * (0.006 + 0.022 * Math.sin(Math.PI * t)) + 0.014 * Math.sin(v * 11 + q + e) * v]; }, 6, 10);
+    });
+    if (WALKING) { K.rnd(); K.rnd(); } // as many of the street's own chances as before, so nothing further along changes
   });
 }
 function pinwheel(K, x, y, z, col, r) {
