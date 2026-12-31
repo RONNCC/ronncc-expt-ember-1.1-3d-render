@@ -397,6 +397,14 @@ def mist_group(a):
         N.feed(sv["A_Color"], color)
         sv["B_Color"].default_value = (*a["veil"], 1)
         color, fac = sv["Result_Color"], nf
+    # boxes where a shot wants clearer air, so that the near fronts keep their darks: [x0, x1, y0, y1, z0, z1, share of the mist left]
+    for x0, x1, y0, y1, z0, z1, share in a["thin"]:
+        inside = None
+        for axis, lo, hi in (("X", x0, x1), ("Y", y0, y1), ("Z", z0, z1)):
+            v = p.outputs[axis]
+            k = m("MULTIPLY", N.ramp(v, lo - 0.4, lo), N.ramp(v, hi, hi + 0.4, 1.0, 0.0))
+            inside = k if inside is None else m("MULTIPLY", inside, k)
+        fac = m("MULTIPLY", fac, m("SUBTRACT", 1.0, m("MULTIPLY", inside, 1.0 - share)))
     out = N.new("NodeGroupOutput")
     N.feed(out.inputs["Fac"], fac)
     N.feed(out.inputs["Color"], color)
@@ -407,7 +415,7 @@ MIST = {"density": 0.0008, "air": [0.034, 0.049, 0.061], "height": 150.0, "shaft
         "street": 55.0, "streetPow": 1.6, "streetHeight": 18.0, "streetFrom": [0.0, 20.0],  # three z: from the quay to the first houses
         "streetAir": [0.022, 0.046, 0.050], "streetFar": [0.046, 0.059, 0.084], "streetTurn": [20.0, 90.0],
         "drift": [0.35, 2.0], "low": [0.060, 0.092, 0.114], "high": [0.028, 0.051, 0.071], "colorHeights": [50.0, 260.0],
-        "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147]}
+        "layers": [[990.0, 155.0, 26.0, 0.55], [1310.0, 232.0, 30.0, 0.6]], "veil": [0.085, 0.122, 0.147], "thin": []}
 
 
 def point_lamps(scene):
