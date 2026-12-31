@@ -574,8 +574,20 @@ export function createLocals(THREE, list) {
       const y = 0.96, z = 0.47, cz = 1.2, b = 0.004 * sin(gs * 31) * gw, W = 0.34;
       rod(WOOD, -0.33, y, z, 0.33, y, z, 0.016); for (let g = -1; g <= 1; g += 2) { rod(WOOD, g * 0.3, y, z, g * 0.3, 0.58 + b, 0.86, 0.018); rod(WOOD, g * 0.3, 0.55, 0.84, g * 0.3, 0.56 + b, 1.72, 0.02); }
       box(0x74583a, ID, 0, 0.585 + b, cz + 0.06, 0.68, 0.03, 0.96); for (let g = -1; g <= 1; g += 2) box(0x5f4830, ID, g * W, 0.65 + b, cz + 0.06, 0.022, 0.1, 0.96); box(0x5f4830, ID, 0, 0.65 + b, 1.735, 0.68, 0.1, 0.022);
+      if (WALKING) { // on foot the load is looked into: slatted crates, two filled sacks and the cord over them, not bare blocks
+        const crate = (x, y_, z_, w, h, d, c) => { box(0x2a2014, ID, x, y_, z_, w - 0.03, h - 0.02, d - 0.03);
+          for (let k = -1; k <= 1; k++) { const yy = y_ + k * h * 0.34; for (const s of [-1, 1]) { box(c, ID, x, yy, z_ + s * d / 2, w, h * 0.24, 0.012); box(c, ID, x + s * w / 2, yy, z_, 0.012, h * 0.24, d); } }
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0x5a4428, ID, x + sx * (w / 2 - 0.012), y_, z_ + sz * (d / 2 - 0.012), 0.03, h + 0.012, 0.03);
+          for (let k = -1; k <= 1; k++) box(c, ID, x + k * w * 0.32, y_ + h / 2, z_, w * 0.27, 0.012, d); };
+        crate(-0.15, 0.73 + b, 1.02, 0.32, 0.26, 0.34, 0x8a6c46); crate(0.17, 0.7 + b, 1.0, 0.27, 0.2, 0.3, 0x9a7e54); crate(-0.1, 0.94 + b, 1.03, 0.26, 0.15, 0.26, 0x80623c);
+        for (const [x, y_, z_, turn] of [[-0.01, 0.69, 1.33, 0.1], [0.02, 0.685, 1.57, -0.14], [-0.03, 0.83, 1.45, 0.05]]) { // two sacks side by side across the bed, one on top, ends tied
+          rot(M, turn, 0, 0); put(K.ball, 0x7c6840, M, x, y_ + b, z_, 0.29, 0.095, 0.125);
+          for (const e of [-1, 1]) rod(0x6a5834, x + e * 0.27 * cos(turn), y_ + b, z_ - e * 0.27 * sin(turn), x + e * 0.325 * cos(turn), y_ + 0.045 + b, z_ - e * 0.325 * sin(turn), 0.018); }
+        for (const z_ of [1.34, 1.55]) { rod(0x8a7a50, -0.33, 0.66 + b, z_, -0.14, 0.91 + b, z_, 0.0045); rod(0x8a7a50, -0.14, 0.91 + b, z_, 0.1, 0.955 + b, z_, 0.0045); rod(0x8a7a50, 0.1, 0.955 + b, z_, 0.33, 0.66 + b, z_, 0.0045); }
+      } else {
       box(0x7d6446, ID, -0.15, 0.73 + b, 1.02, 0.32, 0.26, 0.34); box(0x8f7550, ID, 0.17, 0.7 + b, 1.0, 0.27, 0.2, 0.3); box(0x4d6468, ID, 0.02, 0.72 + b, 1.45, 0.5, 0.24, 0.36); box(0x9a8a62, ID, -0.15, 0.865 + b, 1.02, 0.27, 0.006, 0.29);
       rot(M, 0.2, 0, 0); box(0x86693f, M, -0.1, 0.94 + b, 1.03, 0.26, 0.15, 0.26);
+      }
       const a = (gs * p.wayR) / (0.27 * p.h), r = 0.27; // wheels roll with the distance
       for (let g = -1; g <= 1; g += 2) { const x = g * 0.39; rod(0x26282a, x - 0.018, r, cz, x + 0.018, r, cz, r); rod(0x6a5038, x - 0.0195, r, cz, x + 0.0195, r, cz, r * 0.86); for (let k = 0; k < 3; k++) { rot(M, 0, a + (k * PI) / 3, 0); box(0x2e2a26, M, x, r, cz, 0.044, 0.03, r * 1.74); } rod(STEEL, x - 0.03, r, cz, x + 0.03, r, cz, 0.035); }
       rod(0x3a3632, -0.4, r, cz, 0.4, r, cz, 0.014);
