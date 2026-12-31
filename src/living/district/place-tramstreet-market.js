@@ -121,13 +121,20 @@ const STALLS = {
       if (WALKING) { // seen from close by: a bag round at the bottom, drawn to a neck with red string, the water level in it
         K.lathe(0x7fc4c0, x, y - 0.035, -0.12, [[0, -0.092], [0.046, -0.086], [0.07, -0.06], [0.072, -0.026], [0.056, 0.02], [0.034, 0.058], [0.016, 0.084], [0.01, 0.1]], { m: 'glass', seg: 16 });
         K.lathe(0xd6ece8, x, y - 0.035, -0.12, [[0.009, 0.092], [0.016, 0.108], [0.034, 0.13]], { m: 'gloss', seg: 9 }); // the frill over the tie
-        K.lathe(0x3f8f92, x, y - 0.035, -0.12, [[0, -0.084], [0.042, -0.079], [0.063, -0.055], [0.065, -0.026], [0.056, -0.004], [0, -0.004]], { glow: 0.35, seg: 16 });
+        K.lathe(0x1e4246, x, y - 0.035, -0.12, [[0, -0.084], [0.042, -0.079], [0.063, -0.055], [0.065, -0.026], [0.056, -0.004], [0, -0.004]], { seg: 16 });
+        K.ring(0xd8f0ea, x, y - 0.039, -0.12, 0.056, 0.0022, { glow: 0.45, seg: 16, rx: Math.PI / 2 }); // the water line catches the lamps
+        for (const s of [-1, 1]) K.rod(0xf4fffc, [x + s * 0.046, y - 0.072, -0.176], [x + s * 0.038, y - 0.022, -0.168], 0.0022 + (s < 0 ? 0.0012 : 0), { seg: 3, glow: 0.7 }); // gleams down the film
         K.ball(0xb8321e, x, y + 0.058, -0.12, 0.017, 0.008, 0.017);
         for (const [dx, dz, dy] of [[-0.066, 0, -0.05], [0.066, 0, -0.05], [-0.028, -0.062, -0.042], [0.032, -0.062, -0.047]]) K.rod(0xbfe0dc, [x + dx * 0.12, y + 0.062, -0.12 + dz * 0.12], [x + dx, y + dy, -0.12 + dz], 0.0022, { seg: 3 }); // creases drawn up into the tie
       } else { K.ball(0x7fc4c0, x, y - 0.03, -0.12, 0.078, 0.098, 0.078, { m: 'glass' }); K.ball(0x3f8f92, x, y - 0.05, -0.12, 0.066, 0.06, 0.066, { glow: 0.35 }); }
       const fy = WALKING ? y - 0.068 : y - 0.05; // well under the water line
-      K.ball(0xe07a2c, x + 0.02, fy, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
-      if (WALKING) K.ball(0xf0903c, x - 0.012, fy, -0.187, 0.011, 0.017, 0.004, { glow: 0.7 });
+      if (!WALKING) K.ball(0xe07a2c, x + 0.02, fy, -0.185, 0.026, 0.013, 0.012, { glow: 0.7 });
+      else for (const [dx, dy, q, way, col] of [[0.014, 0.006, 1, 1, 0xd8661e], [-0.022, -0.016, 0.66, k % 2 ? 1 : -1, k % 3 ? 0xe89038 : 0xc8381c]]) { // two small fish, each with head, back, eye and a forked tail
+        const X = x + dx, Y = fy + dy;
+        K.ball(col, X + way * 0.004 * q, Y, -0.186, 0.018 * q, 0.01 * q, 0.008, { glow: 0.45 }); K.ball(col, X - way * 0.012 * q, Y, -0.186, 0.012 * q, 0.006 * q, 0.005, { glow: 0.4 });
+        for (const e of [-1, 1]) K.rod(col, [X - way * 0.018 * q, Y, -0.189], [X - way * 0.035 * q, Y + e * 0.012 * q, -0.189], 0.0028 * q, { seg: 3, glow: 0.45 });
+        K.ball(0x181008, X + way * 0.016 * q, Y + 0.002 * q, -0.195, 0.0028 * q, 0.0028 * q, 0.002);
+      }
     }
     for (const x of [-w / 2 - 0.25, w / 2 + 0.22]) { if (WALKING) K.apart(() => bucket(K, x, 0.3)); else { K.cyl(0x4a7a86, x, 0.2, 0.3, 0.2, 0.16, 0.36, { m: 'gloss' }); K.cyl(0x16292c, x, 0.37, 0.3, 0.18, 0.18, 0.01, { m: 'gloss' }); } K.collide(x, 0.2, 0.3, 0.18, 0.2, 0.18); }
     if (WALKING) { K.apart(() => { K.who('stand', w / 2 + 0.34, 0.95, Math.PI - 0.5, look(0x3c5560, 0x2a3238)); K.light(w / 2 + 0.1, 1.95, 0.3, { color: 0xffc890, i: 0.8, r: 3 }); }); } else seller(K, w / 2 - 0.7, 1.45, 'stand', 0x3c5560);
