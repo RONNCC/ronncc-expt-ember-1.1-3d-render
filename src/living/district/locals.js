@@ -556,8 +556,15 @@ export function createLocals(THREE, list) {
         for (let g = -1; g <= 1; g += 2) {
           const ey = qy - 0.05 + b * 1.6, ez = z + g * e, sw = 0.05 * sin(gc * TAU + g) * gw, tz = ez + sw, by = ey - 0.72; rod(BAMBOO, qx, qy, z, qx, ey, ez, 0.0155);
           for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.5; rod(0x6d5a38, qx, ey, ez - 0.03 * g, qx + 0.19 * sin(a), by, tz + 0.19 * cos(a), 0.0035); }
-          put(K.bowl, WICKER, ID, qx, by, tz, 0.2, 0.19, 0.2); rod(g > 0 ? 0x5f7a3e : 0xa9702f, qx, by - 0.012, tz, qx, by - 0.03, tz, 0.182);
-          for (let k = 0; k < 5; k++) { const a = k * 2.4; rot(M, a, 0.35, 0.3 * sin(k * 3)); box(g > 0 ? (k & 1 ? 0x6e8b45 : 0x55703a) : (k & 1 ? 0xb87a34 : 0x96602a), M, qx + 0.085 * sin(a), by + 0.012, tz + 0.085 * cos(a), 0.12, 0.05, 0.08); }
+          put(K.bowl, WICKER, ID, qx, by, tz, 0.2, 0.19, 0.2);
+          if (WALKING) { // on foot: woven bands and a bound rim, heaped with greens fore and oranges aft, not a lid with blocks on it
+            for (const [dy, r, c, t] of [[0, 0.203, 0x6a5230, 0.009], [-0.05, 0.19, 0x5c4628, 0.0045], [-0.1, 0.162, 0x5c4628, 0.0045]]) for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU, a1 = a + TAU / 16; rod(c, qx + r * sin(a), by + dy, tz + r * cos(a), qx + r * sin(a1), by + dy, tz + r * cos(a1), t); }
+            rod(g > 0 ? 0x26341c : 0x6a4216, qx, by - 0.04, tz, qx, by - 0.055, tz, 0.175);
+            for (let k = 0; k < 24; k++) { const q = sqrt((k + 0.5) / 24) * (g > 0 ? 0.155 : 0.145), a = k * 2.4, yy = by - 0.022 + 0.05 * (1 - q / 0.16) + 0.008 * sin(k * 7);
+              if (g > 0) { rot(M, a, 0.25 + 0.5 * sin(k * 5), 0.3 * sin(k * 3)); put(K.ball, [0x587a34, 0x6c9040, 0x4a6a30, 0x86a44c][k % 4], M, qx + q * sin(a), yy, tz + q * cos(a), 0.03, 0.017, 0.062); }
+              else put(K.ball, [0xc8761e, 0xb86418, 0xd48a2c][k % 3], ID, qx + q * sin(a), yy, tz + q * cos(a), 0.037, 0.034, 0.037); }
+          } else { rod(g > 0 ? 0x5f7a3e : 0xa9702f, qx, by - 0.012, tz, qx, by - 0.03, tz, 0.182);
+          for (let k = 0; k < 5; k++) { const a = k * 2.4; rot(M, a, 0.35, 0.3 * sin(k * 3)); box(g > 0 ? (k & 1 ? 0x6e8b45 : 0x55703a) : (k & 1 ? 0xb87a34 : 0x96602a), M, qx + 0.085 * sin(a), by + 0.012, tz + 0.085 * cos(a), 0.12, 0.05, 0.08); } }
         }
         pole(1, -0.8, -1, 0.2); grip(1, qx, qy - 0.012, z + 0.24, 0.75, 0.55, 0.15, 0, 0.06, -1); hang(0, swing(0) * 0.8);
       }
