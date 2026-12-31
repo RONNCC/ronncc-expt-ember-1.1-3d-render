@@ -133,7 +133,18 @@ export function buildFront(THREE, { group, halo, rnd }) {
   const ball = new THREE.SphereGeometry(1, 7, 5), pot = (x, y, z, q) => { slab(clay, x - 0.06 * q, x + 0.06 * q, y, y + 0.11 * q, z - 0.06, z + 0.06); for (const [dx, dy, r] of [[-0.05, 0.17, 0.07], [0.04, 0.2, 0.08], [0.01, 0.13, 0.06]]) { const m = new THREE.Mesh(ball, leaf); m.position.set(x + dx * q, y + dy * q, z); m.scale.set(r * q, r * q * 0.85, r * q); parts.add(m); } };
   slab(wallA, -21.8, -20.12, 4.56, 4.7, F, F + 0.17); slab(ledge, -21.8, -20.12, 4.68, 4.7, F + 0.17, F + 0.185);
   for (const [x, q] of [[-21.68, 1.1], [-21.47, 0.8], [-20.4, 1.25]]) pot(x, 4.7, F + 0.11, q);
-  for (const [x, w, drop, m] of [[-21.25, 0.22, 0.34, 3], [-20.96, 0.14, 0.26, 0], [-20.76, 0.24, 0.4, 2], [-20.45, 0.12, 0.2, 1]]) slab(linen[m], x, x + w, 4.5 - drop, 4.5, F + 0.19, F + 0.2);
+  // shirts by the shoulders with their sleeves hanging, trousers over the line by the waist, a towel doubled over it: cloth
+  // has a shape, a flat square of colour reads as a sticker
+  const hang = (kind, x, y, w, h, z, mat) => {
+    const c = x + w / 2, part = (x0, x1, y0, y1) => slab(mat, x0, x1, y0, y1, z, z + 0.01);
+    if (kind === 'shirt') {
+      part(c - w * 0.29, c + w * 0.29, y - h, y - h * 0.12); part(c - w * 0.29, c - w * 0.09, y - h * 0.12, y); part(c + w * 0.09, c + w * 0.29, y - h * 0.12, y);
+      for (const s of [-1, 1]) rod(mat, [c + s * w * 0.28, y - h * 0.1, z + 0.005], [c + s * w * 0.46, y - h * 0.68, z + 0.005], w * 0.085);
+    } else if (kind === 'trousers') {
+      part(x + w * 0.14, x + w * 0.86, y - h * 0.3, y); for (const s of [-1, 1]) rod(mat, [c + s * w * 0.18, y - h * 0.28, z + 0.005], [c + s * w * 0.25, y - h, z + 0.005], w * 0.13);
+    } else { part(x, x + w, y - h, y); slab(mat, x + 0.01, x + w - 0.01, y - h * 0.62, y, z + 0.01, z + 0.025); }
+  };
+  for (const [kind, x, w, drop, m] of [['shirt', -21.28, 0.32, 0.4, 3], ['towel', -20.93, 0.13, 0.27, 0], ['trousers', -20.76, 0.24, 0.46, 2], ['towel', -20.47, 0.12, 0.2, 1]]) hang(kind, x, 4.5, w, drop, F + 0.19, linen[m]);
   rod(iron, [-21.35, 4.51, F + 0.2], [-20.28, 4.49, F + 0.2], 0.009);
 
   // ---------- loggias: rooms set back behind iron balconies, one over the other ----------
@@ -142,9 +153,9 @@ export function buildFront(THREE, { group, halo, rnd }) {
     slab(black, x0, x1, y + h - 0.02, y + h + 0.02, z - 0.02, z + 0.02); slab(black, x0, x1, y + 0.06, y + 0.085, z - 0.01, z + 0.01); slab(black, x0, x1, y + h * 0.78, y + h * 0.78 + 0.018, z - 0.01, z + 0.01);
     for (let x = x0; x <= x1 + 1e-6; x += step) slab(black, x - bar, x + bar, y, y + h, z - 0.008, z + 0.008);
   };
-  const edge = std(0x0e1315), arris = std(0x4d6266, { emissive: 0x22333a, emissiveIntensity: 1 }); // the floor's concrete edge, in its own shadow; only its upper corner catches the signs
+  const edge = std(0x0e1315), arris = std(0x5a7276, { emissive: 0x2c4248, emissiveIntensity: 1 }); // the floor's concrete edge, in its own shadow; only its upper corner catches the signs
   const deck = (x0, x1, y, z = 53.5, h = 0.48, thick = 0.27) => {
-    slab(soot, x0, x1, y - thick, y, B, z); slab(edge, x0 - 0.02, x1 + 0.02, y - thick + 0.05, y, z, z + 0.05); slab(arris, x0 - 0.02, x1 + 0.02, y - 0.022, y, z, z + 0.055); rail(x0, x1, y, z, h, 0.1, 0.013);
+    slab(soot, x0, x1, y - thick, y, B, z); slab(edge, x0 - 0.02, x1 + 0.02, y - thick + 0.05, y, z, z + 0.05); slab(arris, x0 - 0.02, x1 + 0.02, y - 0.032, y, z, z + 0.055); rail(x0, x1, y, z, h, 0.1, 0.013);
     for (const x of [x0, x1]) { slab(iron, x - 0.015, x + 0.015, y + h - 0.02, y + h + 0.02, F, z); for (let q = F; q < z; q += 0.1) slab(iron, x - 0.008, x + 0.008, y, y + h, q - 0.008, q + 0.008); }
   };
   deck(-18.55, -16.0, 3.0, 53.5, 0.48, 0.1); for (const y of [4.4, 5.8, 7.2]) deck(-18.55, -16.0, y);
@@ -172,7 +183,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   slab(teal, -18.51, -18.4, 3.0, 4.08, back, back + 0.02); win(-17.76, -17.3, 3.02, 3.72, frosted, { cols: 2, rows: [0.3], z: back, sill: false }); win(-17.1, -16.5, 3.12, 3.9, dark, { cols: 2, z: back, sill: false }); win(-18.3, -17.55, 5.82, 6.8, pale, { cols: 3, z: back, sill: false }); win(-17.3, -16.5, 5.82, 6.8, dark, { cols: 3, z: back, sill: false });
   const cloth = std(0x6a3e30, { emissive: 0x3a1a10, emissiveIntensity: 0.9 }); slab(cloth, -18.52, -17.78, 3.68, 3.99, 53.58, 53.6); slab(cloth, -18.52, -17.78, 3.97, 4.0, 53.45, 53.6); for (let x = -18.5; x < -17.8; x += 0.09) slab(cloth, x, x + 0.045, 3.66, 3.98, 53.6, 53.612); // a canvas blind let down over the railing
   rail(-20.0, -19.25, 3.06, 53.2, 0.45, 0.1, 0.013); slab(soot, -20.0, -19.25, 2.98, 3.06, F, 53.24); // window box of iron at the next house
-  for (const [y, xs] of [[5.62, [-18.3, -18.12, -17.9, -16.7, -16.5]], [7.1, [-18, -17.6, -17.4]]]) { slab(iron, -18.5, -16.2, y - 0.006, y + 0.006, 53.3, 53.31); xs.forEach((x, i) => slab(cloths[(i * 3 + Math.round(y)) % 4], x, x + 0.13, y - 0.24 - 0.05 * (i % 2), y, 53.3, 53.312)); } // washing
+  for (const [y, xs] of [[5.62, [-18.3, -18.12, -17.9, -16.7, -16.5]], [7.1, [-18, -17.6, -17.4]]]) { slab(iron, -18.5, -16.2, y - 0.006, y + 0.006, 53.3, 53.31); xs.forEach((x, i) => hang(['shirt', 'towel', 'trousers'][(i + Math.round(y)) % 3], x - 0.02, y, 0.17, 0.27 + 0.05 * (i % 2), 53.3, cloths[(i * 3 + Math.round(y)) % 4])); } // washing
   for (const [x, y] of [[-18.2, 5.74], [-17.8, 5.74], [-16.4, 4.4], [-17.0, 3.0]]) { slab(rust, x, x + 0.14, y, y + 0.12, 53.3, 53.42); for (let i = 0; i < 9; i++) rod(cloths[0], [x + 0.07, y + 0.1, 53.36], [x + 0.07 + (rnd() - 0.5) * 0.3, y + 0.2 + rnd() * 0.25, 53.36 + (rnd() - 0.5) * 0.2], 0.012); } // potted plants
 
   // ---------- fire stair in front of the gap, landings joined by steep flights ----------
