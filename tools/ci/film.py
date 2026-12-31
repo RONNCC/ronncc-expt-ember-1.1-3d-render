@@ -16,17 +16,20 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 REF, FPS = 'reference/original-gold-video.mp4', 30
 # Exposure over the tram shot (frames 585-599), measured against the original: ours started dim and ended a little bright, the film holds steady.
 TRAM_GAIN = ((585, 1.15), (589, 1.065), (595, 1.0), (599, 0.96))
+# The tram's window frames and the shadowed street fell to black where the film's stay a dim blue-green. Levels added to black (r, g, b), nothing from TOE up.
+TRAM_LIFT, TOE = (10, 15, 19), 40
 
 
 def exposed(frame, src, dst):
-    """The frame's picture at dst: linked as it is, or with the shot's exposure (white stays white)."""
+    """The frame's picture at dst: linked as it is, or with the shot's exposure (white stays white) and lifted darks."""
     if not TRAM_GAIN[0][0] <= frame <= TRAM_GAIN[-1][0]:
         os.symlink(src, dst)
         return
     for (a, x), (b, y) in zip(TRAM_GAIN, TRAM_GAIN[1:]):
         if a <= frame <= b:
             g = x + (y - x) * (frame - a) / (b - a)
-    Image.open(src).convert('RGB').point([min(255, round(v * g / (1 + max(0, g - 1) * v / 255))) for v in range(256)] * 3).save(dst)
+    lit = [min(255, round(v * g / (1 + max(0, g - 1) * v / 255))) for v in range(256)]
+    Image.open(src).convert('RGB').point([round(v + c * max(0, 1 - v / TOE) ** 2) for c in TRAM_LIFT for v in lit]).save(dst)
 
 
 def ffmpeg(*args):
