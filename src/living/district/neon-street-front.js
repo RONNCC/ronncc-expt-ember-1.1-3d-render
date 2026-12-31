@@ -320,8 +320,10 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (let i = 0; i < 60; i++) { const x = -23 + rnd() * 14; if (x > -18.3 && x < -15.2) continue; const w = 0.08 + rnd() * 0.16, y = 0.15 + Math.floor(rnd() * 4) * 0.36; slab(cloths[i % 4], x, x + w, y, y + 0.1 + rnd() * 0.2, 52.2, 52.3 + rnd() * 0.3); } // goods on shelves and crates
 
   // ---------- the crowd: coats, heads and umbrella tops running into one another, dark against the lights behind them ----------
-  const coats = [0x05080a, 0x070a0c, 0x080706, 0x050b0b, 0x0a0807].map((c) => std(c, { roughness: 1, metalness: 0, emissive: 0x0b1114, emissiveIntensity: 1 })), silk = [0x0a1118, 0x0c151c, 0x0b1016, 0x0a141a].map((c, i) => std(c, { roughness: 0.6, metalness: 0, side: THREE.DoubleSide, emissive: [0x0a1016, 0x121b22, 0x0c1218, 0x182229][i], emissiveIntensity: 1 })); // the wet air in front of them lifts their black to blue
-  const figure = new THREE.LatheGeometry([[0.1, 0.3], [0.17, 0.42], [0.18, 0.62], [0.155, 0.78], [0.2, 0.98], [0.19, 1.08], [0.08, 1.15], [0.055, 1.18], [0.095, 1.25], [0.098, 1.33], [0.05, 1.41], [0, 1.42]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
+  // coats the signs light a little, each its own colour, so the street reads as people and not as cut-outs; the wet air in front lifts them further
+  const cloth4 = (e) => std(0x070a0c, { roughness: 1, metalness: 0, emissive: e, emissiveIntensity: 1 }), coats = [0x111b20, 0x2b4c53, 0x38462c, 0x533629, 0x2c4066, 0x16262c].map(cloth4), skin = [0x764633, 0x533326, 0x0e0c0c].map(cloth4), bags = [coats[0], coats[1], coats[3], cloth4(0xa9b9b6)];
+  const silk = [0x0a1118, 0x0c151c, 0x0b1016, 0x0a141a].map((c, i) => std(c, { roughness: 0.6, metalness: 0, side: THREE.DoubleSide, emissive: [0x162c33, 0x2c594c, 0x19293c, 0x3c5360][i], emissiveIntensity: 1 }));
+  const figure = new THREE.LatheGeometry([[0.1, 0.3], [0.17, 0.42], [0.18, 0.62], [0.155, 0.78], [0.2, 0.98], [0.19, 1.08], [0.08, 1.15], [0.055, 1.18]].map(([x, y]) => new THREE.Vector2(x, y)), 10), noddle = new THREE.LatheGeometry([[0.055, 1.18], [0.095, 1.25], [0.098, 1.33], [0.05, 1.41], [0, 1.42]].map(([x, y]) => new THREE.Vector2(x, y)), 10); // the head, apart so that a face can catch the light
   const leg = new THREE.CylinderGeometry(0.075, 0.05, 1, 7), ribs = 8, dome = new THREE.SphereGeometry(0.45, ribs * 2, 5, 0, Math.PI * 2, 0, 1.2); // cloth drawn tight between the ribs: its edge hangs in scallops
   { const q = dome.attributes.position; for (let i = 0; i < q.count; i++) { const v = i % (ribs * 2 + 1) % 2, t = Math.floor(i / (ribs * 2 + 1)) / 5; if (v) { q.setY(i, q.getY(i) + 0.05 * t * t); q.setX(i, q.getX(i) * (1 - 0.06 * t)); q.setZ(i, q.getZ(i) * (1 - 0.06 * t)); } } dome.computeVertexNormals(); }
   const put = (geo, mat, x, y, z, s = [1, 1, 1], ry = 0, tilt = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); m.rotation.set(tilt, ry, tilt * 0.7); parts.add(m); };
@@ -332,9 +334,10 @@ export function buildFront(THREE, { group, halo, rnd }) {
     const small = WALKING ? 1 : 0.6; // film: umbrellas half hidden the whole street from the upper deck
     const x = cx + (i - (n - 1) / 2) * (WALKING ? 0.34 : 0.5) + (rnd() - 0.5) * 0.2, z = cz + (rnd() - 0.5) * 0.9, h = 1.02 + rnd() * 0.2, wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = cx < -20 && !i ? vest : some(coats), step = 0.05 + rnd() * 0.09;
     for (const e of [-1, 1]) put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
-    put(figure, c, x, 0.15, z, [wide, h, wide * 0.72], turn, (rnd() - 0.5) * 0.14);
+    const sway = (rnd() - 0.5) * 0.14;
+    put(figure, c, x, 0.15, z, [wide, h, wide * 0.72], turn, sway); put(noddle, skin[(i + Math.round(-cx)) % 3], x, 0.15, z, [wide, h, wide * 0.72], turn, sway);
     for (const e of [-1, 1]) rod(c, [x + e * 0.17 * wide, 0.15 + 1.05 * h, z], [x + e * (0.2 + rnd() * 0.06), 0.15 + (0.62 + rnd() * 0.14) * h, z + 0.04 + rnd() * 0.16], 0.035); // arms
-    if (rnd() < 0.5) slab(some(coats), x + 0.16, x + 0.36, 0.15 + 0.34, 0.15 + 0.62, z - 0.05, z + 0.06); // a bag
+    if (rnd() < 0.5) slab(some(bags), x + 0.16, x + 0.36, 0.15 + 0.34, 0.15 + 0.62, z - 0.05, z + 0.06); // a bag
     if (i < wet && (WALKING || i === 0)) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [small, 0.5 * small, small], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
   }
