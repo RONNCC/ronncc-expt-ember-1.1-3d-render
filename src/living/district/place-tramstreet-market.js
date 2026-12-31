@@ -149,7 +149,16 @@ const STALLS = {
     }
     K.at(w / 2 - 0.5, 0.805, 0.32, 0.5, () => { // gramophone
       K.box(0x5a3018, 0, 0.09, 0, 0.36, 0.18, 0.36, { m: 'gloss' }); K.cyl(0x121416, 0, 0.19, 0, 0.15, 0.15, 0.015, { seg: 16, m: 'gloss' }); K.cyl(0xc99a4c, 0, 0.2, 0, 0.05, 0.05, 0.004);
+      if (WALKING) K.apart(() => { // a brass horn: a bent neck, eight petals with their seams, a rolled lip, dark inside
+        const A = -1.15, at = (r, h, t) => { const x = r * Math.sin(t), z = r * Math.cos(t); return [x, 0.5 + h * Math.cos(A) - z * Math.sin(A), 0.2 + h * Math.sin(A) + z * Math.cos(A)]; }, P = [[0.028, 0], [0.038, 0.09], [0.062, 0.18], [0.11, 0.27], [0.18, 0.33], [0.255, 0.365]];
+        for (const [a, b, r] of [[[0.09, 0.2, 0.09], [0.07, 0.34, 0.2], 0.016], [[0.07, 0.34, 0.2], [0.03, 0.45, 0.23], 0.021], [[0.03, 0.45, 0.23], [0, 0.5, 0.2], 0.027]]) K.rod(0x8a6a2c, a, b, r, { m: 'gloss', seg: 10 });
+        K.lathe(0x8e6a2e, 0, 0.5, 0.2, P, { rx: A, m: 'gloss', seg: 32 }); K.lathe(0x4a3412, 0, 0.5, 0.2, [[0.25, 0.364], [0.176, 0.322], [0.105, 0.262], [0.056, 0.172], [0.03, 0.08], [0.012, 0.01]], { rx: A, seg: 32 });
+        for (let i = 0; i < 8; i++) for (let j = 1; j < P.length; j++) K.rod(0x5a421a, at(P[j - 1][0] + 0.001, P[j - 1][1], (i * Math.PI) / 4), at(P[j][0] + 0.001, P[j][1], (i * Math.PI) / 4), 0.0032, { seg: 4 });
+        for (let i = 0; i < 32; i++) K.rod(0xc8a050, at(0.257, 0.367, (i * Math.PI) / 16), at(0.257, 0.367, ((i + 1) * Math.PI) / 16), 0.0075, { m: 'gloss', seg: 6 });
+        K.rod(0xc99a4c, [-0.15, 0.2, -0.1], [-0.02, 0.215, 0.02], 0.007, { seg: 6 }); K.cyl(0x8a2a1c, 0, 0.202, 0, 0.05, 0.05, 0.004, { seg: 20 }); K.rod(0xc99a4c, [0.18, 0.09, 0], [0.24, 0.09, 0], 0.008); K.rod(0xc99a4c, [0.24, 0.09, 0], [0.24, 0.16, 0], 0.008); K.ball(0x2a1a10, 0.24, 0.175, 0, 0.018, 0.024, 0.018); });
+      else {
       K.rod(0xc99a4c, [0.0, 0.2, 0.15], [0, 0.5, 0.2], 0.015); K.lathe(0xc08a3e, 0, 0.5, 0.2, [[0.03, 0], [0.05, 0.14], [0.11, 0.27], [0.24, 0.36], [0.27, 0.37]], { rx: -1.15, m: 'gloss', seg: 14 }); K.lathe(0x7a5420, 0, 0.5, 0.2, [[0.265, 0.369], [0.235, 0.355], [0.1, 0.265], [0.04, 0.14], [0.02, 0]], { rx: -1.15, seg: 14 });
+      }
     });
     seller(K, 0.2, 1.4, 'phone', 0x6a5a48);
   },
@@ -178,10 +187,18 @@ const STALLS = {
     frame(K, w, { canopy: [0x5c6d74, 0xcfc3a4], sign: ['廣生', '#efe0b8', '#38424a'], apron: 0x6a5a40, bulbs: 2 });
     for (let k = 0; k < Math.floor((w - 0.3) / 0.27); k++) for (let r = 0; r < 3; r++) {
       const x = -w / 2 + 0.28 + k * 0.27, z = 0.17 + r * 0.3, n = 2 + Math.floor(K.rnd() * 5), col = K.pick([0xe4e0d0, 0xdfe6e4, 0x9fc0c4, 0xd8d0b4]);
-      for (let j = 0; j < n; j++) K.cyl(col, x, 0.84 + j * 0.035, z, 0.1, 0.055, 0.05, { m: 'gloss', seg: 7, open: j < n - 1 });
+      if (WALKING) K.apart(() => { const band = [0x2f5a86, 0x8a2a20, 0x3f7a5a][(k + r) % 3]; for (let j = 0; j < n; j++) K.lathe(col, x, 0.822 + j * 0.03, z, [[0.036, 0], [0.04, 0.008], [0.074, 0.022], [0.094, 0.044], [0.1, 0.056], [0.093, 0.055], [0.07, 0.03], [0.04, 0.018], [0.001, 0.016]], { m: 'gloss', seg: 20 }); K.ring(band, x, 0.873 + (n - 1) * 0.03, z, 0.099, 0.0035, { rx: Math.PI / 2, seg: 22 }); }); // on foot: round bowls, nested, a painted rim on the top one
+      else
+        for (let j = 0; j < n; j++) K.cyl(col, x, 0.84 + j * 0.035, z, 0.1, 0.055, 0.05, { m: 'gloss', seg: 7, open: j < n - 1 });
     }
     K.rod(WOOD, [-w / 2, 2.05, 0], [w / 2, 2.05, 0], 0.015);
-    for (let k = 0; k < Math.floor(w / 0.42); k++) { const x = -w / 2 + 0.3 + k * 0.42; if (k % 3) { K.cyl(K.pick([0x8fa4a8, 0xb9b28c, 0x6f8f8a]), x, 1.82, -0.02, 0.17, 0.12, 0.09, { rx: Math.PI / 2, m: 'gloss', seg: 12 }); } else { K.ball(0xa8aeb0, x, 1.8, 0, 0.12, 0.1, 0.12, { m: 'gloss' }); K.ring(0x2a2a2a, x, 1.92, 0, 0.09, 0.012, { seg: 8 }); } } // basins, kettles
+    for (let k = 0; k < Math.floor(w / 0.42); k++) { const x = -w / 2 + 0.3 + k * 0.42; if (k % 3) { const col = K.pick([0x8fa4a8, 0xb9b28c, 0x6f8f8a]); if (WALKING) K.apart(() => { K.lathe(col, x, 1.82, 0.03, [[0.001, 0.004], [0.095, 0], [0.108, 0.012], [0.155, 0.062], [0.176, 0.07], [0.176, 0.082], [0.152, 0.076], [0.1, 0.024], [0.001, 0.022]], { rx: -Math.PI / 2, m: 'gloss', seg: 28 }); K.lathe(0x24445e, x, 1.82, 0.03, [[0.172, 0.079], [0.181, 0.078], [0.172, 0.086]], { rx: -Math.PI / 2, m: 'gloss', seg: 28 }); for (let q = 0; q < 6; q++) K.ball(0x9a3424, x + Math.cos(q * 1.047) * 0.028, 1.82 + Math.sin(q * 1.047) * 0.028, 0.006, 0.017, 0.017, 0.004); K.ball(0xc89a3a, x, 1.82, 0.004, 0.012, 0.012, 0.005); K.rod(0x8a8470, [x, 1.99, 0.02], [x, 2.05, 0], 0.004); }); // enamel basins hung mouth outwards, a flower painted in each
+      else K.cyl(col, x, 1.82, -0.02, 0.17, 0.12, 0.09, { rx: Math.PI / 2, m: 'gloss', seg: 12 }); } else if (WALKING) K.apart(() => { // an aluminium kettle: flat bottom, shoulder, lid and knob, a spout, the bail over the rail
+        K.lathe(0x9aa2a6, x, 1.69, 0, [[0.001, 0], [0.098, 0], [0.114, 0.018], [0.116, 0.085], [0.098, 0.135], [0.062, 0.158], [0.058, 0.168], [0.03, 0.182], [0.001, 0.186]], { m: 'gloss', seg: 28 });
+        K.ring(0x747c80, x, 1.777, 0, 0.117, 0.004, { rx: Math.PI / 2, seg: 28 }); K.ball(0x1c1a18, x, 1.89, 0, 0.022, 0.018, 0.022);
+        K.rod(0x9aa2a6, [x + 0.1, 1.74, 0], [x + 0.17, 1.81, 0], 0.018, { m: 'gloss', seg: 8 }); K.rod(0x9aa2a6, [x + 0.17, 1.81, 0], [x + 0.19, 1.86, 0], 0.012, { m: 'gloss', seg: 8 });
+        for (let q = 0; q < 8; q++) { const a = (q * Math.PI) / 8, b = a + Math.PI / 8; K.rod(0x3a3430, [x - Math.cos(a) * 0.085, 1.84 + Math.sin(a) * 0.215, 0], [x - Math.cos(b) * 0.085, 1.84 + Math.sin(b) * 0.215, 0], 0.006, { seg: 5 }); } });
+      else { K.ball(0xa8aeb0, x, 1.8, 0, 0.12, 0.1, 0.12, { m: 'gloss' }); K.ring(0x2a2a2a, x, 1.92, 0, 0.09, 0.012, { seg: 8 }); } } // basins, kettles
     seller(K, -0.4, 1.5, 'stand', 0x55606a);
   },
   papers(K, w, i) {
