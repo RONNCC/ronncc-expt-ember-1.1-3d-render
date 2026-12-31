@@ -808,6 +808,8 @@ def hair(col, parent):
         if name == "cut.fore":                                                # fewer, thicker hairs, light and grey by turns, so each one reads
             R = R * 1.8
             tone = np.clip(tone * np.where(np.random.default_rng(7).uniform(size=(n, 1)) < 0.4, 0.35, 1.25), 0, 1)
+        jit = np.random.default_rng(n + 2).normal(0, 4.0, (n, 1))     # the hair parts over the middle of the neck
+        R = np.where((ey > 402.0 + 1.5 * np.abs(ex - 208.0) + jit) & (np.abs(ex - 208.0) < 34), 0.0, R)
         hc = bpy.data.hair_curves.new("rider.hair." + name)
         hc.add_curves([NP] * n)
         hc.points.foreach_set("position", (P + HEAD).astype(np.float32).ravel())
