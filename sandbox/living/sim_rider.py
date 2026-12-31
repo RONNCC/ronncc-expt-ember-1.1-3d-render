@@ -892,7 +892,7 @@ def no_fill(col):
     return done
 
 
-SWAY = np.array([-0.00125, 0.00231, -0.00053])  # metres a frame: the car slows, and she leans and sinks with it
+SWAY = np.zeros(3)  # metres a frame: the car slows, and she leans and sinks with it
 
 
 def sway(root, a, b):
