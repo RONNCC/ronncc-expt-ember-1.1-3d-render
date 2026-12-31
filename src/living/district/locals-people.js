@@ -20,7 +20,7 @@ const WEAR = {
   office: { coat: [0xc3cbd4, 0x6f86a6, 0xd5cdb8, 0x8b949c], legs: [0x2a2b2f, 0x33302c] },
   elder: { coat: [0x33403a, 0x2e3444, 0x4d3b30, 0x55585c], legs: [0x2b2c30, 0x3a362f] },
   cook: { coat: [0x9d9b8e, 0x4a6470, 0x3d5244], legs: [0x24262c, 0x3b362f] },
-  raincoat: { coat: [0x6f6c3d, 0x35506a, 0x4e5a4a], legs: [0x222222] },
+  raincoat: { coat: [0x87834a, 0x50708c, 0x6c7e68], legs: [0x222222] },
   hoodie: { coat: [0x2b3a55, 0x5b3b2c, 0x3c4a3a], legs: [0x20242c] },
   auntie: { coat: [0x5a2f3c, 0x34445a, 0x5b4b60, 0x3f5d58], legs: [0x232327, 0x2d2a2c] },
   cardigan: { coat: [0x6b3f48, 0x46595a, 0x8b7a66, 0x3e4660], legs: [0x2a2a30, 0x4a3d36] },
@@ -30,6 +30,7 @@ const WEAR = {
   child: { coat: [0x7a3b38, 0x3f5a52, 0xa08350, 0x4a5a78], legs: [0x2a3040, 0x4a3d36] },
 };
 const CHILD = WALKING ? 'child' : 'pupil', YOUTH = WALKING ? 'office' : 'hoodie'; // on foot: no rucksacks, no hooded tops (clothes-walk.js)
+const CHATS = new Set(['talk', 'smoke', 'phone', 'stand']); // one looks these in the face, and a raincoat's hood is a blank from the side or behind
 const WORKS = new Set(['cook', 'serve', 'carry', 'push_cart', 'sweep', 'mend', 'crouch', 'choose']);
 export function dress(q) { // look and colours from what locals.js already decided about the person
   const u = q.r5, white = q.hair >= 0x600000 && !q.child;
@@ -37,7 +38,7 @@ export function dress(q) { // look and colours from what locals.js already decid
     : q.female ? (WORKS.has(q.act) || white ? 'auntie' : q.skirt > 0 ? (q.seated ? 'cardigan' : u < 0.4 ? 'cardigan' : u < 0.7 ? 'trench' : 'hero') : u < 0.6 ? 'auntie' : 'cardigan')
       : q.act === 'cook' || (q.act === 'serve' && u < 0.75) || q.apron >= 0 ? 'cook' : white ? 'elder' : q.wear === 'raincoat' ? 'raincoat'
         : WORKS.has(q.act) || q.wear === 'singlet' ? (u < (q.seated && q.act !== 'eat' ? 0 : 0.7) ? 'cook' : u < 0.85 ? 'office' : 'elder') : q.act === 'fish' ? (u < 0.7 ? 'raincoat' : 'elder')
-          : q.wear === 'shirt' ? 'office' : u < 0.2 && !q.seated ? YOUTH : u < 0.35 && !q.seated ? 'raincoat' : u < 0.82 ? 'office' : 'elder';
+          : q.wear === 'shirt' ? 'office' : u < 0.2 && !q.seated ? YOUTH : u < 0.35 && !q.seated && !CHATS.has(q.act) ? 'raincoat' : u < 0.82 ? 'office' : 'elder';
   const w = WEAR[look], want = new THREE.Color(look === 'cook' ? (q.apron >= 0 ? q.apron : 0x4a6470) : q.coat), c = new THREE.Color();
   let coat = w.coat[0], bd = 9;
   for (const h of w.coat) { c.setHex(h); const d = (c.r - want.r) ** 2 + (c.g - want.g) ** 2 + (c.b - want.b) ** 2; if (d < bd) { bd = d; coat = h; } }
