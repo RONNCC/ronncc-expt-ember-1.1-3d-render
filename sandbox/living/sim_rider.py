@@ -190,7 +190,7 @@ RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
-RIM = 0.2  # warm light that the lamps outside leave along the lit edge and the crest
+RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
@@ -574,7 +574,7 @@ def hair_material():
     ray = node("ShaderNodeLightPath").outputs["Is Shadow Ray"]
     through = node("ShaderNodeMath", {0: ray, 1: THROUGH}, operation="MULTIPLY").outputs[0]
     shade = node("ShaderNodeMixShader", {0: through, 1: both.outputs[0], 2: node("ShaderNodeBsdfTransparent").outputs[0]})
-    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.78, 0.56, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
+    lamp = node("ShaderNodeEmission", {"Color": (1.0, 0.68, 0.36, 1), "Strength": node("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]})
     surface(node("ShaderNodeAddShader", {0: shade.outputs[0], 1: lamp.outputs[0]}).outputs[0])
     return mat
 
@@ -797,10 +797,11 @@ def hair(col, parent):
         tone = tone * np.where(dark, 1 - front * (1 - deep), 1 + front * 0.18)
         R = R * np.where(dark | (front[:, NP // 2:NP // 2 + 1] < 0.5), 1.0, thin)
         tone = tone * (1 - 0.05 * smooth(245, 285, ex) * smooth(165, 215, ey))           # the side in the film is greyer than lit
-        tone = tone * (1 - 0.65 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
+        tone = tone * (1 - 0.35 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
         tone = tone * (1 - 0.3 * np.exp(-(((ex - 278) / 42) ** 2 + ((ey - 150) / 60) ** 2)))   # the film's front is grey, not white
+        tone = tone * (1 - 0.45 * np.exp(-(((ex - 70) / 85) ** 2 + ((ey - 170) / 80) ** 2)))   # the film's crown is in shade on this side
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
