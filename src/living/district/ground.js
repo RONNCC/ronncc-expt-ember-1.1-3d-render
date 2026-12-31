@@ -195,6 +195,7 @@ export function createGround(THREE, { seed = 1723 } = {}) {
     paint: std('paint', WALKING ? 0x84877f : 0xb4b6ae, { roughness: 0.5, ...decal, polygonOffsetFactor: -6 }),
     paintYellow: std('paintYellow', 0xa07c30, { roughness: 0.5, ...decal, polygonOffsetFactor: -6 }),
     iron: std('castIron', WALKING ? 0x24282a : 0x3a3b3b, WALKING ? { roughness: 0.82, metalness: 0.05 } : { roughness: 0.42, metalness: 0.6 }), // on foot: as a mirror it took the whole colour of one sign
+    ironWorn: std('castIronWorn', 0x77766c, { roughness: 0.62, metalness: 0.2 }), // on foot: the parts tyres and feet keep bright, or a cover reads as a hole in the road
     pit: std('drainPit', 0x050606, { roughness: 0.15 }),
     rail: std('railing', 0x8b9294, { roughness: 0.38, metalness: 0.75 }),
     litter: std('litter', 0xffffff, { roughness: 0.55, vertexColors: true, side: THREE.DoubleSide }),
@@ -282,18 +283,19 @@ export function createGround(THREE, { seed = 1723 } = {}) {
       mtx(x0 + (x1 - x0) * (i + 0.5) / n, 0.0035, z0 + (z1 - z0) * (i + 0.5) / n, a + (r() < 0.5 ? Math.PI : 0), len / n));
   }
   const lift = (a, y, b) => (u, h, v) => [a + u, y + h, b + v];
-  const cover = (x, z, R, y, ry) => many('manhole', 'iron', (m) => { // round iron cover, 0.6 m: frame ring, joint, plate with raised studs
+  const cover = (x, z, R, y, ry) => { const put = mtx(x, y, z, ry, R / 0.3, 1, R / 0.3); // round iron cover, 0.6 m: frame ring, joint, plate with raised studs
+    for (const worn of WALKING ? [false, true] : [null]) many(worn ? 'manholeTop' : 'manhole', worn ? 'ironWorn' : 'iron', (m) => { const is = (top) => worn === null || worn === top;
     const R = 0.3, N = 24, at = (q, a, h) => [q * Math.cos(a), h, -q * Math.sin(a)];
-    const ring = (q0, h0, q1, h1) => { for (let i = 0; i < N; i++) { const a = (i / N) * 2 * Math.PI, b = ((i + 1) / N) * 2 * Math.PI; m.quad(at(q0, a, h0), at(q0, b, h0), at(q1, b, h1), at(q1, a, h1)); } };
-    ring(R + 0.05, 0.003, R + 0.045, 0.011); ring(R + 0.045, 0.011, R + 0.007, 0.011); ring(R + 0.007, 0.011, R + 0.004, 0.0065); ring(R + 0.004, 0.0065, R, 0.0065); ring(R, 0.0065, R - 0.004, 0.009);
-    ring(R - 0.004, 0.009, 0.0001, 0.009); ring(R * 0.93, 0.009, R * 0.915, 0.0135); ring(R * 0.915, 0.0135, R * 0.87, 0.0135); ring(R * 0.87, 0.0135, R * 0.855, 0.009);
+    const ring = (q0, h0, q1, h1, top = false) => { if (is(top)) for (let i = 0; i < N; i++) { const a = (i / N) * 2 * Math.PI, b = ((i + 1) / N) * 2 * Math.PI; m.quad(at(q0, a, h0), at(q0, b, h0), at(q1, b, h1), at(q1, a, h1)); } };
+    ring(R + 0.05, 0.003, R + 0.045, 0.011); ring(R + 0.045, 0.011, R + 0.007, 0.011, true); ring(R + 0.007, 0.011, R + 0.004, 0.0065); ring(R + 0.004, 0.0065, R, 0.0065); ring(R, 0.0065, R - 0.004, 0.009);
+    ring(R - 0.004, 0.009, 0.0001, 0.009); ring(R * 0.93, 0.009, R * 0.915, 0.0135); ring(R * 0.915, 0.0135, R * 0.87, 0.0135, true); ring(R * 0.87, 0.0135, R * 0.855, 0.009);
     const s = R / 5.4; // studs in basket weave
     for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
-      if (Math.hypot(i, j) * s > R * 0.8) continue;
+      if (!is(true) || Math.hypot(i, j) * s > R * 0.8) continue;
       const w = (i + j) & 1; m.block(w ? s * 0.78 : s * 0.3, 0.0045, w ? s * 0.3 : s * 0.78, 0, undefined, lift(i * s, 0.009, j * s));
     }
     return m;
-  }, mtx(x, y, z, ry, R / 0.3, 1, R / 0.3));
+  }, put); };
   const hatch = (x, z, w, d, y) => many('hatch', 'iron', (m) => { // small lid (hydrant, valve, telecoms) set in the paving, 0.5 x 0.36
     const w = 0.5, d = 0.36;
     for (const [a, b, sx, sz] of [[0, -d / 2, w + 0.05, 0.025], [0, d / 2, w + 0.05, 0.025], [-w / 2, 0, 0.025, d], [w / 2, 0, 0.025, d]]) m.block(sx, 0.006, sz, 0.002, undefined, lift(a, 0, b));
