@@ -189,7 +189,7 @@ N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
-WAVE = 0.0028, 0.046  # metres: how far a lock swings to the side, and the length of one wave
+WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
 RIM = 0.2  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
@@ -433,7 +433,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
     P = off_neck(P, 0.0015 + 0.35 * lift)
     R = RADIUS * rng.uniform(0.75, 1.25, (n, 1)) * (1 - 0.75 * u ** 3) * np.where(fly, 0.7, 1)
-    tone = np.clip(0.62 + rng.normal(0, 0.14, clumps)[c] + rng.normal(0, 0.11, n), 0, 1)[:, None]
+    tone = np.clip(0.60 + rng.normal(0, 0.24, clumps)[c] + rng.normal(0, 0.11, n), 0, 1)[:, None]
     tone = np.clip(tone + STRIPE[0] * stripe, 0, 1)
     return P, R, tone * (1 - under * smooth(150, 285, px[..., 1]))   # darker underneath, toward the nape
 
@@ -448,9 +448,9 @@ def halo(rng, n):
     b = along(FACE_STROKES, np.full(n, 1.99), t + reach * u)
     px = np.where(top[:, None, None], a, b)
     out = unit(px - np.array([170.0, 300.0]))
-    px = px - out * 3 + out * ((3 + np.minimum(rng.exponential(4.0, (n, 1)), 15)) * u ** rng.uniform(0.8, 1.8, (n, 1)))[..., None]
+    px = px - out * 3 + out * ((4 + np.minimum(rng.exponential(6.0, (n, 1)), 20)) * u ** rng.uniform(0.8, 1.8, (n, 1)))[..., None]
     P = onto_head(px, np.full((n, NP), 0.012)) + np.array([0, 1.0, 0]) * rng.uniform(-0.015, 0.015, (n, 1))[..., None]
-    return P, RADIUS * 0.55 * rng.uniform(0.7, 1.2, (n, 1)) * (1 - 0.7 * u ** 2), rng.uniform(0.3, 0.7, n)
+    return P, RADIUS * 0.95 * rng.uniform(0.7, 1.2, (n, 1)) * (1 - 0.6 * u ** 2), rng.uniform(0.3, 0.7, n)
 
 
 def groom():
@@ -512,11 +512,11 @@ def groom():
     sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.2, m)))
     sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.010, 0.016), 0.24, 4, 0.035, 0.72)))
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
-    sets.append(("cut.halo", *halo(rng, 1200)))
+    sets.append(("cut.halo", *halo(rng, 2600)))
     for k, (a, b) in enumerate(GAP_STROKES):                                                                # thin slits, each its own
         P, R, tone = laid(rng, [a, b], 260, 6, (0.0185, 0.0205), 0.45, 6.5, 0.03, 0.0)    # over the mass, or they are buried
         sets.append(("cut.gap%d" % k, P, R, tone * 0.05))                                                            # dark between the strands at the side
-    sets.append(("cut.rim", *halo(rng, 500)))                                                               # and more frizz round the outline
+    sets.append(("cut.rim", *halo(rng, 1600)))                                                               # and more frizz round the outline
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
@@ -800,6 +800,7 @@ def hair(col, parent):
         tone = tone * (1 - 0.65 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
+        tone = tone * (1 - 0.3 * np.exp(-(((ex - 278) / 42) ** 2 + ((ey - 150) / 60) ** 2)))   # the film's front is grey, not white
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
