@@ -566,10 +566,10 @@ def hair_material():
     ramp = node("ShaderNodeValToRGB", {0: tone})
     ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (0.110, 0.140, 0.172, 1), (0.60, 0.68, 0.72, 1)
     b = node("ShaderNodeBsdfHairPrincipled", model="CHIANG", parametrization="COLOR")
-    b.inputs["Roughness"].default_value = 0.55
-    b.inputs["Radial Roughness"].default_value = 0.75
+    b.inputs["Roughness"].default_value = 0.7
+    b.inputs["Radial Roughness"].default_value = 0.88
     b.inputs["Coat"].default_value = 0.0
-    b.inputs["Random Roughness"].default_value = 0.2
+    b.inputs["Random Roughness"].default_value = 0.1
     nt = mat.node_tree
     nt.links.new(ramp.outputs[0], b.inputs["Color"])
     # The film shot has two bounces, and fine hair needs dozens: light that goes on through the hair is made up for here. Half of a
@@ -809,6 +809,9 @@ def hair(col, parent):
         tone = tone * (1 - 0.3 * np.exp(-(((ex - 278) / 42) ** 2 + ((ey - 150) / 60) ** 2)))   # the film's front is grey, not white
         tone = tone * (1 - 0.45 * np.exp(-(((ex - 70) / 85) ** 2 + ((ey - 170) / 80) ** 2)))   # the film's crown is in shade on this side
         tone = tone * 0.86
+        forelock = np.exp(-(((ex - 298) / 36) ** 2 + ((ey - 172) / 42) ** 2))       # below its tip the film's forelock is grey, not white
+        tone = tone * (1 - 0.2 * forelock)
+        tone = np.clip(tone * (1 + 0.3 * np.exp(-(((ex - 232) / 55) ** 2 + ((ey - 255) / 70) ** 2))), 0, 1)   # the film's side is lit through
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
@@ -837,6 +840,7 @@ def hair(col, parent):
         soft = np.where(dark[:, 0] & (fm > 0.5), 0.97, soft + fm * np.maximum(0, 0.1 - soft))
         if name in ("cut.mass", "cut.fill"):                                   # a strand's gloss ignores its colour: a dark lock is dull
             soft = np.where(tone[:, NP // 2] < 0.40, np.maximum(soft, 0.92), soft)
+        soft = soft + (0.7 - soft) * forelock[:, NP // 2]
         hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", soft.astype(np.float32))
         mesh_object(hc.name, hc, mat, col, parent)
         total += n
