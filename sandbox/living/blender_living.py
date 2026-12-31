@@ -181,8 +181,8 @@ def apply_living(cfg, scene):
             cam.data.keyframe_insert("lens", frame=f0 + i)
         rep["fov"] = [cc["fovTrack"][0], cc["fovTrack"][-1]]
     dof = cc.get("dof")
-    if cfg.get("lens"):  # the Blender picture's own lens: where it is focused and how wide it is open
-        dof = {"fstop": cfg["lens"]["fstop"], "focusTrack": [cfg["lens"]["focusDist"]] * (cfg["frame1"] - f0 + 1)}
+    if cfg.get("depthOfField"):  # the Blender picture's own lens: where it is focused and how wide it is open
+        dof = {"fstop": cfg["depthOfField"]["fstop"], "focusTrack": [cfg["depthOfField"]["focusDist"]] * (cfg["frame1"] - f0 + 1)}
     if dof:
         cam.data.dof.use_dof = True
         cam.data.dof.aperture_fstop = dof["fstop"]
