@@ -1,0 +1,8 @@
+{ "t": 17, "spots": [
+  {"name": "main road west", "pos": [16, 31], "look": [-30, 5, 31]},
+  {"name": "main road east", "pos": [26, 33.5], "look": [70, 5, 33]},
+  {"name": "under a large sign", "pos": [10, 24.4], "look": [2.2, 5, 22.6]},
+  {"name": "tram street east", "pos": [50, 68.5], "look": [80, 6, 70]},
+  {"name": "tram street west", "pos": [10, 68.5], "look": [-36, 5.5, 68]},
+  {"name": "crossing kerb", "pos": [20.5, 24.2], "look": [12, 1.6, 36]}
+] }
