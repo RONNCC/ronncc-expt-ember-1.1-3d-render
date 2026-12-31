@@ -44,11 +44,11 @@ function rng32(seed) {
 function makeBatch(THREE, rnd, ao = true, lamps = []) {
   const tpl = {
     box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1),
-    cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 6), cylF: new THREE.CylinderGeometry(0.5, 0.5, 1, 11), top: new THREE.CylinderGeometry(0.5, 0.5, 1, 26),
+    cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 6), cylF: new THREE.CylinderGeometry(0.5, 0.5, 1, WALKING ? 24 : 11), top: new THREE.CylinderGeometry(0.5, 0.5, 1, 26),
     tub: new THREE.CylinderGeometry(0.5, 0.38, 1, 8, 1, true), rod: new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true),
     cone: new THREE.ConeGeometry(0.5, 1, 7), roof4: new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
     ...(WALKING ? { ballR: new THREE.SphereGeometry(0.5, 14, 9) } : {}), // a lit bulb at the rail is looked at from close by
-    ball: new THREE.SphereGeometry(0.5, 7, 5), ring: new THREE.TorusGeometry(0.5, 0.11, 4, 10),
+    ball: new THREE.SphereGeometry(0.5, WALKING ? 12 : 7, WALKING ? 8 : 5), ring: new THREE.TorusGeometry(0.5, 0.11, 4, 10),
     wheel: new THREE.TorusGeometry(0.5, 0.04, 3, 16), pole: new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true),
     ballS: new THREE.SphereGeometry(0.5, WALKING ? 9 : 5, WALKING ? 6 : 3), ringS: new THREE.TorusGeometry(0.5, 0.11, 3, 8), cylS: new THREE.CylinderGeometry(0.5, 0.5, 1, WALKING ? 9 : 5), // hand-sized things
     hood: new THREE.CylinderGeometry(0.5, 0.5, 1, 9, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2),
@@ -466,9 +466,13 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     for (const s of [-1, 1]) box(M.matte, col, 0, h / 2 + s * (h / 2 - 0.05), 0, w, 0.08, d);
   }); };
   const crates = (x, z, ry, y = SW, rows = [3, 2, 1]) => B.at(x, y, z, ry, () => { rows.forEach((n, j) => { for (let i = 0; i < n; i++) crate((i - (n - 1) / 2) * 0.86 + (rnd() - 0.5) * 0.08, j * 0.56, (rnd() - 0.5) * 0.1, 0.8, 0.55, 0.62, (rnd() - 0.5) * 0.14, [C.woodPale, C.wood, 0x7a6a4a][(rnd() * 3) | 0]); }); block(0, 0, rows[0] * 0.43 + 0.02, 0.36, rows.length * 0.56); });
-  const sack = (x, y, z, ry = 0, col = 0x9a8a66) => { B.add('ball', M.matte, col, x, y + 0.14, z, 0.85, 0.32, 0.5, ry); };
+  const sack = (x, y, z, ry = 0, col = 0x9a8a66) => { if (!WALKING) { B.add('ball', M.matte, col, x, y + 0.14, z, 0.85, 0.32, 0.5, ry); return; }
+    const c = Math.cos(ry), s = Math.sin(ry), sq = (v, e) => Math.sign(v) * Math.abs(v) ** e, at = (px, py, pz) => [x + px * c + pz * s, y + py, z - px * s + pz * c]; // a filled sack: square-shouldered, sat flat, creased, its corners tied
+    B.skin(M.matte, col, 24, 12, (u, w) => { const a = -u * 2 * Math.PI, f = (w - 0.5) * Math.PI, q = Math.abs(Math.cos(f)) ** 0.6, h = sq(Math.sin(f), 0.85), k = 1 + 0.035 * Math.sin(a * 7 + x * 9 + w * 8) * q;
+      return at(sq(Math.cos(a), 0.62) * q * 0.42 * k, 0.11 + h * (h > 0 ? 0.17 : 0.11) - 0.02 * Math.cos(a) ** 2 * q * (h > 0 ? 1 : 0), sq(Math.sin(a), 0.75) * q * 0.245 * k); }, { coat: COAT.cloth, su: 2.2, sv: 0.6 });
+    for (const e of [-1, 1]) for (const k of [-1, 1]) B.bar(M.matte, col, at(e * 0.39, 0.115, k * 0.02), at(e * 0.475, 0.14 + 0.02 * k, k * 0.07), 0.022); };
   const sacks = (x, z, ry, y = SW) => B.at(x, y, z, ry, () => { for (let i = 0; i < 3; i++) sack((i - 1) * 0.7, 0, 0, 0.1 * i); for (let i = 0; i < 2; i++) sack((i - 0.5) * 0.7, 0.24, 0.03, -0.1); sack(0.1, 0.48, 0, 0.2); block(0, 0, 1.1, 0.32, 0.8); });
-  const drum = (x, z, y = SW, col = C.rust) => { B.add('cylF', M.metal, col, x, y + 0.44, z, 0.58, 0.88, 0.58); for (const h of [0.3, 0.58]) B.add('cylF', M.metal, col, x, y + h, z, 0.62, 0.035, 0.62); };
+  const drum = (x, z, y = SW, col = C.rust) => { if (WALKING) { turned(M.metal, col, x, y, z, [[0.28, 0], [0.305, 0.015], [0.29, 0.035], [0.29, 0.28], [0.308, 0.3], [0.29, 0.32], [0.29, 0.56], [0.308, 0.58], [0.29, 0.6], [0.29, 0.85], [0.308, 0.87], [0.3, 0.885], [0.28, 0.88], [0.272, 0.853], [0.14, 0.855], [0.001, 0.858]], COAT.metal, { seg: 30 }); B.add('cylS', M.metal, 0x55503f, x + 0.15, y + 0.866, z + 0.05, 0.07, 0.022, 0.07); return; } B.add('cylF', M.metal, col, x, y + 0.44, z, 0.58, 0.88, 0.58); for (const h of [0.3, 0.58]) B.add('cylF', M.metal, col, x, y + h, z, 0.62, 0.035, 0.62); };
   const bin = (x, z, y = SW) => { B.add('tub', M.metal, 0x4c5a58, x, y + 0.4, z, 0.56, 0.8, 0.56); B.add('cylF', M.metal, 0x5c6a68, x, y + 0.82, z, 0.6, 0.06, 0.6); B.add('ball', M.metal, 0x5c6a68, x, y + 0.87, z, 0.16, 0.08, 0.16); block(x, z, 0.28, 0.28, 0.9); };
   const buoy = (x, y, z, ry, gain = 0.4) => B.at(x, y, z, ry, () => {
     if (WALKING) { const R = 0.27, q = 0.075, at = (u, w, a0, a1) => { const a = -u * 2 * Math.PI, b = a0 + (a1 - a0) * w, r = R + Math.cos(b) * q; return [Math.cos(a) * r, Math.sin(a) * r, Math.sin(b) * q]; }; // cork ring in painted canvas: its lettered side is a picture bent round it
@@ -511,7 +515,10 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
     block(0, 0, 1.2, 0.5, 1);
   });
   const suitcase = (x, y, z, ry, col = 0x5a3522, s = 1) => B.at(x, y, z, ry, () => { box(M.matte, col, 0, 0.21 * s, 0, 0.62 * s, 0.42 * s, 0.2 * s); for (const k of [-0.2, 0.2]) box(M.matte, 0x2a1a10, k * s, 0.21 * s, 0, 0.05 * s, 0.43 * s, 0.215 * s); box(M.matte, 0x1c120c, 0, 0.45 * s, 0, 0.16 * s, 0.04 * s, 0.03 * s); });
-  const bundle = (x, y, z, col) => { B.add('ball', M.matte, col, x, y + 0.2, z, 0.56, 0.42, 0.5); B.add('ball', M.matte, col, x, y + 0.43, z, 0.14, 0.12, 0.1); };
+  const bundle = (x, y, z, col) => { if (!WALKING) { B.add('ball', M.matte, col, x, y + 0.2, z, 0.56, 0.42, 0.5); B.add('ball', M.matte, col, x, y + 0.43, z, 0.14, 0.12, 0.1); return; }
+    const P = [[0.02, 0], [0.23, 0.015], [0.285, 0.11], [0.27, 0.22], [0.2, 0.31], [0.09, 0.375], [0.035, 0.405]], at = (w) => { const q = Math.max(0, Math.min(P.length - 1.001, w * (P.length - 1))), i = Math.floor(q), f = q - i; return [P[i][0] + (P[i + 1][0] - P[i][0]) * f, P[i][1] + (P[i + 1][1] - P[i][1]) * f]; }; // a cloth bundle: folds drawn up into a knot with two ends
+    B.skin(M.matte, col, 30, 12, (u, w) => { const [r, h] = at(w), a = -u * 2 * Math.PI, k = 1 + (0.04 + 0.13 * w * w) * Math.sin(a * 6 + x * 5) * Math.sin(Math.PI * Math.min(1, w * 1.1)); return [x + Math.cos(a) * r * k, y + h, z + Math.sin(a) * r * k * 0.9]; }, { coat: COAT.cloth, su: 1.7, sv: 0.6 });
+    B.add('ballS', M.matte, col, x, y + 0.41, z, 0.09, 0.07, 0.08); for (const e of [-1, 1]) { B.bar(M.matte, col, [x, y + 0.42, z], [x + e * 0.07, y + 0.47, z + e * 0.02], 0.02); B.bar(M.matte, col, [x + e * 0.07, y + 0.47, z + e * 0.02], [x + e * 0.12, y + 0.44, z + e * 0.04], 0.011); } };
   const bulb = (x, y, z, drop = 0.35, haloSize = 0.9, shade = true) => { B.bar(M.matte, 0x0c0e0f, [x, y, z], [x, y + drop, z], 0.008); if (shade) B.add('cone', M.metal, 0x2f5f4e, x, y + 0.1, z, 0.34, 0.14, 0.34); lamp(x, y, z, 0.055, 0xffd694, 3); halo(x, y, z, haloSize); };
   const lampPost = (x, z, h, y = SW) => { B.coated(COAT.iron, () => { post(M.metal, 0x3f5a50, x, y, y + h, z, 0.05); post(M.metal, 0x3f5a50, x, y, y + 0.5, z, 0.09); B.add('cone', M.metal, 0x2f4a42, x, y + h + 0.06, z, 0.46, 0.14, 0.46); }); lamp(x, y + h - 0.13, z, 0.12, 0xffd694, 2.4, 0, 9); shine(x, y + h - 0.13, z, 5.5, 8.5, 0xffb868, 0); halo(x, y + h - 0.14, z, 1.0, 0xffc27a, 0.35); block(x, z, 0.1, 0.1, h); };
 
