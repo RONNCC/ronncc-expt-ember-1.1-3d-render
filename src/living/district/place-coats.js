@@ -128,7 +128,7 @@ export const COAT_COLOR = `
       float seam = 0.0, lift = w2.g * 0.45 + w1.g * 0.55 + 0.2 * worn;
       if (cK > 2.5) { float n = max(1.0, floor(vFace.w / 0.17 + 0.5)), q = f.y / vFace.w * n, d = min(fract(q), 1.0 - fract(q)) * vFace.w / n; seam = 1.0 - smoothstep(0.0015, 0.005 + px, d); col *= 0.88 + 0.24 * fract(floor(q) * 0.381 + cSeed * 5.0); lift += 0.1 * (1.0 - smoothstep(0.0, 0.012, d)); S.y += (fract(q) < 0.5 ? -1.0 : 1.0) * (1.0 - smoothstep(0.003, 0.012, d)) * 0.8; }
       float chip = smoothstep(0.775, 0.79, lift), lip = smoothstep(0.74, 0.775, lift) * (1.0 - chip);
-      col *= (0.74 + 0.5 * w1.r) * (0.9 + 0.2 * gr.r); col = mix(col, col * 1.3 + 0.02, lip * 0.5); col = mix(col, bare, chip); col = mix(col, col * vec3(0.55, 0.52, 0.46), dirt * 0.6) * (1.0 - 0.85 * seam);
+      col *= (0.74 + 0.5 * w1.r) * (0.9 + 0.2 * gr.r); col = mix(col, col * 1.3 + 0.02, lip * 0.5); col = mix(col, mix(bare, col * 0.55, smoothstep(0.25, 0.6, lum)), chip); col = mix(col, col * vec3(0.55, 0.52, 0.46), dirt * 0.6) * (1.0 - 0.85 * seam);
       col *= 1.0 - 0.35 * w1.a; S -= (gr.gb * 2.0 - 1.0) * mix(0.25, 0.7, chip); cRough = mix(0.5, 0.85, max(chip, dirt)); cGloss = 0.4 * (1.0 - chip);
     } else if (cK < 4.5) {                                                    // 4 cloth
       vec4 we = texture2D(cWeave, f / 0.19 + off); float far = smoothstep(0.0005, 0.0018, px);
