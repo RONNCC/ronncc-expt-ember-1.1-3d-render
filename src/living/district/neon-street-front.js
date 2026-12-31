@@ -290,7 +290,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   };
   // grocer: gilt characters on one long dark board, plain English beside them
   slab(soot, -21.62, -18.03, 2.2, 2.88, 52.3, 52.58);
-  sign('廣發辦館', -21.5, -18.98, 2.25, 2.83, 52.6, '#b88434', '#0b0f0d', { k: 0.55 }); sign('KWONG FAT', -18.93, -18.06, 2.34, 2.72, 52.6, '#ffc860', '#0b0f0d', { k: 1.3, latin: true, pad: 0.02 });
+  sign('廣發辦館', -21.5, -18.98, 2.25, 2.83, 52.6, '#b88434', WALKING ? '#0b0f0d' : '#2a2816', { k: 0.55 }); sign('KWONG FAT', -18.93, -18.06, 2.34, 2.72, 52.6, '#ffc860', WALKING ? '#0b0f0d' : '#1c1c10', { k: 1.3, latin: true, pad: 0.02 });
   sign('明興金行', -25.4, -23.3, 2.25, 2.8, 52.6, '#ff9a4a', '#2a0b06', { k: 0.9 }); sign('KING SHING', -23.2, -21.75, 2.32, 2.72, 52.6, '#ffc070', '#3a0f08', { k: 1.2, latin: true, pad: 0.05 });
   // white blade of the grocer, hung from the first loggia post
   sign('廣發辦館', -19.7, -19.22, 3.62, 6.38, 53.6, '#28403c', '#dcfff4', { vertical: true, k: 0.95, shade: 0.12, halo: 0xa8ffe4, ho: 0.14, wall: F, pad: 0.07, side: [0x5f9a88, 0.55], yaw: 15, film: { quad: [[604, -70], [652, -92], [604, 282], [653, 274]], side: [0x4a8a74, 0.8], rim: [0x8fe8cc, 1.1], deep: [13, 5] } });
@@ -320,7 +320,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
   });
   foyer.color.setHex(0x40200c); foyer.emissiveIntensity = 1.25; // the film's entrance glows orange
   if (!WALKING) sign('查詢', -15.9, -15.48, 1.24, 1.47, 52.6, '#eafff0', '#12452e', { k: 1.7, pad: 0.04 }); // the small enquiries board by the doors
-  const canvas = std(0x101a20, { roughness: 0.9, emissive: 0x0b1215, emissiveIntensity: 1 });
+  const canvas = std(0x101a20, { roughness: 0.9, emissive: WALKING ? 0x0b1215 : 0x132428, emissiveIntensity: 1 });
   for (const [x0, x1, y] of [[-23.2, -21.75, 2.1], [-21.6, -18.8, 2.08], [-13.4, WALKING ? -11.3 : -11.7, 2.02], ...(WALKING ? [[-11.2, -9, 2.08]] : [])]) { const a = slab(canvas, x0, x1, y - 0.025, y + 0.025, 52.4, 53.5); a.rotation.x = 0.3; slab(canvas, x0, x1, y - 0.36, y - 0.17, 53.44, 53.46); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) rod(iron, [x, y - 0.19, 53.42], [x, y - 0.55, 52.4], 0.01); }
   for (const [x0, x1, m] of [[-23.1, -21.8, mouth], [-21.5, -20.1, cool], [-19.9, -18.55, cool], [-18.1, -15.5, foyer], [-14.8, -13.6, cool], [-13.3, -11.8, cool], [-11.1, -9.0, mouth]]) slab(m, x0, x1, 0.1, 1.95, B + 0.02, B + 0.05);
   if (!WALKING) { // the ice room as the film shows it from the upper deck: no awning, a lamp strip under its light box, a pale lit front with a red board
