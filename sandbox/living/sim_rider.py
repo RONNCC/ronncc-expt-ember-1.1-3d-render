@@ -188,9 +188,9 @@ NP = 14
 N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
-STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
+STRIPE = 0.3, 1.5, 0.0010  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
-RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
+RIM = 0.2  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
@@ -330,6 +330,11 @@ FILL_STROKES = [  # over the crown, where the comb begins
     [(48, 150), (94, 134), (150, 142), (208, 170), (246, 228)],
     [(40, 184), (86, 158), (140, 164), (192, 200), (222, 262)],
 ]
+SWEEP_STROKES = [  # the fine bright strands that run from the crown down into the front
+    [(120, 98), (192, 110), (254, 134), (308, 156), (340, 172)],
+    [(118, 116), (188, 128), (246, 154), (292, 186), (312, 216)],
+    [(146, 138), (216, 162), (264, 200), (292, 240), (304, 276)],
+]
 FORE_STROKES = [  # the forelock's own strands, rising into the tip at the front
     [(112, 92), (178, 80), (252, 90), (308, 120), (344, 154)],   # one long sweep from the crown into the tip
     [(128, 108), (196, 96), (262, 110), (306, 142), (330, 182)],
@@ -423,11 +428,11 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     px = px + side * own[..., None]
     deep = np.clip(0.6 * rng.uniform(0, 1, (n, 1)) + 0.4 * rng.uniform(0, 1, m)[tuft][:, None], 0, 1)
     lift = rise[0] + (rise[1] - rise[0]) * deep * smooth(0, 0.35, u) + fly * rng.uniform(0, 0.006, (n, 1)) * u ** 2
-    lift = lift + 0.0035 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go)) * (1 - np.exp(-(((px - [65, 190]) / [45, 75]) ** 2).sum(-1)))   # soft hills and hollows, none on the crown's left, where they drew a square
+    lift = lift + 0.0018 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go)) * (1 - np.exp(-(((px - [65, 190]) / [45, 75]) ** 2).sum(-1)))   # soft hills and hollows, none on the crown's left, where they drew a square
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
     lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
-    lift = lift + 0.011 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
+    lift = lift + 0.016 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
@@ -520,6 +525,7 @@ def groom():
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
     sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
+    sets.append(("cut.sweep", *laid(rng, SWEEP_STROKES, 2400, 36, (0.0165, 0.021), 0.55, 2.5, 0.05, 0.0)))
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 3000, 40, (0.012, 0.03), 0.55, 4.0, 0.14, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
@@ -797,16 +803,18 @@ def hair(col, parent):
         tone = tone * np.where(dark, 1 - front * (1 - deep), 1 + front * 0.18)
         R = R * np.where(dark | (front[:, NP // 2:NP // 2 + 1] < 0.5), 1.0, thin)
         tone = tone * (1 - 0.05 * smooth(245, 285, ex) * smooth(165, 215, ey))           # the side in the film is greyer than lit
-        tone = tone * (1 - 0.2 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
+        tone = tone * (1 - 0.5 * smooth(195, 250, ex) * (1 - smooth(150, 200, ey)) + 0.30 * smooth(120, 165, ex) * (1 - smooth(200, 240, ex)) * (1 - smooth(140, 175, ey)))           # the film's crest is grey, not white
         top = (1 - smooth(230, 300, ex)) * (1 - smooth(175, 250, ey))
         tone = np.clip(tone * (1 + top * over * (2 * along_top - 1)), 0, 1)
         tone = tone * (1 - 0.3 * np.exp(-(((ex - 278) / 42) ** 2 + ((ey - 150) / 60) ** 2)))   # the film's front is grey, not white
         tone = tone * (1 - 0.45 * np.exp(-(((ex - 70) / 85) ** 2 + ((ey - 170) / 80) ** 2)))   # the film's crown is in shade on this side
-        tone = tone * 0.86
+        tone = np.clip(tone * 1 * (1 + 0.1 * np.exp(-(((ex - 240) / 55) ** 2 + ((ey - 235) / 75) ** 2))) * (1 - 0.45 * np.exp(-(((ex - 300) / 38) ** 2 + ((ey - 165) / 48) ** 2))), 0, 1)   # the film's side is lit through, its forelock grey
         caught = np.random.default_rng(n + 1).uniform(size=(n, 1)) < 0.35    # not every hair catches the lamp, so strands read
         edge = smooth(306, 326, ex) * smooth(125, 175, ey) * (1 - smooth(320, 400, ey))
         crest = (1 - smooth(100, 128, ey)) * smooth(160, 240, ex)
         glow = RIM * np.where(caught, np.maximum(edge, 0.6 * crest), 0.0)
+        if name == "cut.sweep":
+            R, tone = R * 1.25, np.clip(tone * np.where(np.random.default_rng(11).uniform(size=(n, 1)) < 0.5, 0.55, 1.2), 0, 1)
         if name == "cut.fore":                                                # fewer, thicker hairs, light and grey by turns, so each one reads
             R = R * 1.8
             tone = np.clip(tone * np.where(np.random.default_rng(7).uniform(size=(n, 1)) < 0.4, 0.35, 1.25), 0, 1)
