@@ -92,7 +92,7 @@ export function createWalkGround(THREE, emitters, district) {
   if (live) { const s = rippleSlopes(), d = uniforms.uRipple.value.image.data; for (let i = 0; i < s.length / 2; i++) for (let c = 0; c < 2; c++) d[i * 4 + c] = Math.max(0, Math.min(255, (s[i * 2 + c] / 8 + 0.5) * 255 + 0.5)); }
   const done = new WeakSet();
   function patch(m) {
-    if (done.has(m) || !(m.name in RAISE) || !m.isMeshStandardMaterial) return;
+    if (done.has(m) || !(m.name in RAISE) || !m.isMeshStandardMaterial || m.userData.board) return;
     done.add(m);
     const before = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? '', raise = RAISE[m.name].toFixed(3);
     m.onBeforeCompile = (sh, r) => {
