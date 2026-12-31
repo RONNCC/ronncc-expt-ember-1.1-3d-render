@@ -37,8 +37,8 @@ export function dress(q) { // look and colours from what locals.js already decid
   const look = q.child ? CHILD
     : q.female ? (WORKS.has(q.act) || white ? 'auntie' : q.skirt > 0 ? (q.seated ? 'cardigan' : u < 0.4 ? 'cardigan' : u < 0.7 ? 'trench' : 'hero') : u < 0.6 ? 'auntie' : 'cardigan')
       : q.act === 'cook' || (q.act === 'serve' && u < 0.75) || q.apron >= 0 ? 'cook' : white ? 'elder' : q.wear === 'raincoat' ? 'raincoat'
-        : WORKS.has(q.act) || q.wear === 'singlet' ? (u < (q.seated && q.act !== 'eat' ? 0 : 0.7) ? 'cook' : u < 0.85 ? 'office' : 'elder') : q.act === 'fish' ? (u < 0.7 ? 'raincoat' : 'elder')
-          : q.wear === 'shirt' ? 'office' : u < 0.2 && !q.seated ? YOUTH : u < 0.35 && !q.seated && !CHATS.has(q.act) ? 'raincoat' : u < 0.82 ? 'office' : 'elder';
+        : WORKS.has(q.act) || q.wear === 'singlet' ? (u < (q.seated && q.act !== 'eat' ? 0 : 0.7) ? 'cook' : u < 0.85 ? 'office' : 'elder') : q.act === 'fish' ? (u < 0.7 && !(q.hatKind >= 0) ? 'raincoat' : 'elder')
+          : q.wear === 'shirt' ? 'office' : u < 0.2 && !q.seated ? YOUTH : u < 0.35 && !q.seated && !CHATS.has(q.act) && !(q.hatKind >= 0) ? 'raincoat' : u < 0.82 ? 'office' : 'elder';
   const w = WEAR[look], want = new THREE.Color(look === 'cook' ? (q.apron >= 0 ? q.apron : 0x4a6470) : q.coat), c = new THREE.Color();
   let coat = w.coat[0], bd = 9;
   for (const h of w.coat) { c.setHex(h); const d = (c.r - want.r) ** 2 + (c.g - want.g) ** 2 + (c.b - want.b) ** 2; if (d < bd) { bd = d; coat = h; } }
