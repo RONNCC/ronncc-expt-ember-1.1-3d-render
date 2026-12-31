@@ -313,6 +313,7 @@ export function makeKit(THREE, seed) {
     glow: new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true }),
     pool: new THREE.MeshBasicMaterial({ name: 'pool', map: radial, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, visible: !HEADLESS }),
   };
+  M.paint.userData.board = true; // signs and printed matter, not road paint, though it shares the name: the wet ground leaves it dry
   M.stone.userData.tile = 3.2; M.setts.userData.tile = 2;
 
   const T = {};
