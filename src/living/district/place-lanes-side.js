@@ -97,7 +97,18 @@ export function buildSide(K, P) {
           if (h(n + 6) > 0.8) { const a = 0.2 + 0.2 * h(n + 7), u = X - w * 0.18, L = 0.12 + Math.min(0.2, i * 0.08); K.skin(M.cloth, c, 9, 5, (m, v) => [u + (m - 0.5) * a * (1 - 0.12 * v), Y + t * 0.5 - v * L, z + t / 2 + 0.006 + 0.012 * Math.sin(m * 14 + n) * v + 0.02 * v], (m, v) => 0.85 + 0.2 * Math.sin(m * 14 + n)); }
           Y += t + 0.003; } } }
     }
-    for (const [u, c] of [[-1.5, 0x3a4a5a], [-0.95, 0x7a2f3a]]) { K.cyl(M.matte, 0x5a4630, u, 0.42, 0.72, 0.02, 0.84); K.cyl(M.matte, 0x3a2a1c, u, 0.02, 0.72, 0.17, 0.04); K.ball(M.cloth, c, u, 1.38, 0.72, 0.21, 0.24, 0.14); K.ball(M.cloth, c, u, 1.08, 0.72, 0.15, 0.22, 0.12); K.cyl(M.cloth, c, u, 0.8, 0.72, 0.24, 0.55, 0, 0, 'cone'); K.cyl(M.matte, 0xb89c70, u, 1.66, 0.72, 0.045, 0.12); K.ball(M.matte, 0x5a4630, u, 1.74, 0.72, 0.03); }
+    for (const [u, c] of [[-1.5, 0x3a4a5a], [-0.95, 0x7a2f3a]]) {
+      K.cyl(M.matte, 0x5a4630, u, 0.42, 0.72, 0.02, 0.84); K.cyl(M.matte, 0x3a2a1c, u, 0.02, 0.72, 0.17, 0.04);
+      if (!WALKING) { K.ball(M.cloth, c, u, 1.38, 0.72, 0.21, 0.24, 0.14); K.ball(M.cloth, c, u, 1.08, 0.72, 0.15, 0.22, 0.12); K.cyl(M.cloth, c, u, 0.8, 0.72, 0.24, 0.55, 0, 0, 'cone'); K.cyl(M.matte, 0xb89c70, u, 1.66, 0.72, 0.045, 0.12); K.ball(M.matte, 0x5a4630, u, 1.74, 0.72, 0.03); continue; }
+      // on foot: a high-collared dress on a tailor's form, flat front to back, piped in gold (two balls and a cone read as a skittle)
+      const SEC = [[0.56, 0.19, 0.14], [0.75, 0.165, 0.12], [0.94, 0.195, 0.14], [1.08, 0.13, 0.095], [1.2, 0.16, 0.115], [1.3, 0.185, 0.14], [1.42, 0.2, 0.11], [1.49, 0.165, 0.085], [1.535, 0.062, 0.056], [1.6, 0.05, 0.048]];
+      const at = (a, y, o = 0) => { let k = 0; while (k < SEC.length - 2 && y > SEC[k + 1][0]) k++; const [y0, a0, b0] = SEC[k], [y1, a1, b1] = SEC[k + 1], f = Math.min(1, Math.max(0, (y - y0) / (y1 - y0))); return [u + Math.cos(a) * (a0 + (a1 - a0) * f + o), y, 0.72 + Math.sin(a) * (b0 + (b1 - b0) * f + o)]; };
+      K.skin(M.cloth, c, 40, 40, (t, v) => at(-t * 2 * PI, 0.56 + Math.min(1, Math.max(0, v)) * 1.04), (t, v) => 1 - 0.16 * Math.max(0, Math.sin(t * 2 * PI * 7)) * Math.max(0, 1 - v * 2.4));
+      const piping = (pts) => { for (let k = 0; k + 1 < pts.length; k++) K.rod(M.matte, 0xd8b45a, pts[k], pts[k + 1], 0.006); };
+      for (const y of [0.572, 1.535, 1.598]) piping(Array.from({ length: 25 }, (_, k) => at((k / 24) * 2 * PI, y, 0.003)));
+      const flap = Array.from({ length: 9 }, (_, k) => at(PI / 2 + (k / 8) * 1.2, 1.53 - 0.2 * Math.sin((k / 8) * PI / 2), 0.004)); piping(flap);
+      for (const k of [1, 4, 7]) K.ball(M.matte, 0xe8c870, flap[k][0], flap[k][1] - 0.006, flap[k][2], 0.012, 0.009, 0.008);
+      K.cyl(M.matte, 0x8a6a40, u, 1.615, 0.72, 0.05, 0.03); K.ball(M.matte, 0x5a4630, u, 1.65, 0.72, 0.022); }
     P.table(0.55, 0.85, 1.0, 0.5, 0.74, 0x5a3c24); K.box(M.metal, 0x14181a, 0.55, 0.78, 0.85, 0.42, 0.05, 0.17); K.box(M.metal, 0x14181a, 0.42, 1.0, 0.85, 0.38, 0.07, 0.07); K.box(M.metal, 0x14181a, 0.7, 0.9, 0.85, 0.08, 0.26, 0.08); K.ring(M.metal, 0xa8904c, 0.77, 0.94, 0.85, 0.08, PI / 2); K.box(M.metal, 0x14181a, 0.25, 0.9, 0.85, 0.025, 0.2, 0.025); K.ring(M.metal, 0x1c2022, 0.55, 0.34, 0.85, 0.17); K.quad(M.cloth, 0x3a5a6a, [0.05, 0.42, 1.12], [0.5, 0.4, 1.12], [0.55, 0.77, 0.95], [0.08, 0.77, 0.9]);
     P.stool(0.5, 0.38, 0.46, 0x4a3420); K.person(0.5, 0.38, 0, 'mend', { coat: 0xc8c4b4, pants: 0x34363c, hair: 0x5a5654 }, { seat: 0.48 });
     for (let i = 0; i < 6; i++) K.cyl(M.cloth, [0x7e2f3a, 0x2f4f6a, 0xc8a860, 0x3c6a58, 0x8a6a90, 0xd8ccb4][i], 1.55 + (i % 2) * 0.13, 0.5 + 0.02 * i, 0.4 + i * 0.12, 0.055, 1.0, 0.06, 0);
