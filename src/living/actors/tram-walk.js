@@ -75,6 +75,9 @@ function riders(K, pack) {
 // ---------- bodywork ----------
 function body(K) {
   const cream = { glow: 0.05, vary: 0.02 }, g = { glow: 0.07, vary: 0.03, m: 'gloss' };
+  for (const z of [-0.9, 0.9]) { const X = -L / 2 - 0.118, face = { ry: Math.PI / 2, seg: 32, fine: 0 }; // the tail lamps were flat red coins: bright bezels and rings moulded in the lenses
+    K.ring(0x6c726e, X, 1.42, z, 0.14, 0.022, { ...face, glow: 0.03, m: 'gloss' }); for (const [r, t] of [[0.088, 0.0022], [0.048, 0.002]]) K.ring(0xc81c10, X - 0.002, 1.42, z, r, t, { ...face, glow: 0.75 });
+    K.ball(0xff6a50, X - 0.004, 1.42, z, 0.016, 0.016, 0.006, { fine: 0, glow: 0.8 }); K.ring(0x6c726e, X - 0.01, 1.25, z, 0.084, 0.012, { ...face, glow: 0.03, m: 'gloss' }); K.ring(0x6c726e, X + 0.012, 1.12, z, 0.042, 0.007, { ...face, glow: 0.03, m: 'gloss' }); }
   for (const z of [-0.75, 0.75]) { const X = L / 2 + 0.092, face = { ry: Math.PI / 2, seg: 32, fine: 0 }; // a headlamp was a flat lit disc: a deep bright bezel on a green cup, rings pressed in the lens, a peak over it
     K.ring(GREEN, X, 1.3, z, 0.182, 0.026, { ...face, glow: 0.07, m: 'gloss' }); K.ring(0xc8ccc8, X + 0.02, 1.3, z, 0.147, 0.017, { ...face, glow: 0.18, m: 'gloss' });
     for (const [r, t] of [[0.098, 0.004], [0.052, 0.0035]]) K.ring(0x9a8c6c, X + 0.004, 1.3, z, r, t, { ...face, glow: 0.3 });
