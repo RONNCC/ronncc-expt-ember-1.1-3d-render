@@ -188,7 +188,7 @@ NP = 14
 N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
-STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
+STRIPE = 0.3, 1.5, 0.0010  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
 RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
@@ -423,7 +423,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     px = px + side * own[..., None]
     deep = np.clip(0.6 * rng.uniform(0, 1, (n, 1)) + 0.4 * rng.uniform(0, 1, m)[tuft][:, None], 0, 1)
     lift = rise[0] + (rise[1] - rise[0]) * deep * smooth(0, 0.35, u) + fly * rng.uniform(0, 0.006, (n, 1)) * u ** 2
-    lift = lift + 0.0035 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go)) * (1 - np.exp(-(((px - [65, 190]) / [45, 75]) ** 2).sum(-1)))   # soft hills and hollows, none on the crown's left, where they drew a square
+    lift = lift + 0.0018 * smooth(0.05, 0.3, t) * smooth(1.5, 4.0, v)[:, None] * np.sin(2.6 * go + 5 * t + 1.5 * np.sin(6 * t + go)) * (1 - np.exp(-(((px - [65, 190]) / [45, 75]) ** 2).sum(-1)))   # soft hills and hollows, none on the crown's left, where they drew a square
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
     lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
