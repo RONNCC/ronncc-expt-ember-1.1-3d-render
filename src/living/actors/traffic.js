@@ -1206,7 +1206,7 @@ export function createView(THREE, district, meta) {
     }
     for (const y of [2.05, 3.35]) { const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), cabGlass); cab.position.set(L / 2 + 0.08, y, 0); cab.rotation.y = Math.PI / 2; g.add(cab); } // front cab glazing
     for (const dz of [-0.75, 0.75]) {
-      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.14, 12), headMat); hl.position.set(L / 2 + 0.09, 1.3, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
+      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.14, WALKING ? 36 : 12), headMat); hl.position.set(L / 2 + 0.09, 1.3, dz); hl.rotation.y = Math.PI / 2; g.add(hl);
     }
     const brakeMat = new THREE.MeshStandardMaterial({ color: 0x3a0806, emissive: 0xff1a10, emissiveIntensity: 0.4 });
     // Rear end (-x face; the m2_tram_tele camera follows it): band wrap, framed two-deck
@@ -1266,9 +1266,9 @@ export function createView(THREE, district, meta) {
     const amberTram = new THREE.MeshStandardMaterial({ color: 0x3a2004, emissive: 0xffa030, emissiveIntensity: 0.8 });
     for (const dz of [-0.9, 0.9]) {
       box(g, 0.06, 0.4, 0.3, darkTrim, rx - 0.08, 1.35, dz); // lamp housing
-      const bl = new THREE.Mesh(new THREE.CircleGeometry(0.13, 10), brakeMat); bl.position.set(rx - 0.115, 1.42, dz); bl.rotation.y = -Math.PI / 2; g.add(bl);
+      const bl = new THREE.Mesh(new THREE.CircleGeometry(0.13, WALKING ? 36 : 10), brakeMat); bl.position.set(rx - 0.115, 1.42, dz); bl.rotation.y = -Math.PI / 2; g.add(bl);
       const tl = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 10), tailLensMat); tl.position.set(rx - 0.11, 1.25, dz); g.add(tl); // domed tail lens (lens geometry)
-      const am = new THREE.Mesh(new THREE.CircleGeometry(0.035, 8), amberTram); am.position.set(rx - 0.095, 1.12, dz); am.rotation.y = -Math.PI / 2; g.add(am); // indicator
+      const am = new THREE.Mesh(new THREE.CircleGeometry(0.035, WALKING ? 24 : 8), amberTram); am.position.set(rx - 0.095, 1.12, dz); am.rotation.y = -Math.PI / 2; g.add(am); // indicator
     }
     box(g, 0.03, 0.15, 0.44, cream, rx - 0.12, 1.02, 0); // number plate
     // lower panel under the lamps: door leaves, hinge blocks, vent slats and the coupler,

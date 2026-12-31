@@ -29,6 +29,7 @@ import { BOAT_LAMPS, JUNK_LAMPS, buildJunk, buildSampan } from './place-harbourf
 import { buildWaitingRoom } from './place-harbourfront-room.js';
 import { fillGodown } from './place-harbourfront-godown.js';
 import { PEELED, dressQuay } from './place-harbourfront-dress.js';
+import { walkCover } from './place-tramstreet-market.js';
 import { NOISE, WEATHER_WALL, bake, streakMesh, warmPeople } from './place-lanes-kit.js';
 
 const SW = 0.15, ROAD = 0.02, ROPE = WALKING ? 0x8f8468 : 0xa08a5c;
@@ -331,6 +332,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   });
   const two = (name, zh, en, fg, bg, w = 440, h = 170) => region(name, w, h, signText(zh, fg, bg, false, en));
   two('tickets', '船票', 'TICKETS', CREAM, '#5b2017'); two('waiting', '候船室', 'WAITING ROOM', CREAM, GREEN);
+  if (WALKING) for (let k = 0; k < 6; k++) region(`mag${k}`, 96, 124, (c, w, h) => walkCover(c, w, h, k * 2 + (k > 3 ? 1 : 0))); // the paper stand's magazines and papers
   if (WALKING) region('buoy', 300, 300, (c, w) => { // the pier's life ring: white canvas, red quarters, its name round it
     c.fillStyle = '#d9d4c2'; c.fillRect(0, 0, w, w); c.translate(w / 2, w / 2); const R = w * 0.375, T = w * 0.24; c.lineWidth = T; c.strokeStyle = '#a83222';
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; c.beginPath(); c.arc(0, 0, R, a - 0.25, a + 0.25); c.stroke(); } c.strokeStyle = 'rgba(60,40,24,0.55)'; c.lineWidth = 2; for (let i = 0; i < 4; i++) for (const s of [-0.25, 0.25]) { const a = i * Math.PI / 2 + Math.PI / 4 + s; c.beginPath(); c.moveTo(Math.cos(a) * (R - T), Math.sin(a) * (R - T)); c.lineTo(Math.cos(a) * (R + T), Math.sin(a) * (R + T)); c.stroke(); }
@@ -614,8 +616,9 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
       B.bar(M.metal, 0x4a5a54, [X(0.04), 0.05, -0.56], [X(0.04), 2.3, -0.56], 0.024); }
     box(M.plank, 0x35606b, 0, 1.15, -0.62, 2.1, 2.3, 0.06); for (const s of [-1, 1]) box(M.plank, 0x35606b, s * 1.05, 1.15, 0, 0.06, 2.3, 1.3); box(M.metal, 0x59666a, 0, 2.36, 0.15, 2.5, 0.06, 1.9, 0, 0.08); box(M.plank, 0x35606b, 0, 0.42, 0.5, 2.1, 0.84, 0.3); box(M.matte, C.wood, 0, 0.86, 0.62, 2.16, 0.05, 0.62);
     pane('papers', 0, 2.12, 0.82, 1.3, 0.4, 0, 0.85); box(M.matte, 0x140f0b, 0, 2.12, 0.79, 1.4, 0.46, 0.04);
-    for (let i = 0; i < 9; i++) box(M.matte, [0xc8c2ae, 0xb9a26a, 0x9a4a34, 0x5a7a86][i % 4], -0.9 + (i % 5) * 0.42, 0.9 + ((i / 5) | 0) * 0.02, 0.5 + ((i / 5) | 0) * 0.3, 0.34, 0.05, 0.26, (rnd() - 0.5) * 0.2);
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) box(M.matte, [0xb9a26a, 0x9a4a34, 0x5a7a86, 0xc8c2ae, 0x6a7a4a][(i * 3 + r * 2) % 5], -0.85 + i * 0.34, 1.2 + r * 0.36, -0.57, 0.27, 0.32, 0.015);
+    for (let i = 0; i < 9; i++) { const x = -0.9 + (i % 5) * 0.42, y = 0.9 + ((i / 5) | 0) * 0.02, z = 0.5 + ((i / 5) | 0) * 0.3, a = (rnd() - 0.5) * 0.2; box(M.matte, [0xc8c2ae, 0xb9a26a, 0x9a4a34, 0x5a7a86][i % 4], x, y, z, 0.34, 0.05, 0.26, a); if (WALKING) B.add('plane', M.sign, 0xffffff, x, y + 0.027, z, 0.32, 0.245, 1, a, -Math.PI / 2, 0, 0.42, regions.get(`mag${(i * 5 + 1) % 6}`)); }
+    if (WALKING) for (let r = 0; r < 3; r++) { box(M.matte, C.woodDark, 0, 1.04 + r * 0.36, -0.555, 2.04, 0.025, 0.06); for (let i = 0; i < 6; i++) pane(`mag${(i + r * 2) % 6}`, -0.85 + i * 0.34, 1.2 + r * 0.36, -0.575, 0.26, 0.31, 0, 0.5); }
+    else for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) box(M.matte, [0xb9a26a, 0x9a4a34, 0x5a7a86, 0xc8c2ae, 0x6a7a4a][(i * 3 + r * 2) % 5], -0.85 + i * 0.34, 1.2 + r * 0.36, -0.57, 0.27, 0.32, 0.015);
     bulb(0.3, 1.85, 0.3, 0.4, 1.0); block(0, 0.05, 1.12, 0.85, 2.3); person(0, -0.1, 0, 'serve', { look: { coat: 0x5c5348, pants: 0x23262a, hat: 0x2e3a3c } });
   });
   pool(-12.2, -29.4, 2.8, 2.2, 0.32);
