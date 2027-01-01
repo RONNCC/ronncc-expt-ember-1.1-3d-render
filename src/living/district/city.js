@@ -21,12 +21,12 @@ const TW = 32, TH = 58, COLS = 24, ROWS = 32;
 const WARM = [255, 200, 140], ORANGE = [255, 148, 84], WHITE = [240, 240, 232], COOL = [186, 224, 244];
 const pick = (r, set) => { let v = r; for (const [c, w] of set) { if (v < w) return c; v -= w; } return set[set.length - 1][0]; };
 const STYLES = {
-  flats: { wall: [28, 34, 41], lit: 0.42, run: 1, w: [0.22, 0.64], h: [0.3, 0.72], mix: [[WARM, 0.4], [ORANGE, 0.12], [WHITE, 0.36], [COOL, 0.12]] },
-  homes: { wall: [24, 30, 37], lit: 0.28, run: 1, w: [0.22, 0.68], h: [0.2, 0.84], mix: [[WARM, 0.2], [ORANGE, 0.05], [WHITE, 0.45], [COOL, 0.3]] },   // hillside flats, read through the mist
-  bands: { wall: [30, 35, 41], lit: 0.5, run: 2, w: [0.2, 0.68], h: [0.34, 0.74], mix: [[WARM, 0.28], [ORANGE, 0.18], [WHITE, 0.36], [COOL, 0.18]] },
-  glass: { wall: [30, 44, 55], lit: 0.42, run: 3, w: [0.18, 0.74], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
+  flats: { wall: [31, 34, 39], lit: 0.42, run: 1, w: [0.22, 0.64], h: [0.3, 0.72], mix: [[WARM, 0.4], [ORANGE, 0.12], [WHITE, 0.36], [COOL, 0.12]] },
+  homes: { wall: [26, 30, 36], lit: 0.28, run: 1, w: [0.22, 0.68], h: [0.2, 0.84], mix: [[WARM, 0.2], [ORANGE, 0.05], [WHITE, 0.45], [COOL, 0.3]] },   // hillside flats, read through the mist
+  bands: { wall: [33, 35, 39], lit: 0.5, run: 2, w: [0.2, 0.68], h: [0.34, 0.74], mix: [[WARM, 0.28], [ORANGE, 0.18], [WHITE, 0.36], [COOL, 0.18]] },
+  glass: { wall: [32, 43, 52], lit: 0.42, run: 3, w: [0.18, 0.74], h: [0.25, 0.8], mix: [[WARM, 0.12], [ORANGE, 0.05], [WHITE, 0.28], [COOL, 0.55]] },
   crown: { wall: [34, 54, 66], lit: 0.72, run: 2, w: [0.06, 0.86], h: [0.18, 0.84], mix: [[WHITE, 0.25], [COOL, 0.75]] },
-  shops: { wall: [28, 30, 34], lit: 0.58, run: 3, w: [0.18, 0.72], h: [0.22, 0.8], mix: [[WARM, 0.3], [ORANGE, 0.16], [WHITE, 0.34], [COOL, 0.2]] },
+  shops: { wall: [32, 31, 33], lit: 0.58, run: 3, w: [0.18, 0.72], h: [0.22, 0.8], mix: [[WARM, 0.3], [ORANGE, 0.16], [WHITE, 0.34], [COOL, 0.2]] },
 };
 function facadeTex(THREE, rng, st) {
   const cw = 16, ch = 16, W = COLS * cw, H = ROWS * ch, px = new Uint8Array(W * H * 4);
@@ -43,7 +43,7 @@ function facadeTex(THREE, rng, st) {
         col = full ? tone : pick(rng(), st.mix); gain = full ? 0.55 + 0.2 * rng() : 0.3 + 0.7 * rng() ** 1.5;
       }
       // single panes show as points of light: most burn low, a few bright, and the piers between the bays are paler
-      const j = rng(), g = gain * (j < 0.4 ? 0.45 : 0.6 + 0.55 * j) * (full ? 0.75 : 1), pier = c % 4 === 0 ? 1.3 : 1;
+      const j = rng(), g = gain * (j < 0.4 ? 0.55 : 0.75 + 0.7 * j) * (full ? 0.75 : 1), pier = c % 4 === 0 ? 1.3 : 1;
       for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
         const u = (x + 0.5) / cw, v = (y + 0.5) / ch, p = ((r * ch + y) * W + c * cw + x) * 4;
         const win = u > st.w[0] && u < st.w[1] && v > st.h[0] && v < st.h[1];
