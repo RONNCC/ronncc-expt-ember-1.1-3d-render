@@ -853,6 +853,15 @@ bench(-22.95, -86.4, -Math.PI / 2, SW, 2.2); suitcase(-23.6, SW, -84.6, 0.5, 0x3
           B.bar(M.metal, C.iron, [2.015, 1.73, s * 0.5], [2.02, 2.05, s * 0.16], 0.01); }
         box(M.metal, c, 2.006, 1.95, 0, 0.02, 0.54, 0.06); for (const y of [1.69, 2.21]) box(M.metal, c, 2.006, y, 0, 0.02, 0.035, 1.64); B.add('box', M.metal, 0x2c4048, 2.004, 1.95, 0.45, 0.004, 0.4, 0.06, 0, 0.5, 0);
         box(M.matte, 0xd8d2b8, 3.31, 0.72, 0, 0.012, 0.12, 0.42);
+        // the glass takes the sky from above (flat, the windows read as black holes); wheels with a tread, rim, hub and nuts; arched wings; lamps in shells
+        for (const [y, h, g] of [[2.13, 0.13, 0x3e5866], [2.0, 0.13, 0x2c414d]]) { for (const s of [-1, 1]) for (const [x, w] of [[1.255, 0.5], [1.665, 0.26]]) box(M.metal, g, x, y, s * 0.9762, w, h, 0.002); for (const z of [-0.41, 0.41]) box(M.metal, g, 2.001, y, z, 0.002, h, 0.74); }
+        for (const wx of [-1.9, 1.95]) for (const s of [-1, 1]) {
+          for (const [d, z, col, m] of [[0.78, 1.062, 0x07080a, M.matte], [0.5, 1.085, 0x8a9294, M.metal], [0.18, 1.1, 0x5a6264, M.metal]]) B.add('ring', m, col, wx, 0.46, s * z, d, d, d * 0.35);
+          B.add('ball', M.metal, 0x8a9294, wx, 0.46, s * 1.085, 0.15, 0.15, 0.08);
+          for (let k = 0; k < 6; k++) B.add('ball', M.metal, C.iron, wx + Math.cos(k * Math.PI / 3) * 0.155, 0.46 + Math.sin(k * Math.PI / 3) * 0.155, s * 1.088, 0.035, 0.035, 0.035);
+          for (let k = 0; k < 7; k++) { const a = Math.PI * (0.1 + k * 0.8 / 6); B.add('box', M.metal, c, wx + Math.cos(a) * 0.56, 0.46 + Math.sin(a) * 0.56, s * 0.95, 0.25, 0.035, 0.42, 0, 0, a - Math.PI / 2); }
+        }
+        for (const s of [-1, 1]) { B.add('cylF', M.metal, C.iron, 2.97, 1.24, s * 0.72, 0.34, 0.16, 0.34, 0, 0, Math.PI / 2); B.add('ring', M.metal, 0xa8aeb0, 3.06, 1.24, s * 0.72, 0.3, 0.3, 0.12, Math.PI / 2); }
       }
       block(0, 0, 3.3, 1.08, 2.4);
     });
