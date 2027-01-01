@@ -200,9 +200,9 @@ function cap(THREE) { // soft flat cap with a short peak
   return m.build(THREE);
 }
 function straw(THREE) { // wide cone hat, woven rings
-  const m = new Mesher(), N = 6, R = 0.21;
+  const m = new Mesher(), N = WALKING ? 16 : 6, R = 0.21; // on foot more and darker rings: six soft ones read as a smooth lampshade
   const pt = (o) => (r, k) => { const u = 1 - r / N, a = (k / 22) * Math.PI * 2; return at([Math.sin(a) * R * u, 0.047 + 0.108 * (1 - u ** 1.12) + o, Math.cos(a) * R * u]); };
-  const tone = (d) => (r, k) => { const v = d * ((r % 2 ? 0.78 : 1) - (k % 4 === 0 ? 0.08 : 0)); return [v, v, v]; };
+  const tone = (d) => (r, k) => { const v = d * ((r % 2 ? (WALKING ? 0.56 : 0.78) : 1) - (k % (WALKING ? 2 : 4) === 0 ? 0.08 : 0)); return [v, v, v]; };
   m.grid(N, 22, pt(0), { capB: at([0, 0.157, 0]), color: tone(1) });
   m.grid(N, 22, pt(-0.005), { capB: at([0, 0.151, 0]), color: tone(0.45), flip: true });
   m.tube([[-0.082, 0.05, 0.0], [-0.077, -0.02, 0.012], [-0.066, -0.075, 0.03], [-0.035, -0.112, 0.045], [0, -0.118, 0.05], [0.035, -0.112, 0.045], [0.066, -0.075, 0.03], [0.077, -0.02, 0.012], [0.082, 0.05, 0]].map(at), Array(9).fill(0.0022), 5, [0.25, 0.2, 0.16]);
