@@ -1154,11 +1154,21 @@ export function createView(THREE, district, meta) {
           } else box(g, 0.09, h + 0.04, 0.08, cream, x, y, sd * (W / 2 + 0.015));
         }
         if (openView) { // sash head and sill rail, seen from inside
-          const brass = std(0x6a5a3c, { roughness: 0.35, metalness: 0.5, emissive: 0x3a2210, emissiveIntensity: 0.6 }), zi = -(W / 2 - 0.085);
-          box(g, L - 0.3, 0.16, 0.05, woodDark, 0, 3.91, zi); // lining up to the ceiling and down to the floor: no livery shows past the frame
-          box(g, L - 0.3, 0.34, 0.05, woodDark, 0, 2.825, zi);
-          box(g, L - 0.3, 0.03, 0.17, woodDark, 0, 2.98, -(W / 2 - 0.025)); // sill board, over the livery's belt moulding
-          box(g, L - 0.3, 0.01, 0.054, brass, 0, 3.826, zi); box(g, L - 0.3, 0.01, 0.054, brass, 0, 2.999, zi);
+          const brass = std(0x665a3c, { roughness: 0.4, metalness: 0.5, emissive: 0x2a1e0c, emissiveIntensity: 0.6 }), zi = -(W / 2 - 0.085);
+          const post = -L / 2 + 0.2 + 5 * (L - 0.4) / 10 + 0.538; // the broad post on the right of the film's view
+          const left = post + L / 2 - 0.15, right = L / 2 - 0.15 - post, bay = (L - 0.4) / 10; // bay: to the next post
+          // in the one bay right of the post the rails are raked as the film's frame 592 has them; level elsewhere, as seen from outside
+          for (const [from, len, rake] of [[post, -left, 0], [post, bay, 1], [post + bay, right - bay, 0]]) {
+            const head = new THREE.Group(), foot = new THREE.Group();
+            head.position.set(from, 3.826 - 0.012 * rake, 0); head.rotation.z = -0.17 * rake; g.add(head);
+            foot.position.set(from, 2.999, 0); foot.rotation.z = 0.085 * rake; g.add(foot);
+            const x = len / 2, w = Math.abs(len);
+            box(head, w, 0.5, 0.05, woodDark, x, 0.25, zi); // lining up to the ceiling and down to the floor: no livery shows past the frame
+            box(head, w, 0.01, 0.054, brass, x, 0, zi);
+            box(foot, w, 0.34, 0.05, coolPost, x, -0.174, zi); // cold and dark under the rail, as the film has it
+            box(foot, w, 0.03, 0.17, coolPost, x, -0.019, -(W / 2 - 0.025)); // sill board, over the livery's belt moulding
+            box(foot, w, 0.01, 0.054, brass, x, 0, zi);
+          }
         }
       }
     }
