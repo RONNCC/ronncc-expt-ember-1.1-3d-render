@@ -358,7 +358,8 @@ export function buildFront(THREE, { group, halo, rnd }) {
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
     if (!WALKING && i === 2) continue; // the film's street from the upper deck is thinly peopled, with wet paving between them
     const small = WALKING ? 1 : 0.6; // film: umbrellas half hidden the whole street from the upper deck
-    const x = cx + (i - (n - 1) / 2) * (WALKING ? 0.34 : 0.5) + (rnd() - 0.5) * (WALKING ? 0.2 : 0.55), z = cz + (rnd() - 0.5) * (WALKING ? 0.9 : 1.7), h = (WALKING ? 1.02 : 0.94) + rnd() * (WALKING ? 0.2 : 0.3), wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = !WALKING && cx === -19.2 && !i ? (some(coats), green) : cx < -20 && !i ? orderly : some(coats), /* the film's one green coat stands clear of the old man's head */ step = 0.05 + rnd() * 0.09;
+    const back = !WALKING && cx > -15 ? 1 : 0, x = cx + (i - (n - 1) / 2) * (WALKING ? 0.34 : 0.5) + (rnd() - 0.5) * (WALKING ? 0.2 : 0.55), z = cz - back * 0.5 + (rnd() - 0.5) * (WALKING ? 0.9 : 1.7 - back * 0.6), // past the window post the film's people are small and far, with wet paving in front of them
+      h = (WALKING ? 1.02 : 0.94) + rnd() * (WALKING ? 0.2 : 0.3), wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = !WALKING && cx === -19.2 && !i ? (some(coats), green) : cx < -20 && !i ? orderly : some(coats), /* the film's one green coat stands clear of the old man's head */ step = 0.05 + rnd() * 0.09;
     // in the film half of them are going somewhere along the pavement, seen side on in mid stride, not a queue with its backs to us
     const walks = !WALKING && (i + Math.round(-cx)) % 2 === 0, way = Math.round(-cx) % 3 === 0 ? -1 : 1, first = parts.children.length;
     for (const e of [-1, 1]) if (walks) rod(coats[1], [x, 0.15 + 0.42 * h, z + e * 0.05], [x + e * (0.11 + step), 0.15, z + e * 0.05], 0.05); else put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
@@ -367,9 +368,9 @@ export function buildFront(THREE, { group, halo, rnd }) {
     let hand;
     for (const e of [-1, 1]) { const [a, b, d] = [rnd(), rnd(), rnd()], side = walks ? 0.03 : 0.17 * wide; hand = [walks ? x + e * way * (0.11 + a * 0.08) : x + e * (0.2 + a * 0.06), 0.15 + (0.62 + b * 0.14) * h, z + (walks ? e * 0.17 : 0.04 + d * 0.16)]; rod(c, [x + e * side, 0.15 + 1.05 * h, z + (walks ? e * 0.15 : 0)], hand, 0.035); } // arms, swinging for those who walk
     if (rnd() < 0.5) slab(some(coats), x + 0.16, x + 0.36, 0.15 + 0.34, 0.15 + 0.62, z - 0.05, z + 0.06); // a bag
-    if (i < wet && (WALKING || i === 0)) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [small, 0.5 * small, small], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
+    if (i < wet && (WALKING || i === 0)) { const y = 0.15 + 1.42 * h - 0.1 + rnd() * 0.08; put(dome, some(silk), x + 0.08, y - 0.12, z + 0.05, [small * (1 - 0.25 * back), 0.5 * small, small * (1 - 0.25 * back)], turn, (rnd() - 0.5) * 0.3); rod(iron, [x + 0.12, 0.15 + 0.9 * h, z + 0.12], [x + 0.08, y + 0.2, z + 0.05], 0.008); }
     if (!WALKING && i !== 0 && (i === 1 || (cx < -17 && i === 3))) { // the film's crowd is mostly under umbrellas: a second, plainer one in each knot (no rnd() here, so everyone stands where they stood)
-      const y = 0.15 + 1.42 * h + 0.08 + 0.06 * Math.sin(x * 7), k = 0.98 + 0.14 * Math.sin(x * 3); // clear of the head, so the cloth reads against the street
+      const y = 0.15 + 1.42 * h + 0.08 + 0.06 * Math.sin(x * 7), k = (0.98 + 0.14 * Math.sin(x * 3)) * (1 - 0.28 * back); // clear of the head, so the cloth reads against the street
       put(dome2, silk[Math.abs(Math.round(x * 2)) % 4], x - 0.05, y - 0.1, z + 0.08, [k, 0.5 * k, k], x, 0.18 * Math.sin(x * 5)); rod(iron, [x - 0.02, 0.15 + 0.9 * h, z + 0.12], [x - 0.05, y + 0.14, z + 0.08], 0.008);
     }
     if (!WALKING && (i + Math.round(-cx * 3)) % 2 === 0) { // carrier bags hanging from the hand: a soft pouch, only a little paler than the coats
