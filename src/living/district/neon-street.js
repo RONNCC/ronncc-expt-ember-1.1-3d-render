@@ -44,7 +44,7 @@ export function buildDistrict(THREE, { seed = 1723 } = {}) {
   const glow = (color, k, base = 0x050505) => std(base, { emissive: color, emissiveIntensity: k });
   const box = (mat, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); group.add(m); return m; };
   const done = (colliders = []) => ({ group, walkable: { positions: new Float32Array(0), indices: new Uint32Array(0) }, lanes: [], crosswalks: [], signals: [], spawns: { pedestrians: [], vehicles: [] }, colliders, anchors: {}, locals: WALKING ? SHOPPERS : [] });
-  if (!WALKING) { buildFront(THREE, { group, halo: haloTex(THREE), rnd: r }); return done(); }
+  if (!WALKING) { const update = buildFront(THREE, { group, halo: haloTex(THREE), rnd: r }); return { ...done(), update }; }
   const ledge = std(0x4c5c57, { emissive: 0x0a1416, emissiveIntensity: 1 }), iron = std(0x10181a, { roughness: 0.6, metalness: 0.4 });
 
   // ---------- the wall above: on foot the flats of the facade kit (crossing.js, calm: false there), from a ledge over the shops up ----------

@@ -353,13 +353,14 @@ export function buildFront(THREE, { group, halo, rnd }) {
   const put = (geo, mat, x, y, z, s = [1, 1, 1], ry = 0, tilt = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); m.rotation.set(tilt, ry, tilt * 0.7); parts.add(m); };
   const carrier = [glow(0x9aa8a0, 0.22), glow(0xa08868, 0.2)], pouch = new THREE.LatheGeometry([[0, -1], [0.8, -0.95], [1, -0.55], [0.86, 0.35], [0.55, 0.8], [0, 0.85]].map(([x, y]) => new THREE.Vector2(x, y)), 7);
   const some = (list) => list[Math.floor(rnd() * list.length)], spark = [glow(0xcfe6e0, 0.9), glow(0xffb070, 0.9), glow(0x9fd0d8, 0.6)];
+  const walkers = []; // in the film those seen in mid stride go on their way, with everything they carry
   // knots of people: middle, how many, how many of them under an umbrella
   for (const [cx, cz, n, wet] of [[-20.3, 53.3, 2, 1], [-19.2, 54.1, 3, 1], [-17.95, 53.7, 3, 0], [-17.1, 54.0, 3, 0], [-16.4, 54.1, 4, 0], [-15.5, 53.6, 3, 0], [-14.6, 54.0, 3, 1], [-13.4, 53.6, 3, 1], [-12.3, 53.7, 4, 2], [-11.2, 53.8, 3, 1], [-10.0, 53.6, 4, 1], [-8.9, 53.9, 3, 1]]) for (let i = 0; i < n; i++) {
     if (!WALKING && i === 2) continue; // the film's street from the upper deck is thinly peopled, with wet paving between them
     const small = WALKING ? 1 : 0.6; // film: umbrellas half hidden the whole street from the upper deck
     const x = cx + (i - (n - 1) / 2) * (WALKING ? 0.34 : 0.5) + (rnd() - 0.5) * (WALKING ? 0.2 : 0.55), z = cz + (rnd() - 0.5) * (WALKING ? 0.9 : 1.7), h = (WALKING ? 1.02 : 0.94) + rnd() * (WALKING ? 0.2 : 0.3), wide = 0.95 + rnd() * 0.3, turn = rnd() * 3, c = !WALKING && cx === -19.2 && !i ? (some(coats), green) : cx < -20 && !i ? orderly : some(coats), /* the film's one green coat stands clear of the old man's head */ step = 0.05 + rnd() * 0.09;
     // in the film half of them are going somewhere along the pavement, seen side on in mid stride, not a queue with its backs to us
-    const walks = !WALKING && (i + Math.round(-cx)) % 2 === 0, way = Math.round(-cx) % 3 === 0 ? -1 : 1;
+    const walks = !WALKING && (i + Math.round(-cx)) % 2 === 0, way = Math.round(-cx) % 3 === 0 ? -1 : 1, first = parts.children.length;
     for (const e of [-1, 1]) if (walks) rod(coats[1], [x, 0.15 + 0.42 * h, z + e * 0.05], [x + e * (0.11 + step), 0.15, z + e * 0.05], 0.05); else put(leg, coats[1], x + e * 0.06, 0.15 + 0.2 * h, z + e * step, [1, 0.42 * h, 1], 0, e * step * 0.8);
     const sway = (rnd() - 0.5) * 0.14;
     put(figure, c, x, 0.15, z, walks ? [wide * 0.64, h, wide * 0.95] : [wide, h, wide * 0.72], walks ? 0 : (turn - 1.5) * 0.25, walks ? -way * 0.12 : sway); // near square to the window, so the lit edges fall at its sides
@@ -376,6 +377,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
       put(pouch, carrier[i % 2], hx, by, hz + 0.02, [0.085, 0.11, 0.06]); for (const e of [-1, 1]) rod(iron, [hx + e * 0.045, by + 0.09, hz + 0.02], [hx, hy, hz], 0.007);
     }
     if (rnd() < 0.3) { const q = 0.15 + (0.6 + rnd() * 0.5) * h; slab(some(spark), x - 0.02, x + 0.015, q, q + 0.03, z + 0.17, z + 0.18); } // a buckle, a telephone, a wet sleeve
+    if (walks) { const g = new THREE.Group(); g.name = `neonStreet.walker${walkers.length}`; const mine = parts.children.slice(first); parts.add(g); for (const m of mine) g.add(m); g.userData.moving = true; walkers.push({ g, pace: way * (0.45 + 0.25 * Math.abs(Math.sin(x * 11))), at: x * 3 }); }
   }
 
   // umbrellas held up in front of the lit entrance: few, whole, each clear of the next
@@ -392,4 +394,7 @@ export function buildFront(THREE, { group, halo, rnd }) {
     const mid = a.map((v, i) => (v + b[i]) / 2); mid[1] -= 0.1; rod(black, a, mid, 0.008); rod(black, mid, b, 0.008);
   }
   batchStatic(THREE, parts);
+  for (const w of walkers) batchStatic(THREE, w.g);
+  const still = 592 / 30; // s: where everyone stands at the frame the stills are compared at
+  return (t) => { for (const { g, pace, at } of walkers) { g.position.x = pace * (t - still); g.position.y = 0.018 * Math.abs(Math.sin(5.7 * (t - still) + at)); } }; // on their way, with a walker's bob
 }
