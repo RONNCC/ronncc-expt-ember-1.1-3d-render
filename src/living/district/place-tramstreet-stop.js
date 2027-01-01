@@ -134,7 +134,7 @@ function wheel(K, x, y, z, r, col) { K.ring(0x17191a, x, y, z, r, 0.03, { seg: 2
 function handcart(K, loaded) {
   for (const e of [-1, 1]) { wheel(K, 0, 0.36, e * 0.46, 0.36, 0x7a5a36); K.rod(WOOD, [-1.6, 0.56, e * 0.36], [0.95, 0.56, e * 0.36], 0.035); K.rod(WOOD, [-0.85, 0.52, e * 0.3], [-0.85, 0, e * 0.3], 0.025); }
   for (let k = 0; k < 7; k++) K.box(0x6a5034, -0.8 + k * 0.27, 0.6, 0, 0.24, 0.03, 0.78); K.rod(WOOD, [-1.6, 0.56, -0.36], [-1.6, 0.56, 0.36], 0.025); K.collide(0, 0.5, 0, 0.95, 0.5, 0.5);
-  if (loaded) { for (let k = 0; k < 5; k++) crate(K, -0.5 + (k % 3) * 0.54, 0.62 + (k > 2 ? 0.29 : 0), 0, 0.52, 0.28, 0.6, K.jit(0.06)); K.rod(0xb8a884, [-0.7, 1.2, -0.3], [0.8, 1.2, 0.3], 0.01, { seg: 3 }); }
+  if (loaded) { for (let k = 0; k < 5; k++) crate(K, -0.5 + (k % 3) * 0.54, 0.62 + (k > 2 ? 0.29 : 0), 0, 0.52, 0.28, 0.6, K.jit(0.06)); if (!WALKING) K.rod(0xb8a884, [-0.7, 1.2, -0.3], [0.8, 1.2, 0.3], 0.01, { seg: 3 }); else for (const [x, top] of [[-0.5, 1.195], [0.04, 1.195], [0.58, 0.915]]) { const q = [[x, 0.6, -0.37], [x, top, -0.31], [x, top, 0.31], [x, 0.6, 0.37]]; for (let i = 0; i < 3; i++) K.rod(0x8a7a58, q[i], q[i + 1], 0.009, { seg: 5 }); } } // on foot the crates are roped down (the one straight line hung in the air past the lower crate)
   else for (let k = 0; k < 4; k++) sack(K, -0.45 + (k % 2) * 0.75, 0.62 + (k > 1 ? 0.2 : 0), 0, K.jit(0.1), 0.95);
 }
 export function sack(K, x, y, z, a = 0, s = 1, col = 0xb0a07c) { K.at(x, y, z, a, () => { if (WALKING) { fullSack(K, s, col); return; } K.ball(col, 0, 0.12 * s, 0, 0.38 * s, 0.13 * s, 0.24 * s, { seg: 10 }); for (const e of [-1, 1]) K.ball(col, e * 0.36 * s, 0.12 * s, 0, 0.06 * s, 0.05 * s, 0.12 * s, { seg: 6 }); }); }
