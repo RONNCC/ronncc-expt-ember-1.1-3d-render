@@ -47,14 +47,22 @@ export function shopCrew(THREE, mat, white) {
       for (const q of crew) {
         const p = createPerson(pack, { look: q.look, seed: q.s, coat: q.coat ?? COATS[Math.floor(q.s * 97) % COATS.length], legs: LEGS[Math.floor(q.s * 31) % 3], hair: Math.floor(q.s * 13), face: Math.floor(q.s * 29), dry: true });
         pose(p, q); p.lod(FULL ? 0 : 99); p.group.updateMatrixWorld(true);
-        const g = p.mesh.geometry, A = g.attributes, at = p.mesh.skeleton.bones.map((b) => V().setFromMatrixPosition(b.matrixWorld)), rest = Object.values(p.rest), base = P.length / 3, cy = Math.cos(q.yaw), sy = Math.sin(q.yaw), { x, z, nx, nz } = q.f;
-        for (let i = 0; i < A.position.count; i++) {
-          o.set(0, 0, 0); m.set(0, 0, 0);
-          for (let k = 0; k < 4; k++) { const wt = A.skinWeight.getComponent(i, k); if (!wt) continue; const b = A.skinIndex.getComponent(i, k); o.addScaledVector(v.fromBufferAttribute(A.position, i).sub(rest[b]).applyQuaternion(p.R[b]).add(at[b]), wt); m.addScaledVector(w.fromBufferAttribute(A.normal, i).applyQuaternion(p.R[b]), wt); }
-          m.normalize(); const u = q.u + o.x * cy + o.z * sy, d = q.d - o.x * sy + o.z * cy, y = q.F + o.y, a = m.x * cy + m.z * sy, e = -m.x * sy + m.z * cy, l = q.sh(u, y, d, a, m.y, e), k = 0.55 + 0.45 * Math.min(1, o.y / 0.9) * (0.75 + 0.25 * m.y);
-          P.push(x + u * nz + d * nx, y, z - u * nx + d * nz); N.push(a * nz + e * nx, m.y, -a * nx + e * nz); T.push(white[0], white[1]); for (let c = 0; c < 3; c++) K.push(A.color.array[3 * i + c] * l[c] * k * 1.15);
+        const at = p.mesh.skeleton.bones.map((b) => V().setFromMatrixPosition(b.matrixWorld)), rest = Object.values(p.rest), cy = Math.cos(q.yaw), sy = Math.sin(q.yaw), { x, z, nx, nz } = q.f;
+        const bake = (g, keep) => { // the corners that the kept triangles use, each once
+          const A = g.attributes, ix = g.index.array, to = new Map(), put = (i) => {
+            if (to.has(i)) return to.get(i); const n = P.length / 3; to.set(i, n);
+            o.set(0, 0, 0); m.set(0, 0, 0);
+            for (let k = 0; k < 4; k++) { const wt = A.skinWeight.getComponent(i, k); if (!wt) continue; const b = A.skinIndex.getComponent(i, k); o.addScaledVector(v.fromBufferAttribute(A.position, i).sub(rest[b]).applyQuaternion(p.R[b]).add(at[b]), wt); m.addScaledVector(w.fromBufferAttribute(A.normal, i).applyQuaternion(p.R[b]), wt); }
+            m.normalize(); const u = q.u + o.x * cy + o.z * sy, d = q.d - o.x * sy + o.z * cy, y = q.F + o.y, a = m.x * cy + m.z * sy, e = -m.x * sy + m.z * cy, l = q.sh(u, y, d, a, m.y, e), k = 0.55 + 0.45 * Math.min(1, o.y / 0.9) * (0.75 + 0.25 * m.y);
+            P.push(x + u * nz + d * nx, y, z - u * nx + d * nz); N.push(a * nz + e * nx, m.y, -a * nx + e * nz); T.push(white[0], white[1]); for (let c = 0; c < 3; c++) K.push(A.color.array[3 * i + c] * l[c] * k * 1.15);
+            return n;
+          };
+          for (let i = 0; i < ix.length; i += 3) if (!keep || keep(A, ix[i], ix[i + 1], ix[i + 2])) I.push(put(ix[i]), put(ix[i + 1]), put(ix[i + 2]));
+        };
+        if (!WALKING) bake(p.mesh.geometry); else { // on foot one stands at the counter: the light figure, with the full one's head (hair, ears, nose, eyes)
+          const hb = Object.keys(p.rest).indexOf('head'), on = (A, i) => { let w = 0; for (let k = 0; k < 4; k++) if (A.skinIndex.getComponent(i, k) === hb) w += A.skinWeight.getComponent(i, k); return w > 0.5; }, isHead = (A, a, b, c) => on(A, a) && on(A, b) && on(A, c);
+          bake(p.mesh.geometry, (...t) => !isHead(...t)); p.lod(0); bake(p.mesh.geometry, (A, a, b, c) => on(A, a) || on(A, b) || on(A, c));
         }
-        for (const i of g.index.array) I.push(base + i);
       }
       const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['normal', N, 3], ['uv', T, 2], ['color', K, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
       g.setIndex(P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
