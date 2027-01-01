@@ -361,7 +361,7 @@ export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.14,
     ...specks(79, { x: -0.35, half: 0.85, h: 0.92, count: 110 }).filter(([x]) => x > -0.95),
     ...specks(80, { x: -0.79, half: 0.155, h: 0.92, count: 24 }),
     ...bunches(82, { x: -0.3, half: 0.6, y: -0.32, rise: 0.22, count: 36 })],
-  bands: [[-0.19, 0.099, 0.34, 0.015, 0.7], [-0.11, 0.087, 0.3, 0.01, 0.5], [-0.27, 0.112, 0.2, 0.007, 0.35], [-0.86, 0.13, 0.12, 0.008, 0.35], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
+  bands: [[0.36, 0.15, 0.24, 0.028, 0.8], [-0.19, 0.099, 0.34, 0.015, 0.55], [-0.11, 0.087, 0.3, 0.01, 0.38], [-0.27, 0.112, 0.2, 0.007, 0.35], [-0.86, 0.13, 0.12, 0.008, 0.35], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
 export function createWetGlass(THREE, { w, h, seed = 1, lean = -0.2, front = false, density = front || WALKING ? 170 : 400, dress = null }) { // the upper deck's panes, which the film looks through, are covered in fine drops
   const g = new THREE.Group(); g.name = 'wetGlass';
   if (WALKING) dress = null;
