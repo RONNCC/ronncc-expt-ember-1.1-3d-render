@@ -284,7 +284,17 @@ export function dressed({ x, half, keep, drops: placed, runners: run_ }, d) {
     if (Math.abs(at - x) < half && ((d.seg[i] * 0.7548776662) % 1 >= keep || d.seg[i + 7] < 130)) continue;
     seg.push(d.seg[i], d.seg[i + 1], d.seg[i + 2], u(at), d.seg[i + 4], d.mirror * d.seg[i + 5], ...d.seg.slice(i + 6, i + SEG));
   }
-  for (const [px, py, r, run, id] of placed) seg.push(id, 0, Math.round((d.loop + d.fade) * 100), u(px), Math.round(py * 1e4), 0, -30, Math.round(r * 1e5), Math.round(r * 1e5), Math.round(run * 1e4), 0);
+  // Three small drops in four creep down the pane, as in the film: each its own short stretch again and again, and through its own place in frame 592, so no jump falls inside the tram shot.
+  const seen = 592 / 30, end = d.loop + d.fade;
+  for (const [px, py, r, run, id] of placed) {
+    const own = (k) => (id * k) % 1, R = Math.round(r * 1e5);
+    if (own(0.7548776662) > 0.75 || r > 0.0032) { seg.push(id, 0, Math.round(end * 100), u(px), Math.round(py * 1e4), 0, -30, R, R, Math.round(run * 1e4), 0); continue; } // the rest cling
+    const period = 1.6 + 1.4 * own(0.5698402909), fall = period * (0.055 + 0.045 * own(0.3819660113)), dx = -fall * runLean(run_?.lean ?? 0.14);
+    for (let t = seen - period * (Math.ceil(seen / period) + 0.5); t < end; t += period) {
+      const from = Math.max(0, t), to = Math.min(end, t + period), a = (from - t) / period, b = (to - t) / period;
+      if (to - from >= 0.01) seg.push(id, Math.round(from * 100), Math.round((to - from) * 100), u(px + dx * (a - 0.5)), Math.round((py - fall * (a - 0.5)) * 1e4), Math.round(dx * (b - a) * 1e4), Math.round(-fall * (b - a) * 1e4), R, R, Math.round(run * 1e4), 0);
+    }
+  }
   if (run_) for (const p of runners(run_.seed, run_, d)) seg.push(p.n, Math.round(p.t * 100), Math.round(p.len * 100), u(p.x), Math.round(p.y * 1e4), Math.round(p.dx * 1e4), Math.round(p.dy * 1e4), Math.round(p.r * 1e5), Math.round(p.r * 1e5), Math.round(p.run * 1e4), 0);
   return { ...d, seg, tile: w, copies: 1, off: 0, mirror: 1 };
 }
@@ -314,7 +324,7 @@ export function runners(seed, { x, half, h, lean, count, per }, { loop, fade }) 
   const r = rng(seed), out = [], period = loop / per, end = loop + fade;
   for (let i = 0, n = 700000; i < count; i++) {
     while ((++n * 0.6180339887) % 1 < 0.8) ; // bright ones
-    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.012 + 0.075 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
+    const px = x + ((i + r()) / count * 2 - 1) * half, fall = 0.14 + 0.34 * r(), y = -h / 2 + fall + 0.03 + r() * Math.max(0, h - fall - 0.08), a = 0.0016 + 0.0034 * r() ** 2, tail = 0.008 + 0.045 * r() ** 2, phase = period * r(), dx = runLean(lean) * -fall * (0.3 + 1.4 * r()); // none alike: size, trail and slant
     for (let t = -phase; t < end; t += period) {
       const from = Math.max(0, t), to = Math.min(end, t + period), u = (from - t) / period, v = (to - t) / period;
       if (to - from >= 0.01) out.push({ n, t: from, len: to - from, x: px + dx * u, y: y - fall * u, dx: dx * (v - u), dy: -fall * (v - u), r: a, run: tail });
@@ -346,9 +356,9 @@ export const FILM_PANE = { x: -0.2, half: 0.75, keep: 0.14,
     [-0.885, -0.058, 0.0028, 0, 240], [-0.927, -0.038, 0.0019, 0, 247], [-0.816, 0.004, 0.0027, 0, 254], [-0.805, -0.027, 0.0022, 0, 261], [-0.335, -0.086, 0.002, 0.004, 268],
     [-0.433, -0.081, 0.002, 0, 275], [-0.321, -0.043, 0.0022, 0.004, 282], [-0.368, -0.014, 0.0026, 0, 289], [-0.354, 0.025, 0.0021, 0.012, 296], [-0.32, 0.049, 0.0024, 0.012, 303],
     [-0.34, 0.051, 0.0025, 0.012, 310], [-0.889, 0.33, 0.0022, 0.004, 317],
-    ...spray(77, { x: -0.35, half: 0.85, h: 0.92, lean: 0.14, drops: 320, trickles: 9 }).filter(([x]) => x > -0.95),
+    ...spray(77, { x: -0.35, half: 0.85, h: 0.92, lean: 0.14, drops: 250, trickles: 7 }).filter(([x]) => x > -0.95),
     ...spray(78, { x: -0.79, half: 0.155, h: 0.92, lean: 0.14, drops: 60, trickles: 1 }),
-    ...specks(79, { x: -0.35, half: 0.85, h: 0.92, count: 140 }).filter(([x]) => x > -0.95),
+    ...specks(79, { x: -0.35, half: 0.85, h: 0.92, count: 110 }).filter(([x]) => x > -0.95),
     ...specks(80, { x: -0.79, half: 0.155, h: 0.92, count: 24 }),
     ...bunches(82, { x: -0.3, half: 0.6, y: -0.32, rise: 0.22, count: 36 })],
   bands: [[-0.19, 0.099, 0.34, 0.015, 0.7], [-0.11, 0.087, 0.3, 0.01, 0.5], [-0.27, 0.112, 0.2, 0.007, 0.35], [-0.86, 0.13, 0.12, 0.008, 0.35], [0.0, 0.247, 0.16, 0.02, 0.6], [0.0, 0.063, 0.1, 0.006, 0.4]] };
