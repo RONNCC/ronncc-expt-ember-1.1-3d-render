@@ -28,6 +28,13 @@ export function makeProps(K) {
     // crate of something: small balls heaped on top
     goods(x, y, z, c, w = 0.6, d = 0.42, n = 14, r = 0.055, ry = 0) {
       P.crate(x, y, z, w, 0.26, d, ry);
+      if (WALKING && c === 0xc8b050) { // on foot: pomelos, pear-shaped with mottled peel, a stem and a leaf (they read as yellow balls). Draws the same chances
+        for (let i = 0; i < n; i++) { const u = (rnd() - 0.5) * (w - 0.14), v = (rnd() - 0.5) * (d - 0.14), col = C(0xb0a840).multiplyScalar(0.7 + rnd() * 0.4), X = x + u * Math.cos(ry) + v * Math.sin(ry), Y = y + 0.27 + rnd() * 0.05, Z = z - u * Math.sin(ry) + v * Math.cos(ry), k = i * 2.4, R = r * 1.12;
+          K.turned(M.matte, col, X, Y, Z, [[0, -0.86], [0.45, -0.84], [0.83, -0.58], [1, -0.12], [0.93, 0.3], [0.68, 0.7], [0.42, 0.98], [0.2, 1.1], [0, 1.06]].map(([a, b]) => [a * R, b * R]), { seg: 14, soft: true, paint: (t, h, q) => {
+            const a = t * PI * 2, m = 0.9 + 0.13 * Math.sin(a * 3 + h * 90 + k) + 0.11 * Math.sin(a * 5 - h * 150 + k * 3), g = Math.min(1, Math.max(0, h / R * 0.55 + 0.25 * Math.sin(a + k))); return [q.r * m * (1 - 0.5 * g), q.g * m * (1 - 0.12 * g), q.b * m * (1 - 0.3 * g)]; } });
+          const top = Y + R * 1.06; K.rod(M.matte, 0x4a3a1e, [X, top - 0.004, Z], [X + 0.005 * Math.sin(k), top + 0.016, Z + 0.005 * Math.cos(k)], 0.007);
+          if (i % 3 < 2) K.ball(M.matte, i % 2 ? 0x2f5a24 : 0x3c6a2a, X + 0.03 * Math.sin(k), top + 0.006, Z + 0.03 * Math.cos(k), 0.015, 0.003, 0.034, k); }
+        return; }
       for (let i = 0; i < n; i++) { const u = (rnd() - 0.5) * (w - 0.14), v = (rnd() - 0.5) * (d - 0.14); K.ball(M.matte, C(c).multiplyScalar(0.8 + rnd() * 0.4), x + u * Math.cos(ry) + v * Math.sin(ry), y + 0.27 + rnd() * 0.05, z - u * Math.sin(ry) + v * Math.cos(ry), r); }
     },
     // a full sack lying down: slumped, its mouth tied at one end. Draws no chances

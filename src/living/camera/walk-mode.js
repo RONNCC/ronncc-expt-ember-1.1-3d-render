@@ -7,6 +7,7 @@ import { withRoads } from '../district/roads.js';
 const EYE = 1.62, WALK = 1.9, RUN = 4.2, TURN = 1.9, LOOK = 0.0026; // m, m/s, m/s, rad/s, rad per mouse px
 const MOVES = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyD: [0, 1], KeyA: [0, -1] };
 const CAR = [2.35, 0.92], BUS = [3.1, 1.05], TRAM = [5.5, 1.35], MINIBUS = 1; // half length, half width; actors/traffic.js drives along local +x
+const LOOSE = [[0.18, 0.35, 0.18], [0.3, 0.5, 0.3], [0.25, 0.2, 0.2]], OVER = 0.35; // half sizes of cone, bin and box (actors/props.js, by type id); crates, sheets and whatever rises less than OVER from the pavement are stepped over
 const TURNS = { ArrowLeft: 1, ArrowRight: -1, KeyQ: 1, KeyE: -1 };
 // Places to start from or jump to with the number keys: feet x, z and the point looked at.
 export const PLACES = [
@@ -55,8 +56,18 @@ export function createWalk({ camera, district, dom = null }) {
         if (Math.abs(x - feet[0]) > 12 || Math.abs(z - feet[2]) > 12 || y < -2) continue;
         const kind = s.kind ?? (id.startsWith('ped') ? 'ped' : id.startsWith('car') ? 'car' : id.startsWith('tram') ? 'tram' : '');
         if (kind === 'ped') { box(x, y + 0.85, z, 0.12, 0.85, 0.12, 0); continue; }
+        const [qx, qy, qz, qw] = s.quat;
+        if (kind === 'prop') {
+          const h = LOOSE[Math.round(s.a[0])]; if (!h) continue;
+          // Upright or knocked over: the upright box round it as it lies.
+          const hx = Math.abs(1 - 2 * (qy * qy + qz * qz)) * h[0] + 2 * Math.abs(qx * qy - qz * qw) * h[1] + 2 * Math.abs(qx * qz + qy * qw) * h[2];
+          const hy = 2 * Math.abs(qx * qy + qz * qw) * h[0] + Math.abs(1 - 2 * (qx * qx + qz * qz)) * h[1] + 2 * Math.abs(qy * qz - qx * qw) * h[2];
+          const hz = 2 * Math.abs(qx * qz - qy * qw) * h[0] + 2 * Math.abs(qy * qz + qx * qw) * h[1] + Math.abs(1 - 2 * (qx * qx + qy * qy)) * h[2];
+          if (y + hy > (groundAt(world.walkable, x, z) ?? 0) + OVER) box(x, y, z, hx, hy, hz, 0);
+          continue;
+        }
         if (kind !== 'car' && kind !== 'tram') continue;
-        const [qx, qy, qz, qw] = s.quat, ry = Math.atan2(2 * (qw * qy + qx * qz), 1 - 2 * (qx * qx + qy * qy));
+        const ry = Math.atan2(2 * (qw * qy + qx * qz), 1 - 2 * (qx * qx + qy * qy));
         const h = kind === 'tram' ? TRAM : Math.round(s.a?.[2] ?? 0) === MINIBUS ? BUS : CAR;
         box(x, y + 1.5, z, h[0], 1.5, h[1], ry);
       }

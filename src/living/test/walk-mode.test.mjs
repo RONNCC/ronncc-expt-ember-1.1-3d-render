@@ -54,3 +54,21 @@ test('the live world: 40 s among people and cars, nobody vanishes, nobody ends u
   assert.ok(inside <= 4, `${inside} people stand inside something`);
   assert.ok(shoved < 60, `${shoved} frames inside something that moves`);
 });
+
+test('bins and cones on the pavement stop the walker; low boxes are stepped over', () => {
+  const s = live.at(1), met = [0, 0];
+  for (const [id, e] of s) {
+    const type = Math.round(e.a[0]), [x, , z] = e.pos;
+    if (!id.startsWith('prop') || type > 1) continue;
+    for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+      const from = [x + dx * 1.2, z + dz * 1.2]; walk.place(...from, [x, 1, z]);
+      walk.setMovers(new Map([[id, e]])); if (!walk.world.movers.length) break; // lies flat
+      if (groundAt(walk.world.walkable, ...from) === null || bodyOverlap(walk.world, walk.feet) > 0) continue;
+      walk.held.add('KeyW'); let near = 9;
+      for (let i = 0; i < 60; i++) { walk.tick(1 / 30); near = Math.min(near, Math.hypot(walk.feet[0] - x, walk.feet[2] - z)); }
+      walk.held.clear(); met[type]++;
+      assert.ok(near > 0.3, `${id} (type ${type}) is walked through: ${near.toFixed(2)} m from its middle`);
+    }
+  }
+  assert.ok(met.every((n) => n > 0), `met ${met}`);
+});

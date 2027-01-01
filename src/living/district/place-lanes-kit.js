@@ -432,7 +432,8 @@ export function makeKit(THREE, seed) {
       K.box(M.metal, cs, x, y, z, w, h, d, ry);
       const nx = Math.sin(ry), nz = Math.cos(ry), e = d / 2 + 0.006, flat = parseInt((kind === 'neon' ? fg : bg).slice(1), 16);
       const opaline = WALKING && kind === 'box' && [1, 3, 5].every((i) => parseInt(bg.slice(i, i + 2), 16) > 130); // on foot a light box is opal glass, not a hole in the night: its letters stay crisp
-      const opt = { lit: kind !== 'paint', dim: kind === 'neon' ? 1.5 : opaline ? 0.36 : 1, flat };
+      const tube = C(parseInt(fg.slice(1), 16)), tubeDim = WALKING && kind === 'neon' ? Math.min(1.5, 0.3 / (0.2126 * tube.r + 0.7152 * tube.g + 0.0722 * tube.b)) : 1.5; // on foot: amber and teal tubes are far brighter to the eye than red ones, and burnt into blocks with no characters
+      const opt = { lit: kind !== 'paint', dim: kind === 'neon' ? tubeDim : opaline ? 0.36 : 1, flat };
       K.pic(id, draw, px, py, x + nx * e, y, z + nz * e, w - 0.03, h - 0.03, ry, opt);
       if (both) K.pic(id, draw, px, py, x - nx * e, y, z - nz * e, w - 0.03, h - 0.03, ry + Math.PI, opt);
       if (kind !== 'paint') {
