@@ -66,11 +66,17 @@ test('the pane exports its water as data and keeps its own meshes to the live vi
   assert.ok(py.includes(`SEG, BAND = ${SEG}, ${BAND}`) && py.includes(`STRAND = ${STRAND}\n`) && RAYS.every(([, k]) => py.includes(`, ${k}]`)));
 });
 
-test('the film\'s window: its drops hang where they were put for the whole story, few others among them, the rest of the pane as simulated', () => {
+test('the film\'s window: its drops are where they were put in frame 592, most creep down from there, few others among them, the rest of the pane as simulated', () => {
   const d = glassDrops(19, 10.76, 0.92, 0.14, 400), f = dressed(FILM_PANE, d), near = (l) => l.filter((x) => Math.abs(x - FILM_PANE.x) < FILM_PANE.half).length;
   const all = (q, t) => Array.from({ length: q.copies }, (_, k) => dropsAt(q, t).map((a) => onPane(q, a.x, k))).flat();
+  const find = (t, x, y, dx, dy) => dropsAt(f, t).filter((a) => Math.abs(onPane(f, a.x, 0) - x) < dx && Math.abs(a.y - y) < dy);
+  for (const [x, y] of FILM_PANE.drops) assert.ok(find(592 / 30, x, y, 2e-3, 5e-3).length, `${x} ${y} at frame 592`);
+  for (const frame of [585, 599]) for (const [x, y] of FILM_PANE.drops) assert.ok(find(frame / 30, x, y, 0.01, 0.035).length, `${x} ${y} jumps away by frame ${frame}`);
+  for (const t of [0.5, 31.9]) for (const [x, y, r] of FILM_PANE.drops) if (r > 0.0032) assert.ok(find(t, x, y, 2e-3, 5e-3).length, `the big drop at ${x} ${y} clings, at ${t}`);
+  const own = new Set(FILM_PANE.drops.map((p) => p[4])), at = (frame) => dropsAt({ ...dressed({ ...FILM_PANE, runners: null }, { ...d, seg: [] }) }, frame / 30).filter((a) => own.has(a.id));
+  const later = at(599), moved = at(585).filter((a) => later.some((b) => b.id === a.id && Math.abs(b.x - a.x) < 0.01 && a.y - b.y > 0.015 && a.y - b.y < 0.06)).length;
+  assert.ok(moved > 0.55 * FILM_PANE.drops.filter((p) => p[2] <= 0.0032).length, `only ${moved} creep`);
   for (const t of [0.5, 19.7, 31.9]) {
-    const at = dropsAt(f, t); for (const [x, y] of FILM_PANE.drops) assert.ok(at.some((a) => Math.abs(onPane(f, a.x, 0) - x) < 2e-3 && Math.abs(a.y - y) < 5e-3), `${x} ${y} at ${t}`);
-    const a = all(d, t), b = all(f, t); assert.ok(near(b) < FILM_PANE.drops.length + 2 * FILM_PANE.runners.count + 0.45 * near(a)); // a sliding drop is in two pieces while the loop closes assert.equal(a.length - near(a), b.length - near(b));
+    const a = all(d, t), b = all(f, t); assert.ok(near(b) < (t < d.fade ? 2 : 1) * FILM_PANE.drops.length + 2 * FILM_PANE.runners.count + 0.45 * near(a), `${near(b)} at ${t}`); // a sliding drop is in two pieces while the loop closes
   }
 });
