@@ -191,7 +191,7 @@ LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones,
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
 WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
 RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
-MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
+MASS, THROUGH = 0.75, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
 
 def scalp_roots(rng, n, low=-0.60):
@@ -822,8 +822,10 @@ def hair(col, parent):
             mx, my = ex[:, NP // 2:NP // 2 + 1], ey[:, NP // 2:NP // 2 + 1]
             line = np.sin(2 * math.pi * (my - 0.42 * mx - 14 * np.sin(mx / 55.0)) / 15)
             tone = np.clip(tone * (1 + 0.45 * line * (1 - smooth(200, 280, my))), 0, 1)
+        flank = np.exp(-(((ex - 292) / 30) ** 2 + ((ey - 232) / 44) ** 2))   # high beside the face the film's side is greyer
+        tone = tone * (1 - 0.07 * flank)
         if name == "cut.sweep":
-            R, tone = R * 1.25, np.clip(tone * np.where(np.random.default_rng(11).uniform(size=(n, 1)) < 0.5, 0.55, 1.2), 0, 1)
+            R, tone = R * 1.25, np.clip(tone * np.where(np.random.default_rng(11).uniform(size=(n, 1)) < 0.5, 0.8, 1.08), 0, 1)
         if name == "cut.fore":                                                # fewer, thicker hairs, light and grey by turns, so each one reads
             R = R * 1.8
             tone = np.clip(tone * np.where(np.random.default_rng(7).uniform(size=(n, 1)) < 0.4, 0.35, 1.25), 0, 1)
@@ -849,6 +851,9 @@ def hair(col, parent):
         soft = soft + (0.62 - soft) * forelock[:, NP // 2]
         # hairs combed one way shine as one band, whatever their colour: the film's swept tip is dull
         soft = soft + np.maximum(0.92 - soft, 0) * np.exp(-(((ex - 280) / 52) ** 2 + ((ey - 134) / 34) ** 2))[:, NP // 2]
+        soft = soft + 0.25 * np.maximum(0.85 - soft, 0) * flank[:, NP // 2]
+        if name.startswith("cut.gap"):                                       # near black, but it shone brighter than its neighbours
+            soft = np.maximum(soft, 0.92)
         hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", soft.astype(np.float32))
         mesh_object(hc.name, hc, mat, col, parent)
         total += n
