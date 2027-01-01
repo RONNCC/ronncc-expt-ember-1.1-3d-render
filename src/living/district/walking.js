@@ -21,3 +21,6 @@ export const GLARE = (r) => (1 - r * r) ** 2 / (1 + (r / 0.17) ** 1.7); // alpha
 // The one face for the glyphs on signs. On foot it is fetched before anything is built, so that hundreds of signs are painted once, in it, and not twice.
 export const signFont = { in: false, ready: null };
 if (WALKING && typeof document !== 'undefined' && typeof FontFace !== 'undefined') signFont.ready = new FontFace('WingKeeSign', `url(${new URL('../assets/fonts/wk-sign.woff2', import.meta.url).href})`).load().then((f) => { document.fonts.add(f); signFont.in = true; }, () => {});
+
+// On foot, a leather bicycle saddle (u round it, w from the back to the nose) from x0, top of the frame at y: broad at the back, drawn to a nose. A ball in its place read as a potato.
+export const saddleShape = (x0, y) => (u, w) => { const a = -u * 2 * Math.PI, e = Math.min(1, Math.sqrt(w * 9), Math.sqrt((1 - w) * 9)), q = Math.min(1, Math.max(0, (w - 0.2) / 0.55)), S = Math.sin(a); return [x0 + 0.27 * w, y + 0.008 * w * w + S * (S > 0 ? 0.026 : 0.012) * e, Math.cos(a) * (0.02 + 0.066 * (1 - q * q * (3 - 2 * q))) * e]; };

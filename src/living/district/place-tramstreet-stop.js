@@ -1,6 +1,6 @@
 // The tram stop on the day row side (shelter x 13..21, z 66.5..68.2), the kerb line beside it, and the small life of
 // the shop frontage pavement (z 52..56) outside the tram shot's view (x -5..30).
-import { WALKING } from './walking.js';
+import { WALKING, saddleShape } from './walking.js';
 import { lyingDog } from './animals-walk.js';
 import { SW, text } from './place-tramstreet-kit.js';
 import { crate, stool, bowl, plant } from './place-tramstreet-market.js';
@@ -125,7 +125,7 @@ export function bicycle(K, x, z, a, col) { // upright roadster on its stand, whe
     const R = 0.33, A = [-0.52, R, 0], B = [0.52, R, 0], S = [-0.18, 0.82, 0], H = [0.36, 0.84, 0], P = [-0.08, 0.3, 0];
     for (const c of [A, B]) { K.ring(0x14181a, ...c, R, 0.02, { seg: 18 }); for (let k = 0; k < 6; k++) { const t = k * Math.PI / 6; K.rod(0x8a9294, [c[0] + Math.cos(t) * R, c[1] + Math.sin(t) * R, 0], [c[0] - Math.cos(t) * R, c[1] - Math.sin(t) * R, 0], 0.003, { seg: 3 }); } }
     for (const [p, q] of [[S, P], [P, H], [S, H], [A, P], [A, S], [H, B]]) K.rod(col, p, q, 0.016);
-    K.rod(0x9aa2a4, H, [0.33, 1.02, 0], 0.012); K.rod(0x9aa2a4, [0.3, 1.02, -0.26], [0.3, 1.02, 0.26], 0.012); for (const e of [-1, 1]) K.rod(0x1a1612, [0.3, 1.02, e * 0.2], [0.18, 1.0, e * 0.3], 0.017); K.rod(col, S, [-0.21, 0.94, 0], 0.013); K.ball(0x2a1c14, -0.23, 0.96, 0, 0.14, 0.04, 0.09);
+    K.rod(0x9aa2a4, H, [0.33, 1.02, 0], 0.012); K.rod(0x9aa2a4, [0.3, 1.02, -0.26], [0.3, 1.02, 0.26], 0.012); for (const e of [-1, 1]) K.rod(0x1a1612, [0.3, 1.02, e * 0.2], [0.18, 1.0, e * 0.3], 0.017); K.rod(col, S, [-0.21, 0.94, 0], 0.013); if (WALKING) K.sheet(0x3a2214, saddleShape(-0.33, 0.958), 16, 14); else K.ball(0x2a1c14, -0.23, 0.96, 0, 0.14, 0.04, 0.09);
     for (let k = 0; k < 3; k++) K.rod(IRON, [-0.86, 0.72, -0.1 + k * 0.1], [-0.3, 0.72, -0.1 + k * 0.1], 0.01, { seg: 3 }); K.rod(IRON, [-0.8, 0.72, 0], [-0.52, R, 0.06], 0.01, { seg: 3 }); crate(K, -0.58, 0.73, 0, 0.42, 0.24, 0.3, 0, 0x7a6240); K.rod(IRON, [-0.05, 0.28, 0], [-0.2, 0, 0.2], 0.012);
     K.collide(0, 0.45, 0, 0.85, 0.45, 0.2);
   });

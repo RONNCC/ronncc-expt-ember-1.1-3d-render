@@ -1,6 +1,6 @@
 // place-lanes-props: things that stand, hang or lie in the lanes, built with the kit (place-lanes-kit.js).
 // Local frames: +z away from the wall, +x along it, y 0 on the ground.
-import { WALKING } from './walking.js';
+import { WALKING, saddleShape } from './walking.js';
 import { sittingCat } from './animals-walk.js';
 import { PICS } from './place-lanes-kit.js';
 import { garment } from './washing-walk.js';
@@ -165,7 +165,7 @@ export function makeProps(K) {
       for (const e of [-0.52, 0.52]) { K.ring(M.metal, 0x14181a, e, 0.33, 0, 0.32); for (let i = 0; i < 4; i++) { const a = i * PI / 4; K.rod(M.metal, 0x8a9090, [e + Math.cos(a) * 0.31, 0.33 + Math.sin(a) * 0.31, 0], [e - Math.cos(a) * 0.31, 0.33 - Math.sin(a) * 0.31, 0], 0.004); } }
       const F = [[-0.52, 0.33, 0], [-0.1, 0.3, 0], [-0.2, 0.82, 0], [0.4, 0.8, 0], [0.52, 0.33, 0]];
       for (const [a, b] of [[0, 1], [1, 2], [2, 0], [2, 3], [1, 3], [3, 4]]) K.rod(M.metal, c, F[a], F[b], 0.017);
-      K.box(M.matte, 0x2a1c14, -0.22, 0.88, 0, 0.26, 0.06, 0.14); K.rod(M.metal, 0x9aa0a0, [0.4, 0.8, 0], [0.38, 1.0, 0], 0.013); K.rod(M.metal, 0x9aa0a0, [0.36, 1.0, -0.27], [0.36, 1.0, 0.27], 0.013); K.box(M.metal, 0x2a2c2c, -0.6, 0.7, 0, 0.4, 0.025, 0.16); K.ball(M.metal, 0xb0b0a8, 0.46, 0.84, 0, 0.05);
+      if (WALKING) K.skin(M.matte, 0x3a2214, 16, 14, saddleShape(-0.35, 0.872)); else K.box(M.matte, 0x2a1c14, -0.22, 0.88, 0, 0.26, 0.06, 0.14); K.rod(M.metal, 0x9aa0a0, [0.4, 0.8, 0], [0.38, 1.0, 0], 0.013); K.rod(M.metal, 0x9aa0a0, [0.36, 1.0, -0.27], [0.36, 1.0, 0.27], 0.013); K.box(M.metal, 0x2a2c2c, -0.6, 0.7, 0, 0.4, 0.025, 0.16); K.ball(M.metal, 0xb0b0a8, 0.46, 0.84, 0, 0.05);
       K.rod(M.metal, 0x5a6060, [-0.1, 0.3, 0.03], [-0.25, 0, 0.2], 0.012);
     }, 0); },
     // a man's shirt / trousers / sheet hanging from a pole at height y
