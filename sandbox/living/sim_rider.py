@@ -823,7 +823,7 @@ def hair(col, parent):
             line = np.sin(2 * math.pi * (my - 0.42 * mx - 14 * np.sin(mx / 55.0)) / 15)
             tone = np.clip(tone * (1 + 0.45 * line * (1 - smooth(200, 280, my))), 0, 1)
         flank = np.exp(-(((ex - 292) / 30) ** 2 + ((ey - 232) / 44) ** 2))   # high beside the face the film's side is greyer
-        tone = tone * (1 - 0.25 * flank)
+        tone = tone * (1 - 0.14 * flank)
         if name == "cut.sweep":
             R, tone = R * 1.25, np.clip(tone * np.where(np.random.default_rng(11).uniform(size=(n, 1)) < 0.5, 0.8, 1.08), 0, 1)
         if name == "cut.fore":                                                # fewer, thicker hairs, light and grey by turns, so each one reads
@@ -851,7 +851,7 @@ def hair(col, parent):
         soft = soft + (0.62 - soft) * forelock[:, NP // 2]
         # hairs combed one way shine as one band, whatever their colour: the film's swept tip is dull
         soft = soft + np.maximum(0.92 - soft, 0) * np.exp(-(((ex - 280) / 52) ** 2 + ((ey - 134) / 34) ** 2))[:, NP // 2]
-        soft = soft + np.maximum(0.85 - soft, 0) * flank[:, NP // 2]
+        soft = soft + 0.55 * np.maximum(0.85 - soft, 0) * flank[:, NP // 2]
         if name.startswith("cut.gap"):                                       # near black, but it shone brighter than its neighbours
             soft = np.maximum(soft, 0.92)
         hc.attributes.new("soft", "FLOAT", "CURVE").data.foreach_set("value", soft.astype(np.float32))
