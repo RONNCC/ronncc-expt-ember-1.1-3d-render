@@ -1165,8 +1165,8 @@ export function createView(THREE, district, meta) {
             const x = dir * len / 2;
             box(head, len, 0.5, 0.05, woodDark, x, 0.25, zi); // lining up to the ceiling and down to the floor: no livery shows past the frame
             box(head, len, 0.01, 0.054, brass, x, 0, zi);
-            box(foot, len, 0.34, 0.05, woodDark, x, -0.174, zi);
-            box(foot, len, 0.03, 0.17, woodDark, x, -0.019, -(W / 2 - 0.025)); // sill board, over the livery's belt moulding
+            box(foot, len, 0.34, 0.05, coolPost, x, -0.174, zi); // cold and dark under the rail, as the film has it
+            box(foot, len, 0.03, 0.17, coolPost, x, -0.019, -(W / 2 - 0.025)); // sill board, over the livery's belt moulding
             box(foot, len, 0.01, 0.054, brass, x, 0, zi);
           }
         }
