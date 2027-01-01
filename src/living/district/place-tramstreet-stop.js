@@ -137,7 +137,13 @@ function handcart(K, loaded) {
   if (loaded) { for (let k = 0; k < 5; k++) crate(K, -0.5 + (k % 3) * 0.54, 0.62 + (k > 2 ? 0.29 : 0), 0, 0.52, 0.28, 0.6, K.jit(0.06)); K.rod(0xb8a884, [-0.7, 1.2, -0.3], [0.8, 1.2, 0.3], 0.01, { seg: 3 }); }
   else for (let k = 0; k < 4; k++) sack(K, -0.45 + (k % 2) * 0.75, 0.62 + (k > 1 ? 0.2 : 0), 0, K.jit(0.1), 0.95);
 }
-export function sack(K, x, y, z, a = 0, s = 1, col = 0xb0a07c) { K.at(x, y, z, a, () => { K.ball(col, 0, 0.12 * s, 0, 0.38 * s, 0.13 * s, 0.24 * s, { seg: 10 }); for (const e of [-1, 1]) K.ball(col, e * 0.36 * s, 0.12 * s, 0, 0.06 * s, 0.05 * s, 0.12 * s, { seg: 6 }); }); }
+export function sack(K, x, y, z, a = 0, s = 1, col = 0xb0a07c) { K.at(x, y, z, a, () => { if (WALKING) { fullSack(K, s, col); return; } K.ball(col, 0, 0.12 * s, 0, 0.38 * s, 0.13 * s, 0.24 * s, { seg: 10 }); for (const e of [-1, 1]) K.ball(col, e * 0.36 * s, 0.12 * s, 0, 0.06 * s, 0.05 * s, 0.12 * s, { seg: 6 }); }); }
+// On foot a full sack is a stuffed bag, square at the shoulders, creased and stitched along its ends (three balls read as dumplings).
+function fullSack(K, s, col) {
+  const F = (v, p) => Math.sign(v) * Math.abs(v) ** p, shade = new K.THREE.Color(col).multiplyScalar(0.82).getHex();
+  K.sheet(shade, (u, v) => { const t = u * Math.PI * 2, f = (v - 0.5) * Math.PI, X = F(Math.cos(f), 0.35) * F(Math.cos(t), 0.5), end = 1 - 0.55 * Math.max(0, Math.abs(X) - 0.72) / 0.28, wr = 1 + 0.07 * Math.sin(t * 5 + X * 9) * Math.sin(f * 4 + X * 4); return [0.4 * s * X, 0.12 * s + 0.12 * s * F(Math.sin(f), 0.75) * end * wr, 0.24 * s * F(Math.cos(f), 0.35) * F(Math.sin(t), 0.55) * (0.9 + 0.1 * end) * wr]; }, 28, 14);
+  for (const e of [-1, 1]) K.rod(0x6a5838, [e * 0.385 * s, 0.12 * s, -0.16 * s], [e * 0.385 * s, 0.12 * s, 0.16 * s], 0.006, { seg: 3 });
+}
 function rickshaw(K) { // facing +x, shafts resting on the ground
   for (const e of [-1, 1]) { wheel(K, 0, 0.46, e * 0.46, 0.46, 0x9a7a3c); K.rod(0x5a2a1e, [-0.3, 0.62, e * 0.34], [1.75, 0.1, e * 0.3], 0.022); K.rod(0x9a7a3c, [-0.32, 0.6, e * 0.36], [-0.36, 1.2, e * 0.36], 0.018); }
   K.rod(0x5a2a1e, [1.7, 0.11, -0.3], [1.7, 0.11, 0.3], 0.02); K.box(0x6e2c20, 0.02, 0.62, 0, 0.62, 0.22, 0.68, { m: 'gloss' }); K.box(0x3f5a50, 0.04, 0.77, 0, 0.56, 0.1, 0.62); K.box(0x3f5a50, -0.27, 1.02, 0, 0.1, 0.5, 0.62, { rz: 0.15 }); K.box(0x6e2c20, 0.55, 0.36, 0, 0.4, 0.05, 0.5);
@@ -161,6 +167,9 @@ export function buildFrontage(K) {
     K.collide(-0.46, 0.3, 0.62, 1.75, 0.3, 0.3);
     for (let r = 0; r < 4; r++) for (let k = 0; k < 2 - (r > 2 ? 1 : 0); k++) sack(K, 2.25 + k * 0.72, r * 0.21, 0.5, K.jit(0.12), 1, 0xb8a884); K.collide(2.6, 0.45, 0.5, 0.75, 0.45, 0.28);
     K.box(0x6a5034, 3.75, 0.45, 0.45, 0.5, 0.9, 0.5); K.box(0x9aa2a4, 3.75, 0.95, 0.45, 0.4, 0.06, 0.4, { m: 'gloss' }); K.cyl(0xd8d2bc, 3.75, 1.2, 0.35, 0.16, 0.16, 0.05, { rx: Math.PI / 2, seg: 14 }); K.collide(3.75, 0.5, 0.45, 0.26, 0.5, 0.26); // scales
+    if (WALKING) { K.rod(0x8a7440, [3.75, 0.97, 0.35], [3.75, 1.05, 0.35], 0.018); for (const f of [-1, 1]) { const z = 0.35 + f * 0.028; // on foot the dial has a brass rim, its catties marked and a needle (bare, it was a white disc)
+      K.ring(0x8a7440, 3.75, 1.2, z, 0.156, 0.011, { seg: 24 }); for (let k = 0; k < 24; k++) { const t = k * Math.PI / 12, q = k % 3 === 0 ? 0.1 : 0.122; K.rod(0x2a2018, [3.75 + Math.sin(t) * q, 1.2 + Math.cos(t) * q, z], [3.75 + Math.sin(t) * 0.138, 1.2 + Math.cos(t) * 0.138, z], k % 3 === 0 ? 0.0045 : 0.0025, { seg: 3 }); }
+      K.rod(0x8a2018, [3.75, 1.2, z + f * 0.006], [3.75 + f * 0.07, 1.29, z + f * 0.006], 0.005, { seg: 3 }); K.ball(0x8a7440, 3.75, 1.2, z + f * 0.006, 0.016, 0.016, 0.008, { seg: 8 }); } }
     K.bulb(-1.2, 2.45, 0.75, { cord: 0.5 }); K.bulb(1.1, 2.45, 0.75, { cord: 0.5 }); K.bulb(3.2, 2.45, 0.75, { cord: 0.5 });
     K.picture(K.cell('riceSign', 360, 96, text('永泰米舖', '#f2dca0', '#30382e')), 0, 2.85, 1.34, 2.2, 0.56, { glow: 0.5 }); K.box(0x1c1f1c, 0, 2.85, 1.3, 2.3, 0.64, 0.05);
     K.who('stand', 1.35, 0.75, 0.3, { coat: 0xc0b89c, pants: 0x33383c, hair: 0x8c8c84 }); K.who('talk', 0.6, 1.4, Math.PI + 0.6, { coat: 0x6c7c5c, pants: 0x3a3a3c });
