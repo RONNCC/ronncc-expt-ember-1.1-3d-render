@@ -189,7 +189,8 @@ const FLUTTER = `
     float drop = cloth ? (1.0 - clo.z) * (1.0 - clo.w) * smoothstep(0.02, 0.48, (cA[3].y - position.y) / k) : 0.0; // hangs free
     float leg = cloth ? clo.w * smoothstep(0.38, 0.05, position.y / k) : 0.0, hair = kd == 2.0 ? smoothstep(-0.09, -0.27, (position.y - cA[2].y) / k) : 0.0, an = atan(position.x, position.z);
     float wave = sin(uBt * 5.1 + ph + an * 3.0 + position.y * 9.0), quick = sin(uBt * 11.7 + ph * 1.7 - an * 5.0 + position.y * 17.0);
-    transformed += normal * (drop * (0.008 + 0.020 * m) * (1.0 + 0.6 * wave + 0.4 * quick) + leg * (0.002 + 0.006 * m) * (1.0 + quick));
+    vec3 out_ = vec3(position.x, 0.0, position.z) / max(0.05, length(position.xz)); // tails go out from the body, cloth and lining alike: along their own normals, which at a hem point every way, they tore it into teeth
+    transformed += out_ * (drop * (0.008 + 0.020 * m) * (1.0 + 0.6 * wave + 0.4 * quick)) + normal * (leg * (0.002 + 0.006 * m) * (1.0 + quick));
     transformed += vec3(l.x, 0.0, l.z) * ((drop * 0.035 + hair * 0.030) * (1.0 + 0.5 * wave)) + hair * vec3(0.007, 0.0, 0.004) * (0.4 + m) * quick;
     float d = length(o.xz - cameraPosition.xz); cKeep = abs(cameraPosition.y - o.y - k) < 1.6 * k ? smoothstep(0.38, 0.52, d) : 1.0;
     cB[3].z = smoothstep(-0.3, 0.8, dot(normalize(modelMatrix[2].xyz), normalize(vec3(o.x - cameraPosition.x, 0.0, o.z - cameraPosition.z) + 1e-4))); } // whoever comes too near steps out of the picture; cB[3].z: 1 seen from behind, 0 from the front
