@@ -126,6 +126,9 @@ export function buildFront(THREE, { group, halo, rnd }) {
   win(-23.7, -22.75, 3.35, 4.1, orange, { cols: 3, rows: [0.5], blind: 1 }); win(-21.75, -20.6, 3.3, 4.08, dark, { cols: 3, rows: [0.3] }); win(-25.9, -24.8, 5.0, 6.0, tealDim, { cols: 3 });
   win(-21.9, -20.5, 6.7, 7.5, dark, { cols: 4 }); win(-24, -22.8, 6.8, 7.5, tealDim, { cols: 3 });
   win(-19.95, -19.3, 3.1, 4.14, orange, { cols: 3, rows: [0.72], blind: 0.45 }); win(-19.8, -19.0, 5.0, 5.95, dark, { cols: 3 }); win(-18.98, -18.7, 3.1, 4.07, tealDim, { cols: 1, rows: [0.3, 0.7] });
+  // behind the rider's head as the shot opens, as the film has them: a pale slatted blind by the big window, and under it an orange shutter
+  win(-22.36, -21.76, 5.3, 6.32, glow(0xc4ceb2, 0.62), { cols: 3, rows: [], blind: 1, sill: false }); slab(iron, -22.17, -22.13, 5.3, 6.32, F + 0.03, F + 0.06);
+  win(-22.17, -21.84, 3.45, 4.45, orange, { cols: 2, rows: [0.3], blind: 1, sill: false });
   cooler(-22.05, 3.05); cooler(-21.36, 3.13); cooler(-20.35, 4.72); cooler(-19.4, 4.7); cooler(-24.1, 4.75);
 
   // ---------- what people keep outside: a ledge under the big window with its pots, washing on the pipe ----------
