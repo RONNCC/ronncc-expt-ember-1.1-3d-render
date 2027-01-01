@@ -436,8 +436,9 @@ function fruitBox(K, x, y, z, w, d, kind) { // tipped forward; the fruit in rows
 function bananas(K, x, y, z) {
   K.rod(0x9a8a68, [x, y + 0.2, z], [x, y, z], 0.006, { seg: 3 }); K.cyl(0x5a4a24, x, y - 0.01, z, 0.02, 0.028, 0.07, { seg: 6 });
   for (let t = 0; t < 3; t++) for (let k = 0; k < 8 - t; k++) { const a = k / (8 - t) * Math.PI * 2 + t * 0.5 + K.jit(0.12), c = K.pick([0xb8922c, 0xc49c34, 0x9c9a3a, 0xac8428]), L = 0.13 + 0.03 * K.rnd(), R = 0.0155, y0 = y - 0.02 - t * 0.06, ca = Math.cos(a), sa = Math.sin(a);
-    K.sheet(c, (u, v) => { const q = v * L, out = 0.016 + 0.075 * Math.sin(Math.min(1, v * 1.05) * 1.75), dy = -q * (1 - 0.35 * v), r = R * Math.min(1, 0.42 + v * 4, 0.3 + (1 - v) * 5) * (v > 0.995 ? 0.3 : 1), f = u * Math.PI * 2, o = out + Math.cos(f) * r, side = Math.sin(f) * r; return [x + ca * o - sa * side, y0 + dy + Math.cos(f) * r * 0.45 * v, z + sa * o + ca * side]; }, 7, 7);
-    const o = 0.016 + 0.075 * Math.sin(1.75); K.ball(0x2c2010, x + ca * o, y0 - L * 0.65, z + sa * o, 0.006, 0.007, 0.006, { seg: 5 }); }
+    const T0 = -0.75, T1 = 1.25, k1 = (T1 - T0) / L, arc = (v) => { const th = T0 + (T1 - T0) * v; return [th, 0.012 + (Math.sin(th) - Math.sin(T0)) / k1, (Math.cos(T0) - Math.cos(th)) / k1]; }; // each finger leaves the stalk downward and curls up
+    K.sheet(c, (u, v) => { const [th, out, dy] = arc(v), f = u * Math.PI * 2, r = R * Math.min(1, 0.4 + v * 4.5, 0.2 + (1 - v) * 3.4) * (1 + 0.09 * Math.cos(f * 5)) * (v > 0.995 ? 0.3 : 1), o = out - Math.sin(th) * Math.cos(f) * r, side = Math.sin(f) * r; return [x + ca * o - sa * side, y0 + dy + Math.cos(th) * Math.cos(f) * r, z + sa * o + ca * side]; }, 8, 9);
+    const [, o, dy] = arc(1); K.ball(0x2c2010, x + ca * o, y0 + dy, z + sa * o, 0.006, 0.007, 0.006, { seg: 5 }); }
 }
 function slip(K, x, y, z, k) { // a price on a torn piece of card: damp at the edges, leaning as it was stuck in
   const at = K.cell(`slip${k}`, 72, 52, (c, W, H) => { const f = (i) => { const v = Math.sin(i * 91.7 + k * 47.3) * 43758.5; return v - Math.floor(v); };
