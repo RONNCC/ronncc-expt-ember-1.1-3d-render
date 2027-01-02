@@ -24,7 +24,7 @@ function slimBag(P, g, look, I) {
     if (Math.round(uv[2 * i] * 15.94) === 7 && hips > 0.99 && P[3 * i + 1] < 0.5 * H + 0.105 * k && P[3 * i + 1] > 0.5 * H - 0.105 * k && Math.abs(P[3 * i]) > 0.19 * k) bag.push(i);
   }
   const mid = bag.reduce((a, i) => a + P[3 * i], 0) / (bag.length || 1);
-  for (const i of bag) { P[3 * i] = mid + (P[3 * i] - mid) * 0.66; P[3 * i + 2] *= 1 - 0.17 * clamp((P[3 * i + 1] - 0.5 * H) / (0.1 * k) + 0.2, 0, 1); }
+  for (const i of bag) { P[3 * i] = mid + (P[3 * i] - mid) * 0.82; P[3 * i + 2] *= 1 - 0.17 * clamp((P[3 * i + 1] - 0.5 * H) / (0.1 * k) + 0.2, 0, 1); }
 }
 
 // Soft shade baked once per look from the rest pose: how many of 26 directions are closed within 12 cm, on a 2 cm grid.
