@@ -147,7 +147,7 @@ void main() {
   ${WALKING ? '' : `float bloom = smoothstep(0.53, 0.6, -vP.x); // the window past the post: the film's signs bloom warm on it
   if (veil > 0.0) col += veil * low * ${(HALO * 3.2).toFixed(4)} * bloom * (smoothstep(0.68, 0.74, -vP.x) - 0.3) * deep(dec(textureLod(tScene, uv, 5.5).rgb));
   col += uWet * bloom * (1.0 - smoothstep(-0.22, -0.1, vP.y)) * vec3(0.008, 0.009, 0.007); // a thin mist below the signs there, as on the Blender side
-  col += uWet * bloom * smoothstep(-0.14, -0.06, vP.y) * smoothstep(0.6, 0.72, -vP.x) * vec3(0.016, 0.009, 0.015); // and a grey haze over the flats above them
+  col += uWet * bloom * smoothstep(-0.14, -0.06, vP.y) * smoothstep(0.6, 0.72, -vP.x) * vec3(0.016, 0.01, 0.018); // and a grey haze over the flats above them
   col += uWet * bloom * exp(-(vP.y + 0.17) * (vP.y + 0.17) / 0.002025) * smoothstep(0.6, 0.7, -vP.x) * vec3(0.022, 0.009, 0.005); // warm off the shop signs, as on the Blender side
   vec3 pure = dec(textureLod(tScene, uv, 5.0).rgb); float hi = max(pure.r, max(pure.g, pure.b)), mid = pure.r + pure.g + pure.b - hi - min(pure.r, min(pure.g, pure.b));
   col += veil * ${NEON.toFixed(1)} * (1.0 - 0.45 * bloom) * pure * pow(1.0 - mid / max(hi, 0.001), 4.0);`} // signs of one pure colour: a wide soft mist
