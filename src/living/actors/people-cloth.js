@@ -237,7 +237,8 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       float s1 = cN3(vec3(a * 17.0, r * 9.0 + f.y * 6.0, seed)), s2 = cN3(vec3(a * 62.0 + s1 * 3.0, r * 16.0 + f.y * 12.0, seed + 7.0)), s3 = cN3(vec3(a * 190.0, r * 22.0, seed + 3.0));
       float fine = 1.0 - smoothstep(0.0002, 0.0006, px), mid = 1.0 - smoothstep(0.0007, 0.0022, px), low = 1.0 - smoothstep(0.0030, 0.0080, px); s1 = mix(0.5, s1, low); s2 = mix(0.5, s2, mid); s3 = mix(0.5, s3, fine);
       float st = mix(0.5, s1 * 0.45 + s2 * 0.4 + s3 * 0.25, near);
-      c = mix(c, vec3(L) * vec3(1.42, 1.02, 0.78), 0.45 + 0.4 * cA[1].z); c = max(c, vec3(0.0120, 0.0098, 0.0086)); c *= 0.72 + 1.45 * st * st + 0.20 * cA[1].z;
+      float old_ = smoothstep(0.045, 0.085, L); // a head of grey hair: warmed like dark hair it read as blonde under the lamps
+      c = mix(c, vec3(L) * mix(vec3(1.42, 1.02, 0.78), vec3(0.80, 1.0, 1.30), old_), mix(0.45 + 0.4 * cA[1].z, 0.9, old_)); c = max(c, vec3(0.0120, 0.0098, 0.0086)); c *= mix(0.72 + 1.45 * st * st + 0.20 * cA[1].z, 0.44 + 0.75 * st * st, old_);
       c = mix(c, vec3(0.30, 0.295, 0.285) * (0.35 + 1.0 * st), clamp(grey * 1.5 * smoothstep(0.75 - grey, 1.15 - grey * 0.6, s2 + 0.35 * smoothstep(0.03, -0.02, f.y) * smoothstep(-0.05, 0.0, f.z)), 0.0, 0.9) * (1.0 - 0.6 * brow));
       float pale = smoothstep(0.08, 0.20, L); // white hair lit like dark hair was a flat white cap: duller, colder, in locks light and dark
       c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.99, 1.0, 1.0), 0.8 * pale);
