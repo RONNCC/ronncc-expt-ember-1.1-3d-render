@@ -16,12 +16,24 @@ const MEN = new Set(['office', 'elder', 'cook', 'hoodie', 'raincoat']);
 const OLD = new Set(['elder']);
 // how much of a look is outdoors in the rain without cover is up to who poses it: `wet` 0..1
 
+// The shoulder bag was built 10 cm thick and as wide at the top as at the foot: two blocks on a string. Thinner, and drawn in under its flap.
+function slimBag(P, g, look, I) {
+  const uv = g.attributes.uv.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, H = look.height, k = H / 1.65, bag = [];
+  for (let i = 0; i < P.length / 3; i++) {
+    let hips = 0; for (let j = 0; j < 4; j++) if (si[4 * i + j] === I.hips) hips += sw[4 * i + j];
+    if (Math.round(uv[2 * i] * 15.94) === 7 && hips > 0.99 && P[3 * i + 1] < 0.5 * H + 0.105 * k && P[3 * i + 1] > 0.5 * H - 0.105 * k && Math.abs(P[3 * i]) > 0.19 * k) bag.push(i);
+  }
+  const mid = bag.reduce((a, i) => a + P[3 * i], 0) / (bag.length || 1);
+  for (const i of bag) { P[3 * i] = mid + (P[3 * i] - mid) * 0.66; P[3 * i + 2] *= 1 - 0.17 * clamp((P[3 * i + 1] - 0.5 * H) / (0.1 * k) + 0.2, 0, 1); }
+}
+
 // Soft shade baked once per look from the rest pose: how many of 26 directions are closed within 12 cm, on a 2 cm grid.
 export function dressGeometry(pack, name, look) {
   const g = pack.geo[name];
   if (g.attributes.clo) return g.attributes.clo;
   const P = g.attributes.position.array, N = g.attributes.normal.array, idx = g.index.array, n = P.length / 3, rest = look.rest, I = pack.index, C = 0.02;
   if (!pack.draped) tailor(P, N, g, look, I); // simulated clothes fit as they are
+  slimBag(P, g, look, I);
   const key = (x, y, z) => ((floor(x / C) + 60) * 140 + floor(y / C) + 5) * 120 + floor(z / C) + 60;
   const full = new Set(), put = (x, y, z) => full.add(key(x, y, z));
   for (let i = 0; i < idx.length; i += 3) { // corners, middles of the sides, centre
@@ -248,6 +260,16 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
       cRough = 0.74 + 0.2 * s2; cShine = 0.22 + 0.10 * cA[3].x; c *= 0.35 + 0.65 * ao;
       if (cClo.y > 0.004) { float an = atan(p.x, 0.02 - p.z); if (mix(0.5, smoothstep(0.24, 0.76, 0.28 * cN3(vec3(an * 22.0, p.y * 3.0, seed)) + 0.36 * mix(cN3(vec3(an * 34.0, p.y * 2.0, seed + 9.0)), cN3(vec3(an * 58.0, p.y * 4.0, seed)), mid) + 0.36 * mix(0.5, cN3(vec3(an * 150.0, p.y * 6.0, seed + 5.0)), fine)), near) < cClo.y * cClo.y * 0.95) discard; } // the neckline ends in single locks
     } else if (k == 7.0 || k == 8.0 || k == 9.0 || k == 1.0) { float m = near > 0.01 ? cN3(p * 60.0 + seed) : 0.5; c *= (0.88 + 0.24 * m) * (0.45 + 0.55 * ao); cRough = k == 7.0 ? 0.34 + 0.25 * m : k == 9.0 ? 0.35 : 0.8; // leather, soles, metal
+      float kb = H / 1.65, hn = (p.y - 0.5 * H) / (0.1 * kb), zn = p.z / (0.135 * kb);
+      if (k == 7.0 && abs(hn) < 1.1 && abs(p.x) > 0.19 * kb) { // the shoulder bag: a flap with its edge and stitching, a tab and a brass clasp
+        float flap = smoothstep(-0.10, -0.06, hn), under = (1.0 - flap) * smoothstep(-0.42, -0.08, hn);
+        c *= 0.70 * (1.0 - 0.6 * under); c *= 1.0 + 0.5 * cG(hn, 0.045);
+        float st = cG(abs(zn) - 0.82, 0.025) * step(0.5, fract(p.y * 90.0)) * step(hn, 0.86) + cG(hn - 0.10, 0.028) * step(0.5, fract(p.z * 90.0)) * step(abs(zn), 0.82);
+        c = mix(c, c * 2.6, near * clamp(st, 0.0, 1.0) * 0.8);
+        float tab = smoothstep(0.17, 0.13, abs(zn)) * step(-0.42, hn); c *= 1.0 - 0.4 * tab;
+        float cl = smoothstep(0.12, 0.10, abs(zn)) * smoothstep(0.17, 0.14, abs(hn + 0.24)), in_ = smoothstep(0.07, 0.05, abs(zn)) * smoothstep(0.09, 0.07, abs(hn + 0.24));
+        c = mix(c, vec3(0.32, 0.23, 0.08), cl * (1.0 - in_)); cRough = mix(cRough, 0.28, cl);
+      }
     } else { // cloth
       float arm = cClo.z, leg = cClo.w * (1.0 - arm), trunk = max(0.0, 1.0 - arm - leg), cr = cClo.y, stiff = k == 6.0 ? 1.0 : 0.0, soft = k == 4.0 ? 0.6 : 1.0, h = 0.0, y = p.y / H;
       if (k == 12.0) { cRough = 0.7; c *= 0.5 + 0.5 * ao; }
