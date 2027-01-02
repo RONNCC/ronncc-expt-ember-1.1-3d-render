@@ -529,6 +529,8 @@ def groom():
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.012, 0.020), 0.16, 1.6, 0.02, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
+    P, R, tone = laid(rng, STROKES[:5], 2200, 200, (0.0165, 0.018), 0.35, 2.5, 0.02, 0.0)   # strands one can follow over the crown
+    sets.append(("cut.strand", P, R * 1.3, np.where(rng.uniform(size=(len(P), 1)) < 0.5, 0.2, 0.9)))
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
