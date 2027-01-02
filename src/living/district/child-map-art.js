@@ -331,7 +331,7 @@ export function drawMap(ctx, k, shape) {
     const c = Math.cos(a), s = Math.sin(a), deep = s > 0 ? 38 + 16 * Math.exp(-(((c - 0.12) / 0.42) ** 2)) : 46;
     return [924 + c * r * 112 * (1 + 0.05 * Math.sin(a * 7)), 263 + s * r * deep * (1 + 0.1 * Math.sin(a * 9 + 1))];
   };
-  const GREENS = ['114,134,84', '126,140,92', '102,124,78', '122,130,78'], DEEP = ['84,106,68', '78,98,64', '92,112,70'];
+  const GREENS = ['126,148,112', '138,154,120', '114,138,106', '134,144,106'], DEEP = ['96,120,96', '90,112,92', '104,126,98'];
   const scribble = (x, y, reach, r, turns, width, rgb, p, squash = 0.62) => {
     const pts = [], dir = rnd() < 0.5 ? 1 : -1, a0 = rnd() * 6.283, lean = near(0.35);
     for (let i = 0; i <= turns * 7; i++) {
@@ -341,16 +341,16 @@ export function drawMap(ctx, k, shape) {
     wax(dry, pts, width, rgb, p, { jit: 0.8, vary: 0.8, skip: 0.1 });
   };
   const pickOf = (list) => list[Math.floor(rnd() * list.length)];
-  for (let i = 0; i < 90; i++) { const [x, y] = inCrown(rnd() * 6.283, Math.sqrt(rnd()) * 0.86); blot(wash, x, y, mix(12, 26, rnd()), '104,122,84', mix(0.08, 0.2, rnd()), 0.6); }
+  for (let i = 0; i < 90; i++) { const [x, y] = inCrown(rnd() * 6.283, Math.sqrt(rnd()) * 0.86); blot(wash, x, y, mix(12, 26, rnd()), '116,136,112', mix(0.08, 0.2, rnd()), 0.6); }
   for (let i = 0; i < 120; i++) { const [x, y] = inCrown(rnd() * 6.283, Math.sqrt(rnd()) * 0.93), a = -0.5 + near(0.5), l = mix(6, 15, rnd()); wax(dry, [[x - Math.cos(a) * l, y - Math.sin(a) * l], [x + Math.cos(a) * l, y + Math.sin(a) * l]], mix(2.4, 5.5, rnd()), pickOf(rnd() < 0.2 ? DEEP : GREENS), mix(0.2, 0.46, rnd()), { jit: 1.4, vary: 0.8 }); }
   for (let i = 0; i < 190; i++) { const [x, y] = inCrown(rnd() * 6.283, Math.sqrt(rnd()) * 0.9); scribble(x, y, mix(8, 26, rnd()), mix(4, 9, rnd()), mix(1.6, 4, rnd()), mix(1, 1.8, rnd()), pickOf(GREENS), mix(0.5, 0.85, rnd()), 0.8); }
   for (const [u, v, n] of [[-0.62, 0.12, 5], [-0.32, -0.35, 6], [-0.2, 0.3, 6], [0.02, -0.42, 4], [0.14, 0.62, 6], [0.36, -0.12, 6], [0.5, 0.42, 5], [0.7, -0.05, 5], [-0.45, 0.62, 4], [0.3, 0.2, 4], [-0.02, 0.05, 3]]) {
     for (let i = 0; i < n; i++) scribble(924 + u * 104 + near(17), 263 + v * 42 + near(9), mix(10, 34, rnd()), mix(2.4, 6, rnd()), mix(1.2, 3, rnd()), mix(1, 1.9, rnd()), pickOf(DEEP), mix(0.45, 0.75, rnd()), 0.8);
   }
-  for (let i = 0; i < 34; i++) { const a = rnd() * 6.283, [x, y] = inCrown(a, mix(0.9, 1.04, rnd())); scribble(x, y, mix(8, 22, rnd()), mix(3, 6.5, rnd()), mix(1, 2.4, rnd()), mix(0.8, 1.3, rnd()), rnd() < 0.5 ? '84,90,72' : pickOf(GREENS), mix(0.4, 0.7, rnd())); }
-  for (let i = 0; i < 15; i++) { const [x, y] = inCrown(mix(3.5, 5.95, i / 14), mix(0.93, 1.03, rnd())); scribble(x, y, mix(6, 14, rnd()), mix(6, 10, rnd()), mix(1, 1.7, rnd()), 1, '92,104,80', 0.66, 0.85); }
+  for (let i = 0; i < 34; i++) { const a = rnd() * 6.283, [x, y] = inCrown(a, mix(0.9, 1.04, rnd())); scribble(x, y, mix(8, 22, rnd()), mix(3, 6.5, rnd()), mix(1, 2.4, rnd()), mix(0.8, 1.3, rnd()), rnd() < 0.5 ? '92,100,88' : pickOf(GREENS), mix(0.4, 0.7, rnd())); }
+  for (let i = 0; i < 15; i++) { const [x, y] = inCrown(mix(3.5, 5.95, i / 14), mix(0.93, 1.03, rnd())); scribble(x, y, mix(6, 14, rnd()), mix(6, 10, rnd()), mix(1, 1.7, rnd()), 1, '100,114,96', 0.66, 0.85); }
   // big arcs over the top, one after the other
-  for (let i = 0; i < 9; i++) { const a = mix(3.6, 6.1, i / 8), [x, y] = inCrown(a, 0.96), w = mix(12, 20, rnd()); wax(dry, [[x - w, y + 7], [x - w * 0.5, y - 1], [x + 2, y - 3], [x + w * 0.7, y + 1], [x + w, y + 9]], 1.1, '82,88,72', 0.6, { jit: 1, vary: 0.8 }); }
+  for (let i = 0; i < 9; i++) { const a = mix(3.6, 6.1, i / 8), [x, y] = inCrown(a, 0.96), w = mix(12, 20, rnd()); wax(dry, [[x - w, y + 7], [x - w * 0.5, y - 1], [x + 2, y - 3], [x + w * 0.7, y + 1], [x + w, y + 9]], 1.1, '90,98,86', 0.6, { jit: 1, vary: 0.8 }); }
 
   // a father and a child
   const FIG = '52,49,44', GIRL = '138,52,46', fig = { off: 0.5, over: 1.4, sharp: true, jit: 0.6 };
