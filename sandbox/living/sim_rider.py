@@ -432,7 +432,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
     lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
-    lift = lift + 0.006 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
+    lift = lift + 0.0015 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
@@ -529,6 +529,10 @@ def groom():
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.012, 0.020), 0.16, 1.6, 0.02, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
+    wisp = [[(244, 96), (300, 118), (342, 146), (368, 162)], [(250, 110), (304, 132), (344, 156), (362, 180)],
+            [(252, 128), (298, 140), (336, 156), (362, 164)]]
+    P, R, tone = laid(rng, wisp, 420, 45, (0.0185, 0.0235), 0.30, 3.0, 0.30, 0.0)
+    sets.append(("cut.wisp", P, R * 0.9, 0.55 + 0.4 * tone))
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
