@@ -820,8 +820,8 @@ def hair(col, parent):
         tone = tone * (1 - 0.3 * np.exp(-(((ex - 286) / 52) ** 2 + ((ey - 134) / 34) ** 2)))   # the film's swept tip is grey, not white
         if name in ("cut.mass", "cut.fill", "cut.sweep", "cut.fore"):       # flow lines across the crown, as in the film
             mx, my = ex[:, NP // 2:NP // 2 + 1], ey[:, NP // 2:NP // 2 + 1]
-            line = np.sin(2 * math.pi * (my - 0.42 * mx - 14 * np.sin(mx / 55.0)) / 15)
-            tone = np.clip(tone * (1 + 0.45 * line * (1 - smooth(200, 280, my))), 0, 1)
+            line = np.sin(2 * math.pi * (my - 0.42 * mx - 14 * np.sin(mx / 55.0)) / 9)
+            tone = np.clip(tone * (1 + 0.5 * line * (1 - smooth(200, 280, my))), 0, 1)
         flank = np.exp(-(((ex - 292) / 30) ** 2 + ((ey - 232) / 44) ** 2))   # high beside the face the film's side is greyer
         tone = tone * (1 - 0.07 * flank)
         if name == "cut.sweep":
