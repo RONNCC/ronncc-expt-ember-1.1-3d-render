@@ -161,7 +161,7 @@ def foam(cfg, scene, N, pos, at, ahead, time_):
     fore = m("SUBTRACT", 20.0, along)                                     # metres back from the stem
     bow = m("MULTIPLY", N.ramp(fore, -1.0, 1.0), m("MULTIPLY", m("EXPONENT", m("DIVIDE", m("MAXIMUM", fore, 0.0), -22.0)),
             bell(m("SUBTRACT", side, m("ADD", 2.0, m("MULTIPLY", fore, 0.36))), 1.1)))
-    amount = m("ADD", m("ADD", m("MULTIPLY", trail, 1.0), m("MULTIPLY", arms, 0.6)),
+    amount = m("ADD", m("ADD", m("MULTIPLY", trail, 0.7), m("MULTIPLY", arms, 0.45)),
                m("ADD", m("MULTIPLY", skirt, 1.0), m("MULTIPLY", bow, 1.2)))
     amount = m("MULTIPLY", amount, k)
     # broken up: clots drawn out along the track, and lace inside them
