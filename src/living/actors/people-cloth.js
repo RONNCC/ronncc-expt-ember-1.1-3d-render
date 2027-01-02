@@ -296,6 +296,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
             vec2 pk = abs(vec2(abs(p.x) - 0.105 * cA[2].w, p.y - (cB[2].w > 1.5 ? 0.535 : 0.70) * H)) - vec2(0.052, 0.058) * cA[2].w; float pd = max(pk.x, pk.y); if (cB[2].w > 1.5 || (p.x > 0.0 && cB[1].z > 0.5)) { seam += 0.8 * cG(pd, w); h += near * 0.0009 * smoothstep(0.002, -0.002, pd); }
           }
           if (cTint > 0.25 && cTint < 0.75) seam += 0.8 * step(0.5, y) * cG(abs(p.x) - 0.115 - (y - 0.5) * 0.3, w) * step(0.2, n.z); // slanted trouser pockets
+          if (k == 6.0 && n.z < 0.1) { float back = smoothstep(0.1, -0.15, n.z); seam += back * (cG(p.x, w * 1.6) * step(0.58, y) + cG(y - 0.742 + 1.6 * p.x * p.x, w * 1.4) * (1.0 - arm) + cG(p.x, w * 1.6) * step(y, 0.44)); } // a raincoat from behind: the hood's seam, the cape over the shoulders, the vent
           c *= 1.0 - near * (0.55 * clamp(seam, 0.0, 1.0) + 0.22 * clamp(stitch, 0.0, 1.0) * step(0.4, fract(p.y * 220.0))); h -= near * 0.0013 * clamp(seam, 0.0, 1.0);
           // the weave, a hand's breadth from the eye; ribs of knitwear a little further
           float fw = 1.0 - smoothstep(0.0003, 0.0009, px); if (k != 6.0) { float pale = 1.0 - 0.5 * smoothstep(0.30, 0.60, dot(c, vec3(0.3, 0.6, 0.1))), yarn = pale * (1.0 - smoothstep(0.0012, 0.0036, px)), slub = pale * (1.0 - smoothstep(0.0022, 0.0055, px)); // uneven yarn, seen from an arm's length; its thick places and small creases from across a table
@@ -308,7 +309,7 @@ export const FRAGMENT_BODY = (col, kind, dist) => `
         float dust = smoothstep(0.10, 0.02, y) * leg; c = mix(c, c * 0.6 + 0.004, dust * 0.8); // splashed trouser ends
         float wetN = cN3(p * 14.0 + seed), wet = cA[3].x * smoothstep(0.15, 0.55, n.y * 0.8 + 0.35 * wetN + 0.75 * smoothstep(0.66, 0.83, y + 0.16 * (cN3(vec3(p.x * 30.0, p.y * 5.0, p.z * 30.0) + seed) - 0.5)) - 0.12) ; wet = max(wet, cA[3].x * 0.7 * smoothstep(0.16, 0.04, y + 0.05 * wetN));
         wet = clamp(max(wet * 1.25, 0.75 * min(1.0, 4.0 * cA[3].x) * smoothstep(0.30, 0.06, y + 0.10 * (wetN - 0.5))), 0.0, 1.0); // the street splashes whoever is out in it up to the knee
-        c *= 1.0 - 0.58 * wet; cRough = mix(k == 6.0 ? 0.46 : 0.86, k == 6.0 ? 0.26 : 0.34, wet); cShine = k == 6.0 ? 0.9 : 0.55 + 1.05 * wet;
+        c *= 1.0 - (k == 6.0 ? 0.20 : 0.58) * wet; cRough = mix(k == 6.0 ? 0.46 : 0.86, k == 6.0 ? 0.26 : 0.34, wet); cShine = k == 6.0 ? 0.9 : 0.55 + 1.05 * wet;
         c *= mix(0.68, 1.0, smoothstep(0.05, 0.60, y)); // between other people's legs there is less sky
         c *= 0.30 + 0.70 * ao;
       }
