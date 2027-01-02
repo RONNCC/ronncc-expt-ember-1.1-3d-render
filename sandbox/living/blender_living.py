@@ -529,7 +529,7 @@ def ferry_shine(cfg, scene, N, p, eye, facets):
     across = m("SUBTRACT", 1.0, N.ramp(m("ABSOLUTE", along), 9.0, 19.0))
     amp = m("MULTIPLY", m("MULTIPLY", near, across), N.ramp(facets, 0.40, 0.68))
     sc = N.new("ShaderNodeVectorMath", operation="SCALE")
-    sc.inputs[0].default_value = (0.11, 0.095, 0.07)
+    sc.inputs[0].default_value = (0.13, 0.15, 0.125)  # the decks' pale green-white, as on the water in the reference
     N.feed(sc.inputs["Scale"], amp)
     return sc.outputs[0], a, h
 
