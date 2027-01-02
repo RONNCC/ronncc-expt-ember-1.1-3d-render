@@ -716,7 +716,10 @@ def umbrella_cloth():
         if clear:  # an even film: no soaked patches, only the pull of the folds and the rib under it
             rib = N.ramp(seam.outputs["Fac"], 0.80, 0.93)
             fold = N.ramp(pull, 0.35, 0.7)
+            blot = N.ramp(N.noise(at(31.0), 11.0, 4.0), 0.46, 0.66)  # rain lies on the film in patches, which turn it milky
+            beads = N.ramp(N.noise(at(37.0), 75.0, 1.0), 0.62, 0.72)   # and in drops, which catch the light
             shade = m("MULTIPLY", N.ramp(dirt, 0.3, 0.7, 0.96, 1.04), m("SUBTRACT", 1.0, m("MULTIPLY", rib, 0.93)))
+            shade = m("MULTIPLY", shade, m("ADD", m("ADD", 0.85, m("MULTIPLY", blot, 0.35)), m("MULTIPLY", beads, 1.2)))
         if not red:
             shade = m("MULTIPLY", shade, m("ADD", 0.72, m("MULTIPLY", rnd, 0.34)))
         if dark or not red and max(base[:3]) > 0.22:  # soaked: the pale ones go grey
@@ -738,7 +741,7 @@ def umbrella_cloth():
             nt = mat.node_tree
             mix, tr = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfTransparent")
             tr.inputs[0].default_value = (0.70, 0.88, 1.0, 1)
-            nt.links.new(m("MAXIMUM", m("ADD", 0.35, m("MULTIPLY", fold, 0.18)), m("MULTIPLY", rib, 0.85)), mix.inputs[0])
+            nt.links.new(m("MAXIMUM", m("ADD", m("ADD", 0.35, m("MULTIPLY", fold, 0.18)), m("ADD", m("MULTIPLY", blot, 0.3), m("MULTIPLY", beads, 0.3))), m("MULTIPLY", rib, 0.85)), mix.inputs[0])
             src = lk.from_socket
             nt.links.new(tr.outputs[0], mix.inputs[1])
             nt.links.new(src, mix.inputs[2])
