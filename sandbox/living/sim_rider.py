@@ -529,6 +529,10 @@ def groom():
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.012, 0.020), 0.16, 1.6, 0.02, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
+    wisp = [[(244, 96), (300, 118), (342, 146), (368, 162)], [(250, 110), (304, 132), (344, 156), (362, 180)],
+            [(252, 128), (298, 140), (336, 156), (362, 164)]]
+    P, R, tone = laid(rng, wisp, 420, 45, (0.0185, 0.0235), 0.30, 3.0, 0.30, 0.0)
+    sets.append(("cut.wisp", P, R * 0.9, 0.55 + 0.4 * tone))
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
