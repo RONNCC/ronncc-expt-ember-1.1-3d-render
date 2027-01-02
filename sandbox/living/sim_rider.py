@@ -189,7 +189,7 @@ N_GUIDES, N_STRANDS, N_CROWN, N_LOCKS, N_NAPE = 420, 24000, 2500, 900, 5000
 RADIUS = 0.00013
 LOCKS = (0.42,0.10,0.90,0.45,7)  # locks you can tell apart: share of dark ones, their grey, thinning of the lit edge, top contrast, width (px)
 STRIPE = 0.3, 1.5, 0.0024  # locks across the whole head: how much lighter and darker, their spacing in strokes, how far they stand up
-WAVE = 0.0048, 0.050  # metres: how far a lock swings to the side, and the length of one wave
+WAVE = 0.0022, 0.062  # metres: how far a lock swings to the side, and the length of one wave
 RIM = 0.3  # warm light that the lamps outside leave along the lit edge and the crest
 MASS, THROUGH = 0.55, 0.55  # how much hair shades as one soft mass, and how much light one strand lets on
 
@@ -336,9 +336,9 @@ SWEEP_STROKES = [  # the fine bright strands that run from the crown down into t
     [(146, 138), (216, 162), (264, 200), (292, 240), (304, 276)],
 ]
 FORE_STROKES = [  # the forelock's own strands, drawn together into one swept tip
-    [(112, 92), (178, 82), (252, 93), (306, 123), (347, 154)],   # one long sweep from the crown into the tip
-    [(128, 108), (196, 99), (262, 113), (308, 137), (345, 156)],
-    [(172, 122), (240, 126), (292, 141), (340, 160)],
+    [(112, 92), (178, 82), (252, 93), (302, 122), (339, 152)],   # one long sweep from the crown into the tip
+    [(128, 108), (196, 99), (262, 113), (304, 136), (337, 154)],
+    [(172, 122), (240, 126), (290, 141), (333, 158)],
 ]
 
 
@@ -432,7 +432,7 @@ def laid(rng, strokes, n, clumps, rise, short, tousle, loose, under):
     lift = lift * (1 - 0.35 * smooth(300, 440, px[..., 1])) + 0.004 * np.exp(-((px - [172, 380]) ** 2).sum(-1) / 38 ** 2)   # and out over the ear
     stripe = np.sin(2 * math.pi * go / STRIPE[1] + 1.3 * np.sin(3 * t + 0.7 * go)) * (clumps >= 90)   # broad locks, light beside dark
     lift = lift + STRIPE[2] * stripe * smooth(0.05, 0.3, t)
-    lift = lift + 0.006 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
+    lift = lift + 0.0015 * (clumps == 40) * smooth(280, 340, px[..., 0]) * (1 - smooth(150, 200, px[..., 1]))   # the forelock's tip stands out past the head
     P = onto_head(px, lift)
     for _ in range(2):
         P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
@@ -515,20 +515,26 @@ def groom():
     a = (u * rng.uniform(0.018, 0.060, (m, 1)))[..., None]
     q, _ = shell(p[:, None] + v[:, None] * a, 0.0005 + 0.14 * a[..., 0] * rng.uniform(0.2, 1, (m, 1)))
     sets.append(("nape", q, RADIUS * 0.7 * (1 - 0.85 * u) * rng.uniform(0.6, 1.1, (m, 1)), rng.uniform(0, 0.2, m)))
-    sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.010, 0.016), 0.24, 4, 0.035, 0.72)))
+    sets.append(("cut.mass", *laid(rng, STROKES, 70000, 260, (0.010, 0.016), 0.24, 1.6, 0.035, 0.72)))
     sets.append(("cut.face", *laid(rng, FACE_STROKES, 3000, 30, (0.003, 0.012), 0.50, 3.5, 0.14, 0.05)))
     sets.append(("cut.halo", *halo(rng, 1200)))
     for k, (a, b) in enumerate(GAP_STROKES):                                                                # thin slits, each its own
         P, R, tone = laid(rng, [a, b], 260, 6, (0.0185, 0.0205), 0.45, 6.5, 0.03, 0.0)    # over the mass, or they are buried
-        sets.append(("cut.gap%d" % k, P, R, tone * 0.5))                                                            # shade between the strands at the side
+        sets.append(("cut.gap%d" % k, P, R, tone * 0.75))                                                            # shade between the strands at the side
     sets.append(("cut.rim", *halo(rng, 500)))                                                               # and more frizz round the outline
     P, R, tone = laid(rng, OVER_STROKES, 1300, 12, (0.011, 0.016), 0.35, 6.0, 0.05, 0.0)
     sets.append(("cut.over", P, R, tone * 0.25))                                                            # a few strands across the ear
-    sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 8.0, 0.03, 0.30)))   # shallow locks over one another: no groove
-    sets.append(("cut.sweep", *laid(rng, SWEEP_STROKES, 1800, 36, (0.0165, 0.021), 0.55, 2.5, 0.05, 0.0)))
+    sets.append(("cut.fill", *laid(rng, FILL_STROKES, 9000, 90, (0.009, 0.0135), 0.45, 2.5, 0.03, 0.30)))   # shallow locks over one another: no groove
+    sets.append(("cut.sweep", *laid(rng, SWEEP_STROKES, 1800, 36, (0.0165, 0.021), 0.55, 1.2, 0.05, 0.0)))
     sets.append(("cut.fore", *laid(rng, FORE_STROKES, 4500, 40, (0.012, 0.020), 0.16, 1.6, 0.02, 0.10)))
     P, R, tone = laid(rng, EAR_STROKES, 6000, 30, (0.014, 0.022), 0.22, 4.5, 0.04, 0.0)
     sets.append(("cut.ear", P, R, tone * 0.3))
+    P, R, tone = laid(rng, STROKES[:6], 900, 300, (0.0162, 0.0172), 0.35, 1.2, 0.02, 0.0)
+    sets.append(("cut.strand", P, R, np.where(rng.uniform(size=(len(P), 1)) < 0.5, 0.4, 0.75)))
+    wisp = [[(240, 96), (292, 118), (332, 144), (354, 158)], [(246, 110), (294, 132), (332, 154), (350, 172)],
+            [(248, 128), (290, 140), (326, 154), (350, 158)]]
+    P, R, tone = laid(rng, wisp, 420, 45, (0.0185, 0.0230), 0.30, 3.0, 0.25, 0.0)
+    sets.append(("cut.wisp", P, R * 0.9, 0.55 + 0.4 * tone))
     even = spread(rng, 760)
     locks, _ = between(even, gd, G)
     locks, _ = shell(locks, 0.004 + 0.012 * smooth(0, 0.13, np.linspace(0, 1, NP)[None] * 0.2) * np.ones((len(even), 1)))
