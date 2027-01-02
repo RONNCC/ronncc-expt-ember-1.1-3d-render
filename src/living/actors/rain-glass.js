@@ -147,7 +147,7 @@ void main() {
   ${WALKING ? '' : `float bloom = smoothstep(0.53, 0.6, -vP.x); // the window past the post: the film's signs bloom warm on it
   if (veil > 0.0) col += veil * low * ${(HALO * 3.2).toFixed(4)} * bloom * (smoothstep(0.68, 0.74, -vP.x) - 0.3) * deep(dec(textureLod(tScene, uv, 5.5).rgb));
   col += uWet * bloom * (1.0 - smoothstep(-0.22, -0.1, vP.y)) * vec3(0.008, 0.009, 0.007); // a thin mist below the signs there, as on the Blender side
-  col += uWet * bloom * smoothstep(-0.14, -0.06, vP.y) * smoothstep(0.6, 0.72, -vP.x) * vec3(0.019, 0.015, 0.014); // and a grey haze over the flats above them
+  col += uWet * bloom * smoothstep(-0.14, -0.06, vP.y) * smoothstep(0.6, 0.72, -vP.x) * vec3(0.016, 0.01, 0.018); // and a grey haze over the flats above them
   col += uWet * bloom * exp(-(vP.y + 0.17) * (vP.y + 0.17) / 0.002025) * smoothstep(0.6, 0.7, -vP.x) * vec3(0.022, 0.009, 0.005); // warm off the shop signs, as on the Blender side
   vec3 pure = dec(textureLod(tScene, uv, 5.0).rgb); float hi = max(pure.r, max(pure.g, pure.b)), mid = pure.r + pure.g + pure.b - hi - min(pure.r, min(pure.g, pure.b));
   col += veil * ${NEON.toFixed(1)} * (1.0 - 0.45 * bloom) * pure * pow(1.0 - mid / max(hi, 0.001), 4.0);`} // signs of one pure colour: a wide soft mist
@@ -285,12 +285,12 @@ export function dressed({ x, half, keep, drops: placed, runners: run_ }, d) {
     if (Math.abs(at - x) < half && ((d.seg[i] * 0.7548776662) % 1 >= keep || d.seg[i + 7] < 130)) continue;
     seg.push(d.seg[i], d.seg[i + 1], d.seg[i + 2], u(at), d.seg[i + 4], d.mirror * d.seg[i + 5], ...d.seg.slice(i + 6, i + SEG));
   }
-  // Three small drops in four creep down the pane, as in the film: each its own short stretch again and again, and through its own place in frame 592, so no jump falls inside the tram shot.
+  // Nine small drops in ten creep down the pane, as in the film: each its own short stretch again and again, and through its own place in frame 592, so no jump falls inside the tram shot.
   const seen = 592 / 30, end = d.loop + d.fade;
   for (const [px, py, r, run, id] of placed) {
     const own = (k) => (id * k) % 1, R = Math.round(r * 1e5);
-    if (own(0.7548776662) > 0.75 || r > 0.0032) { seg.push(id, 0, Math.round(end * 100), u(px), Math.round(py * 1e4), 0, -30, R, R, Math.round(run * 1e4), 0); continue; } // the rest cling
-    const period = 1.6 + 1.4 * own(0.5698402909), fall = period * (0.055 + 0.045 * own(0.3819660113)), dx = -fall * runLean(run_?.lean ?? 0.14);
+    if (own(0.7548776662) > 0.92 || r > 0.0032) { seg.push(id, 0, Math.round(end * 100), u(px), Math.round(py * 1e4), 0, -30, R, R, Math.round(run * 1e4), 0); continue; } // the rest cling
+    const period = 1.6 + 1.4 * own(0.5698402909), fall = period * (0.07 + 0.05 * own(0.3819660113)), dx = -fall * runLean(run_?.lean ?? 0.14);
     for (let t = seen - period * (Math.ceil(seen / period) + 0.5); t < end; t += period) {
       const from = Math.max(0, t), to = Math.min(end, t + period), a = (from - t) / period, b = (to - t) / period;
       if (to - from >= 0.01) seg.push(id, Math.round(from * 100), Math.round((to - from) * 100), u(px + dx * (a - 0.5)), Math.round((py - fall * (a - 0.5)) * 1e4), Math.round(dx * (b - a) * 1e4), Math.round(-fall * (b - a) * 1e4), R, R, Math.round(run * 1e4), 0);
