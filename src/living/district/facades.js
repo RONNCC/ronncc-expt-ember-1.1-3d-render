@@ -670,7 +670,8 @@ export function facadeKit(THREE, { seed = 1723 } = {}) {
   function shutter(u, w, y0, y1, d, tags, slat = D > 1 ? 0.085 : 0.25) { // steel roller shutter: curved slats, side rails, bottom bar
     if (WALKING && slat > 0.2) { W.ghost(() => shutter(u, w, y0, y1, d, tags, 0.199)); aside(u, 8, () => shutter(u, w, y0, y1, d, tags, 0.085)); return; } // on foot always the narrow slats
     const col = jit(pick(['#7f8c88', '#6e7c84', '#8f8a78', '#5f7a6a']), 0.18), n = Math.round((y1 - y0) / (slat === 0.199 ? 0.25 : slat));
-    for (let i = 0; i < n; i++) { const a = y0 + ((y1 - y0) * i) / n, b = y0 + ((y1 - y0) * (i + 1)) / n, m = (a + b) / 2, f = 0.86 + r() * 0.2, c = col.map((v) => v * f); quad(M.metal, [u - w / 2, a, d], [u + w / 2, a, d], [u + w / 2, m, d + 0.024], [u - w / 2, m, d + 0.024], c); quad(M.metal, [u - w / 2, m, d + 0.024], [u + w / 2, m, d + 0.024], [u + w / 2, b, d], [u - w / 2, b, d], c.map((v) => v * 0.8)); }
+    const bow = WALKING ? 0.007 : 0.024; // on foot shallow: steeply tilted, each slat took the sky on one face and the road on the other, and a shutter was a blue and black barcode
+    for (let i = 0; i < n; i++) { const a = y0 + ((y1 - y0) * i) / n, b = y0 + ((y1 - y0) * (i + 1)) / n, m = (a + b) / 2, f = 0.86 + r() * 0.2, c = col.map((v) => v * f); quad(M.metal, [u - w / 2, a, d], [u + w / 2, a, d], [u + w / 2, m, d + bow], [u - w / 2, m, d + bow], c); quad(M.metal, [u - w / 2, m, d + bow], [u + w / 2, m, d + bow], [u + w / 2, b, d], [u - w / 2, b, d], c.map((v) => v * (WALKING ? 0.66 : 0.8))); }
     for (const s of [-1, 1]) box(M.metal, u + s * (w / 2 - 0.02), (y0 + y1) / 2, d + 0.02, 0.07, y1 - y0, 0.08, col.map((v) => v * 0.6)); box(M.metal, u, y0 + 0.04, d + 0.03, w, 0.08, 0.05, col.map((v) => v * 0.7), { ch: 0.01 });
     if (tags) for (let k = 0; k < 4; k++) if (r() < 0.7) poster(u + (r() - 0.5) * w * 0.7, y0 + between(0.9, 1.7), d + 0.03, between(0.25, 0.42), (r() - 0.5) * 0.1);
   }
