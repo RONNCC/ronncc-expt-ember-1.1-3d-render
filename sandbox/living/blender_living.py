@@ -725,7 +725,7 @@ def umbrella_cloth():
         if dark or not red and max(base[:3]) > 0.22:  # soaked: the pale ones go grey
             shade = m("MULTIPLY", shade, 1.0 if dark else 0.65)
         if base[0] > 2 * base[1]:  # wet cloth is a deeper red
-            shade = m("MULTIPLY", shade, 0.72 if red else 0.7)
+            shade = m("MULTIPLY", shade, 0.82 if red else 0.7)
         tint(mat, N, p, shade)
         N.feed(p.inputs["Roughness"], N.ramp(wet, 0.42, 0.66, 0.78, 0.46))
         p.inputs["Specular IOR Level"].default_value = 0.3 if dark else 0.25  # wet cloth, not lacquer
